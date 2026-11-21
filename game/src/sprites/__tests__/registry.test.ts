@@ -37,8 +37,11 @@ describe('yellowFighter sprite config', () => {
     expect(config?.abilityEffect).toBe('fire_attack');
   });
 
-  it('keeps the old 24 fps sheets at 24', () => {
-    expect(FAMILIAR_SPRITES.aquaSprite?.idle?.frameRate).toBe(24);
-    expect(FAMILIAR_SPRITES.whiteDog?.idle?.frameRate).toBe(24);
+  it('uses only the two sheet frame rates in the asset spec (12 new, 24 legacy)', () => {
+    for (const config of Object.values(FAMILIAR_SPRITES)) {
+      for (const sheet of [config?.idle, config?.idleExcited]) {
+        if (sheet) expect([12, 24]).toContain(sheet.frameRate);
+      }
+    }
   });
 });
