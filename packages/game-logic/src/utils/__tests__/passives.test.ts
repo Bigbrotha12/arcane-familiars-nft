@@ -93,7 +93,7 @@ describe('passiveCombos', () => {
     const dog = getFamiliar('whiteDog')!;
     const fighter = getFamiliar('yellowFighter')!;
     const dogCombos = passiveCombos(dog, 5, fighter, 1);
-    expect(dogCombos).toContain("Second Wind boosts Yellow Fighter's Brave");
+    expect(dogCombos).toContain("Second Wind boosts Cinder Kit's Brave");
     expect(dogCombos).not.toContain("Second Wind boosts White Dog's Brave");
   });
 });

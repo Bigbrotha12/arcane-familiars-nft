@@ -5,7 +5,10 @@ import { MOTION, prefersReducedMotion } from './motion';
 import { ensureBattleTextures, FX } from './textures';
 import { C } from './theme';
 import {
+  excitedAnimKey,
+  excitedTextureKey,
   familiarTextureKey,
+  getFamiliarSprites,
   safeFamiliarTextureKey,
   idleAnimKey,
   idleTextureKey,
@@ -40,6 +43,8 @@ export class BattleUI {
   private tweens: Set<Phaser.Tweens.Tween> = new Set();
   private timers: Phaser.Time.TimerEvent[] = [];
   private idleTweens: Partial<Record<BattleSide, Phaser.Tweens.Tween>> = {};
+  private displays: Partial<Record<BattleSide, { id: string; facing: 'right' | 'left' }>> = {};
+  private excitedTimers: Partial<Record<BattleSide, Phaser.Time.TimerEvent>> = {};
   private fainted: Partial<Record<BattleSide, boolean>> = {};
   private aura?: Phaser.GameObjects.Image;
   private auraTween?: Phaser.Tweens.Tween;
@@ -168,34 +173,46 @@ export class BattleUI {
 
   updatePlayerDisplay(familiar: BattleFamiliar): void {
     if (this.destroyed) return;
-    this.applyDisplay(this.playerSprite, familiar, 'right');
+    this.applyDisplay('player', this.playerSprite, familiar, 'right');
     this.syncIdleFloat('player');
   }
 
   updateEnemyDisplay(familiar: BattleFamiliar): void {
     if (this.destroyed) return;
-    this.applyDisplay(this.enemySprite, familiar, 'left');
+    this.applyDisplay('enemy', this.enemySprite, familiar, 'left');
     this.syncIdleFloat('enemy');
   }
 
-  private applyDisplay(sprite: Phaser.GameObjects.Sprite, familiar: BattleFamiliar, facing: 'right' | 'left'): void {
+  private applyDisplay(
+    side: BattleSide,
+    sprite: Phaser.GameObjects.Sprite,
+    familiar: BattleFamiliar,
+    facing: 'right' | 'left'
+  ): void {
     const id = familiar.familiarData.id;
     const textureKey = safeFamiliarTextureKey(this.scene, id);
     const idleKey = idleTextureKey(id, facing);
     const animKey = idleAnimKey(id, facing);
     if (this.scene.textures.exists(idleKey) && this.scene.anims.exists(animKey)) {
+      this.displays[side] = { id, facing };
       const alreadyIdle = sprite.anims.currentAnim?.key === animKey && sprite.frame.texture.key === idleKey;
       if (alreadyIdle) return;
       this.stopAnimIfPlaying(sprite);
       sprite.setTexture(idleKey);
       sprite.setDisplaySize(this.layout.s(120), this.layout.s(120));
       sprite.play(animKey, true);
+      this.restartExcitedIdle(side);
     } else if (this.scene.textures.exists(textureKey)) {
+      delete this.displays[side];
+      this.cancelExcitedIdle(side);
       const alreadyStatic = !sprite.anims.isPlaying && sprite.frame.texture.key === textureKey;
       if (alreadyStatic) return;
       this.stopAnimIfPlaying(sprite);
       sprite.setTexture(textureKey);
       sprite.setDisplaySize(this.layout.s(120), this.layout.s(120));
+    } else {
+      delete this.displays[side];
+      this.cancelExcitedIdle(side);
     }
   }
 
@@ -215,12 +232,14 @@ export class BattleUI {
     const base = this.basePosition(side);
 
     this.stopIdleFloat(side);
+    this.cancelExcitedIdle(side);
     this.fainted[side] = false;
     sprite.setAngle(0);
 
     if (prefersReducedMotion()) {
       sprite.setPosition(base.x, base.y).setAlpha(1).clearTint();
       this.syncIdleFloat(side);
+      this.restartExcitedIdle(side);
       return;
     }
 
@@ -234,7 +253,10 @@ export class BattleUI {
         alpha: 1,
         duration: MOTION.medium,
         ease: 'Cubic.easeOut',
-        onComplete: () => this.syncIdleFloat(side),
+        onComplete: () => {
+          this.syncIdleFloat(side);
+          this.restartExcitedIdle(side);
+        },
       })
     );
 
@@ -300,6 +322,60 @@ export class BattleUI {
     }
   }
 
+  // --------------------------------------------------------- idle (excited)
+
+  /**
+   * Schedule the optional excited idle: every 6–12 s the idle loop is replaced
+   * by its one-shot excited sheet, then idle resumes. Timer runs on the scene
+   * clock, so it pauses with the scene; reduced motion keeps idle only.
+   */
+  private restartExcitedIdle(side: BattleSide): void {
+    this.cancelExcitedIdle(side);
+    const display = this.displays[side];
+    if (!display || this.destroyed || this.fainted[side] || prefersReducedMotion()) return;
+    if (!getFamiliarSprites(display.id)?.idleExcited) return;
+    if (!this.scene.textures.exists(excitedTextureKey(display.id, display.facing))) return;
+    if (!this.scene.anims.exists(excitedAnimKey(display.id, display.facing))) return;
+
+    const timer = this.scene.time.delayedCall(Phaser.Math.Between(6000, 12000), () => {
+      this.excitedTimers[side] = undefined;
+      this.playExcited(side);
+    });
+    this.excitedTimers[side] = timer;
+  }
+
+  private cancelExcitedIdle(side: BattleSide): void {
+    const timer = this.excitedTimers[side];
+    if (!timer) return;
+    timer.destroy();
+    this.excitedTimers[side] = undefined;
+  }
+
+  private playExcited(side: BattleSide): void {
+    const display = this.displays[side];
+    const sprite = this.sprite(side);
+    if (!display || !sprite || this.fainted[side] || prefersReducedMotion()) return;
+
+    const idleKey = idleAnimKey(display.id, display.facing);
+    const excitedKey = excitedAnimKey(display.id, display.facing);
+    const showingIdle =
+      sprite.anims.isPlaying && sprite.anims.currentAnim?.key === idleKey && !this.scene.tweens.isTweening(sprite);
+    if (!showingIdle) {
+      this.restartExcitedIdle(side);
+      return;
+    }
+
+    const resumeIdle = () => {
+      if (this.destroyed || !sprite.active || this.fainted[side]) return;
+      const current = this.displays[side];
+      if (!current || excitedAnimKey(current.id, current.facing) !== excitedKey) return;
+      sprite.play(idleKey, true);
+      this.restartExcitedIdle(side);
+    };
+    sprite.once(`${Phaser.Animations.Events.ANIMATION_COMPLETE_KEY}${excitedKey}`, resumeIdle);
+    sprite.play(excitedKey, true);
+  }
+
   // --------------------------------------------------------------- attacks
 
   /** Attacker lunges toward its opponent and snaps back (short, ease-out). */
@@ -308,6 +384,7 @@ export class BattleUI {
     if (!sprite || prefersReducedMotion() || this.fainted[side]) return;
     const base = this.basePosition(side);
     const direction = side === 'player' ? 1 : -1;
+    this.cancelExcitedIdle(side);
 
     this.track(
       this.scene.tweens.add({
@@ -317,6 +394,7 @@ export class BattleUI {
         ease: 'Quad.easeOut',
         yoyo: true,
         yoyoDelay: 30,
+        onComplete: () => this.restartExcitedIdle(side),
       })
     );
   }
@@ -331,6 +409,7 @@ export class BattleUI {
     const { critical = false } = options;
     const base = this.basePosition(side);
     const direction = side === 'player' ? -1 : 1;
+    this.cancelExcitedIdle(side);
 
     if (prefersReducedMotion()) return;
 
@@ -349,6 +428,7 @@ export class BattleUI {
         ease: 'Quad.easeOut',
         yoyo: true,
         yoyoDelay: 20,
+        onComplete: () => this.restartExcitedIdle(side),
       })
     );
 
@@ -361,6 +441,7 @@ export class BattleUI {
     if (!sprite || this.fainted[side]) return;
     this.fainted[side] = true;
     this.stopIdleFloat(side);
+    this.cancelExcitedIdle(side);
     const base = this.basePosition(side);
 
     if (prefersReducedMotion()) {
@@ -756,6 +837,9 @@ export class BattleUI {
     }
     this.tweens.clear();
     this.idleTweens = {};
+    this.cancelExcitedIdle('player');
+    this.cancelExcitedIdle('enemy');
+    this.displays = {};
     this.auraTween = undefined;
     this.aura = undefined;
 

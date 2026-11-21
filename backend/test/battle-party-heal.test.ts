@@ -165,7 +165,7 @@ describe('battle action: Heal Pulse bench heal', () => {
     expect(amount).toBe(26);
     expect(body.turnResult.benchHealed).toEqual({
       familiarId: 'yellowFighter',
-      name: 'Yellow Fighter',
+      name: 'Cinder Kit',
       amount,
     });
     expect(body.state.dungeon?.partyHp.yellowFighter).toBe(126);
@@ -173,7 +173,7 @@ describe('battle action: Heal Pulse bench heal', () => {
     // Mirrored into the battle log as its own step right after the heal.
     const descriptions = body.turnResult.steps.map((step) => step.result.description);
     const healIndex = descriptions.findIndex((text) => text.includes('Heal Pulse'));
-    expect(descriptions[healIndex + 1]).toBe(`Yellow Fighter recovers ${amount} HP`);
+    expect(descriptions[healIndex + 1]).toBe(`Cinder Kit recovers ${amount} HP`);
   });
 
   it('caps the bench heal at the bench member max HP', async () => {
@@ -190,7 +190,7 @@ describe('battle action: Heal Pulse bench heal', () => {
     // 15% of 140 = 21 would overflow; only the missing 5 HP is restored.
     expect(body.turnResult.benchHealed).toEqual({
       familiarId: 'yellowFighter',
-      name: 'Yellow Fighter',
+      name: 'Cinder Kit',
       amount: 5,
     });
     expect(body.state.dungeon?.partyHp.yellowFighter).toBe(140);

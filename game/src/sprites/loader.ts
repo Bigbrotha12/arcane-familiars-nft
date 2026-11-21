@@ -4,6 +4,8 @@ import {
   EFFECT_SPRITES,
   FAMILIAR_SPRITES,
   effectAnimKey,
+  excitedAnimKey,
+  excitedTextureKey,
   familiarTextureKey,
   idleAnimKey,
   idleTextureKey,
@@ -54,6 +56,13 @@ export function preloadFamiliarAssets(scene: Phaser.Scene): void {
     if (config.left !== false) {
       loadSheet(scene, idleTextureKey(id, 'left'), `${base}/${leftVariantPath(config.idle.file)}`, config.idle);
     }
+    if (config.idleExcited) {
+      const excited = config.idleExcited;
+      loadSheet(scene, excitedTextureKey(id, 'right'), `${base}/${excited.file}`, excited);
+      if (config.left !== false) {
+        loadSheet(scene, excitedTextureKey(id, 'left'), `${base}/${leftVariantPath(excited.file)}`, excited);
+      }
+    }
   }
   for (const [effectId, config] of Object.entries(EFFECT_SPRITES)) {
     loadSheet(scene, effectAnimKey(effectId), `${SPRITES_BASE}/${config.file}`, config);
@@ -65,6 +74,10 @@ export function createFamiliarAnimations(scene: Phaser.Scene): void {
     if (!config || !config.idle) continue;
     createSheetAnimation(scene, idleAnimKey(id, 'right'), config.idle, -1);
     createSheetAnimation(scene, idleAnimKey(id, 'left'), config.idle, -1);
+    if (config.idleExcited) {
+      createSheetAnimation(scene, excitedAnimKey(id, 'right'), config.idleExcited, 0);
+      createSheetAnimation(scene, excitedAnimKey(id, 'left'), config.idleExcited, 0);
+    }
   }
   for (const [effectId, config] of Object.entries(EFFECT_SPRITES)) {
     createSheetAnimation(scene, effectAnimKey(effectId), config, 0);

@@ -11,7 +11,7 @@ Usage:
                             [--alpha-threshold 128] [--despeckle 4]
                             [--key-color 00ff00 --key-mode dominance
                              --key-tolerance 40 --key-softness 30]
-                            [--flop-cells 1,4] [--meta]
+                            [--flop-cells 1,4] [--left] [--meta]
 
     Grid sheet input (one sheet image, e.g. from an image model):
     assemble-spritesheet.py --input SHEET.png --grid 3x2 --output OUTPUT.png
@@ -62,6 +62,8 @@ Pipeline (all frames of one animation are treated as ONE unit):
    optional shared palette (one palette for the whole sheet, so colours don't
    flicker between frames), optionally seeded from a reference image and pinned
    colours -> optional 1 px outer outline.
+7. Optional `--left` writes `<output-stem>_left.png`: every assembled frame is
+   mirrored horizontally in place, so frame order and playback stay identical.
 """
 
 import argparse
@@ -197,6 +199,16 @@ def flop_cells(frames: list[Image.Image], indices: list[int]) -> list[Image.Imag
     for i in indices:
         out[i - 1] = out[i - 1].transpose(Image.Transpose.FLIP_LEFT_RIGHT)
     return out
+
+
+def flop_each_frame(frames: list[Image.Image]) -> list[Image.Image]:
+    """Mirror every frame horizontally in place, preserving frame order."""
+    return [f.transpose(Image.Transpose.FLIP_LEFT_RIGHT) for f in frames]
+
+
+def left_sheet_path(path: str) -> Path:
+    out = Path(path)
+    return out.with_name(f"{out.stem}_left{out.suffix}")
 
 
 def source_duration(n_src: int, src_fps: float, loop: bool) -> float:
@@ -619,6 +631,14 @@ def assemble(args) -> None:
     os.makedirs(os.path.dirname(args.output) or ".", exist_ok=True)
     sheet.save(args.output, optimize=True)
 
+    if args.left:
+        left = Image.new("RGBA", (fs * len(cells), fs), (0, 0, 0, 0))
+        for i, c in enumerate(flop_each_frame(cells)):
+            left.paste(c, (i * fs, 0))
+        left_path = left_sheet_path(args.output)
+        left.save(left_path, optimize=True)
+        print(f"Left sheet (each frame mirrored, order unchanged): -> {left_path}")
+
     duration_sec = round(len(cells) / args.fps, 4)
     meta = {"frameWidth": fs, "frameHeight": fs, "frames": len(cells), "frameRate": args.fps,
             "durationSec": duration_sec, "sourceFrames": src_count, "loop": args.loop}
@@ -684,6 +704,10 @@ def main():
     p.add_argument("--flop-cells", metavar="I,I,...",
                    help="Mirror these frames horizontally (1-based indices into the post-resample "
                         "frames, e.g. 1,4) for image models that draw a cell facing the wrong way")
+    p.add_argument("--left", action="store_true",
+                   help="Also write <output-stem>_left.png with EVERY frame mirrored horizontally in "
+                        "place (frame order unchanged). Do not use -flop on a whole strip: that "
+                        "reverses the frame order and plays the animation backwards")
     p.add_argument("--meta", action="store_true", help="Write <output>.json with frame metadata")
     args = p.parse_args()
 

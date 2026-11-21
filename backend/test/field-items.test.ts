@@ -205,7 +205,7 @@ describe('use item while exploring', () => {
     expect(body.partyHp.yellowFighter).toBe(
       Math.max(1, Math.floor((scaleFamiliarStats(getFamiliar('yellowFighter')!.stats, 1).maxHp * 50) / 100))
     );
-    expect(body.text).toContain('Phoenix Feather revives White Dog, Yellow Fighter');
+    expect(body.text).toContain('Phoenix Feather revives White Dog, Cinder Kit');
   });
 
   it('refuses an item the player does not own', async () => {

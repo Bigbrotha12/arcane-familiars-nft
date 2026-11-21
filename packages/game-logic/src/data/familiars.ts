@@ -54,8 +54,8 @@ const whiteDog: FamiliarData = {
 
 const yellowFighter: FamiliarData = {
   id: 'yellowFighter',
-  name: 'Yellow Fighter',
-  description: 'A fierce warrior with high attack power',
+  name: 'Cinder Kit',
+  description: "A scrappy fox kit with a flame-tipped tail and a fighter's heart",
   stats: { hp: 140, maxHp: 140, mp: 60, maxMp: 60, attack: 80, defense: 45, arcane: 35, speed: 75 },
   abilities: ['brave'],
   passive: 'battleCry',

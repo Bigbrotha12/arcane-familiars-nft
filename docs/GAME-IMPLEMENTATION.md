@@ -503,7 +503,7 @@ All players start by choosing 2 from these 5 common familiars:
 | ID | Name | Affinity | HP | MP | ATK | DEF | ARC | SPD | Abilities |
 |----|------|----------|----|----|-----|-----|-----|-----|-----------|
 | whiteDog | White Dog | Light | 120 | 80 | 55 | 70 | 45 | 60 | brave, sturdy |
-| yellowFighter | Yellow Fighter | Fire | 140 | 60 | 80 | 45 | 35 | 75 | brave |
+| yellowFighter | Cinder Kit | Fire | 140 | 60 | 80 | 45 | 35 | 75 | brave |
 | aquaSprite | Aqua Sprite | Water | 90 | 100 | 40 | 50 | 80 | 55 | healpulse, sturdy |
 | leafBunny | Leaf Bunny | Earth | 110 | 70 | 50 | 80 | 40 | 65 | sturdy, brave |
 | sparkMouse | Spark Mouse | Wind | 75 | 60 | 60 | 35 | 65 | 90 | brave, quickstep |
@@ -749,7 +749,7 @@ const response = await gameApiClient.battleAction({
     abilityId: 'brave',
     damage: 28,
     isCritical: true,
-    description: 'Enemy Yellow Fighter used Brave! 28 damage!'
+    description: 'Enemy Cinder Kit used Brave! 28 damage!'
   },
   battleState: {
     playerFamiliar: { currentHp: 72, currentMp: 80, statusEffects: [] },
@@ -1236,7 +1236,7 @@ BATTLE HUD LAYOUT (800x600):
   ├──────────────────────────────────────────────────────┤
   │  BATTLE LOG:                                            │
   │  > White Dog used Brave! 45 damage!                     │
-  │  > Enemy Yellow Fighter attacks! 28 damage!             │
+  │  > Enemy Cinder Kit attacks! 28 damage!                 │
   └──────────────────────────────────────────────────────┘
 ```
 
@@ -1267,7 +1267,7 @@ EXPLORATION HUD LAYOUT (800x600):
   ├──────────────────────────────────────────────────────┤
   │  PARTY STATUS:                                         │
   │  ┌────────────────────┐  ┌────────────────────┐       │
-  │  │ White Dog          │  │ Yellow Fighter     │       │
+  │  │ White Dog          │  │ Cinder Kit         │       │
   │  │ HP: 85/120  MP:60  │  │ HP: 140/140 MP:60  │       │
   │  └────────────────────┘  └────────────────────┘       │
   └──────────────────────────────────────────────────────┘

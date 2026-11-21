@@ -121,7 +121,7 @@ describe('rest shrine exploration', () => {
 
     const body = await explore(anonId, 'room_2', '10.9.0.1');
 
-    // White Dog is near max (only +20 HP/+20 MP fit); Yellow Fighter gets the
+    // White Dog is near max (only +20 HP/+20 MP fit); Cinder Kit gets the
     // full 60% of its level-1 max (84 HP / 36 MP).
     expect(body.rest?.healed).toEqual({
       whiteDog: { hp: 20, mp: 20 },

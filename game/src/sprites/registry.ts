@@ -2,11 +2,13 @@
 // entry (+ asset files); no other code changes.
 //
 // Key conventions (derived here — never hardcode keys at call sites):
-// - Portrait texture:      `familiar_<id>`                    (familiarTextureKey)
-// - Idle sheet texture:    `familiar_<id>_idle[_left]`        (idleTextureKey)
-// - Idle animation key:    identical to the idle texture key  (idleAnimKey — anim and
+// - Portrait texture:      `familiar_<id>`                        (familiarTextureKey)
+// - Idle sheet texture:    `familiar_<id>_idle[_left]`            (idleTextureKey)
+// - Idle animation key:    identical to the idle texture key      (idleAnimKey — anim and
 //   texture share the key by convention; per-familiar because frame counts differ)
-// - Effect texture + anim: `effect_<effectId>`                (effectAnimKey — also shared)
+// - Excited sheet texture: `familiar_<id>_idle_excited[_left]`    (excitedTextureKey)
+// - Excited animation:     identical to the excited texture key   (excitedAnimKey — also shared)
+// - Effect texture + anim: `effect_<effectId>`                    (effectAnimKey — also shared)
 
 import type Phaser from 'phaser';
 import { getFamiliar, Affinity } from '@arcane-familiars/game-logic';
@@ -24,7 +26,8 @@ export interface SpriteSheetConfig {
 
 export interface FamiliarSpriteConfig {
   idle?: SpriteSheetConfig; // right-facing; left variant is a sibling file with _left suffix before extension
-  left?: boolean; // whether the `_left` idle sheet exists (default true, per asset spec)
+  idleExcited?: SpriteSheetConfig; // optional one-shot played occasionally while idle; same left convention
+  left?: boolean; // whether the `_left` sheets exist (default true, per asset spec)
   abilityEffect?: keyof typeof EFFECT_SPRITES;
 }
 
@@ -48,7 +51,13 @@ export const FAMILIAR_SPRITES: Partial<Record<keyof typeof FAMILIARS, FamiliarSp
     abilityEffect: 'cast_light',
   },
   yellowFighter: {
-    idle: { file: 'idle/yellowFighter_idle.png', frameWidth: 64, frameHeight: 64, frameRate: 24 },
+    idle: { file: 'idle/yellowFighter_idle.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
+    idleExcited: {
+      file: 'idle_excited/yellowFighter_idle_excited.png',
+      frameWidth: 64,
+      frameHeight: 64,
+      frameRate: 12,
+    },
     abilityEffect: 'fire_attack',
   },
 };
@@ -154,6 +163,14 @@ export function idleTextureKey(id: string, facing: 'right' | 'left'): string {
 
 export function idleAnimKey(id: string, facing: 'right' | 'left'): string {
   return idleTextureKey(id, facing);
+}
+
+export function excitedTextureKey(id: string, facing: 'right' | 'left'): string {
+  return facing === 'right' ? `familiar_${id}_idle_excited` : `familiar_${id}_idle_excited_left`;
+}
+
+export function excitedAnimKey(id: string, facing: 'right' | 'left'): string {
+  return excitedTextureKey(id, facing);
 }
 
 export function effectAnimKey(effectId: string): string {
