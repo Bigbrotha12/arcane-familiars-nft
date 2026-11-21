@@ -36,7 +36,7 @@ describe('buildTeamEntry', () => {
     );
     const stats = new Map(entry.stats.map((stat) => [stat.key, stat]));
 
-    // White Dog base attack is 55; +10% rounds to 61.
+    // Comet Pup base attack is 55; +10% rounds to 61.
     expect(stats.get('attack')).toMatchObject({ value: 61, bonus: 6 });
     expect(stats.get('hp')).toMatchObject({ value: 120, bonus: 0 });
     expect(entry.charm).toEqual({ name: 'Ember Band', modsLabel: '+10% Attack' });

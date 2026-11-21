@@ -43,8 +43,8 @@ export interface FamiliarData {
 
 const whiteDog: FamiliarData = {
   id: 'whiteDog',
-  name: 'White Dog',
-  description: 'A loyal companion with balanced stats and defensive capabilities',
+  name: 'Comet Pup',
+  description: 'A loyal star-marked pup whose crescent tail shields its friends',
   stats: { hp: 120, maxHp: 120, mp: 80, maxMp: 80, attack: 55, defense: 70, arcane: 45, speed: 60 },
   abilities: ['brave', 'sturdy'],
   passive: 'secondWind',

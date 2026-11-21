@@ -14,7 +14,7 @@ function stats(overrides: Partial<RunStats> = {}): RunStats {
     levelsByFamiliar: { whiteDog: 2 },
     recruits: ['leafBunny'],
     bondGains: { leafBunny: 1 },
-    learned: ['White Dog learned Sturdy'],
+    learned: ['Comet Pup learned Sturdy'],
     passiveUnlocks: [],
     ...overrides,
   };

@@ -9,7 +9,7 @@ export type EliteId = 'armored' | 'hulking' | 'swift' | 'vampiric' | 'volatile';
 
 export interface EliteAffix {
   id: EliteId;
-  /** Prepended to the familiar's display name ("Armored White Dog"). */
+  /** Prepended to the familiar's display name ("Armored Comet Pup"). */
   prefix: string;
   description: string;
 }

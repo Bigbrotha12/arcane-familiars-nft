@@ -57,7 +57,7 @@ export interface ExploreResponse {
   rest?: RestHeal;
   /** Elite affix on this encounter, if any. */
   elite?: EliteId;
-  /** Prefixed display name of the elite ("Armored White Dog"). */
+  /** Prefixed display name of the elite ("Armored Comet Pup"). */
   eliteName?: string;
 }
 
@@ -134,7 +134,7 @@ export interface UseFieldItemResponse {
   partyMp: Record<string, number>;
   runLoot: Inventory;
   inventory: Inventory;
-  /** Human-readable result, e.g. "White Dog recovers 50 HP". */
+  /** Human-readable result, e.g. "Comet Pup recovers 50 HP". */
   text: string;
 }
 

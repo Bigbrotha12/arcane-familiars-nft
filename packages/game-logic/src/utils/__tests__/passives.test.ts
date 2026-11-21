@@ -41,7 +41,7 @@ describe('partyPassives', () => {
     expect(passives[0]).toMatchObject({ id: 'secondWind', tier: 2, value: PASSIVES.secondWind.tiers[1] });
   });
 
-  it('gives a Lv 5 White Dog Second Wind I and a Lv 10 one Second Wind II', () => {
+  it('gives a Lv 5 Comet Pup Second Wind I and a Lv 10 one Second Wind II', () => {
     expect(partyPassives([{ familiarId: 'whiteDog', level: 5 }])[0]).toMatchObject({
       id: 'secondWind',
       tier: 1,
@@ -94,6 +94,6 @@ describe('passiveCombos', () => {
     const fighter = getFamiliar('yellowFighter')!;
     const dogCombos = passiveCombos(dog, 5, fighter, 1);
     expect(dogCombos).toContain("Second Wind boosts Cinder Kit's Brave");
-    expect(dogCombos).not.toContain("Second Wind boosts White Dog's Brave");
+    expect(dogCombos).not.toContain("Second Wind boosts Comet Pup's Brave");
   });
 });

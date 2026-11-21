@@ -387,7 +387,7 @@ interface ActionResult {
   targetId: string;       // familiar ID
   value: number;          // actual damage/heal amount
   isCritical: boolean;
-  description: string;    // "White Dog used Brave! 45 damage!"
+  description: string;    // "Comet Pup used Brave! 45 damage!"
 }
 
 // --- Exploration types (game/src/types/exploration.ts) ---
@@ -502,7 +502,7 @@ All players start by choosing 2 from these 5 common familiars:
 
 | ID | Name | Affinity | HP | MP | ATK | DEF | ARC | SPD | Abilities |
 |----|------|----------|----|----|-----|-----|-----|-----|-----------|
-| whiteDog | White Dog | Light | 120 | 80 | 55 | 70 | 45 | 60 | brave, sturdy |
+| whiteDog | Comet Pup | Light | 120 | 80 | 55 | 70 | 45 | 60 | brave, sturdy |
 | yellowFighter | Cinder Kit | Fire | 140 | 60 | 80 | 45 | 35 | 75 | brave |
 | aquaSprite | Aqua Sprite | Water | 90 | 100 | 40 | 50 | 80 | 55 | healpulse, sturdy |
 | leafBunny | Leaf Bunny | Earth | 110 | 70 | 50 | 80 | 40 | 65 | sturdy, brave |
@@ -514,7 +514,7 @@ Bosses are stronger versions of existing familiars. Each area has a unique boss:
 
 | Area | Boss ID | Base Familiar | Stat Multiplier | Level |
 |------|---------|---------------|-----------------|-------|
-| Verdant Meadow | meadowGuardian | White Dog | 2.0x all stats | 5 |
+| Verdant Meadow | meadowGuardian | Comet Pup | 2.0x all stats | 5 |
 | Crystal Caves | caveWarden | TideTurtle | 2.5x all stats | 7 |
 | Shadow Forest | shadowLord | ShadowCat | 3.0x all stats | 10 |
 
@@ -688,7 +688,7 @@ const response = await gameApiClient.explore({
   battleSessionId: 'battle_xyz789',
   enemy: {
     id: 'whiteDog',
-    name: 'White Dog',
+    name: 'Comet Pup',
     level: 2,
     stats: { hp: 120, mp: 80, attack: 55, ... }
   }
@@ -742,7 +742,7 @@ const response = await gameApiClient.battleAction({
     type: 'attack',
     damage: 45,
     isCritical: false,
-    description: 'White Dog attacks! 45 damage!'
+    description: 'Comet Pup attacks! 45 damage!'
   },
   enemyAction: {
     type: 'ability',
@@ -1055,7 +1055,7 @@ const response = await gameApiClient.explore({
   },
   event: 'encounter',  // or 'treasure' or 'nothing'
   encounter: {
-    enemy: { id: 'whiteDog', name: 'White Dog', level: 2, ... },
+    enemy: { id: 'whiteDog', name: 'Comet Pup', level: 2, ... },
     battleSessionId: 'battle_xyz789'
   },
   treasure: {
@@ -1161,7 +1161,7 @@ REGULAR ENEMY GENERATION:
 BOSS FAMILIARS:
   Boss familiars are pre-defined with scaled stats (see Section 1.5)
   No dynamic scaling — boss stats are fixed in data
-  Example: meadowGuardian has 2.0x White Dog's base stats
+  Example: meadowGuardian has 2.0x Comet Pup's base stats
 ```
 
 ### 4.6 Treasure & Items
@@ -1235,7 +1235,7 @@ BATTLE HUD LAYOUT (800x600):
   │  └──────────┘ └──────────┘                             │
   ├──────────────────────────────────────────────────────┤
   │  BATTLE LOG:                                            │
-  │  > White Dog used Brave! 45 damage!                     │
+  │  > Comet Pup used Brave! 45 damage!                     │
   │  > Enemy Cinder Kit attacks! 28 damage!                 │
   └──────────────────────────────────────────────────────┘
 ```
@@ -1267,7 +1267,7 @@ EXPLORATION HUD LAYOUT (800x600):
   ├──────────────────────────────────────────────────────┤
   │  PARTY STATUS:                                         │
   │  ┌────────────────────┐  ┌────────────────────┐       │
-  │  │ White Dog          │  │ Cinder Kit         │       │
+  │  │ Comet Pup          │  │ Cinder Kit         │       │
   │  │ HP: 85/120  MP:60  │  │ HP: 140/140 MP:60  │       │
   │  └────────────────────┘  └────────────────────┘       │
   └──────────────────────────────────────────────────────┘

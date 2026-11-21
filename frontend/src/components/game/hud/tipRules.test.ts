@@ -5,7 +5,7 @@ import { detectTips, isOverlayActive, mergeTipQueue, nextTip, TIPS, type TipId }
 function familiar(overrides: Partial<FamiliarState> = {}): FamiliarState {
   return {
     id: 'whiteDog',
-    name: 'White Dog',
+    name: 'Comet Pup',
     hp: 20,
     maxHp: 20,
     mp: 5,
@@ -66,7 +66,7 @@ describe('detectTips', () => {
             enemyId: 'whiteDog',
             level: 3,
             isBoss: false,
-            elite: { id: 'armored', name: 'Armored White Dog', description: 'Defense ×1.5' },
+            elite: { id: 'armored', name: 'Armored Comet Pup', description: 'Defense ×1.5' },
           },
         })
       )
@@ -125,7 +125,7 @@ describe('detectTips', () => {
           phase: 'outcome',
           battleOutcome: {
             outcome: 'victory',
-            rewards: { currency: 0, items: [], recruitedFamiliar: 'whiteDog', recruitedName: 'White Dog' },
+            rewards: { currency: 0, items: [], recruitedFamiliar: 'whiteDog', recruitedName: 'Comet Pup' },
           },
         })
       )

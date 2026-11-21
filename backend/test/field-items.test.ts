@@ -157,7 +157,7 @@ describe('use item while exploring', () => {
 
     // 30 HP item, only 20 missing.
     expect(body.partyHp.whiteDog).toBe(120);
-    expect(body.text).toBe('White Dog recovers 20 HP');
+    expect(body.text).toBe('Comet Pup recovers 20 HP');
     expect(body.inventory.items).toEqual([{ itemId: 'potion_small', quantity: 1 }]);
 
     const state = await readState(anonId);
@@ -180,7 +180,7 @@ describe('use item while exploring', () => {
     const body = (await res.json()) as UseFieldItemResponse;
 
     expect(body.partyMp.whiteDog).toBe(maxMp);
-    expect(body.text).toBe('White Dog recovers 15 MP');
+    expect(body.text).toBe('Comet Pup recovers 15 MP');
   });
 
   it('revives every fallen party member and ignores familiarId', async () => {
@@ -205,7 +205,7 @@ describe('use item while exploring', () => {
     expect(body.partyHp.yellowFighter).toBe(
       Math.max(1, Math.floor((scaleFamiliarStats(getFamiliar('yellowFighter')!.stats, 1).maxHp * 50) / 100))
     );
-    expect(body.text).toContain('Phoenix Feather revives White Dog, Cinder Kit');
+    expect(body.text).toContain('Phoenix Feather revives Comet Pup, Cinder Kit');
   });
 
   it('refuses an item the player does not own', async () => {

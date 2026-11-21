@@ -102,9 +102,9 @@ export interface RunStats {
   recruits: string[];
   /** Bond gained per unowned species during the run. */
   bondGains: Record<string, number>;
-  /** Display strings, e.g. "White Dog learned Sturdy". */
+  /** Display strings, e.g. "Comet Pup learned Sturdy". */
   learned: string[];
-  /** Display strings, e.g. "White Dog unlocked Sturdy". */
+  /** Display strings, e.g. "Comet Pup unlocked Sturdy". */
   passiveUnlocks: string[];
 }
 

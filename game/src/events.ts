@@ -175,7 +175,7 @@ export interface GameStateSnapshot {
 /** The elite affix on a pending encounter, shown before the fight. */
 export interface EliteSnapshot {
   id: EliteId;
-  /** Prefixed display name ("Armored White Dog"). */
+  /** Prefixed display name ("Armored Comet Pup"). */
   name: string;
   /** What the affix does ("Defense ×1.5"). */
   description: string;

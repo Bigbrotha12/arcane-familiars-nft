@@ -402,7 +402,7 @@ describe('resolveTurn', () => {
     expect(result.playerResult.effectType).toBe(EffectType.MpHeal);
     expect(result.playerResult.targetId).toBe(player.uid);
     expect(result.playerResult.value).toBe(restored);
-    expect(result.playerResult.description).toBe(`White Dog guards and recovers ${restored} MP`);
+    expect(result.playerResult.description).toBe(`Comet Pup guards and recovers ${restored} MP`);
     expect(result.updatedPlayerFamiliar.currentMp).toBe(40 + restored);
 
     // Incoming direct damage is halved and marked guarded.
