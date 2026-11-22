@@ -65,8 +65,8 @@ const yellowFighter: FamiliarData = {
 
 const aquaSprite: FamiliarData = {
   id: 'aquaSprite',
-  name: 'Aqua Sprite',
-  description: 'A mystical water creature with strong healing and magic',
+  name: 'Ripple Drake',
+  description: 'A playful little water drake whose spiral tail stirs healing tides',
   stats: { hp: 90, maxHp: 90, mp: 100, maxMp: 100, attack: 40, defense: 50, arcane: 80, speed: 55 },
   abilities: ['waterJet', 'healpulse', 'sturdy'],
   passive: 'tidecaller',

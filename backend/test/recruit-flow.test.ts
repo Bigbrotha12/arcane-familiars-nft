@@ -174,7 +174,7 @@ describe('recruit bond through the battle route', () => {
     expect(first.rewards?.recruitedFamiliar).toBeUndefined();
     expect(first.rewards?.recruitProgress).toEqual({
       familiarId: 'aquaSprite',
-      name: 'Aqua Sprite',
+      name: 'Ripple Drake',
       bond: 1,
       needed: 3,
     });
@@ -183,14 +183,14 @@ describe('recruit bond through the battle route', () => {
     expect(second.rewards?.recruitedFamiliar).toBeUndefined();
     expect(second.rewards?.recruitProgress).toEqual({
       familiarId: 'aquaSprite',
-      name: 'Aqua Sprite',
+      name: 'Ripple Drake',
       bond: 2,
       needed: 3,
     });
 
     const third = await winBattle(anonId, makeWinnableBattle('battle-bond-3', 'aquaSprite', seed));
     expect(third.rewards?.recruitedFamiliar).toBe('aquaSprite');
-    expect(third.rewards?.recruitedName).toBe('Aqua Sprite');
+    expect(third.rewards?.recruitedName).toBe('Ripple Drake');
     expect(third.rewards?.recruitedLevel).toBe(1);
     expect(third.rewards?.recruitProgress).toBeUndefined();
 
