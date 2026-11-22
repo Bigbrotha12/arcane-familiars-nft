@@ -43,7 +43,8 @@ export const EFFECT_SPRITES = {
 // Partial keyed by familiar ids: sprite art is optional per familiar, so only familiars with art get entries (no empty configs).
 export const FAMILIAR_SPRITES: Partial<Record<keyof typeof FAMILIARS, FamiliarSpriteConfig>> = {
   aquaSprite: {
-    idle: { file: 'idle/aquaSprite_idle.png', frameWidth: 64, frameHeight: 64, frameRate: 24 },
+    idle: { file: 'idle/aquaSprite_idle.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
+    idleExcited: { file: 'idle_excited/aquaSprite_idle_excited.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
     abilityEffect: 'cast_water',
   },
   whiteDog: {
