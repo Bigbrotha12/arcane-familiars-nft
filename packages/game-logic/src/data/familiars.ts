@@ -87,8 +87,8 @@ const leafBunny: FamiliarData = {
 
 const sparkMouse: FamiliarData = {
   id: 'sparkMouse',
-  name: 'Spark Mouse',
-  description: 'A swift wind creature with lightning reflexes',
+  name: 'Zephyr Pip',
+  description: 'A quick little wind mouse whose great sky-blue ears ride every breeze',
   stats: { hp: 75, maxHp: 75, mp: 60, maxMp: 60, attack: 60, defense: 35, arcane: 65, speed: 90 },
   abilities: ['brave', 'quickstep'],
   passive: 'tailwind',
