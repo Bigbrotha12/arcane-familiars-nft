@@ -76,8 +76,8 @@ const aquaSprite: FamiliarData = {
 
 const leafBunny: FamiliarData = {
   id: 'leafBunny',
-  name: 'Leaf Bunny',
-  description: 'A gentle earth creature with solid defenses',
+  name: 'Fernhop',
+  description: 'A gentle meadow bunny whose broad leaf tail shelters its friends',
   stats: { hp: 110, maxHp: 110, mp: 70, maxMp: 70, attack: 50, defense: 80, arcane: 40, speed: 65 },
   abilities: ['sturdy', 'brave'],
   passive: 'bedrock',

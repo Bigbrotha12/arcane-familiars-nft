@@ -505,7 +505,7 @@ All players start by choosing 2 from these 5 common familiars:
 | whiteDog | Comet Pup | Light | 120 | 80 | 55 | 70 | 45 | 60 | brave, sturdy |
 | yellowFighter | Cinder Kit | Fire | 140 | 60 | 80 | 45 | 35 | 75 | brave |
 | aquaSprite | Ripple Drake | Water | 90 | 100 | 40 | 50 | 80 | 55 | healpulse, sturdy |
-| leafBunny | Leaf Bunny | Earth | 110 | 70 | 50 | 80 | 40 | 65 | sturdy, brave |
+| leafBunny | Fernhop | Earth | 110 | 70 | 50 | 80 | 40 | 65 | sturdy, brave |
 | sparkMouse | Spark Mouse | Wind | 75 | 60 | 60 | 35 | 65 | 90 | brave, quickstep |
 
 ### 1.5 Boss familiars (3 boss versions)
