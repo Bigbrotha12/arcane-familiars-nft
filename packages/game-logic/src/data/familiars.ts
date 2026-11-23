@@ -120,8 +120,8 @@ const shadowCat: FamiliarData = {
 
 const honeyBear: FamiliarData = {
   id: 'honeyBear',
-  name: 'Honey Bear',
-  description: 'A warm-hearted bruiser that protects its allies',
+  name: 'Honeyguard',
+  description: 'A sturdy bear cub in honeycomb amber armor who shields its friends',
   stats: { hp: 150, maxHp: 150, mp: 60, maxMp: 60, attack: 55, defense: 85, arcane: 35, speed: 45 },
   abilities: ['sturdy', 'rally', 'ironbash'],
   passive: 'battleCry',

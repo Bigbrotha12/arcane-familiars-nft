@@ -250,7 +250,7 @@ New playable (12):
 
 | Familiar | Affinity | Role | Region | Signature kit |
 |----------|----------|------|--------|---------------|
-| Honey Bear | Earth | Tank/support | Meadow | sturdy, honeyGuard (def buff + regen) |
+| Honeyguard | Earth | Tank/support | Meadow | sturdy, honeyGuard (def buff + regen) |
 | Petal Wisp | Light | Healer | Meadow | healpulse, pollenVeil (speed buff) |
 | Crystal Mole | Earth | Bruiser | Caves | ironbash, crystalShard |
 | Echo Bat | Wind | Speed/control | Caves | quickstep, sonicScreech (speed debuff) |
@@ -303,7 +303,7 @@ Keep the existing 8. Add 18:
 | purify | Cleanse + heal | 12 | Remove debuffs/DoTs, heal 10% | 3 | Petal Wisp |
 | thunderclap | Damage | 16 | 1.1× SPD-based damage | 2 | Echo Bat |
 | windWard | Self buff | 10 | +40% SPD for 2 | 3 | Echo Bat |
-| rally | Self buff | 10 | +25% ATK for 2 | 3 | Honey Bear |
+| rally | Self buff | 10 | +25% ATK for 2 | 3 | Honeyguard |
 | focus | Self buff | 10 | +25% ARC for 2 | 3 | Petal Wisp |
 
 Engineering requirement: generalize `AbilityData` to an `effects: AbilityEffect[]` list
@@ -384,7 +384,7 @@ Required type changes:
 - `FamiliarState` in the game event snapshot carries level, affinity list, status effects,
   and cooldowns.
 - Region 1 first-clear must not unlock `whiteDog` (already a starter). Give gold, an item,
-  and a guaranteed recruit of a Meadow species not offered as a starter (e.g. Honey Bear).
+  and a guaranteed recruit of a Meadow species not offered as a starter (e.g. Honeyguard).
 
 Add `packages/game-logic/src/utils/contentValidation.ts` and a `content.test.ts` that
 fails CI when:
