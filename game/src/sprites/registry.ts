@@ -47,6 +47,11 @@ export const FAMILIAR_SPRITES: Partial<Record<keyof typeof FAMILIARS, FamiliarSp
     idleExcited: { file: 'idle_excited/aquaSprite_idle_excited.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
     abilityEffect: 'cast_water',
   },
+  caveWarden: {
+    idle: { file: 'idle/caveWarden_idle.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
+    idleExcited: { file: 'idle_excited/caveWarden_idle_excited.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
+    abilityEffect: 'cast_water',
+  },
   leafBunny: {
     idle: { file: 'idle/leafBunny_idle.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
     idleExcited: { file: 'idle_excited/leafBunny_idle_excited.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
