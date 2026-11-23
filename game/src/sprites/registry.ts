@@ -57,6 +57,11 @@ export const FAMILIAR_SPRITES: Partial<Record<keyof typeof FAMILIARS, FamiliarSp
     idleExcited: { file: 'idle_excited/sparkMouse_idle_excited.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
     abilityEffect: 'cast_wind',
   },
+  tideTurtle: {
+    idle: { file: 'idle/tideTurtle_idle.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
+    idleExcited: { file: 'idle_excited/tideTurtle_idle_excited.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
+    abilityEffect: 'cast_water',
+  },
   whiteDog: {
     idle: { file: 'idle/whiteDog_idle.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
     idleExcited: { file: 'idle_excited/whiteDog_idle_excited.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
