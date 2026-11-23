@@ -30,7 +30,7 @@ function BattlePreview(): JSX.Element {
           </div>
 
           <div className="lg:col-span-7">
-            <figure aria-label="Example battle: Shadow Cat against the Cave Warden" className="w-full">
+            <figure aria-label="Example battle: Duskpaw against the Cave Warden" className="w-full">
               <div
                 aria-hidden="true"
                 className="relative aspect-[4/3] w-full overflow-hidden rounded-lg border-2 border-[#A78BFA]"
@@ -58,7 +58,7 @@ function BattlePreview(): JSX.Element {
                 <div
                   className={`absolute left-2 top-2 min-w-[122px] p-2 sm:left-3 sm:top-3 sm:min-w-[150px] sm:p-3 ${HUD_PANEL}`}
                 >
-                  <p className="font-display text-[0.8rem] font-semibold leading-tight sm:text-[0.95rem]">Shadow Cat</p>
+                  <p className="font-display text-[0.8rem] font-semibold leading-tight sm:text-[0.95rem]">Duskpaw</p>
                   <div className="mt-1.5 flex items-center gap-1.5">
                     <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/15 sm:h-2">
                       <div className="h-full rounded-full bg-teal" style={{ width: '78%' }} />

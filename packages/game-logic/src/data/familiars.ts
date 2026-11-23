@@ -109,8 +109,8 @@ const tideTurtle: FamiliarData = {
 
 const shadowCat: FamiliarData = {
   id: 'shadowCat',
-  name: 'Shadow Cat',
-  description: 'A stealthy dark creature with powerful strikes',
+  name: 'Duskpaw',
+  description: 'A sly violet-eyed kitten that strikes from the shadows at dusk',
   stats: { hp: 100, maxHp: 100, mp: 90, maxMp: 90, attack: 70, defense: 45, arcane: 75, speed: 85 },
   abilities: ['shadowstrike', 'quickstep'],
   passive: 'umbralHunger',
