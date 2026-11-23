@@ -194,7 +194,7 @@ describe('elite encounters', () => {
 
     const expected = applyElite(scaleEnemy(getFamiliar('tideTurtle')!, 2), 'hulking');
     expect(battle.enemyFamiliar.elite).toBe('hulking');
-    expect(battle.enemyFamiliar.familiarData.name).toBe('Hulking Tide Turtle');
+    expect(battle.enemyFamiliar.familiarData.name).toBe('Hulking Driftshell');
     expect(battle.enemyFamiliar.familiarData.stats).toEqual(expected.stats);
     expect(battle.enemyFamiliar.currentHp).toBe(expected.stats.maxHp);
   });
@@ -216,7 +216,7 @@ describe('elite encounters', () => {
     expect(res.status).toBe(200);
     const { battle } = (await res.json()) as { battle: BattleState };
     expect(battle.enemyFamiliar.elite).toBeUndefined();
-    expect(battle.enemyFamiliar.familiarData.name).toBe('Tide Turtle');
+    expect(battle.enemyFamiliar.familiarData.name).toBe('Driftshell');
     expect(battle.enemyFamiliar.familiarData.stats).toEqual(scaleEnemy(getFamiliar('tideTurtle')!, 2).stats);
   });
 

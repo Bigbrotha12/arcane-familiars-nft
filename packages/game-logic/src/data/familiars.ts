@@ -98,8 +98,8 @@ const sparkMouse: FamiliarData = {
 
 const tideTurtle: FamiliarData = {
   id: 'tideTurtle',
-  name: 'Tide Turtle',
-  description: 'A sturdy aquatic creature with balanced stats',
+  name: 'Driftshell',
+  description: 'A sturdy little sea turtle who rides the tides and shrugs off every blow',
   stats: { hp: 130, maxHp: 130, mp: 70, maxMp: 70, attack: 50, defense: 75, arcane: 50, speed: 40 },
   abilities: ['sturdy', 'healpulse'],
   passive: 'tidecaller',

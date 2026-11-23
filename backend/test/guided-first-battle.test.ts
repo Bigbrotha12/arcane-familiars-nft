@@ -217,7 +217,7 @@ describe('guided first battle: battle start', () => {
     expect(battle.guided).toBe(true);
     expect(battle.enemyLevel).toBe(MIN_LEVEL);
     expect(battle.enemyFamiliar.elite).toBeUndefined();
-    expect(battle.enemyFamiliar.familiarData.name).toBe('Tide Turtle');
+    expect(battle.enemyFamiliar.familiarData.name).toBe('Driftshell');
   });
 
   it('does not guide a player who has already finished a battle', async () => {
