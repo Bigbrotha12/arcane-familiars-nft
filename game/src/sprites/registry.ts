@@ -62,6 +62,11 @@ export const FAMILIAR_SPRITES: Partial<Record<keyof typeof FAMILIARS, FamiliarSp
     idleExcited: { file: 'idle_excited/meadowGuardian_idle_excited.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
     abilityEffect: 'cast_light',
   },
+  petalWisp: {
+    idle: { file: 'idle/petalWisp_idle.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
+    idleExcited: { file: 'idle_excited/petalWisp_idle_excited.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
+    abilityEffect: 'cast_light',
+  },
   shadowCat: {
     idle: { file: 'idle/shadowCat_idle.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
     idleExcited: { file: 'idle_excited/shadowCat_idle_excited.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
