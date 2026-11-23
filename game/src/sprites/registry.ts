@@ -67,6 +67,11 @@ export const FAMILIAR_SPRITES: Partial<Record<keyof typeof FAMILIARS, FamiliarSp
     idleExcited: { file: 'idle_excited/shadowCat_idle_excited.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
     abilityEffect: 'cast_dark',
   },
+  shadowLord: {
+    idle: { file: 'idle/shadowLord_idle.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
+    idleExcited: { file: 'idle_excited/shadowLord_idle_excited.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
+    abilityEffect: 'cast_dark',
+  },
   sparkMouse: {
     idle: { file: 'idle/sparkMouse_idle.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
     idleExcited: { file: 'idle_excited/sparkMouse_idle_excited.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
