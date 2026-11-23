@@ -11,7 +11,8 @@ Usage:
                             [--alpha-threshold 128] [--despeckle 4]
                             [--key-color 00ff00 --key-mode dominance
                              --key-tolerance 40 --key-softness 30]
-                            [--flop-cells 1,4] [--left] [--meta]
+                            [--layout-with DIR ...] [--flop-cells 1,4]
+                            [--left] [--meta]
 
     Grid sheet input (one sheet image, e.g. from an image model):
     assemble-spritesheet.py --input SHEET.png --grid 3x2 --output OUTPUT.png
@@ -57,7 +58,11 @@ Pipeline (all frames of one animation are treated as ONE unit):
    the largest cell) and the bottom-centre placement, because image models do
    not put the subject in the same spot in every cell. --subject-height pins the
    reference height (union box, or largest cell box) to H px so one creature
-   keeps the same on-screen size across animations.
+   keeps the same on-screen size across animations. --layout-with DIR (union
+   layout only, repeatable) adds frames that contribute to the union box
+   without being written, so two animations of one creature rendered from the
+   same pinned reference share one scale and one placement. The box and scale
+   used are always printed ("Layout box: (x0, y0, x1, y1) scale S ...").
 6. Area (box) downscale -> optional binary alpha -> optional despeckle ->
    optional shared palette (one palette for the whole sheet, so colours don't
    flicker between frames), optionally seeded from a reference image and pinned
@@ -220,6 +225,28 @@ def duration_frames(n_src: int, fps: float, src_fps: float, loop: bool) -> int:
     return max(2, round(source_duration(n_src, src_fps, loop) * fps))
 
 
+def key_frames(frames: list[Image.Image], args, key: tuple[int, int, int] | None) -> list[Image.Image]:
+    """Chroma key every frame (no-op without --key-color)."""
+    if key is None:
+        return frames
+    return [chroma_key(f, key, args.key_tolerance, args.key_softness, args.key_mode) for f in frames]
+
+
+def resample_frames(frames: list[Image.Image], args, duration: float | None,
+                    label: str = "") -> list[Image.Image]:
+    """Even temporal resample to --frames, or to the source duration when --fps is lower than --src-fps."""
+    if duration is not None and args.frames == 0 and args.fps < args.src_fps:
+        return resample(frames, duration_frames(len(frames), args.fps, args.src_fps, args.loop), args.loop)
+    out = resample(frames, args.frames, args.loop)
+    if duration is not None and args.frames > 0:
+        out_dur = len(out) / args.fps
+        if abs(out_dur - duration) > 0.1 * duration:
+            print(f"Warning: {len(out)} frames at {args.fps} fps play for {out_dur:.3f} s, "
+                  f"but the source is {duration:.3f} s; {len(out) / duration:.2f} fps would "
+                  f"preserve the source duration{label}", file=sys.stderr)
+    return out
+
+
 def frame_bbox(frame: Image.Image, thresh: int) -> tuple[int, int, int, int] | None:
     a = np.asarray(frame)[..., 3] > thresh
     rows, cols = np.any(a, axis=1), np.any(a, axis=0)
@@ -269,11 +296,17 @@ def paste_scaled(frame: Image.Image, box, scale: float, fs: int, padding: int, a
 
 
 def layout_union(frames: list[Image.Image], fs: int, padding: int, anchor: str, thresh: int,
-                 subject_height: int = 0) -> list[Image.Image]:
-    box = union_bbox(frames, thresh)
+                 subject_height: int = 0,
+                 layout_with: list[list[Image.Image]] | None = None) -> list[Image.Image]:
+    # --layout-with frames only widen the box: they are never written to the sheet.
+    shared = [f for group in (layout_with or []) for f in group]
+    box = union_bbox(frames + shared, thresh)
     if box is None:
         sys.exit("Error: all frames are empty")
     scale = fit_scale(box[2] - box[0], box[3] - box[1], fs, padding, subject_height)
+    n = len(layout_with or [])
+    note = f"(shared with {n} extra dir{'s' if n != 1 else ''})" if n else "(own frames)"
+    print(f"Layout box: ({box[0]}, {box[1]}, {box[2]}, {box[3]}) scale {scale:.4f} {note}")
     return [paste_scaled(f, box, scale, fs, padding, anchor) for f in frames]
 
 
@@ -557,8 +590,8 @@ def assemble(args) -> None:
     # Grid sheets carry no real source frame rate, so duration logic is skipped.
     duration = None if args.grid else source_duration(src_count, args.src_fps, args.loop)
 
-    if key is not None and not pre_keyed:
-        frames = [chroma_key(f, key, args.key_tolerance, args.key_softness, args.key_mode) for f in frames]
+    if not pre_keyed:
+        frames = key_frames(frames, args, key)
 
     if args.edge_clean > 0:
         cleaned = [clean_cell_edges(f, args.bbox_threshold, args.edge_clean) for f in frames]
@@ -568,19 +601,21 @@ def assemble(args) -> None:
               f"{sum(1 for n in removed if n)}/{len(removed)} cells "
               f"(per cell: {','.join(map(str, removed))})")
 
-    if duration is not None and args.frames == 0 and args.fps < args.src_fps:
-        n = duration_frames(src_count, args.fps, args.src_fps, args.loop)
-        frames = resample(frames, n, args.loop)
-    else:
-        frames = resample(frames, args.frames, args.loop)
-        if duration is not None and args.frames > 0:
-            out_dur = len(frames) / args.fps
-            if abs(out_dur - duration) > 0.1 * duration:
-                print(f"Warning: {len(frames)} frames at {args.fps} fps play for {out_dur:.3f} s, "
-                      f"but the source is {duration:.3f} s; {len(frames) / duration:.2f} fps would "
-                      f"preserve the source duration", file=sys.stderr)
+    frames = resample_frames(frames, args, duration)
     if args.flop_cells:
         frames = flop_cells(frames, args.flop_cells)
+
+    layout_with = []
+    for extra_dir in args.layout_with or []:
+        extra = key_frames(load_frames(extra_dir), args, key)
+        layout_with.append(resample_frames(extra, args,
+                                           source_duration(len(extra), args.src_fps, args.loop),
+                                           label=f" in {extra_dir}"))
+    if layout_with:
+        sizes = {f.size for f in frames} | {f.size for g in layout_with for f in g}
+        if len(sizes) > 1:
+            sys.exit("Error: --layout-with frames must be the same pixel size as the main input, found "
+                     + ", ".join(f"{w}x{h}" for w, h in sorted(sizes)))
     fs = args.frame_size
 
     if args.grid and args.cell_align == "per-cell":
@@ -588,7 +623,7 @@ def assemble(args) -> None:
                                 args.subject_height)
     elif args.fit == "global":
         cells = layout_union(frames, fs, args.padding, args.anchor, args.bbox_threshold,
-                             args.subject_height)
+                             args.subject_height, layout_with)
     else:
         cells = layout_per_frame(frames, fs, args.bbox_threshold, args.subject_height)
 
@@ -704,6 +739,10 @@ def main():
     p.add_argument("--flop-cells", metavar="I,I,...",
                    help="Mirror these frames horizontally (1-based indices into the post-resample "
                         "frames, e.g. 1,4) for image models that draw a cell facing the wrong way")
+    p.add_argument("--layout-with", metavar="DIR", action="append",
+                   help="Extra frame directory that shares the union layout box (scale and placement) "
+                        "with --input; its frames are keyed and resampled like the input but never "
+                        "written. Repeatable; requires the union layout (directory input, --fit global)")
     p.add_argument("--left", action="store_true",
                    help="Also write <output-stem>_left.png with EVERY frame mirrored horizontally in "
                         "place (frame order unchanged). Do not use -flop on a whole strip: that "
@@ -781,6 +820,14 @@ def main():
                      f"pass a directory of frame PNGs or add --grid COLSxROWS: {args.input}")
         if not os.path.isdir(args.input):
             sys.exit(f"Error: Input directory not found: {args.input}")
+
+    if args.layout_with:
+        if args.grid or args.fit != "global":
+            sys.exit("Error: --layout-with requires the union layout (directory input with --fit global); "
+                     "it does not apply to --grid or --fit per-frame")
+        for extra_dir in args.layout_with:
+            if not os.path.isdir(extra_dir):
+                sys.exit(f"Error: --layout-with directory not found: {extra_dir}")
     assemble(args)
 
 

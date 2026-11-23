@@ -71,6 +71,7 @@ python3 scripts/assemble-spritesheet.py --input INPUT_DIR --output OUTPUT.png [-
 - `--input DIR`: Directory containing PNG cutouts
 - `--output FILE`: Output spritesheet path
 - `--frame-size INT`: Frame size in pixels (default: 64)
+- `--layout-with DIR`: Extra frame directory (repeatable) that only contributes to the union layout box, so two animations of one creature rendered from the same pinned reference share one scale and placement. Requires the union layout (`--fit global`, no `--grid`); its frames are keyed and resampled like `--input` but never written. The box and scale used are always printed as `Layout box: (x0, y0, x1, y1) scale S (own frames|shared with N extra dirs)`
 
 **Example:**
 ```bash
