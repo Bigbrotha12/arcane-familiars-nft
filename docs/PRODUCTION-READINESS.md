@@ -253,7 +253,7 @@ New playable (12):
 | Honeyguard | Earth | Tank/support | Meadow | sturdy, honeyGuard (def buff + regen) |
 | Petal Wisp | Light | Healer | Meadow | healpulse, pollenVeil (speed buff) |
 | Geodig | Earth | Bruiser | Caves | ironbash, crystalShard |
-| Echo Bat | Wind | Speed/control | Caves | quickstep, sonicScreech (speed debuff) |
+| Pingwing | Wind | Speed/control | Caves | quickstep, sonicScreech (speed debuff) |
 | Thorn Wolf | Earth | Bleed DPS | Forest | brave, thornCoat (DoT/def) |
 | Moon Moth | Dark | Control | Forest | nightTerror, hex |
 | Ember Fox | Fire | Mage | Ember | fireball, cinderCloak |
@@ -301,8 +301,8 @@ Keep the existing 8. Add 18:
 | siphon | Damage + MP drain | 14 | 1.0× ARC + drain 15 MP | 3 | Ink Serpent |
 | runeShield | Shield | 12 | Absorb 30% max HP for 2 | 3 | Rune Golem |
 | purify | Cleanse + heal | 12 | Remove debuffs/DoTs, heal 10% | 3 | Petal Wisp |
-| thunderclap | Damage | 16 | 1.1× SPD-based damage | 2 | Echo Bat |
-| windWard | Self buff | 10 | +40% SPD for 2 | 3 | Echo Bat |
+| thunderclap | Damage | 16 | 1.1× SPD-based damage | 2 | Pingwing |
+| windWard | Self buff | 10 | +40% SPD for 2 | 3 | Pingwing |
 | rally | Self buff | 10 | +25% ATK for 2 | 3 | Honeyguard |
 | focus | Self buff | 10 | +25% ARC for 2 | 3 | Petal Wisp |
 

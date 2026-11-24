@@ -153,8 +153,8 @@ const crystalMole: FamiliarData = {
 
 const echoBat: FamiliarData = {
   id: 'echoBat',
-  name: 'Echo Bat',
-  description: 'A swift cave dweller that strikes before it is seen',
+  name: 'Pingwing',
+  description: 'A swift little cave bat that maps the dark with glowing sound-ring ears',
   stats: { hp: 80, maxHp: 80, mp: 80, maxMp: 80, attack: 55, defense: 35, arcane: 75, speed: 100 },
   abilities: ['quickstep', 'windWard', 'thunderclap'],
   passive: 'tailwind',
