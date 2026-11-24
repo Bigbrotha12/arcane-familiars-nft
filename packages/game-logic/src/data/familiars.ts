@@ -164,8 +164,8 @@ const echoBat: FamiliarData = {
 
 const thornWolf: FamiliarData = {
   id: 'thornWolf',
-  name: 'Thorn Wolf',
-  description: 'A feral guardian wrapped in living thorns',
+  name: 'Briarfang',
+  description: 'A fierce young wolf armored in living thorns that bristle when it howls',
   stats: { hp: 115, maxHp: 115, mp: 65, maxMp: 65, attack: 85, defense: 55, arcane: 45, speed: 80 },
   abilities: ['brave', 'thornCoat', 'rootSnare'],
   passive: 'relayInstinct',

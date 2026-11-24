@@ -254,7 +254,7 @@ New playable (12):
 | Petal Wisp | Light | Healer | Meadow | healpulse, pollenVeil (speed buff) |
 | Geodig | Earth | Bruiser | Caves | ironbash, crystalShard |
 | Pingwing | Wind | Speed/control | Caves | quickstep, sonicScreech (speed debuff) |
-| Thorn Wolf | Earth | Bleed DPS | Forest | brave, thornCoat (DoT/def) |
+| Briarfang | Earth | Bleed DPS | Forest | brave, thornCoat (DoT/def) |
 | Moon Moth | Dark | Control | Forest | nightTerror, hex |
 | Ember Fox | Fire | Mage | Ember | fireball, cinderCloak |
 | Magma Hound | Fire/Earth | Bruiser | Ember | flameLash, magmaArmor |
@@ -293,7 +293,7 @@ Keep the existing 8. Add 18:
 | frostbite | Damage + debuff | 14 | 1.2× ARC + -30% SPD for 2 | 2 | Flurrybun |
 | glacialWard | Shield | 12 | Absorb 25% max HP for 2 | 3 | Glacier Owl |
 | frozenTide | Damage + control | 18 | 1.4× ARC + 35% Freeze 1 turn | 4 | Glacier Owl |
-| thornCoat | Self buff | 10 | +30% DEF + Thorns 6 for 2 | 3 | Thorn Wolf |
+| thornCoat | Self buff | 10 | +30% DEF + Thorns 6 for 2 | 3 | Briarfang |
 | rootSnare | Debuff | 10 | -35% SPD for 2 | 2 | Fernhop |
 | nightTerror | Damage + debuff | 16 | 1.3× ARC + -20% ATK for 2 | 3 | Moon Moth |
 | lifedrain | Damage + heal | 16 | 1.2× ARC, heal 50% of damage | 3 | Ink Serpent |
