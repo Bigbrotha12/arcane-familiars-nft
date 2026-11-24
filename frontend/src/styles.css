@@ -171,6 +171,24 @@
       transform: scale(1);
     }
   }
+
+  /* Landing page twinkles: tiny sparkles that fade and scale in place. */
+  .landing-twinkle {
+    animation: landing-twinkle 2.8s ease-in-out infinite;
+  }
+
+  @keyframes landing-twinkle {
+    0%,
+    100% {
+      opacity: 0.15;
+      transform: scale(0.7) rotate(0deg);
+    }
+
+    50% {
+      opacity: 1;
+      transform: scale(1) rotate(20deg);
+    }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -178,6 +196,12 @@
   .landing-rise,
   .landing-pop-in,
   .animate-float {
+    animation: none;
+  }
+
+  /* Decorative sparkles are hidden entirely instead of freezing mid-twinkle. */
+  .landing-twinkle {
+    display: none;
     animation: none;
   }
 

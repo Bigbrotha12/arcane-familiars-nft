@@ -3,8 +3,7 @@ import fireBomb from '@/assets/landing/item-fire_bomb.webp';
 import luckyCoin from '@/assets/landing/item-lucky_coin.webp';
 import phoenixFeather from '@/assets/landing/item-phoenix_feather.webp';
 import potionSmall from '@/assets/landing/item-potion_small.webp';
-import whiteDogPortrait from '@/assets/landing/familiar-whiteDog.webp';
-import aquaSpritePortrait from '@/assets/landing/familiar-aquaSprite.webp';
+import { portraitFor } from '@/components/landing/landingData';
 
 interface Step {
   title: string;
@@ -19,7 +18,7 @@ const STEPS: Step[] = [
     illustration: (
       <span className="flex items-end">
         <img
-          src={whiteDogPortrait}
+          src={portraitFor('emberFox')}
           alt=""
           width={256}
           height={256}
@@ -28,7 +27,7 @@ const STEPS: Step[] = [
           className="h-12 w-12 object-contain"
         />
         <img
-          src={aquaSpritePortrait}
+          src={portraitFor('frostHare')}
           alt=""
           width={256}
           height={256}

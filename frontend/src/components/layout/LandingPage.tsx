@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import Nav from '@/components/layout/Nav';
 import Footer from '@/components/layout/Footer';
 import Hero from '@/components/landing/Hero';
+import FamiliarCodex from '@/components/landing/FamiliarCodex';
 import Areas from '@/components/landing/Areas';
 import HowItWorks from '@/components/landing/HowItWorks';
 import BattlePreview from '@/components/landing/BattlePreview';
@@ -14,6 +15,7 @@ export default function LandingPage(): JSX.Element {
 
       <main>
         <Hero />
+        <FamiliarCodex />
         <Areas />
         <HowItWorks />
         <BattlePreview />
