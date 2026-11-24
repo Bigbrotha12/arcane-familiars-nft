@@ -230,8 +230,8 @@ const glacierOwl: FamiliarData = {
 
 const inkSerpent: FamiliarData = {
   id: 'inkSerpent',
-  name: 'Ink Serpent',
-  description: 'A drowned scholar that poisons with forbidden ink',
+  name: 'Quillcoil',
+  description: 'A drowned scholar serpent that poisons foes with forbidden ink',
   stats: { hp: 110, maxHp: 110, mp: 115, maxMp: 115, attack: 50, defense: 55, arcane: 95, speed: 65 },
   abilities: ['hex', 'siphon', 'lifedrain'],
   passive: 'umbralHunger',

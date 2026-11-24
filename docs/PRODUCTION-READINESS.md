@@ -260,7 +260,7 @@ New playable (12):
 | Basaltusk | Fire/Earth | Bruiser | Ember | flameLash, magmaArmor |
 | Flurrybun | Water | Speed | Frostpeak | quickstep, frostbite |
 | Hoarfrost | Water/Wind | Control | Frostpeak | frozenTide, glacialWard |
-| Ink Serpent | Water/Dark | DoT | Archive | hex, siphon |
+| Quillcoil | Water/Dark | DoT | Archive | hex, siphon |
 | Rune Golem | Earth | Tank | Archive | runeShield, ironbash |
 
 Bosses (6): meadowGuardian, caveWarden, shadowLord, emberTitan, frostQueen,
@@ -296,9 +296,9 @@ Keep the existing 8. Add 18:
 | thornCoat | Self buff | 10 | +30% DEF + Thorns 6 for 2 | 3 | Briarfang |
 | rootSnare | Debuff | 10 | -35% SPD for 2 | 2 | Fernhop |
 | nightTerror | Damage + debuff | 16 | 1.3× ARC + -20% ATK for 2 | 3 | Lunadust |
-| lifedrain | Damage + heal | 16 | 1.2× ARC, heal 50% of damage | 3 | Ink Serpent |
+| lifedrain | Damage + heal | 16 | 1.2× ARC, heal 50% of damage | 3 | Quillcoil |
 | hex | DoT | 12 | 10/turn for 3 | 3 | Lunadust |
-| siphon | Damage + MP drain | 14 | 1.0× ARC + drain 15 MP | 3 | Ink Serpent |
+| siphon | Damage + MP drain | 14 | 1.0× ARC + drain 15 MP | 3 | Quillcoil |
 | runeShield | Shield | 12 | Absorb 30% max HP for 2 | 3 | Rune Golem |
 | purify | Cleanse + heal | 12 | Remove debuffs/DoTs, heal 10% | 3 | Petal Wisp |
 | thunderclap | Damage | 16 | 1.1× SPD-based damage | 2 | Pingwing |

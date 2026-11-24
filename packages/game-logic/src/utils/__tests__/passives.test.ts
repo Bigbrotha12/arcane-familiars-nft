@@ -76,13 +76,13 @@ describe('passiveCombos', () => {
     const fox = getFamiliar('emberFox')!;
     const serpent = getFamiliar('inkSerpent')!;
     const combos = passiveCombos(fox, 5, serpent, 9);
-    expect(combos).toContain("Kindling boosts Ink Serpent's Hex");
+    expect(combos).toContain("Kindling boosts Quillcoil's Hex");
   });
 
   it('treats rank-II abilities as their base id', () => {
     const fox = getFamiliar('emberFox')!;
     const serpent = getFamiliar('inkSerpent')!;
-    expect(passiveCombos(fox, 5, serpent, 12)).toContain("Kindling boosts Ink Serpent's Hex");
+    expect(passiveCombos(fox, 5, serpent, 12)).toContain("Kindling boosts Quillcoil's Hex");
   });
 
   it('only counts unlocked passives and never self-combos', () => {
