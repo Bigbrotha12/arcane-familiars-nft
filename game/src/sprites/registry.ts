@@ -102,6 +102,11 @@ export const FAMILIAR_SPRITES: Partial<Record<keyof typeof FAMILIARS, FamiliarSp
     idleExcited: { file: 'idle_excited/runeGolem_idle_excited.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
     abilityEffect: 'cast_earth',
   },
+  emberTitan: {
+    idle: { file: 'idle/emberTitan_idle.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
+    idleExcited: { file: 'idle_excited/emberTitan_idle_excited.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
+    abilityEffect: 'fire_attack',
+  },
   honeyBear: {
     idle: { file: 'idle/honeyBear_idle.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
     idleExcited: { file: 'idle_excited/honeyBear_idle_excited.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
