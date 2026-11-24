@@ -250,7 +250,7 @@ New playable (12):
 
 | Familiar | Affinity | Role | Region | Signature kit |
 |----------|----------|------|--------|---------------|
-| Honeyguard | Earth | Tank/support | Meadow | sturdy, honeyGuard (def buff + regen) |
+| Honeyguard | Earth | Tank/support | Meadow | sturdy, waxWard (def buff + regen) |
 | Petal Wisp | Light | Healer | Meadow | healpulse, pollenVeil (speed buff) |
 | Geodig | Earth | Bruiser | Caves | ironbash, crystalShard |
 | Pingwing | Wind | Speed/control | Caves | quickstep, sonicScreech (speed debuff) |
