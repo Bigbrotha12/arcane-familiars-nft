@@ -261,7 +261,7 @@ New playable (12):
 | Flurrybun | Water | Speed | Frostpeak | quickstep, frostbite |
 | Hoarfrost | Water/Wind | Control | Frostpeak | frozenTide, glacialWard |
 | Quillcoil | Water/Dark | DoT | Archive | hex, siphon |
-| Rune Golem | Earth | Tank | Archive | runeShield, ironbash |
+| Glyphstone | Earth | Tank | Archive | runeShield, ironbash |
 
 Bosses (6): meadowGuardian, caveWarden, shadowLord, emberTitan, frostQueen,
 archiveKeeper. Bosses use phases and one signature mechanic; they are not capturable.
@@ -299,7 +299,7 @@ Keep the existing 8. Add 18:
 | lifedrain | Damage + heal | 16 | 1.2× ARC, heal 50% of damage | 3 | Quillcoil |
 | hex | DoT | 12 | 10/turn for 3 | 3 | Lunadust |
 | siphon | Damage + MP drain | 14 | 1.0× ARC + drain 15 MP | 3 | Quillcoil |
-| runeShield | Shield | 12 | Absorb 30% max HP for 2 | 3 | Rune Golem |
+| runeShield | Shield | 12 | Absorb 30% max HP for 2 | 3 | Glyphstone |
 | purify | Cleanse + heal | 12 | Remove debuffs/DoTs, heal 10% | 3 | Petal Wisp |
 | thunderclap | Damage | 16 | 1.1× SPD-based damage | 2 | Pingwing |
 | windWard | Self buff | 10 | +40% SPD for 2 | 3 | Pingwing |

@@ -241,8 +241,8 @@ const inkSerpent: FamiliarData = {
 
 const runeGolem: FamiliarData = {
   id: 'runeGolem',
-  name: 'Rune Golem',
-  description: 'An ancient stone construct covered in runes',
+  name: 'Glyphstone',
+  description: 'An ancient sandstone construct whose carved runes still glow with old magic',
   stats: { hp: 180, maxHp: 180, mp: 90, maxMp: 90, attack: 60, defense: 130, arcane: 55, speed: 30 },
   abilities: ['runeShield', 'ironbash', 'sturdy'],
   passive: 'secondWind',
