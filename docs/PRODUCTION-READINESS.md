@@ -258,7 +258,7 @@ New playable (12):
 | Moon Moth | Dark | Control | Forest | nightTerror, hex |
 | Ember Fox | Fire | Mage | Ember | fireball, cinderCloak |
 | Magma Hound | Fire/Earth | Bruiser | Ember | flameLash, magmaArmor |
-| Frost Hare | Water | Speed | Frostpeak | quickstep, frostbite |
+| Flurrybun | Water | Speed | Frostpeak | quickstep, frostbite |
 | Glacier Owl | Water/Wind | Control | Frostpeak | frozenTide, glacialWard |
 | Ink Serpent | Water/Dark | DoT | Archive | hex, siphon |
 | Rune Golem | Earth | Tank | Archive | runeShield, ironbash |
@@ -290,7 +290,7 @@ Keep the existing 8. Add 18:
 | flameLash | Damage + DoT | 14 | 1.3× ATK + Burn 6/turn for 3 | 3 | Ember Fox |
 | cinderCloak | Self buff | 10 | +30% ARC for 2 | 3 | Ember Fox |
 | magmaArmor | Self buff | 12 | +40% DEF for 2 | 3 | Magma Hound |
-| frostbite | Damage + debuff | 14 | 1.2× ARC + -30% SPD for 2 | 2 | Frost Hare |
+| frostbite | Damage + debuff | 14 | 1.2× ARC + -30% SPD for 2 | 2 | Flurrybun |
 | glacialWard | Shield | 12 | Absorb 25% max HP for 2 | 3 | Glacier Owl |
 | frozenTide | Damage + control | 18 | 1.4× ARC + 35% Freeze 1 turn | 4 | Glacier Owl |
 | thornCoat | Self buff | 10 | +30% DEF + Thorns 6 for 2 | 3 | Thorn Wolf |

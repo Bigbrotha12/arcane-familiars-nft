@@ -208,8 +208,8 @@ const magmaHound: FamiliarData = {
 
 const frostHare: FamiliarData = {
   id: 'frostHare',
-  name: 'Frost Hare',
-  description: 'A quick-footed hare that leaves frost in its wake',
+  name: 'Flurrybun',
+  description: 'A quick-footed snow hare whose thumping paws leave frost in its wake',
   stats: { hp: 90, maxHp: 90, mp: 90, maxMp: 90, attack: 60, defense: 45, arcane: 70, speed: 95 },
   abilities: ['quickstep', 'frostbite'],
   passive: 'relayInstinct',
