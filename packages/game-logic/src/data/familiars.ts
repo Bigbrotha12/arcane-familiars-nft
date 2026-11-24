@@ -175,8 +175,8 @@ const thornWolf: FamiliarData = {
 
 const moonMoth: FamiliarData = {
   id: 'moonMoth',
-  name: 'Moon Moth',
-  description: 'A nocturnal caster that curses from the shadows',
+  name: 'Lunadust',
+  description: 'A sly nocturnal moth that curses foes with crescent-marked wings',
   stats: { hp: 95, maxHp: 95, mp: 110, maxMp: 110, attack: 40, defense: 45, arcane: 95, speed: 75 },
   abilities: ['nightTerror', 'hex', 'focus'],
   passive: 'umbralHunger',
