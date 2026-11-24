@@ -45,6 +45,7 @@ const PORTRAIT_ART_IDS = new Set([
   'frostHare',
   'thornWolf',
   'moonMoth',
+  'emberFox',
 ]);
 
 export function preloadFamiliarPortraits(scene: Phaser.Scene): void {
