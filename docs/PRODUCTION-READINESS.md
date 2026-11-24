@@ -257,7 +257,7 @@ New playable (12):
 | Briarfang | Earth | Bleed DPS | Forest | brave, thornCoat (DoT/def) |
 | Lunadust | Dark | Control | Forest | nightTerror, hex |
 | Foxfire | Fire | Mage | Ember | fireball, cinderCloak |
-| Magma Hound | Fire/Earth | Bruiser | Ember | flameLash, magmaArmor |
+| Basaltusk | Fire/Earth | Bruiser | Ember | flameLash, magmaArmor |
 | Flurrybun | Water | Speed | Frostpeak | quickstep, frostbite |
 | Glacier Owl | Water/Wind | Control | Frostpeak | frozenTide, glacialWard |
 | Ink Serpent | Water/Dark | DoT | Archive | hex, siphon |
@@ -289,7 +289,7 @@ Keep the existing 8. Add 18:
 |---------|------|----|--------|----------|----------------|
 | flameLash | Damage + DoT | 14 | 1.3× ATK + Burn 6/turn for 3 | 3 | Foxfire |
 | cinderCloak | Self buff | 10 | +30% ARC for 2 | 3 | Foxfire |
-| magmaArmor | Self buff | 12 | +40% DEF for 2 | 3 | Magma Hound |
+| magmaArmor | Self buff | 12 | +40% DEF for 2 | 3 | Basaltusk |
 | frostbite | Damage + debuff | 14 | 1.2× ARC + -30% SPD for 2 | 2 | Flurrybun |
 | glacialWard | Shield | 12 | Absorb 25% max HP for 2 | 3 | Glacier Owl |
 | frozenTide | Damage + control | 18 | 1.4× ARC + 35% Freeze 1 turn | 4 | Glacier Owl |

@@ -197,8 +197,8 @@ const emberFox: FamiliarData = {
 
 const magmaHound: FamiliarData = {
   id: 'magmaHound',
-  name: 'Magma Hound',
-  description: 'A relentless hound with molten armor',
+  name: 'Basaltusk',
+  description: 'A relentless hound clad in basalt plates with lava burning in the seams',
   stats: { hp: 145, maxHp: 145, mp: 70, maxMp: 70, attack: 74, defense: 70, arcane: 50, speed: 55 },
   abilities: ['brave', 'magmaArmor', 'flameLash'],
   passive: 'kindling',
