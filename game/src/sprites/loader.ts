@@ -52,6 +52,7 @@ const PORTRAIT_ART_IDS = new Set([
   'runeGolem',
   'emberTitan',
   'frostQueen',
+  'archiveKeeper',
 ]);
 
 export function preloadFamiliarPortraits(scene: Phaser.Scene): void {
