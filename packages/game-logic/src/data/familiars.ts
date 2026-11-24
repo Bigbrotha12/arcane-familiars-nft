@@ -219,8 +219,8 @@ const frostHare: FamiliarData = {
 
 const glacierOwl: FamiliarData = {
   id: 'glacierOwl',
-  name: 'Glacier Owl',
-  description: 'A patient guardian of the high peaks',
+  name: 'Hoarfrost',
+  description: 'A patient owl guardian of the high peaks, cloaked in glacier-crystal feathers',
   stats: { hp: 120, maxHp: 120, mp: 120, maxMp: 120, attack: 45, defense: 65, arcane: 100, speed: 60 },
   abilities: ['frozenTide', 'glacialWard', 'healpulse'],
   passive: 'manaSpring',

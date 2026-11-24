@@ -259,7 +259,7 @@ New playable (12):
 | Foxfire | Fire | Mage | Ember | fireball, cinderCloak |
 | Basaltusk | Fire/Earth | Bruiser | Ember | flameLash, magmaArmor |
 | Flurrybun | Water | Speed | Frostpeak | quickstep, frostbite |
-| Glacier Owl | Water/Wind | Control | Frostpeak | frozenTide, glacialWard |
+| Hoarfrost | Water/Wind | Control | Frostpeak | frozenTide, glacialWard |
 | Ink Serpent | Water/Dark | DoT | Archive | hex, siphon |
 | Rune Golem | Earth | Tank | Archive | runeShield, ironbash |
 
@@ -291,8 +291,8 @@ Keep the existing 8. Add 18:
 | cinderCloak | Self buff | 10 | +30% ARC for 2 | 3 | Foxfire |
 | magmaArmor | Self buff | 12 | +40% DEF for 2 | 3 | Basaltusk |
 | frostbite | Damage + debuff | 14 | 1.2× ARC + -30% SPD for 2 | 2 | Flurrybun |
-| glacialWard | Shield | 12 | Absorb 25% max HP for 2 | 3 | Glacier Owl |
-| frozenTide | Damage + control | 18 | 1.4× ARC + 35% Freeze 1 turn | 4 | Glacier Owl |
+| glacialWard | Shield | 12 | Absorb 25% max HP for 2 | 3 | Hoarfrost |
+| frozenTide | Damage + control | 18 | 1.4× ARC + 35% Freeze 1 turn | 4 | Hoarfrost |
 | thornCoat | Self buff | 10 | +30% DEF + Thorns 6 for 2 | 3 | Briarfang |
 | rootSnare | Debuff | 10 | -35% SPD for 2 | 2 | Fernhop |
 | nightTerror | Damage + debuff | 16 | 1.3× ARC + -20% ATK for 2 | 3 | Lunadust |
