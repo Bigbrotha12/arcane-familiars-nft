@@ -252,7 +252,7 @@ New playable (12):
 |----------|----------|------|--------|---------------|
 | Honeyguard | Earth | Tank/support | Meadow | sturdy, honeyGuard (def buff + regen) |
 | Petal Wisp | Light | Healer | Meadow | healpulse, pollenVeil (speed buff) |
-| Crystal Mole | Earth | Bruiser | Caves | ironbash, crystalShard |
+| Geodig | Earth | Bruiser | Caves | ironbash, crystalShard |
 | Echo Bat | Wind | Speed/control | Caves | quickstep, sonicScreech (speed debuff) |
 | Thorn Wolf | Earth | Bleed DPS | Forest | brave, thornCoat (DoT/def) |
 | Moon Moth | Dark | Control | Forest | nightTerror, hex |

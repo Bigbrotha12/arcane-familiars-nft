@@ -142,8 +142,8 @@ const petalWisp: FamiliarData = {
 
 const crystalMole: FamiliarData = {
   id: 'crystalMole',
-  name: 'Crystal Mole',
-  description: 'A burrowing tank with crystal-hard hide',
+  name: 'Geodig',
+  description: 'A stubborn burrowing mole whose crystal-studded back shrugs off any blow',
   stats: { hp: 135, maxHp: 135, mp: 55, maxMp: 55, attack: 75, defense: 90, arcane: 40, speed: 35 },
   abilities: ['ironbash', 'thornCoat'],
   passive: 'bedrock',
