@@ -186,8 +186,8 @@ const moonMoth: FamiliarData = {
 
 const emberFox: FamiliarData = {
   id: 'emberFox',
-  name: 'Ember Fox',
-  description: 'A cunning fire mage with a burning tail',
+  name: 'Foxfire',
+  description: 'A sly charcoal fox mage whose tail burns with living flame',
   stats: { hp: 100, maxHp: 100, mp: 110, maxMp: 110, attack: 45, defense: 45, arcane: 100, speed: 70 },
   abilities: ['fireball', 'flameLash', 'cinderCloak'],
   passive: 'kindling',

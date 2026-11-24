@@ -256,7 +256,7 @@ New playable (12):
 | Pingwing | Wind | Speed/control | Caves | quickstep, sonicScreech (speed debuff) |
 | Briarfang | Earth | Bleed DPS | Forest | brave, thornCoat (DoT/def) |
 | Lunadust | Dark | Control | Forest | nightTerror, hex |
-| Ember Fox | Fire | Mage | Ember | fireball, cinderCloak |
+| Foxfire | Fire | Mage | Ember | fireball, cinderCloak |
 | Magma Hound | Fire/Earth | Bruiser | Ember | flameLash, magmaArmor |
 | Flurrybun | Water | Speed | Frostpeak | quickstep, frostbite |
 | Glacier Owl | Water/Wind | Control | Frostpeak | frozenTide, glacialWard |
@@ -287,8 +287,8 @@ Keep the existing 8. Add 18:
 
 | Ability | Type | MP | Effect | Cooldown | Owner examples |
 |---------|------|----|--------|----------|----------------|
-| flameLash | Damage + DoT | 14 | 1.3× ATK + Burn 6/turn for 3 | 3 | Ember Fox |
-| cinderCloak | Self buff | 10 | +30% ARC for 2 | 3 | Ember Fox |
+| flameLash | Damage + DoT | 14 | 1.3× ATK + Burn 6/turn for 3 | 3 | Foxfire |
+| cinderCloak | Self buff | 10 | +30% ARC for 2 | 3 | Foxfire |
 | magmaArmor | Self buff | 12 | +40% DEF for 2 | 3 | Magma Hound |
 | frostbite | Damage + debuff | 14 | 1.2× ARC + -30% SPD for 2 | 2 | Flurrybun |
 | glacialWard | Shield | 12 | Absorb 25% max HP for 2 | 3 | Glacier Owl |
