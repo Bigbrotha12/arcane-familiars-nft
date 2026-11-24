@@ -57,6 +57,11 @@ export const FAMILIAR_SPRITES: Partial<Record<keyof typeof FAMILIARS, FamiliarSp
     idleExcited: { file: 'idle_excited/crystalMole_idle_excited.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
     abilityEffect: 'cast_earth',
   },
+  echoBat: {
+    idle: { file: 'idle/echoBat_idle.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
+    idleExcited: { file: 'idle_excited/echoBat_idle_excited.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
+    abilityEffect: 'cast_wind',
+  },
   honeyBear: {
     idle: { file: 'idle/honeyBear_idle.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
     idleExcited: { file: 'idle_excited/honeyBear_idle_excited.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },

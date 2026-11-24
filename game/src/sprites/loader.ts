@@ -41,6 +41,7 @@ const PORTRAIT_ART_IDS = new Set([
   'petalWisp',
   'honeyBear',
   'crystalMole',
+  'echoBat',
 ]);
 
 export function preloadFamiliarPortraits(scene: Phaser.Scene): void {
