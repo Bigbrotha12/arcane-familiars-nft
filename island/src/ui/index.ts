@@ -16,6 +16,7 @@ import './gate.css';
 import './tutorial.css';
 import './screens.css';
 import './team.css';
+import './touch.css';
 import { BannerView } from './banner.ts';
 import { BoonScreen } from './boon.ts';
 import { GateScreen } from './gate.ts';
@@ -26,8 +27,13 @@ import { SummaryScreen } from './summary.ts';
 import { TitleScreen } from './title.ts';
 import { TeamSelectScreen } from './team.ts';
 import { TutorialPanel } from './tutorial.ts';
+import { TouchModeManager } from './touch-mode.ts';
+import type { UiControlEvent, UiControls } from './controls.ts';
+import { icon } from './icons.ts';
 
-export function createUi(root: HTMLElement): UiSystem {
+export type UiWithControls = UiSystem & { assistAttack(): void; controls: UiControls };
+
+export function createUi(root: HTMLElement): UiWithControls {
   const container = document.createElement('div');
   container.className = 'af-ui';
   root.appendChild(container);
@@ -43,6 +49,13 @@ export function createUi(root: HTMLElement): UiSystem {
   const summary = new SummaryScreen();
   const teamSelect = new TeamSelectScreen();
 
+  const portraitCover = document.createElement('section');
+  portraitCover.className = 'portrait-cover';
+  portraitCover.dataset.testid = 'portrait-cover';
+  portraitCover.setAttribute('role', 'dialog');
+  portraitCover.setAttribute('aria-label', 'Turn your phone sideways');
+  portraitCover.innerHTML = `<div class="portrait-cover-card"><span class="portrait-phone" aria-hidden="true">${icon('fullscreen')}</span><h2>Turn your phone sideways</h2><p>Skybound Meadow plays best in landscape.</p></div>`;
+
   container.append(
     hud.vignette,
     hud.layer,
@@ -54,21 +67,58 @@ export function createUi(root: HTMLElement): UiSystem {
     pause.layer,
     summary.layer,
     teamSelect.layer,
-    gate.layer
+    gate.layer,
+    portraitCover
   );
 
   let currentAim: AimMode = 'auto';
+  const controls: UiControls = {
+    onControl: null,
+    onTouchModeChange: null,
+    onPortraitPause: null,
+    onAttemptFullscreen: null,
+    isTouchMode: () => touch.isTouch(),
+  };
 
-  const applyAim = (mode: AimMode): void => {
-    if (mode !== 'auto' && mode !== 'mouse') return;
-    currentAim = mode;
+  const applyMode = (): void => {
+    const mode = touch.isTouch() ? 'touch' : currentAim;
     title.setAimMode(mode);
     hud.setAimMode(mode);
     tutorial.setAimMode(mode);
     pause.setAimMode(mode);
+    teamSelect.setAimMode(mode);
+    gate.setAimMode(mode);
+    boon.setAimMode(mode);
+    title.setTouchMode(touch.isTouch());
+    hud.setTouchMode(touch.isTouch());
+    hint.setTouchMode(touch.isTouch());
   };
 
-  const ui: UiSystem & { assistAttack(): void } = {
+  const applyAim = (mode: AimMode): void => {
+    if (mode !== 'auto' && mode !== 'mouse') return;
+    currentAim = mode;
+    applyMode();
+  };
+
+  const touch = new TouchModeManager(container, {
+    onChange: (isTouch) => {
+      controls.onTouchModeChange?.(isTouch);
+      applyMode();
+      if (isTouch) hud.setTouchMode(true);
+    },
+    onPortraitPause: () => {
+      controls.onPortraitPause?.();
+    },
+  });
+
+  hud.onControl = (event: UiControlEvent) => {
+    controls.onControl?.(event);
+  };
+  title.onPlayTouch = () => controls.onAttemptFullscreen?.();
+  applyMode();
+
+  const ui: UiWithControls = {
+    controls,
     onSettingsChanged: null,
     onTutorialSkip: null,
     showGate(): Promise<void> {
@@ -85,7 +135,7 @@ export function createUi(root: HTMLElement): UiSystem {
       hud.show(false);
       hint.show(null);
       tutorial.update(null);
-      title.setAimMode(currentAim);
+      applyMode();
       return title.show(options);
     },
     tutorial(view: TutorialView | null): void {

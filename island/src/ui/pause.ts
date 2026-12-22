@@ -1,4 +1,5 @@
 import type { AimMode, PlayableId, Settings } from '../core/contracts.ts';
+import type { KeyMode } from './keys.ts';
 import { cloneSettings, focusableIn } from './dom.ts';
 import { createPadListener, type PadAction } from './gamepad.ts';
 import { icon } from './icons.ts';
@@ -28,7 +29,7 @@ export class PauseScreen {
   private fullscreenBtn: HTMLButtonElement;
   private fullscreenLabel: HTMLElement;
   private settings: Settings = { music: 0.7, sfx: 0.8, shake: true, quality: 'high', aim: 'auto' };
-  private guideMode: AimMode = 'auto';
+  private guideMode: KeyMode = 'auto';
   private team: PlayableId[] = [...STARTER_ORDER];
   private view: 'main' | 'guide' = 'main';
   private resolve: ((r: PauseResult) => void) | null = null;
@@ -238,14 +239,14 @@ export class PauseScreen {
       return;
     }
     this.settings.aim = mode;
-    this.guideMode = mode;
+    this.guideMode = this.layer.closest('.is-touch') ? 'touch' : mode;
     this.applyAim();
     if (this.view === 'guide') this.renderGuide();
     this.notify();
   }
 
-  setAimMode(mode: AimMode): void {
-    if (mode !== 'auto' && mode !== 'mouse') return;
+  setAimMode(mode: KeyMode): void {
+    if (mode !== 'auto' && mode !== 'mouse' && mode !== 'touch') return;
     if (this.guideMode === mode) return;
     this.guideMode = mode;
     if (this.view === 'guide') this.renderGuide();
@@ -278,7 +279,7 @@ export class PauseScreen {
     }
     this.settings = cloneSettings(settings);
     this.team = Array.isArray(team) && team.length > 0 ? team.slice(0, 3) : [...STARTER_ORDER];
-    this.guideMode = this.settings.aim;
+    this.guideMode = this.layer.closest('.is-touch') ? 'touch' : this.settings.aim;
     this.view = 'main';
     this.viewMain.hidden = false;
     this.viewGuide.hidden = true;

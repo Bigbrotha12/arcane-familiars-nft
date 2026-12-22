@@ -21,6 +21,12 @@ export class InputManager {
   private pending = new Map<string, number>();
   private pickPending: number = -1;
   private pickT = 0;
+  private touchMode = false;
+  private touchStickX = 0;
+  private touchStickZ = 0;
+  private touchAttack = false;
+  private touchTame = false;
+  private lastTouchAt = -1e9;
 
   private gamepadPrev: boolean[] = [];
   private usingGamepad = false;
@@ -48,6 +54,7 @@ export class InputManager {
     on(this.win, 'blur', (() => {
       this.keys.clear();
       this.mouseDown = false;
+      this.releaseTouch();
     }) as EventListener);
   }
 
@@ -58,6 +65,81 @@ export class InputManager {
     this.pickPending = -1;
     this.pickT = 0;
     this.gpadAimActive = false;
+    this.releaseTouch();
+  }
+
+  /** True while the player is using touch controls. Forces auto-aim and suppresses emulated mouse input. */
+  setTouchMode(on: boolean): void {
+    if (!on) this.releaseTouch();
+    this.touchMode = on;
+    if (on) this.lastTouchAt = performance.now();
+  }
+
+  isTouchMode(): boolean {
+    return this.touchMode;
+  }
+
+  // HUD buttons also take mouse clicks, so pressing one does not by itself mean touch.
+  private noteTouch(): void {
+    if (this.touchMode) this.lastTouchAt = performance.now();
+  }
+
+  setStick(x: number, z: number): void {
+    const l = Math.hypot(x, z);
+    const dead = 0.16;
+    if (l <= dead) {
+      this.touchStickX = 0;
+      this.touchStickZ = 0;
+      return;
+    }
+    const scale = Math.min(1, (l - dead) / (1 - dead)) / l;
+    this.touchStickX = x * scale;
+    this.touchStickZ = z * scale;
+  }
+
+  touchDown(action: PressAction): void {
+    if (!this.enabled) return;
+    this.noteTouch();
+    if (action === 'attack') {
+      this.touchAttack = true;
+      this.press('attack');
+    } else if (action === 'dodge') {
+      this.press('dodge');
+    } else if (action === 'q') {
+      this.press('q');
+    } else if (action === 'e') {
+      this.press('e');
+    } else if (action === 'swap') {
+      this.press('swap');
+    } else if (action === 'pause') {
+      this.press('pause');
+    }
+  }
+
+  touchUp(action: PressAction): void {
+    if (action === 'attack') this.touchAttack = false;
+  }
+
+  setTameHeld(held: boolean): void {
+    if (held) this.noteTouch();
+    this.touchTame = held;
+  }
+
+  pickSlot(slot: number): void {
+    if (!this.enabled) return;
+    this.noteTouch();
+    this.setPick(slot);
+  }
+
+  releaseTouch(): void {
+    this.touchStickX = 0;
+    this.touchStickZ = 0;
+    this.touchAttack = false;
+    this.touchTame = false;
+  }
+
+  private mouseIsEmulated(): boolean {
+    return this.touchMode || performance.now() - this.lastTouchAt < 900;
   }
 
   dispose(): void {
@@ -125,6 +207,7 @@ export class InputManager {
   }
 
   private onMouseMove(e: MouseEvent): void {
+    if (this.mouseIsEmulated()) return;
     const w = this.win.innerWidth || 1;
     const h = this.win.innerHeight || 1;
     this.ndcX = (e.clientX / w) * 2 - 1;
@@ -133,7 +216,7 @@ export class InputManager {
   }
 
   private onMouseDown(e: MouseEvent): void {
-    if (!this.enabled) return;
+    if (!this.enabled || this.mouseIsEmulated()) return;
     if (e.button === 0) {
       this.mouseDown = true;
       this.usingGamepad = false;
@@ -160,7 +243,10 @@ export class InputManager {
 
   poll(realDt: number, playerX: number, playerY: number, playerZ: number, stage: Stage, out: InputFrame): InputFrame {
     clearInputFrame(out);
-    if (!this.enabled) return out;
+    if (!this.enabled) {
+      this.releaseTouch();
+      return out;
+    }
     for (const [k, v] of this.pending) {
       const nv = v - realDt;
       if (nv <= 0) this.pending.delete(k);
@@ -172,14 +258,14 @@ export class InputManager {
     }
 
     // keyboard move
-    let mx = 0;
-    let mz = 0;
+    let mx = this.touchStickX;
+    let mz = this.touchStickZ;
     if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) mx -= 1;
     if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) mx += 1;
     if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) mz -= 1;
     if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) mz += 1;
-    let tamed = this.keys.has('KeyF');
-    let attackHeld = this.mouseDown || this.keys.has('KeyJ');
+    let tamed = this.keys.has('KeyF') || this.touchTame;
+    let attackHeld = this.mouseDown || this.touchAttack || this.keys.has('KeyJ');
     let aimX: number;
     let aimZ: number;
 
@@ -231,7 +317,7 @@ export class InputManager {
     }
 
     const rightStick = this.gpadAimActive && this.usingGamepad;
-    const autoAim = this.aimMode === 'auto' && !rightStick;
+    const autoAim = (this.aimMode === 'auto' || this.touchMode) && !rightStick;
     if (rightStick) {
       const l = Math.hypot(this.gpadAimX, this.gpadAimZ) || 1;
       aimX = this.gpadAimX / l;

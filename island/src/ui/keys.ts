@@ -1,7 +1,9 @@
 import type { AimMode } from '../core/contracts.ts';
 
+export type KeyMode = AimMode | 'touch';
+
 export interface KeyLayout {
-  mode: AimMode;
+  mode: KeyMode;
   move: string[];
   attack: string[];
   abilities: [string, string];
@@ -11,7 +13,41 @@ export interface KeyLayout {
   tame: string[];
   pause: string[];
   skip: string[];
+  words: {
+    move: string;
+    attack: string;
+    ability1: string;
+    ability2: string;
+    dodge: string;
+    tame: string;
+    swap: string;
+    pick: string;
+    pause: string;
+  };
+  texts: {
+    gatePrompt: string;
+    gateSub: string;
+    controlsNote: string;
+    teamHelp: string;
+    tutorialSkip: string;
+    aimGuide: string;
+    tamePrompt: string;
+    lessonMove: string;
+    lessonAttack: string;
+    lessonAbilities: string;
+    lessonDodge: string;
+    lessonReact: string;
+    lessonTame: string;
+    lessonTameShort: string;
+  };
 }
+
+const KEYBOARD_TEXTS = {
+  gatePrompt: 'Press any key',
+  gateSub: 'or click, tap, or press a gamepad button to wake the meadow',
+  teamHelp: '<strong>Keys:</strong> arrows move · Enter / Space / J pick · 1 2 3 set slot · Esc back',
+  tutorialSkip: 'Skip tutorial',
+};
 
 const AUTO: KeyLayout = {
   mode: 'auto',
@@ -24,6 +60,34 @@ const AUTO: KeyLayout = {
   tame: ['F'],
   pause: ['Esc'],
   skip: ['T'],
+  words: {
+    move: 'WASD or the arrow keys',
+    attack: 'J',
+    ability1: 'K',
+    ability2: 'L',
+    dodge: 'Space',
+    tame: 'F',
+    swap: 'I or Tab',
+    pick: '1 2 3',
+    pause: 'Esc',
+  },
+  texts: {
+    ...KEYBOARD_TEXTS,
+    controlsNote: 'Auto-aim: your familiar faces where you move — no mouse needed.',
+    aimGuide: 'Aim is set to Auto: your familiar faces where you move and attacks lock onto the nearest foe.',
+    tamePrompt: 'Hold F to tame',
+    lessonMove: 'Use WASD or the arrow keys to reach the glowing markers. Familiars face where they move.',
+    lessonAttack: 'Hold J to chain a three-hit combo. Auto-aim turns your familiar toward the best nearby foe.',
+    lessonAbilities:
+      'Strong moves. The number counts down until you can use it again. Try both of your familiar’s abilities once.',
+    lessonDodge:
+      'Pink shapes on the ground show where an attack will land. Press Space to dash through it — you are briefly untouchable.',
+    lessonReact:
+      'Hits leave an element on the enemy. Swap to a different familiar to set it off. The gem over the bar shows the element left.',
+    lessonTame:
+      'Weakened familiars waver, with a golden bar. Stay close and hold F. They join you as allies that fight for you, and taming brings back a fallen familiar. Clearing an islet also revives the fallen. Walk near crystals to collect them.',
+    lessonTameShort: 'Weakened familiars waver, with a golden bar. Stay close and hold Tame to make a friend.',
+  },
 };
 
 const MOUSE: KeyLayout = {
@@ -37,16 +101,94 @@ const MOUSE: KeyLayout = {
   tame: ['F'],
   pause: ['Esc'],
   skip: ['T'],
+  words: {
+    move: 'WASD or the arrow keys',
+    attack: 'Left Click or J',
+    ability1: 'Q',
+    ability2: 'E',
+    dodge: 'Space',
+    tame: 'F',
+    swap: 'Tab',
+    pick: '1 2 3',
+    pause: 'Esc',
+  },
+  texts: {
+    ...KEYBOARD_TEXTS,
+    controlsNote: 'Mouse aim: attacks follow the cursor. J still works.',
+    aimGuide: 'Aim is set to Mouse: your familiar attacks toward the cursor. J still attacks toward the cursor.',
+    tamePrompt: 'Hold F to tame',
+    lessonMove: 'Use WASD or the arrow keys to reach the glowing markers. Familiars face where they move.',
+    lessonAttack: 'Hold Left Click or J to chain a three-hit combo. Your attacks go toward the mouse cursor.',
+    lessonAbilities:
+      'Strong moves. The number counts down until you can use it again. Try both of your familiar’s abilities once.',
+    lessonDodge:
+      'Pink shapes on the ground show where an attack will land. Press Space to dash through it — you are briefly untouchable.',
+    lessonReact:
+      'Hits leave an element on the enemy. Swap to a different familiar to set it off. The gem over the bar shows the element left.',
+    lessonTame:
+      'Weakened familiars waver, with a golden bar. Stay close and hold F. They join you as allies that fight for you, and taming brings back a fallen familiar. Clearing an islet also revives the fallen. Walk near crystals to collect them.',
+    lessonTameShort: 'Weakened familiars waver, with a golden bar. Stay close and hold Tame to make a friend.',
+  },
 };
 
-export function keysFor(mode: AimMode): KeyLayout {
+const TOUCH: KeyLayout = {
+  mode: 'touch',
+  move: ['Stick'],
+  attack: ['Attack'],
+  abilities: ['Skill 1', 'Skill 2'],
+  swapNext: ['Tap familiar'],
+  swapPick: ['Tap familiar'],
+  dodge: ['Dodge'],
+  tame: ['Hold Tame'],
+  pause: ['Pause'],
+  skip: [],
+  words: {
+    move: 'the left thumb stick',
+    attack: 'Attack',
+    ability1: 'Skill 1',
+    ability2: 'Skill 2',
+    dodge: 'Dodge',
+    tame: 'Tame',
+    swap: 'tap another familiar',
+    pick: 'tap a familiar',
+    pause: 'Pause',
+  },
+  texts: {
+    gatePrompt: 'Tap to start',
+    gateSub: 'Tap anywhere to wake the meadow',
+    controlsNote: 'Auto-aim: your familiar faces where you move.',
+    teamHelp: 'Tap a familiar to pick it · tap again to remove',
+    tutorialSkip: 'Skip',
+    aimGuide: 'Aim is automatic: your familiar faces where you move and attacks lock onto the nearest foe.',
+    tamePrompt: 'Hold to tame',
+    lessonMove: 'Push the left thumb stick to reach the glowing markers. Familiars face where they move.',
+    lessonAttack: 'Hold Attack to chain a three-hit combo. Auto-aim turns your familiar toward the best nearby foe.',
+    lessonAbilities:
+      'Strong moves. The number counts down until you can use it again. Tap both of your familiar’s skill buttons once.',
+    lessonDodge:
+      'Pink shapes on the ground show where an attack will land. Tap Dodge to dash through it — you are briefly untouchable.',
+    lessonReact:
+      'Hits leave an element on the enemy. Tap a different familiar to set it off. The gem over the bar shows the element left.',
+    lessonTame:
+      'Weakened familiars waver, with a golden bar. Stay close and hold Tame. They join you as allies that fight for you, and taming brings back a fallen familiar. Clearing an islet also revives the fallen. Walk near crystals to collect them.',
+    lessonTameShort: 'Weakened familiars waver, with a golden bar. Stay close and hold Tame to make a friend.',
+  },
+};
+
+export function keysFor(mode: KeyMode): KeyLayout {
+  if (mode === 'touch') return TOUCH;
   return mode === 'mouse' ? MOUSE : AUTO;
 }
 
-export function abilityKeyLabels(mode: AimMode): [string, string] {
+export function abilityKeyLabels(mode: KeyMode): [string, string] {
   return keysFor(mode).abilities;
 }
 
-export function attackKeyLabel(mode: AimMode): string {
+export function attackKeyLabel(mode: KeyMode): string {
+  if (mode === 'touch') return 'Attack';
   return mode === 'mouse' ? 'Left Click' : 'J';
+}
+
+export function boonPickAria(mode: KeyMode, n: number): string {
+  return mode === 'touch' ? 'Tap to choose.' : `Press ${n} to choose.`;
 }

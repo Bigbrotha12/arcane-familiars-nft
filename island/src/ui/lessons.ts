@@ -1,5 +1,5 @@
-import type { AimMode, Element, TutorialStepId } from '../core/contracts.ts';
-import { keysFor } from './keys.ts';
+import type { Element, TutorialStepId } from '../core/contracts.ts';
+import { keysFor, type KeyMode } from './keys.ts';
 import type { IconName } from './icons.ts';
 
 export type ReactionId = 'steam' | 'prism' | 'solar' | 'gale' | 'bloom';
@@ -111,7 +111,7 @@ export interface LessonContent {
 
 export const LESSON_ORDER: TutorialStepId[] = ['move', 'attack', 'abilities', 'dodge', 'react', 'tame'];
 
-export function lessonContent(id: TutorialStepId, mode: AimMode): LessonContent {
+export function lessonContent(id: TutorialStepId, mode: KeyMode): LessonContent {
   const k = keysFor(mode);
   switch (id) {
     case 'move':
@@ -119,7 +119,7 @@ export function lessonContent(id: TutorialStepId, mode: AimMode): LessonContent 
         id,
         title: 'Move',
         icon: 'feather',
-        body: 'Use WASD or the arrow keys to reach the glowing markers. Familiars face where they move.',
+        body: k.texts.lessonMove,
         keyGroups: [{ keys: k.move }],
         diagram: false,
       };
@@ -128,10 +128,7 @@ export function lessonContent(id: TutorialStepId, mode: AimMode): LessonContent 
         id,
         title: 'Attack',
         icon: 'sword',
-        body:
-          mode === 'auto'
-            ? 'Hold J to chain a three-hit combo. Auto-aim turns your familiar toward the best nearby foe.'
-            : 'Hold Left Click or J to chain a three-hit combo. Your attacks go toward the mouse cursor.',
+        body: k.texts.lessonAttack,
         keyGroups: [{ keys: k.attack }],
         diagram: false,
       };
@@ -140,11 +137,14 @@ export function lessonContent(id: TutorialStepId, mode: AimMode): LessonContent 
         id,
         title: 'Abilities',
         icon: 'bolt',
-        body: 'Strong moves. The number counts down until you can use it again. Try both of your familiar’s abilities once.',
-        keyGroups: [
-          { keys: [k.abilities[0]], label: 'Ability 1' },
-          { keys: [k.abilities[1]], label: 'Ability 2' },
-        ],
+        body: k.texts.lessonAbilities,
+        keyGroups:
+          mode === 'touch'
+            ? [{ keys: k.abilities }]
+            : [
+                { keys: [k.abilities[0]], label: 'Ability 1' },
+                { keys: [k.abilities[1]], label: 'Ability 2' },
+              ],
         diagram: false,
       };
     case 'dodge':
@@ -152,7 +152,7 @@ export function lessonContent(id: TutorialStepId, mode: AimMode): LessonContent 
         id,
         title: 'Dodge',
         icon: 'dodge',
-        body: 'Pink shapes on the ground show where an attack will land. Press Space to dash through it — you are briefly untouchable.',
+        body: k.texts.lessonDodge,
         keyGroups: [{ keys: k.dodge }],
         diagram: false,
       };
@@ -161,11 +161,14 @@ export function lessonContent(id: TutorialStepId, mode: AimMode): LessonContent 
         id,
         title: 'React',
         icon: 'flame',
-        body: 'Hits leave an element on the enemy. Swap to a different familiar to set it off. The gem over the bar shows the element left.',
-        keyGroups: [
-          { keys: k.swapNext, label: 'Swap' },
-          { keys: k.swapPick, label: 'Pick' },
-        ],
+        body: k.texts.lessonReact,
+        keyGroups:
+          mode === 'touch'
+            ? [{ keys: k.swapNext }]
+            : [
+                { keys: k.swapNext, label: 'Swap' },
+                { keys: k.swapPick, label: 'Pick' },
+              ],
         diagram: true,
       };
     case 'tame':
@@ -174,7 +177,7 @@ export function lessonContent(id: TutorialStepId, mode: AimMode): LessonContent 
         id: 'tame',
         title: 'Tame',
         icon: 'heart',
-        body: 'Weakened familiars waver, with a golden bar. Stay close and hold F. They join you as allies that fight for you, and taming brings back a fallen familiar. Clearing an islet also revives the fallen. Walk near crystals to collect them.',
+        body: k.texts.lessonTame,
         keyGroups: [{ keys: k.tame }],
         diagram: false,
       };

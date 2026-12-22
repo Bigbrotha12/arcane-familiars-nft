@@ -1,4 +1,5 @@
-import type { AimMode, TutorialStepId, TutorialView } from '../core/contracts.ts';
+import type { TutorialStepId, TutorialView } from '../core/contracts.ts';
+import { keysFor, type KeyMode } from './keys.ts';
 import { clearChildren, keycapEl } from './dom.ts';
 import { clamp, progressRatio } from './format.ts';
 import { gemMarkup, icon } from './icons.ts';
@@ -19,10 +20,10 @@ export class TutorialPanel {
   private progressFillEl: HTMLElement;
   private announceEl: HTMLElement;
   private skipBtn: HTMLButtonElement;
-  private aimMode: AimMode = 'auto';
+  private aimMode: KeyMode = 'auto';
   private current: TutorialView | null = null;
   private lastStep: TutorialStepId | null = null;
-  private lastMode: AimMode | null = null;
+  private lastMode: KeyMode | null = null;
   private lastDone = false;
   private lastAnnounce = '';
   onSkip: (() => void) | null = null;
@@ -72,10 +73,13 @@ export class TutorialPanel {
     this.skipBtn.addEventListener('click', () => this.onSkip?.());
   }
 
-  setAimMode(mode: AimMode): void {
-    if (mode !== 'auto' && mode !== 'mouse') return;
+  setAimMode(mode: KeyMode): void {
+    if (mode !== 'auto' && mode !== 'mouse' && mode !== 'touch') return;
     if (this.aimMode === mode) return;
     this.aimMode = mode;
+    this.layer.dataset.mode = mode;
+    this.skipBtn.innerHTML =
+      mode === 'touch' ? keysFor('touch').texts.tutorialSkip : 'Skip tutorial <kbd class="keycap tiny">T</kbd>';
     if (this.current) this.renderStep(this.normalizedStep(this.current), mode);
   }
 
@@ -142,12 +146,14 @@ export class TutorialPanel {
     return LESSON_ORDER.includes(view.step) ? view.step : 'move';
   }
 
-  private renderStep(step: TutorialStepId, mode: AimMode): void {
+  private renderStep(step: TutorialStepId, mode: KeyMode): void {
     const content = lessonContent(step, mode);
     this.card.dataset.step = step;
     this.iconEl.innerHTML = icon(content.icon);
     this.titleEl.textContent = content.title;
-    this.bodyEl.textContent = content.body;
+    // The phone strip has room for the action only; the Field Guide keeps the full text.
+    this.bodyEl.textContent =
+      mode === 'touch' && step === 'tame' ? keysFor('touch').texts.lessonTameShort : content.body;
     clearChildren(this.keysEl);
     for (const group of content.keyGroups) {
       const row = document.createElement('span');

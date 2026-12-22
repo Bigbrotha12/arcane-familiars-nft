@@ -1,7 +1,7 @@
-import type { AimMode, PlayableId } from '../core/contracts.ts';
+import type { PlayableId } from '../core/contracts.ts';
 import { PLAYABLES, STARTER_ORDER, elementInfo } from './data.ts';
 import { emblemMarkup, gemMarkup, icon } from './icons.ts';
-import { keysFor } from './keys.ts';
+import { keysFor, type KeyMode } from './keys.ts';
 import { LESSON_ORDER, REACTIONS, lessonContent, reactionFormula, reactionsForTeam } from './lessons.ts';
 
 function caps(labels: string[]): string {
@@ -31,7 +31,7 @@ function reactionRowMarkup(r: (typeof REACTIONS)[number], teamHas: boolean): str
   </div>`;
 }
 
-export function guideMarkup(mode: AimMode, team: PlayableId[] = STARTER_ORDER): string {
+export function guideMarkup(mode: KeyMode, team: PlayableId[] = STARTER_ORDER): string {
   const keys = keysFor(mode);
   const validIds = Array.from(new Set((team.length > 0 ? team : STARTER_ORDER).filter((id) => PLAYABLES[id])));
   const teamIds = validIds.length > 0 ? validIds : [...STARTER_ORDER];
@@ -40,7 +40,9 @@ export function guideMarkup(mode: AimMode, team: PlayableId[] = STARTER_ORDER): 
   const lessons = LESSON_ORDER.map((id) => {
     const c = lessonContent(id, mode);
     const keyRow = c.keyGroups
-      .map((g) => `${caps(g.keys)}${g.label ? `<span class="guide-key-label">${g.label}</span>` : ''}`)
+      .map(
+        (g) => `${caps(g.keys)}${g.label && mode !== 'touch' ? `<span class="guide-key-label">${g.label}</span>` : ''}`
+      )
       .join(' ');
     return `<li class="guide-lesson">
       <span class="guide-lesson-ico">${icon(c.icon)}</span>
@@ -81,10 +83,7 @@ export function guideMarkup(mode: AimMode, team: PlayableId[] = STARTER_ORDER): 
     })
     .join('');
 
-  const aimLine =
-    mode === 'auto'
-      ? 'Aim is set to Auto: your familiar faces where you move and attacks lock onto the nearest foe.'
-      : 'Aim is set to Mouse: your familiar attacks toward the cursor. J still attacks toward the cursor.';
+  const aimLine = keys.texts.aimGuide;
 
   const teamLine = `Your team: ${teamIds.map((id) => PLAYABLES[id].name).join(', ')}.`;
 
