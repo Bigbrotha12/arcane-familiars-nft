@@ -1,0 +1,10 @@
+Arcane Familiars: Skybound Meadow
+
+Code, 3D models, world, effects, music composition and sound effects: made for this game.
+Portraits: from the original Arcane Familiars 2D game.
+
+Third-party material
+- three.js, MIT licence, (c) three.js authors. https://threejs.org
+- Music rendered with the FluidR3 GM soundfont, MIT licence, (c) Frank Wen.
+- Fonts: Fredoka, DM Sans, JetBrains Mono, SIL Open Font License 1.1.
+  Licence texts: fonts/OFL-*.txt

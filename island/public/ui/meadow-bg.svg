@@ -1,0 +1,241 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4F7BE8"/>
+      <stop offset="0.36" stop-color="#7C9CF0"/>
+      <stop offset="0.62" stop-color="#C9B6F2"/>
+      <stop offset="0.78" stop-color="#FFD9B8"/>
+      <stop offset="1" stop-color="#FFEED8"/>
+    </linearGradient>
+    <radialGradient id="sunGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FFF3D6" stop-opacity="0.95"/>
+      <stop offset="0.4" stop-color="#FFE2B0" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#FFE2B0" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rock" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8E86B5"/>
+      <stop offset="0.5" stop-color="#6F66A8"/>
+      <stop offset="1" stop-color="#4C4284"/>
+    </linearGradient>
+    <linearGradient id="grassTop" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9BE564"/>
+      <stop offset="0.45" stop-color="#7BC950"/>
+      <stop offset="1" stop-color="#2F8F6B"/>
+    </linearGradient>
+    <linearGradient id="hillFar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8FD87A"/>
+      <stop offset="1" stop-color="#3E9C79"/>
+    </linearGradient>
+    <linearGradient id="hillMid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7BC950"/>
+      <stop offset="0.55" stop-color="#4CAE68"/>
+      <stop offset="1" stop-color="#2F8F6B"/>
+    </linearGradient>
+    <linearGradient id="hillNear" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#86D451"/>
+      <stop offset="0.5" stop-color="#4AA562"/>
+      <stop offset="1" stop-color="#257A5E"/>
+    </linearGradient>
+    <linearGradient id="hillShade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2F8F6B" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#1F5E6B" stop-opacity="0.9"/>
+    </linearGradient>
+    <linearGradient id="bridge" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FFF8F0" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#FFE9A8" stop-opacity="0.8"/>
+      <stop offset="1" stop-color="#FFF8F0" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="clearing" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FFE9A8" stop-opacity="0.55"/>
+      <stop offset="0.55" stop-color="#D7F06B" stop-opacity="0.25"/>
+      <stop offset="1" stop-color="#D7F06B" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="vignette" cx="0.5" cy="0.46" r="0.72">
+      <stop offset="0.55" stop-color="#1E1B4B" stop-opacity="0"/>
+      <stop offset="1" stop-color="#1E1B4B" stop-opacity="0.34"/>
+    </radialGradient>
+    <linearGradient id="cloudShade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFF3EA"/>
+      <stop offset="0.55" stop-color="#F6E6F2"/>
+      <stop offset="1" stop-color="#C9B6F2"/>
+    </linearGradient>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+    <filter id="softer" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="18"/>
+    </filter>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="10" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="1600" height="900" fill="url(#sky)"/>
+
+  <!-- warm sun -->
+  <circle cx="286" cy="168" r="290" fill="url(#sunGlow)"/>
+  <circle cx="286" cy="168" r="76" fill="#FFE9C4" opacity="0.55"/>
+  <circle cx="286" cy="168" r="52" fill="#FFE2B0"/>
+  <circle cx="270" cy="152" r="34" fill="#FFF3DA" opacity="0.75"/>
+
+  <!-- painterly clouds -->
+  <g opacity="0.96">
+    <g transform="translate(620 150)">
+      <ellipse cx="0" cy="18" rx="150" ry="34" fill="#C9B6F2" opacity="0.75"/>
+      <ellipse cx="-64" cy="2" rx="82" ry="34" fill="#FFF3EA"/>
+      <ellipse cx="10" cy="-12" rx="98" ry="46" fill="#FFF3EA"/>
+      <ellipse cx="82" cy="4" rx="72" ry="30" fill="#FFF3EA"/>
+      <ellipse cx="34" cy="12" rx="124" ry="26" fill="#F3E4F4" opacity="0.8"/>
+    </g>
+    <g transform="translate(1180 190) scale(0.82)">
+      <ellipse cx="0" cy="20" rx="170" ry="36" fill="#C9B6F2" opacity="0.7"/>
+      <ellipse cx="-72" cy="2" rx="90" ry="36" fill="#FFF3EA"/>
+      <ellipse cx="8" cy="-14" rx="108" ry="50" fill="#FFF3EA"/>
+      <ellipse cx="94" cy="6" rx="78" ry="32" fill="#FFF3EA"/>
+      <ellipse cx="40" cy="14" rx="138" ry="28" fill="#F5E7F3" opacity="0.82"/>
+    </g>
+    <g transform="translate(940 330) scale(0.62)" opacity="0.85">
+      <ellipse cx="0" cy="18" rx="160" ry="32" fill="#E5D2EE"/>
+      <ellipse cx="-62" cy="0" rx="86" ry="32" fill="#FFF3EA"/>
+      <ellipse cx="16" cy="-12" rx="96" ry="42" fill="#FFF3EA"/>
+      <ellipse cx="86" cy="6" rx="72" ry="28" fill="#FFF3EA"/>
+    </g>
+    <g transform="translate(120 356) scale(0.55)" opacity="0.8">
+      <ellipse cx="0" cy="16" rx="150" ry="30" fill="#E5D2EE"/>
+      <ellipse cx="-56" cy="0" rx="82" ry="30" fill="#FFF3EA"/>
+      <ellipse cx="14" cy="-10" rx="90" ry="40" fill="#FFF3EA"/>
+      <ellipse cx="80" cy="6" rx="66" ry="26" fill="#FFF3EA"/>
+    </g>
+  </g>
+
+  <!-- distant floating islets -->
+  <g transform="translate(1180 336)">
+    <path d="M-170 4 C-128 34 -84 62 -22 76 C4 88 -16 124 -34 152 C-62 200 -24 250 6 242 C44 226 48 186 84 170 C142 144 184 92 194 24 C130 44 62 34 22 8 C-38 -24 -112 -16 -170 4 Z" fill="url(#rock)" stroke="#3E3572" stroke-width="3"/>
+    <path d="M-160 2 C-96 -34 22 -32 84 2 C124 -4 162 8 186 26 C124 66 42 66 -14 54 C-74 62 -128 42 -160 2 Z" fill="url(#grassTop)"/>
+    <path d="M-144 14 C-84 -10 28 -8 92 18" fill="none" stroke="#D7F06B" stroke-width="7" stroke-linecap="round" opacity="0.7"/>
+    <path d="M-104 38 C-64 54 -20 58 26 54" fill="none" stroke="#2F8F6B" stroke-width="8" stroke-linecap="round" opacity="0.5"/>
+    <g>
+      <rect x="-52" y="-52" width="11" height="42" rx="5" fill="#5A4E8C"/>
+      <circle cx="-46" cy="-62" r="30" fill="#2F8F6B"/>
+      <circle cx="-52" cy="-72" r="22" fill="#7BC950"/>
+      <circle cx="-34" cy="-58" r="18" fill="#59B45C"/>
+      <rect x="26" y="-34" width="8" height="30" rx="4" fill="#5A4E8C"/>
+      <circle cx="30" cy="-44" r="20" fill="#E07AB4"/>
+      <circle cx="24" cy="-52" r="14" fill="#F7A6D2"/>
+    </g>
+    <path d="M-66 116 C-58 156 -34 190 -8 214" fill="none" stroke="#BFE8FA" stroke-width="10" stroke-linecap="round" opacity="0.55"/>
+    <path d="M-56 112 C-48 148 -26 178 -2 200" fill="none" stroke="#FFF8F0" stroke-width="4" stroke-linecap="round" opacity="0.7"/>
+  </g>
+  <g transform="translate(142 386) scale(0.72)">
+    <path d="M-126 4 C-84 34 -42 58 4 72 C22 104 0 148 -20 178 C-44 210 -8 238 16 224 C44 202 40 164 74 146 C124 118 154 76 162 18 C106 34 52 26 14 6 C-36 -18 -82 -12 -126 4 Z" fill="url(#rock)" stroke="#3E3572" stroke-width="3.4"/>
+    <path d="M-120 -2 C-74 -32 12 -28 66 0 C102 -4 134 6 156 22 C104 56 34 54 -10 44 C-58 50 -98 34 -120 -2 Z" fill="url(#grassTop)"/>
+    <path d="M-104 12 C-58 -8 18 -6 72 16" fill="none" stroke="#D7F06B" stroke-width="7" stroke-linecap="round" opacity="0.7"/>
+    <rect x="18" y="-38" width="9" height="34" rx="4" fill="#5A4E8C"/>
+    <circle cx="23" cy="-47" r="23" fill="#2F8F6B"/>
+    <circle cx="17" cy="-54" r="16" fill="#7BC950"/>
+  </g>
+  <g transform="translate(820 286) scale(0.42)" opacity="0.8">
+    <path d="M-106 2 C-70 28 -30 48 4 60 C16 90 -4 126 -18 148 C-32 174 -2 188 14 176 C36 158 34 130 60 114 C100 90 126 60 132 14 C86 26 44 20 12 4 C-28 -14 -68 -10 -106 2 Z" fill="#6F66A8" stroke="#4C4284" stroke-width="3"/>
+    <path d="M-102 -2 C-62 -26 12 -22 56 0 C84 -4 108 4 126 18 C84 44 28 42 -8 34 C-48 40 -82 26 -102 -2 Z" fill="#7BC950"/>
+  </g>
+
+  <!-- glow sparkles in sky -->
+  <g fill="#FFF8F0">
+    <circle cx="510" cy="100" r="3" opacity="0.85"/>
+    <circle cx="760" cy="82" r="2.2" opacity="0.7"/>
+    <circle cx="1040" cy="120" r="3.4" opacity="0.8"/>
+    <circle cx="1400" cy="286" r="2.6" opacity="0.7"/>
+    <circle cx="430" cy="262" r="2.4" opacity="0.65"/>
+    <circle cx="1010" cy="250" r="2" opacity="0.6"/>
+  </g>
+
+  <!-- far hills -->
+  <path d="M-40 640 C130 540 330 556 520 612 C710 668 900 570 1100 572 C1290 574 1450 626 1640 580 L1640 920 L-40 920 Z" fill="url(#hillFar)"/>
+  <path d="M-40 672 C170 600 340 610 540 662 C760 720 960 626 1180 640 C1350 650 1500 690 1640 652 L1640 920 L-40 920 Z" fill="url(#hillMid)"/>
+  <path d="M-40 676 C170 604 342 614 542 666" fill="none" stroke="#D7F06B" stroke-width="10" stroke-linecap="round" opacity="0.55"/>
+  <path d="M850 652 C1000 626 1140 634 1290 664" fill="none" stroke="#D7F06B" stroke-width="9" stroke-linecap="round" opacity="0.5"/>
+
+  <!-- subtle light bridge curving toward right islet -->
+  <path d="M930 660 C1060 570 1150 470 1200 372" fill="none" stroke="url(#bridge)" stroke-width="26" stroke-linecap="round" opacity="0.65"/>
+  <path d="M930 660 C1060 570 1150 470 1200 372" fill="none" stroke="#FFF8F0" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 22" opacity="0.75"/>
+
+  <!-- near meadow -->
+  <path d="M-60 724 C180 640 420 690 660 746 C900 802 1080 700 1320 716 C1460 726 1560 758 1660 740 L1660 940 L-60 940 Z" fill="url(#hillNear)"/>
+  <path d="M-60 730 C180 646 420 696 660 752 C900 808 1080 706 1320 722" fill="none" stroke="#D7F06B" stroke-width="13" stroke-linecap="round" opacity="0.6"/>
+  <path d="M-40 842 C220 782 430 826 680 862 C930 898 1170 822 1420 818 C1510 816 1580 830 1660 838 L1660 940 L-40 940 Z" fill="url(#hillShade)" opacity="0.72"/>
+
+  <!-- warm clearing where the scene stands -->
+  <ellipse cx="820" cy="690" rx="420" ry="170" fill="url(#clearing)"/>
+  <ellipse cx="820" cy="756" rx="300" ry="70" fill="#E3D38E" opacity="0.22"/>
+
+  <!-- grass tufts & wildflowers -->
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(96 760)">
+      <path d="M0 0 C-4 -22 -14 -34 -22 -40 M0 0 C0 -26 4 -42 8 -52 M0 0 C8 -20 18 -30 28 -34" stroke="#2F8F6B" stroke-width="6" fill="none"/>
+      <path d="M0 0 C-2 -16 -10 -28 -18 -34 M2 0 C4 -18 10 -30 16 -38" stroke="#D7F06B" stroke-width="3" fill="none" opacity="0.8"/>
+    </g>
+    <g transform="translate(300 792) scale(0.86)">
+      <path d="M0 0 C-4 -22 -14 -34 -22 -40 M0 0 C0 -26 4 -42 8 -52 M0 0 C8 -20 18 -30 28 -34" stroke="#2F8F6B" stroke-width="6" fill="none"/>
+      <path d="M2 0 C4 -18 10 -30 16 -38" stroke="#D7F06B" stroke-width="3" fill="none" opacity="0.8"/>
+    </g>
+    <g transform="translate(1310 792)">
+      <path d="M0 0 C-4 -22 -14 -34 -22 -40 M0 0 C0 -26 4 -42 8 -52 M0 0 C8 -20 18 -30 28 -34" stroke="#2F8F6B" stroke-width="6" fill="none"/>
+      <path d="M0 0 C-2 -16 -10 -28 -18 -34" stroke="#D7F06B" stroke-width="3" fill="none" opacity="0.8"/>
+    </g>
+    <g transform="translate(1486 772) scale(0.74)">
+      <path d="M0 0 C-4 -22 -14 -34 -22 -40 M0 0 C0 -26 4 -42 8 -52 M0 0 C8 -20 18 -30 28 -34" stroke="#2F8F6B" stroke-width="6" fill="none"/>
+    </g>
+  </g>
+
+  <!-- flowers -->
+  <g>
+    <g transform="translate(238 782)">
+      <path d="M0 0 C2 -20 0 -34 -4 -46" stroke="#2F8F6B" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <circle cx="-4" cy="-52" r="11" fill="#F472B6"/>
+      <circle cx="-4" cy="-52" r="5" fill="#FFD15C"/>
+      <path d="M-2 -18 C10 -24 16 -18 14 -10 C6 -8 0 -10 -2 -18 Z" fill="#59B45C"/>
+    </g>
+    <g transform="translate(420 808) scale(0.8)">
+      <path d="M0 0 C2 -20 0 -34 -4 -46" stroke="#2F8F6B" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <circle cx="-4" cy="-52" r="11" fill="#FFF8F0"/>
+      <circle cx="-4" cy="-52" r="5" fill="#FBBF24"/>
+    </g>
+    <g transform="translate(1206 806) scale(0.92)">
+      <path d="M0 0 C2 -20 0 -34 -4 -46" stroke="#2F8F6B" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <circle cx="-4" cy="-52" r="11" fill="#FFD15C"/>
+      <circle cx="-4" cy="-52" r="5" fill="#C2410C"/>
+      <path d="M-2 -16 C-12 -22 -18 -16 -14 -8 C-8 -8 -3 -10 -2 -16 Z" fill="#59B45C"/>
+    </g>
+    <g transform="translate(1400 834) scale(0.74)">
+      <path d="M0 0 C2 -20 0 -34 -4 -46" stroke="#2F8F6B" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <circle cx="-4" cy="-52" r="11" fill="#F472B6"/>
+      <circle cx="-4" cy="-52" r="5" fill="#FFD15C"/>
+    </g>
+    <g transform="translate(548 828) scale(0.62)">
+      <path d="M0 0 C2 -20 0 -34 -4 -46" stroke="#2F8F6B" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <circle cx="-4" cy="-52" r="11" fill="#FFF8F0"/>
+      <circle cx="-4" cy="-52" r="5" fill="#F472B6"/>
+    </g>
+  </g>
+
+  <!-- rocks -->
+  <g>
+    <path d="M180 848 C182 826 202 812 226 814 C246 816 258 832 256 850 C236 858 198 858 180 848 Z" fill="#8E86B5" stroke="#4C4284" stroke-width="4"/>
+    <path d="M192 842 C200 828 218 822 232 828" fill="none" stroke="#C9B6F2" stroke-width="5" stroke-linecap="round" opacity="0.7"/>
+    <path d="M1254 858 C1258 838 1278 828 1298 834 C1314 840 1322 852 1318 864 C1298 870 1272 868 1254 858 Z" fill="#6F66A8" stroke="#4C4284" stroke-width="4"/>
+    <path d="M1268 852 C1276 842 1290 840 1300 846" fill="none" stroke="#C9B6F2" stroke-width="4" stroke-linecap="round" opacity="0.6"/>
+  </g>
+
+  <!-- drifting petals / motes -->
+  <g fill="#FFF8F0">
+    <ellipse cx="702" cy="430" rx="7" ry="3.4" transform="rotate(-24 702 430)" opacity="0.8"/>
+    <ellipse cx="1088" cy="520" rx="6" ry="3" transform="rotate(18 1088 520)" opacity="0.7"/>
+    <ellipse cx="476" cy="562" rx="5" ry="2.6" transform="rotate(-34 476 562)" opacity="0.65" fill="#F9A8D4"/>
+    <ellipse cx="1352" cy="456" rx="6" ry="3" transform="rotate(28 1352 456)" opacity="0.6" fill="#FBCFE8"/>
+    <circle cx="640" cy="348" r="3" opacity="0.6"/>
+    <circle cx="1122" cy="400" r="2.4" opacity="0.55"/>
+  </g>
+
+  <rect width="1600" height="900" fill="url(#vignette)"/>
+</svg>

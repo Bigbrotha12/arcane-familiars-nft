@@ -1,0 +1,5 @@
+node_modules
+dist
+.cache
+docs/BRIEF-*
+scripts/__pycache__

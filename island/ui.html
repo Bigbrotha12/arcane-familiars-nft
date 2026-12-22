@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Arcane Familiars · Skybound Meadow — UI preview</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #4F7BE8; }
+    #stage {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      background: #4F7BE8 url('/ui/meadow-bg.svg') center center / cover no-repeat;
+    }
+    .dev-scene { position: absolute; inset: 0; pointer-events: none; }
+    .dev-heroes {
+      position: absolute;
+      left: 69%;
+      bottom: 24%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: flex-end;
+      filter: drop-shadow(0 16px 12px rgba(30, 27, 75, 0.34));
+    }
+    .dev-heroes img {
+      display: block;
+      width: auto;
+      object-fit: contain;
+      height: clamp(150px, 29vh, 360px);
+      animation: devBob 3.4s ease-in-out infinite;
+    }
+    .dev-heroes img:nth-child(1) {
+      height: clamp(116px, 22vh, 280px);
+      margin-right: -22px;
+      animation-delay: -0.7s;
+    }
+    .dev-heroes img:nth-child(2) { position: relative; z-index: 2; }
+    .dev-heroes img:nth-child(3) {
+      height: clamp(122px, 24vh, 300px);
+      margin-left: -22px;
+      animation-delay: -1.6s;
+    }
+    @keyframes devBob {
+      0%, 100% { transform: translateY(0) rotate(-1deg); }
+      50% { transform: translateY(-8px) rotate(1.6deg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .dev-heroes img { animation: none; }
+    }
+    @media (max-width: 1120px) {
+      .dev-heroes { left: 69%; bottom: 14%; }
+    }
+    @media (min-width: 2200px) {
+      .dev-heroes { left: 67%; bottom: 20%; }
+      .dev-heroes img { height: 470px; }
+      .dev-heroes img:nth-child(1) { height: 360px; margin-right: -34px; }
+      .dev-heroes img:nth-child(3) { height: 390px; margin-left: -34px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <div class="dev-scene" aria-hidden="true">
+      <div class="dev-heroes">
+        <img src="./ui/cinderKit.webp" alt="">
+        <img src="./ui/cometPup.webp" alt="">
+        <img src="./ui/rippleDrake.webp" alt="">
+      </div>
+    </div>
+    <div id="ui-root"></div>
+  </div>
+  <script type="module" src="/src/dev/ui.ts"></script>
+</body>
+</html>

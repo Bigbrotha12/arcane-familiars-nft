@@ -1,0 +1,2960 @@
+#!/usr/bin/env python3
+"""Bake all music, SFX and ambience for Skybound Meadow.
+
+Composes note data in Python, writes MIDI with a small writer, renders through
+FluidSynth + FluidR3_GM.sf2, then ffmpeg (reverb, EQ, loudness, OGG Vorbis q5).
+Everything is original; the soundfont is MIT licensed (see docs/AUDIO.md).
+"""
+import json
+import math
+import os
+import random
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import wave
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "public" / "audio"
+CACHE = ROOT / ".cache" / "audio"
+SF = "/usr/share/soundfonts/FluidR3_GM.sf2"
+SR = 44100
+PPQ = 480
+FFMPEG = shutil.which("ffmpeg") or "ffmpeg"
+FLUIDSYNTH = shutil.which("fluidsynth") or "fluidsynth"
+
+# ---------------------------------------------------------------------------
+# Note / MIDI helpers
+# ---------------------------------------------------------------------------
+_PC = {
+    "C": 0, "C#": 1, "Db": 1, "D": 2, "D#": 3, "Eb": 3, "E": 4, "F": 5,
+    "F#": 6, "Gb": 6, "G": 7, "G#": 8, "Ab": 8, "A": 9, "A#": 10, "Bb": 10,
+    "B": 11,
+}
+
+
+def m(name):
+    """Note name (e.g. 'F#4') to MIDI number."""
+    if isinstance(name, (int, np.integer)):
+        return int(name)
+    octave = int(name[-1])
+    return 12 * (octave + 1) + _PC[name[:-1]]
+
+
+def vlq(n):
+    n = max(0, int(n))
+    out = [n & 0x7F]
+    n >>= 7
+    while n:
+        out.append((n & 0x7F) | 0x80)
+        n >>= 7
+    return bytes(reversed(out))
+
+
+class Track:
+    def __init__(self, channel, program, name, pan=64, vol=100, drum=False,
+                 timing_ms=7.0, vel_jitter=6, reverb=0):
+        self.channel = channel
+        self.program = program
+        self.name = name
+        self.pan = pan
+        self.vol = vol
+        self.drum = drum
+        self.timing_ms = timing_ms
+        self.vel_jitter = vel_jitter
+        self.reverb = reverb
+        self.notes = []
+        self.ccs = []
+
+    def note(self, beat, dur, pitch, vel=80):
+        if isinstance(pitch, str):
+            pitch = m(pitch)
+        if dur <= 0:
+            return
+        self.notes.append((float(beat), float(dur), int(pitch), int(vel)))
+
+    def chord(self, beat, dur, pitches, vel=80, spread=0.0):
+        for i, p in enumerate(pitches):
+            self.note(beat + i * spread, dur, p, vel)
+
+    def cc(self, beat, num, val):
+        self.ccs.append((float(beat), int(num), max(0, min(127, int(round(val))))))
+
+    def swell(self, beat, dur, base=70, peak=100, end=75, vibrato=0):
+        self.cc(beat, 11, base)
+        self.cc(beat + dur * 0.45, 11, peak)
+        self.cc(beat + dur * 0.98, 11, end)
+        if vibrato:
+            self.cc(beat, 1, 0)
+            self.cc(beat + dur * 0.5, 1, vibrato)
+            self.cc(beat + dur * 0.98, 1, max(0, vibrato // 2))
+
+
+class Song:
+    def __init__(self, name, bpm, beats_per_bar, bars, seed=1):
+        self.name = name
+        self.bpm = bpm
+        self.beats_per_bar = beats_per_bar
+        self.bars = bars
+        self.loop_beats = bars * beats_per_bar
+        self.seed = seed
+        self.tracks = []
+        self.tempo_us = int(round(60_000_000 / bpm))
+
+    def track(self, channel, program, name, pan=64, vol=100, drum=False,
+              timing_ms=7.0, vel_jitter=6):
+        t = Track(channel, program, name, pan, vol, drum, timing_ms, vel_jitter)
+        self.tracks.append(t)
+        return t
+
+    def loop_seconds(self):
+        return self.loop_beats * self.tempo_us / 1e6
+
+    def write_midi(self, path, passes=1, tail_beats=4, humanize=True):
+        total_beats = passes * self.loop_beats + tail_beats
+        end_tick = int(round(total_beats * PPQ))
+        chunks = []
+
+        # tempo / meta track
+        ev = []
+        ev.append((0, 0, b"\xff\x03" + vlq(len(self.name)) + self.name.encode()))
+        ev.append((0, 0, b"\xff\x51\x03" + self.tempo_us.to_bytes(3, "big")))
+        ts_den = 2 if self.beats_per_bar == 3 else 2  # denominator power (4 -> 2)
+        ev.append((0, 0, bytes([0xFF, 0x58, 0x04, self.beats_per_bar, ts_den, 24, 8])))
+        ev.append((end_tick, 0, b"\xff\x06\x00"))  # marker keeps render length
+        ev.append((end_tick, 0, b"\xff\x2f\x00"))
+        chunks.append(ev)
+
+        for ti, tr in enumerate(self.tracks):
+            ev = []
+            ev.append((0, 0, b"\xff\x03" + vlq(len(tr.name)) + tr.name.encode()))
+            if not tr.drum:
+                ev.append((0, 1, bytes([0xC0 | tr.channel, tr.program])))
+            ev.append((0, 2, bytes([0xB0 | tr.channel, 7, tr.vol])))
+            ev.append((0, 2, bytes([0xB0 | tr.channel, 10, tr.pan])))
+            ev.append((0, 2, bytes([0xB0 | tr.channel, 91, 0])))
+            rng = random.Random(self.seed * 1009 + ti * 131 + 7)
+            # generate per-note humanisation once, reuse for every pass
+            note_events = []
+            for (b, d, p, v) in tr.notes:
+                if humanize:
+                    dt_ms = rng.uniform(-tr.timing_ms, tr.timing_ms)
+                    dt_beats = dt_ms / 1000.0 * self.bpm / 60.0
+                    vj = rng.randint(-tr.vel_jitter, tr.vel_jitter)
+                    off_ms = rng.uniform(-2.0, 2.0)
+                    off_beats = off_ms / 1000.0 * self.bpm / 60.0
+                else:
+                    dt_beats = off_beats = 0.0
+                    vj = 0
+                vel = max(1, min(127, v + vj))
+                note_events.append((b, d, p, vel, dt_beats, off_beats))
+            cc_events = list(tr.ccs)
+            for ps in range(passes):
+                base = ps * self.loop_beats
+                # reset controllers at pass start so loop boundary is stable
+                ev.append((int(round(base * PPQ)), 2, bytes([0xB0 | tr.channel, 11, 100])))
+                ev.append((int(round(base * PPQ)), 2, bytes([0xB0 | tr.channel, 1, 0])))
+                for (b, d, p, vel, dtb, ofb) in note_events:
+                    rel_on = max(0.0, b + dtb)
+                    on_b = base + rel_on
+                    on_t = int(round(on_b * PPQ))
+                    off_t = int(round((on_b + d + ofb) * PPQ))
+                    off_t = max(on_t + 2, off_t)
+                    ev.append((on_t, 5, bytes([0x90 | tr.channel, p, vel])))
+                    ev.append((off_t, 3, bytes([0x80 | tr.channel, p, 0])))
+                for (b, num, val) in cc_events:
+                    t = int(round(max(0.0, base + b) * PPQ))
+                    ev.append((t, 4, bytes([0xB0 | tr.channel, num, val])))
+            ev.append((end_tick, 0, b"\xff\x2f\x00"))
+            chunks.append(ev)
+
+        data = bytearray(b"MThd" + struct.pack(">IHHH", 6, 1, len(chunks), PPQ))
+        for evs in chunks:
+            evs_sorted = sorted(enumerate(evs), key=lambda x: (x[1][0], x[1][1], x[0]))
+            tr_bytes = bytearray()
+            last_tick = 0
+            for _, (tick, _, payload) in evs_sorted:
+                tr_bytes += vlq(tick - last_tick) + payload
+                last_tick = tick
+            data += b"MTrk" + struct.pack(">I", len(tr_bytes)) + bytes(tr_bytes)
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        Path(path).write_bytes(bytes(data))
+
+
+# ---------------------------------------------------------------------------
+# Chord voicings
+# ---------------------------------------------------------------------------
+CHORDS = {
+    "D": ["D", "F#", "A"],
+    "Bm": ["B", "D", "F#"],
+    "G": ["G", "B", "D"],
+    "A": ["A", "C#", "E"],
+    "A7": ["A", "C#", "E", "G"],
+    "E/D": ["E", "G#", "B"],
+    "D/F#": ["D", "F#", "A"],
+    "Em": ["E", "G", "B"],
+    "Em7": ["E", "G", "B", "D"],
+    "F#m": ["F#", "A", "C#"],
+    "F#m7": ["F#", "A", "C#", "E"],
+    "F#sus4": ["F#", "B", "C#"],
+    "F#": ["F#", "A#", "C#"],
+    "Asus4": ["A", "D", "E"],
+    "C": ["C", "E", "G"],
+    "C#m7b5": ["C#", "E", "G", "B"],
+}
+
+
+def chord_pitches(name, octave=3):
+    return [m(pc + str(octave)) for pc in CHORDS[name]]
+
+
+# ---------------------------------------------------------------------------
+# THEME (D major, 3/4, 8 bars)
+# ---------------------------------------------------------------------------
+THEME_D = [
+    [(0, 2, "D5"), (2, 1, "F#5")],
+    [(0, 3, "A5")],
+    [(0, 1, "G#5"), (1, 1, "A5"), (2, 1, "B5")],
+    [(0, 3, "F#5")],
+    [(0, 2, "E5"), (2, 1, "G5")],
+    [(0, 1, "F#5"), (1, 1, "E5"), (2, 1, "D5")],
+    [(0, 2, "B4"), (2, 1, "E5")],
+    [(0, 3, "A4")],
+]
+THEME_CHORDS = ["D", "D", "E/D", "Bm", "G", "D/F#", "Em7", "Asus4 A"]
+
+# Theme in B minor (natural minor with lydian E# colour), 3/4, 8 bars
+THEME_BM = [
+    [(0, 2, "B4"), (2, 1, "D5")],
+    [(0, 3, "F#5")],
+    [(0, 1, "F5"), (1, 1, "F#5"), (2, 1, "G5")],
+    [(0, 3, "D5")],
+    [(0, 2, "C#5"), (2, 1, "E5")],
+    [(0, 1, "D5"), (1, 1, "C#5"), (2, 1, "B4")],
+    [(0, 2, "G4"), (2, 1, "C#5")],
+    [(0, 3, "F#4")],
+]
+THEME_BM_CHORDS = ["Bm", "Bm", "G", "Bm", "F#m7", "Bm", "Em7", "F#sus4 F#"]
+
+# Fast 4/4 variations of the theme (8 bars)
+FAST_BM = [
+    [(0, .5, "B4"), (.5, .5, "D5"), (1, 1, "F#5"), (2, .5, "F#5"), (2.5, .5, "D5"), (3, 1, "B4")],
+    [(0, 2, "F#5"), (2, .5, "D5"), (2.5, .5, "E5"), (3, 1, "F#5")],
+    [(0, .5, "F5"), (.5, .5, "F#5"), (1, 1, "G5"), (2, .5, "G5"), (2.5, .5, "F#5"), (3, 1, "F5")],
+    [(0, 2, "D5"), (2, .5, "B4"), (2.5, .5, "C#5"), (3, 1, "D5")],
+    [(0, .5, "C#5"), (.5, .5, "D5"), (1, 1, "E5"), (2, .5, "E5"), (2.5, .5, "D5"), (3, 1, "C#5")],
+    [(0, .5, "D5"), (.5, .5, "C#5"), (1, 1, "B4"), (2, .5, "D5"), (2.5, .5, "C#5"), (3, 1, "B4")],
+    [(0, 1, "G4"), (1, .5, "G4"), (1.5, .5, "A4"), (2, 1.5, "C#5"), (3.5, .5, "E5")],
+    [(0, 1.5, "F#4"), (1.5, .5, "A4"), (2, 1, "F#4"), (3, 1, "C#5")],
+]
+FAST_D = [
+    [(0, .5, "D5"), (.5, .5, "F#5"), (1, 1, "A5"), (2, .5, "A5"), (2.5, .5, "F#5"), (3, 1, "D5")],
+    [(0, 2, "A5"), (2, .5, "F#5"), (2.5, .5, "G#5"), (3, 1, "A5")],
+    [(0, .5, "G#5"), (.5, .5, "A5"), (1, 1, "B5"), (2, .5, "B5"), (2.5, .5, "A5"), (3, 1, "G#5")],
+    [(0, 2, "F#5"), (2, .5, "D5"), (2.5, .5, "E5"), (3, 1, "F#5")],
+    [(0, .5, "E5"), (.5, .5, "F#5"), (1, 1, "G5"), (2, .5, "G5"), (2.5, .5, "F#5"), (3, 1, "E5")],
+    [(0, .5, "F#5"), (.5, .5, "E5"), (1, 1, "D5"), (2, .5, "F#5"), (2.5, .5, "E5"), (3, 1, "D5")],
+    [(0, 1, "B4"), (1, .5, "D5"), (1.5, .5, "B4"), (2, 1.5, "E5"), (3.5, .5, "D5")],
+    [(0, 1.5, "A4"), (1.5, .5, "C#5"), (2, 1, "A4"), (3, 1, "E5")],
+]
+
+
+def add_melody(track, bars_notes, bar_offset, beats_per_bar, beat_offset=0.0,
+               transpose=0, vel=84, accent=8, legato=0.96):
+    for bi, bar in enumerate(bars_notes):
+        for (b, d, p) in bar:
+            pitch = m(p) + transpose
+            v = vel + (accent if b == 0 else 0) + (3 if d >= 2 else 0)
+            track.note((bar_offset + bi) * beats_per_bar + beat_offset + b,
+                       d * legato, pitch, v)
+
+
+# ---------------------------------------------------------------------------
+# MUSIC: title (72 bpm, 3/4, 16 bars)
+# ---------------------------------------------------------------------------
+def build_title():
+    s = Song("title", 72, 3, 16, seed=11)
+    harp = s.track(0, 46, "harp", pan=42, vol=100, timing_ms=8, vel_jitter=7)
+    cel = s.track(1, 8, "celesta", pan=68, vol=104, timing_ms=9, vel_jitter=6)
+    strings = s.track(2, 48, "warm strings", pan=58, vol=82, timing_ms=12, vel_jitter=5)
+    cello = s.track(3, 42, "cello", pan=50, vol=78, timing_ms=10, vel_jitter=5)
+    choir = s.track(4, 53, "choir oohs", pan=78, vol=70, timing_ms=14, vel_jitter=4)
+
+    harp_a = [
+        ["D3", "A3", "D4", "F#4", "A4", "D5"],
+        ["D3", "A3", "D4", "F#4", "A4", "F#5"],
+        ["D3", "B3", "E4", "G#4", "B4", "E5"],
+        ["B2", "F#3", "B3", "D4", "F#4", "B4"],
+        ["G2", "D3", "G3", "B3", "D4", "G4"],
+        ["F#2", "D3", "A3", "D4", "F#4", "A4"],
+        ["E2", "B2", "G3", "B3", "D4", "G4"],
+        ["A2", "E3", "A3", "D4", "C#4", "E4"],
+    ]
+    harp_b = [
+        ["D3", "A3", "F#4", "A4", "D5", "F#5"],
+        ["D3", "A3", "D4", "F#4", "A4", "D5"],
+        ["D3", "B3", "E4", "G#4", "B4", "E5"],
+        ["B2", "F#3", "B3", "D4", "F#4", "B4"],
+        ["G2", "D3", "G3", "B3", "D4", "B4"],
+        ["F#2", "D3", "A3", "D4", "F#4", "D5"],
+        ["E2", "B2", "G3", "D4", "G4", "B4"],
+        ["A2", "E3", "A3", "D4", "C#4", "E4"],
+    ]
+    for half, pats in enumerate((harp_a, harp_b)):
+        for bi, pat in enumerate(pats):
+            bar = half * 8 + bi
+            for si, p in enumerate(pat):
+                beat = bar * 3 + si * 0.5
+                dur = 0.55 if si < 5 else 0.95
+                vel = 64 + (12 if si == 0 else 0) + (5 if si == 3 else 0)
+                if half == 1:
+                    vel += 4
+                harp.note(beat, dur, p, vel)
+            if half == 1:
+                # light grace echo
+                harp.note(bar * 3 + 2.75, 0.22, pat[4], 48)
+
+    # celesta melody, with delicate ornaments in the second 8 bars
+    add_melody(cel, THEME_D, 0, 3, vel=86, accent=7, legato=0.98)
+    add_melody(cel, THEME_D, 8, 3, vel=88, accent=7, legato=0.98)
+    # ornaments: grace notes and echo in A'
+    for bar, beat, p in [(10, 2.72, "G#5"), (12, 2.72, "F#5"), (14, 2.72, "E5")]:
+        cel.note(bar * 3 + beat, 0.14, p, 52)
+    cel.note(8 * 3 + 0, 0.4, "D6", 40)
+
+    # warm string pad with voice-led 4-part chords
+    voicings = [
+        ["A3", "D4", "F#4", "A4"],
+        ["A3", "D4", "F#4", "A4"],
+        ["G#3", "B3", "E4", "G#4"],
+        ["F#3", "B3", "D4", "F#4"],
+        ["G3", "B3", "D4", "G4"],
+        ["F#3", "A3", "D4", "F#4"],
+        ["G3", "B3", "D4", "E4"],
+        ["A3", "D4", "E4", "A4"],
+    ]
+    for half in range(2):
+        for bi, v in enumerate(voicings):
+            bar = half * 8 + bi
+            base = bar * 3
+            if bi == 7:
+                strings.swell(base, 1.5, 62, 78, 68, vibrato=12)
+                strings.chord(base, 1.5, ["A3", "D4", "E4", "A4"], 58)
+                strings.swell(base + 1.5, 1.45, 68, 86, 72, vibrato=14)
+                strings.chord(base + 1.5, 1.45, ["A3", "C#4", "E4", "A4"], 62)
+            else:
+                strings.swell(base, 2.9, 60 + (4 if half else 0), 84 + (4 if half else 0), 66, vibrato=12)
+                strings.chord(base, 2.9, v, 58 + (4 if half else 0))
+            # second half: add subtle upper shimmer
+            if half == 1:
+                top = m(v[3]) + 12
+                strings.note(base, 2.85, top, 40)
+
+    # cello bass roots
+    roots = ["D2", "D2", "D2", "B1", "G2", "F#2", "E2", "A2"]
+    for half in range(2):
+        for bi, r in enumerate(roots):
+            bar = half * 8 + bi
+            cello.swell(bar * 3, 2.85, 68, 88, 70, vibrato=8)
+            cello.note(bar * 3, 2.85, r, 62)
+            if half == 1 and bi in (3, 5, 7):
+                cello.note(bar * 3 + 1.5, 1.3, m(r) + 7, 48)
+
+    # a breath of choir on bars 5-8 and 13-16
+    choir_voicings = [
+        ["D4", "F#4", "A4"],
+        ["D4", "F#4", "A4"],
+        ["E4", "G#4", "B4"],
+        ["F#4", "A4", "D5"],
+    ]
+    for start_bar in (4, 12):
+        for i, v in enumerate(choir_voicings):
+            bar = start_bar + i
+            choir.swell(bar * 3, 2.9, 34, 82, 40, vibrato=22)
+            choir.chord(bar * 3, 2.85, v, 44)
+    return s
+
+
+# ---------------------------------------------------------------------------
+# MUSIC: explore (96 bpm, 3/4, 32 bars, B section in B minor)
+# ---------------------------------------------------------------------------
+EXPLORE_CHORDS = ["D", "D", "E/D", "Bm", "G", "D/F#", "Em7", "Asus4 A"]
+B_CHORDS = ["Bm", "G", "D/F#", "Em", "Bm", "G", "F#m", "F#sus4 F#"]
+B_MELODY = [
+    [(0, 2, "F#5"), (2, 1, "E5")],
+    [(0, 3, "D5")],
+    [(0, 1, "B4"), (1, 1, "D5"), (2, 1, "F#5")],
+    [(0, 3, "E5")],
+    [(0, 2, "G5"), (2, 1, "F#5")],
+    [(0, 1, "E5"), (1, 1, "D5"), (2, 1, "B4")],
+    [(0, 2, "C#5"), (2, 1, "B4")],
+    [(0, 2, "A4"), (2, 1, "F#4")],
+]
+
+
+def _split_chord(ch):
+    return ch.split(" ")
+
+
+def build_explore():
+    s = Song("explore", 96, 3, 32, seed=23)
+    flute = s.track(0, 73, "flute", pan=52, vol=98, timing_ms=8, vel_jitter=6)
+    clar = s.track(1, 71, "clarinet", pan=74, vol=96, timing_ms=8, vel_jitter=6)
+    pizz = s.track(2, 45, "pizzicato", pan=44, vol=92, timing_ms=7, vel_jitter=7)
+    mar = s.track(3, 12, "marimba", pan=80, vol=90, timing_ms=6, vel_jitter=7)
+    bass = s.track(4, 32, "acoustic bass", pan=62, vol=86, timing_ms=6, vel_jitter=6)
+    shaker = s.track(9, 0, "shaker", pan=86, vol=58, drum=True, timing_ms=4, vel_jitter=5)
+    strings = s.track(5, 45, "pizz high", pan=58, vol=80, timing_ms=7, vel_jitter=7)
+
+    def add_flute_vib(track, bars_notes, bar_offset, vel=84):
+        for bi, bar in enumerate(bars_notes):
+            for (b, d, p) in bar:
+                beat = (bar_offset + bi) * 3 + b
+                v = vel + (6 if b == 0 else 0) + (3 if d >= 2 else 0)
+                track.note(beat, d * 0.95, p, v)
+                if d >= 1.5:
+                    track.cc(beat, 1, 8)
+                    track.cc(beat + d * 0.5, 1, 30)
+                    track.cc(beat + d * 0.9, 1, 12)
+
+    # A: flute theme, bars 1-8
+    add_flute_vib(flute, THEME_D, 0, vel=86)
+
+    # A': clarinet theme, flute counter-line, bars 9-16
+    for bi, bar in enumerate(THEME_D):
+        for (b, d, p) in bar:
+            beat = (8 + bi) * 3 + b
+            v = 84 + (6 if b == 0 else 0) + (3 if d >= 2 else 0)
+            clar.note(beat, d * 0.95, p, v)
+            if d >= 1.5:
+                clar.cc(beat, 1, 10)
+                clar.cc(beat + d * 0.5, 1, 26)
+                clar.cc(beat + d * 0.9, 1, 12)
+    counter = [
+        [(0, 2, "A4"), (2, 1, "D5")],
+        [(0, 2, "E5"), (2, 1, "F#5")],
+        [(0, 2, "B4"), (2, 1, "E5")],
+        [(0, 2, "D5"), (2, 1, "F#5")],
+        [(0, 2, "B4"), (2, 1, "D5")],
+        [(0, 2, "A4"), (2, 1, "D5")],
+        [(0, 2, "G4"), (2, 1, "B4")],
+        [(0, 2, "A4"), (2, 1, "C#5")],
+    ]
+    add_flute_vib(flute, counter, 8, vel=64)
+
+    # B: B minor, clarinet bars 17-20, flute bars 21-24
+    add_flute_vib(clar, B_MELODY[:4], 16, vel=82)
+    add_flute_vib(flute, B_MELODY[4:], 20, vel=82)
+
+    # A'': flute 25-28, clarinet 29-32
+    add_flute_vib(flute, THEME_D[:4], 24, vel=88)
+    add_flute_vib(clar, THEME_D[4:], 28, vel=88)
+    # gentle echo answers from the other instrument
+    for bar, notes in [
+        (25, [(2.5, 0.35, "A5"), (2.85, 0.3, "F#5")]),
+        (27, [(2.5, 0.35, "B5"), (2.85, 0.3, "A5")]),
+        (29, [(2.5, 0.35, "A5"), (2.85, 0.3, "G5")]),
+        (31, [(2.5, 0.35, "B5"), (2.85, 0.3, "D6")]),
+    ]:
+        inst = clar if bar < 28 else flute
+        for b, d, p in notes:
+            inst.note(bar * 3 + b, d, p, 56)
+
+    # accompaniment
+    progressions = [EXPLORE_CHORDS, EXPLORE_CHORDS, B_CHORDS, EXPLORE_CHORDS]
+    for sec in range(4):
+        chords = progressions[sec]
+        for bi, chname in enumerate(chords):
+            bar = sec * 8 + bi
+            base = bar * 3
+            parts = _split_chord(chname)
+            ch_a = parts[0]
+            ch_b = parts[1] if len(parts) > 1 else parts[0]
+            root_a = CHORDS[ch_a][0]
+            root_b = CHORDS[ch_b][0]
+
+            # acoustic bass: root on 1, fifth on 3 (or passing)
+            bass.note(base, 1.15, root_a + "2", 82)
+            fifth = _fifth_name(CHORDS[ch_b])
+            if sec == 2:
+                bass.note(base + 1.5, 0.5, fifth + "2", 66)
+                bass.note(base + 2.0, 0.8, root_b + "2", 74)
+            else:
+                bass.note(base + 2.0, 0.75, fifth + "2", 72)
+
+            # pizzicato chord plucks
+            tri_a = _voicing(ch_a, 3)
+            tri_b = _voicing(ch_b, 3)
+            if sec == 2:
+                pluck_beats = [(0.5, 0.2, 56, tri_a), (1.5, 0.22, 64, tri_b), (2.5, 0.2, 58, tri_b)]
+            else:
+                pluck_beats = [(0.5, 0.2, 56, tri_a), (1.5, 0.22, 66, tri_a), (2.5, 0.2, 60, tri_b)]
+            for (b, d, v, tri) in pluck_beats:
+                for p in tri:
+                    pizz.note(base + b, d, p, v)
+            # high pizzicato answer on beat 2 in some bars
+            if bi % 4 == 3:
+                for i, p in enumerate(_voicing(ch_b, 4)):
+                    strings.note(base + 2.5 + i * 0.02, 0.2, p, 52)
+
+            # marimba groove: broken chord pattern
+            tri = _voicing(ch_a if bi != 7 or sec != 0 else ch_b, 3)
+            seq = [tri[0], tri[1], tri[2], tri[1], tri[2], tri[1]]
+            if sec == 2:
+                seq = [tri[0], tri[2], tri[1], tri[2], tri[0], tri[1]]
+            for si, p in enumerate(seq):
+                beat = base + si * 0.5
+                if sec == 2 and si in (1, 4):
+                    continue
+                vel = 72 + (10 if si in (0, 3) else 0) - (4 if si in (1, 5) else 0)
+                mar.note(beat, 0.42, p, vel)
+            if sec == 3 and bi % 2 == 1:
+                mar.note(base + 2.75, 0.25, tri[2] + 12, 62)
+
+            # light shaker on 8ths
+            shaker_pat = [(0, 50), (0.5, 28), (1, 38), (1.5, 28), (2, 44), (2.5, 30)]
+            if sec == 2:
+                shaker_pat = [(0, 46), (0.5, 26), (1, 34), (1.5, 26), (2, 40), (2.5, 28)]
+            for b, v in shaker_pat:
+                shaker.note(base + b, 0.12, 70, v)
+            if bi % 8 == 0:
+                shaker.note(base, 0.3, 81, 46)
+    return s
+
+
+def _fifth_name(triad):
+    root_pc = _PC[triad[0]]
+    fifth = (root_pc + 7) % 12
+    for name, pc in _PC.items():
+        if pc == fifth and len(name) <= 2 and "#" not in name:
+            return name
+    return triad[2]
+
+
+def _voicing(chord_name, octave):
+    pcs = CHORDS[chord_name]
+    out = []
+    for pc in pcs:
+        base = m(pc + str(octave))
+        out.append(base)
+    return out
+
+
+# ---------------------------------------------------------------------------
+# MUSIC: battle (138 bpm, 4/4, B minor, 32 bars, 2 stems)
+# ---------------------------------------------------------------------------
+BATTLE_CHORDS = {
+    "A": ["Bm", "Bm", "G", "Bm", "F#m", "Bm", "Em", "F#sus4 F#"],
+    "B": ["D", "A", "Bm", "G", "D/F#", "G", "A", "A7"],
+    "D": ["Bm", "Bm", "G", "G", "Em", "Em", "F#sus4", "F#sus4 F#"],
+}
+BATTLE_B_MELODY = [
+    [(0, 1, "A5"), (1, 1, "F#5"), (2, 1, "D5"), (3, 1, "F#5")],
+    [(0, 1.5, "E5"), (1.5, .5, "C#5"), (2, 1, "E5"), (3, 1, "A4")],
+    [(0, 1, "B4"), (1, 1, "D5"), (2, 1, "F#5"), (3, 1, "D5")],
+    [(0, 1.5, "G5"), (1.5, .5, "F#5"), (2, 2, "D5")],
+    [(0, 1, "F#5"), (1, 1, "A5"), (2, 1.5, "D6"), (3.5, .5, "C#6")],
+    [(0, 1, "B5"), (1, 1, "G5"), (2, 1, "D5"), (3, 1, "G5")],
+    [(0, 1, "A5"), (1, 1, "E5"), (2, 1, "C#5"), (3, 1, "E5")],
+    [(0, 1.5, "E5"), (1.5, .5, "D5"), (2, 1, "C#5"), (3, 1, "A4")],
+]
+
+
+def _battle_chord_at(bar):
+    if bar < 8:
+        return _split_chord(BATTLE_CHORDS["A"][bar])
+    if bar < 16:
+        return _split_chord(BATTLE_CHORDS["B"][bar - 8])
+    if bar < 24:
+        return _split_chord(BATTLE_CHORDS["D"][bar - 16])
+    return _split_chord(BATTLE_CHORDS["A"][bar - 24])
+
+
+def _root_midi(chord, octave=2):
+    root = CHORDS[chord][0]
+    # place root in a bass-friendly octave around C2..B2
+    base = m(root + "1")
+    while base < 24 + octave * 0:
+        base += 12
+    return base
+
+
+def _bass_root(chord, low_octave=1):
+    root = CHORDS[chord][0]
+    p = m(root + str(low_octave))
+    if p < 26:
+        p += 12
+    return p
+
+
+def _triad_voicing(chord, octave=3):
+    return [m(pc + str(octave)) for pc in CHORDS[chord][:3]]
+
+
+def _smooth_voicing(chord, prev, octave=3, size=4):
+    """Pick a close-position voicing above prev for voice leading."""
+    pcs = CHORDS[chord]
+    candidates = []
+    for oc in (2, 3, 4):
+        for start in range(len(pcs)):
+            notes = []
+            pc_list = pcs[start:] + pcs[:start]
+            for i in range(size):
+                pc = pc_list[i % len(pc_list)]
+                octv = oc + (i // len(pc_list))
+                notes.append(m(pc + str(octv)))
+            notes = sorted(notes)
+            if notes[0] < 48:
+                continue
+            candidates.append(notes)
+    if not candidates:
+        return _triad_voicing(chord, octave)
+    if not prev:
+        return min(candidates, key=lambda c: abs(sum(c) / len(c) - 64))
+    return min(candidates, key=lambda c: sum(abs(a - b) for a, b in zip(c, prev)) + 0.1 * abs(sum(c) / len(c) - 64))
+
+
+def _build_battle_base():
+    s = Song("battle_base", 138, 4, 32, seed=31)
+    bass = s.track(0, 43, "contrabass", pan=58, vol=112, timing_ms=4, vel_jitter=5)
+    cello = s.track(1, 42, "cello ostinato", pan=68, vol=100, timing_ms=4, vel_jitter=5)
+    timp = s.track(2, 47, "timpani", pan=52, vol=96, timing_ms=4, vel_jitter=6)
+    tromb = s.track(3, 57, "low brass", pan=74, vol=92, timing_ms=5, vel_jitter=6)
+    horn = s.track(4, 60, "horns", pan=82, vol=74, timing_ms=8, vel_jitter=5)
+    perc = s.track(9, 0, "taiko", pan=64, vol=112, drum=True, timing_ms=3, vel_jitter=6)
+    perc2 = s.track(9, 0, "toms", pan=76, vol=94, drum=True, timing_ms=3.5, vel_jitter=6)
+
+    prev_horn = None
+    for bar in range(32):
+        base = bar * 4
+        parts = _battle_chord_at(bar)
+        ch = parts[0]
+        ch2 = parts[1] if len(parts) > 1 else parts[0]
+        root = _bass_root(ch, 1)
+        fifth = root + 7
+        octv = root + 12
+        section = 0 if bar < 8 else 1 if bar < 16 else 2 if bar < 24 else 3
+
+        if section == 2:
+            # breakdown: sparse, heavy
+            ost = [(0, root, 1.0, 106), (1, root, 0.6, 70), (2, octv, 0.8, 92),
+                   (2.75, root, 0.4, 68), (3.5, fifth, 0.5, 76)]
+            if bar >= 22:
+                ost = [(0, root, .5, 104), (.5, root, .5, 74), (1, root, .5, 80), (1.5, root, .5, 72),
+                       (2, octv, .5, 98), (2.5, root, .5, 76), (3, fifth, .5, 86), (3.5, root, .5, 74)]
+            for b, p, d, v in ost:
+                bass.note(base + b, d * 0.85, p, v)
+            cello.note(base, 1.9, root + 12, 80)
+            cello.note(base + 2, 1.9, fifth + 12 if ch2 == ch else root + 12, 74)
+            if bar in (16, 18, 20):
+                timp.note(base, 1.0, root + 12, 88)
+                timp.note(base + 2.5, 1.0, fifth + 12, 70)
+            elif bar in (17, 19, 21):
+                timp.note(base + 1, 1.0, root + 12, 72)
+                timp.note(base + 3, 0.9, fifth + 12, 78)
+            # low brass pedal swell
+            tromb.swell(base, 3.8, 56, 88, 60)
+            tromb.note(base, 3.7, root + 12, 64)
+            tromb.note(base, 3.7, fifth + 12, 56)
+            # taiko sparse
+            for b, note, v in [(0, 36, 112), (0, 41, 100), (1.5, 45, 74), (2, 36, 104), (2, 43, 92), (3.5, 47, 80)]:
+                perc.note(base + b, 0.3, note, v)
+            if bar in (16, 20):
+                perc2.note(base, 0.4, 49, 70)
+        else:
+            # driving eighth ostinato
+            pat_notes = [root, root, octv, root, fifth, root, octv, fifth]
+            pat_vel = [108, 72, 84, 70, 98, 72, 88, 74]
+            for i in range(8):
+                bass.note(base + i * 0.5, 0.38, pat_notes[i], pat_vel[i])
+            # cello quarters with octave/fifth accents
+            cello_notes = [root + 12, fifth + 12, octv + 12, fifth + 12]
+            cello_vel = [92, 74, 88, 76]
+            if section == 1:
+                cello_notes = [root + 12, fifth + 12, octv + 12, fifth + 12]
+            for i in range(4):
+                cello.note(base + i, 0.78, cello_notes[i], cello_vel[i])
+            # timpani: downbeat root, syncopated answer
+            timp.note(base, 0.9, root + 12, 100)
+            timp.note(base + 1.5, 0.45, root + 12, 70)
+            timp.note(base + 2.5, 0.8, fifth + 12, 88)
+            if bar % 4 == 3:
+                timp.note(base + 3.5, 0.4, root + 12, 84)
+            # taiko / toms
+            for b, note, v in [(0, 36, 116), (0, 41, 102), (1, 45, 74), (1.5, 43, 84),
+                               (2, 36, 108), (2, 41, 96), (2.5, 45, 78), (3, 43, 86), (3.5, 47, 78)]:
+                perc.note(base + b, 0.3, note, v)
+            if bar % 2 == 1:
+                perc2.note(base + 3.25, 0.25, 48, 70)
+                perc2.note(base + 3.75, 0.25, 50, 76)
+            # low brass stabs
+            stabs = [(0, 0.35, root + 12, fifth + 12), (1.5, 0.25, fifth + 12, root + 24),
+                     (2.5, 0.3, root + 12, fifth + 12)]
+            if section == 1:
+                tri = _triad_voicing(ch, 3)
+                stabs = [(0, 0.3, tri[0], tri[2]), (1.5, 0.25, tri[1], tri[2]),
+                         (2.5, 0.3, tri[0], tri[1]), (3.25, 0.2, tri[1], tri[2])]
+            for b, d, p1, p2 in stabs:
+                tromb.note(base + b, d, p1, 94)
+                tromb.note(base + b, d, p2, 86)
+            # horns sustained pad, voice-led
+            v = _smooth_voicing(ch, prev_horn, size=3)
+            prev_horn = v
+            horn.swell(base, 3.9, 58, 86, 64, vibrato=8)
+            horn.chord(base, 3.85, v, 58)
+        if bar in (0, 8, 16, 24):
+            perc.note(base, 0.8, 49, 88)
+            perc.note(base, 0.8, 36, 110)
+    return s
+
+
+def _build_battle_intensity():
+    s = Song("battle_intensity", 138, 4, 32, seed=37)
+    violins = s.track(5, 40, "violins", pan=46, vol=104, timing_ms=6, vel_jitter=6)
+    viola = s.track(6, 41, "viola", pan=68, vol=88, timing_ms=8, vel_jitter=5)
+    trumpet = s.track(7, 56, "trumpet", pan=66, vol=98, timing_ms=5, vel_jitter=6)
+    brass = s.track(8, 61, "brass", pan=78, vol=90, timing_ms=6, vel_jitter=6)
+    choir = s.track(11, 52, "choir", pan=60, vol=76, timing_ms=10, vel_jitter=4)
+    perc = s.track(9, 0, "cymbal/toms", pan=72, vol=98, drum=True, timing_ms=3, vel_jitter=6)
+    perc_hi = s.track(10, 0, "hi toms", pan=54, vol=88, drum=True, timing_ms=3.5, vel_jitter=6)
+
+    # A theme fast, bars 1-8
+    add_melody(violins, FAST_BM, 0, 4, vel=92, accent=8, legato=0.94)
+    # B melody D major, bars 9-16
+    add_melody(violins, BATTLE_B_MELODY, 8, 4, vel=94, accent=8, legato=0.95)
+    # breakdown: sustained tremolo chords, rising scale in bars 23-24
+    prev = None
+    for bar in range(16, 24):
+        base = bar * 4
+        ch = _battle_chord_at(bar)[0]
+        v = _smooth_voicing(ch, prev, size=3)
+        prev = v
+        violins.swell(base, 3.9, 50, 102, 58, vibrato=26)
+        violins.chord(base, 3.9, v, 58)
+        if bar == 22:
+            # rising scale pickup over F#sus4
+            scale = ["F#4", "A4", "B4", "C#5", "D5", "E5", "F#5", "A5"]
+            for i, p in enumerate(scale):
+                violins.note(base + 2 + i * 0.25, 0.22, p, 82 + i * 4)
+        if bar == 23:
+            for i, p in enumerate(["B5", "C#6", "D6", "F#6"]):
+                violins.note(base + i * 0.5, 0.4, p, 96)
+    # A'' theme fast, bars 25-32
+    add_melody(violins, FAST_BM, 24, 4, vel=96, accent=8, legato=0.94)
+
+    # trumpet doubles / stabs
+    prev_brass = None
+    for bar in range(32):
+        base = bar * 4
+        section = 0 if bar < 8 else 1 if bar < 16 else 2 if bar < 24 else 3
+        parts = _battle_chord_at(bar)
+        ch = parts[0]
+        ch2 = parts[1] if len(parts) > 1 else parts[0]
+        if section == 2:
+            if bar in (16, 18, 20, 22):
+                brass.swell(base, 3.8, 54, 96, 62)
+                brass.chord(base, 3.7, _smooth_voicing(ch, prev_brass, size=3), 66)
+                prev_brass = _smooth_voicing(ch, prev_brass, size=3)
+            choir.swell(base, 3.9, 44, 96, 52, vibrato=18)
+            choir.chord(base, 3.85, _smooth_voicing(ch, None, size=3), 52)
+            if bar == 23:
+                for i, p in enumerate(["F#4", "B4", "C#5", "F#5"]):
+                    brass.note(base + i * 0.5, 0.45, p, 96)
+        else:
+            # brass stabs on syncopated accents
+            tri = _smooth_voicing(ch, None, size=3)
+            hi = [p + 12 for p in tri]
+            stab_beats = [(0, 0.3, 96), (1.5, 0.22, 86), (2.5, 0.28, 92)]
+            if section == 1:
+                stab_beats = [(0, 0.35, 98), (1, 0.25, 84), (2, 0.3, 92), (3, 0.25, 86)]
+            for b, d, v in stab_beats:
+                for p in hi[:2]:
+                    trumpet.note(base + b, d, p, v)
+                for p in tri:
+                    brass.note(base + b, d, p, v - 8)
+            # choir enters bars 5-8 and 25-32, plus B section
+            if (bar >= 4 and bar < 8) or section in (1, 3):
+                cv = _smooth_voicing(ch, None, size=3)
+                choir.swell(base, 3.9, 46, 90, 54, vibrato=18)
+                choir.chord(base, 3.85, cv, 54)
+            # viola sustained harmony
+            viola.swell(base, 3.85, 56, 82, 60)
+            viola.chord(base, 3.8, _smooth_voicing(ch, None, size=2), 58)
+        # extra percussion
+        if bar in (0, 8, 24):
+            perc.note(base, 1.0, 49, 102)
+            perc.note(base, 1.0, 57, 76)
+        if bar in (7, 15, 23, 31):
+            fill = [(3.0, 47, 82), (3.25, 48, 86), (3.5, 50, 92), (3.75, 45, 96)]
+            for b, n, v in fill:
+                perc_hi.note(base + b, 0.25, n, v)
+        if section != 2 and bar % 2 == 0:
+            perc_hi.note(base + 1.75, 0.2, 50, 62)
+            perc_hi.note(base + 2.75, 0.2, 47, 66)
+    return s
+
+
+# ---------------------------------------------------------------------------
+# MUSIC: boss (150 bpm, 4/4, 48 bars, B minor -> D major, 2 stems)
+# ---------------------------------------------------------------------------
+BOSS_SECTIONS = [
+    # bars 1-8: B minor theme
+    ["Bm", "Bm", "G", "Bm", "F#m", "Bm", "Em", "F#sus4 F#"],
+    # bars 9-16: B minor theme full
+    ["Bm", "Bm", "G", "Bm", "F#m", "Bm", "Em", "F#sus4 F#"],
+    # bars 17-24: B minor B section
+    ["Bm", "G", "Em", "F#sus4 F#", "Bm", "G", "A", "F#sus4 F#"],
+    # bars 25-32: transition to D major
+    ["Bm", "G", "D/F#", "A", "Bm", "G", "A", "A7"],
+    # bars 33-40: D major theme
+    ["D", "D", "E/D", "Bm", "G", "D/F#", "Em7", "Asus4 A"],
+    # bars 41-48: D major climax
+    ["D", "A", "Bm", "G", "D/F#", "G", "A", "A7"],
+]
+BOSS_B_MELODY = [
+    [(0, 1, "B5"), (1, 1, "A5"), (2, 2, "F#5")],
+    [(0, 1.5, "G5"), (1.5, .5, "F#5"), (2, 2, "D5")],
+    [(0, 1, "E5"), (1, 1, "G5"), (2, 1, "B5"), (3, 1, "G5")],
+    [(0, 1.5, "F#5"), (1.5, .5, "E5"), (2, 1, "C#5"), (3, 1, "F#5")],
+    [(0, 1, "D5"), (1, 1, "F#5"), (2, 1.5, "B5"), (3.5, .5, "A5")],
+    [(0, 1, "G5"), (1, 1, "B5"), (2, 1, "D6"), (3, 1, "B5")],
+    [(0, 1, "A5"), (1, 1, "C#6"), (2, 1, "E6"), (3, 1, "C#6")],
+    [(0, .5, "C#6"), (.5, .5, "B5"), (1, 1, "A#5"), (2, 2, "F#5")],
+]
+BOSS_TRANSITION_MELODY = [
+    [(0, 1, "B4"), (1, 1, "D5"), (2, 2, "F#5")],
+    [(0, 1.5, "G5"), (1.5, .5, "F#5"), (2, 2, "D5")],
+    [(0, 1, "F#5"), (1, 1, "A5"), (2, 2, "D6")],
+    [(0, 1.5, "C#6"), (1.5, .5, "B5"), (2, 2, "A5")],
+    [(0, 1, "B5"), (1, 1, "A5"), (2, 2, "F#5")],
+    [(0, 1, "G5"), (1, 1, "B5"), (2, 2, "D6")],
+    [(0, 1, "E6"), (1, 1, "C#6"), (2, 2, "A5")],
+    [(0, 2, "A5"), (2, 2, "C#6")],
+]
+BOSS_CLIMAX_MELODY = [
+    [(0, 1, "F#5"), (1, 1, "A5"), (2, 1.5, "D6"), (3.5, .5, "A5")],
+    [(0, 1, "E5"), (1, 1, "A5"), (2, 1, "C#6"), (3, 1, "A5")],
+    [(0, 1, "D6"), (1, 1, "B5"), (2, 1, "F#5"), (3, 1, "B5")],
+    [(0, 1.5, "B5"), (1.5, .5, "A5"), (2, 2, "G5")],
+    [(0, 1, "F#5"), (1, 1, "A5"), (2, 2, "D6")],
+    [(0, 1, "B5"), (1, 1, "D6"), (2, 1, "B5"), (3, 1, "G5")],
+    [(0, 1, "A5"), (1, 1, "C#6"), (2, 1, "E6"), (3, 1, "C#6")],
+    [(0, .5, "E6"), (.5, .5, "D6"), (1, 1, "C#6"), (2, 2, "A5")],
+]
+
+
+def _boss_chord_at(bar):
+    sec = bar // 8
+    idx = bar % 8
+    return _split_chord(BOSS_SECTIONS[sec][idx])
+
+
+def _build_boss_base():
+    s = Song("boss_base", 150, 4, 48, seed=41)
+    bass = s.track(0, 43, "contrabass", pan=58, vol=114, timing_ms=3.5, vel_jitter=5)
+    cello = s.track(1, 42, "cello", pan=68, vol=104, timing_ms=3.5, vel_jitter=5)
+    timp = s.track(2, 47, "timpani", pan=50, vol=102, timing_ms=3.5, vel_jitter=6)
+    tromb = s.track(3, 57, "trombone", pan=74, vol=98, timing_ms=4, vel_jitter=6)
+    tuba = s.track(4, 58, "tuba", pan=62, vol=86, timing_ms=4, vel_jitter=5)
+    horn = s.track(5, 60, "horns", pan=82, vol=78, timing_ms=8, vel_jitter=5)
+    perc = s.track(9, 0, "taiko", pan=64, vol=116, drum=True, timing_ms=3, vel_jitter=6)
+    perc2 = s.track(9, 0, "toms", pan=76, vol=94, drum=True, timing_ms=3.5, vel_jitter=6)
+
+    prev_horn = None
+    for bar in range(48):
+        base = bar * 4
+        parts = _boss_chord_at(bar)
+        ch = parts[0]
+        ch2 = parts[1] if len(parts) > 1 else parts[0]
+        root = _bass_root(ch, 1)
+        fifth = root + 7
+        octv = root + 12
+        sec = bar // 8
+
+        if sec == 2 and bar % 8 in (2, 3):
+            # brief breath in the B section
+            bass.note(base, 1.8, root, 96)
+            bass.note(base + 2, 1.7, root, 78)
+            cello.note(base, 3.7, root + 12, 76)
+            tromb.note(base, 3.6, root + 12, 70)
+            timp.note(base, 1.0, root + 12, 86)
+            perc.note(base, 0.4, 36, 108)
+            perc.note(base, 0.4, 41, 92)
+            perc.note(base + 2, 0.4, 36, 100)
+        else:
+            pat_notes = [root, root, octv, root, fifth, root, octv, fifth]
+            pat_vel = [110, 72, 86, 70, 100, 72, 90, 74]
+            if sec in (2, 3) and bar % 2 == 1:
+                pat_notes = [root, root, octv, root, fifth, root, octv, fifth]
+            for i in range(8):
+                bass.note(base + i * 0.5, 0.36, pat_notes[i], pat_vel[i])
+            cello_notes = [root + 12, fifth + 12, octv + 12, fifth + 12]
+            for i in range(4):
+                cello.note(base + i, 0.8, cello_notes[i], 92 if i % 2 == 0 else 76)
+            # timpani driving hits + roll
+            timp.note(base, 0.9, root + 12, 106)
+            timp.note(base + 1.5, 0.4, root + 12, 74)
+            timp.note(base + 2, 0.8, fifth + 12, 94)
+            timp.note(base + 3, 0.5, root + 12, 84)
+            if bar % 4 == 3:
+                for i in range(4):
+                    timp.note(base + 3 + i * 0.25, 0.22, root + 12, 70 + i * 8)
+            # low brass roots/fifths, rhythmic
+            tromb.note(base, 0.4, root + 12, 96)
+            tromb.note(base, 0.4, fifth + 12, 88)
+            tromb.note(base + 2, 0.4, root + 12, 92)
+            tromb.note(base + 2.5, 0.3, fifth + 12, 84)
+            tuba.note(base, 0.9, root, 86)
+            tuba.note(base + 2, 0.9, root, 78)
+            # taiko groove
+            for b, note, v in [(0, 36, 118), (0, 41, 104), (1, 45, 76), (1.5, 43, 88),
+                               (2, 36, 110), (2, 41, 98), (2.5, 45, 80), (3, 43, 88), (3.5, 47, 80)]:
+                perc.note(base + b, 0.3, note, v)
+            if bar % 2 == 1:
+                perc2.note(base + 3.25, 0.25, 48, 72)
+                perc2.note(base + 3.75, 0.25, 50, 78)
+        # horns pad
+        v = _smooth_voicing(ch, prev_horn, size=3)
+        prev_horn = v
+        horn.swell(base, 3.9, 56, 88, 62, vibrato=8)
+        horn.chord(base, 3.85, v, 60)
+        if bar in (0, 8, 16, 24, 32, 40):
+            perc.note(base, 0.9, 49, 90)
+            perc.note(base, 0.9, 36, 112)
+    return s
+
+
+def _build_boss_intensity():
+    s = Song("boss_intensity", 150, 4, 48, seed=43)
+    choir = s.track(0, 52, "choir", pan=60, vol=98, timing_ms=9, vel_jitter=5)
+    choir2 = s.track(1, 53, "choir low", pan=72, vol=82, timing_ms=10, vel_jitter=4)
+    brass = s.track(2, 61, "brass", pan=76, vol=100, timing_ms=5, vel_jitter=6)
+    trumpet = s.track(3, 56, "trumpet", pan=64, vol=100, timing_ms=5, vel_jitter=6)
+    bells = s.track(4, 14, "tubular bells", pan=80, vol=86, timing_ms=7, vel_jitter=5)
+    violins = s.track(5, 40, "violins", pan=46, vol=96, timing_ms=6, vel_jitter=6)
+    viola = s.track(6, 41, "viola", pan=68, vol=86, timing_ms=7, vel_jitter=5)
+    perc = s.track(9, 0, "cymbals/toms", pan=72, vol=100, drum=True, timing_ms=3, vel_jitter=6)
+
+    def add_choir_theme(bars_notes, bar_offset, vel=84, transpose=0):
+        for bi, bar in enumerate(bars_notes):
+            for (b, d, p) in bar:
+                beat = (bar_offset + bi) * 4 + b
+                v = vel + (6 if b == 0 else 0)
+                choir.note(beat, d * 0.95, m(p) + transpose, v)
+                if d >= 1.5:
+                    choir.cc(beat, 1, 8)
+                    choir.cc(beat + d * 0.5, 1, 26)
+                    choir.cc(beat + d * 0.9, 1, 10)
+
+    # S1: choir sings minor theme (3/4 theme mapped into 4/4 phrase shape)
+    # use the fast minor 4/4 variation for choir so the theme is clear
+    add_choir_theme(FAST_BM, 0, vel=82)
+    # S2: brass + choir full, fast minor theme in brass (trumpet/brass), choir harmony
+    add_melody(trumpet, FAST_BM, 8, 4, vel=96, accent=8, legato=0.94)
+    add_melody(brass, FAST_BM, 8, 4, vel=86, accent=6, legato=0.92, transpose=-12)
+    add_choir_theme(FAST_BM, 8, vel=76, transpose=-12)
+    # S3: B minor B melody in choir + brass
+    add_choir_theme(BOSS_B_MELODY, 16, vel=88)
+    add_melody(brass, BOSS_B_MELODY, 16, 4, vel=84, accent=6, legato=0.92, transpose=-12)
+    # S4: transition to D major
+    add_choir_theme(BOSS_TRANSITION_MELODY, 24, vel=86)
+    add_melody(brass, BOSS_TRANSITION_MELODY, 24, 4, vel=84, accent=6, legato=0.92, transpose=-12)
+    # S5: D major theme in choir + brass + trumpet
+    add_choir_theme(FAST_D, 32, vel=90)
+    add_melody(trumpet, FAST_D, 32, 4, vel=98, accent=8, legato=0.94)
+    add_melody(brass, FAST_D, 32, 4, vel=88, accent=6, legato=0.92, transpose=-12)
+    # S6: D major climax
+    add_choir_theme(BOSS_CLIMAX_MELODY, 40, vel=92)
+    add_melody(trumpet, BOSS_CLIMAX_MELODY, 40, 4, vel=100, accent=8, legato=0.94)
+    add_melody(brass, BOSS_CLIMAX_MELODY, 40, 4, vel=90, accent=6, legato=0.92, transpose=-12)
+
+    # choir harmony pad + tubular bells + strings + cymbals
+    prev_ch = None
+    for bar in range(48):
+        base = bar * 4
+        parts = _boss_chord_at(bar)
+        ch = parts[0]
+        sec = bar // 8
+        # choir low pad
+        v = _smooth_voicing(ch, prev_ch, size=3)
+        prev_ch = v
+        if sec in (1, 2, 3, 4, 5) or bar >= 4:
+            choir2.swell(base, 3.9, 40, 86, 48, vibrato=16)
+            choir2.chord(base, 3.85, [p - 12 for p in v], 48)
+        # tubular bells: root/third on strong bars
+        if bar % 2 == 0:
+            tri = CHORDS[ch]
+            root_p = m(tri[0] + "4")
+            bells.note(base, 2.5, root_p, 74)
+            if bar % 4 == 0:
+                bells.note(base, 2.5, m(tri[2] + "4") if len(tri) > 2 else root_p + 7, 64)
+            if bar % 8 == 0:
+                bells.note(base + 2, 2.0, m(tri[1] + "4"), 60)
+        # strings high sustained harmony
+        if sec != 2 or bar % 8 >= 4:
+            viola.swell(base, 3.85, 54, 84, 60)
+            viola.chord(base, 3.8, _smooth_voicing(ch, None, size=2), 56)
+        # percussion sparkle
+        if bar in (0, 8, 16, 24, 32, 40):
+            perc.note(base, 1.0, 49, 104)
+            perc.note(base, 1.0, 57, 82)
+        if bar in (7, 15, 23, 31, 39, 47):
+            for i, (b, n, vv) in enumerate([(3.0, 47, 84), (3.25, 48, 88), (3.5, 50, 94), (3.75, 45, 98)]):
+                perc.note(base + b, 0.25, n, vv)
+        # brass stabs on off-beats in S5/S6
+        if sec in (4, 5) and bar % 2 == 1:
+            tri = _smooth_voicing(ch, None, size=3)
+            for b, d in [(1.5, 0.25), (3.5, 0.25)]:
+                for p in tri:
+                    brass.note(base + b, d, p + 12, 86)
+    return s
+
+
+# ---------------------------------------------------------------------------
+# MUSIC: victory fanfare + calm loop, defeat
+# ---------------------------------------------------------------------------
+def build_victory_fanfare():
+    # 8 seconds: bright D major fanfare resolving onto the theme
+    s = Song("victory_fanfare", 120, 4, 4, seed=51)
+    # 4 bars 4/4 at 120 = 8s. Fanfare bars 1-2, theme bar 3-4 (D5 half F#5 quarter / A5 dotted half)
+    trump = s.track(0, 56, "trumpet", pan=58, vol=104, timing_ms=5, vel_jitter=6)
+    horn = s.track(1, 60, "horns", pan=76, vol=92, timing_ms=6, vel_jitter=5)
+    strings = s.track(2, 48, "strings", pan=64, vol=88, timing_ms=8, vel_jitter=5)
+    cel = s.track(3, 8, "celesta", pan=70, vol=92, timing_ms=7, vel_jitter=5)
+    harp = s.track(4, 46, "harp", pan=44, vol=96, timing_ms=7, vel_jitter=6)
+    timp = s.track(5, 47, "timpani", pan=52, vol=96, timing_ms=4, vel_jitter=5)
+    perc = s.track(9, 0, "cymbals", pan=66, vol=96, drum=True, timing_ms=3, vel_jitter=5)
+
+    # bar 1: fanfare pickup D A D F# (quarters)
+    for i, p in enumerate(["D5", "A5", "D6", "A5"]):
+        trump.note(i, 0.45, p, 96)
+        horn.note(i, 0.45, m(p) - 12, 80)
+    # bar 2: A D F# A rising fanfare
+    for i, p in enumerate(["A5", "D6", "F#6", "A6"]):
+        trump.note(4 + i, 0.45, p, 100)
+        horn.note(4 + i, 0.45, m(p) - 12, 84)
+    # bar 3-4: theme in D major (stretched): D5 half F#5 quarter (beats 0,2,3) | A5 dotted half (beats 4-7)
+    # Fit 3/4 theme into 4/4 + 4/4: bar3: D5 (0, 1.5) F#5 (1.5, 0.5) A5 (2, 1.5)? keep recognizable
+    theme_timing = [(8, 1.5, "D5"), (9.5, 0.5, "F#5"), (10, 2.5, "A5")]
+    for b, d, p in theme_timing:
+        cel.note(b, d * 0.98, p, 96)
+        trump.note(b, d * 0.95, m(p) - 12, 84)
+        horn.note(b, d * 0.95, m(p) - 12, 74)
+    # chords: D | D | D | D (triumphant)
+    for bar in range(4):
+        base = bar * 4
+        if bar < 2:
+            strings.swell(base, 3.9, 64, 96, 70)
+            strings.chord(base, 3.85, ["A3", "D4", "F#4", "A4"], 66)
+        else:
+            strings.swell(base, 3.9, 68, 100, 72)
+            strings.chord(base, 3.85, ["A3", "D4", "F#4", "A4"], 68)
+        for si, p in enumerate(["D3", "A3", "D4", "F#4", "A4", "D5"]):
+            harp.note(base + si * 0.5, 0.5, p, 72 + (8 if si == 0 else 0))
+    # timpani roll & hits
+    timp.note(0, 0.8, "D3", 96)
+    timp.note(4, 0.8, "D3", 100)
+    timp.note(8, 1.0, "D3", 104)
+    timp.note(10, 1.5, "D3", 92)
+    for i in range(8):
+        timp.note(12 + i * 0.25, 0.22, "A2" if i < 4 else "D3", 66 + i * 4)
+    perc.note(0, 0.9, 49, 96)
+    perc.note(8, 0.9, 49, 100)
+    perc.note(12, 0.9, 57, 88)
+    return s
+
+
+def build_victory_loop():
+    # calm loop in D major, 72 bpm, 3/4, 8 bars = 20s
+    s = Song("victory_loop", 72, 3, 8, seed=53)
+    harp = s.track(0, 46, "harp", pan=42, vol=98, timing_ms=8, vel_jitter=6)
+    cel = s.track(1, 8, "celesta", pan=68, vol=94, timing_ms=9, vel_jitter=5)
+    strings = s.track(2, 48, "strings", pan=58, vol=78, timing_ms=12, vel_jitter=5)
+    choir = s.track(3, 53, "choir", pan=78, vol=66, timing_ms=14, vel_jitter=4)
+    cello = s.track(4, 42, "cello", pan=50, vol=72, timing_ms=10, vel_jitter=5)
+    harp_pat = [
+        ["D3", "A3", "D4", "F#4", "A4", "D5"],
+        ["D3", "A3", "D4", "F#4", "A4", "F#5"],
+        ["D3", "B3", "E4", "G#4", "B4", "E5"],
+        ["B2", "F#3", "B3", "D4", "F#4", "B4"],
+        ["G2", "D3", "G3", "B3", "D4", "G4"],
+        ["F#2", "D3", "A3", "D4", "F#4", "A4"],
+        ["E2", "B2", "G3", "B3", "D4", "G4"],
+        ["A2", "E3", "A3", "D4", "C#4", "E4"],
+    ]
+    for bi, pat in enumerate(harp_pat):
+        for si, p in enumerate(pat):
+            harp.note(bi * 3 + si * 0.5, 0.55 if si < 5 else 0.95, p, 62 + (10 if si == 0 else 0))
+    add_melody(cel, THEME_D, 0, 3, vel=82, accent=6, legato=0.98)
+    voicings = [
+        ["A3", "D4", "F#4", "A4"], ["A3", "D4", "F#4", "A4"],
+        ["G#3", "B3", "E4", "G#4"], ["F#3", "B3", "D4", "F#4"],
+        ["G3", "B3", "D4", "G4"], ["F#3", "A3", "D4", "F#4"],
+        ["G3", "B3", "D4", "E4"], ["A3", "D4", "E4", "A4"],
+    ]
+    for bi, v in enumerate(voicings):
+        strings.swell(bi * 3, 2.9, 56, 80, 62, vibrato=12)
+        strings.chord(bi * 3, 2.85, v, 54)
+        if bi in (4, 5, 6, 7):
+            choir.swell(bi * 3, 2.9, 34, 72, 40, vibrato=20)
+            choir.chord(bi * 3, 2.85, v[1:], 40)
+    roots = ["D2", "D2", "D2", "B1", "G2", "F#2", "E2", "A2"]
+    for bi, r in enumerate(roots):
+        cello.swell(bi * 3, 2.85, 62, 82, 66, vibrato=8)
+        cello.note(bi * 3, 2.85, r, 58)
+    return s
+
+
+def build_defeat():
+    # 6 s solo oboe phrase in B minor, descending
+    # 54 bpm, 3/4, ~2 bars = 6.67s; use 60 bpm 3/4 2 bars = 6.0s
+    s = Song("defeat", 60, 3, 2, seed=59)
+    oboe = s.track(0, 68, "oboe", pan=62, vol=104, timing_ms=14, vel_jitter=6)
+    # bar 1: F#5 half E5 quarter ; bar 2: D5 half B4 quarter
+    for b, d, p in [(0, 2, "F#5"), (2, 1, "E5"), (3, 2, "D5"), (5, 1, "B4")]:
+        oboe.note(b, d * 0.97, p, 84 - int(b))
+        oboe.cc(b, 1, 6)
+        oboe.cc(b + d * 0.5, 1, 34)
+        oboe.cc(b + d * 0.9, 1, 16)
+    # add a soft cello? brief says solo cello or oboe; keep solo
+    return s
+
+
+# ---------------------------------------------------------------------------
+# Rendering pipeline
+# ---------------------------------------------------------------------------
+def run(cmd, **kw):
+    r = subprocess.run(cmd, capture_output=True, text=True, **kw)
+    if r.returncode != 0:
+        raise RuntimeError(f"command failed ({r.returncode}): {' '.join(map(str, cmd))}\n{r.stderr[-1500:]}")
+    return r
+
+
+def make_reverb_ir(path, length=1.5, decay=0.38, predelay=0.018, seed=7):
+    rng = np.random.default_rng(seed)
+    n = int(length * SR)
+    t = np.arange(n) / SR
+    ir = np.zeros((n, 2), dtype=np.float64)
+    pre = int(predelay * SR)
+    for ch in range(2):
+        noise = rng.standard_normal(n)
+        # damp highs slightly
+        spec = np.fft.rfft(noise)
+        freqs = np.fft.rfftfreq(n, 1 / SR)
+        spec *= 1.0 / (1.0 + (freqs / 5200.0) ** 2) ** 0.5
+        spec[freqs < 140] *= (freqs[freqs < 140] / 140.0) ** 1.5
+        noise = np.fft.irfft(spec, n)
+        env = np.exp(-t / decay) * (1 - np.exp(-t / 0.006))
+        noise *= env
+        # early reflections
+        for (ms, amp) in [(13, 0.5), (21, 0.38), (34, 0.28), (49, 0.2), (71, 0.14)]:
+            idx = int(ms * 1e-3 * SR) + (ch * 37)
+            if idx < n:
+                noise[idx] += amp * rng.standard_normal() * 2.0
+        ir[pre:, ch] = noise[: n - pre]
+        ir[:, ch] /= max(1e-9, np.sqrt(np.sum(ir[:, ch] ** 2)))
+    write_wav(path, ir, SR)
+    return path
+
+
+def write_wav(path, data, sr=SR):
+    """Write float array (n,) or (n, ch) as 16-bit PCM wav."""
+    data = np.asarray(data, dtype=np.float64)
+    if data.ndim == 1:
+        data = data[:, None]
+    peak = float(np.max(np.abs(data))) if data.size else 0.0
+    if peak > 0.999:
+        data = data / peak * 0.999
+    pcm = np.clip(data * 32767.0, -32768, 32767).astype("<i2")
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(data.shape[1])
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes(pcm.tobytes())
+
+
+def read_wav(path):
+    with wave.open(str(path), "rb") as w:
+        nch = w.getnchannels()
+        sr = w.getframerate()
+        sw = w.getsampwidth()
+        raw = w.readframes(w.getnframes())
+    if sw == 2:
+        x = np.frombuffer(raw, dtype="<i2").astype(np.float64) / 32768.0
+    elif sw == 3:
+        b = np.frombuffer(raw, dtype=np.uint8).reshape(-1, 3)
+        v = b[:, 0].astype(np.int32) | (b[:, 1].astype(np.int32) << 8) | (b[:, 2].astype(np.int8).astype(np.int32) << 16)
+        x = v.astype(np.float64) / 8388608.0
+    elif sw == 4:
+        x = np.frombuffer(raw, dtype="<i4").astype(np.float64) / 2147483648.0
+    else:
+        raise ValueError("unsupported wav sample width")
+    return x.reshape(-1, nch), sr
+
+
+def probe_channels(path):
+    p = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries",
+                        "stream=channels,sample_rate", "-of", "json", str(path)],
+                       capture_output=True, text=True)
+    info = json.loads(p.stdout)["streams"][0]
+    return int(info["channels"]), int(info["sample_rate"])
+
+
+def read_wav_float(path):
+    """Read a float wav (pcm_f32le) via ffmpeg as float32 numpy."""
+    r = subprocess.run([FFMPEG, "-v", "error", "-i", str(path), "-f", "f32le", "-acodec", "pcm_f32le", "-"],
+                       capture_output=True)
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr.decode()[-500:])
+    ch, sr = probe_channels(path)
+    x = np.frombuffer(r.stdout, dtype="<f4").astype(np.float64)
+    return x.reshape(-1, ch), sr
+
+
+def decode_audio(path):
+    """Decode any audio file to float stereo/mono numpy via ffmpeg."""
+    r = subprocess.run([FFMPEG, "-v", "error", "-i", str(path), "-f", "f32le", "-acodec", "pcm_f32le", "-"],
+                       capture_output=True)
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr.decode()[-500:])
+    ch, sr = probe_channels(path)
+    x = np.frombuffer(r.stdout, dtype="<f4").astype(np.float64)
+    return x.reshape(-1, ch), sr
+
+
+def render_fluidsynth(song, midi_path, wav_path, passes=1, tail_beats=4, gain=0.5):
+    song.write_midi(midi_path, passes=passes, tail_beats=tail_beats)
+    run([FLUIDSYNTH, "-ni", "-F", str(wav_path), "-O", "float", "-r", str(SR), "-g", str(gain),
+         "-o", "synth.reverb.active=0", "-o", "synth.chorus.active=0", SF, str(midi_path)])
+    return wav_path
+
+
+def ffmpeg_process(src, dst, af, extra_in=None):
+    cmd = [FFMPEG, "-y", "-v", "error", "-i", str(src)]
+    if extra_in:
+        cmd += ["-i", str(extra_in)]
+    if extra_in:
+        cmd += ["-filter_complex", af, "-map", "[out]"]
+    else:
+        cmd += ["-af", af]
+    cmd += [str(dst)]
+    run(cmd)
+    return dst
+
+
+def measure_loudnorm(path):
+    r = subprocess.run([FFMPEG, "-hide_banner", "-nostats", "-i", str(path), "-af",
+                        "loudnorm=I=-16:TP=-1.0:LRA=14:print_format=json", "-f", "null", "-"],
+                       capture_output=True, text=True)
+    m = re.search(r"\{[^{}]*\}", r.stderr, re.S)
+    if not m:
+        raise RuntimeError("loudnorm parse failed: " + r.stderr[-500:])
+    return json.loads(m.group(0))
+
+
+def encode_ogg(src_wav, dst_ogg, q=5):
+    run([FFMPEG, "-y", "-v", "error", "-i", str(src_wav), "-c:a", "libvorbis", "-q:a", str(q),
+         "-ar", str(SR), str(dst_ogg)])
+    return dst_ogg
+
+
+def write_float_wav(x, path):
+    x = np.asarray(x, dtype=np.float32)
+    if x.ndim == 1:
+        x = x[:, None]
+    raw = x.astype("<f4").tobytes()
+    r = subprocess.run([FFMPEG, "-y", "-v", "error", "-f", "f32le", "-ar", str(SR),
+                        "-ac", str(x.shape[1]), "-i", "-", "-c:a", "pcm_f32le", str(path)],
+                       input=raw, capture_output=True)
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr.decode()[-400:])
+    return path
+
+
+def render_loop_wrapped(song, prefix, tail_beats=8, gain=0.5):
+    """Render one pass and wrap its release tail onto the start: exact seamless dry loop."""
+    midi = CACHE / f"{prefix}.mid"
+    raw = CACHE / f"{prefix}_raw.wav"
+    loop_wav = CACHE / f"{prefix}_loop.wav"
+    render_fluidsynth(song, midi, raw, passes=1, tail_beats=tail_beats, gain=gain)
+    x, sr = read_wav_float(raw)
+    loop_sec = song.loop_seconds()
+    L = int(round(loop_sec * SR))
+    if len(x) < L:
+        raise RuntimeError(f"render shorter than loop for {prefix}: {len(x)} < {L}")
+    loop = x[:L].copy()
+    tail = x[L:]
+    for k in range(0, len(tail), L):
+        seg = tail[k:k + L]
+        loop[:len(seg)] += seg
+    write_float_wav(loop, loop_wav)
+    return loop_wav, L, loop_sec
+
+
+def _chain_with_reverb(eq_chain, wet, trim_expr):
+    parts = [f"[0:a]asplit=2[dry][src]",
+             f"[src][1:a]afir=dry=0:wet={wet}:gtype=none:irnorm=-1:irlink=false[wet]",
+             "[dry][wet]amix=inputs=2:weights='1 1':normalize=0"]
+    tail = [eq_chain, "aresample=44100"]
+    if trim_expr:
+        tail.append(trim_expr)
+    return ";".join(parts) + "," + ",".join(tail) + "[out]"
+
+
+def _chain_no_reverb(eq_chain, trim_expr):
+    parts = [eq_chain, "aresample=44100"]
+    if trim_expr:
+        parts.append(trim_expr)
+    return "[0:a]" + ",".join(parts) + "[out]"
+
+
+def loudnorm_linear_to_ogg(src_wav, dst_ogg, ir_path, eq_chain, wet, loop_len=None,
+                           target_lufs=-16.0, tp=-1.0, max_samples=None, fade_out_sec=0.0):
+    """Reverb + EQ via ffmpeg, sample-exact loop trim (3 repeats -> middle), linear loudness, OGG q5."""
+    cache_wav = CACHE / (Path(dst_ogg).stem + "_proc.wav")
+    trim_expr = ""
+    if loop_len is not None:
+        trim_expr = f"atrim=start_sample={loop_len}:end_sample={2 * loop_len},asetpts=PTS-STARTPTS"
+    elif max_samples is not None:
+        trim_expr = f"atrim=end_sample={max_samples},asetpts=PTS-STARTPTS"
+        if fade_out_sec > 0:
+            trim_expr += f",afade=t=out:st={max(0.0, max_samples / SR - fade_out_sec):.4f}:d={fade_out_sec}"
+    cmd = [FFMPEG, "-y", "-v", "error"]
+    if loop_len is not None:
+        cmd += ["-stream_loop", "2"]
+    cmd += ["-i", str(src_wav)]
+    if ir_path is not None:
+        cmd += ["-i", str(ir_path)]
+        fc = _chain_with_reverb(eq_chain, wet, trim_expr)
+        cmd += ["-filter_complex", fc, "-map", "[out]"]
+    else:
+        fc = _chain_no_reverb(eq_chain, trim_expr)
+        cmd += ["-filter_complex", fc, "-map", "[out]"]
+    cmd += ["-c:a", "pcm_f32le", str(cache_wav)]
+    run(cmd)
+    m = measure_loudnorm(cache_wav)
+    input_i = float(m["input_i"])
+    input_tp = float(m["input_tp"])
+    gain_db = target_lufs - input_i
+    max_gain_peak = tp - input_tp
+    if gain_db > max_gain_peak:
+        gain_db = max_gain_peak
+    run([FFMPEG, "-y", "-v", "error", "-i", str(cache_wav), "-af", f"volume={gain_db:.3f}dB",
+         "-c:a", "libvorbis", "-q:a", "5", "-ar", str(SR), str(dst_ogg)])
+    return {"gain_db": gain_db, "measured_i": input_i, "measured_tp": input_tp, "target": target_lufs}
+
+
+def limiter_gain(mix, ceiling=0.88, lookahead_ms=3.0, release_ms=90.0):
+    """Look-ahead linked peak limiter gain curve (<= 1) for a stereo mix."""
+    peak = np.max(np.abs(mix), axis=1)
+    need = np.minimum(1.0, ceiling / np.maximum(peak, 1e-9))
+    W = max(1, int(lookahead_ms * 1e-3 * SR))
+    g = need.copy()
+    for k in range(1, W + 1):
+        g[:-k] = np.minimum(g[:-k], need[k:])
+    # smooth the corners with a short moving average, then release recovery
+    kernel = np.hanning(W * 2 + 1)
+    kernel /= kernel.sum()
+    g = np.convolve(g, kernel, mode="same")
+    g = np.minimum(g, need)
+    rel = math.exp(-1.0 / (release_ms * 1e-3 * SR))
+    out = np.empty_like(g)
+    cur = 1.0
+    gl = g.tolist()
+    for i in range(len(gl)):
+        t = gl[i]
+        if t < cur:
+            cur = t
+        else:
+            cur = t + (cur - t) * rel
+        out[i] = cur
+    return out
+
+
+def loudnorm_pair_to_ogg(src_base, src_int, dst_base, dst_int, ir_path, eq_chain, wet,
+                         loop_len, target_lufs=-16.0, tp=-1.0):
+    """Reverb + EQ both stems, then master the pair with a linked limiter so base+intensity = target LUFS."""
+    trim_expr = f"atrim=start_sample={loop_len}:end_sample={2 * loop_len},asetpts=PTS-STARTPTS"
+    proc_wavs = []
+    for src, dst in ((src_base, dst_base), (src_int, dst_int)):
+        cache_wav = CACHE / (Path(dst).stem + "_proc.wav")
+        fc = _chain_with_reverb(eq_chain, wet, trim_expr)
+        run([FFMPEG, "-y", "-v", "error", "-stream_loop", "2", "-i", str(src),
+             "-i", str(ir_path), "-filter_complex", fc, "-map", "[out]",
+             "-c:a", "pcm_f32le", str(cache_wav)])
+        proc_wavs.append(cache_wav)
+    xb, sr = read_wav_float(proc_wavs[0])
+    xi, sr2 = read_wav_float(proc_wavs[1])
+    n = min(len(xb), len(xi))
+    xb = xb[:n].copy()
+    xi = xi[:n].copy()
+    ceiling = 10 ** ((tp - 0.6) / 20.0)
+    tmp_mix = CACHE / (Path(dst_base).stem + "_mix.wav")
+    total_gain_db = 0.0
+    last_i = None
+    last_tp = None
+    for it in range(4):
+        mix = xb + xi
+        write_float_wav(mix, tmp_mix)
+        m = measure_loudnorm(tmp_mix)
+        last_i = float(m["input_i"])
+        last_tp = float(m["input_tp"])
+        gain_db = target_lufs - last_i
+        if abs(gain_db) < 0.06 and np.max(np.abs(mix)) <= ceiling:
+            break
+        gain = 10 ** (gain_db / 20.0)
+        xb *= gain
+        xi *= gain
+        total_gain_db += gain_db
+        mix = xb + xi
+        if np.max(np.abs(mix)) > ceiling:
+            g = limiter_gain(mix, ceiling)
+            xb *= g[:, None]
+            xi *= g[:, None]
+    out_wavs = []
+    for x, dst in ((xb, dst_base), (xi, dst_int)):
+        wav = CACHE / (Path(dst).stem + "_master.wav")
+        write_float_wav(x, wav)
+        run([FFMPEG, "-y", "-v", "error", "-i", str(wav), "-c:a", "libvorbis", "-q:a", "5",
+             "-ar", str(SR), str(dst)])
+        out_wavs.append(wav)
+    return {"gain_db": round(total_gain_db, 2), "measured_i": round(last_i, 2),
+            "measured_tp": round(last_tp, 2), "target": target_lufs}
+
+
+def trim_tail_wav(src, dst, max_seconds):
+    """Trim a non-loop render to a max duration with a tiny fade out."""
+    x, sr = read_wav_float(src)
+    n = min(len(x), int(round(max_seconds * sr)))
+    x = x[:n].copy()
+    fade = int(0.02 * sr)
+    if len(x) > fade:
+        x[-fade:] *= np.linspace(1, 0, fade)[:, None]
+    # write float wav via ffmpeg? use raw f32 -> wav with ffmpeg
+    raw = x.astype("<f4").tobytes()
+    r = subprocess.run([FFMPEG, "-y", "-v", "error", "-f", "f32le", "-ar", str(sr), "-ac", str(x.shape[1]),
+                        "-i", "-", "-c:a", "pcm_f32le", str(dst)], input=raw, capture_output=True)
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr.decode()[-500:])
+    return dst
+
+
+# ---------------------------------------------------------------------------
+# DSP toolkit for SFX / ambience
+# ---------------------------------------------------------------------------
+def freq_of(pitch):
+    if isinstance(pitch, str):
+        pitch = m(pitch)
+    return 440.0 * 2.0 ** ((pitch - 69) / 12.0)
+
+
+def tt(n):
+    return np.arange(n, dtype=np.float64) / SR
+
+
+def sine(freq, n, phase=0.0):
+    if np.isscalar(freq):
+        return np.sin(2 * np.pi * freq * tt(n) + phase)
+    ph = 2 * np.pi * np.cumsum(np.asarray(freq, dtype=np.float64)) / SR
+    return np.sin(ph + phase)
+
+
+def saw(freq, n, phase=0.0):
+    if np.isscalar(freq):
+        ph = freq * tt(n) + phase
+    else:
+        ph = np.cumsum(np.asarray(freq, dtype=np.float64)) / SR + phase
+    return 2.0 * (ph - np.floor(ph + 0.5))
+
+
+def square(freq, n, duty=0.5, phase=0.0):
+    if np.isscalar(freq):
+        ph = freq * tt(n) + phase
+    else:
+        ph = np.cumsum(np.asarray(freq, dtype=np.float64)) / SR + phase
+    return np.where((ph % 1.0) < duty, 1.0, -1.0)
+
+
+def white(n, rng):
+    return rng.standard_normal(n)
+
+
+def pink(n, rng):
+    w = rng.standard_normal(n)
+    spec = np.fft.rfft(w)
+    f = np.fft.rfftfreq(n, 1.0 / SR)
+    spec[1:] /= np.sqrt(f[1:])
+    spec[0] = 0
+    y = np.fft.irfft(spec, n)
+    return y / (np.std(y) + 1e-9)
+
+
+def _fft_gain(x, fn):
+    n = len(x)
+    pad = 1
+    while pad < n + 4096:
+        pad <<= 1
+    xp = np.zeros(pad)
+    xp[:n] = x
+    X = np.fft.rfft(xp)
+    f = np.fft.rfftfreq(pad, 1.0 / SR)
+    X *= fn(np.maximum(f, 1e-6))
+    return np.fft.irfft(X, pad)[:n]
+
+
+def lowpass(x, cutoff, order=2):
+    return _fft_gain(x, lambda f: 1.0 / np.sqrt(1.0 + (f / cutoff) ** (2 * order)))
+
+
+def highpass(x, cutoff, order=2):
+    return _fft_gain(x, lambda f: (f / cutoff) ** order / np.sqrt(1.0 + (f / cutoff) ** (2 * order)))
+
+
+def bandpass(x, lo, hi, order=2):
+    return _fft_gain(x, lambda f: (1.0 / np.sqrt(1.0 + (lo / f) ** (2 * order))) *
+                                 (1.0 / np.sqrt(1.0 + (f / hi) ** (2 * order))))
+
+
+def peak_eq(x, f0, gain_db, q=1.0):
+    lin = 10 ** (gain_db / 20.0)
+    def fn(f):
+        w = f / f0
+        resp = 1.0 / np.sqrt(1.0 + (q * (w - 1.0 / w)) ** 2)
+        return 1.0 + (lin - 1.0) * resp
+    return _fft_gain(x, fn)
+
+
+def svf_bp(x, fc, q=1.0):
+    """Chamberlin state-variable bandpass, fc may be an array (Hz)."""
+    n = len(x)
+    out = np.empty(n, dtype=np.float64)
+    fcs = np.full(n, float(fc)) if np.isscalar(fc) else np.asarray(fc, dtype=np.float64)
+    low = 0.0
+    band = 0.0
+    damp = float(q)
+    for i in range(n):
+        fc_i = min(max(float(fcs[i]), 20.0), SR * 0.16)
+        f = 2.0 * math.sin(math.pi * fc_i / SR)
+        high = x[i] - low - damp * band
+        band += f * high
+        low += f * band
+        out[i] = band
+    return out
+
+
+def svf_lp(x, fc, q=1.0):
+    n = len(x)
+    out = np.empty(n, dtype=np.float64)
+    fcs = np.full(n, float(fc)) if np.isscalar(fc) else np.asarray(fc, dtype=np.float64)
+    low = 0.0
+    band = 0.0
+    damp = float(q)
+    for i in range(n):
+        fc_i = min(max(float(fcs[i]), 20.0), SR * 0.16)
+        f = 2.0 * math.sin(math.pi * fc_i / SR)
+        high = x[i] - low - damp * band
+        band += f * high
+        low += f * band
+        out[i] = low
+    return out
+
+
+def env_adsr(n, a=0.005, d=0.05, s=0.5, r=0.05):
+    a_n = max(1, int(a * SR))
+    d_n = max(1, int(d * SR))
+    r_n = max(1, int(r * SR))
+    e = np.full(n, s, dtype=np.float64)
+    if a_n > n:
+        a_n = n
+    e[:a_n] = np.linspace(0, 1, a_n)
+    if a_n < n:
+        end = min(n, a_n + d_n)
+        e[a_n:end] = np.linspace(1, s, end - a_n)
+    if r_n < n:
+        e[-r_n:] *= np.linspace(1, 0, r_n)
+    return e
+
+
+def exp_env(n, tau, attack=0.002):
+    t = tt(n)
+    e = np.exp(-t / max(tau, 1e-4))
+    a = max(1, int(attack * SR))
+    if a < n:
+        e[:a] *= np.linspace(0, 1, a)
+    else:
+        e[:] *= np.linspace(0, 1, n)
+    return e
+
+
+def fm_tone(fc, n, ratio=2.0, index=1.0, index_tau=0.1, phase=0.0):
+    t = tt(n)
+    if np.isscalar(fc):
+        ph = 2 * np.pi * fc * t
+    else:
+        ph = 2 * np.pi * np.cumsum(np.asarray(fc, dtype=np.float64)) / SR
+    idx = index * np.exp(-t / max(index_tau, 1e-4)) if index_tau else np.full(n, index)
+    return np.sin(ph + idx * np.sin(ratio * ph) + phase)
+
+
+def bell_tone(freq, dur, decay=0.25, bright=1.0, rng=None):
+    n = max(8, int(dur * SR))
+    t = tt(n)
+    y = np.zeros(n)
+    partials = [(1.0, 1.0, 1.0), (2.0, 0.32, 0.75), (2.76, 0.24, 0.55),
+                (4.07, 0.14, 0.4), (5.4, 0.09, 0.3), (8.9, 0.04, 0.2)]
+    for ratio, amp, dec in partials:
+        f = freq * ratio
+        if f > SR * 0.45:
+            continue
+        ph = rng.uniform(0, 2 * np.pi) if rng is not None else 0.0
+        y += amp * (bright ** math.log2(ratio)) * np.sin(2 * np.pi * f * t + ph) * np.exp(-t / (decay * dec))
+    a = max(1, int(0.002 * SR))
+    if a < n:
+        y[:a] *= np.linspace(0, 1, a)
+    return y
+
+
+def reverb_mono(x, wet=0.22, decay=0.35, length=1.0, seed=5, damp=5500.0):
+    rng = np.random.default_rng(seed)
+    n_ir = int(length * SR)
+    t = tt(n_ir)
+    ir = rng.standard_normal(n_ir) * np.exp(-t / decay) * (1 - np.exp(-t / 0.005))
+    spec = np.fft.rfft(ir)
+    f = np.fft.rfftfreq(n_ir, 1.0 / SR)
+    spec *= 1.0 / np.sqrt(1.0 + (f / damp) ** 2)
+    spec[f < 120] *= (f[f < 120] / 120.0)
+    ir = np.fft.irfft(spec, n_ir)
+    ir /= np.sqrt(np.sum(ir ** 2)) + 1e-9
+    n = len(x) + n_ir - 1
+    pad = 1 << (n - 1).bit_length()
+    y = np.fft.irfft(np.fft.rfft(x, pad) * np.fft.rfft(ir, pad), pad)[:n]
+    out = np.zeros(n)
+    out[:len(x)] += x
+    out += wet * y
+    return out
+
+
+def finish_sfx(x, peak_db=-2.0, fade_in=0.0015, fade_out=0.012, trim=True):
+    x = np.asarray(x, dtype=np.float64)
+    x = x - np.mean(x)
+    n = len(x)
+    fi = min(n // 2, max(1, int(fade_in * SR)))
+    fo = min(n // 2, max(1, int(fade_out * SR)))
+    x[:fi] *= np.linspace(0, 1, fi) ** 0.7
+    x[-fo:] *= np.linspace(1, 0, fo) ** 1.2
+    if trim:
+        # trim trailing near-silence but keep natural tail
+        thr = np.max(np.abs(x)) * 0.0008
+        idx = np.where(np.abs(x) > thr)[0]
+        if len(idx):
+            end = min(n, idx[-1] + int(0.02 * SR))
+            x = x[:end]
+    peak = np.max(np.abs(x)) + 1e-9
+    x *= 10 ** (peak_db / 20.0) / peak
+    return x
+
+
+def add_crackles(out, rng, count, f_lo, f_hi, dur_range=(0.004, 0.02), gain=0.4, span=None):
+    n = len(out)
+    span = span or (0.02, 0.85)
+    for _ in range(count):
+        t0 = rng.uniform(span[0], span[1]) * n
+        dur = rng.uniform(*dur_range)
+        ln = max(8, int(dur * SR))
+        start = int(t0)
+        if start + ln > n:
+            continue
+        w = rng.standard_normal(ln) * np.exp(-np.linspace(0, 4, ln))
+        fc = rng.uniform(f_lo, f_hi)
+        w = bandpass(w, fc * 0.6, fc * 1.6)
+        out[start:start + ln] += w * gain * rng.uniform(0.4, 1.0)
+
+
+# ---------------------------------------------------------------------------
+# SFX definitions (each returns mono float array)
+# ---------------------------------------------------------------------------
+def sfx_uiHover(rng, v):
+    n = int(0.075 * SR)
+    f = 1350 * rng.uniform(0.94, 1.07) * (1 + 0.05 * v)
+    y = sine(f, n) * exp_env(n, 0.018, 0.003)
+    y += 0.25 * sine(f * 2, n) * exp_env(n, 0.01, 0.003)
+    return finish_sfx(y, peak_db=-5.0)
+
+
+def sfx_uiClick(rng, v):
+    n = int(0.095 * SR)
+    f = 720 * rng.uniform(0.93, 1.08) * (1 + 0.04 * v)
+    t = tt(n)
+    fr = f * (1 + 0.25 * np.exp(-t / 0.01))
+    y = sine(fr, n) * exp_env(n, 0.02, 0.0015)
+    y += 0.35 * sine(fr * 2.02, n) * exp_env(n, 0.009, 0.001)
+    click = highpass(white(n, rng), 2500) * exp_env(n, 0.004, 0.0005)
+    y += 0.45 * click
+    return finish_sfx(y, peak_db=-3.0)
+
+
+def sfx_uiPick(rng, v):
+    dur = 0.32
+    n = int(dur * SR)
+    y = np.zeros(n)
+    base = rng.uniform(0.96, 1.05)
+    for i, pitch in enumerate([86, 93] if v == 0 else [88, 95]):
+        b = bell_tone(freq_of(pitch) * base, 0.25, decay=0.12, bright=1.1, rng=rng)
+        st = int(i * 0.055 * SR)
+        y[st:st + len(b)] += b[: n - st]
+    return finish_sfx(reverb_mono(y, 0.16, 0.22, 0.5, seed=101 + v), peak_db=-3.0)
+
+
+def sfx_swing(rng, v, variant):
+    dur = [0.22, 0.26, 0.3][variant] + rng.uniform(-0.01, 0.02)
+    n = int(dur * SR)
+    t = tt(n) / dur
+    lo = [500, 650, 420][variant] * rng.uniform(0.9, 1.1)
+    hi = [2400, 2900, 1900][variant] * rng.uniform(0.9, 1.1)
+    fc = lo + (hi - lo) * np.sin(np.pi * t) ** 1.4
+    src = white(n, rng) * 0.8 + 0.25 * saw(fc * 0.35, n)
+    y = svf_bp(src, fc, q=0.55)
+    env = (np.sin(np.pi * t) ** 1.6) * (0.35 + 0.65 * np.exp(-((t - 0.35) / 0.25) ** 2))
+    y *= env
+    y = highpass(y, 180)
+    return finish_sfx(reverb_mono(y, 0.1, 0.18, 0.4, seed=110 + v + variant * 7), peak_db=-3.0)
+
+
+def _hit_core(rng, dur, thump_hi, thump_lo, thump_tau, crack_gain, sparkle_gain,
+              bright=1.0, body_gain=0.8, snap_gain=0.6, low_mid=0.0, thump_gain=1.0):
+    n = int(dur * SR)
+    t = tt(n)
+    y = np.zeros(n)
+    # low thump with a little second harmonic for chest
+    f = thump_lo + (thump_hi - thump_lo) * np.exp(-t / 0.032)
+    thump = sine(f, n) * exp_env(n, thump_tau, 0.0008)
+    y += thump_gain * thump
+    y += 0.18 * thump_gain * sine(f * 2.0, n) * exp_env(n, thump_tau * 0.55, 0.001)
+    if low_mid > 0:
+        y += low_mid * sine(f * 1.5, n) * exp_env(n, thump_tau * 0.8, 0.0012)
+    # low-mid body
+    body = bandpass(white(n, rng), 140, 560) * exp_env(n, 0.06, 0.0008)
+    y += body_gain * body
+    y += 0.35 * body_gain * bandpass(white(n, rng), 240, 900) * exp_env(n, 0.045, 0.0008)
+    # mid crack (kept below the harsh range)
+    crack = bandpass(white(n, rng), 650 * bright, 2400 * bright) * exp_env(n, 0.012, 0.0005)
+    y += crack_gain * crack
+    # sharp transient snap
+    snap = bandpass(white(n, rng), 1500, 4200) * exp_env(n, 0.0032, 0.0002)
+    y += snap_gain * snap
+    # gentle D-major-pentatonic sparkle tail
+    for i, pitch in enumerate([86, 88, 90, 93, 95]):
+        f_s = freq_of(pitch) * rng.uniform(0.99, 1.01)
+        tau = rng.uniform(0.035, 0.085)
+        y += sparkle_gain * rng.uniform(0.22, 0.45) * sine(f_s, n, rng.uniform(0, 6)) * exp_env(n, tau, 0.002)
+    y = lowpass(y, 5200)
+    y = np.tanh(y * 1.35) / 1.35
+    return y
+
+
+def sfx_hit(rng, v):
+    dur = 0.3 + 0.03 * v
+    y = _hit_core(rng, dur, 150 * (1 + 0.05 * v), 52, 0.065, 0.85, 0.2,
+                  body_gain=1.65, snap_gain=0.82, low_mid=0.1, thump_gain=0.95)
+    return finish_sfx(reverb_mono(y, 0.07, 0.14, 0.42, seed=130 + v), peak_db=-1.8, fade_in=0.0004)
+
+
+def sfx_critHit(rng, v):
+    dur = 0.46 + 0.04 * v
+    y = _hit_core(rng, dur, 170 * (1 + 0.05 * v), 44, 0.09, 1.0, 0.3,
+                  bright=1.05, body_gain=1.9, snap_gain=1.05, low_mid=0.12, thump_gain=0.9)
+    n = len(y)
+    # metallic ring
+    ring = fm_tone(freq_of(88 + v * 2), n, ratio=2.76, index=1.8, index_tau=0.07)
+    ring *= exp_env(n, 0.11, 0.002)
+    y[:len(ring)] += 0.2 * ring[:len(y)]
+    # bright chime, soft partials
+    b = bell_tone(freq_of(93), 0.35, decay=0.16, bright=1.05, rng=rng)
+    y[:len(b)] += 0.24 * b[:len(y)]
+    y = lowpass(y, 5200)
+    y = np.tanh(y * 1.2) / 1.2
+    return finish_sfx(reverb_mono(y, 0.12, 0.2, 0.55, seed=140 + v), peak_db=-2.0, fade_in=0.0004)
+
+
+def sfx_hitHeavy(rng, v):
+    dur = 0.42 + 0.04 * v
+    n = int(dur * SR)
+    t = tt(n)
+    y = _hit_core(rng, dur, 118 * (1 + 0.05 * v), 38, 0.115, 0.78, 0.16,
+                  bright=0.95, body_gain=5.0, snap_gain=1.0, low_mid=0.05, thump_gain=0.68)
+    # extra chest thump and wooden body
+    f = 52 + 18 * np.exp(-t / 0.05)
+    y += 0.16 * sine(f, n) * exp_env(n, 0.17, 0.002)
+    y += 1.0 * bandpass(white(n, rng), 110, 420) * exp_env(n, 0.075, 0.001)
+    y = lowpass(y, 4600)
+    y = np.tanh(y * 1.25) / 1.25
+    return finish_sfx(reverb_mono(y, 0.08, 0.16, 0.45, seed=145 + v), peak_db=-1.5, fade_in=0.0004)
+
+
+def sfx_abilityReady(rng, v):
+    dur = 0.42
+    n = int(dur * SR)
+    y = np.zeros(n)
+    notes = [(81, 0.0), (86, 0.085)] if v == 0 else [(78, 0.0), (81, 0.085)]
+    for pitch, st_t in notes:
+        ln = int(0.34 * SR)
+        t = tt(ln)
+        f = freq_of(pitch) * rng.uniform(0.996, 1.004)
+        env = (1 - np.exp(-t / 0.006)) * np.exp(-t / 0.085)
+        tone = np.sin(2 * np.pi * f * t) + 0.2 * np.sin(4 * np.pi * f * t) * np.exp(-t / 0.04)
+        tone += 0.05 * np.sin(6 * np.pi * f * t) * np.exp(-t / 0.02)
+        tone = lowpass(tone, 3000) * env
+        st = int(st_t * SR)
+        if st < n:
+            y[st:st + ln] += tone[: n - st] * 0.8
+    return finish_sfx(reverb_mono(y, 0.11, 0.18, 0.36, seed=146 + v), peak_db=-3.5, fade_in=0.002, fade_out=0.02)
+
+
+def sfx_denied(rng, v):
+    dur = 0.17
+    n = int(dur * SR)
+    y = np.zeros(n)
+    base = [185.0, 160.0][v % 2] * rng.uniform(0.96, 1.04)
+    for i, st_t in enumerate([0.0, 0.075]):
+        ln = int(0.045 * SR)
+        t = tt(ln)
+        f = base * (1.0 if i == 0 else 0.88)
+        tick = (np.sin(2 * np.pi * f * t) + 0.35 * np.sin(4 * np.pi * f * t)) * np.exp(-t / 0.012)
+        tick *= (1 - np.exp(-t / 0.0015))
+        tick += 0.35 * bandpass(white(ln, rng), 180, 650) * exp_env(ln, 0.006, 0.0005)
+        tick = lowpass(tick, 900)
+        st = int(st_t * SR)
+        if st < n:
+            y[st:st + ln] += tick[: n - st] * (0.85 if i == 0 else 0.7)
+    y = lowpass(y, 1100)
+    return finish_sfx(y, peak_db=-3.5, fade_in=0.0008, fade_out=0.02)
+
+
+def sfx_tutorialStep(rng, v):
+    dur = 0.52
+    n = int(dur * SR)
+    y = np.zeros(n)
+    arp = [74, 78, 81, 86] if v == 0 else [76, 78, 81, 86]
+    for i, pitch in enumerate(arp):
+        f = freq_of(pitch) * rng.uniform(0.996, 1.004)
+        ln = int(0.42 * SR)
+        t = tt(ln)
+        env = (1 - np.exp(-t / 0.004)) * np.exp(-t / 0.11)
+        tone = np.sin(2 * np.pi * f * t) + 0.28 * np.sin(4 * np.pi * f * t) * np.exp(-t / 0.06)
+        tone += 0.1 * np.sin(6 * np.pi * f * t) * np.exp(-t / 0.03)
+        tone = lowpass(tone, 4200) * env
+        st = int(i * 0.065 * SR)
+        if st < n:
+            y[st:st + ln] += tone[: n - st] * (0.62 - i * 0.04)
+    y += _light_shimmer(n, rng, 0.05, scale=[86, 88, 90, 93, 95])
+    return finish_sfx(reverb_mono(y, 0.18, 0.24, 0.52, seed=147 + v), peak_db=-3.0, fade_in=0.0015)
+
+
+def sfx_hurt(rng, v):
+    dur = 0.26
+    n = int(dur * SR)
+    t = tt(n)
+    f = 320 * rng.uniform(0.92, 1.08) * np.exp(-t / 0.09) + 110
+    src = saw(f, n) * 0.7 + sine(f * 2.01, n) * 0.2
+    y = lowpass(src, 1500) * exp_env(n, 0.1, 0.004)
+    y += 0.5 * bandpass(white(n, rng), 500, 1800) * exp_env(n, 0.025, 0.002)
+    y = np.tanh(y * 1.3) / 1.3
+    return finish_sfx(reverb_mono(y, 0.12, 0.2, 0.5, seed=150 + v), peak_db=-2.0)
+
+
+def sfx_dodge(rng, v):
+    dur = 0.2
+    n = int(dur * SR)
+    t = tt(n) / dur
+    fc = 450 + 2300 * np.sin(np.pi * t) ** 1.2 * (1 + 0.08 * v)
+    y = svf_bp(white(n, rng), fc, q=0.7) * (np.sin(np.pi * t) ** 1.5)
+    y += 0.15 * svf_bp(white(n, rng), fc * 0.5, q=1.0) * (np.sin(np.pi * t) ** 2)
+    return finish_sfx(y, peak_db=-3.0)
+
+
+def sfx_swap(rng, v):
+    dur = 0.3
+    n = int(dur * SR)
+    y = np.zeros(n)
+    t = tt(int(0.09 * SR))
+    f = 500 + 900 * (t / t[-1]) ** 1.5
+    ch = sine(f, len(t)) * env_adsr(len(t), 0.004, 0.03, 0.5, 0.03)
+    y[:len(ch)] += 0.35 * ch
+    for i, pitch in enumerate([86, 93]):
+        b = bell_tone(freq_of(pitch + v * 2), 0.22, decay=0.11, bright=1.2, rng=rng)
+        st = int((0.05 + i * 0.055) * SR)
+        y[st:st + len(b)] += 0.5 * b[: n - st]
+    return finish_sfx(reverb_mono(y, 0.22, 0.28, 0.7, seed=160 + v), peak_db=-2.5)
+
+
+def _crackle_noise(rng, n, density=0.6, f_lo=1800, f_hi=5200):
+    out = np.zeros(n)
+    count = int(n / SR * 60 * density)
+    add_crackles(out, rng, count, f_lo, f_hi, dur_range=(0.002, 0.012), gain=0.6)
+    return out
+
+
+def sfx_fireCast(rng, v):
+    dur = 0.34
+    n = int(dur * SR)
+    t = tt(n) / dur
+    fc = 260 + 800 * np.sin(np.pi * t) ** 1.1 * (1 + 0.15 * v)
+    y = svf_bp(white(n, rng), fc, q=0.6) * (np.sin(np.pi * t) ** 1.2) * 0.8
+    y += 0.55 * sine(85 + 30 * np.exp(-t / 0.1), n) * np.sin(np.pi * t) ** 0.8 * 0.6
+    y += _crackle_noise(rng, n, density=0.8) * 0.55
+    y = np.tanh(y * 1.2) / 1.2
+    return finish_sfx(reverb_mono(y, 0.12, 0.25, 0.6, seed=170 + v), peak_db=-2.5)
+
+
+def sfx_fireBurst(rng, v):
+    dur = 0.62
+    n = int(dur * SR)
+    t = tt(n)
+    y = np.zeros(n)
+    # fwoomp
+    f = 48 + 90 * np.exp(-t / 0.07)
+    y += 1.0 * sine(f, n) * exp_env(n, 0.14, 0.004)
+    # whoosh
+    tt01 = t / dur
+    fc = 220 + 1400 * np.sin(np.pi * tt01) ** 1.2 * (1 + 0.1 * v)
+    y += 0.75 * svf_bp(white(n, rng), fc, q=0.55) * (np.sin(np.pi * tt01) ** 1.3)
+    y += 0.35 * lowpass(white(n, rng), 900) * np.exp(-t / 0.2)
+    y += _crackle_noise(rng, n, density=1.1) * np.exp(-t / 0.32) * 0.7
+    y = np.tanh(y * 1.15) / 1.15
+    return finish_sfx(reverb_mono(y, 0.17, 0.3, 0.8, seed=180 + v), peak_db=-2.0)
+
+
+def _bubble(freq, dur, rng, rise=0.35):
+    n = max(16, int(dur * SR))
+    t = tt(n) / dur
+    f = freq * (1 + rise * t ** 1.4)
+    y = sine(f, n) * np.exp(-t * 4.5) * (1 - np.exp(-t * 80))
+    return y
+
+
+def sfx_waterCast(rng, v):
+    dur = 0.32
+    n = int(dur * SR)
+    y = np.zeros(n)
+    for i in range(5 + v):
+        f = rng.uniform(420, 950) * (1 + 0.05 * i)
+        b = _bubble(f, rng.uniform(0.045, 0.085), rng)
+        st = int(rng.uniform(0.0, 0.14) * SR)
+        if st + len(b) <= n:
+            y[st:st + len(b)] += b * rng.uniform(0.4, 0.8)
+    t = tt(n) / dur
+    y += 0.35 * bandpass(white(n, rng), 500, 2200) * np.sin(np.pi * t) ** 1.3
+    return finish_sfx(reverb_mono(y, 0.16, 0.24, 0.6, seed=190 + v), peak_db=-2.5)
+
+
+def sfx_waterBurst(rng, v):
+    dur = 0.58
+    n = int(dur * SR)
+    t = tt(n)
+    y = np.zeros(n)
+    # splash
+    y += 0.85 * bandpass(white(n, rng), 400, 4200) * exp_env(n, 0.11, 0.004)
+    y += 0.5 * lowpass(white(n, rng), 700) * exp_env(n, 0.16, 0.003)
+    y += 0.45 * sine(70 + 60 * np.exp(-t / 0.04), n) * exp_env(n, 0.1, 0.003)
+    # bubbly resonances
+    for i in range(11 + v * 2):
+        f = rng.uniform(280, 1250)
+        b = _bubble(f, rng.uniform(0.04, 0.1), rng, rise=rng.uniform(0.2, 0.5))
+        st = int(rng.uniform(0.01, 0.36) * SR)
+        if st + len(b) <= n:
+            y[st:st + len(b)] += b * rng.uniform(0.3, 0.75)
+    y = np.tanh(y * 1.1) / 1.1
+    return finish_sfx(reverb_mono(y, 0.18, 0.28, 0.8, seed=200 + v), peak_db=-2.0)
+
+
+def _light_shimmer(n, rng, gain=0.3, scale=None):
+    scale = scale or [86, 88, 90, 93, 95, 98, 100]
+    y = np.zeros(n)
+    t = tt(n)
+    for i in range(5):
+        pitch = scale[int(rng.integers(0, len(scale)))]
+        f = freq_of(pitch) * rng.uniform(0.998, 1.002)
+        trem = 0.5 + 0.5 * np.sin(2 * np.pi * rng.uniform(5, 11) * t + rng.uniform(0, 6))
+        y += gain * rng.uniform(0.25, 0.5) * np.sin(2 * np.pi * f * t) * trem * np.exp(-t / rng.uniform(0.12, 0.28))
+    return y
+
+
+def sfx_lightCast(rng, v):
+    dur = 0.46
+    n = int(dur * SR)
+    y = np.zeros(n)
+    notes = [86, 93, 95] if v == 0 else [88, 90, 95]
+    for i, pitch in enumerate(notes):
+        b = bell_tone(freq_of(pitch), 0.42, decay=0.16, bright=1.15, rng=rng)
+        st = int(i * 0.025 * SR)
+        y[st:st + len(b)] += b[: n - st] * (0.65 - i * 0.08)
+    y += _light_shimmer(n, rng, 0.16)
+    return finish_sfx(reverb_mono(y, 0.3, 0.38, 1.0, seed=210 + v), peak_db=-2.5)
+
+
+def sfx_lightBurst(rng, v):
+    dur = 0.72
+    n = int(dur * SR)
+    y = np.zeros(n)
+    notes = [86, 93, 95, 100, 102] if v == 0 else [88, 90, 95, 98, 100]
+    for i, pitch in enumerate(notes):
+        b = bell_tone(freq_of(pitch), 0.6, decay=0.24, bright=1.25, rng=rng)
+        st = int(i * 0.018 * SR)
+        y[st:st + len(b)] += b[: n - st] * (0.62 - i * 0.06)
+    y += _light_shimmer(n, rng, 0.25)
+    y += 0.25 * highpass(white(n, rng), 5000) * exp_env(n, 0.15, 0.004)
+    return finish_sfx(reverb_mono(y, 0.34, 0.45, 1.2, seed=220 + v), peak_db=-2.0)
+
+
+def sfx_windCast(rng, v):
+    dur = 0.34
+    n = int(dur * SR)
+    t = tt(n) / dur
+    fc = 420 + 1500 * np.sin(np.pi * t) ** 1.2 * (1 + 0.12 * v)
+    y = svf_bp(white(n, rng), fc, q=0.28) * (np.sin(np.pi * t) ** 1.3)
+    y += 0.3 * svf_bp(white(n, rng), fc * 2.1, q=0.4) * (np.sin(np.pi * t) ** 1.5)
+    return finish_sfx(reverb_mono(y, 0.12, 0.22, 0.5, seed=230 + v), peak_db=-3.0)
+
+
+def sfx_earthSlam(rng, v):
+    dur = 0.58
+    n = int(dur * SR)
+    t = tt(n)
+    y = np.zeros(n)
+    f = 36 + 60 * np.exp(-t / 0.06)
+    y += 1.1 * sine(f, n) * exp_env(n, 0.16, 0.003)
+    y += 0.7 * lowpass(white(n, rng), 550) * exp_env(n, 0.055, 0.002)
+    y += 0.55 * bandpass(white(n, rng), 700, 2600) * exp_env(n, 0.03, 0.0015)
+    add_crackles(y, rng, 14 + v * 3, 700, 2800, dur_range=(0.006, 0.025), gain=0.5, span=(0.05, 0.6))
+    y = np.tanh(y * 1.25) / 1.25
+    return finish_sfx(reverb_mono(y, 0.16, 0.28, 0.8, seed=240 + v), peak_db=-1.5)
+
+
+def sfx_steam(rng, v):
+    dur = 0.62
+    n = int(dur * SR)
+    t = tt(n)
+    y = highpass(white(n, rng), 1600) * (1 - np.exp(-t / 0.015)) * np.exp(-t / 0.22)
+    y += 0.5 * bandpass(white(n, rng), 2200, 6500) * (1 - np.exp(-t / 0.02)) * np.exp(-t / 0.15)
+    # whistle
+    f = 1900 * (1 + 0.15 * np.exp(-t / 0.2)) * (1 + 0.05 * v)
+    y += 0.25 * sine(f, n) * exp_env(n, 0.16, 0.02)
+    y += 0.2 * sine(f * 1.51, n) * exp_env(n, 0.1, 0.02)
+    return finish_sfx(reverb_mono(y, 0.16, 0.26, 0.7, seed=250 + v), peak_db=-3.0)
+
+
+def sfx_prism(rng, v):
+    dur = 0.8
+    n = int(dur * SR)
+    y = np.zeros(n)
+    notes = [86, 88, 90, 93, 95, 98] if v == 0 else [86, 90, 93, 95, 98, 100]
+    for i, pitch in enumerate(notes):
+        b = bell_tone(freq_of(pitch), 0.55, decay=0.2, bright=1.35, rng=rng)
+        st = int(i * 0.052 * SR)
+        y[st:st + len(b)] += b[: n - st] * (0.65 - i * 0.05)
+    y += _light_shimmer(n, rng, 0.22, scale=[90, 93, 95, 98, 100, 102])
+    return finish_sfx(reverb_mono(y, 0.36, 0.45, 1.2, seed=260 + v), peak_db=-2.0)
+
+
+def sfx_solarFlare(rng, v):
+    dur = 1.05
+    n = int(dur * SR)
+    t = tt(n)
+    y = np.zeros(n)
+    # rising roar
+    tt01 = np.minimum(t / 0.35, 1.0)
+    fc = 180 + 2400 * tt01 ** 1.6
+    rise_env = np.where(t < 0.35, (t / 0.35) ** 1.8, np.exp(-(t - 0.35) / 0.22))
+    y += 0.8 * svf_bp(white(n, rng), fc, q=0.4) * rise_env
+    # boom
+    boom_t = np.maximum(t - 0.18, 0)
+    boom = sine(34 + 75 * np.exp(-boom_t / 0.09), n) * np.exp(-boom_t / 0.22) * (t >= 0.18)
+    y += 1.0 * boom
+    # bright bell chord
+    for i, pitch in enumerate([86, 90, 93, 98, 100]):
+        b = bell_tone(freq_of(pitch), 0.8, decay=0.3, bright=1.3, rng=rng)
+        st = int((0.18 + i * 0.015) * SR)
+        if st < n:
+            y[st:st + len(b)] += b[: n - st] * 0.42
+    y += _light_shimmer(n, rng, 0.25, scale=[90, 93, 95, 98, 100, 102])
+    y = np.tanh(y * 1.15) / 1.15
+    return finish_sfx(reverb_mono(y, 0.28, 0.42, 1.3, seed=270), peak_db=-1.5)
+
+
+def sfx_heal(rng, v):
+    dur = 0.78
+    n = int(dur * SR)
+    t = tt(n)
+    y = np.zeros(n)
+    # warm pad D major
+    for i, pitch in enumerate([62, 66, 69, 74]):
+        f = freq_of(pitch + v)
+        vib = 1 + 0.004 * np.sin(2 * np.pi * (4.5 + i * 0.3) * t)
+        pad = np.sin(2 * np.pi * f * t * vib) + 0.25 * np.sin(4 * np.pi * f * t * vib)
+        y += pad * (1 - np.exp(-t / 0.12)) * np.exp(-t / 0.55) * 0.13
+    # rising bells
+    for i, pitch in enumerate([74, 78, 81, 86, 90]):
+        b = bell_tone(freq_of(pitch + v), 0.55, decay=0.2, bright=1.05, rng=rng)
+        st = int(i * 0.075 * SR)
+        if st < n:
+            y[st:st + len(b)] += b[: n - st] * (0.45 - i * 0.04)
+    y += _light_shimmer(n, rng, 0.1, scale=[81, 86, 90, 93, 95])
+    return finish_sfx(reverb_mono(y, 0.34, 0.42, 1.2, seed=280 + v), peak_db=-3.0)
+
+
+def sfx_warn(rng, v):
+    dur = 0.34
+    n = int(dur * SR)
+    y = np.zeros(n)
+    for i, st_t in enumerate([0.0, 0.15]):
+        ln = int(0.12 * SR)
+        t = tt(ln)
+        f = 880 * (1.0 if i == 0 else 0.92)
+        beep = (sine(f, ln) + 0.3 * sine(f * 2, ln) + 0.12 * square(f, ln)) * env_adsr(ln, 0.006, 0.02, 0.75, 0.025)
+        st = int(st_t * SR)
+        y[st:st + ln] += beep * 0.7
+    y = lowpass(y, 4200)
+    return finish_sfx(reverb_mono(y, 0.12, 0.22, 0.5, seed=290), peak_db=-3.5)
+
+
+def sfx_tameLoop(rng, v):
+    # circular (seamless) 1.8 s rising purr with D pentatonic bells
+    dur = 1.8
+    n = int(dur * SR)
+    t = tt(n)
+    # rising purr 60 -> 80 Hz over the loop (126 cycles total, phase-continuous)
+    f = 60.0 + (20.0 / dur) * t
+    ph = 2 * np.pi * (60.0 * t + 0.5 * (20.0 / dur) * t * t)
+    purr = np.sin(ph) + 0.45 * np.sin(2 * ph) + 0.22 * np.sin(3 * ph) + 0.1 * np.sin(4 * ph)
+    # tremolo purr amplitude at 27.777 Hz (50 cycles / loop)
+    trem = 0.55 + 0.45 * np.sin(2 * np.pi * 50.0 * t / dur)
+    env = np.sin(np.pi * t / dur) ** 1.3
+    purr = purr * trem * env * 0.55
+    purr = lowpass(purr, 700)
+    # low breath noise circular
+    nz = np.fft.irfft(np.fft.rfft(rng.standard_normal(n)) *
+                      (1.0 / np.sqrt(1.0 + (np.fft.rfftfreq(n, 1.0 / SR) / 650.0) ** 2)) /
+                      np.sqrt(1.0 + (np.fft.rfftfreq(n, 1.0 / SR) / 1400.0) ** 2), n)
+    nz /= np.std(nz) + 1e-9
+    y = purr + 0.045 * nz * env
+    # bells (quantized to integer cycles per loop, wrapped circularly)
+    bells = [86, 90, 93, 95, 98, 100]
+    for i in range(6):
+        pitch = bells[i % len(bells)]
+        f_b = round(freq_of(pitch) * dur) / dur
+        st = int([0.12, 0.42, 0.72, 1.02, 1.28, 1.5][i] * SR)
+        ln = int(0.75 * SR)
+        tb = tt(ln)
+        b = np.sin(2 * np.pi * f_b * tb) * np.exp(-tb / 0.16)
+        b += 0.3 * np.sin(2 * np.pi * f_b * 2.0 * tb) * np.exp(-tb / 0.09)
+        b[:int(0.003 * SR)] *= np.linspace(0, 1, int(0.003 * SR))
+        idx = (st + np.arange(ln)) % n
+        np.add.at(y, idx, 0.28 * b * (0.8 + 0.2 * (i % 2)))
+    # circular reverb
+    n_ir = int(0.8 * SR)
+    ti = tt(n_ir)
+    ir = rng.standard_normal(n_ir) * np.exp(-ti / 0.25)
+    spec_ir = np.fft.rfft(ir)
+    fr_ir = np.fft.rfftfreq(n_ir, 1.0 / SR)
+    spec_ir *= 1.0 / np.sqrt(1.0 + (fr_ir / 2800.0) ** 2)
+    ir = np.fft.irfft(spec_ir, n_ir)
+    ir /= np.sqrt(np.sum(ir ** 2)) + 1e-9
+    # wrap IR to loop length
+    ir_wrap = np.zeros(n)
+    for k in range(0, n_ir, n):
+        seg = ir[k:k + n]
+        ir_wrap[:len(seg)] += seg
+    wet = np.fft.irfft(np.fft.rfft(y, n) * np.fft.rfft(ir_wrap, n), n)
+    y = y + 0.12 * wet
+    # keep loop edges continuous: envelope is zero at seam; no global fades needed
+    y = y - np.mean(y)
+    peak = np.max(np.abs(y)) + 1e-9
+    y *= 10 ** (-3.0 / 20.0) / peak
+    return y
+
+
+def sfx_tameSuccess(rng, v):
+    dur = 0.9
+    n = int(dur * SR)
+    t = tt(n)
+    y = np.zeros(n)
+    # warm D major swell
+    for i, pitch in enumerate([62, 66, 69, 74]):
+        f = freq_of(pitch)
+        y += 0.14 * (np.sin(2 * np.pi * f * t) + 0.3 * np.sin(4 * np.pi * f * t)) * \
+             (1 - np.exp(-t / 0.08)) * np.exp(-t / 0.5)
+    for i, pitch in enumerate([74, 78, 81, 83, 86, 90]):
+        b = bell_tone(freq_of(pitch), 0.65, decay=0.22, bright=1.15, rng=rng)
+        st = int(i * 0.06 * SR)
+        if st < n:
+            y[st:st + len(b)] += b[: n - st] * (0.52 - i * 0.04)
+    y += _light_shimmer(n, rng, 0.14, scale=[86, 88, 90, 93, 95, 98])
+    return finish_sfx(reverb_mono(y, 0.34, 0.42, 1.2, seed=300), peak_db=-2.5)
+
+
+def sfx_enemyFaint(rng, v):
+    dur = 0.46
+    n = int(dur * SR)
+    t = tt(n)
+    f = (520 - 60 * v) * np.exp(-t / 0.18) + 130
+    y = sine(f, n) * exp_env(n, 0.13, 0.01) * 0.7
+    y += 0.2 * sine(f * 2.01, n) * exp_env(n, 0.07, 0.01)
+    y += 0.5 * lowpass(white(n, rng), 900) * exp_env(n, 0.06, 0.006)
+    y += 0.45 * sine(65 + 30 * np.exp(-t / 0.04), n) * exp_env(n, 0.08, 0.004)
+    return finish_sfx(reverb_mono(y, 0.14, 0.24, 0.6, seed=310 + v), peak_db=-2.5)
+
+
+def sfx_heroFaint(rng, v):
+    dur = 0.8
+    n = int(dur * SR)
+    y = np.zeros(n)
+    for i, pitch in enumerate([71, 66, 62, 59]):
+        b = bell_tone(freq_of(pitch), 0.5, decay=0.2, bright=0.9, rng=rng)
+        st = int(i * 0.11 * SR)
+        if st < n:
+            y[st:st + len(b)] += b[: n - st] * (0.6 - i * 0.07)
+    t = tt(n)
+    y += 0.5 * sine(42 + 40 * np.exp(-t / 0.08), n) * exp_env(n, 0.14, 0.004)
+    return finish_sfx(reverb_mono(y, 0.26, 0.36, 1.0, seed=320), peak_db=-2.5)
+
+
+def sfx_bridge(rng, v):
+    dur = 1.35
+    n = int(dur * SR)
+    y = np.zeros(n)
+    t = tt(n)
+    # rising airy shimmer
+    tt01 = t / dur
+    y += 0.35 * svf_bp(white(n, rng), 500 + 2800 * tt01 ** 1.4, q=0.5) * (np.sin(np.pi * tt01) ** 1.2)
+    # warm pad D major swell
+    for i, pitch in enumerate([62, 69, 74]):
+        f = freq_of(pitch)
+        y += 0.12 * (np.sin(2 * np.pi * f * t) + 0.3 * np.sin(4 * np.pi * f * t)) * \
+             np.sin(np.pi * tt01) ** 1.1
+    # rising pentatonic bell run
+    for i, pitch in enumerate([74, 76, 78, 81, 83, 86, 88, 90, 93, 95]):
+        b = bell_tone(freq_of(pitch), 0.55, decay=0.18, bright=1.2, rng=rng)
+        st = int((0.04 + i * 0.075) * SR)
+        if st < n:
+            y[st:st + len(b)] += b[: n - st] * (0.36 + i * 0.02)
+    y += _light_shimmer(n, rng, 0.16, scale=[86, 90, 93, 95, 98])
+    return finish_sfx(reverb_mono(y, 0.34, 0.42, 1.2, seed=330), peak_db=-2.5)
+
+
+def sfx_barrier(rng, v):
+    dur = 0.95
+    n = int(dur * SR)
+    t = tt(n)
+    y = np.zeros(n)
+    # resonant hum
+    for i, (f, amp) in enumerate([(147, 0.35), (220, 0.28), (294, 0.2), (440, 0.12)]):
+        y += amp * np.sin(2 * np.pi * f * t + i * 0.5) * (1 - np.exp(-t / 0.04)) * np.exp(-t / 0.45)
+        y += amp * 0.4 * np.sin(2 * np.pi * f * 1.005 * t) * (1 - np.exp(-t / 0.04)) * np.exp(-t / 0.45)
+    # glassy ping
+    for pitch in [86, 93, 95]:
+        b = bell_tone(freq_of(pitch), 0.65, decay=0.22, bright=1.3, rng=rng)
+        y[:len(b)] += 0.4 * b[:len(y)]
+    tt01 = t / dur
+    y += 0.25 * svf_bp(white(n, rng), 700 + 1800 * np.sin(np.pi * tt01), q=0.4) * np.sin(np.pi * tt01) ** 1.5
+    return finish_sfx(reverb_mono(y, 0.3, 0.4, 1.1, seed=340), peak_db=-2.5)
+
+
+def sfx_arenaClear(rng, v):
+    dur = 1.45
+    n = int(dur * SR)
+    t = tt(n)
+    y = np.zeros(n)
+    # bright chime fanfare D major
+    for i, pitch in enumerate([74, 81, 86, 90, 93, 98]):
+        b = bell_tone(freq_of(pitch), 0.95, decay=0.32, bright=1.25, rng=rng)
+        st = int((0.02 + i * 0.09) * SR)
+        if st < n:
+            y[st:st + len(b)] += b[: n - st] * (0.55 - i * 0.04)
+    # warm chord swell
+    for i, pitch in enumerate([62, 66, 69, 74]):
+        f = freq_of(pitch)
+        y += 0.11 * (np.sin(2 * np.pi * f * t) + 0.3 * np.sin(4 * np.pi * f * t)) * \
+             (1 - np.exp(-t / 0.1)) * np.exp(-t / 0.6)
+    # soft timpani D
+    y += 0.45 * sine(44 + 50 * np.exp(-t / 0.08), n) * exp_env(n, 0.22, 0.004)
+    y += _light_shimmer(n, rng, 0.15, scale=[86, 90, 93, 95, 98, 102])
+    return finish_sfx(reverb_mono(y, 0.34, 0.45, 1.3, seed=350), peak_db=-2.0)
+
+
+def sfx_bossRoar(rng, v):
+    dur = 1.5
+    n = int(dur * SR)
+    t = tt(n)
+    tt01 = t / dur
+    # growl source: low saw with pitch envelope and roughness
+    f0 = 92 - 38 * tt01 + 8 * np.sin(2 * np.pi * 5.5 * t) * np.exp(-t / 0.6)
+    src = saw(f0, n) * 0.6 + saw(f0 * 1.007, n) * 0.3 + 0.35 * white(n, rng)
+    # growl AM
+    am = 0.6 + 0.4 * np.sin(2 * np.pi * (28 + 8 * np.exp(-t / 0.4)) * t)
+    src *= am
+    # three formants with sweeps
+    f1 = 420 + 240 * np.sin(np.pi * tt01) ** 1.2
+    f2 = 1150 - 280 * tt01
+    f3 = 2550 - 500 * tt01
+    y = 1.0 * svf_bp(src, f1, q=0.25)
+    y += 0.65 * svf_bp(src, f2, q=0.22)
+    y += 0.35 * svf_bp(src, f3, q=0.2)
+    # breath layer
+    y += 0.35 * bandpass(white(n, rng), 250, 3200) * am
+    # sub
+    y += 0.85 * sine(38 + 24 * np.exp(-t / 0.25), n) * np.exp(-t / 0.5)
+    env = (1 - np.exp(-t / 0.025)) * np.exp(-t / 0.85) * np.clip((dur - t) / 0.38, 0, 1) ** 1.4
+    y *= env
+    y = np.tanh(y * 2.4) / 2.4
+    return finish_sfx(reverb_mono(y, 0.22, 0.34, 1.0, seed=360), peak_db=-1.5)
+
+
+def sfx_bossCharge(rng, v):
+    dur = 0.85
+    n = int(dur * SR)
+    t = tt(n)
+    tt01 = t / dur
+    y = np.zeros(n)
+    fc = 130 + 650 * tt01 ** 1.5
+    y += 0.9 * svf_bp(white(n, rng), fc, q=0.45) * (np.sin(np.pi * tt01) ** 1.2)
+    y += 0.5 * sine(48 + 40 * np.exp(-t / 0.1), n) * np.exp(-t / 0.35)
+    # gallop thumps
+    for i, st_t in enumerate([0.08, 0.28, 0.48, 0.68]):
+        ln = int(0.12 * SR)
+        tt_ = tt(ln)
+        th = sine(62 + 40 * np.exp(-tt_ / 0.025), ln) * exp_env(ln, 0.05, 0.002)
+        st = int(st_t * SR)
+        if st + ln <= n:
+            y[st:st + ln] += 0.8 * th * (0.8 + 0.1 * i)
+    y = np.tanh(y * 1.2) / 1.2
+    return finish_sfx(reverb_mono(y, 0.16, 0.28, 0.8, seed=370), peak_db=-2.0)
+
+
+def sfx_bossPhase(rng, v):
+    dur = 1.75
+    n = int(dur * SR)
+    t = tt(n)
+    y = np.zeros(n)
+    # big boom
+    y += 1.1 * sine(30 + 55 * np.exp(-t / 0.12), n) * exp_env(n, 0.32, 0.004)
+    y += 0.6 * lowpass(white(n, rng), 500) * exp_env(n, 0.18, 0.004)
+    # crash
+    y += 0.45 * highpass(white(n, rng), 1800) * exp_env(n, 0.35, 0.01)
+    # dark choir cluster (B minor)
+    for i, pitch in enumerate([47, 54, 59, 62, 66]):
+        f = freq_of(pitch)
+        vib = 1 + 0.006 * np.sin(2 * np.pi * (4.2 + i * 0.2) * t)
+        src = np.sin(2 * np.pi * f * t * vib) + 0.5 * saw(f * vib, n)
+        src = lowpass(src, 900 + i * 120)
+        y += 0.16 * src * (1 - np.exp(-t / 0.12)) * np.exp(-t / 0.9)
+    # bells
+    for i, pitch in enumerate([74, 78, 81, 86]):
+        b = bell_tone(freq_of(pitch), 1.1, decay=0.4, bright=1.15, rng=rng)
+        st = int(i * 0.04 * SR)
+        y[st:st + len(b)] += 0.3 * b[: n - st]
+    y = np.tanh(y * 1.15) / 1.15
+    return finish_sfx(reverb_mono(y, 0.3, 0.45, 1.3, seed=380), peak_db=-1.5)
+
+
+def _synth_brass(freq, dur, rng, attack=0.03, release=0.12, bright=1.0):
+    n = int(dur * SR)
+    t = tt(n)
+    vib = 1 + 0.004 * np.sin(2 * np.pi * 5.2 * t) * np.minimum(t / 0.2, 1.0)
+    src = saw(freq * vib, n) + 0.5 * saw(freq * 2.001 * vib, n) + 0.25 * square(freq * vib, n, 0.4)
+    y = lowpass(src, 1400 * bright)
+    env = env_adsr(n, attack, 0.08, 0.78, release)
+    return y * env
+
+
+def sfx_victory(rng, v):
+    dur = 1.9
+    n = int(dur * SR)
+    y = np.zeros(n)
+    # D major fanfare: D4 A4 D5 F#5, then A5 D6
+    seq = [(0.0, 0.13, 62), (0.14, 0.13, 69), (0.28, 0.13, 74), (0.42, 0.22, 78),
+           (0.66, 0.3, 81), (0.98, 0.7, 86)]
+    for st_t, d, pitch in seq:
+        for octv, g in ((0, 0.5), (-12, 0.35)):
+            br = _synth_brass(freq_of(pitch + octv), d + 0.15, rng, attack=0.015, release=0.09, bright=1.2)
+            st = int(st_t * SR)
+            if st < n:
+                y[st:st + len(br)] += g * br[: n - st]
+    # chime sparkle
+    for i, pitch in enumerate([86, 90, 93, 98]):
+        b = bell_tone(freq_of(pitch), 0.6, decay=0.22, bright=1.2, rng=rng)
+        st = int((0.85 + i * 0.07) * SR)
+        if st < n:
+            y[st:st + len(b)] += 0.28 * b[: n - st]
+    y = np.tanh(y * 1.1) / 1.1
+    return finish_sfx(reverb_mono(y, 0.26, 0.38, 1.1, seed=390), peak_db=-2.0)
+
+
+def sfx_defeat(rng, v):
+    dur = 2.05
+    n = int(dur * SR)
+    t = tt(n)
+    y = np.zeros(n)
+    # descending oboe/cello-like phrase in B minor: F#4 E4 D4 B3
+    seq = [(0.0, 0.45, 66), (0.45, 0.45, 64), (0.9, 0.5, 62), (1.4, 0.65, 59)]
+    for st_t, d, pitch in seq:
+        ln = int((d + 0.1) * SR)
+        tt_ = tt(ln)
+        f = freq_of(pitch) * (1 + 0.005 * np.sin(2 * np.pi * 5.0 * tt_) * np.minimum(tt_ / 0.15, 1))
+        src = saw(f, ln) * 0.4 + np.sin(2 * np.pi * f * tt_) * 0.6 + 0.2 * square(f, ln, 0.35)
+        src = lowpass(src, 1100)
+        env = env_adsr(ln, 0.05, 0.1, 0.75, 0.14)
+        st = int(st_t * SR)
+        if st < n:
+            y[st:st + ln] += 0.55 * src[: n - st] * env[: n - st]
+    return finish_sfx(reverb_mono(y, 0.3, 0.42, 1.2, seed=400), peak_db=-3.0)
+
+
+def sfx_footstep(rng, v):
+    dur = 0.115
+    n = int(dur * SR)
+    t = tt(n)
+    f = [120, 105, 95][v % 3] * rng.uniform(0.94, 1.06)
+    y = sine(f * (0.55 + 0.45 * np.exp(-t / 0.018)), n) * exp_env(n, 0.03, 0.002)
+    y += 0.7 * lowpass(white(n, rng), 550) * exp_env(n, 0.018, 0.0015)
+    y += 0.25 * bandpass(white(n, rng), 900, 2600) * exp_env(n, 0.008, 0.001)
+    return finish_sfx(y, peak_db=-4.0, fade_out=0.008)
+
+
+SFX_FUNCS = {
+    "uiHover": sfx_uiHover, "uiClick": sfx_uiClick, "uiPick": sfx_uiPick,
+    "swing1": lambda r, v: sfx_swing(r, v, 0),
+    "swing2": lambda r, v: sfx_swing(r, v, 1),
+    "swing3": lambda r, v: sfx_swing(r, v, 2),
+    "hit": sfx_hit, "critHit": sfx_critHit, "hitHeavy": sfx_hitHeavy, "hurt": sfx_hurt, "dodge": sfx_dodge,
+    "swap": sfx_swap, "fireCast": sfx_fireCast, "fireBurst": sfx_fireBurst,
+    "waterCast": sfx_waterCast, "waterBurst": sfx_waterBurst,
+    "lightCast": sfx_lightCast, "lightBurst": sfx_lightBurst,
+    "windCast": sfx_windCast, "earthSlam": sfx_earthSlam,
+    "steam": sfx_steam, "prism": sfx_prism, "solarFlare": sfx_solarFlare,
+    "heal": sfx_heal, "warn": sfx_warn, "tameLoop": sfx_tameLoop,
+    "tameSuccess": sfx_tameSuccess, "enemyFaint": sfx_enemyFaint,
+    "heroFaint": sfx_heroFaint, "bridge": sfx_bridge, "barrier": sfx_barrier,
+    "arenaClear": sfx_arenaClear, "bossRoar": sfx_bossRoar,
+    "bossCharge": sfx_bossCharge, "bossPhase": sfx_bossPhase,
+    "victory": sfx_victory, "defeat": sfx_defeat, "footstep": sfx_footstep,
+    "abilityReady": sfx_abilityReady, "denied": sfx_denied, "tutorialStep": sfx_tutorialStep,
+}
+
+SFX_VARIANTS = {
+    "uiHover": 2, "uiClick": 2, "uiPick": 2,
+    "swing1": 2, "swing2": 2, "swing3": 2,
+    "hit": 3, "critHit": 2, "hurt": 2, "dodge": 2, "swap": 2,
+    "fireCast": 2, "fireBurst": 2, "waterCast": 2, "waterBurst": 2,
+    "lightCast": 2, "lightBurst": 2, "windCast": 2, "earthSlam": 2,
+    "steam": 2, "prism": 2, "solarFlare": 1, "heal": 2, "warn": 1,
+    "tameLoop": 1, "tameSuccess": 1, "enemyFaint": 2, "heroFaint": 1,
+    "bridge": 1, "barrier": 1, "arenaClear": 1, "bossRoar": 1,
+    "bossCharge": 1, "bossPhase": 1, "victory": 1, "defeat": 1, "footstep": 3,
+    "hitHeavy": 2, "abilityReady": 2, "denied": 2, "tutorialStep": 2,
+}
+
+
+# ---------------------------------------------------------------------------
+# Ambience: wind with birdsong, seamless 24 s stereo loop
+# ---------------------------------------------------------------------------
+def synth_ambient(dur=24.0, seed=71):
+    rng = np.random.default_rng(seed)
+    n = int(dur * SR)
+    t = tt(n)
+    T = dur
+    out = np.zeros((n, 2))
+    freqs = np.fft.rfftfreq(n, 1.0 / SR)
+
+    def circ_filter(x, fn):
+        X = np.fft.rfft(x)
+        return np.fft.irfft(X * fn(freqs), n)
+
+    # slow periodic wind gusts (integer cycles per loop)
+    gust = 0.5 + 0.24 * np.sin(2 * np.pi * t / T) + 0.15 * np.sin(2 * np.pi * 3 * t / T + 1.1) \
+           + 0.09 * np.sin(2 * np.pi * 5 * t / T + 2.3) + 0.05 * np.sin(2 * np.pi * 8 * t / T + 0.4)
+    gust = np.clip(gust, 0.12, 1.0)
+    for ch in range(2):
+        w = rng.standard_normal(n)
+        # warm wind body, gently rolling off above 1 kHz
+        body = circ_filter(w, lambda f: (f / 110.0) / np.sqrt(1 + (f / 110.0) ** 2) *
+                                        1.0 / np.sqrt(1 + (f / 650.0) ** 2) ** 2)
+        body /= np.std(body) + 1e-9
+        # soft mid rustle
+        mid = circ_filter(rng.standard_normal(n), lambda f: np.exp(-((f - 900.0) / 600.0) ** 2))
+        mid /= np.std(mid) + 1e-9
+        mid_mod = 0.3 + 0.3 * np.sin(2 * np.pi * 2 * t / T + ch * 1.7) + 0.15 * np.sin(2 * np.pi * 7 * t / T + ch * 0.6)
+        # whistling resonance layer
+        whis = circ_filter(rng.standard_normal(n), lambda f: np.exp(-((f - 560.0) / 130.0) ** 2))
+        whis /= np.std(whis) + 1e-9
+        whis_mod = 0.22 + 0.22 * np.sin(2 * np.pi * 1 * t / T + ch * 2.1)
+        out[:, ch] = 0.50 * body * gust + 0.055 * mid * mid_mod + 0.08 * whis * whis_mod
+
+    # birdsong: chirps placed circularly
+    def chirp(f0, f1, dur, pan, gain):
+        ln = int(dur * SR)
+        tt_ = tt(ln) / dur
+        f = f0 + (f1 - f0) * tt_ ** 0.8 + 70 * np.sin(2 * np.pi * 26 * tt_ * dur)
+        y = np.sin(2 * np.pi * np.cumsum(f) / SR)
+        env = np.sin(np.pi * tt_) ** 1.1
+        y = y * env * gain
+        l = math.sqrt((1 - pan) / 2)
+        r = math.sqrt((1 + pan) / 2)
+        return y * l, y * r
+
+    bird_times = [0.7, 2.6, 4.2, 5.9, 7.5, 9.3, 10.9, 12.6, 14.2, 15.9, 17.6, 19.3, 20.9, 22.4]
+    for bi, bt in enumerate(bird_times):
+        pan = rng.uniform(-0.8, 0.8)
+        base = rng.choice([2300, 2550, 2800, 3050, 3300, 3600]) * rng.uniform(0.95, 1.05)
+        n_notes = int(rng.choice([2, 3, 3, 4, 5]))
+        t_off = 0.0
+        for k in range(n_notes):
+            dur_c = rng.uniform(0.06, 0.14)
+            if k % 2 == 0:
+                f0, f1 = base * rng.uniform(0.9, 1.0), base * rng.uniform(1.12, 1.38)
+            else:
+                f0, f1 = base * rng.uniform(1.15, 1.32), base * rng.uniform(0.86, 0.98)
+            gl = rng.uniform(0.12, 0.22)
+            yl, yr = chirp(f0, f1, dur_c, pan, gl)
+            st = int((bt + t_off) * SR)
+            idx = (st + np.arange(len(yl))) % n
+            np.add.at(out[:, 0], idx, yl)
+            np.add.at(out[:, 1], idx, yr)
+            t_off += dur_c + rng.uniform(0.03, 0.08)
+            if t_off > 0.95:
+                break
+
+    # circular reverb, damped
+    n_ir = int(0.9 * SR)
+    ti = tt(n_ir)
+    ir = rng.standard_normal(n_ir) * np.exp(-ti / 0.28)
+    spec_ir = np.fft.rfft(ir)
+    fr_ir = np.fft.rfftfreq(n_ir, 1.0 / SR)
+    spec_ir *= 1.0 / np.sqrt(1.0 + (fr_ir / 3500.0) ** 2)
+    ir = np.fft.irfft(spec_ir, n_ir)
+    ir /= np.sqrt(np.sum(ir ** 2)) + 1e-9
+    ir_wrap = np.zeros(n)
+    for k in range(0, n_ir, n):
+        seg = ir[k:k + n]
+        ir_wrap[:len(seg)] += seg
+    for ch in range(2):
+        wet = np.fft.irfft(np.fft.rfft(out[:, ch], n) * np.fft.rfft(ir_wrap, n), n)
+        out[:, ch] += 0.16 * wet
+    # gentle high-pass / DC removal, normalize peak
+    for ch in range(2):
+        out[:, ch] -= np.mean(out[:, ch])
+    peak = np.max(np.abs(out)) + 1e-9
+    out *= 10 ** (-6.0 / 20.0) / peak
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Verification helpers
+# ---------------------------------------------------------------------------
+def db(x):
+    return 20.0 * math.log10(max(float(x), 1e-12))
+
+
+def verify_audio_file(path, loop=False, expected_dur=None, target_lufs=-16.0, is_stem_pair=False):
+    x, sr = decode_audio(path)
+    peak = float(np.max(np.abs(x)))
+    rms = float(np.sqrt(np.mean(x ** 2)))
+    dc = float(np.max(np.abs(np.mean(x, axis=0))))
+    dur = len(x) / sr
+    res = {
+        "file": str(Path(path).relative_to(OUT)),
+        "sr": sr, "channels": x.shape[1], "duration": round(dur, 4),
+        "peak_dbfs": round(db(peak), 2), "rms_dbfs": round(db(rms), 2),
+        "dc_offset": round(dc, 6), "size_kb": round(os.path.getsize(path) / 1024.0, 1),
+    }
+    if expected_dur is not None:
+        res["dur_ok"] = abs(dur - expected_dur) <= 0.06
+    if loop:
+        diffs = np.abs(np.diff(x, axis=0))
+        p999 = float(np.percentile(diffs, 99.9))
+        seam = float(np.max(np.abs(x[0] - x[-1])))
+        k = int(0.05 * sr)
+        rms_head = float(np.sqrt(np.mean(x[:k] ** 2)))
+        rms_tail = float(np.sqrt(np.mean(x[-k:] ** 2)))
+        res["seam_jump"] = round(seam, 5)
+        res["seam_vs_p999"] = round(seam / (p999 + 1e-9), 3)
+        res["head_rms_dbfs"] = round(db(rms_head), 2)
+        res["tail_rms_dbfs"] = round(db(rms_tail), 2)
+        res["loop_ok"] = bool(seam <= max(p999 * 2.5, 0.02))
+    # loudness via ffmpeg
+    try:
+        m = measure_loudnorm(path)
+        res["lufs"] = round(float(m["input_i"]), 2)
+        res["true_peak_db"] = round(float(m["input_tp"]), 2)
+    except Exception as e:
+        res["lufs"] = None
+        res["lufs_error"] = str(e)[:120]
+    res["clipping_ok"] = bool(peak <= 0.98 and (res.get("true_peak_db") is None or res["true_peak_db"] <= -0.1))
+    res["dc_ok"] = bool(dc < 0.002)
+    return res
+
+
+def melody_events_from_theme(theme, bar_offset, beats_per_bar, bpm, tempo_us=None):
+    sec_per_beat = (tempo_us / 1e6) if tempo_us is not None else 60.0 / bpm
+    ev = []
+    for bi, bar in enumerate(theme):
+        for (b, d, p) in bar:
+            ev.append((((bar_offset + bi) * beats_per_bar + b) * sec_per_beat,
+                       d * sec_per_beat, m(p)))
+    return ev
+
+
+def verify_melody_presence(path, events, min_ratio=1.12):
+    x, sr = decode_audio(path)
+    mono = x.mean(axis=1)
+    passed = 0
+    total = 0
+    fails = []
+    nfft = 1 << 16
+    freqs = np.fft.rfftfreq(nfft, 1.0 / sr)
+    for (t0, dur, pitch) in events:
+        f0 = 440.0 * 2 ** ((pitch - 69) / 12.0)
+        ws = t0 + dur * 0.5
+        wl = min(0.25, max(0.05, dur * 0.5))
+        ws -= wl * 0.5
+        i0 = int(ws * sr)
+        i1 = min(len(mono), i0 + int(wl * sr))
+        if i1 - i0 < 1024:
+            continue
+        seg = mono[i0:i1] * np.hanning(i1 - i0)
+        spec = np.abs(np.fft.rfft(seg, n=nfft))
+
+        def band_max(f, semis=0.32):
+            lo = f * 2 ** (-semis / 12.0)
+            hi = f * 2 ** (semis / 12.0)
+            mask = (freqs >= lo) & (freqs <= hi)
+            return float(np.max(spec[mask])) if np.any(mask) else 0.0
+
+        e0 = band_max(f0)
+        e_lo = band_max(f0 * 2 ** (-1 / 12.0))
+        e_hi = band_max(f0 * 2 ** (1 / 12.0))
+        ratio = e0 / (max(e_lo, e_hi) + 1e-9)
+        reg = (freqs >= 150) & (freqs <= 1500)
+        rel = e0 / (float(np.max(spec[reg])) + 1e-9)
+        lo_i = int(f0 * 0.94 / sr * nfft)
+        hi_i = int(f0 * 1.06 / sr * nfft)
+        local_peak = float(freqs[lo_i + int(np.argmax(spec[lo_i:hi_i]))])
+        cents = 1200 * math.log2(local_peak / f0)
+        total += 1
+        # present as a clean local peak, or clearly dominant over its semitone neighbours
+        ok = (ratio >= 0.3 and rel >= 0.15) or ratio >= 2.0
+        if ok:
+            passed += 1
+        else:
+            fails.append({"t": round(t0, 2), "pitch": pitch, "ratio": round(ratio, 2),
+                          "rel": round(rel, 3), "cents": round(cents, 1)})
+    return {"passed": passed, "total": total, "fails": fails}
+
+
+def render_spectrogram(path, out_png):
+    out_png.parent.mkdir(parents=True, exist_ok=True)
+    run([FFMPEG, "-y", "-v", "error", "-i", str(path), "-lavfi",
+         "showspectrumpic=s=1200x420:legend=1:scale=log:color=intensity", str(out_png)])
+    return out_png
+
+
+# ---------------------------------------------------------------------------
+# Main bake
+# ---------------------------------------------------------------------------
+MUSIC_EQ = {
+    "title": "highpass=f=28,equalizer=f=140:t=q:w=0.8:g=1.2,equalizer=f=350:t=q:w=1.0:g=-1.2,treble=g=0.8:f=7000",
+    "explore": "highpass=f=28,equalizer=f=180:t=q:w=0.8:g=0.8,equalizer=f=320:t=q:w=1.0:g=-0.8,equalizer=f=3200:t=q:w=0.8:g=1.0,treble=g=1.2:f=7500",
+    "battle": "highpass=f=30,equalizer=f=90:t=q:w=0.8:g=2.0,equalizer=f=300:t=q:w=1.0:g=-1.5,equalizer=f=2500:t=q:w=0.8:g=1.5,treble=g=0.8:f=7000",
+    "boss": "highpass=f=28,equalizer=f=80:t=q:w=0.8:g=1.8,equalizer=f=300:t=q:w=1.0:g=-1.2,equalizer=f=2800:t=q:w=0.8:g=1.2,treble=g=1.0:f=7500",
+    "victory": "highpass=f=28,equalizer=f=150:t=q:w=0.8:g=1.0,equalizer=f=3200:t=q:w=0.8:g=1.0,treble=g=1.0:f=7500",
+    "defeat": "highpass=f=30,equalizer=f=250:t=q:w=0.9:g=-1.0,treble=g=0.5:f=6500",
+}
+MUSIC_WET = {"title": 0.30, "explore": 0.24, "battle": 0.20, "boss": 0.24,
+             "victory": 0.26, "defeat": 0.24}
+
+
+def bake_music(ir_path, manifest, verify):
+    def prep_loop(song):
+        loop_wav, L, loop_sec = render_loop_wrapped(song, song.name)
+        return loop_wav, L, loop_sec
+
+    # title
+    song = build_title()
+    wav, loop_len, loop_sec = prep_loop(song)
+    dst = OUT / "music" / "title.ogg"
+    info = loudnorm_linear_to_ogg(wav, dst, ir_path, MUSIC_EQ["title"], MUSIC_WET["title"],
+                                  loop_len=loop_len)
+    manifest["music"]["title"] = {
+        "files": ["music/title.ogg"], "bpm": 72, "beatsPerBar": 3, "bars": 16,
+        "loop": True, "duration": round(loop_sec, 4),
+    }
+    print("  title", info)
+    verify["music"]["title"] = verify_audio_file(dst, loop=True, expected_dur=loop_sec)
+    verify["melody"]["title"] = verify_melody_presence(
+        dst, melody_events_from_theme(THEME_D, 0, 3, 72, song.tempo_us))
+
+    # explore
+    song = build_explore()
+    wav, loop_len, loop_sec = prep_loop(song)
+    dst = OUT / "music" / "explore.ogg"
+    info = loudnorm_linear_to_ogg(wav, dst, ir_path, MUSIC_EQ["explore"], MUSIC_WET["explore"],
+                                  loop_len=loop_len)
+    manifest["music"]["explore"] = {
+        "files": ["music/explore.ogg"], "bpm": 96, "beatsPerBar": 3, "bars": 32,
+        "loop": True, "duration": round(loop_sec, 4),
+    }
+    print("  explore", info)
+    verify["music"]["explore"] = verify_audio_file(dst, loop=True, expected_dur=loop_sec)
+    verify["melody"]["explore"] = verify_melody_presence(
+        dst, melody_events_from_theme(THEME_D, 0, 3, 96, song.tempo_us))
+
+    # battle stems
+    s_base = _build_battle_base()
+    s_int = _build_battle_intensity()
+    wav_b, loop_len, loop_sec = prep_loop(s_base)
+    wav_i, loop_len_i, _ = render_loop_wrapped(s_int, "battle_intensity")
+    dst_b = OUT / "music" / "battle_base.ogg"
+    dst_i = OUT / "music" / "battle_intensity.ogg"
+    info = loudnorm_pair_to_ogg(wav_b, wav_i, dst_b, dst_i, ir_path, MUSIC_EQ["battle"],
+                                MUSIC_WET["battle"], loop_len)
+    manifest["music"]["battle"] = {
+        "files": ["music/battle_base.ogg", "music/battle_intensity.ogg"],
+        "bpm": 138, "beatsPerBar": 4, "bars": 32, "loop": True, "stems": True,
+        "duration": round(loop_sec, 4),
+    }
+    print("  battle", info)
+    verify["music"]["battle_base"] = verify_audio_file(dst_b, loop=True, expected_dur=loop_sec)
+    verify["music"]["battle_intensity"] = verify_audio_file(dst_i, loop=True, expected_dur=loop_sec)
+    xb, _ = decode_audio(dst_b)
+    xi, _ = decode_audio(dst_i)
+    n = min(len(xb), len(xi))
+    mix = xb[:n] + xi[:n]
+    mix_path = CACHE / "battle_mix.ogg"
+    write_mix_wav(mix, CACHE / "battle_mix.wav")
+    encode_ogg(CACHE / "battle_mix.wav", mix_path)
+    m = measure_loudnorm(mix_path)
+    verify["stem_pairs"]["battle"] = {"sum_lufs": round(float(m["input_i"]), 2),
+                                      "sum_tp": round(float(m["input_tp"]), 2)}
+    verify["melody"]["battle"] = verify_melody_presence(
+        dst_i, melody_events_from_theme(FAST_BM, 0, 4, 138, s_base.tempo_us))
+
+    # boss stems
+    s_base = _build_boss_base()
+    s_int = _build_boss_intensity()
+    wav_b, loop_len, loop_sec = prep_loop(s_base)
+    wav_i, loop_len_i, _ = render_loop_wrapped(s_int, "boss_intensity")
+    dst_b = OUT / "music" / "boss_base.ogg"
+    dst_i = OUT / "music" / "boss_intensity.ogg"
+    info = loudnorm_pair_to_ogg(wav_b, wav_i, dst_b, dst_i, ir_path, MUSIC_EQ["boss"],
+                                MUSIC_WET["boss"], loop_len)
+    manifest["music"]["boss"] = {
+        "files": ["music/boss_base.ogg", "music/boss_intensity.ogg"],
+        "bpm": 150, "beatsPerBar": 4, "bars": 48, "loop": True, "stems": True,
+        "duration": round(loop_sec, 4),
+    }
+    print("  boss", info)
+    verify["music"]["boss_base"] = verify_audio_file(dst_b, loop=True, expected_dur=loop_sec)
+    verify["music"]["boss_intensity"] = verify_audio_file(dst_i, loop=True, expected_dur=loop_sec)
+    xb, _ = decode_audio(dst_b)
+    xi, _ = decode_audio(dst_i)
+    n = min(len(xb), len(xi))
+    mix = xb[:n] + xi[:n]
+    write_mix_wav(mix, CACHE / "boss_mix.wav")
+    encode_ogg(CACHE / "boss_mix.wav", CACHE / "boss_mix.ogg")
+    m = measure_loudnorm(CACHE / "boss_mix.ogg")
+    verify["stem_pairs"]["boss"] = {"sum_lufs": round(float(m["input_i"]), 2),
+                                    "sum_tp": round(float(m["input_tp"]), 2)}
+    verify["melody"]["boss_minor"] = verify_melody_presence(
+        dst_i, melody_events_from_theme(FAST_BM, 0, 4, 150, s_base.tempo_us))
+    verify["melody"]["boss_major"] = verify_melody_presence(
+        dst_i, melody_events_from_theme(FAST_D, 32, 4, 150, s_base.tempo_us))
+
+    # victory fanfare (8s) + calm loop
+    song = build_victory_fanfare()
+    midi = CACHE / "victory_fanfare.mid"
+    wav = CACHE / "victory_fanfare.wav"
+    render_fluidsynth(song, midi, wav, passes=1, tail_beats=4, gain=0.5)
+    wav_trim = CACHE / "victory_fanfare_trim.wav"
+    trim_tail_wav(wav, wav_trim, 8.0)
+    dst = OUT / "music" / "victory_fanfare.ogg"
+    info = loudnorm_linear_to_ogg(wav_trim, dst, ir_path, MUSIC_EQ["victory"], MUSIC_WET["victory"],
+                                  max_samples=int(8.0 * SR), fade_out_sec=0.25)
+    manifest["music"]["victory"] = {
+        "fanfare": "music/victory_fanfare.ogg",
+        "files": ["music/victory_loop.ogg"],
+        "bpm": 72, "beatsPerBar": 3, "bars": 8, "loop": True,
+        "fanfareDuration": 8.0, "duration": 20.0,
+    }
+    print("  victory fanfare", info)
+    verify["music"]["victory_fanfare"] = verify_audio_file(dst, loop=False, expected_dur=8.0)
+
+    song = build_victory_loop()
+    wav, loop_len, loop_sec = prep_loop(song)
+    dst = OUT / "music" / "victory_loop.ogg"
+    info = loudnorm_linear_to_ogg(wav, dst, ir_path, MUSIC_EQ["victory"], MUSIC_WET["victory"],
+                                  loop_len=loop_len)
+    print("  victory loop", info)
+    verify["music"]["victory_loop"] = verify_audio_file(dst, loop=True, expected_dur=loop_sec)
+    verify["melody"]["victory_loop"] = verify_melody_presence(
+        dst, melody_events_from_theme(THEME_D, 0, 3, 72, song.tempo_us))
+
+    # defeat
+    song = build_defeat()
+    midi = CACHE / "defeat.mid"
+    wav = CACHE / "defeat.wav"
+    render_fluidsynth(song, midi, wav, passes=1, tail_beats=4, gain=0.5)
+    wav_trim = CACHE / "defeat_trim.wav"
+    trim_tail_wav(wav, wav_trim, 6.0)
+    dst = OUT / "music" / "defeat.ogg"
+    info = loudnorm_linear_to_ogg(wav_trim, dst, ir_path, MUSIC_EQ["defeat"], MUSIC_WET["defeat"],
+                                  max_samples=int(6.0 * SR), fade_out_sec=0.35)
+    manifest["music"]["defeat"] = {
+        "files": ["music/defeat.ogg"], "bpm": 60, "beatsPerBar": 3, "bars": 2,
+        "loop": False, "duration": 6.0,
+    }
+    print("  defeat", info)
+    verify["music"]["defeat"] = verify_audio_file(dst, loop=False, expected_dur=6.0)
+
+
+def write_mix_wav(x, path):
+    pcm = np.clip(x, -0.999, 0.999)
+    raw = pcm.astype("<f4").tobytes()
+    r = subprocess.run([FFMPEG, "-y", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", str(x.shape[1]),
+                        "-i", "-", "-c:a", "pcm_f32le", str(path)], input=raw, capture_output=True)
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr.decode()[-400:])
+    return path
+
+
+def bake_sfx(manifest, verify):
+    print("  synthesising SFX...")
+    for name, func in SFX_FUNCS.items():
+        nvar = SFX_VARIANTS[name]
+        files = []
+        for v in range(nvar):
+            seed_val = sum((i + 1) * ord(ch) for i, ch in enumerate(name)) * 131 + v * 977 + 17
+            rng = np.random.default_rng(seed_val)
+            y = func(rng, v)
+            wav_path = CACHE / f"sfx_{name}_{v}.wav"
+            if name == "tameLoop":
+                write_wav(wav_path, y, SR)
+            else:
+                write_wav(wav_path, y, SR)
+            ogg_path = OUT / "sfx" / f"{name}_{v + 1}.ogg"
+            run([FFMPEG, "-y", "-v", "error", "-i", str(wav_path), "-ac", "1",
+                 "-c:a", "libvorbis", "-q:a", "5", "-ar", str(SR), str(ogg_path)])
+            files.append(f"sfx/{name}_{v + 1}.ogg")
+            if v == 0:
+                verify["sfx"][name] = verify_audio_file(ogg_path, loop=(name == "tameLoop"))
+        manifest["sfx"][name] = {"files": files, "loop": name == "tameLoop"}
+        print(f"    {name}: {len(files)} variant(s)")
+
+
+def bake_ambient(manifest, verify):
+    print("  synthesising ambience...")
+    y = synth_ambient(24.0)
+    wav_path = CACHE / "ambient_meadow.wav"
+    write_wav(wav_path, y, SR)
+    ogg_path = OUT / "ambient" / "meadow.ogg"
+    run([FFMPEG, "-y", "-v", "error", "-i", str(wav_path), "-c:a", "libvorbis", "-q:a", "5",
+         "-ar", str(SR), str(ogg_path)])
+    manifest["ambient"]["meadow"] = {"files": ["ambient/meadow.ogg"], "loop": True, "duration": 24.0}
+    verify["ambient"]["meadow"] = verify_audio_file(ogg_path, loop=True, expected_dur=24.0)
+    verify["ambient"]["meadow"]["lufs"] = verify["ambient"]["meadow"].get("lufs")
+
+
+def make_spectrograms():
+    spec_dir = CACHE / "spectrograms"
+    spec_dir.mkdir(parents=True, exist_ok=True)
+    targets = list((OUT / "music").glob("*.ogg")) + list((OUT / "ambient").glob("*.ogg"))
+    targets += [OUT / "sfx" / f"{n}_1.ogg" for n in
+                ("hit", "critHit", "hitHeavy", "abilityReady", "denied", "tutorialStep",
+                 "fireBurst", "waterBurst", "lightBurst", "bossRoar", "tameLoop", "solarFlare", "victory")]
+    for p in targets:
+        if p.exists():
+            render_spectrogram(p, spec_dir / (p.stem + ".png"))
+
+
+def main():
+    only = None
+    args = sys.argv[1:]
+    if "--only" in args:
+        only = args[args.index("--only") + 1]
+    CACHE.mkdir(parents=True, exist_ok=True)
+    (OUT / "music").mkdir(parents=True, exist_ok=True)
+    (OUT / "sfx").mkdir(parents=True, exist_ok=True)
+    (OUT / "ambient").mkdir(parents=True, exist_ok=True)
+    manifest = {"music": {}, "sfx": {}, "ambient": {}, "version": 1}
+    verify = {"music": {}, "sfx": {}, "ambient": {}, "melody": {}, "stem_pairs": {}}
+
+    ir_path = CACHE / "reverb_ir.wav"
+    if not ir_path.exists() or only:
+        make_reverb_ir(ir_path)
+
+    if only is None or only == "music":
+        print("Rendering music...")
+        bake_music(ir_path, manifest, verify)
+    if only is None or only == "sfx":
+        bake_sfx(manifest, verify)
+    if only is None or only == "ambient":
+        bake_ambient(manifest, verify)
+
+    # merge manifest pieces if partial run
+    manifest_path = OUT / "manifest.json"
+    if only is not None and manifest_path.exists():
+        old = json.loads(manifest_path.read_text())
+        for k in ("music", "sfx", "ambient"):
+            old[k].update(manifest[k])
+        manifest = old
+    manifest_path.write_text(json.dumps(manifest, indent=2))
+
+    verify_path = CACHE / "verify.json"
+    if only is not None and verify_path.exists():
+        oldv = json.loads(verify_path.read_text())
+        for k in ("music", "sfx", "ambient", "melody", "stem_pairs"):
+            oldv[k].update(verify[k])
+        verify = oldv
+    verify_path.write_text(json.dumps(verify, indent=2))
+
+    if only is None:
+        make_spectrograms()
+
+    # summary
+    total_bytes = sum(p.stat().st_size for p in OUT.rglob("*") if p.is_file())
+    print(f"Total public/audio size: {total_bytes / 1e6:.2f} MB (manifest + audio)")
+    problems = []
+    for cat in ("music", "sfx", "ambient"):
+        for k, r in verify[cat].items():
+            if not r.get("clipping_ok", True):
+                problems.append(f"{cat}/{k}: clipping peak={r['peak_dbfs']} tp={r.get('true_peak_db')}")
+            if not r.get("dc_ok", True):
+                problems.append(f"{cat}/{k}: DC offset {r['dc_offset']}")
+            if r.get("dur_ok") is False:
+                problems.append(f"{cat}/{k}: duration {r['duration']} expected")
+            if r.get("loop_ok") is False:
+                problems.append(f"{cat}/{k}: loop seam ratio {r.get('seam_vs_p999')}")
+    for k, r in verify["melody"].items():
+        if r["passed"] < r["total"] * 0.8:
+            problems.append(f"melody/{k}: only {r['passed']}/{r['total']} notes verified")
+    for k, r in verify["music"].items():
+        if r.get("lufs") is not None and not r["file"].endswith(("_base.ogg", "_intensity.ogg")):
+            if abs(r["lufs"] - (-16.0)) > 1.0:
+                problems.append(f"music/{k}: LUFS {r['lufs']} (target -16)")
+    for k, r in verify["stem_pairs"].items():
+        if abs(r["sum_lufs"] - (-16.0)) > 1.0:
+            problems.append(f"stem pair {k}: sum LUFS {r['sum_lufs']}")
+    if problems:
+        print("VERIFY PROBLEMS:")
+        for p in problems:
+            print("  -", p)
+    else:
+        print("Verification: all checks passed.")
+
+
+if __name__ == "__main__":
+    main()

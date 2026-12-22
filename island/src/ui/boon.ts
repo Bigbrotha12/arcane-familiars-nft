@@ -1,0 +1,233 @@
+import type { Boon, Rarity } from '../core/contracts.ts';
+import { clearChildren } from './dom.ts';
+import { elementInfo } from './data.ts';
+import { icon } from './icons.ts';
+import { createPadListener } from './gamepad.ts';
+import { prefersReducedMotion } from './format.ts';
+import { boonBurstMarkup, emblemMarkup } from './icons.ts';
+
+const RARITY_LABEL: Record<Rarity, string> = {
+  common: 'Common',
+  rare: 'Rare',
+  epic: 'Epic',
+};
+
+interface CardRef {
+  button: HTMLButtonElement;
+  boon: Boon;
+}
+
+export class BoonScreen {
+  readonly layer: HTMLElement;
+  private cardsEl: HTMLElement;
+  private subEl: HTMLElement;
+  private cards: CardRef[] = [];
+  private resolve: ((id: string) => void) | null = null;
+  private stopPad: (() => void) | null = null;
+  private keyHandler: ((e: KeyboardEvent) => void) | null = null;
+  private selected = -1;
+  private hideTimer = 0;
+
+  constructor() {
+    this.layer = document.createElement('section');
+    this.layer.className = 'layer boon-layer';
+    this.layer.dataset.testid = 'boon-screen';
+    this.layer.setAttribute('role', 'dialog');
+    this.layer.setAttribute('aria-modal', 'true');
+    this.layer.setAttribute('aria-labelledby', 'boon-heading');
+    this.layer.tabIndex = -1;
+    this.layer.hidden = true;
+    this.layer.innerHTML = `
+      <div class="boon-scrim" aria-hidden="true"></div>
+      <div class="boon-inner">
+        <header class="boon-head">
+          <div class="boon-orn top-left" aria-hidden="true">${icon('leaf')}</div>
+          <div class="boon-orn top-right" aria-hidden="true">${icon('sparkle')}</div>
+          <h1 class="boon-heading" id="boon-heading">Choose a Boon</h1>
+          <p class="boon-sub">Pick one gift from the meadow</p>
+          <div class="boon-pad-hint" aria-hidden="true">
+            <span class="keycap tiny">1</span><span class="keycap tiny">2</span><span class="keycap tiny">3</span>
+            <span class="hint-or">or</span>
+            <span class="mini-pad">${icon('gamepad')}</span>
+            <span class="hint-or">pick</span>
+          </div>
+        </header>
+        <div class="boon-cards" role="group" aria-label="Boon choices"></div>
+      </div>`;
+    this.cardsEl = this.layer.querySelector('.boon-cards') as HTMLElement;
+    this.subEl = this.layer.querySelector('.boon-sub') as HTMLElement;
+  }
+
+  choose(choices: Boon[]): Promise<string> {
+    if (this.resolve) {
+      const prev = this.resolve;
+      this.resolve = null;
+      this.cancel();
+      prev(this.cards[0]?.boon.id ?? choices[0]?.id ?? '');
+    }
+    window.clearTimeout(this.hideTimer);
+    this.layer.classList.remove('is-leaving');
+    this.buildCards(choices);
+    this.layer.hidden = false;
+    void this.layer.offsetWidth;
+    this.layer.classList.add('is-open');
+    this.subEl.textContent = 'Pick one gift from the meadow';
+    this.selected = this.cards.length > 0 ? 0 : -1;
+    if (this.cards[0]) {
+      this.cards[0].button.classList.add('is-selected');
+      this.cards[0].button.focus({ preventScroll: true });
+    } else {
+      this.layer.focus({ preventScroll: true });
+    }
+
+    this.keyHandler = (e: KeyboardEvent) => {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!e.repeat) this.moveSelection(e.shiftKey ? -1 : 1);
+        return;
+      }
+      if (e.key === '1' || e.key === '2' || e.key === '3') {
+        e.preventDefault();
+        e.stopPropagation();
+        this.pickIndex(Number(e.key) - 1);
+        return;
+      }
+      const lower = e.key.toLowerCase();
+      if (lower === 'arrowleft' || lower === 'a' || lower === 'arrowup' || lower === 'w') {
+        e.preventDefault();
+        e.stopPropagation();
+        this.moveSelection(-1);
+        return;
+      }
+      if (lower === 'arrowright' || lower === 'd' || lower === 'arrowdown' || lower === 's') {
+        e.preventDefault();
+        e.stopPropagation();
+        this.moveSelection(1);
+        return;
+      }
+      if (lower === 'j' || e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!e.repeat) this.pickIndex(this.selected >= 0 ? this.selected : 0);
+      }
+    };
+    document.addEventListener('keydown', this.keyHandler, true);
+    this.stopPad = createPadListener((a) => {
+      if (a === 'left' || a === 'up') this.moveSelection(-1);
+      else if (a === 'right' || a === 'down') this.moveSelection(1);
+      else if (a === 'lb') this.moveSelection(-1);
+      else if (a === 'rb') this.moveSelection(1);
+      else if (a === 'select' || a === 'start') {
+        const idx = this.selected >= 0 ? this.selected : 0;
+        this.pickIndex(idx);
+      }
+    });
+
+    return new Promise<string>((resolve) => {
+      this.resolve = resolve;
+    });
+  }
+
+  private buildCards(choices: Boon[]): void {
+    clearChildren(this.cardsEl);
+    this.cards = [];
+    choices.slice(0, 3).forEach((boon, i) => {
+      const info = elementInfo(boon.element);
+      const elKey = boon.element ?? 'arcane';
+      const rarity: Rarity = boon.rarity in RARITY_LABEL ? boon.rarity : 'common';
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.tabIndex = -1;
+      button.className = 'boon-card';
+      button.dataset.testid = `boon-card-${i}`;
+      button.dataset.boonId = boon.id;
+      button.dataset.el = elKey;
+      button.dataset.rarity = rarity;
+      button.style.setProperty('--card-i', String(i));
+      button.style.setProperty('--el', info.color);
+      button.style.setProperty('--el-light', info.light);
+      button.style.setProperty('--el-dark', info.dark);
+      button.style.setProperty('--el-pale', info.pale);
+      button.innerHTML = `
+        <span class="boon-card-inner">
+          <span class="boon-art">
+            ${boonBurstMarkup(boon.element)}
+            <span class="boon-emblem">${emblemMarkup(boon.element)}</span>
+            <span class="rarity-ribbon rarity-${rarity}"><span class="rarity-text"></span></span>
+          </span>
+          <span class="boon-content">
+            <span class="boon-tag"><span class="tag-gem"></span><span class="tag-label"></span></span>
+            <span class="boon-name"></span>
+            <span class="boon-desc"></span>
+            <span class="boon-foot">
+              <span class="boon-key keycap">${i + 1}</span>
+              <span class="boon-pick">Choose <span class="pick-arrow">${icon('arrowRight')}</span></span>
+            </span>
+          </span>
+        </span>`;
+      (button.querySelector('.rarity-text') as HTMLElement).textContent = RARITY_LABEL[rarity];
+      (button.querySelector('.tag-label') as HTMLElement).textContent = boon.element ? `${info.label} boon` : 'Arcane boon';
+      (button.querySelector('.tag-gem') as HTMLElement).style.background = info.color;
+      (button.querySelector('.boon-name') as HTMLElement).textContent = boon.name;
+      (button.querySelector('.boon-desc') as HTMLElement).textContent = boon.description;
+      const desc = boon.description.trim().endsWith('.') ? boon.description.trim() : `${boon.description.trim()}.`;
+      button.setAttribute('aria-label', `${boon.name}. ${RARITY_LABEL[rarity]} ${boon.element ? info.label : 'arcane'} boon. ${desc} Press ${i + 1} to choose.`);
+
+      button.addEventListener('click', () => this.pickIndex(i));
+      if (!prefersReducedMotion()) {
+        button.addEventListener('pointermove', (ev) => {
+          const rect = button.getBoundingClientRect();
+          const nx = (ev.clientX - rect.left) / rect.width - 0.5;
+          const ny = (ev.clientY - rect.top) / rect.height - 0.5;
+          button.classList.add('is-tilting');
+          button.style.setProperty('--ry', `${(nx * 10).toFixed(2)}deg`);
+          button.style.setProperty('--rx', `${(-ny * 8).toFixed(2)}deg`);
+        });
+        button.addEventListener('pointerleave', () => {
+          button.classList.remove('is-tilting', 'is-hover');
+          button.style.removeProperty('--rx');
+          button.style.removeProperty('--ry');
+        });
+        button.addEventListener('pointerenter', () => button.classList.add('is-hover'));
+      }
+      this.cardsEl.appendChild(button);
+      this.cards.push({ button, boon });
+    });
+  }
+
+  private moveSelection(dir: number): void {
+    if (this.cards.length === 0) return;
+    const next = (this.selected + dir + this.cards.length) % this.cards.length;
+    this.selected = next;
+    this.cards.forEach((c, i) => c.button.classList.toggle('is-selected', i === next));
+    this.cards[next].button.focus({ preventScroll: true });
+  }
+
+  private pickIndex(index: number): void {
+    const card = this.cards[index];
+    if (!card || !this.resolve) return;
+    const id = card.boon.id;
+    const resolve = this.resolve;
+    this.resolve = null;
+    this.cancel();
+    this.cards.forEach((c, i) => {
+      c.button.disabled = true;
+      c.button.classList.toggle('is-picked', i === index);
+      c.button.classList.toggle('is-dimmed', i !== index);
+    });
+    this.layer.classList.add('is-leaving');
+    this.hideTimer = window.setTimeout(() => {
+      this.layer.hidden = true;
+      this.layer.classList.remove('is-open', 'is-leaving');
+    }, 200);
+    resolve(id);
+  }
+
+  private cancel(): void {
+    if (this.keyHandler) document.removeEventListener('keydown', this.keyHandler, true);
+    this.keyHandler = null;
+    if (this.stopPad) this.stopPad();
+    this.stopPad = null;
+  }
+}

@@ -1,0 +1,523 @@
+import type { Boon, Element, HeroId, Rarity, WildId } from '../core/contracts.ts';
+
+export const FIXED_DT = 1 / 60;
+export const TITLE_ORBIT_SPEED = 0.11;
+
+export const ISLET_NAMES = [
+  'Meadow Gate',
+  'Fernhop Hollow',
+  'Puddle Terrace',
+  'Vine Causeway',
+  "Guardian's Crown",
+] as const;
+
+export const HERO_ORDER: readonly HeroId[] = ['cinderKit', 'cometPup', 'rippleDrake'];
+
+export const HERO_NAMES: Record<HeroId, string> = {
+  cinderKit: 'Cinder Kit',
+  cometPup: 'Comet Pup',
+  rippleDrake: 'Ripple Drake',
+};
+
+export const WILD_NAMES: Record<WildId, string> = {
+  fernhop: 'Fernhop',
+  zephyrPip: 'Zephyr Pip',
+  honeyguard: 'Honeyguard',
+};
+
+export interface ComboStep {
+  windup: number;
+  active: number;
+  recovery: number;
+  damage: number;
+  range: number;
+  arc: number;
+  lunge: number;
+}
+
+export interface HeroDef {
+  id: HeroId;
+  name: string;
+  element: Element;
+  hp: number;
+  speed: number;
+  radius: number;
+  height: number;
+  melee: boolean;
+  combo: ComboStep[];
+  shard?: { damage: number; range: number; speed: number; radius: number };
+  bolt?: { damage: number; speed: number; range: number; homing: number; radius: number };
+  q: string;
+  e: string;
+}
+
+export const HEROES: Record<HeroId, HeroDef> = {
+  cinderKit: {
+    id: 'cinderKit', name: 'Cinder Kit', element: 'fire', hp: 110, speed: 7.6, radius: 0.45, height: 1.5, melee: true,
+    combo: [
+      { windup: 0.1, active: 0.1, recovery: 0.42, damage: 18, range: 2.3, arc: 1.05, lunge: 1.0 },
+      { windup: 0.1, active: 0.1, recovery: 0.44, damage: 20, range: 2.3, arc: 1.1, lunge: 1.0 },
+      { windup: 0.16, active: 0.12, recovery: 0.54, damage: 30, range: 2.6, arc: 1.2, lunge: 2.2 },
+    ],
+    q: 'Cinder Dash', e: 'Blaze Ring',
+  },
+  cometPup: {
+    id: 'cometPup', name: 'Comet Pup', element: 'light', hp: 130, speed: 7.0, radius: 0.45, height: 1.55, melee: true,
+    combo: [
+      { windup: 0.1, active: 0.1, recovery: 0.39, damage: 15, range: 2.15, arc: 1.0, lunge: 0.9 },
+      { windup: 0.1, active: 0.1, recovery: 0.4, damage: 17, range: 2.15, arc: 1.05, lunge: 0.9 },
+      { windup: 0.16, active: 0.12, recovery: 0.5, damage: 24, range: 2.4, arc: 1.15, lunge: 1.8 },
+    ],
+    shard: { damage: 9, range: 5.0, speed: 21, radius: 0.28 },
+    q: 'Comet Dive', e: 'Star Guard',
+  },
+  rippleDrake: {
+    id: 'rippleDrake', name: 'Ripple Drake', element: 'water', hp: 95, speed: 6.8, radius: 0.45, height: 1.5, melee: false,
+    combo: [
+      { windup: 0.14, active: 0.06, recovery: 0.49, damage: 0, range: 0, arc: 0, lunge: 0 },
+    ],
+    bolt: { damage: 17, speed: 19, range: 11.5, homing: 2.4, radius: 0.32 },
+    q: 'Tide Rush', e: 'Healing Spring',
+  },
+};
+
+export const TUNING = {
+  moveAccelTime: 0.08,
+  inputBuffer: 0.25,
+  attackChainWindow: 0.45,
+  /** A held attack chains once this fraction of the recovery is left. */
+  attackChainFrac: 0.2,
+  /** Swing animations hit at 40% (casts release at 45%), so they are sized from the windup. */
+  attackAnimImpact: 0.4,
+  castAnimRelease: 0.45,
+  attackMoveWindup: 0.35,
+  attackMoveRecovery: 0.6,
+  reactionLabelGap: 0.6,
+  lungeAngle: (40 * Math.PI) / 180,
+  lungeSearchRange: 4.2,
+  dodge: {
+    duration: 0.28,
+    distance: 5,
+    invuln: 0.22,
+    cooldown: 0.7,
+    charges: 2,
+    perfectWindow: 0.15,
+    perfectSlowmo: 0.35,
+    perfectSlowFactor: 0.3,
+    perfectSlowReturn: 0.32,
+    perfectPunch: 0.05,
+    trailInterval: 0.05,
+    punch: 0.04,
+  },
+  swap: {
+    cooldown: 4,
+    invuln: 0.4,
+    radius: 3,
+    damage: 8,
+    knockback: 1.3,
+  },
+  benchedRegen: 1.5,
+  mercyInvuln: 0.6,
+  comboResetTime: 3,
+  critMultiplier: 1.65,
+  markDuration: 5,
+  hitStop: 0.045,
+  hitStopBig: 0.09,
+  hurtStagger: 0.32,
+  react: {
+    steam: { radius: 4, damage: 26, slow: 0.45, slowDur: 4, missDur: 4, missChance: 0.35 },
+    prism: { chains: 4, chainRange: 6, damage: 26, supercellExtraChains: 2, supercellPerChain: 2, supercellDamage: 16 },
+    solar: { radius: 3.6, damage: 46, stagger: 1.2 },
+  },
+  abilities: {
+    cinderDash: { duration: 0.22, speed: 24, radius: 1.35, damage: 24, cooldown: 13, fireRadius: 1.0, fireDur: 3.2, invuln: 0.12, knockback: 1.2 },
+    blazeRing: { windup: 0.35, radius: 5, damage: 38, burnDps: 8, burnDur: 3, cooldown: 24, fireDps: 9, knockback: 1.3 },
+    cometDive: { range: 9, airtime: 0.36, radius: 3.5, damage: 40, cooldown: 16, height: 2.1, electrifyDur: 3.5, knockback: 1.8 },
+    starGuard: { duration: 2.5, cooldown: 26, reflectDamage: 16 },
+    tideRush: { distance: 10, speed: 15, width: 3.2, damage: 24, push: 2.2, cooldown: 16, puddleR: 1.75, puddleDur: 8, pullDamage: 15, pullPush: 1.7 },
+    healingSpring: { radius: 3.5, duration: 5, healPerSec: 7, cooldown: 22, puddleDur: 8 },
+  },
+  enemies: {
+    spawnGrace: 0.6,
+    tameThreshold: 0.3,
+    waverDuration: 5,
+    tameRange: 3,
+    tameTime: 1.1,
+    tameHeal: 12,
+    tameInvuln: 0.5,
+    bondedDuration: 6,
+    bondedDamageMul: 1.25,
+    bondedCooldownRate: 1.3,
+    breathingGap: 10,
+    fernhop: {
+      hp: 90, speed: 4.3, radius: 0.62, height: 1.3,
+      pounceRadius: 1.6, pounceTelegraph: 0.5, pounceDamage: 12, pounceRecovery: 0.65, attackCooldown: 1.15,
+    },
+    zephyrPip: {
+      hp: 70, speed: 3.9, radius: 0.52, height: 1.0,
+      keepDistance: 8, dartTelegraph: 0.55, dartCount: 3, dartSpread: 0.22, dartDamage: 7, dartSpeed: 12, dartLife: 2.2,
+      attackCooldown: 1.5, blinkRadius: 3.2, blinkDistance: 8.2, blinkCooldown: 2.8, recovery: 0.45,
+    },
+    honeyguard: {
+      hp: 320, speed: 2.15, radius: 0.95, height: 2.4,
+      frontalDot: 0.3, armorFactor: 0.5,
+      slamRange: 3.4, slamAngle: (110 * Math.PI) / 180, slamTelegraph: 0.65, slamDamage: 22, slamRecovery: 0.85,
+      chargeRange: 11, chargeWidth: 2.2, chargeTelegraph: 0.6, chargeSpeed: 17, chargeDamage: 26, chargeStun: 2.0, chargeRecovery: 0.7,
+      attackCooldown: 1.7, chargeMinDist: 4.2,
+    },
+  },
+  boss: {
+    hp: 5300, radius: 1.9, height: 5, speed: 3.2,
+    introTime: 1.6, phaseSlowmo: 0.3,
+    phase2At: 0.62, phase3At: 0.28, transitionTime: 1.8, transitionShockRadius: 7.5, transitionShockDamage: 20,
+    chargeTelegraph: 0.62, chargeSpeed: 19, chargeDistance: 15, chargeWidth: 2.9, chargeDamage: 40, chargeRecovery: 0.8, chargeWallStun: 3,
+    stompTelegraph: 0.65, stompRadius: 6.5, stompDamage: 30, stompRecovery: 0.7,
+    rootsTelegraph: 0.9, rootsCount: 4, rootsRadius: 1.9, rootsDamage: 26, rootsRecovery: 0.75, rootsChaseTime: 0.55, rootsChaseSpeed: 5.5, rootsOffset: 2.6,
+    doubleChargeGap: 0.5, doubleChargeMaxDist: 12,
+    stormTelegraph: 0.5, stormDuration: 4.2, stormSpawnInterval: 0.1, stormSpeed: 8.5, stormDamage: 11, stormLife: 6, stormSpin: 0.27,
+    vineTargetRadius: 15, vineShrinkTime: 3.0, vineDamage: 0,
+    phase3SpeedFactor: 1.3, phase3TimeFactor: 0.72, recoveryPhase3: 0.75,
+    attackCooldown: { 1: 0.6, 2: 0.4, 3: 0.3 },
+  },
+  assist: {
+    followDist: 2.4, speed: 6.2, attackRange: 7,
+    lungeTime: 0.2, lungeContact: 0.62,
+    maxLevel: 3, levelDamageScale: 1.25, levelVisualStep: 0.18,
+    fernhop: { damage: 16, radius: 1.6, cooldown: 1.25, lunge: 2.8, reach: 4.2 },
+    zephyrPip: { damage: 9, speed: 15, range: 11, cooldown: 0.95, reach: 10.5 },
+    honeyguard: { damage: 18, radius: 3.0, cooldown: 2.2, tauntRange: 6.5, tauntTime: 1.6, reach: 6.5 },
+  },
+  boons: {
+    rarityWeight: { common: 6, rare: 3, epic: 1.5 } as Record<Rarity, number>,
+    offerCount: 3,
+    relayRunnerCooldownMul: 0.6,
+    brambleCooldownMul: 0.65,
+    brambleHealBonus: 8,
+    steamEngineHeal: 10,
+    shootingStarsInterval: 0.55,
+    shootingStarsDelay: 0.28,
+    shootingStarsDamage: 10,
+    shootingStarsRadius: 1.8,
+    cometTailCount: 4,
+    cometTailDelay: 0.45,
+    cometTailDamage: 10,
+    cometTailRadius: 1.8,
+    wildfireRadius: 3.5,
+    wildfireDuration: 3.5,
+    afterimageDelay: 0.55,
+    afterimageRadius: 3.6,
+    afterimageDamage: 35,
+    galeRadius: 3.5,
+    galeDamage: 12,
+    stoneheartInvuln: 1.5,
+    stoneheartRadius: 4,
+    stoneheartDamage: 25,
+    prismHeartChains: 2,
+    prismHeartDamage: 16,
+    riptideExtraBolts: 2,
+    riptideSpread: 0.24,
+    riptideDamageMul: 0.72,
+    hearthRingDuration: 3,
+    hearthRingInner: 2.4,
+    hearthRingOuter: 5,
+    hearthRingDps: 8,
+    chainSparkRefund: 0.5,
+  },
+  camera: {
+    lead: 1.0,
+    leadFullDist: 8,
+    bossZoom: 1.1,
+    bossIntroZoom: 1.08,
+    defaultZoom: 0.72,
+    titleZoom: 0.9,
+    height: 1.05,
+  },
+  pocketAssist: {
+    blockedFrac: 0.2,
+    releaseFrac: 0.85,
+    minNet: 0.08,
+    sideProbe: 3.0,
+    probeStep: 0.15,
+    forwardProbe: 0.6,
+    minProgress: 0.35,
+    probeInterval: 0.1,
+    hold: 0.2,
+    angles: [1.57, -1.57] as readonly number[],
+  },
+  impact: {
+    kickLight: 0.31,
+    kickHeavy: 0.72,
+    kickReaction: 1.0,
+    kickKillPop: 0.6,
+    shakeLight: 0.16,
+    shakeHeavy: 0.3,
+    shakeReaction: 0.45,
+    hitStopLight: 55,
+    hitStopHeavy: 110,
+    hitStopReaction: 120,
+    hitStopBudgetCap: 150,
+    hitStopRefillPerSec: 200,
+    hitStopMinGrant: 18,
+    squashDur: 0.18,
+    squashLight: 0.16,
+    squashHeavy: 0.28,
+    knockbackLight: 0.65,
+    knockbackFinisher: 1.7,
+    knockbackBossMul: 0.14,
+    knockbackTau: 0.16,
+    sfxDeniedInterval: 0.12,
+    readyRingDur: 0.36,
+  },
+  tutorial: {
+    doneHold: 0.9,
+    moveGoal: 2,
+    attackGoal: 4,
+    reactGoal: 2,
+    markerRadius: 1.25,
+    markerReach: 1.15,
+    dodgeTelegraph: 1.5,
+    dodgeWindowBefore: 0.6,
+    dodgeWindowAfter: 0.2,
+    dodgePause: 0.3,
+  },
+  cameraAuto: {
+    moveLead: 1.05,
+    targetLead: 0.75,
+    maxLead: 2.0,
+  },
+  arenaRadiusMargin: 1.6,
+  waveGap: 0.7,
+  interWaveHeal: 0.25,
+  enemyMaxTokens: 2,
+  enemyMaxTokensArena2: 2,
+  enemyMaxTokensArena3: 3,
+  maxAlive: 7,
+  waveAdvanceThreshold: 1,
+  waveAdvanceDelay: 1.6,
+  finalClearDelay: 0.4,
+  bloomPerArena: 0.6,
+  hintNagTime: 12,
+  lastStandingThreshold: 0.5,
+  lastStandingDamageMul: 0.75,
+  reviveOnTame: 0.35,
+  reviveOnClear: 0.4,
+  enemySeparation: 0.55,
+  burnTick: 0.4,
+  surface: {
+    tick: 0.25,
+    fireDps: 6,
+    chargedDps: 14,
+    burningThreshold: 0.15,
+    chargedThreshold: 0.2,
+    steamRadius: 3.2,
+    steamThrottle: 0.25,
+  },
+  visual: {
+    heroScale: 1.35,
+    enemyScale: 1.25,
+    eliteScale: 1.35,
+    eliteHpMul: 1.35,
+    eliteOutline: 0xfbbf24,
+    tameOutline: 0x2dd4bf,
+    bondedOutline: 0x2dd4bf,
+  },
+  elite: {
+    fernhopChain: 3,
+    gustRadius: 2.4,
+    gustDuration: 2.5,
+    gustPushSpeed: 6.5,
+    shockRadius: 6.2,
+    shockInner: 4.6,
+    shockDelay: 0.45,
+    shockDamage: 16,
+  },
+  crystals: {
+    perIslet: [3, 5, 5, 5, 5] as readonly number[],
+    hp: 24,
+    radius: 0.48,
+    autoRadius: 1.8,
+    healDrop: 20,
+    moteCooldown: 2.5,
+    dropSpeed: 16,
+    dropPickupRadius: 0.7,
+    dropTimeout: 6,
+  },
+  bot: {
+    reactionBase: 0.28,
+    reactionVar: 0.08,
+    aimErrorDeg: 8,
+    aimErrorRefresh: [0.28, 0.5] as readonly [number, number],
+    dodgeChance: 0.6,
+    dodgeLead: 0.13,
+    swapInterval: 2.5,
+    boonReadTime: 1.5,
+    tameChance: 0.11,
+  },
+  heroRadius: 0.45,
+  bossArenaRadiusScale: 1,
+  victoryPause: 2.4,
+  defeatPause: 1.5,
+} as const;
+
+/** How many enemies may commit to an attack at once: gentle in the first arena, rising after. */
+export function tokensForIslet(islet: number): number {
+  if (islet === 2) return TUNING.enemyMaxTokensArena2;
+  if (islet === 3) return TUNING.enemyMaxTokensArena3;
+  return TUNING.enemyMaxTokens;
+}
+
+export type ReactionKind = 'steam' | 'prism' | 'solar';
+
+export const REACTION_NAMES: Record<ReactionKind, string> = {
+  steam: 'Steam Burst!',
+  prism: 'Prism Arc!',
+  solar: 'Solar Flare!',
+};
+
+export function reactionKind(a: Element, b: Element): ReactionKind | null {
+  if ((a === 'fire' && b === 'water') || (a === 'water' && b === 'fire')) return 'steam';
+  if ((a === 'water' && b === 'light') || (a === 'light' && b === 'water')) return 'prism';
+  if ((a === 'fire' && b === 'light') || (a === 'light' && b === 'fire')) return 'solar';
+  return null;
+}
+
+export type AbilitySlot = 'q' | 'e';
+
+export interface WaveEntry {
+  wild: WildId;
+  count: number;
+  gap: number;
+  delay: number;
+  elite?: boolean;
+}
+
+export type Formation = 'arc' | 'behind' | 'pincer' | 'ring' | 'elite' | 'centerFar' | 'random';
+
+export interface WaveDef {
+  formation: Formation;
+  entries: WaveEntry[];
+}
+
+export interface ArenaDef {
+  label: string;
+  waves: WaveDef[];
+}
+
+export const ARENAS: Record<number, ArenaDef> = {
+  1: {
+    label: ISLET_NAMES[1],
+    waves: [
+      { formation: 'arc', entries: [{ wild: 'fernhop', count: 2, gap: 0.55, delay: 0.7 }] },
+      { formation: 'arc', entries: [{ wild: 'fernhop', count: 4, gap: 0.45, delay: 0.6 }] },
+      {
+        formation: 'behind',
+        entries: [
+          { wild: 'fernhop', count: 3, gap: 0.4, delay: 0.8 },
+          { wild: 'zephyrPip', count: 2, gap: 0.5, delay: 1.3 },
+        ],
+      },
+      {
+        formation: 'random',
+        entries: [
+          { wild: 'fernhop', count: 12, gap: 0.32, delay: 0.7 },
+          { wild: 'zephyrPip', count: 5, gap: 0.4, delay: 1.1 },
+        ],
+      },
+    ],
+  },
+  2: {
+    label: ISLET_NAMES[2],
+    waves: [
+      {
+        formation: 'arc',
+        entries: [
+          { wild: 'fernhop', count: 16, gap: 0.3, delay: 0.7 },
+          { wild: 'zephyrPip', count: 6, gap: 0.38, delay: 1.2 },
+        ],
+      },
+      { formation: 'centerFar', entries: [{ wild: 'honeyguard', count: 1, gap: 0.5, delay: 0.8 }] },
+      {
+        formation: 'behind',
+        entries: [
+          { wild: 'fernhop', count: 16, gap: 0.3, delay: 0.8 },
+          { wild: 'zephyrPip', count: 6, gap: 0.38, delay: 1.35 },
+        ],
+      },
+      {
+        formation: 'ring',
+        entries: [
+          { wild: 'fernhop', count: 8, gap: 0.3, delay: 0.7 },
+          { wild: 'zephyrPip', count: 3, gap: 0.38, delay: 1.1 },
+          { wild: 'honeyguard', count: 3, gap: 0.6, delay: 1.8 },
+        ],
+      },
+    ],
+  },
+  3: {
+    label: ISLET_NAMES[3],
+    waves: [
+      {
+        formation: 'random',
+        entries: [
+          { wild: 'fernhop', count: 14, gap: 0.3, delay: 0.7 },
+          { wild: 'zephyrPip', count: 6, gap: 0.36, delay: 1.1 },
+        ],
+      },
+      {
+        formation: 'pincer',
+        entries: [
+          { wild: 'honeyguard', count: 2, gap: 0.6, delay: 0.8 },
+          { wild: 'fernhop', count: 3, gap: 0.4, delay: 1.4 },
+        ],
+      },
+      { formation: 'ring', entries: [{ wild: 'zephyrPip', count: 6, gap: 0.36, delay: 0.7 }] },
+      {
+        formation: 'elite',
+        entries: [
+          { wild: 'fernhop', count: 2, gap: 0.5, delay: 0.7, elite: true },
+          { wild: 'zephyrPip', count: 2, gap: 0.5, delay: 1.2, elite: true },
+          { wild: 'honeyguard', count: 1, gap: 0.5, delay: 1.7, elite: true },
+        ],
+      },
+      {
+        formation: 'ring',
+        entries: [
+          { wild: 'honeyguard', count: 3, gap: 0.6, delay: 0.8 },
+          { wild: 'fernhop', count: 13, gap: 0.3, delay: 0.9 },
+          { wild: 'zephyrPip', count: 5, gap: 0.38, delay: 1.3 },
+        ],
+      },
+    ],
+  },
+};
+
+export interface BoonDef extends Boon {
+  description: string;
+}
+
+export const BOON_DEFS: BoonDef[] = [
+  { id: 'wildfire', name: 'Wildfire', element: 'fire', rarity: 'rare', description: 'Blighted familiars defeated while burning burst into flame and ignite their surroundings.' },
+  { id: 'undertow', name: 'Undertow', element: 'water', rarity: 'rare', description: 'Tide Rush surges back after reaching its end, pulling enemies with it.' },
+  { id: 'afterimage', name: 'Afterimage', element: 'light', rarity: 'rare', description: 'Dodging leaves a glowing decoy that explodes in your element.' },
+  { id: 'relayRunner', name: 'Relay Runner', element: null, rarity: 'common', description: 'Swap cooldown is 40% shorter and swapping restores both dodge charges.' },
+  { id: 'supercell', name: 'Supercell', element: 'light', rarity: 'epic', description: 'Prism Arc chains twice more after its first arc.' },
+  { id: 'kindred', name: 'Kindred', element: null, rarity: 'epic', description: 'You can keep two tamed familiars as assists instead of one.' },
+  { id: 'steamEngine', name: 'Steam Engine', element: 'water', rarity: 'rare', description: 'Steam Burst heals the whole team for 10 HP.' },
+  { id: 'shootingStars', name: 'Shooting Stars', element: 'light', rarity: 'rare', description: 'Star Guard calls down comets on nearby enemies while it holds.' },
+  { id: 'hearth', name: 'Hearth', element: 'fire', rarity: 'common', description: 'Blaze Ring leaves a roaring ring of fire burning where it detonates.' },
+  { id: 'cometTail', name: 'Comet Tail', element: 'light', rarity: 'common', description: 'Comet Dive scatters delayed star bursts around its landing point.' },
+  { id: 'riptide', name: 'Riptide', element: 'water', rarity: 'common', description: 'Water bolts split into a three-bolt fan.' },
+  { id: 'galeStep', name: 'Gale Step', element: 'wind', rarity: 'common', description: 'A perfect dodge releases a wind shockwave that damages and knocks back enemies.' },
+  { id: 'stoneheart', name: 'Stoneheart', element: 'earth', rarity: 'rare', description: 'Once per arena, fatal damage leaves you at 1 HP and blasts enemies away.' },
+  { id: 'bramblePact', name: 'Bramble Pact', element: 'earth', rarity: 'common', description: 'Tamed familiars attack 35% faster and taming heals 8 more HP.' },
+  { id: 'prismHeart', name: 'Prism Heart', element: 'light', rarity: 'rare', description: 'Every reaction arcs a small prism bolt into two nearby enemies.' },
+  { id: 'chainSpark', name: 'Chain Spark', element: null, rarity: 'common', description: 'Triggering a reaction refunds half of your remaining ability cooldowns.' },
+];
+
+export const BOON_BY_ID: Record<string, BoonDef> = Object.fromEntries(BOON_DEFS.map((b) => [b.id, b]));
+
+export const BOON_PREFS = [
+  'relayRunner', 'supercell', 'steamEngine', 'wildfire', 'shootingStars', 'hearth', 'undertow',
+  'afterimage', 'riptide', 'galeStep', 'kindred', 'cometTail', 'bramblePact', 'prismHeart',
+  'chainSpark', 'stoneheart',
+];

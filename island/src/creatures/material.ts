@@ -1,0 +1,846 @@
+import * as THREE from 'three';
+
+const NOISE_GLSL = /* glsl */ `
+float hash31(vec3 p) {
+  p = fract(p * 0.1031);
+  p += dot(p, p.yzx + 33.33);
+  return fract((p.x + p.y) * p.z);
+}
+float vnoise(vec3 p) {
+  vec3 i = floor(p);
+  vec3 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = mix(hash31(i), hash31(i + vec3(1,0,0)), f.x);
+  float b = mix(hash31(i + vec3(0,1,0)), hash31(i + vec3(1,1,0)), f.x);
+  float c = mix(hash31(i + vec3(0,0,1)), hash31(i + vec3(1,0,1)), f.x);
+  float d = mix(hash31(i + vec3(0,1,1)), hash31(i + vec3(1,1,1)), f.x);
+  return mix(mix(a, b, f.y), mix(c, d, f.y), f.z);
+}
+float fbm3(vec3 p) {
+  return 0.62 * vnoise(p) + 0.38 * vnoise(p * 2.07 + 7.1);
+}
+`;
+
+export const SUN_DIR = new THREE.Vector3(-0.55, 0.78, 0.5).normalize();
+
+/** Per-creature state shared with shared materials through object.userData.creatureState. */
+export interface CreatureRenderState {
+  time: number;
+  blight: number;
+  dissolve: number;
+  flash: number;
+  flashColor: THREE.Color;
+  outlineColor: THREE.Color;
+  viewW: number;
+  viewH: number;
+  eyeOpen: number;
+  smear: number;
+}
+
+export function makeRenderState(): CreatureRenderState {
+  return {
+    time: 0,
+    blight: 0,
+    dissolve: 0,
+    flash: 0,
+    flashColor: new THREE.Color(0xffffff),
+    outlineColor: new THREE.Color(0x1e1b4b),
+    viewW: 1280,
+    viewH: 720,
+    eyeOpen: 1,
+    smear: 0,
+  };
+}
+
+const FOG_UNIFORMS = (): Record<string, THREE.IUniform> => ({
+  fogColor: { value: new THREE.Color(0xffd9b8) },
+  fogDensity: { value: 0.00025 },
+  fogNear: { value: 1 },
+  fogFar: { value: 1000 },
+});
+
+function bindState(
+  material: THREE.ShaderMaterial,
+  apply: (u: Record<string, THREE.IUniform>, st: CreatureRenderState) => void,
+): void {
+  material.onBeforeRender = (_renderer, _scene, _camera, _geometry, object) => {
+    const st = (object.userData as { creatureState?: CreatureRenderState }).creatureState;
+    if (st) apply(material.uniforms as Record<string, THREE.IUniform>, st);
+    material.uniformsNeedUpdate = true;
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Combined body + inverted-hull outline (one skinned draw)
+// ---------------------------------------------------------------------------
+
+const BODY_VERTEX = /* glsl */ `
+#include <common>
+#include <skinning_pars_vertex>
+#include <fog_pars_vertex>
+
+attribute vec3 aColor;
+attribute float aOutline;
+
+uniform float uWidthPx;
+uniform vec2 uResolution;
+
+varying vec3 vColor;
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+varying vec3 vLocalPos;
+varying vec3 vBindPos;
+varying float vBindY;
+varying float vOutline;
+
+void main() {
+  vec3 transformed = vec3(position);
+  vec3 objectNormal = vec3(normal);
+  #include <skinbase_vertex>
+  #include <skinnormal_vertex>
+  #include <skinning_vertex>
+
+  vec4 wp = modelMatrix * vec4(transformed, 1.0);
+  vec4 mvPosition = viewMatrix * wp;
+  vec4 clip = projectionMatrix * mvPosition;
+  if (aOutline > 0.5) {
+    vec3 nView = normalize(normalMatrix * objectNormal);
+    vec2 nClip = (projectionMatrix * vec4(nView, 0.0)).xy;
+    float nl = length(nClip);
+    vec2 dir = nl > 1e-4 ? nClip / nl : vec2(0.0, 1.0);
+    clip.xy += dir * uWidthPx * 2.0 / uResolution * clip.w;
+  }
+  gl_Position = clip;
+  vWorldPos = wp.xyz;
+  vNormalW = normalize(mat3(modelMatrix) * objectNormal);
+  vLocalPos = transformed;
+  vBindPos = position;
+  vBindY = position.y;
+  vColor = aColor;
+  vOutline = aOutline;
+  #include <fog_vertex>
+}
+`;
+
+const BODY_FRAGMENT = /* glsl */ `
+#include <common>
+#include <fog_pars_fragment>
+
+uniform vec3 uSunDir;
+uniform vec3 uSunColor;
+uniform vec3 uSkyFill;
+uniform vec3 uGroundBounce;
+uniform vec3 uRimColor;
+uniform vec3 uFlashColor;
+uniform float uFlash;
+uniform float uBlight;
+uniform float uDissolve;
+uniform vec3 uDissolveColor;
+uniform float uTime;
+uniform float uHeight;
+uniform float uCracks;
+uniform vec3 uOutlineColor;
+uniform vec3 uOutlineGlow;
+
+varying vec3 vColor;
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+varying vec3 vLocalPos;
+varying vec3 vBindPos;
+varying float vBindY;
+varying float vOutline;
+
+${NOISE_GLSL}
+
+void main() {
+  float noise = fbm3(vLocalPos * 5.2 + 1.7);
+  float threshold = uDissolve * 1.02;
+  if (uDissolve > 0.001 && noise < threshold) discard;
+  float edge = uDissolve > 0.001 ? smoothstep(threshold, threshold + 0.07, noise) : 1.0;
+
+  if (vOutline > 0.5) {
+    vec3 ocol = mix(uOutlineColor, uOutlineGlow * 2.4, clamp(uDissolve * 3.0, 0.0, 1.0));
+    gl_FragColor = vec4(ocol, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    #include <fog_fragment>
+    return;
+  }
+
+  vec3 N = normalize(vNormalW);
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  vec3 L = normalize(uSunDir);
+  vec3 base = vColor;
+
+  // subtle darkening toward the feet
+  float foot = smoothstep(0.0, 0.26, vBindY / max(uHeight, 0.001));
+  base *= mix(0.78, 1.0, foot);
+
+  // blight: sickly violet desaturation
+  float lum = dot(base, vec3(0.3, 0.5, 0.2));
+  vec3 sick = mix(vec3(lum), base, 0.4) * vec3(1.12, 0.62, 0.98) + vec3(0.09, 0.0, 0.07);
+  base = mix(base, sick, clamp(uBlight, 0.0, 1.0));
+  if (uCracks > 0.5) base = mix(base, mix(vec3(0.06, 0.03, 0.17), base * vec3(0.5, 0.3, 0.62), 0.45), clamp(uBlight, 0.0, 1.0));
+
+  // guardian blight: glowing violet cracks crawling over the body
+  float crackMask = 0.0;
+  if (uCracks > 0.5) {
+    float n1 = fbm3(vBindPos * 1.35 + 3.1);
+    float ridge = abs(n1 - 0.5) * 2.0;
+    float n2 = vnoise(vBindPos * 4.6 + 9.0);
+    float fine = abs(n2 - 0.5) * 2.0;
+    float line = (1.0 - smoothstep(0.0, 0.075, ridge)) + 0.5 * (1.0 - smoothstep(0.0, 0.05, fine));
+    crackMask = clamp(line, 0.0, 1.0) * smoothstep(0.06, 0.7, uBlight);
+    base = mix(base, vec3(0.035, 0.01, 0.075), crackMask * 0.9);
+  }
+
+  float d = dot(N, L);
+  float t1 = smoothstep(-0.2, -0.02, d);
+  float t2 = smoothstep(0.2, 0.32, d);
+  float t3 = smoothstep(0.6, 0.72, d);
+
+  vec3 cShadow = base * vec3(0.55, 0.45, 0.78);
+  vec3 cMid = base * vec3(0.86, 0.79, 0.94);
+  vec3 cLit = base * uSunColor * 1.0;
+  vec3 cHi = base * uSunColor * 1.09 + vec3(0.01, 0.005, 0.0);
+
+  vec3 col = mix(cShadow, cMid, t1);
+  col = mix(col, cLit, t2);
+  col = mix(col, cHi, t3);
+
+  vec3 fill = mix(uGroundBounce, uSkyFill, clamp(0.5 + 0.5 * N.y, 0.0, 1.0));
+  col += base * fill * 0.1;
+
+  float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.6);
+  float sunSide = smoothstep(-0.25, 0.55, dot(N, normalize(L + vec3(0.0, 0.25, 0.0))));
+  col += uRimColor * fres * (0.2 + 0.55 * sunSide) * 0.45;
+
+  col += vec3(1.0, 0.2, 0.62) * uBlight * fres * 0.55;
+  col += vec3(0.5, 0.1, 0.42) * uBlight * (0.12 + 0.08 * sin(uTime * 3.2 + vWorldPos.y * 3.0)) * (0.45 + fres);
+  col += vec3(1.0, 0.16, 0.72) * crackMask * (1.5 + 0.4 * sin(uTime * 3.4 + vBindPos.y * 4.0 + vBindPos.z * 3.0));
+
+  if (uDissolve > 0.001) {
+    float e = 1.0 - edge;
+    col += uDissolveColor * e * 3.2;
+  }
+
+  col = mix(col, uFlashColor * 1.5 + base * 0.35, clamp(uFlash, 0.0, 1.0));
+  float luma = dot(col, vec3(0.299, 0.587, 0.114));
+  col = max(mix(vec3(luma), col, 1.14), 0.0);
+
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}
+`;
+
+export interface BodyMaterialOpts {
+  height: number;
+  cracks?: boolean;
+  cracksColor?: number;
+}
+
+export function createBodyMaterial(opts: BodyMaterialOpts): THREE.ShaderMaterial {
+  const uniforms: Record<string, THREE.IUniform> = {
+    uSunDir: { value: SUN_DIR.clone() },
+    uSunColor: { value: new THREE.Color(0xffe2b0) },
+    uSkyFill: { value: new THREE.Color(0xa9b8ff) },
+    uGroundBounce: { value: new THREE.Color(0xffc9a0) },
+    uRimColor: { value: new THREE.Color(0xfff0d0) },
+    uFlashColor: { value: new THREE.Color(0xffffff) },
+    uFlash: { value: 0 },
+    uBlight: { value: 0 },
+    uDissolve: { value: 0 },
+    uDissolveColor: { value: new THREE.Color(0xc9a6ff) },
+    uTime: { value: 0 },
+    uHeight: { value: opts.height },
+    uCracks: { value: opts.cracks ? 1 : 0 },
+    uOutlineColor: { value: new THREE.Color(0x1e1b4b) },
+    uOutlineGlow: { value: new THREE.Color(0xc9a6ff) },
+    uWidthPx: { value: 2.5 },
+    uResolution: { value: new THREE.Vector2(1280, 720) },
+    ...FOG_UNIFORMS(),
+  };
+  const mat = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: BODY_VERTEX,
+    fragmentShader: BODY_FRAGMENT,
+    fog: true,
+    lights: false,
+  });
+  bindState(mat, (u, st) => {
+    u.uFlash.value = st.flash;
+    (u.uFlashColor.value as THREE.Color).copy(st.flashColor);
+    u.uBlight.value = st.blight;
+    u.uDissolve.value = st.dissolve;
+    u.uTime.value = st.time;
+    (u.uOutlineColor.value as THREE.Color).copy(st.outlineColor);
+    (u.uResolution.value as THREE.Vector2).set(Math.max(1, st.viewW), Math.max(1, st.viewH));
+  });
+  return mat;
+}
+
+// ---------------------------------------------------------------------------
+// Face: eyes (domed, canvas texture) + nose / mouth / brows merged in one draw
+// ---------------------------------------------------------------------------
+
+export interface EyePalette {
+  sclera: number;
+  irisDark: number;
+  irisMid: number;
+  irisLight: number;
+  pupil: number;
+  rim: number;
+  highlight: number;
+  lid?: number;
+}
+
+function hexCss(n: number): string {
+  return '#' + n.toString(16).padStart(6, '0');
+}
+
+export function createEyeTexture(palette: EyePalette, heavyLid = false): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = hexCss(palette.rim);
+  ctx.fillRect(0, 0, size, size);
+
+  // sclera
+  ctx.beginPath();
+  ctx.ellipse(128, 128, 114, 122, 0, 0, Math.PI * 2);
+  ctx.fillStyle = hexCss(palette.sclera);
+  ctx.fill();
+
+  // iris gradient: dark at top, bright at bottom
+  const grad = ctx.createLinearGradient(0, 32, 0, 224);
+  grad.addColorStop(0, hexCss(palette.irisDark));
+  grad.addColorStop(0.42, hexCss(palette.irisMid));
+  grad.addColorStop(0.8, hexCss(palette.irisLight));
+  grad.addColorStop(1, hexCss(palette.irisLight));
+  ctx.beginPath();
+  ctx.ellipse(128, 132, 92, 100, 0, 0, Math.PI * 2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.lineWidth = 14;
+  ctx.strokeStyle = hexCss(palette.irisDark);
+  ctx.stroke();
+  // lower iris glow crescent
+  ctx.beginPath();
+  ctx.ellipse(128, 156, 64, 64, 0, 0.15 * Math.PI, 0.85 * Math.PI);
+  ctx.lineWidth = 12;
+  ctx.strokeStyle = hexCss(palette.irisLight);
+  ctx.globalAlpha = 0.9;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  // large pupil (slightly slit for a calm stag)
+  ctx.beginPath();
+  if (heavyLid) ctx.ellipse(128, 132, 34, 56, 0, 0, Math.PI * 2);
+  else ctx.ellipse(128, 130, 42, 54, 0, 0, Math.PI * 2);
+  ctx.fillStyle = hexCss(palette.pupil);
+  ctx.fill();
+
+  // highlights: one big upper-left, one small lower-right
+  ctx.beginPath();
+  ctx.ellipse(92, 84, heavyLid ? 20 : 28, heavyLid ? 24 : 32, -0.35, 0, Math.PI * 2);
+  ctx.fillStyle = hexCss(palette.highlight);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(166, 172, 11, 11, 0, 0, Math.PI * 2);
+  ctx.globalAlpha = 0.9;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+
+  // thick upper eyelid rim
+  ctx.beginPath();
+  ctx.ellipse(128, 128, 114, 122, 0, Math.PI * 1.02, Math.PI * 1.98);
+  ctx.lineWidth = 26;
+  ctx.strokeStyle = hexCss(palette.rim);
+  ctx.stroke();
+
+  if (heavyLid) {
+    const lidCol = palette.lid ?? palette.rim;
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(128, 128, 114, 122, 0, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(256, 0);
+    ctx.lineTo(256, 92);
+    ctx.quadraticCurveTo(128, 60, 0, 92);
+    ctx.closePath();
+    ctx.fillStyle = hexCss(lidCol);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(0, 92);
+    ctx.quadraticCurveTo(128, 60, 256, 92);
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = hexCss(palette.rim);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+const FACE_VERTEX = /* glsl */ `
+#include <common>
+#include <skinning_pars_vertex>
+#include <fog_pars_vertex>
+attribute vec3 aColor;
+attribute float aEye;
+attribute vec3 aEyeC;
+uniform float uEyeOpen;
+varying vec2 vUv;
+varying vec3 vColor;
+varying float vEye;
+varying vec3 vLocal;
+void main() {
+  vec3 p = position;
+  if (aEye > 0.5) {
+    p.y = aEyeC.y + (p.y - aEyeC.y) * uEyeOpen;
+  }
+  vec3 transformed = p;
+  #include <skinbase_vertex>
+  #include <skinning_vertex>
+  vUv = uv;
+  vColor = aColor;
+  vEye = aEye;
+  vLocal = transformed;
+  vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}
+`;
+
+const FACE_FRAGMENT = /* glsl */ `
+#include <common>
+#include <fog_pars_fragment>
+uniform sampler2D uMap;
+uniform float uBlight;
+uniform float uFlash;
+uniform float uDissolve;
+uniform float uTime;
+uniform float uGlow;
+uniform vec3 uFlashColor;
+uniform vec3 uBlightA;
+uniform vec3 uBlightB;
+varying vec2 vUv;
+varying vec3 vColor;
+varying float vEye;
+varying vec3 vLocal;
+${NOISE_GLSL}
+void main() {
+  if (uDissolve > 0.001) {
+    float n = fbm3(vLocal * 5.2 + 1.7);
+    if (n < uDissolve * 1.02) discard;
+  }
+  vec3 col;
+  if (vEye > 0.5) {
+    vec4 tex = texture2D(uMap, vUv);
+    col = tex.rgb;
+    col += col * uGlow * (0.65 + 0.35 * sin(uTime * 2.2));
+    float lum = dot(col, vec3(0.3, 0.5, 0.2));
+    vec3 bl = mix(uBlightA, uBlightB, smoothstep(0.25, 0.8, lum));
+    col = mix(col, bl * (0.95 + 0.18 * sin(uTime * 4.0)), clamp(uBlight, 0.0, 1.0));
+  } else {
+    col = vColor;
+    col = mix(col, col * vec3(0.72, 0.52, 1.0) + vec3(0.09, 0.03, 0.22), clamp(uBlight * 0.75, 0.0, 1.0));
+  }
+  col = mix(col, uFlashColor * 1.4 + col * 0.3, clamp(uFlash, 0.0, 1.0));
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}
+`;
+
+export interface FaceMaterialOpts {
+  palette: EyePalette;
+  heavyLid?: boolean;
+  glow?: number;
+  blightA?: [number, number, number];
+  blightB?: [number, number, number];
+}
+
+export function createFaceMaterial(opts: FaceMaterialOpts): { material: THREE.ShaderMaterial; texture: THREE.CanvasTexture } {
+  const texture = createEyeTexture(opts.palette, opts.heavyLid ?? false);
+  const blightA = opts.blightA ?? [0.36, 0.12, 0.78];
+  const blightB = opts.blightB ?? [0.92, 0.62, 1.0];
+  const uniforms: Record<string, THREE.IUniform> = {
+    uMap: { value: texture },
+    uBlight: { value: 0 },
+    uFlash: { value: 0 },
+    uDissolve: { value: 0 },
+    uTime: { value: 0 },
+    uGlow: { value: opts.glow ?? 0 },
+    uEyeOpen: { value: 1 },
+    uFlashColor: { value: new THREE.Color(0xffffff) },
+    uBlightA: { value: new THREE.Color().setRGB(blightA[0], blightA[1], blightA[2]) },
+    uBlightB: { value: new THREE.Color().setRGB(blightB[0], blightB[1], blightB[2]) },
+    ...FOG_UNIFORMS(),
+  };
+  const mat = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: FACE_VERTEX,
+    fragmentShader: FACE_FRAGMENT,
+    fog: true,
+  });
+  bindState(mat, (u, st) => {
+    u.uBlight.value = st.blight;
+    u.uFlash.value = st.flash;
+    (u.uFlashColor.value as THREE.Color).copy(st.flashColor);
+    u.uDissolve.value = st.dissolve;
+    u.uTime.value = st.time;
+    u.uEyeOpen.value = st.eyeOpen;
+  });
+  return { material: mat, texture };
+}
+
+// ---------------------------------------------------------------------------
+// Prop / extra materials
+// ---------------------------------------------------------------------------
+
+const PROP_VERTEX = /* glsl */ `
+#include <common>
+#include <fog_pars_vertex>
+attribute vec3 aColor;
+varying vec3 vColor;
+varying vec3 vLocal;
+void main() {
+  vColor = aColor;
+  vLocal = position;
+  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}
+`;
+
+const PROP_FRAGMENT = /* glsl */ `
+#include <common>
+#include <fog_pars_fragment>
+uniform float uEmissive;
+uniform float uPulse;
+uniform float uFlash;
+uniform float uBlight;
+uniform float uDissolve;
+uniform float uTime;
+uniform vec3 uFlashColor;
+varying vec3 vColor;
+varying vec3 vLocal;
+${NOISE_GLSL}
+void main() {
+  if (uDissolve > 0.001) {
+    float n = fbm3(vLocal * 5.2 + 1.7);
+    if (n < uDissolve * 1.02) discard;
+  }
+  float pulse = 1.0 + uPulse * sin(uTime * 3.1 + vLocal.y * 4.0);
+  vec3 col = vColor * uEmissive * pulse;
+  col = mix(col, col * vec3(0.72, 0.52, 1.0) + vec3(0.06, 0.02, 0.18), clamp(uBlight * 0.55, 0.0, 1.0));
+  col = mix(col, uFlashColor * 1.4 + col * 0.3, clamp(uFlash, 0.0, 1.0));
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}
+`;
+
+export interface PropMaterialOpts {
+  emissive?: number;
+  pulse?: number;
+}
+
+export function createPropMaterial(opts: PropMaterialOpts = {}): THREE.ShaderMaterial {
+  const uniforms: Record<string, THREE.IUniform> = {
+    uEmissive: { value: opts.emissive ?? 1 },
+    uPulse: { value: opts.pulse ?? 0 },
+    uFlash: { value: 0 },
+    uBlight: { value: 0 },
+    uDissolve: { value: 0 },
+    uTime: { value: 0 },
+    uFlashColor: { value: new THREE.Color(0xffffff) },
+    ...FOG_UNIFORMS(),
+  };
+  const mat = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: PROP_VERTEX,
+    fragmentShader: PROP_FRAGMENT,
+    fog: true,
+  });
+  bindState(mat, (u, st) => {
+    u.uFlash.value = st.flash;
+    (u.uFlashColor.value as THREE.Color).copy(st.flashColor);
+    u.uBlight.value = st.blight;
+    u.uDissolve.value = st.dissolve;
+    u.uTime.value = st.time;
+  });
+  return mat;
+}
+
+const GLOW_VERTEX = PROP_VERTEX;
+const GLOW_FRAGMENT = /* glsl */ `
+#include <common>
+uniform vec3 uColor;
+uniform float uOpacity;
+uniform float uPulse;
+uniform float uDissolve;
+uniform float uTime;
+varying vec3 vColor;
+void main() {
+  float pulse = 1.0 + uPulse * sin(uTime * 2.4);
+  float fade = 1.0 - clamp(uDissolve * 1.4, 0.0, 1.0);
+  gl_FragColor = vec4(vColor * uColor * 1.5 * pulse, uOpacity * fade * pulse);
+}
+`;
+
+export interface GlowMaterialOpts {
+  color: number;
+  baseOpacity: number;
+  pulse?: number;
+  blending?: THREE.Blending;
+}
+
+export function createGlowMaterial(opts: GlowMaterialOpts): THREE.ShaderMaterial {
+  const uniforms: Record<string, THREE.IUniform> = {
+    uColor: { value: new THREE.Color(opts.color) },
+    uOpacity: { value: opts.baseOpacity },
+    uPulse: { value: opts.pulse ?? 0.18 },
+    uDissolve: { value: 0 },
+    uTime: { value: 0 },
+  };
+  const mat = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: GLOW_VERTEX,
+    fragmentShader: GLOW_FRAGMENT,
+    transparent: true,
+    depthWrite: false,
+    blending: opts.blending ?? THREE.AdditiveBlending,
+    fog: false,
+  });
+  bindState(mat, (u, st) => {
+    u.uDissolve.value = st.dissolve;
+    u.uTime.value = st.time;
+  });
+  return mat;
+}
+
+const SKIN_PROP_VERTEX = /* glsl */ `
+#include <common>
+#include <skinning_pars_vertex>
+#include <fog_pars_vertex>
+attribute vec3 aColor;
+attribute vec3 aBase;
+uniform float uGrow;
+varying vec3 vColor;
+varying vec3 vLocal;
+void main() {
+  vec3 transformed = mix(aBase, position, uGrow);
+  #include <skinbase_vertex>
+  #include <skinning_vertex>
+  vColor = aColor;
+  vLocal = position;
+  vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}
+`;
+
+const SKIN_PROP_FRAGMENT = /* glsl */ `
+#include <common>
+#include <fog_pars_fragment>
+uniform float uEmissive;
+uniform float uPulse;
+uniform float uFlash;
+uniform float uBlight;
+uniform float uDissolve;
+uniform float uTime;
+uniform vec3 uFlashColor;
+varying vec3 vColor;
+varying vec3 vLocal;
+${NOISE_GLSL}
+void main() {
+  if (uDissolve > 0.001) {
+    float n = fbm3(vLocal * 5.2 + 1.7);
+    if (n < uDissolve * 1.02) discard;
+  }
+  float pulse = 1.0 + uPulse * sin(uTime * 3.2 + vLocal.y * 2.2 + vLocal.x * 1.4);
+  vec3 col = vColor * uEmissive * pulse;
+  col = mix(col, col * vec3(0.72, 0.52, 1.0) + vec3(0.06, 0.02, 0.18), clamp(uBlight * 0.55, 0.0, 1.0));
+  col = mix(col, uFlashColor * 1.5 + col * 0.3, clamp(uFlash, 0.0, 1.0));
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}
+`;
+
+export interface SkinPropMaterialOpts {
+  emissive?: number;
+  pulse?: number;
+  growByBlight?: boolean;
+}
+
+export function createSkinnedPropMaterial(opts: SkinPropMaterialOpts = {}): THREE.ShaderMaterial {
+  const uniforms: Record<string, THREE.IUniform> = {
+    uEmissive: { value: opts.emissive ?? 1 },
+    uPulse: { value: opts.pulse ?? 0 },
+    uGrow: { value: 1 },
+    uFlash: { value: 0 },
+    uBlight: { value: 0 },
+    uDissolve: { value: 0 },
+    uTime: { value: 0 },
+    uFlashColor: { value: new THREE.Color(0xffffff) },
+    ...FOG_UNIFORMS(),
+  };
+  const mat = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: SKIN_PROP_VERTEX,
+    fragmentShader: SKIN_PROP_FRAGMENT,
+    fog: true,
+  });
+  bindState(mat, (u, st) => {
+    u.uFlash.value = st.flash;
+    (u.uFlashColor.value as THREE.Color).copy(st.flashColor);
+    u.uBlight.value = st.blight;
+    u.uDissolve.value = st.dissolve;
+    u.uTime.value = st.time;
+    if (opts.growByBlight) u.uGrow.value = clamp01Local(st.blight * 1.15);
+  });
+  return mat;
+}
+
+function clamp01Local(x: number): number {
+  return x < 0 ? 0 : x > 1 ? 1 : x;
+}
+
+// ---------------------------------------------------------------------------
+// Flame
+// ---------------------------------------------------------------------------
+
+const FLAME_VERTEX = /* glsl */ `
+#include <common>
+#include <fog_pars_vertex>
+attribute vec3 aColor;
+uniform float uTime;
+varying vec3 vColor;
+varying vec3 vLocal;
+void main() {
+  vec3 p = position;
+  float h = clamp(p.y, 0.0, 1.6);
+  float sway = sin(uTime * 7.2 + p.y * 4.0 + p.x * 5.0);
+  float sway2 = cos(uTime * 5.6 + p.y * 3.0 + p.z * 4.5);
+  p.x += sway * 0.27 * h * h;
+  p.z += sway2 * 0.17 * h * h;
+  p.y *= 1.0 + 0.08 * sin(uTime * 9.5 + p.x * 5.4);
+  p.x *= 1.0 + 0.08 * sin(uTime * 11.0 + p.y * 6.0);
+  vColor = aColor;
+  vLocal = position;
+  vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}
+`;
+
+const FLAME_FRAGMENT = /* glsl */ `
+#include <common>
+#include <fog_pars_fragment>
+uniform float uTime;
+uniform float uFlash;
+uniform float uDissolve;
+uniform vec3 uFlashColor;
+varying vec3 vColor;
+varying vec3 vLocal;
+${NOISE_GLSL}
+void main() {
+  if (uDissolve > 0.001) {
+    float n = fbm3(vLocal * 5.2 + 1.7);
+    if (n < uDissolve * 1.02) discard;
+  }
+  float flick = 1.08 + 0.16 * sin(uTime * 12.0 + vLocal.y * 7.0) + 0.06 * sin(uTime * 23.0 + vLocal.x * 9.0);
+  vec3 col = vColor * 1.2 * flick;
+  col = mix(col, uFlashColor * 1.4 + col * 0.3, clamp(uFlash, 0.0, 1.0));
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}
+`;
+
+export function createFlameMaterial(): THREE.ShaderMaterial {
+  const uniforms: Record<string, THREE.IUniform> = {
+    uTime: { value: 0 },
+    uFlash: { value: 0 },
+    uFlashColor: { value: new THREE.Color(0xffffff) },
+    uDissolve: { value: 0 },
+    ...FOG_UNIFORMS(),
+  };
+  const mat = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: FLAME_VERTEX,
+    fragmentShader: FLAME_FRAGMENT,
+    fog: true,
+  });
+  bindState(mat, (u, st) => {
+    u.uTime.value = st.time;
+    u.uFlash.value = st.flash;
+    (u.uFlashColor.value as THREE.Color).copy(st.flashColor);
+    u.uDissolve.value = st.dissolve;
+  });
+  return mat;
+}
+
+// ---------------------------------------------------------------------------
+// Smears (claw / bite)
+// ---------------------------------------------------------------------------
+
+const SMEAR_VERTEX = /* glsl */ `
+#include <common>
+attribute vec3 aColor;
+varying vec3 vColor;
+void main() {
+  vColor = aColor;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+
+const SMEAR_FRAGMENT = /* glsl */ `
+#include <common>
+uniform vec3 uColor;
+uniform float uOpacity;
+varying vec3 vColor;
+void main() {
+  vec3 col = mix(vColor, vec3(1.0), 0.35) * uColor * 1.45;
+  gl_FragColor = vec4(col, uOpacity);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
+`;
+
+export function createSmearMaterial(color: number): THREE.ShaderMaterial {
+  const uniforms: Record<string, THREE.IUniform> = {
+    uColor: { value: new THREE.Color(color) },
+    uOpacity: { value: 0 },
+  };
+  const mat = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: SMEAR_VERTEX,
+    fragmentShader: SMEAR_FRAGMENT,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    fog: false,
+    toneMapped: true,
+  });
+  bindState(mat, (u, st) => {
+    u.uOpacity.value = clamp01Local(st.smear);
+  });
+  return mat;
+}

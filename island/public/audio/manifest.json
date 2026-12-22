@@ -1,0 +1,358 @@
+{
+  "music": {
+    "title": {
+      "files": [
+        "music/title.ogg"
+      ],
+      "bpm": 72,
+      "beatsPerBar": 3,
+      "bars": 16,
+      "loop": true,
+      "duration": 40.0
+    },
+    "explore": {
+      "files": [
+        "music/explore.ogg"
+      ],
+      "bpm": 96,
+      "beatsPerBar": 3,
+      "bars": 32,
+      "loop": true,
+      "duration": 60.0
+    },
+    "battle": {
+      "files": [
+        "music/battle_base.ogg",
+        "music/battle_intensity.ogg"
+      ],
+      "bpm": 138,
+      "beatsPerBar": 4,
+      "bars": 32,
+      "loop": true,
+      "stems": true,
+      "duration": 55.6522
+    },
+    "boss": {
+      "files": [
+        "music/boss_base.ogg",
+        "music/boss_intensity.ogg"
+      ],
+      "bpm": 150,
+      "beatsPerBar": 4,
+      "bars": 48,
+      "loop": true,
+      "stems": true,
+      "duration": 76.8
+    },
+    "victory": {
+      "fanfare": "music/victory_fanfare.ogg",
+      "files": [
+        "music/victory_loop.ogg"
+      ],
+      "bpm": 72,
+      "beatsPerBar": 3,
+      "bars": 8,
+      "loop": true,
+      "fanfareDuration": 8.0,
+      "duration": 20.0
+    },
+    "defeat": {
+      "files": [
+        "music/defeat.ogg"
+      ],
+      "bpm": 60,
+      "beatsPerBar": 3,
+      "bars": 2,
+      "loop": false,
+      "duration": 6.0
+    }
+  },
+  "sfx": {
+    "uiHover": {
+      "files": [
+        "sfx/uiHover_1.ogg",
+        "sfx/uiHover_2.ogg"
+      ],
+      "loop": false
+    },
+    "uiClick": {
+      "files": [
+        "sfx/uiClick_1.ogg",
+        "sfx/uiClick_2.ogg"
+      ],
+      "loop": false
+    },
+    "uiPick": {
+      "files": [
+        "sfx/uiPick_1.ogg",
+        "sfx/uiPick_2.ogg"
+      ],
+      "loop": false
+    },
+    "swing1": {
+      "files": [
+        "sfx/swing1_1.ogg",
+        "sfx/swing1_2.ogg"
+      ],
+      "loop": false
+    },
+    "swing2": {
+      "files": [
+        "sfx/swing2_1.ogg",
+        "sfx/swing2_2.ogg"
+      ],
+      "loop": false
+    },
+    "swing3": {
+      "files": [
+        "sfx/swing3_1.ogg",
+        "sfx/swing3_2.ogg"
+      ],
+      "loop": false
+    },
+    "hit": {
+      "files": [
+        "sfx/hit_1.ogg",
+        "sfx/hit_2.ogg",
+        "sfx/hit_3.ogg"
+      ],
+      "loop": false
+    },
+    "critHit": {
+      "files": [
+        "sfx/critHit_1.ogg",
+        "sfx/critHit_2.ogg"
+      ],
+      "loop": false
+    },
+    "hurt": {
+      "files": [
+        "sfx/hurt_1.ogg",
+        "sfx/hurt_2.ogg"
+      ],
+      "loop": false
+    },
+    "dodge": {
+      "files": [
+        "sfx/dodge_1.ogg",
+        "sfx/dodge_2.ogg"
+      ],
+      "loop": false
+    },
+    "swap": {
+      "files": [
+        "sfx/swap_1.ogg",
+        "sfx/swap_2.ogg"
+      ],
+      "loop": false
+    },
+    "fireCast": {
+      "files": [
+        "sfx/fireCast_1.ogg",
+        "sfx/fireCast_2.ogg"
+      ],
+      "loop": false
+    },
+    "fireBurst": {
+      "files": [
+        "sfx/fireBurst_1.ogg",
+        "sfx/fireBurst_2.ogg"
+      ],
+      "loop": false
+    },
+    "waterCast": {
+      "files": [
+        "sfx/waterCast_1.ogg",
+        "sfx/waterCast_2.ogg"
+      ],
+      "loop": false
+    },
+    "waterBurst": {
+      "files": [
+        "sfx/waterBurst_1.ogg",
+        "sfx/waterBurst_2.ogg"
+      ],
+      "loop": false
+    },
+    "lightCast": {
+      "files": [
+        "sfx/lightCast_1.ogg",
+        "sfx/lightCast_2.ogg"
+      ],
+      "loop": false
+    },
+    "lightBurst": {
+      "files": [
+        "sfx/lightBurst_1.ogg",
+        "sfx/lightBurst_2.ogg"
+      ],
+      "loop": false
+    },
+    "windCast": {
+      "files": [
+        "sfx/windCast_1.ogg",
+        "sfx/windCast_2.ogg"
+      ],
+      "loop": false
+    },
+    "earthSlam": {
+      "files": [
+        "sfx/earthSlam_1.ogg",
+        "sfx/earthSlam_2.ogg"
+      ],
+      "loop": false
+    },
+    "steam": {
+      "files": [
+        "sfx/steam_1.ogg",
+        "sfx/steam_2.ogg"
+      ],
+      "loop": false
+    },
+    "prism": {
+      "files": [
+        "sfx/prism_1.ogg",
+        "sfx/prism_2.ogg"
+      ],
+      "loop": false
+    },
+    "solarFlare": {
+      "files": [
+        "sfx/solarFlare_1.ogg"
+      ],
+      "loop": false
+    },
+    "heal": {
+      "files": [
+        "sfx/heal_1.ogg",
+        "sfx/heal_2.ogg"
+      ],
+      "loop": false
+    },
+    "warn": {
+      "files": [
+        "sfx/warn_1.ogg"
+      ],
+      "loop": false
+    },
+    "tameLoop": {
+      "files": [
+        "sfx/tameLoop_1.ogg"
+      ],
+      "loop": true
+    },
+    "tameSuccess": {
+      "files": [
+        "sfx/tameSuccess_1.ogg"
+      ],
+      "loop": false
+    },
+    "enemyFaint": {
+      "files": [
+        "sfx/enemyFaint_1.ogg",
+        "sfx/enemyFaint_2.ogg"
+      ],
+      "loop": false
+    },
+    "heroFaint": {
+      "files": [
+        "sfx/heroFaint_1.ogg"
+      ],
+      "loop": false
+    },
+    "bridge": {
+      "files": [
+        "sfx/bridge_1.ogg"
+      ],
+      "loop": false
+    },
+    "barrier": {
+      "files": [
+        "sfx/barrier_1.ogg"
+      ],
+      "loop": false
+    },
+    "arenaClear": {
+      "files": [
+        "sfx/arenaClear_1.ogg"
+      ],
+      "loop": false
+    },
+    "bossRoar": {
+      "files": [
+        "sfx/bossRoar_1.ogg"
+      ],
+      "loop": false
+    },
+    "bossCharge": {
+      "files": [
+        "sfx/bossCharge_1.ogg"
+      ],
+      "loop": false
+    },
+    "bossPhase": {
+      "files": [
+        "sfx/bossPhase_1.ogg"
+      ],
+      "loop": false
+    },
+    "victory": {
+      "files": [
+        "sfx/victory_1.ogg"
+      ],
+      "loop": false
+    },
+    "defeat": {
+      "files": [
+        "sfx/defeat_1.ogg"
+      ],
+      "loop": false
+    },
+    "footstep": {
+      "files": [
+        "sfx/footstep_1.ogg",
+        "sfx/footstep_2.ogg",
+        "sfx/footstep_3.ogg"
+      ],
+      "loop": false
+    },
+    "hitHeavy": {
+      "files": [
+        "sfx/hitHeavy_1.ogg",
+        "sfx/hitHeavy_2.ogg"
+      ],
+      "loop": false
+    },
+    "abilityReady": {
+      "files": [
+        "sfx/abilityReady_1.ogg",
+        "sfx/abilityReady_2.ogg"
+      ],
+      "loop": false
+    },
+    "denied": {
+      "files": [
+        "sfx/denied_1.ogg",
+        "sfx/denied_2.ogg"
+      ],
+      "loop": false
+    },
+    "tutorialStep": {
+      "files": [
+        "sfx/tutorialStep_1.ogg",
+        "sfx/tutorialStep_2.ogg"
+      ],
+      "loop": false
+    }
+  },
+  "ambient": {
+    "meadow": {
+      "files": [
+        "ambient/meadow.ogg"
+      ],
+      "loop": true,
+      "duration": 24.0
+    }
+  },
+  "version": 1
+}

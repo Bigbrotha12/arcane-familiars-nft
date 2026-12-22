@@ -1,0 +1,965 @@
+import type { AimMode, Element, HeroHud, HeroId, HudState, WildId } from '../core/contracts.ts';
+import { HEROES, HERO_ORDER, WILDS, elementInfo } from './data.ts';
+import { clamp, dodgePipFills, formatCooldown, prefersReducedMotion } from './format.ts';
+import { gemMarkup, icon } from './icons.ts';
+import { keysFor } from './keys.ts';
+
+const HP_RING_R = 43;
+const HP_RING_C = 2 * Math.PI * HP_RING_R;
+const ABILITY_R = 29;
+const ABILITY_C = 2 * Math.PI * ABILITY_R;
+const TAME_R = 34;
+const TAME_C = 2 * Math.PI * TAME_R;
+
+type DeniedKind = 'q' | 'e' | 'dodge' | 'swap';
+
+interface AbilityRefs {
+  slot: 'q' | 'e';
+  root: HTMLElement;
+  box: HTMLElement;
+  icon: HTMLElement;
+  arc: SVGCircleElement;
+  sweep: HTMLElement;
+  cdEl: HTMLElement;
+  flash: HTMLElement;
+  readyMark: HTMLElement;
+  key: HTMLElement;
+  lastCd: number | null;
+  lastCooling: boolean | null;
+  lastSweepDeg: number | null;
+  lastCdText: string | null;
+  lastHero: HeroId | null;
+  lastIcon: string;
+  lastName: string;
+  lastColor: string;
+  lastAria: string;
+  lastDenied: number | null;
+}
+
+interface HeroRefs {
+  root: HTMLElement;
+  medBody: HTMLElement;
+  ring: SVGCircleElement;
+  hpNum: HTMLElement;
+  keyEl: HTMLElement;
+  swapCd: HTMLElement;
+  abPips: [HTMLElement, HTMLElement];
+  img: HTMLImageElement;
+  lastActive: boolean | null;
+  lastDown: boolean | null;
+  lastLow: boolean | null;
+  lastPct: number | null;
+  lastHpText: string;
+  lastSwap: number | null;
+  lastSwapText: string | null;
+  lastPipKey: string | null;
+  lastReact: boolean;
+  lastKey: string;
+  lastAria: string;
+}
+
+interface EnemyMarker {
+  el: HTMLElement;
+  fill: HTMLElement;
+  mark: HTMLElement;
+  visible: boolean;
+  lastX: number;
+  lastY: number;
+  lastHp: number;
+  lastMark: Element | null | undefined;
+  lastAway: boolean;
+  lastWaver: boolean | null;
+  lastTargeted: boolean | null;
+}
+
+interface TameRefs {
+  el: HTMLElement;
+  ring: SVGCircleElement;
+  name: HTMLElement;
+  ringWrap: HTMLElement;
+  key: HTMLElement;
+}
+
+export class HudView {
+  readonly layer: HTMLElement;
+  readonly vignette: HTMLElement;
+  private heroes = new Map<HeroId, HeroRefs>();
+  private abilityQ: AbilityRefs;
+  private abilityE: AbilityRefs;
+  private dodgeBlock: HTMLElement;
+  private dodgeEls: HTMLElement[] = [];
+  private dodgeFills: HTMLElement[] = [];
+  private dodgeTimerEl: HTMLElement;
+  private lastDodgeFills: (number | null)[] = [null, null];
+  private lastDodgeSecText: string | null = null;
+  private lastDodgeAria = '';
+  private lastDodgeDenied: number | null = null;
+  private lastDodgeEmpty: boolean | null = null;
+  private comboEl: HTMLElement;
+  private comboInner: HTMLElement;
+  private comboNum: HTMLElement;
+  private comboWord: HTMLElement;
+  private lastCombo: number | null = null;
+  private assistEl: HTMLElement;
+  private assistImg: HTMLImageElement;
+  private assistName: HTMLElement;
+  private assistBadge: HTMLElement;
+  private lastAssist: WildId | null | undefined = undefined;
+  private lastAssistName = '';
+  private objectiveEl: HTMLElement;
+  private objectiveArenaEl: HTMLElement;
+  private objectiveLabelEl: HTMLElement;
+  private objectiveEnemiesEl: HTMLElement;
+  private objectiveTextEl: HTMLElement;
+  private objectiveSubEl: HTMLElement;
+  private bossEl: HTMLElement;
+  private bossFill: HTMLElement;
+  private bossTrail: HTMLElement;
+  private bossPhaseEl: HTMLElement;
+  private bossHpEl: HTMLElement;
+  private bossNameEl: HTMLElement;
+  private lastObjectiveKey = '';
+  private lastBossPct = -1;
+  private bossTrack: HTMLElement;
+  private lastBossPhase = -1;
+  private lastBossHpText = '';
+  private lastBossName = '';
+  private enemyLayer: HTMLElement;
+  private enemyMarkers: EnemyMarker[] = [];
+  private tame: TameRefs;
+  private lastTameActive = false;
+  private lastTameX = NaN;
+  private lastTameY = NaN;
+  private lastTamePct = -1;
+  private lastTameName = '';
+  private vignetteAnim: Animation | null = null;
+  private vignetteTimer = 0;
+  private reduced = prefersReducedMotion();
+  private visible = false;
+  private aimMode: AimMode = 'auto';
+  private activeHeroId: HeroId | null = null;
+  private lastSwapDenied: number | null = null;
+  private deniedTimers: Partial<Record<DeniedKind, number>> = {};
+  private deniedAnims: Partial<Record<DeniedKind, Animation | null>> = {};
+
+  constructor() {
+    this.layer = document.createElement('div');
+    this.layer.className = 'layer hud-layer';
+    this.layer.dataset.testid = 'hud';
+    this.layer.hidden = true;
+
+    const heroMarkup = HERO_ORDER.map((id) => {
+      const h = HEROES[id];
+      return `<div class="hero-med" data-hero="${id}" data-testid="hud-hero-${id}" style="--el:${h.color}">
+        <div class="med-body">
+          <div class="med-portrait-wrap"><img class="med-portrait" src="${h.portrait}" alt="" draggable="false"></div>
+          <svg class="med-hp-ring" viewBox="0 0 100 100" aria-hidden="true">
+            <circle class="med-ring-track" cx="50" cy="50" r="${HP_RING_R}"/>
+            <circle class="med-ring-value" cx="50" cy="50" r="${HP_RING_R}"/>
+          </svg>
+          <div class="med-swap"></div>
+          <span class="med-swap-cd" aria-hidden="true"></span>
+          <span class="med-key">1</span>
+          <span class="med-ab-pips" aria-hidden="true"><i class="med-ab-pip" data-slot="q"></i><i class="med-ab-pip" data-slot="e"></i></span>
+          <span class="med-down">${icon('x')}</span>
+          <span class="med-hpnum">0</span>
+        </div>
+      </div>`;
+    }).join('');
+
+    const initialKeys = keysFor('auto').abilities;
+    const abilityMarkup = (slot: 'q' | 'e', key: string) => `
+      <div class="ability" data-ability="${slot}" data-testid="hud-ability-${slot}" role="img" aria-label="${key} ability">
+        <div class="ability-box">
+          <svg class="ability-ring" viewBox="0 0 64 64" aria-hidden="true">
+            <circle class="ab-track" cx="32" cy="32" r="${ABILITY_R}"/>
+            <circle class="ab-arc" cx="32" cy="32" r="${ABILITY_R}" stroke-dasharray="${ABILITY_C.toFixed(2)}"/>
+          </svg>
+          <span class="ability-icon"></span>
+          <span class="ability-sweep" aria-hidden="true"></span>
+          <span class="ability-cd" aria-hidden="true"></span>
+          <span class="ability-flash" aria-hidden="true"></span>
+          <span class="ability-ready-mark" aria-hidden="true">${icon('check')}</span>
+        </div>
+        <kbd class="ability-key keycap">${key}</kbd>
+      </div>`;
+
+    this.layer.innerHTML = `
+      <div class="hud-top" data-testid="hud-top">
+        <div class="objective-card" data-testid="hud-objective">
+          <div class="objective-main">
+            <span class="objective-gem">${icon('sparkle')}</span>
+            <span class="objective-arena"></span>
+            <span class="objective-label"></span>
+            <span class="objective-enemies"></span>
+          </div>
+          <div class="objective-sub"><span class="objective-text"></span></div>
+        </div>
+        <div class="boss-wrap" data-testid="hud-boss-bar" hidden>
+          <div class="boss-head">
+            <div class="boss-badge"><img src="./ui/meadowGuardian.webp" alt="" draggable="false"></div>
+            <div class="boss-titles">
+              <span class="boss-name">Meadow Guardian</span>
+              <span class="boss-phase">Phase 1</span>
+            </div>
+            <span class="boss-hp-text">0</span>
+          </div>
+          <div class="boss-track" role="progressbar" aria-label="Meadow Guardian health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+            <div class="boss-trail"></div>
+            <div class="boss-fill"></div>
+            <div class="boss-notch" style="left:62%"><span></span></div>
+            <div class="boss-notch" style="left:28%"><span></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="hud-enemy-layer" aria-hidden="true"></div>
+      <div class="hud-bottom-left">
+        <div class="hud-heroes" data-testid="hud-heroes">${heroMarkup}</div>
+        <div class="hud-abilities" data-testid="hud-abilities">
+          ${abilityMarkup('q', initialKeys[0])}
+          ${abilityMarkup('e', initialKeys[1])}
+          <div class="dodge-block" data-testid="hud-dodge" role="img" aria-label="Dodge charges">
+            <div class="dodge-top"><span class="dodge-icon">${icon('dodge')}</span><span class="dodge-key">Space</span></div>
+            <div class="dodge-pips"><span class="dodge-pip"><i></i></span><span class="dodge-pip"><i></i></span></div>
+            <span class="dodge-timer" aria-hidden="true"></span>
+          </div>
+        </div>
+      </div>
+      <div class="hud-combo" data-testid="hud-combo">
+        <div class="combo-inner">
+          <span class="combo-num">0</span>
+          <span class="combo-word">Combo</span>
+        </div>
+      </div>
+      <div class="hud-assist" data-testid="hud-assist" hidden>
+        <span class="assist-tag">Ally</span>
+        <div class="assist-med">
+          <img alt="" draggable="false">
+          <span class="assist-star">${icon('star')}</span>
+        </div>
+        <span class="assist-name"></span>
+      </div>
+      <div class="hud-tame" data-testid="hud-tame-prompt" hidden>
+        <div class="tame-ring-wrap">
+          <svg class="tame-ring" viewBox="0 0 80 80" aria-hidden="true">
+            <circle class="tame-track" cx="40" cy="40" r="${TAME_R}"/>
+            <circle class="tame-progress" cx="40" cy="40" r="${TAME_R}" stroke-dasharray="${TAME_C.toFixed(2)}"/>
+          </svg>
+          <kbd class="tame-key">F</kbd>
+        </div>
+        <div class="tame-label"><span>Hold F to tame</span><strong></strong></div>
+      </div>
+    `;
+
+    for (const id of HERO_ORDER) {
+      const root = this.layer.querySelector(`.hero-med[data-hero="${id}"]`) as HTMLElement;
+      const hero = HEROES[id];
+      const ring = root.querySelector('.med-ring-value') as SVGCircleElement;
+      ring.style.strokeDasharray = HP_RING_C.toFixed(2);
+      const pips = Array.from(root.querySelectorAll('.med-ab-pip')) as HTMLElement[];
+      this.heroes.set(id, {
+        root,
+        medBody: root.querySelector('.med-body') as HTMLElement,
+        ring,
+        hpNum: root.querySelector('.med-hpnum') as HTMLElement,
+        keyEl: root.querySelector('.med-key') as HTMLElement,
+        swapCd: root.querySelector('.med-swap-cd') as HTMLElement,
+        abPips: [pips[0], pips[1]],
+        img: root.querySelector('img') as HTMLImageElement,
+        lastActive: null,
+        lastDown: null,
+        lastLow: null,
+        lastPct: null,
+        lastHpText: '',
+        lastSwap: null,
+        lastSwapText: null,
+        lastPipKey: null,
+        lastReact: false,
+        lastKey: '',
+        lastAria: '',
+      });
+      root.setAttribute('aria-label', hero.name);
+    }
+
+    this.abilityQ = this.buildAbility('q');
+    this.abilityE = this.buildAbility('e');
+    this.dodgeBlock = this.layer.querySelector('.dodge-block') as HTMLElement;
+    this.dodgeTimerEl = this.layer.querySelector('.dodge-timer') as HTMLElement;
+    for (const pip of Array.from(this.layer.querySelectorAll('.dodge-pip'))) {
+      this.dodgeEls.push(pip as HTMLElement);
+      this.dodgeFills.push(pip.querySelector('i') as HTMLElement);
+    }
+    this.comboEl = this.layer.querySelector('.hud-combo') as HTMLElement;
+    this.comboInner = this.layer.querySelector('.combo-inner') as HTMLElement;
+    this.comboNum = this.layer.querySelector('.combo-num') as HTMLElement;
+    this.comboWord = this.layer.querySelector('.combo-word') as HTMLElement;
+    this.assistEl = this.layer.querySelector('.hud-assist') as HTMLElement;
+    this.assistImg = this.assistEl.querySelector('img') as HTMLImageElement;
+    this.assistName = this.assistEl.querySelector('.assist-name') as HTMLElement;
+    this.assistBadge = this.assistEl.querySelector('.assist-med') as HTMLElement;
+    this.objectiveEl = this.layer.querySelector('.objective-card') as HTMLElement;
+    this.objectiveArenaEl = this.objectiveEl.querySelector('.objective-arena') as HTMLElement;
+    this.objectiveLabelEl = this.objectiveEl.querySelector('.objective-label') as HTMLElement;
+    this.objectiveEnemiesEl = this.objectiveEl.querySelector('.objective-enemies') as HTMLElement;
+    this.objectiveTextEl = this.objectiveEl.querySelector('.objective-text') as HTMLElement;
+    this.objectiveSubEl = this.objectiveEl.querySelector('.objective-sub') as HTMLElement;
+    this.bossEl = this.layer.querySelector('.boss-wrap') as HTMLElement;
+    this.bossFill = this.bossEl.querySelector('.boss-fill') as HTMLElement;
+    this.bossTrail = this.bossEl.querySelector('.boss-trail') as HTMLElement;
+    this.bossTrack = this.bossEl.querySelector('.boss-track') as HTMLElement;
+    this.bossPhaseEl = this.bossEl.querySelector('.boss-phase') as HTMLElement;
+    this.bossHpEl = this.bossEl.querySelector('.boss-hp-text') as HTMLElement;
+    this.bossNameEl = this.bossEl.querySelector('.boss-name') as HTMLElement;
+    this.enemyLayer = this.layer.querySelector('.hud-enemy-layer') as HTMLElement;
+    const tameEl = this.layer.querySelector('.hud-tame') as HTMLElement;
+    const tameRing = tameEl.querySelector('.tame-progress') as SVGCircleElement;
+    tameRing.style.strokeDashoffset = TAME_C.toFixed(2);
+    this.tame = {
+      el: tameEl,
+      ring: tameRing,
+      name: tameEl.querySelector('.tame-label strong') as HTMLElement,
+      ringWrap: tameEl.querySelector('.tame-ring-wrap') as HTMLElement,
+      key: tameEl.querySelector('.tame-key') as HTMLElement,
+    };
+
+    this.vignette = document.createElement('div');
+    this.vignette.className = 'hud-vignette';
+    this.vignette.dataset.testid = 'hud-vignette';
+    this.vignette.setAttribute('aria-hidden', 'true');
+  }
+
+  private buildAbility(slot: 'q' | 'e'): AbilityRefs {
+    const root = this.layer.querySelector(`.ability[data-ability="${slot}"]`) as HTMLElement;
+    const arc = root.querySelector('.ab-arc') as SVGCircleElement;
+    arc.style.strokeDashoffset = ABILITY_C.toFixed(2);
+    return {
+      slot,
+      root,
+      box: root.querySelector('.ability-box') as HTMLElement,
+      icon: root.querySelector('.ability-icon') as HTMLElement,
+      arc,
+      sweep: root.querySelector('.ability-sweep') as HTMLElement,
+      cdEl: root.querySelector('.ability-cd') as HTMLElement,
+      flash: root.querySelector('.ability-flash') as HTMLElement,
+      readyMark: root.querySelector('.ability-ready-mark') as HTMLElement,
+      key: root.querySelector('.ability-key') as HTMLElement,
+      lastCd: null,
+      lastCooling: null,
+      lastSweepDeg: null,
+      lastCdText: null,
+      lastHero: null,
+      lastIcon: '',
+      lastName: '',
+      lastColor: '',
+      lastAria: '',
+      lastDenied: null,
+    };
+  }
+
+  setAimMode(mode: AimMode): void {
+    if (mode !== 'auto' && mode !== 'mouse') return;
+    if (this.aimMode === mode) return;
+    this.aimMode = mode;
+    const keys = keysFor(mode).abilities;
+    this.abilityQ.key.textContent = keys[0];
+    this.abilityE.key.textContent = keys[1];
+    this.abilityQ.lastAria = '';
+    this.abilityE.lastAria = '';
+    this.updateAbilityAria(this.abilityQ);
+    this.updateAbilityAria(this.abilityE);
+  }
+
+  show(visible: boolean): void {
+    this.visible = visible;
+    this.layer.hidden = !visible;
+    if (!visible) this.vignette.style.opacity = '0';
+  }
+
+  damageVignette(strength: number): void {
+    if (!this.visible) return;
+    const s = clamp(strength, 0, 1);
+    if (s <= 0) return;
+    const opacity = clamp(0.25 + s * 0.75, 0, 1);
+    if (this.vignetteAnim) this.vignetteAnim.cancel();
+    window.clearTimeout(this.vignetteTimer);
+    if (this.reduced) {
+      this.vignette.style.opacity = String(opacity * 0.6);
+      this.vignetteTimer = window.setTimeout(() => {
+        if (!this.vignetteAnim) this.vignette.style.opacity = '0';
+      }, 220);
+      return;
+    }
+    this.vignette.style.opacity = '0';
+    this.vignetteAnim = this.vignette.animate(
+      [{ opacity: opacity, offset: 0 }, { opacity: opacity * 0.75, offset: 0.25 }, { opacity: 0, offset: 1 }],
+      { duration: 560, easing: 'ease-out' },
+    );
+    this.vignetteAnim.onfinish = () => { this.vignetteAnim = null; };
+    this.vignetteAnim.oncancel = () => { this.vignetteAnim = null; };
+  }
+
+  update(state: HudState): void {
+    if (!this.visible) return;
+    this.updateHeroes(state.heroes, state.enemies);
+    this.updateSwapDenied(state.denied?.swap ?? 0);
+    this.updateAbilities(state);
+    this.updateDodge(state);
+    this.updateTop(state);
+    this.updateCombo(state.combo);
+    this.updateAssist(state.assist);
+    this.updateEnemies(state.enemies);
+    this.updateTame(state.tamePrompt);
+  }
+
+  private updateHeroes(heroes: HeroHud[], enemies: HudState['enemies']): void {
+    const max = 3;
+    let activeId: HeroId | null = null;
+    for (let i = 0; i < heroes.length && i < max; i++) {
+      const h = heroes[i];
+      const refs = this.heroes.get(h.id);
+      if (!refs) continue;
+      if (h.active) activeId = h.id;
+      const info = HEROES[h.id];
+      const ratio = h.maxHp > 0 ? clamp(h.hp / h.maxHp, 0, 1) : 0;
+      const pct = Math.round(ratio * 1000) / 1000;
+      const active = !!h.active;
+      if (active !== refs.lastActive) {
+        refs.root.classList.toggle('is-active', active);
+        refs.lastActive = active;
+      }
+      const down = !!h.down;
+      if (down !== refs.lastDown) {
+        refs.root.classList.toggle('is-down', down);
+        refs.lastDown = down;
+      }
+      const low = !down && ratio > 0 && ratio <= 0.3;
+      if (low !== refs.lastLow) {
+        refs.root.classList.toggle('is-low', low);
+        refs.lastLow = low;
+      }
+      if (pct !== refs.lastPct) {
+        refs.ring.style.strokeDashoffset = (HP_RING_C * (1 - pct)).toFixed(2);
+        refs.lastPct = pct;
+      }
+      const hpText = String(Math.max(0, Math.ceil(h.hp)));
+      if (hpText !== refs.lastHpText) {
+        refs.hpNum.textContent = hpText;
+        refs.lastHpText = hpText;
+      }
+      const key = String(i + 1);
+      if (key !== refs.lastKey) {
+        refs.keyEl.textContent = key;
+        refs.lastKey = key;
+      }
+      const swap = Math.round(clamp(h.cooldowns.swap, 0, 1) * 100) / 100;
+      if (swap !== refs.lastSwap) {
+        refs.root.style.setProperty('--swap-cd', String(swap));
+        refs.root.style.setProperty('--swap-angle', `${Math.round(swap * 360)}deg`);
+        refs.root.classList.toggle('is-swapping', swap > 0.005);
+        refs.lastSwap = swap;
+      }
+      const swapSec = h.cooldownSeconds?.swap ?? 0;
+      const swapText = swap > 0.005 ? formatCooldown(swapSec) : '';
+      if (swapText !== refs.lastSwapText) {
+        refs.lastSwapText = swapText;
+        refs.swapCd.textContent = swapText;
+        refs.root.classList.toggle('has-swap-cd', swapText.length > 0);
+      }
+      const qReady = (h.cooldowns?.q ?? 0) <= 0.001;
+      const eReady = (h.cooldowns?.e ?? 0) <= 0.001;
+      const pipKey = `${qReady ? '1' : '0'}${eReady ? '1' : '0'}`;
+      if (pipKey !== refs.lastPipKey) {
+        refs.lastPipKey = pipKey;
+        refs.abPips[0].classList.toggle('is-ready', qReady);
+        refs.abPips[1].classList.toggle('is-ready', eReady);
+      }
+      // every pair of different elements reacts, so any foreign mark in view is a swap opportunity
+      const react = !active && !down && swap <= 0.005 && enemies.some((e) => e.hp > 0 && e.mark !== null && e.mark !== info.element);
+      if (react !== refs.lastReact) {
+        refs.root.classList.toggle('can-react', react);
+        refs.lastReact = react;
+      }
+      const label = `${info.name}: ${Math.max(0, Math.ceil(h.hp))} of ${h.maxHp} health${active ? ', active' : ''}${down ? ', down' : ''}${swap > 0.005 ? `, swap cooldown ${swapText || Math.round(swap * 100) + ' percent'}` : ''}`;
+      if (label !== refs.lastAria) {
+        refs.lastAria = label;
+        refs.root.setAttribute('aria-label', label);
+      }
+      if (!refs.img.getAttribute('src')) refs.img.src = info.portrait;
+    }
+    this.activeHeroId = activeId;
+  }
+
+  private updateAbilityAria(refs: AbilityRefs): void {
+    if (!refs.lastHero) return;
+    const keys = keysFor(this.aimMode).abilities;
+    const key = refs.slot === 'q' ? keys[0] : keys[1];
+    const cooling = refs.lastCooling === true;
+    const cdText = refs.lastCdText ?? '';
+    const state = cooling ? `cooling down${cdText ? `, ${cdText} seconds` : ''}` : 'ready';
+    const label = `${key}: ${refs.lastName}, ${state}`;
+    if (label !== refs.lastAria) {
+      refs.lastAria = label;
+      refs.root.setAttribute('aria-label', label);
+      refs.root.title = `${refs.lastName} (${key})`;
+    }
+  }
+
+  private updateAbilities(state: HudState): void {
+    const active = state.heroes.find((h) => h.active) ?? state.heroes[0];
+    if (!active) return;
+    const info = HEROES[active.id];
+    const element = elementInfo(info.element);
+    const qSec = active.cooldownSeconds?.q ?? 0;
+    const eSec = active.cooldownSeconds?.e ?? 0;
+    const denied = state.denied ?? { q: 0, e: 0, dodge: 0, swap: 0 };
+    this.applyAbility(this.abilityQ, info.q.icon, info.q.name, active.cooldowns.q, qSec, active.id, element.color, element.light, denied.q);
+    this.applyAbility(this.abilityE, info.e.icon, info.e.name, active.cooldowns.e, eSec, active.id, element.color, element.light, denied.e);
+  }
+
+  private applyAbility(
+    refs: AbilityRefs, iconName: Parameters<typeof icon>[0], name: string,
+    cooldown: number, seconds: number, heroId: HeroId, color: string, lightColor: string, deniedCount: number,
+  ): void {
+    const cd = Math.round(clamp(cooldown, 0, 1) * 1000) / 1000;
+    const cooling = cd > 0.001;
+    if (heroId !== refs.lastHero || iconName !== refs.lastIcon) {
+      refs.icon.innerHTML = icon(iconName);
+      refs.lastHero = heroId;
+      refs.lastIcon = iconName;
+      refs.lastCd = null;
+      refs.lastCooling = null;
+      refs.lastSweepDeg = null;
+      refs.lastCdText = null;
+    }
+    if (name !== refs.lastName) refs.lastName = name;
+    if (color !== refs.lastColor) {
+      refs.lastColor = color;
+      refs.root.style.setProperty('--el', color);
+      refs.root.style.setProperty('--el-hi', lightColor);
+    }
+    if (refs.lastCooling !== cooling) {
+      refs.lastCooling = cooling;
+      refs.root.classList.toggle('is-cooling', cooling);
+      refs.root.classList.toggle('is-ready', !cooling);
+    }
+    const prevCd = refs.lastCd;
+    if (cd !== refs.lastCd) {
+      refs.lastCd = cd;
+      const clearDeg = Math.round(clamp(1 - cd, 0, 1) * 360);
+      if (clearDeg !== refs.lastSweepDeg) {
+        refs.lastSweepDeg = clearDeg;
+        refs.box.style.setProperty('--ab-clear', `${clearDeg}deg`);
+        refs.arc.style.strokeDashoffset = (ABILITY_C * (1 - clearDeg / 360)).toFixed(2);
+      }
+      if (prevCd !== null && prevCd > 0.001 && cd <= 0.001 && !this.reduced) {
+        this.popAbility(refs);
+      }
+    }
+    const cdText = cooling ? formatCooldown(seconds) : '';
+    if (cdText !== refs.lastCdText) {
+      refs.lastCdText = cdText;
+      refs.cdEl.textContent = cdText;
+      refs.cdEl.dataset.long = cdText.length > 1 ? '1' : '0';
+      refs.root.classList.toggle('has-cd', cdText.length > 0);
+    }
+    this.updateAbilityAria(refs);
+    if (refs.lastDenied === null) {
+      refs.lastDenied = deniedCount;
+    } else if (deniedCount > refs.lastDenied) {
+      refs.lastDenied = deniedCount;
+      this.triggerDenied(refs.slot);
+    } else if (deniedCount < refs.lastDenied) {
+      refs.lastDenied = deniedCount;
+    }
+  }
+
+  private popAbility(refs: AbilityRefs): void {
+    if (this.reduced) return;
+    refs.box.animate(
+      [
+        { transform: 'scale(1)' },
+        { transform: 'scale(1.24) rotate(-3deg)', offset: 0.34 },
+        { transform: 'scale(0.94) rotate(1.5deg)', offset: 0.64 },
+        { transform: 'scale(1) rotate(0deg)' },
+      ],
+      { duration: 480, easing: 'cubic-bezier(.34,1.56,.64,1)' },
+    );
+    refs.flash.animate(
+      [
+        { opacity: 0, transform: 'scale(.72)' },
+        { opacity: 1, transform: 'scale(1.06)', offset: 0.32 },
+        { opacity: 0, transform: 'scale(1.45)' },
+      ],
+      { duration: 520, easing: 'cubic-bezier(.2,.9,.3,1)' },
+    );
+    refs.readyMark.animate(
+      [
+        { transform: 'scale(.2) rotate(-40deg)' },
+        { transform: 'scale(1.25) rotate(8deg)', offset: 0.6 },
+        { transform: 'scale(1) rotate(0deg)' },
+      ],
+      { duration: 420, easing: 'cubic-bezier(.34,1.56,.64,1)' },
+    );
+  }
+
+  private triggerDenied(kind: DeniedKind): void {
+    let target: HTMLElement | null = null;
+    let shakeEl: HTMLElement | null = null;
+    if (kind === 'q' || kind === 'e') {
+      const refs = kind === 'q' ? this.abilityQ : this.abilityE;
+      target = refs.root;
+      shakeEl = refs.box;
+    } else if (kind === 'dodge') {
+      target = this.dodgeBlock;
+      shakeEl = this.dodgeBlock;
+    } else {
+      const id = this.activeHeroId;
+      const refs = id ? this.heroes.get(id) : null;
+      if (refs) {
+        target = refs.root;
+        shakeEl = refs.medBody;
+      }
+    }
+    if (!target || !shakeEl) return;
+    window.clearTimeout(this.deniedTimers[kind]);
+    target.classList.add('is-denied');
+    this.deniedTimers[kind] = window.setTimeout(() => {
+      target?.classList.remove('is-denied');
+      this.deniedTimers[kind] = undefined;
+    }, 380);
+    if (this.reduced) return;
+    this.deniedAnims[kind]?.cancel();
+    const anim = shakeEl.animate(
+      [
+        { transform: 'translateX(0)' },
+        { transform: 'translateX(-6px)', offset: 0.15 },
+        { transform: 'translateX(6px)', offset: 0.32 },
+        { transform: 'translateX(-4px)', offset: 0.52 },
+        { transform: 'translateX(4px)', offset: 0.7 },
+        { transform: 'translateX(-2px)', offset: 0.86 },
+        { transform: 'translateX(0)' },
+      ],
+      { duration: 320, easing: 'ease-out' },
+    );
+    this.deniedAnims[kind] = anim;
+    anim.onfinish = () => {
+      if (this.deniedAnims[kind] === anim) this.deniedAnims[kind] = null;
+    };
+  }
+
+  private updateSwapDenied(count: number): void {
+    if (this.lastSwapDenied === null) {
+      this.lastSwapDenied = count;
+    } else if (count > this.lastSwapDenied) {
+      this.lastSwapDenied = count;
+      this.triggerDenied('swap');
+    } else if (count < this.lastSwapDenied) {
+      this.lastSwapDenied = count;
+    }
+  }
+
+  private updateDodge(state: HudState): void {
+    const dodge = Number.isFinite(state.dodge) ? state.dodge : 0;
+    const dodgeSeconds = Number.isFinite(state.dodgeSeconds) ? Math.max(0, state.dodgeSeconds) : 0;
+    const fills = dodgePipFills(dodge, dodgeSeconds);
+    for (let i = 0; i < this.dodgeFills.length; i++) {
+      const rounded = Math.round(fills[i] * 100) / 100;
+      const prev = this.lastDodgeFills[i];
+      if (rounded !== prev) {
+        this.lastDodgeFills[i] = rounded;
+        this.dodgeFills[i].style.transform = `scaleX(${rounded.toFixed(2)})`;
+        const full = rounded >= 0.999;
+        this.dodgeEls[i].classList.toggle('is-full', full);
+        this.dodgeEls[i].classList.toggle('is-partial', !full && rounded > 0.001);
+        if (full && prev !== null && prev < 0.999 && !this.reduced) {
+          this.dodgeEls[i].animate(
+            [{ transform: 'scale(1) rotate(0deg)' }, { transform: 'scale(1.35) rotate(-8deg)', offset: 0.4 }, { transform: 'scale(1) rotate(0deg)' }],
+            { duration: 380, easing: 'cubic-bezier(.34,1.56,.64,1)' },
+          );
+        }
+      }
+    }
+    const timerText = dodgeSeconds > 0.001 ? `${formatCooldown(dodgeSeconds)}s` : '';
+    if (timerText !== this.lastDodgeSecText) {
+      this.lastDodgeSecText = timerText;
+      this.dodgeTimerEl.textContent = timerText;
+      this.dodgeBlock.classList.toggle('has-timer', timerText.length > 0);
+    }
+    const empty = dodge <= 0.001;
+    if (empty !== this.lastDodgeEmpty) {
+      this.lastDodgeEmpty = empty;
+      this.dodgeBlock.classList.toggle('is-empty', empty);
+    }
+    const charges = Math.floor(clamp(dodge, 0, 2) + 1e-4);
+    const label = `Dodge: ${charges} of 2 charges ready${dodgeSeconds > 0.001 ? `, next in ${formatCooldown(dodgeSeconds)} seconds` : ''}`;
+    if (label !== this.lastDodgeAria) {
+      this.lastDodgeAria = label;
+      this.dodgeBlock.setAttribute('aria-label', label);
+    }
+    const deniedDodge = state.denied?.dodge ?? 0;
+    if (this.lastDodgeDenied === null) {
+      this.lastDodgeDenied = deniedDodge;
+    } else if (deniedDodge > this.lastDodgeDenied) {
+      this.lastDodgeDenied = deniedDodge;
+      this.triggerDenied('dodge');
+    } else if (deniedDodge < this.lastDodgeDenied) {
+      this.lastDodgeDenied = deniedDodge;
+    }
+  }
+
+  private updateTop(state: HudState): void {
+    const boss = state.boss;
+    if (boss) {
+      this.bossEl.hidden = false;
+      this.objectiveEl.hidden = true;
+      const name = boss.name || 'Meadow Guardian';
+      if (name !== this.lastBossName) {
+        this.bossNameEl.textContent = name;
+        this.bossEl.setAttribute('aria-label', `${name} boss`);
+        this.lastBossName = name;
+      }
+      const pct = boss.maxHp > 0 ? clamp(boss.hp / boss.maxHp, 0, 1) : 0;
+      const pctRounded = Math.round(pct * 10000) / 100;
+      if (pctRounded !== this.lastBossPct) {
+        const str = `${pctRounded}%`;
+        this.bossFill.style.width = str;
+        this.bossTrack.setAttribute('aria-valuenow', String(Math.round(pct * 100)));
+        if (this.lastBossPct < 0) {
+          this.bossTrail.style.transition = 'none';
+          this.bossTrail.style.width = str;
+          this.bossFill.style.transition = 'none';
+          void this.bossTrack.offsetWidth;
+          this.bossTrail.style.transition = '';
+          this.bossFill.style.transition = '';
+        } else {
+          this.bossTrail.style.width = str;
+        }
+        this.lastBossPct = pctRounded;
+      }
+      const phase = Math.max(1, Math.round(boss.phase || 1));
+      if (phase !== this.lastBossPhase) {
+        this.bossPhaseEl.textContent = `Phase ${phase} / 3`;
+        this.bossEl.dataset.phase = String(phase);
+        this.lastBossPhase = phase;
+      }
+      const hpText = `${Math.max(0, Math.ceil(boss.hp))} / ${Math.ceil(boss.maxHp)}`;
+      if (hpText !== this.lastBossHpText) {
+        this.bossHpEl.textContent = hpText;
+        this.lastBossHpText = hpText;
+      }
+      return;
+    }
+
+    if (!this.bossEl.hidden) this.bossEl.hidden = true;
+    const arena = state.arena;
+    const objective = state.objective || '';
+    const hasContent = !!arena || objective.length > 0;
+    this.objectiveEl.hidden = !hasContent;
+    const key = `${arena ? `${arena.index}|${arena.total}|${arena.label}|${arena.enemiesLeft}` : ''}||${objective}`;
+    if (key === this.lastObjectiveKey) return;
+    this.lastObjectiveKey = key;
+    if (arena) {
+      this.objectiveArenaEl.textContent = `Arena ${arena.index + 1} / ${arena.total}`;
+      this.objectiveArenaEl.hidden = false;
+      this.objectiveLabelEl.textContent = arena.label;
+      this.objectiveLabelEl.hidden = !arena.label;
+      this.objectiveEnemiesEl.textContent = arena.enemiesLeft > 0 ? `${arena.enemiesLeft} left` : '';
+      this.objectiveEnemiesEl.hidden = arena.enemiesLeft <= 0;
+    } else {
+      this.objectiveArenaEl.hidden = true;
+      this.objectiveLabelEl.hidden = true;
+      this.objectiveEnemiesEl.hidden = true;
+    }
+    this.objectiveTextEl.textContent = objective;
+    this.objectiveSubEl.hidden = !objective;
+  }
+
+  private updateCombo(combo: number): void {
+    const c = Math.max(0, Math.floor(Number.isFinite(combo) ? combo : 0));
+    if (this.lastCombo === c) return;
+    const prev = this.lastCombo;
+    this.lastCombo = c;
+    const visible = c > 0;
+    this.comboEl.classList.toggle('is-hidden', !visible);
+    if (!visible) return;
+    this.comboNum.textContent = String(c);
+    const scale = 1 + Math.min(c, 60) * 0.0075;
+    const tier = c >= 25 ? 3 : c >= 10 ? 2 : 1;
+    this.comboInner.style.setProperty('--combo-scale', scale.toFixed(2));
+    this.comboEl.dataset.tier = String(tier);
+    this.comboWord.textContent = tier >= 3 ? 'Blazing combo' : tier === 2 ? 'Great combo' : 'Combo';
+    if (prev !== null && c > prev && !this.reduced) {
+      this.comboInner.animate(
+        [
+          { transform: `scale(${(scale * 1.3).toFixed(2)}) rotate(-4deg)` },
+          { transform: `scale(${(scale * 0.94).toFixed(2)}) rotate(2deg)`, offset: 0.55 },
+          { transform: `scale(${scale.toFixed(2)}) rotate(0deg)` },
+        ],
+        { duration: 360, easing: 'cubic-bezier(.34,1.56,.64,1)' },
+      );
+      if (c >= 4) {
+        this.comboEl.animate(
+          [
+            { transform: 'translateX(0) rotate(0deg)' },
+            { transform: 'translateX(-6px) rotate(-1.2deg)', offset: 0.2 },
+            { transform: 'translateX(5px) rotate(1deg)', offset: 0.45 },
+            { transform: 'translateX(-4px) rotate(-.6deg)', offset: 0.7 },
+            { transform: 'translateX(0) rotate(0deg)' },
+          ],
+          { duration: 300, easing: 'ease-out' },
+        );
+      }
+    }
+  }
+
+  private updateAssist(assist: HudState['assist']): void {
+    const id = assist ? assist.id : null;
+    if (id === this.lastAssist && (assist?.name ?? '') === this.lastAssistName) return;
+    this.lastAssist = id;
+    this.lastAssistName = assist?.name ?? '';
+    if (!assist || !id) {
+      this.assistEl.hidden = true;
+      return;
+    }
+    const wild = WILDS[id];
+    if (!wild) {
+      this.assistEl.hidden = true;
+      return;
+    }
+    const hadAssist = this.assistEl.hidden === false;
+    this.assistEl.hidden = false;
+    if (hadAssist && !this.reduced) {
+      this.assistEl.animate(
+        [{ transform: 'scale(.62) translateY(12px)', opacity: 0 }, { transform: 'scale(1) translateY(0)', opacity: 1 }],
+        { duration: 380, easing: 'cubic-bezier(.34,1.56,.64,1)' },
+      );
+    }
+    this.assistImg.src = wild.portrait;
+    this.assistImg.alt = '';
+    this.assistName.textContent = assist.name || wild.name;
+    this.assistBadge.style.setProperty('--el', wild.color);
+    this.assistEl.setAttribute('aria-label', `Assist: ${assist.name || wild.name}`);
+  }
+
+  /** A short pulse on the ally medallion whenever the ally lands an attack. */
+  pulseAssist(): void {
+    if (this.assistEl.hidden) return;
+    this.assistEl.classList.remove('is-attacking');
+    void this.assistEl.offsetWidth;
+    this.assistEl.classList.add('is-attacking');
+    window.setTimeout(() => this.assistEl.classList.remove('is-attacking'), 280);
+  }
+
+  private updateEnemies(enemies: HudState['enemies']): void {
+    const count = enemies.length;
+    while (this.enemyMarkers.length < count) {
+      const m = document.createElement('div');
+      m.className = 'enemy-marker';
+      m.innerHTML = `<span class="enemy-target" aria-hidden="true"><svg viewBox="0 0 80 44" preserveAspectRatio="xMidYMid meet">
+          <path d="M15 8H6V24H15M65 8H74V24H65" fill="none" stroke="#1E1B4B" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M15 8H6V24H15M65 8H74V24H65" fill="none" stroke="#FFF8F0" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M34 27L40 38L46 27Z" fill="#1E1B4B" stroke="#1E1B4B" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M36.2 28L40 34.4L43.8 28Z" fill="#FBBF24"/>
+        </svg></span><div class="enemy-pip"><span class="enemy-pip-fill"></span><span class="enemy-waver-ring"></span></div><span class="enemy-mark"></span><span class="enemy-away"></span>`;
+      this.enemyLayer.appendChild(m);
+      this.enemyMarkers.push({
+        el: m,
+        fill: m.querySelector('.enemy-pip-fill') as HTMLElement,
+        mark: m.querySelector('.enemy-mark') as HTMLElement,
+        visible: true,
+        lastX: NaN,
+        lastY: NaN,
+        lastHp: -1,
+        lastMark: undefined,
+        lastWaver: null,
+        lastAway: false,
+        lastTargeted: null,
+      });
+    }
+    for (let i = 0; i < this.enemyMarkers.length; i++) {
+      const ref = this.enemyMarkers[i];
+      if (i >= count) {
+        if (ref.visible) {
+          ref.el.style.display = 'none';
+          ref.visible = false;
+        }
+        continue;
+      }
+      const e = enemies[i];
+      const away = e.hp < 0;
+      if (away !== ref.lastAway) {
+        ref.el.classList.toggle('is-away', away);
+        ref.lastAway = away;
+      }
+      const targeted = !!e.targeted && !away;
+      if (targeted !== ref.lastTargeted) {
+        ref.el.classList.toggle('is-targeted', targeted);
+        ref.lastTargeted = targeted;
+      }
+      if (!ref.visible) {
+        ref.el.style.display = '';
+        ref.visible = true;
+      }
+      const x = Math.round(e.screenX * 10) / 10;
+      const y = Math.round(e.screenY * 10) / 10;
+      if (x !== ref.lastX || y !== ref.lastY) {
+        ref.el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, calc(-100% - 16px))`;
+        if (away) {
+          const angle = Math.atan2(y - window.innerHeight / 2, x - window.innerWidth / 2);
+          ref.el.style.setProperty('--away-angle', `${angle.toFixed(2)}rad`);
+        }
+        ref.lastX = x;
+        ref.lastY = y;
+      }
+      const hp = Math.round(clamp(e.hp, 0, 1) * 1000) / 1000;
+      if (hp !== ref.lastHp) {
+        ref.fill.style.transform = `scaleX(${hp.toFixed(3)})`;
+        ref.lastHp = hp;
+      }
+      if (e.mark !== ref.lastMark) {
+        ref.mark.innerHTML = e.mark ? gemMarkup(e.mark) : '';
+        ref.mark.classList.toggle('is-on', !!e.mark);
+        ref.lastMark = e.mark;
+      }
+      if (e.wavering !== ref.lastWaver) {
+        ref.el.classList.toggle('is-wavering', e.wavering);
+        ref.lastWaver = e.wavering;
+      }
+    }
+  }
+
+  private updateTame(tame: HudState['tamePrompt']): void {
+    if (!tame) {
+      if (this.lastTameActive) {
+        this.tame.el.hidden = true;
+        this.lastTameActive = false;
+      }
+      return;
+    }
+    if (!this.lastTameActive) {
+      this.tame.el.hidden = false;
+      this.lastTameActive = true;
+      this.lastTameX = NaN;
+      this.lastTameY = NaN;
+    }
+    const x = Math.round(tame.screenX);
+    const y = Math.round(tame.screenY);
+    if (x !== this.lastTameX || y !== this.lastTameY) {
+      this.tame.el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, calc(-100% - 44px))`;
+      this.lastTameX = x;
+      this.lastTameY = y;
+    }
+    const p = Math.round(clamp(tame.progress, 0, 1) * 1000) / 1000;
+    if (p !== this.lastTamePct) {
+      this.tame.ring.style.strokeDashoffset = (TAME_C * (1 - p)).toFixed(2);
+      this.tame.el.classList.toggle('is-holding', p > 0.01);
+      this.tame.el.setAttribute('role', 'progressbar');
+      this.tame.el.setAttribute('aria-label', `Tame ${tame.name}: ${Math.round(p * 100)} percent`);
+      this.lastTamePct = p;
+    }
+    if (tame.name !== this.lastTameName) {
+      this.tame.name.textContent = tame.name;
+      this.lastTameName = tame.name;
+    }
+  }
+}

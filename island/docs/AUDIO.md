@@ -1,0 +1,361 @@
+# Skybound Meadow — Audio
+
+Everything under `public/audio/` is baked from source in this repository by
+`scripts/bake-audio.py`. The score is original note data composed in Python;
+the soundfont is **FluidR3_GM.sf2** (MIT licence, by Frank Wen / the FluidSynth
+project, from `fluid-soundfont-gm`), rendered with `fluidsynth` and mastered
+with `ffmpeg`. All SFX and the ambient bed are synthesised with NumPy — no
+samples or third-party sound packs are used.
+
+## One-command bake
+
+```sh
+python3 scripts/bake-audio.py          # or: npm run bake:audio
+```
+
+Requirements on the build machine: Python 3 with NumPy, `fluidsynth`,
+`ffmpeg` with `libvorbis` + `afir`, and
+`/usr/share/soundfonts/FluidR3_GM.sf2`.
+
+The command:
+
+1. composes every cue and writes MIDI with a small type-1 writer in the script
+   (480 PPQ, no external MIDI library);
+2. renders the dry stems with FluidSynth (float WAV, reverb/chorus off);
+3. runs ffmpeg for stereo convolution reverb (`afir`), light EQ, loudness
+   normalisation, and OGG Vorbis q5 encoding at 44.1 kHz;
+4. synthesises all SFX and the ambient bed with NumPy;
+5. writes `public/audio/manifest.json` and verification data to
+   `.cache/audio/verify.json`, plus spectrograms in
+   `.cache/audio/spectrograms/`.
+
+`--only music`, `--only sfx` or `--only ambient` re-bakes one group while
+keeping the rest of the manifest and verification report. The v2 sound updates
+were baked with `python3 scripts/bake-audio.py --only sfx`; the music and
+ambient files were not regenerated. A full bake takes about 70 seconds and
+writes about 8.77 MB (82 files: 9 music, 71 SFX, 1 ambience, `manifest.json`).
+
+## The theme and the score
+
+One 8-bar theme in D major with lydian colour (G♯) and a 3/4 lilt is used in
+every cue:
+
+| Bar | Melody | Chord |
+| --- | --- | --- |
+| 1 | D5 half, F♯5 quarter | D |
+| 2 | A5 dotted half | D |
+| 3 | G♯5, A5, B5 quarters | E/D |
+| 4 | F♯5 dotted half | Bm |
+| 5 | E5 half, G5 quarter | G |
+| 6 | F♯5, E5, D5 quarters | D/F♯ |
+| 7 | B4 half, E5 quarter | Em7 |
+| 8 | A4 dotted half | Asus4 → A |
+
+For battle and boss the theme is recast in B minor (natural minor with the
+same raised-fourth colour, E♯/F) and compressed into an 8-bar 4/4 rhythmic
+variation; boss returns to the original D major theme for its final third.
+
+### Music files
+
+| Cue | File(s) | Tempo / meter | Length | Arrangement |
+| --- | --- | --- | --- | --- |
+| Title | `music/title.ogg` | 72 bpm, 3/4, 16 bars | 40.0 s loop | harp arpeggios, celesta theme with ornaments, voice-led warm strings, cello roots, a breath of choir oohs on bars 5–8 and 13–16 |
+| Explore | `music/explore.ogg` | 96 bpm, 3/4, 32 bars | 60.0 s loop | pizzicato strings + marimba groove, acoustic bass, light shaker, flute and clarinet trade the theme; bars 17–24 are a contrasting B section in B minor |
+| Battle | `music/battle_base.ogg`, `music/battle_intensity.ogg` | 138 bpm, 4/4, 32 bars | 55.65 s loop | A (theme, fast 4/4), B (D major, 8 bars), breakdown (half-time B minor pedal, rising scale), A″; base stem: contrabass/cello ostinato, timpani, low brass stabs, horns, taiko/toms; intensity stem: fast violins, brass/trumpet stabs, choir, cymbals/toms |
+| Boss | `music/boss_base.ogg`, `music/boss_intensity.ogg` | 150 bpm, 4/4, 48 bars | 76.8 s loop | 48 bars in six 8-bar sections: B minor theme (choir, then full brass), B minor B section, transition/modulation, D major theme, D major climax; base stem: low strings ostinato, timpani, trombone/tuba, horns, taiko/toms; intensity stem: choir, full brass/trumpet, tubular bells, violins/viola, cymbals/toms |
+| Victory | `music/victory_fanfare.ogg` (8.0 s) → `music/victory_loop.ogg` (20.0 s loop) | 120 bpm fanfare; 72 bpm, 3/4 loop | 8.0 s + 20.0 s | bright D major brass fanfare resolving onto the theme, then a calm harp/celesta/strings/choir loop |
+| Defeat | `music/defeat.ogg` | 60 bpm, 3/4, 2 bars | 6.0 s one-shot | solo oboe descending phrase in B minor |
+
+Humanisation is deterministic per track: note-on/off timing is jittered
+(roughly ±3.5–14 ms depending on the instrument), velocity is jittered, and
+drum/pluck parts sit tighter than sustained strings/choir. Chords are voiced
+with voice-leading (`_smooth_voicing` and hand-written voicings), harp and
+marimba parts are arpeggiated rather than blocked, and sustained parts use
+CC11 expression swells plus CC1 vibrato. Channels are panned across the stereo
+field (harp/strings left, celesta/flute centre-left, clarinet/marimba right,
+etc.). FluidSynth's own reverb/chorus are disabled; the script adds a light
+stereo convolution reverb (synthetic decaying-noise impulse response with
+early reflections, `afir` dry+wet mix) and cue-specific EQ.
+
+### Gapless loops and stem mastering
+
+Loops are rendered as **one** MIDI pass with a release tail. The script wraps
+that tail onto the start of the buffer (sample-exact) to form a periodic dry
+loop, loops the buffer three times through ffmpeg's convolution reverb + EQ,
+and cuts the middle period with `atrim=start_sample=…`. Because convolution is
+causal and the IR is much shorter than the loop, the middle period is an exact
+periodic steady state: note tails, release and reverb tails wrap seamlessly.
+No fades are applied to loop files.
+
+Single music files are gain-normalised linearly to −16 LUFS integrated with a
+true-peak ceiling of −1 dBFS (measured with ffmpeg `loudnorm`). Battle and Boss
+are mastered as a **stem pair**: both stems go through identical reverb/EQ,
+then the pair is summed for loudness measurement and a linked look-ahead
+limiter (same gain curve applied to both stems) so that **base + intensity
+together** sit at −16 LUFS and below −1 dBFS true peak. Individual stems
+therefore measure around −18 to −20 LUFS; the runtime plays both in sync and
+fades the intensity stem in.
+
+## Sound effects and ambience
+
+SFX are mono 44.1 kHz OGG Vorbis q5, peak-normalised (roughly −1 to −4 dBFS;
+the runtime applies per-sound gains), DC-removed, with short fades at the
+edges. Common sounds have 2–3 variants (`*_1.ogg`, `*_2.ogg`, `*_3.ogg`).
+Synthesis uses layered white/pink noise with FFT filters, state-variable
+swept bandpasses, FM tones, inharmonic bell partials, sine pitch envelopes,
+resonators, short synthetic convolution reverb, and soft saturation.
+
+| Group | Names | Notes |
+| --- | --- | --- |
+| UI & movement | `uiHover` ×2, `uiClick` ×2, `uiPick` ×2, `footstep` ×3, `dodge` ×2, `swap` ×2 | soft blips, clicks, D-pentatonic bell pick, low thud footsteps |
+| Combat | `swing1` ×2, `swing2` ×2, `swing3` ×2, `hit` ×3, `critHit` ×2, `hitHeavy` ×2, `hurt` ×2, `enemyFaint` ×2, `heroFaint` ×1, `warn` ×1 | swings are swept noise; `hit`/`critHit` layer a deep pitch-dropping thump, boosted low-mid body (140–560 Hz and 240–900 Hz), mid crack, sharp 1.5–4.2 kHz snap and a gentle D-pentatonic sparkle tail, low-passed around 5.2 kHz to keep highs smooth; `critHit` adds a softer FM ring and chime; `hitHeavy` is a deeper, longer chest thump (thump 118→38 Hz, extra 110–420 Hz body and 52 Hz chest layer) with body and snap |
+| Feedback | `abilityReady` ×2, `denied` ×2, `tutorialStep` ×2 | `abilityReady` is a soft two-note D-pentatonic chime (A5→D6 or F♯5→A5, gentle 6 ms attack, low-passed, 0.76 s); `denied` is a muted low-passed double tick (two ~45 ms wooden knocks, 0.17 s); `tutorialStep` is a bright little D-pentatonic arpeggio (D5–F♯5–A5–D6 or E5–F♯5–A5–D6) |
+| Elements | `fireCast` ×2, `fireBurst` ×2, `waterCast` ×2, `waterBurst` ×2, `lightCast` ×2, `lightBurst` ×2, `windCast` ×2, `earthSlam` ×2 | fire whooshes + crackle impulses; water splash + rising-pitch bubble resonances; light is bell-like shimmer strictly in D major pentatonic (D E F♯ A B); wind is resonant swept noise; earth is sub thump + crunch + rubble |
+| Reactions & magic | `steam` ×2, `prism` ×2, `solarFlare` ×1, `heal` ×2, `tameLoop` ×1, `tameSuccess` ×1, `bridge` ×1, `barrier` ×1, `arenaClear` ×1 | steam hiss/whistle, prism bell cascade, solar flare rising roar + boom + bright chord, warm heal bells, `tameLoop` is a seamless 1.8 s circular rising purr (60→80 Hz) with D-pentatonic bells, `bridge`/`arenaClear` use D major chimes |
+| Boss & stings | `bossRoar` ×1, `bossCharge` ×1, `bossPhase` ×1, `victory` ×1, `defeat` ×1 | `bossRoar` is a layered saw/noise source through three swept formants with growl AM and sub; bossPhase adds boom, crash, dark choir cluster and bells; victory is a synthesised brass fanfare |
+
+Ambient bed: `ambient/meadow.ogg` — 24.0 s seamless stereo loop of rolling
+filtered-noise wind with gust LFOs and 14 panned multi-note birdsong chirps
+(2.3–3.6 kHz sine sweeps with vibrato), circular convolution reverb and
+circular buffer placement so the loop seam is continuous. It sits around
+−21 LUFS as a background bed rather than at the music's −16 LUFS.
+
+## Runtime (`src/audio/`)
+
+`src/audio/index.ts` exports `createAudio(): AudioSystem` (plus optional dev
+helpers `setIntensity`, `setAmbience`, `debugState`; `createAudio(options)`
+accepts an optional `base` URL for tests).
+
+- **Graph:** each music track's `trackGain` (and victory fanfare/loop and
+  stem sub-gains) connects to `musicGain` → `musicDuck` → master; SFX and
+  stinger SFX (`victory`, `defeat`) → `sfxGain` → master; ambience →
+  `ambienceBus` → master; master → `DynamicsCompressorNode` (threshold −14 dB,
+  knee 18, ratio 3.5, 4 ms attack, 250 ms release) → destination. Separate
+  music, SFX and ambience buses. (v2 fixed the original bug where tracks
+  connected to `musicDuck`, bypassing `musicGain` so the music slider did
+  nothing.)
+- **Volume curve and trim:** `musicGain` is driven by
+  `musicSliderGain(s) = 10^(−3.3/20) · s^1.2` (`s` = slider 0..1, clamp 0..1);
+  `sfxGain` uses `sfxSliderGain(s) = s^1.2` (unity at 100%). The −3.3 dB
+  constant trim means 100% is 3.3 dB below the old effective gain 1.0 and 70%
+  is 7.0 dB below it (0.35 is −14.2 dB, 0 is exact silence). Slider changes
+  are applied live (even while the game is paused / context suspended) with a
+  25–30 ms ramp for non-zero values, and a linear ramp to 0 followed by
+  `setValueAtTime(0)` when the slider reaches 0 so it is truly silent.
+- **Ambience decision:** the ambience bed follows the **music** slider curve
+  and trim (not the SFX slider), multiplied by a per-state base and
+  `setAmbience` level: `ambienceBus = AMBIENT_BASE[state] · ambienceLevel ·
+  musicSliderGain(music)`. Base values: title 0.7, explore 0.75, battle 0.28,
+  boss 0.25, victory 0.55, defeat 0.4, none 0.55. At the default 70% music
+  slider the title ambience sits about 8 dB below title music (measured
+  −34.99 dBFS vs −27.27 dBFS on the buses), so it is audible but under the
+  score; setting music to 0 also silences ambience. Stinger SFX (`victory` /
+  `defeat` sounds) follow the SFX slider; the `victory` / `defeat` music cues
+  follow the music slider.
+- **Loading / unlock:** `unlock()` creates/resumes the AudioContext on a user
+  gesture, loads `manifest.json` (falling back to built-in metadata if
+  missing), decodes **title music first** and starts it with a short 0.2 s
+  fade-in; it returns a shared promise so calling `unlock()` twice (including
+  concurrently) creates one context and one title source. `setMusic` before
+  unlock is stored and applied after unlock; `setMusic` after unlock switches
+  immediately. Title ambience starts as soon as title is started, then the
+  remaining SFX/music/ambience are prefetched gradually in the background.
+  On-demand `play()`/`setMusic()` also trigger loads. Every fetch/decode is
+  wrapped; missing files are recorded in `debugState().errors` and never
+  throw.
+- **Music switching:** `setMusic(state)` fades over on the outgoing loop's
+  next bar line (bar lengths: title 2.5 s, explore 1.875 s, battle ≈1.739 s,
+  boss 1.6 s, victory loop 2.5 s). If the outgoing track is already in the
+  first 10% of a bar the switch starts immediately; otherwise the new source
+  is scheduled at the next bar boundary and the old one fades out over
+  ~35% of a bar. `victory` plays the 8 s fanfare and crossfades into the calm
+  loop just before it ends. `defeat` plays once. `none` fades out.
+- **Stems/intensity:** battle and boss start base + intensity buffers together
+  sample-aligned. `setIntensity(0..1)` overrides; otherwise intensity rises
+  automatically over the first ~18 s and is pushed up by combat SFX, then
+  eased smoothly. `setIntensity(null)` returns to auto.
+- **Ducking:** big hits apply a short sidechain-like dip to `musicDuck`
+  (e.g. `critHit` 0.28, `prism` 0.28, `solarFlare` 0.4, `bossRoar` 0.42,
+  `bossPhase` 0.5) with 15 ms attack and ~0.2–0.6 s release, and nudge combat
+  intensity.
+- **Voices and pitch:** at most 6 active voices per sound and 28 total; the
+  oldest voice is stolen when a limit is reached. Every play gets ±4% random
+  pitch jitter (multiplied by the optional `pitch` playback-rate option),
+  randomised variant selection, and up to 6 simultaneous instances per sound.
+- **Positioning:** `setListener(x, z)` updates distance attenuation
+  `gain = base / (1 + (d / 7.5)^1.6)` (extra fade beyond 55 m) and stereo pan
+  `clamp(dx / 14, -1, 1)` using a `StereoPannerNode`. Sounds played without
+  coordinates are centred and unattenuated.
+- **Ambience:** the meadow bed loops automatically after title starts, with
+  level following the music state (quieter in battle/boss) and `setAmbience`
+  (0..1) plus the music volume.
+- **Mixer:** `setVolumes({music, sfx})` and `setMuted(bool)` ramp smoothly;
+  `update(dt)` advances intensity, voice cleanup and ambience; `stop(name)`
+  fades out looping SFX such as `tameLoop`.
+
+## `audio.html` dev page
+
+Open `/audio.html` on the dev server. It has:
+
+- a button for every music state (`title`, `explore`, `battle`, `boss`,
+  `victory`, `defeat`, `none`) with live "now playing" bar progress;
+- intensity slider/auto/full, ambience slider, music/SFX volume sliders,
+  master mute, listener X/Z sliders and positioned-hit presets;
+- a button for every one of the 41 `SfxName`s with variant counts (including
+  the new Feedback group), plus a stop-loop control;
+- sliders showing effective gain in dB for music/SFX (defaults 70% / 85%,
+  matching the game's saved defaults);
+- a live runtime diagnostics panel (context state, buffers loaded/failed,
+  active voices, intensity, duck factor, ambience gain, music gain, bar
+  length, current files, errors) and an event log.
+
+`src/dev/audio.ts` builds the page and drives `audio.update(dt)` from
+`requestAnimationFrame`. It exposes `window.__audio` (and `__createAudio`)
+for automated checks.
+
+## Verification (measured, not listened to)
+
+`scripts/bake-audio.py` measures every output with ffmpeg/NumPy and fails the
+summary if clipping, DC offset, duration, loop-seam, stem loudness or melody
+checks fail. Results from the last full bake (`.cache/audio/verify.json`):
+
+| File | Duration (s) | Peak dBFS | True peak dBTP | LUFS | Loop seam (jump / p99.9) | DC offset |
+| --- | --- | --- | --- | --- | --- | --- |
+| `music/title.ogg` | 40.000 | −1.78 | −1.76 | −15.98 | 0.007 | 0.000006 |
+| `music/explore.ogg` | 60.000 | −5.44 | −5.44 | −15.98 | 0.114 | 0.000016 |
+| `music/battle_base.ogg` | 55.652 | −2.53 | −2.46 | −19.14 | 0.011 | 0.000052 |
+| `music/battle_intensity.ogg` | 55.652 | −2.74 | −2.73 | −18.63 | 0.015 | 0.000002 |
+| `music/boss_base.ogg` | 76.800 | −2.76 | −2.75 | −19.75 | 0.046 | 0.000009 |
+| `music/boss_intensity.ogg` | 76.800 | −4.36 | −4.35 | −18.41 | 0.096 | 0.000002 |
+| `music/victory_fanfare.ogg` | 8.000 | −3.17 | −3.10 | −16.01 | — | 0.000002 |
+| `music/victory_loop.ogg` | 20.000 | −2.05 | −2.04 | −15.98 | 0.026 | 0.000006 |
+| `music/defeat.ogg` | 6.000 | −10.57 | −10.56 | −15.96 | — | 0.000000 |
+| `ambient/meadow.ogg` | 24.000 | −6.28 | −6.26 | −21.05 | 0.353 | 0.000014 |
+| `sfx/tameLoop_1.ogg` | 1.800 | −3.10 | −3.10 | −16.76 | 0.008 | 0.000650 |
+
+- **Stem pairs (sum of base + intensity):** battle −16.06 LUFS / −1.40 dBTP;
+  boss −16.05 LUFS / −1.56 dBTP. No clipping (all peaks below 0 dBFS and all
+  true peaks below −0.9 dBTP), DC offsets < 0.0007 across all 41 SFX, 71 SFX
+  files total.
+- **Loop seams:** ratio of the sample jump across the wrap to the 99.9th
+  percentile adjacent-sample delta. All loops are ≤ 0.36 (title 0.007,
+  battle 0.011–0.015, boss 0.046–0.096, victory 0.026, tameLoop 0.008,
+  ambient 0.353), i.e. the seam is indistinguishable from normal waveform
+  motion. Head and tail RMS around the seam are within a few dB for every loop.
+- **Melody presence (FFT):** windows centred on each theme note are checked for
+  a peak at the expected fundamental versus neighbouring semitone bands and
+  the strongest peak in the 150–1500 Hz register. Title 15/15, Explore 15/15,
+  Battle 41/41 (fast B minor variation), Boss minor 41/41, Boss major 41/41,
+  Victory loop 15/15. The check accepts a note when its fundamental is clearly
+  dominant over its semitone neighbours or is a strong local peak (≥15% of the
+  strongest peak in the 150–1500 Hz register).
+- **Spectrograms:** rendered with `ffmpeg showspectrumpic` to
+  `.cache/audio/spectrograms/` (all music, ambient and representative SFX).
+  Inspected: clear harmonic melody lines, visible section changes in explore
+  and battle, shaker/arpeggio rhythm in explore, dense growl formant banding in
+  `bossRoar`, splash + bubble specks in `waterBurst`, bell partials in
+  `lightBurst`/`tameLoop`, birdsong chirp arcs over broadband wind in
+  `meadow`.
+- **Size:** `public/audio/` totals **8.77 MB** including `manifest.json`
+  (71 SFX files + 9 music files + 1 ambience file), under the 9 MB budget.
+
+### Version 2 measurements
+
+Measured in a real Chromium page (`.cache/measure-audio-v2.mjs`) against the
+local preview on port 5193 using `AnalyserNode` taps (`createDebugAnalyser`)
+on the master, music and ambience buses. Results are saved in
+`.cache/audio-v2-measure.json`.
+
+**Title start and unlock**
+
+| Check | Result |
+| --- | --- |
+| `unlock()` promise resolved | 169 ms |
+| title state active | 169 ms |
+| first audible title sample (> −50 dBFS) | 230 ms (first sampled level −40.8 dBFS) |
+| decoded/started first | `music/title.ogg` first, before background prefetch |
+| double `unlock()` (including concurrent) | one AudioContext, one title source, no errors |
+| background prefetch | 81 buffers, 0 failed, 2.73 s |
+| `setMusic('explore')` before `unlock()` | after unlock state `explore`, files `music/explore.ogg`, no errors |
+| title ambience | started; ambience bus −34.99 dBFS vs music bus −27.27 dBFS (7.72 dB below music; bus target 0.312 at music 0.7) |
+
+**Music RMS at slider values** (title loop, same 2.5 s bar segment after the
+fade-in, ambience off, master post-compressor):
+
+| Music slider | Measured RMS | RMS dBFS | vs 100% | vs old effective gain 1.0 | Expected vs old |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 0 | silent | — | — | −∞ dB |
+| 0.35 | 0.02577 | −31.78 dBFS | −10.81 dB | −14.11 dB | −14.24 dB |
+| 0.70 | 0.05879 | −24.61 dBFS | −3.64 dB | −6.94 dB | −7.02 dB |
+| 1.00 | 0.08945 | −20.97 dBFS | 0 dB | −3.30 dB | −3.30 dB |
+
+The small deviations from the theoretical curve are musical dynamics between
+the measurement windows (≤ 0.3 dB); slider 0 measured exactly zero. The
+`0.7` setting is ~7 dB below the old unity-gain level and `1.0` is 3.3 dB
+below it.
+
+**New / improved sounds playing in the browser** (SFX slider 0.85, music
+silent; 700 ms analyser window, 50 ms max RMS window):
+
+| Sound | Voices | RMS dBFS | Max 50 ms RMS dBFS | Peak dBFS |
+| --- | --- | --- | --- | --- |
+| `hitHeavy` | 1 | −18.70 | −10.72 | −4.83 |
+| `abilityReady` | 1 | −27.48 | −20.15 | −13.71 |
+| `denied` | 1 | −32.76 | −22.68 | −12.05 |
+| `tutorialStep` | 1 | −23.61 | −18.38 | −10.91 |
+| `hit` | 1 | −22.06 | −12.23 | −6.68 |
+| `critHit` | 1 | −19.62 | −11.02 | −5.61 |
+
+All six played with `voiceCount = 1`, the expected `lastPlay` record and no
+runtime errors. At the default 70% music slider (title RMS −24.61 dBFS),
+`hitHeavy`'s max-window RMS is 13.89 dB above the music; `abilityReady`,
+`tutorialStep` and `denied` max windows are 4.5, 6.2 and 1.9 dB above the
+music RMS respectively (peaks −13.7 to −12.1 dBFS), keeping the quiet feedback
+sounds above the score without competing with combat hits. No console or page
+errors occurred in the measurement run.
+
+**Unit tests** (`node_modules/.bin/vitest run src/audio/system.test.ts`, 6
+passing): a small fake `AudioContext` verifies the routing graph
+(`trackGain → musicGain → musicDuck → master → compressor → destination`,
+SFX and stinger SFX → `sfxGain`), live volume updates while the context is
+suspended, exact-zero silence at slider 0, the curve values, ambience
+following the music curve, title-first decode, idempotent double unlock,
+`setMusic` before/after unlock, volumes set before unlock, and the debug
+analyser tap.
+
+**Updated SFX files** (baked with `--only sfx`; music hashes unchanged):
+
+| File | Duration (s) | Peak dBFS | True peak dBTP | LUFS | DC offset |
+| --- | --- | --- | --- | --- | --- |
+| `sfx/hit_1.ogg` | 0.717 | −1.41 | −1.41 | −19.04 | 0.000268 |
+| `sfx/critHit_1.ogg` | 0.948 | −1.79 | −1.78 | −18.24 | 0.000288 |
+| `sfx/hitHeavy_1.ogg` | 0.867 | −1.44 | −1.44 | −17.25 | 0.000055 |
+| `sfx/abilityReady_1.ogg` | 0.764 | −3.46 | −3.46 | −17.37 | 0.000007 |
+| `sfx/denied_1.ogg` | 0.167 | −3.55 | −3.55 | −inf | 0.000148 |
+| `sfx/tutorialStep_1.ogg` | 1.038 | −3.02 | −3.02 | −16.33 | 0.000005 |
+
+Band energy (dBFS, 20–120 / 120–500 / 500–2000 / 2000–5000 / 5000–12000 Hz):
+`hit` −18.2 / −23.8 / −30.3 / −38.3 / −49.8; `critHit` −19.7 / −24.9 / −23.6 /
+−32.1 / −45.8; `hitHeavy` −18.5 / −22.4 / −23.1 / −36.5 / −55.1. All new and
+reworked SFX pass the bake verification (no clipping, DC offset < 0.0003,
+peaks ≤ −1.4 dBFS); `public/audio/` is 8.77 MB with 41 SFX names / 71 SFX
+files. The full music and ambient verification numbers above are unchanged
+because those files were not regenerated.
+
+### Known limits
+
+- Everything was verified by measurement and spectrogram inspection, not by
+  listening; subjective balance between instruments and SFX is tuned by
+  level measurements and the runtime gain map.
+- Individual battle/boss stems are intentionally quieter than −16 LUFS because
+  the pair is mastered so the **sum** hits −16 LUFS.
+- The ambient bed is intentionally below music loudness (−21 LUFS file) and
+  follows the music slider curve; SFX are peak-normalised rather than
+  LUFS-normalised because many are shorter than an EBU loudness integration
+  window, and their relative mix is set by `SFX_GAIN` in `src/audio/config.ts`.
+- `denied` is deliberately quiet and short (0.17 s); its max 50 ms RMS is only
+  ~1.9 dB above title music at the default slider, though its peak is ~12 dB
+  above the music RMS.
+- `hit`/`critHit`/`hitHeavy` are tonal-noise composites verified by spectrum
+  and levels rather than by ear; the subjective "punch" remains a judgement
+  call.

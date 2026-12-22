@@ -1,0 +1,566 @@
+import type { Game } from './sim.ts';
+import type { EnemyState, HeroState, InputFrame } from './entities.ts';
+import { TUNING } from './tuning.ts';
+import { angleDiff, clamp, dist, mulberry32, randRange, wrapAngle, yawFromDir } from './util.ts';
+
+interface Threat {
+  time: number;
+  dirX: number;
+  dirZ: number;
+  key: string;
+}
+
+export interface BotState {
+  autoAim: boolean;
+  rng: () => number;
+  dodgeSkill: number;
+  dodgeChance: number;
+  dodgeLead: number;
+  reactionTime: number;
+  aimError: number;
+  aimErrorT: number;
+  swapHoldT: number;
+  decisions: Map<string, 'dodge' | 'ignore' | 'done'>;
+  threatSeen: Map<string, number>;
+  strafeDir: number;
+  strafeT: number;
+  stuckT: number;
+  lastX: number;
+  lastZ: number;
+  moveBlockT: number;
+  blockDir: number;
+  tempThreat: Threat;
+  wantsBoon: string[];
+  orbitT: number;
+}
+
+export function createBot(seed: number, autoAim = false): BotState {
+  const rng = mulberry32(seed ^ 0x9e3779b9);
+  const dodgeSkill = rng();
+  const cfg = TUNING.bot;
+  const deg = Math.PI / 180;
+  return {
+    autoAim, rng, dodgeSkill,
+    dodgeChance: cfg.dodgeChance,
+    dodgeLead: cfg.dodgeLead,
+    reactionTime: cfg.reactionBase + (rng() * 2 - 1) * cfg.reactionVar,
+    aimError: (rng() * 2 - 1) * cfg.aimErrorDeg * deg,
+    aimErrorT: randRange(rng, cfg.aimErrorRefresh[0], cfg.aimErrorRefresh[1]),
+    swapHoldT: 0,
+    decisions: new Map(),
+    threatSeen: new Map(),
+    strafeDir: rng() < 0.5 ? -1 : 1,
+    strafeT: 0,
+    stuckT: 0,
+    lastX: 0, lastZ: 0,
+    moveBlockT: 0,
+    blockDir: 0,
+    tempThreat: { time: Infinity, dirX: 0, dirZ: 1, key: '' },
+    wantsBoon: [],
+    orbitT: 0,
+  };
+}
+
+function canDodge(hero: HeroState): boolean {
+  if (hero.dodgeCharges <= 0 || hero.dodgeActive) return false;
+  // a dodge cuts through any attack phase, the same rule the player gets
+  if (hero.leapDur > 0 || hero.dashT > 0 || hero.castKind !== null) return false;
+  return true;
+}
+
+function addThreat(bot: BotState, time: number, dx: number, dz: number, key: string): void {
+  const t = bot.tempThreat;
+  if (time < t.time) {
+    t.time = time;
+    t.dirX = dx;
+    t.dirZ = dz;
+    t.key = key;
+  }
+}
+
+function perpAway(px: number, pz: number, heroX: number, heroZ: number): { x: number; z: number } {
+  // perpendicular to direction (px,pz), on the side the hero is already on
+  const nx = -pz;
+  const nz = px;
+  const side = (heroX * nx + heroZ * nz) >= 0 ? 1 : -1;
+  return { x: nx * side, z: nz * side };
+}
+
+function norm(x: number, z: number): { x: number; z: number } {
+  const l = Math.hypot(x, z) || 1;
+  return { x: x / l, z: z / l };
+}
+
+function evaluateThreats(game: Game, hero: HeroState, bot: BotState): void {
+  const t = bot.tempThreat;
+  t.time = Infinity;
+  t.key = '';
+  t.dirX = 0; t.dirZ = 1;
+
+  for (const e of game.enemies) {
+    if (e.state === 'dead' || e.state === 'purified') continue;
+    const keyBase = `${e.id}:${e.attackSeq}`;
+    if (e.state === 'telegraph') {
+      const left = Math.max(0, e.attackDur - e.attackT);
+      if (e.wild === 'fernhop' && e.attackKind === 'pounce') {
+        const dx = hero.x - e.attackX;
+        const dz = hero.z - e.attackZ;
+        if (Math.hypot(dx, dz) <= TUNING.enemies.fernhop.pounceRadius + 0.15) {
+          const away = norm(dx || (hero.x - e.x), dz || (hero.z - e.z));
+          addThreat(bot, left, away.x, away.z, keyBase);
+        }
+      } else if (e.wild === 'zephyrPip' && e.attackKind === 'darts') {
+        const dirX = Math.sin(e.attackDir);
+        const dirZ = Math.cos(e.attackDir);
+        const rx = hero.x - e.x;
+        const rz = hero.z - e.z;
+        const along = rx * dirX + rz * dirZ;
+        const lateral = Math.abs(rx * dirZ - rz * dirX);
+        if (along > -0.3 && along < 9.5 + 1 && lateral <= along * 0.3 + 0.75) {
+          const p = perpAway(dirX, dirZ, rx, rz);
+          const travel = Math.max(0, along) / TUNING.enemies.zephyrPip.dartSpeed;
+          addThreat(bot, left + travel, p.x, p.z, keyBase);
+        }
+      } else if (e.wild === 'honeyguard' && e.attackKind === 'slam') {
+        const dx = hero.x - e.x;
+        const dz = hero.z - e.z;
+        const d = Math.hypot(dx, dz);
+        const ang = Math.abs(angleDiff(yawFromDir(dx, dz), e.attackDir));
+        if (d <= TUNING.enemies.honeyguard.slamRange + 0.2 && ang <= TUNING.enemies.honeyguard.slamAngle / 2 + 0.08) {
+          const away = norm(dx, dz);
+          addThreat(bot, left, away.x, away.z, keyBase);
+        }
+      } else if (e.wild === 'honeyguard' && e.attackKind === 'charge') {
+        const dirX = Math.sin(e.attackDir);
+        const dirZ = Math.cos(e.attackDir);
+        const rx = hero.x - e.x;
+        const rz = hero.z - e.z;
+        const along = rx * dirX + rz * dirZ;
+        const lateral = Math.abs(rx * dirZ - rz * dirX);
+        if (along > -0.3 && along < TUNING.enemies.honeyguard.chargeRange + 1 && lateral <= TUNING.enemies.honeyguard.chargeWidth / 2 + 0.55) {
+          const p = perpAway(dirX, dirZ, rx, rz);
+          addThreat(bot, left, p.x, p.z, keyBase);
+        }
+      } else if (e.isBoss) {
+        const b = e as import('./entities.ts').BossState;
+        if (e.attackKind === 'charge') {
+          const dirX = Math.sin(e.attackDir);
+          const dirZ = Math.cos(e.attackDir);
+          const rx = hero.x - b.x;
+          const rz = hero.z - b.z;
+          const along = rx * dirX + rz * dirZ;
+          const lateral = Math.abs(rx * dirZ - rz * dirX);
+          if (along > -0.5 && along < b.chargeMax + 1 && lateral <= TUNING.boss.chargeWidth / 2 + 0.55) {
+            const p = perpAway(dirX, dirZ, rx, rz);
+            addThreat(bot, left, p.x, p.z, keyBase);
+          }
+        } else if (e.attackKind === 'stomp') {
+          const dx = hero.x - b.x;
+          const dz = hero.z - b.z;
+          if (Math.hypot(dx, dz) <= TUNING.boss.stompRadius + 0.2) {
+            const away = norm(dx, dz);
+            addThreat(bot, left, away.x, away.z, keyBase);
+          }
+        } else if (e.attackKind === 'roots') {
+          for (const r of b.roots) {
+            const dx = hero.x - r.x;
+            const dz = hero.z - r.z;
+            if (Math.hypot(dx, dz) <= r.radius + 0.15) {
+              const away = norm(dx, dz);
+              addThreat(bot, left, away.x, away.z, keyBase);
+              break;
+            }
+          }
+        } else if (e.attackKind === 'storm') {
+          // storm windup: move away from the boss centre
+          const dx = hero.x - b.x;
+          const dz = hero.z - b.z;
+          if (Math.hypot(dx, dz) <= 4.0) {
+            const away = norm(dx, dz);
+            addThreat(bot, left, away.x, away.z, keyBase);
+          }
+        }
+      }
+    } else if (e.state === 'phase' && e.isBoss) {
+      const b = e as import('./entities.ts').BossState;
+      if (!b.phaseShockDone) {
+        const dx = hero.x - b.x;
+        const dz = hero.z - b.z;
+        if (Math.hypot(dx, dz) <= TUNING.boss.transitionShockRadius + 0.2) {
+          const left = Math.max(0, b.attackDur - b.attackT);
+          const away = norm(dx, dz);
+          addThreat(bot, left, away.x, away.z, keyBase);
+        }
+      }
+    } else if (e.state === 'charge') {
+      const dirX = Math.sin(e.attackDir);
+      const dirZ = Math.cos(e.attackDir);
+      const rx = hero.x - e.x;
+      const rz = hero.z - e.z;
+      const along = rx * dirX + rz * dirZ;
+      const lateral = Math.abs(rx * dirZ - rz * dirX);
+      const width = e.isBoss ? TUNING.boss.chargeWidth : TUNING.enemies.honeyguard.chargeWidth;
+      const speed = e.isBoss ? TUNING.boss.chargeSpeed : TUNING.enemies.honeyguard.chargeSpeed;
+      if (along > -0.6 && along < 12 && lateral <= width / 2 + 0.55) {
+        const p = perpAway(dirX, dirZ, rx, rz);
+        const time = Math.max(0, along / speed);
+        addThreat(bot, time + 0.01, p.x, p.z, keyBase);
+      }
+    }
+  }
+  // incoming enemy projectiles
+  for (const p of game.projectiles) {
+    if (p.owner !== 'enemy' || p.dead) continue;
+    const rx = hero.x - p.x;
+    const rz = hero.z - p.z;
+    const v2 = p.vx * p.vx + p.vz * p.vz;
+    if (v2 < 0.01) continue;
+    const tClose = -(rx * p.vx + rz * p.vz) / v2;
+    if (tClose < -0.05 || tClose > 0.4) continue;
+    const cx = rx + p.vx * tClose;
+    const cz = rz + p.vz * tClose;
+    const cd = Math.hypot(cx, cz);
+    if (cd <= p.radius + hero.radius + 0.45) {
+      let dx = cx;
+      let dz = cz;
+      if (cd < 0.05) {
+        dx = p.vz;
+        dz = -p.vx;
+      }
+      const n = norm(dx, dz);
+      addThreat(bot, Math.max(0, tClose), n.x, n.z, `proj:${p.id}`);
+    }
+  }
+}
+
+export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 60): void {
+  frame.autoAim = bot.autoAim;
+  frame.moveX = 0; frame.moveZ = 0;
+  frame.attackHeld = false; frame.attackPressed = false;
+  frame.dodgePressed = false; frame.qPressed = false; frame.ePressed = false;
+  frame.swapPressed = false; frame.pickHero = -1; frame.tameHeld = false; frame.pausePressed = false;
+  if (game.mode !== 'playing') return;
+  const hero = game.activeHero();
+  if (hero.down) return;
+  bot.swapHoldT = Math.max(0, bot.swapHoldT - dt);
+  bot.aimErrorT -= dt;
+  if (bot.aimErrorT <= 0) {
+    const deg = Math.PI / 180;
+    bot.aimError = (bot.rng() * 2 - 1) * TUNING.bot.aimErrorDeg * deg;
+    bot.aimErrorT = randRange(bot.rng, TUNING.bot.aimErrorRefresh[0], TUNING.bot.aimErrorRefresh[1]);
+  }
+
+  // target selection
+  let combatTarget: EnemyState | null = null;
+  let bestD = Infinity;
+  for (const e of game.enemies) {
+    if (e.state === 'dead' || e.state === 'purified') continue;
+    const d = dist(e.x, e.z, hero.x, hero.z);
+    if (e.wavering) continue;
+    if (d < bestD) {
+      bestD = d;
+      combatTarget = e;
+    }
+  }
+  // tame target candidate (bot skill affects how eagerly it goes for tames)
+  let tameTarget: EnemyState | null = null;
+  let tameD = Infinity;
+  for (const e of game.enemies) {
+    if (!e.wavering || e.state === 'dead' || e.state === 'purified') continue;
+    const d = dist(e.x, e.z, hero.x, hero.z);
+    if (d > 10.5) continue;
+    const remain = (1 - e.tameProgress) * TUNING.enemies.tameTime;
+    if (e.waverT < remain + d / hero.speed + 0.22) continue;
+    if (d < tameD) {
+      tameD = d;
+      tameTarget = e;
+    }
+  }
+  if (tameTarget) {
+    const key = `tame:${tameTarget.id}`;
+    let want = bot.decisions.get(key);
+    if (!want) {
+      want = bot.rng() < TUNING.bot.tameChance ? 'dodge' : 'ignore';
+      bot.decisions.set(key, want);
+    }
+    if (want !== 'dodge') tameTarget = null;
+  } else {
+    // ok
+  }
+  // attack wavering enemies only if we are not going to tame in time
+  if (!combatTarget) {
+    // only wavering enemies remain; if not tameable, finish them
+    for (const e of game.enemies) {
+      if (e.state === 'dead' || e.state === 'purified') continue;
+      if (tameTarget === e) continue;
+      const d = dist(e.x, e.z, hero.x, hero.z);
+      if (d < bestD) {
+        bestD = d;
+        combatTarget = e;
+      }
+    }
+  }
+  let target = combatTarget;
+  let targetDist = bestD;
+  if (tameTarget && hero.hp > hero.maxHp * 0.18) {
+    target = tameTarget;
+    targetDist = tameD;
+  } else {
+    // attack any remaining wavering enemy we decided not to tame
+    for (const e of game.enemies) {
+      if (e.state === 'dead' || e.state === 'purified') continue;
+      const d = dist(e.x, e.z, hero.x, hero.z);
+      if (d < bestD) {
+        bestD = d;
+        combatTarget = e;
+      }
+    }
+    target = combatTarget;
+    targetDist = bestD;
+  }
+  const taming = !!(tameTarget && target === tameTarget && hero.hp > hero.maxHp * 0.18);
+
+  // explicit-aim mode aims with a human 8-degree wobble; auto mode leaves it to the lock
+  let aimX = Math.sin(hero.yaw);
+  let aimZ = Math.cos(hero.yaw);
+  if (!bot.autoAim) {
+    if (target) {
+      const dx = target.x - hero.x;
+      const dz = target.z - hero.z;
+      const d = Math.hypot(dx, dz) || 1;
+      const yaw = Math.atan2(dx, dz) + bot.aimError;
+      aimX = Math.sin(yaw);
+      aimZ = Math.cos(yaw);
+      frame.cursorX = hero.x + aimX * d;
+      frame.cursorZ = hero.z + aimZ * d;
+    } else {
+      frame.cursorX = hero.x + aimX * 5;
+      frame.cursorZ = hero.z + aimZ * 5;
+    }
+    frame.aimX = aimX;
+    frame.aimZ = aimZ;
+  }
+
+  // threat evaluation with human reaction time
+  evaluateThreats(game, hero, bot);
+  const threat = bot.tempThreat;
+  let dodgingNow = false;
+  let braceForDodge = false;
+  if (threat.time < Infinity) {
+    const key = threat.key;
+    let decision = bot.decisions.get(key);
+    if (!decision) {
+      decision = bot.rng() < bot.dodgeChance ? 'dodge' : 'ignore';
+      bot.decisions.set(key, decision);
+      bot.dodgeLead = 0.09 + bot.rng() * 0.09;
+      if (bot.decisions.size > 400) bot.decisions.clear();
+    }
+    let seen = bot.threatSeen.get(key);
+    if (seen === undefined) {
+      seen = game.time;
+      bot.threatSeen.set(key, seen);
+      if (bot.threatSeen.size > 400) bot.threatSeen.clear();
+    }
+    const sinceSeen = game.time - seen;
+    const reacting = sinceSeen >= bot.reactionTime;
+    if (threat.time <= 0.8) braceForDodge = true;
+    if (decision === 'dodge' && reacting) {
+      if (threat.time <= bot.dodgeLead) {
+        if (canDodge(hero)) {
+          bot.decisions.set(key, 'done');
+          frame.dodgePressed = true;
+          frame.moveX = threat.dirX;
+          frame.moveZ = threat.dirZ;
+          dodgingNow = true;
+        }
+      }
+    }
+  }
+
+  // swap logic
+  let desiredSwap = -1;
+  const canSwapNow = !hero.dodgeActive && hero.leapDur <= 0 && hero.dashT <= 0 && hero.castKind === null;
+  if (canSwapNow && !dodgingNow) {
+    // reaction swap: enemy marked with the active element -> swap to a different element to detonate it
+    let reactTarget: EnemyState | null = null;
+    let reactD = Infinity;
+    for (const e of game.enemies) {
+      if (e.state === 'dead' || e.state === 'purified' || e.graceT > 0) continue;
+      if (!e.mark || e.mark !== hero.element) continue;
+      const d = dist(e.x, e.z, hero.x, hero.z);
+      if (d <= 3.0 + e.radius && d < reactD) {
+        reactD = d;
+        reactTarget = e;
+      }
+    }
+    if (reactTarget) {
+      let bestCand = -1;
+      for (const h of game.heroes) {
+        if (h.down || h.index === hero.index || h.cooldowns.swap > 0) continue;
+        if (h.element === reactTarget.mark) continue;
+        if (bestCand < 0) bestCand = h.index;
+      }
+      if (bestCand >= 0) desiredSwap = bestCand;
+    }
+    if (desiredSwap >= 0 && bot.swapHoldT <= 0) {
+      // don't swap into a wavering tame target
+      if (!taming) {
+        frame.pickHero = desiredSwap;
+        frame.attackHeld = false;
+        bot.swapHoldT = TUNING.bot.swapInterval;
+      }
+    }
+  }
+
+  // movement and attacks
+  let moveX = 0;
+  let moveZ = 0;
+  if (dodgingNow) {
+    // already set from threat dir
+    moveX = frame.moveX;
+    moveZ = frame.moveZ;
+  } else if (target) {
+    const dx = target.x - hero.x;
+    const dz = target.z - hero.z;
+    const d = Math.hypot(dx, dz) || 1;
+    const nx = dx / d;
+    const nz = dz / d;
+    const isRanged = hero.id === 'rippleDrake';
+    const desired = taming ? 1.9 : isRanged ? 6.4 : target.isBoss ? 2.7 : 1.9;
+    bot.strafeT -= 1 / 60;
+    if (bot.strafeT <= 0) {
+      bot.strafeT = 1.2 + bot.rng() * 1.4;
+      bot.strafeDir = bot.rng() < 0.5 ? -1 : 1;
+    }
+    if (taming) {
+      if (d > 2.2) {
+        moveX = nx; moveZ = nz;
+      } else if (d < 1.1) {
+        moveX = -nx * 0.6; moveZ = -nz * 0.6;
+      }
+      if (d <= TUNING.enemies.tameRange + target.radius * 0.25 - 0.15) frame.tameHeld = true;
+    } else {
+      if (d > desired + 0.35) {
+        moveX = nx; moveZ = nz;
+      } else if (d < desired - 0.6) {
+        moveX = -nx; moveZ = -nz;
+      } else {
+        // orbit target
+        moveX = -nz * bot.strafeDir;
+        moveZ = nx * bot.strafeDir;
+      }
+      frame.cursorX = target.x;
+      frame.cursorZ = target.z;
+      // attacks
+      const inMeleeRange = d <= (isRanged ? 11 : target.isBoss ? 3.3 : 2.35) + target.radius * 0.5;
+      const aggro = hero.hp > hero.maxHp * 0.12;
+      if (inMeleeRange && aggro && frame.pickHero < 0 && !braceForDodge) frame.attackHeld = true;
+      // abilities
+      const cdQ = hero.cooldowns.q;
+      const cdE = hero.cooldowns.e;
+      // abilities pressed mid-swing sit in the input buffer until the recovery starts
+      const canAct = !hero.dodgeActive && hero.leapDur <= 0 && hero.dashT <= 0 && hero.castKind === null && !braceForDodge;
+      if (canAct) {
+        if (cdQ <= 0) {
+          if (hero.id === 'cinderKit' && d <= 6.0 && d >= 1.0) frame.qPressed = true;
+          else if (hero.id === 'cometPup' && d <= 8.6 && d >= 1.3) frame.qPressed = true;
+          else if (hero.id === 'rippleDrake' && d <= 9.6 && d >= 1.5) frame.qPressed = true;
+        }
+        if (cdE <= 0) {
+          if (hero.id === 'cinderKit') {
+            if (d <= 5.2) frame.ePressed = true;
+          } else if (hero.id === 'cometPup') {
+            const bossThreat = game.boss && game.boss.state !== 'purified' && game.boss.state !== 'stunned';
+            const many = game.enemies.length >= 2;
+            if (bossThreat || many || hero.hp < hero.maxHp * 0.65) frame.ePressed = true;
+          } else if (hero.id === 'rippleDrake') {
+            if (hero.hp < hero.maxHp * 0.42) frame.ePressed = true;
+          }
+        }
+      }
+    }
+  } else {
+    // no target: travel to the next islet by finding the bridge head first
+    const nextIslet = game.islet + 1;
+    if (nextIslet <= 4 && game.mode === 'playing') {
+      const isl = game.isletCenter(nextIslet);
+      const cur = game.isletCenter(game.islet);
+      const dx = isl.x - cur.x;
+      const dz = isl.z - cur.z;
+      const l = Math.hypot(dx, dz) || 1;
+      const ux = dx / l;
+      const uz = dz / l;
+      const rx = hero.x - cur.x;
+      const rz = hero.z - cur.z;
+      const s = rx * ux + rz * uz; // distance along centre line
+      const lateral = rx * -uz + rz * ux;
+      const entryS = cur.radius - 1.6;
+      const insideCur = Math.hypot(rx, rz) <= cur.radius + 0.4;
+      let tx = isl.x;
+      let tz = isl.z;
+      if (insideCur) {
+        if (Math.abs(lateral) > 1.15) {
+          // step onto the centre line just inside the rim
+          const sIn = Math.min(s, entryS - 1.2);
+          tx = cur.x + ux * sIn;
+          tz = cur.z + uz * sIn;
+        } else if (s < entryS + 0.7) {
+          // walk straight along the line through the bridge head
+          tx = cur.x + ux * (entryS + 1.4);
+          tz = cur.z + uz * (entryS + 1.4);
+        }
+      }
+      const mdx = tx - hero.x;
+      const mdz = tz - hero.z;
+      const d = Math.hypot(mdx, mdz);
+      if (d > 0.35) {
+        moveX = mdx / d;
+        moveZ = mdz / d;
+        frame.cursorX = hero.x + moveX * 5;
+        frame.cursorZ = hero.z + moveZ * 5;
+      }
+    }
+  }
+
+  // stuck detection while trying to travel
+  if (moveX !== 0 || moveZ !== 0) {
+    if (bot.moveBlockT > 0) {
+      bot.moveBlockT -= 1 / 60;
+      const ox = moveX;
+      const oz = moveZ;
+      moveX = ox * Math.cos(0.9) - oz * Math.sin(0.9);
+      moveZ = ox * Math.sin(0.9) + oz * Math.cos(0.9);
+    }
+  }
+  frame.moveX = moveX;
+  frame.moveZ = moveZ;
+
+  // apply stuck check on movement toward objective
+  const moved = Math.hypot(hero.x - bot.lastX, hero.z - bot.lastZ);
+  if ((moveX !== 0 || moveZ !== 0) && !hero.dodgeActive && moved < 0.005) {
+    bot.stuckT += 1 / 60;
+    if (bot.stuckT > 0.5) {
+      bot.stuckT = 0;
+      bot.moveBlockT = 0.7;
+      bot.strafeDir *= -1;
+    }
+  } else if (moved > 0.02) {
+    bot.stuckT = 0;
+  }
+  bot.lastX = hero.x;
+  bot.lastZ = hero.z;
+  if (bot.autoAim) {
+    frame.cursorX = hero.x;
+    frame.cursorZ = hero.z;
+    frame.aimX = 0;
+    frame.aimZ = -1;
+  }
+}
+
+export function pickBotBoon(choices: { id: string }[], prefs: string[]): string {
+  for (const pref of prefs) {
+    const found = choices.find((c) => c.id === pref);
+    if (found) return found.id;
+  }
+  return choices[0]?.id ?? '';
+}

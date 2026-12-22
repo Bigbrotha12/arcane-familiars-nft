@@ -1,0 +1,807 @@
+import {
+  Vector3, Group, Mesh, OctahedronGeometry, RingGeometry, MeshStandardMaterial, MeshBasicMaterial,
+  BackSide, DoubleSide, AdditiveBlending,
+} from 'three';
+import type { CreatureId, CreatureView, VfxSystem, WorldView, AudioSystem, UiSystem } from './core/contracts.ts';
+import { loadCreatures, createCreature } from './creatures/index.ts';
+import { createWorld } from './world/index.ts';
+import { createStage } from './stage/index.ts';
+import { createVfx } from './vfx/index.ts';
+import { createAudio } from './audio/index.ts';
+import { createUi } from './ui/index.ts';
+import { RunFlow } from './game/run.ts';
+import { InputManager } from './game/input.ts';
+import { createInputFrame } from './game/entities.ts';
+import type { InputFrame } from './game/entities.ts';
+import { FIXED_DT, TITLE_ORBIT_SPEED, TUNING } from './game/tuning.ts';
+import { loadSave } from './game/save.ts';
+import { wrapAngle } from './game/util.ts';
+import { ASSIST_COLORS } from './game/assist.ts';
+import { damageHero, downHero, reviveLongestDown } from './game/combat.ts';
+
+const params = new URLSearchParams(location.search);
+const seedParam = params.get('seed');
+const seed = seedParam !== null && seedParam !== '' && Number.isFinite(Number(seedParam))
+  ? Number(seedParam) >>> 0
+  : (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
+const autoplay = params.get('autoplay') === '1';
+const skipParam = params.get('skip');
+const skipTo = skipParam !== null && skipParam !== '' && Number.isFinite(Number(skipParam))
+  ? Math.max(0, Math.min(4, Math.floor(Number(skipParam))))
+  : null;
+
+const canvas = document.getElementById('game') as HTMLCanvasElement;
+const uiRoot = document.getElementById('ui-root') as HTMLElement;
+const loadingEl = document.getElementById('loading');
+
+const save = loadSave();
+const quality = save.settings.quality;
+const stage = createStage(canvas, quality);
+const world: WorldView = createWorld(quality);
+const vfx = createVfx();
+const audio: AudioSystem = createAudio();
+const ui: UiSystem = createUi(uiRoot);
+vfx.setGround((x, z) => world.heightAt(x, z));
+stage.scene.add(world.root);
+stage.scene.add(vfx.root);
+
+const input = new InputManager(document, window);
+const frame = createInputFrame();
+let run: RunFlow | null = null;
+
+// --- creature view management ---
+interface EnemyViewEntry {
+  view: CreatureView;
+  baseScale: number;
+  lastAnimSeq: number;
+  lastFlashSeq: number;
+  lastHitSeq: number;
+  squashT: number;
+  squashDur: number;
+  squashDirX: number;
+  squashDirZ: number;
+  squashStrength: number;
+  blight: number;
+  dying: boolean;
+  dyingT: number;
+  dyingDur: number;
+  dyingKind: 'dead' | 'tamed';
+  playStart: boolean;
+}
+
+interface AssistViewEntry {
+  view: CreatureView;
+  ring: Mesh;
+  lastAnimSeq: number;
+  lastFlashSeq: number;
+}
+
+const heroViews: CreatureView[] = [];
+const heroLastAnim: number[] = [0, 0, 0];
+const heroLastFlash: number[] = [0, 0, 0];
+const enemyViews = new Map<number, EnemyViewEntry>();
+const assistViews = new Map<number, AssistViewEntry>();
+const goneById = new Map<number, { kind: 'dead' | 'tamed'; x: number; z: number; yaw: number }>();
+
+interface CrystalView { group: Group; shards: Group; ring: Mesh; lastFlash: number; phase: number; radius: number; }
+const crystalViews = new Map<number, CrystalView>();
+const dropViews = new Map<number, { mesh: Mesh; heal: boolean }>();
+const shardGeo = new OctahedronGeometry(1, 0);
+const crystalRingGeo = new RingGeometry(0.72, 1.0, 28);
+const assistRingGeo = new RingGeometry(0.76, 1.0, 32);
+const crystalOutlineMat = new MeshBasicMaterial({ color: 0x1e1b4b, side: BackSide });
+const crystalMats = {
+  heal: new MeshStandardMaterial({ color: 0x7ef7e6, emissive: 0x14b8a6, emissiveIntensity: 1.25, roughness: 0.22, metalness: 0.08, flatShading: true }),
+  mote: new MeshStandardMaterial({ color: 0xffe28a, emissive: 0xf59e0b, emissiveIntensity: 1.25, roughness: 0.22, metalness: 0.08, flatShading: true }),
+};
+const crystalRingMats = {
+  heal: new MeshBasicMaterial({ color: 0x5ff5e4, transparent: true, opacity: 0.55, side: DoubleSide, depthWrite: false, blending: AdditiveBlending }),
+  mote: new MeshBasicMaterial({ color: 0xffd76a, transparent: true, opacity: 0.55, side: DoubleSide, depthWrite: false, blending: AdditiveBlending }),
+};
+const dropMats = {
+  heal: new MeshBasicMaterial({ color: 0x8ffff0 }),
+  mote: new MeshBasicMaterial({ color: 0xffe28a }),
+};
+
+function makeCrystalView(kind: 'heal' | 'mote', phase: number, radius: number): CrystalView {
+  const group = new Group();
+  const shards = new Group();
+  const mat = crystalMats[kind];
+  const addShard = (sx: number, sy: number, sz: number, px: number, py: number, pz: number, rz: number) => {
+    const main = new Mesh(shardGeo, mat);
+    main.scale.set(sx, sy, sz);
+    main.position.set(px, py, pz);
+    main.rotation.z = rz;
+    const outline = new Mesh(shardGeo, crystalOutlineMat);
+    outline.scale.set(sx * 1.16 + 0.02, sy * 1.12 + 0.02, sz * 1.16 + 0.02);
+    outline.position.copy(main.position);
+    outline.rotation.z = rz;
+    shards.add(outline);
+    shards.add(main);
+  };
+  addShard(0.24, 0.5, 0.24, 0, 0.5, 0, 0.12);
+  addShard(0.16, 0.34, 0.16, -0.25, 0.28, 0.05, 0.42);
+  addShard(0.14, 0.3, 0.14, 0.23, 0.25, -0.04, -0.36);
+  group.add(shards);
+  const ring = new Mesh(crystalRingGeo, crystalRingMats[kind]);
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.06;
+  const rs = radius * 1.9;
+  ring.scale.set(rs, rs, rs);
+  group.add(ring);
+  return { group, shards, ring, lastFlash: 0, phase, radius };
+}
+
+function clearPickupViews(): void {
+  for (const v of crystalViews.values()) stage.scene.remove(v.group);
+  crystalViews.clear();
+  for (const v of dropViews.values()) stage.scene.remove(v.mesh);
+  dropViews.clear();
+}
+
+function syncPickupViews(game: NonNullable<RunFlow['game']>, realDt: number, time: number): void {
+  const seen = new Set<number>();
+  for (const c of game.crystals) {
+    seen.add(c.id);
+    let cv = crystalViews.get(c.id);
+    if (!cv) {
+      cv = makeCrystalView(c.kind, c.phase, c.radius);
+      stage.scene.add(cv.group);
+      crystalViews.set(c.id, cv);
+    }
+    cv.group.position.set(c.x, world.heightAt(c.x, c.z), c.z);
+    cv.group.visible = c.alive;
+    if (!c.alive) continue;
+    cv.shards.rotation.y += realDt * (0.75 + (c.phase % 0.4));
+    cv.shards.position.y = 0.02 + Math.sin(time * 2.1 + c.phase) * 0.09;
+    let pulse = 1;
+    if (c.flashSeq !== cv.lastFlash) {
+      cv.lastFlash = c.flashSeq;
+      cv.group.scale.setScalar(1.22);
+    } else if (cv.group.scale.x > 1.001) {
+      cv.group.scale.setScalar(Math.max(1, cv.group.scale.x - realDt * 2.6));
+    }
+    pulse = cv.group.scale.x;
+    const ringPulse = rsPulse(time, c.phase, pulse);
+    cv.ring.scale.set(cv.radius * 1.9 * ringPulse, cv.radius * 1.9 * ringPulse, 1);
+  }
+  for (const [id, cv] of crystalViews) {
+    if (!seen.has(id)) {
+      stage.scene.remove(cv.group);
+      crystalViews.delete(id);
+    }
+  }
+  const seenDrops = new Set<number>();
+  for (const d of game.drops) {
+    seenDrops.add(d.id);
+    let dv = dropViews.get(d.id);
+    if (!dv) {
+      const mesh = new Mesh(shardGeo, dropMats[d.kind]);
+      mesh.scale.set(0.16, 0.24, 0.16);
+      stage.scene.add(mesh);
+      dv = { mesh, heal: d.kind === 'heal' };
+      dropViews.set(d.id, dv);
+    }
+    const y = world.heightAt(d.x, d.z) + 0.62 + Math.sin(time * 7 + d.id) * 0.09;
+    dv.mesh.position.set(d.x, y, d.z);
+    dv.mesh.rotation.y += realDt * 3.2;
+    dv.mesh.visible = d.alive;
+  }
+  for (const [id, dv] of dropViews) {
+    if (!seenDrops.has(id)) {
+      stage.scene.remove(dv.mesh);
+      dropViews.delete(id);
+    }
+  }
+}
+
+function rsPulse(time: number, phase: number, scale: number): number {
+  return scale * (0.92 + 0.1 * Math.sin(time * 2.6 + phase));
+}
+
+const liveEnemyIds = new Set<number>();
+const liveAssistIds = new Set<number>();
+const removeEnemyIds: number[] = [];
+const removeAssistIds: number[] = [];
+let lastGeneration = -1;
+let titleHeroReady = false;
+const titleSpots = [
+  { x: 3.25, z: 0.5, yaw: 0.25 },
+  { x: 4.45, z: 1.0, yaw: -0.1 },
+  { x: 2.15, z: 1.3, yaw: 0.45 },
+];
+
+function clearEnemyViews(): void {
+  for (const entry of enemyViews.values()) entry.view.dispose();
+  enemyViews.clear();
+  for (const entry of assistViews.values()) {
+    entry.view.dispose();
+    stage.scene.remove(entry.ring);
+    (entry.ring.material as MeshBasicMaterial).dispose();
+  }
+  assistViews.clear();
+  goneById.clear();
+}
+
+function resetHeroViews(): void {
+  for (let i = 0; i < 3; i++) {
+    heroLastAnim[i] = -1;
+    heroLastFlash[i] = 0;
+  }
+  titleHeroReady = false;
+}
+
+function animView(
+  view: CreatureView, lastSeq: number, anim: { name: string | null; duration: number; seq: number },
+): number {
+  if (anim.seq === lastSeq) return lastSeq;
+  if (anim.name) view.play(anim.name as Parameters<CreatureView['play']>[0], anim.duration);
+  else view.stopAnim();
+  return anim.seq;
+}
+
+function updateCreatureView(view: CreatureView, dt: number): void {
+  const r = view.root;
+  const px = r.position.x, py = r.position.y, pz = r.position.z;
+  const ry = r.rotation.y;
+  const sx = r.scale.x, sy = r.scale.y, sz = r.scale.z;
+  r.position.set(0, 0, 0);
+  r.rotation.y = 0;
+  r.scale.set(1, 1, 1);
+  r.updateMatrixWorld(true);
+  view.update(dt);
+  r.position.set(px, py, pz);
+  r.rotation.y = ry;
+  r.scale.set(sx, sy, sz);
+}
+
+function updateTitleHeroes(realDt: number): void {
+  for (let i = 0; i < 3; i++) {
+    const view = heroViews[i];
+    if (!view) continue;
+    view.root.visible = true;
+    const spot = titleSpots[i];
+    const y = world.heightAt(spot.x, spot.z);
+    if (!titleHeroReady) {
+      view.root.position.set(spot.x, y, spot.z);
+      view.root.rotation.y = spot.yaw;
+      view.stopAnim();
+    }
+    view.root.position.set(spot.x, y, spot.z);
+    view.root.rotation.y = spot.yaw;
+    view.setBlight(0);
+    view.setDissolve(0);
+    view.setOutline(null);
+    view.setLocomotion(0, 0);
+    updateCreatureView(view, realDt);
+  }
+  titleHeroReady = true;
+}
+
+function syncGameViews(game: RunFlow['game'], realDt: number, alpha: number): void {
+  if (!game) return;
+  // hero transform helper
+  const updateHero = (i: number) => {
+    const view = heroViews[i];
+    if (!view) return;
+    const h = game.heroes[i];
+    const visible = h.active || (game.mode === 'defeat' && h.index === game.activeIndex && h.down);
+    view.root.visible = visible;
+    if (!visible) return;
+    const x = h.prevX + (h.x - h.prevX) * alpha;
+    const z = h.prevZ + (h.z - h.prevZ) * alpha;
+    const yOff = h.prevY + (h.y - h.prevY) * alpha;
+    view.root.position.set(x, world.heightAt(x, z) + yOff, z);
+    view.root.rotation.y = h.yaw;
+    const moved = Math.hypot(h.x - h.prevX, h.z - h.prevZ);
+    const sp01 = Math.min(1, moved / FIXED_DT / h.speed);
+    const turn = Math.round(wrapAngle(h.yaw - h.prevYaw) / FIXED_DT);
+    view.setLocomotion(game.mode === 'playing' ? sp01 : 0, turn);
+    if (h.anim.seq !== heroLastAnim[i]) {
+      heroLastAnim[i] = animView(view, heroLastAnim[i], h.anim);
+    }
+    if (h.flashSeq !== heroLastFlash[i]) {
+      heroLastFlash[i] = h.flashSeq;
+      view.flash(h.flashColor, h.flashDur);
+    }
+    view.setBlight(0);
+    view.setDissolve(0);
+    view.setOutline(game.bondedT > 0 && h.active ? TUNING.visual.bondedOutline : null);
+    updateCreatureView(view, realDt);
+  };
+  for (let i = 0; i < 3; i++) updateHero(i);
+
+  // enemy views
+  const liveIds = liveEnemyIds;
+  liveIds.clear();
+  for (const e of game.enemies) {
+    liveIds.add(e.id);
+    let entry = enemyViews.get(e.id);
+    if (!entry) {
+      const view = createCreature(e.wild as CreatureId);
+      stage.scene.add(view.root);
+      const scale = TUNING.visual.enemyScale * (e.elite ? TUNING.visual.eliteScale : 1);
+      view.root.scale.setScalar(scale);
+      entry = {
+        view, baseScale: scale, lastAnimSeq: -1, lastFlashSeq: 0, lastHitSeq: 0,
+        squashT: 1, squashDur: TUNING.impact.squashDur, squashDirX: 0, squashDirZ: 1, squashStrength: 0,
+        blight: 1, dying: false, dyingT: 0, dyingDur: 0.7, dyingKind: 'dead', playStart: false,
+      };
+      enemyViews.set(e.id, entry);
+    }
+    const view = entry.view;
+    const x = e.prevX + (e.x - e.prevX) * alpha;
+    const z = e.prevZ + (e.z - e.prevZ) * alpha;
+    const yOff = e.prevY + (e.y - e.prevY) * alpha;
+    view.root.position.set(x, world.heightAt(x, z) + yOff, z);
+    view.root.rotation.y = e.yaw;
+    const moved = Math.hypot(e.x - e.prevX, e.z - e.prevZ);
+    const sp01 = Math.min(1, moved / FIXED_DT / Math.max(1, e.speed));
+    const turn = Math.round(wrapAngle(e.yaw - e.prevYaw) / FIXED_DT);
+    view.setLocomotion(game.mode === 'playing' ? sp01 : 0, turn);
+    if (e.anim.seq !== entry.lastAnimSeq) entry.lastAnimSeq = animView(view, entry.lastAnimSeq, e.anim);
+    if (e.flashSeq !== entry.lastFlashSeq) {
+      entry.lastFlashSeq = e.flashSeq;
+      view.flash(e.flashColor, e.isBoss && e.state === 'phase' ? 0.4 : 0.14);
+    }
+    if (e.hitSeq !== entry.lastHitSeq) {
+      entry.lastHitSeq = e.hitSeq;
+      entry.squashT = 0;
+      entry.squashDur = TUNING.impact.squashDur;
+      entry.squashDirX = e.hitDirX;
+      entry.squashDirZ = e.hitDirZ;
+      entry.squashStrength = e.hitStrength;
+    }
+    if (entry.squashT < entry.squashDur) {
+      entry.squashT += realDt;
+      const p = Math.min(1, entry.squashT / entry.squashDur);
+      const pulse = Math.sin(p * Math.PI);
+      const amp = entry.squashStrength * 0.34 * pulse;
+      const cos = Math.cos(e.yaw);
+      const sin = Math.sin(e.yaw);
+      const lx = cos * entry.squashDirX - sin * entry.squashDirZ;
+      const lz = sin * entry.squashDirX + cos * entry.squashDirZ;
+      const wx = lx * lx;
+      const wz = lz * lz;
+      const b = entry.baseScale;
+      const comp = amp * 0.46;
+      const bulge = amp * 0.18;
+      view.root.scale.set(
+        b * (1 - comp * wx + bulge * (1 - wx)),
+        b * (1 + bulge * 0.55),
+        b * (1 - comp * wz + bulge * (1 - wz)),
+      );
+    } else {
+      view.root.scale.setScalar(entry.baseScale);
+    }
+    const purified = e.isBoss && (e.state as string) === 'purified';
+    const targetBlight = purified ? 0 : (e.wavering ? Math.max(0, 1 - e.tameProgress * 0.85) : 1);
+    entry.blight += (targetBlight - entry.blight) * Math.min(1, realDt * 2.2);
+    view.setBlight(entry.blight);
+    view.setDissolve(0);
+    view.setOutline(e.wavering ? TUNING.visual.tameOutline : (e.elite ? TUNING.visual.eliteOutline : null));
+    updateCreatureView(view, realDt);
+  }
+  // removed enemies fade out
+  removeEnemyIds.length = 0;
+  for (const [id, entry] of enemyViews) {
+    if (liveIds.has(id)) continue;
+    if (!entry.dying) {
+      const gone = goneById.get(id);
+      if (!gone) {
+        entry.view.dispose();
+        removeEnemyIds.push(id);
+        continue;
+      }
+      entry.dying = true;
+      entry.dyingT = 0;
+      entry.dyingKind = gone.kind;
+      entry.dyingDur = gone.kind === 'tamed' ? 0.85 : 0.65;
+      entry.playStart = false;
+      entry.view.root.position.set(gone.x, world.heightAt(gone.x, gone.z), gone.z);
+      entry.view.root.rotation.y = gone.yaw;
+    }
+    entry.dyingT += realDt;
+    const p = Math.min(1, entry.dyingT / entry.dyingDur);
+    if (!entry.playStart) {
+      entry.playStart = true;
+      entry.view.play(entry.dyingKind === 'tamed' ? 'happy' : 'faint', entry.dyingKind === 'tamed' ? 0.5 : 0.55);
+      entry.view.setLocomotion(0, 0);
+    }
+    if (entry.dyingKind === 'tamed') {
+      entry.view.setOutline(TUNING.visual.tameOutline);
+      entry.blight += (0 - entry.blight) * Math.min(1, realDt * 5);
+      entry.view.setBlight(entry.blight);
+      entry.view.setDissolve(Math.max(0, (p - 0.45) / 0.55));
+    } else {
+      entry.view.setBlight(Math.max(0.35, 1 - p * 0.5));
+      entry.view.setDissolve(Math.max(0, (p - 0.2) / 0.8));
+    }
+    updateCreatureView(entry.view, realDt);
+    if (entry.dyingT >= entry.dyingDur) {
+      entry.view.dispose();
+      removeEnemyIds.push(id);
+    }
+  }
+  for (let i = 0; i < removeEnemyIds.length; i++) enemyViews.delete(removeEnemyIds[i]);
+  // assists
+  const liveAssists = liveAssistIds;
+  liveAssists.clear();
+  for (const a of game.assists) {
+    liveAssists.add(a.id);
+    let entry = assistViews.get(a.id);
+    if (!entry) {
+      const view = createCreature(a.wild as CreatureId);
+      stage.scene.add(view.root);
+      view.root.scale.setScalar(TUNING.visual.enemyScale * (1 + TUNING.assist.levelVisualStep * (a.level - 1)));
+      const ring = new Mesh(assistRingGeo, new MeshBasicMaterial({
+        color: ASSIST_COLORS[a.wild], transparent: true, opacity: 0.85,
+        side: DoubleSide, depthWrite: false, blending: AdditiveBlending,
+      }));
+      ring.rotation.x = -Math.PI / 2;
+      stage.scene.add(ring);
+      entry = { view, ring, lastAnimSeq: -1, lastFlashSeq: 0 };
+      assistViews.set(a.id, entry);
+    }
+    const view = entry.view;
+    const x = a.prevX + (a.x - a.prevX) * alpha;
+    const z = a.prevZ + (a.z - a.prevZ) * alpha;
+    const floatY = a.wild === 'zephyrPip' ? 0.35 : 0;
+    const ringScale = Math.max(0.55, TUNING.enemies[a.wild].radius * 1.65);
+    const ringPulse = 1 + Math.sin(game.time * 4 + a.id) * 0.05;
+    entry.ring.visible = true;
+    entry.ring.position.set(x, world.heightAt(x, z) + 0.05, z);
+    entry.ring.scale.setScalar(ringScale * ringPulse);
+    view.root.position.set(x, world.heightAt(x, z) + floatY, z);
+    view.root.rotation.y = a.yaw;
+    view.root.scale.setScalar(TUNING.visual.enemyScale * (1 + TUNING.assist.levelVisualStep * (a.level - 1)));
+    view.setOutline(a.level > 1 ? TUNING.visual.eliteOutline : null);
+    const moved = Math.hypot(a.x - a.prevX, a.z - a.prevZ);
+    view.setLocomotion(Math.min(1, moved / FIXED_DT / 6), Math.round(wrapAngle(a.yaw - a.prevYaw) / FIXED_DT));
+    if (a.anim.seq !== entry.lastAnimSeq) entry.lastAnimSeq = animView(view, entry.lastAnimSeq, a.anim);
+    if (a.flashSeq !== entry.lastFlashSeq) {
+      entry.lastFlashSeq = a.flashSeq;
+      view.flash(a.flashColor, 0.14);
+    }
+    view.setBlight(0);
+    view.setDissolve(0);
+    updateCreatureView(view, realDt);
+  }
+  removeAssistIds.length = 0;
+  for (const [id, entry] of assistViews) {
+    if (liveAssists.has(id)) continue;
+    entry.view.dispose();
+    stage.scene.remove(entry.ring);
+    (entry.ring.material as MeshBasicMaterial).dispose();
+    removeAssistIds.push(id);
+  }
+  for (let i = 0; i < removeAssistIds.length; i++) assistViews.delete(removeAssistIds[i]);
+}
+
+// world grass pushers / focus reused objects
+const pushPool: { x: number; z: number; r: number }[] = Array.from({ length: 12 }, () => ({ x: 0, z: 0, r: 0.7 }));
+const pushList: { x: number; z: number; r: number }[] = [];
+const focusVec = new Vector3();
+
+function updateWorldAndAudio(realDt: number, frameIn: InputFrame): void {
+  const game = run?.game ?? null;
+  let n = 0;
+  pushList.length = 0;
+  const addPush = (x: number, z: number, r: number) => {
+    if (n >= 12) return;
+    const p = pushPool[n++];
+    p.x = x; p.z = z; p.r = r;
+    pushList.push(p);
+  };
+  if (run && run.mode === 'title') {
+    const ang = run.titleTime * TITLE_ORBIT_SPEED;
+    const tx = 1.2 + Math.sin(ang) * 1.3;
+    const tz = 0.7 + Math.cos(ang) * 1.2;
+    focusVec.set(tx, world.heightAt(tx, tz) + 1.0, tz);
+    addPush(tx, tz, 1.2);
+    audio.setListener(tx, tz);
+  } else if (game) {
+    const h = game.activeHero();
+    focusVec.set(h.x, world.heightAt(h.x, h.z) + 1.0, h.z);
+    addPush(h.x, h.z, 1.0);
+    for (const e of game.enemies) addPush(e.x, e.z, Math.max(0.8, e.radius * 1.6));
+    for (const a of game.assists) addPush(a.x, a.z, 0.7);
+    audio.setListener(h.x, h.z);
+  } else {
+    focusVec.set(0, 1, 0);
+  }
+  world.setGrassPushers(pushList);
+  const worldDt = run?.mode === 'paused' ? 0 : realDt;
+  world.update(worldDt, focusVec);
+  audio.update(realDt);
+  void frameIn;
+}
+
+// loading
+async function boot(): Promise<void> {
+  try {
+    await loadCreatures();
+  } catch (err) {
+    console.error('creature load failed', err);
+  }
+  for (let i = 0; i < 3; i++) {
+    const id = (['cinderKit', 'cometPup', 'rippleDrake'] as const)[i];
+    const view = createCreature(id);
+    stage.scene.add(view.root);
+    view.root.scale.setScalar(TUNING.visual.heroScale);
+    heroViews.push(view);
+  }
+  if (loadingEl) loadingEl.classList.add('is-gone');
+
+  // Quality is baked into the scene at load, so a change waits for the title screen instead of ending the run.
+  let wantedQuality = quality;
+  let reloading = false;
+  run = new RunFlow({
+    stage, world, vfx, audio, ui, save, seed,
+    onSettingsApplied: (s) => {
+      input.aimMode = s.aim;
+      wantedQuality = s.quality;
+    },
+  });
+  input.aimMode = save.settings.aim;
+  input.enabled = false;
+  input.onSkip = () => run?.skipTutorial();
+
+  const unlockAudio = () => {
+    void audio.unlock();
+    window.removeEventListener('pointerdown', unlockAudio);
+    window.removeEventListener('keydown', unlockAudio);
+    window.removeEventListener('touchstart', unlockAudio);
+  };
+  window.addEventListener('pointerdown', unlockAudio);
+  window.addEventListener('keydown', unlockAudio);
+  window.addEventListener('touchstart', unlockAudio);
+  let gatePadRaf = 0;
+  const gatePadPoll = () => {
+    if (typeof navigator !== 'undefined' && navigator.getGamepads) {
+      for (const p of navigator.getGamepads()) {
+        if (!p) continue;
+        if (p.buttons.some((b) => b.pressed) || p.axes.some((a) => Math.abs(a) > 0.4)) {
+          void audio.unlock();
+          gatePadRaf = 0;
+          return;
+        }
+      }
+    }
+    gatePadRaf = requestAnimationFrame(gatePadPoll);
+  };
+  const skipGate = autoplay || skipTo !== null;
+  if (!skipGate) gatePadPoll();
+
+  // Losing focus mid-fight pauses instead of letting the meadow run on unattended.
+  const pauseOnLeave = () => { run?.requestPause(); };
+  window.addEventListener('blur', pauseOnLeave);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pauseOnLeave(); });
+
+  // --- debug API (dev builds only) ---
+  if (import.meta.env.DEV) {
+    const w = window as unknown as { __game?: Record<string, unknown> };
+    w.__game = {
+      state(): unknown {
+        const g = run?.game ?? null;
+        if (!g) return { mode: run?.mode ?? 'none' };
+        return {
+          mode: run?.mode,
+          gameMode: g.mode,
+          islet: g.islet,
+          time: Number(g.time.toFixed(2)),
+          director: g.director.state,
+          wave: g.director.waveIndex,
+          enemies: g.enemies.map((e) => ({
+            id: e.id, wild: e.wild, hp: Math.round(e.hp), maxHp: e.maxHp, state: e.state,
+            x: Number(e.x.toFixed(2)), z: Number(e.z.toFixed(2)), mark: e.mark, wavering: e.wavering,
+            phase: e.isBoss ? (e as import('./game/entities.ts').BossState).phase : undefined,
+          })),
+          boss: g.boss ? { hp: Math.round(g.boss.hp), maxHp: g.boss.maxHp, phase: g.boss.phase, state: g.boss.state, x: Number(g.boss.x.toFixed(1)), z: Number(g.boss.z.toFixed(1)) } : null,
+          heroes: g.heroes.map((h) => ({
+            id: h.id, hp: Math.round(h.hp), maxHp: h.maxHp, active: h.active, down: h.down,
+            x: Number(h.x.toFixed(2)), z: Number(h.z.toFixed(2)), yaw: Number(h.yaw.toFixed(2)), attacking: h.attacking,
+            element: h.element, dodgeCharges: h.dodgeCharges, cooldowns: { q: Number(h.cooldowns.q.toFixed(2)), e: Number(h.cooldowns.e.toFixed(2)), swap: Number(h.cooldowns.swap.toFixed(2)) },
+          })),
+          activeIndex: g.activeIndex,
+          boons: Array.from(g.boons),
+          bonded: Number(g.bondedT.toFixed(2)),
+          waveTotal: g.director.waveTotal,
+          maxTokens: g.maxTokens,
+          crystalsAlive: g.crystals.filter((c) => c.alive).length,
+          drops: g.drops.length,
+          gusts: g.gustZones.length,
+          rings: g.ringAttacks.length,
+          combo: g.combo,
+          stats: g.stats,
+          tutorialFlags: g.tutorialFlags,
+          bridgeOpen: [0, 1, 2, 3].map((i) => world.isBridgeOpen(i)),
+          tutorialActive: run?.tutorialActive ?? false,
+          tutorial: run?.game?.tutorial?.debugInfo() ?? null,
+          denied: { ...g.denied },
+          targeted: g.activeHero().targetId,
+          aimMode: save.settings.aim,
+          tutorialDone: save.tutorialDone,
+          autoAim: g.frame ? g.frame.autoAim : false,
+          autopilot: run?.autopilot,
+          timescale: run?.timescale,
+          god: g.god,
+        };
+      },
+      skipTo(n: number): void {
+        if (!run) return;
+        const target = Math.max(0, Math.min(4, Math.floor(Number(n) || 0)));
+        if (run.mode === 'title') {
+          const btn = document.querySelector('[data-testid="title-play"]') as HTMLElement | null;
+          if (btn) btn.click();
+          run.startRun({ islet: target });
+        } else {
+          run.skipTo(target);
+        }
+      },
+      god(on: boolean): void {
+        if (run) run.debugGod = !!on;
+        if (run?.game) run.game.god = !!on;
+        if (on && run?.tutorialActive) run.skipTutorial();
+      },
+      killAll(): void {
+        run?.game?.killAll();
+      },
+      giveBoon(id: string): void {
+        run?.game?.giveBoon(id);
+      },
+      autopilot(on: boolean): void {
+        run?.setAutopilot(!!on);
+      },
+      timescale(n: number): void {
+        if (!run) return;
+        const v = Number(n);
+        if (Number.isFinite(v) && v > 0) run.timescale = Math.min(8, Math.max(0.1, v));
+      },
+      debugPerfectDodge(): boolean {
+        const g = run?.game;
+        if (!g) return false;
+        const h = g.activeHero();
+        h.dodgeActive = true;
+        h.dodgeT = 0.02;
+        h.dodgeDirX = 1;
+        h.dodgeDirZ = 0;
+        h.anim.name = 'dodge';
+        h.anim.duration = 0.28;
+        h.anim.seq++;
+        return damageHero(g, h, 5, 'debug') === 'perfect';
+      },
+      debugAssist(wild: 'fernhop' | 'zephyrPip' | 'honeyguard', dx = 2.6, dz = 0, hp = 140): string {
+        const g = run?.game;
+        if (!g) return 'no-game';
+        const h = g.activeHero();
+        const a = g.addAssist(wild);
+        a.attackCd = 0;
+        const e = g.spawnEnemy(wild, h.x + dx, h.z + dz);
+        e.graceT = 0;
+        e.state = 'stunned';
+        e.stunT = 999;
+        e.attackCd = 999;
+        e.waverUsed = true;
+        e.hp = hp;
+        e.maxHp = Math.max(e.maxHp, hp);
+        return `assist ${a.id} vs enemy ${e.id}`;
+      },
+      debugCrystal(kind: 'heal' | 'mote', dist = 1.1, need = true): { x: number; z: number } | null {
+        const g = run?.game;
+        if (!g) return null;
+        const h = g.activeHero();
+        const list = g.crystals.filter((c) => c.alive && c.kind === kind && c.islet === g.islet);
+        list.sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z));
+        const c = list[0];
+        if (!c) return null;
+        if (need) {
+          if (kind === 'heal') {
+            for (const hh of g.heroes) hh.hp = Math.min(hh.hp, hh.maxHp * 0.5);
+          } else {
+            h.cooldowns.q = 3;
+            h.cooldowns.e = 2.4;
+          }
+        }
+        const ang = Math.atan2(h.x - c.x || 0.2, h.z - c.z || 1);
+        h.x = c.x + Math.sin(ang) * dist;
+        h.z = c.z + Math.cos(ang) * dist;
+        h.prevX = h.x;
+        h.prevZ = h.z;
+        h.vx = 0;
+        h.vz = 0;
+        return { x: c.x, z: c.z };
+      },
+      debugReviveScene(): string {
+        const g = run?.game;
+        if (!g) return 'no-game';
+        if (!g.heroes.some((h) => h.down)) downHero(g, g.activeHero());
+        const back = reviveLongestDown(g, TUNING.reviveOnTame, 'tame');
+        return back?.name ?? 'none';
+      },
+    };
+  }
+
+  if (gatePadRaf) {
+    cancelAnimationFrame(gatePadRaf);
+    gatePadRaf = 0;
+  }
+  // Not awaited: the meadow must already be moving behind the "press any key" screen.
+  void run.boot({ skipGate, autoplay, skipTo }).then(() => {
+    input.reset();
+    void audio.unlock();
+  });
+
+  let last = performance.now();
+  const loop = (now: number): void => {
+    requestAnimationFrame(loop);
+    const rawDt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+    last = now;
+    const simDt = stage.begin(rawDt);
+    if (!run) {
+      stage.render();
+      return;
+    }
+    if (wantedQuality !== quality && run.mode === 'title' && !reloading) {
+      reloading = true;
+      window.location.reload();
+    }
+    input.enabled = run.acceptsInput;
+    if (input.enabled && run.game) {
+      const h = run.game.activeHero();
+      input.poll(rawDt, h.x, world.heightAt(h.x, h.z), h.z, stage, frame);
+    } else {
+      // clear one-shot fields without stomping bot output
+      frame.autoAim = false;
+      frame.attackPressed = false;
+      frame.dodgePressed = false;
+      frame.qPressed = false;
+      frame.ePressed = false;
+      frame.swapPressed = false;
+      frame.pickHero = -1;
+      frame.pausePressed = false;
+      frame.attackHeld = false;
+      frame.tameHeld = false;
+      frame.moveX = 0;
+      frame.moveZ = 0;
+      frame.autoAim = false;
+    }
+    run.update(frame, simDt, rawDt);
+
+    if (run.generation !== lastGeneration) {
+      lastGeneration = run.generation;
+      clearEnemyViews();
+      clearPickupViews();
+      resetHeroViews();
+      if (run.game) {
+        for (const g of run.game.gone) goneById.set(g.id, { kind: g.kind, x: g.x, z: g.z, yaw: g.yaw });
+      }
+      stage.snap();
+    }
+    if (run.game) {
+      // track gone records for fade-outs
+      for (const g of run.game.gone) {
+        if (!goneById.has(g.id)) goneById.set(g.id, { kind: g.kind, x: g.x, z: g.z, yaw: g.yaw });
+      }
+    }
+
+    if (run.mode === 'title') {
+      // hide game entities while on title
+      for (const entry of enemyViews.values()) entry.view.root.visible = false;
+      for (const entry of assistViews.values()) { entry.view.root.visible = false; entry.ring.visible = false; }
+      updateTitleHeroes(rawDt);
+    } else if (run.game) {
+      const alpha = run.game.alpha;
+      syncGameViews(run.game, rawDt, alpha);
+      syncPickupViews(run.game, rawDt, performance.now() / 1000);
+    }
+
+    updateWorldAndAudio(rawDt, frame);
+    const camera = stage.camera;
+    vfx.update(rawDt, camera);
+    stage.render();
+  };
+  requestAnimationFrame(loop);
+}
+
+void boot();
