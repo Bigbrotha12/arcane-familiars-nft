@@ -9,6 +9,8 @@ import { DungeonFailScene } from './scenes/DungeonFailScene';
 import { DESIGN_WIDTH, DESIGN_HEIGHT } from './ui/layout';
 
 export const gameConfig: Phaser.Types.Core.GameConfig = {
+  // The site's CSP blocks blob: images, which Phaser's default XHR image loading needs.
+  loader: { imageLoadType: 'HTMLImageElement' },
   type: Phaser.AUTO,
   width: DESIGN_WIDTH,
   height: DESIGN_HEIGHT,
