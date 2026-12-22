@@ -1,0 +1,182 @@
+import type { AimMode, TutorialStepId, TutorialView } from '../core/contracts.ts';
+import { clearChildren, keycapEl } from './dom.ts';
+import { clamp, progressRatio } from './format.ts';
+import { gemMarkup, icon } from './icons.ts';
+import { elementInfo } from './data.ts';
+import { BASE_REACTIONS, LESSON_ORDER, lessonContent } from './lessons.ts';
+
+export class TutorialPanel {
+  readonly layer: HTMLElement;
+  private card: HTMLElement;
+  private dotsEl: HTMLElement;
+  private stepCountEl: HTMLElement;
+  private iconEl: HTMLElement;
+  private titleEl: HTMLElement;
+  private bodyEl: HTMLElement;
+  private keysEl: HTMLElement;
+  private diagramEl: HTMLElement;
+  private progressTextEl: HTMLElement;
+  private progressFillEl: HTMLElement;
+  private announceEl: HTMLElement;
+  private skipBtn: HTMLButtonElement;
+  private aimMode: AimMode = 'auto';
+  private current: TutorialView | null = null;
+  private lastStep: TutorialStepId | null = null;
+  private lastMode: AimMode | null = null;
+  private lastDone = false;
+  private lastAnnounce = '';
+  onSkip: (() => void) | null = null;
+
+  constructor() {
+    this.layer = document.createElement('div');
+    this.layer.className = 'layer tutorial-layer';
+    this.layer.dataset.testid = 'tutorial-panel';
+    this.layer.setAttribute('role', 'region');
+    this.layer.setAttribute('aria-label', 'Tutorial');
+    this.layer.hidden = true;
+    const dots = LESSON_ORDER.map((_, i) => `<span class="tut-dot" data-step-dot="${i}"></span>`).join('');
+    this.layer.innerHTML = `
+      <div class="card tutorial-card" data-testid="tutorial-card">
+        <div class="tut-head">
+          <div class="tut-dots" aria-hidden="true">${dots}</div>
+          <span class="tut-step-count"></span>
+        </div>
+        <div class="tut-title-row">
+          <span class="tut-step-icon" aria-hidden="true"></span>
+          <h2 class="tut-title"></h2>
+          <span class="tut-progress-badge"><span class="tut-progress-text"></span></span>
+          <span class="tut-check" aria-hidden="true">${icon('check')}</span>
+        </div>
+        <p class="tut-body"></p>
+        <div class="tut-keys"></div>
+        <div class="tut-diagram" hidden></div>
+        <div class="tut-progress-track" aria-hidden="true"><span class="tut-progress-fill"></span></div>
+        <div class="tut-footer">
+          <span class="tut-hint">At your own pace</span>
+          <button type="button" class="tutorial-skip" data-testid="tutorial-skip">Skip tutorial <kbd class="keycap tiny">T</kbd></button>
+        </div>
+        <div class="sr-only tut-announce" aria-live="polite"></div>
+      </div>`;
+    this.card = this.layer.querySelector('.tutorial-card') as HTMLElement;
+    this.dotsEl = this.layer.querySelector('.tut-dots') as HTMLElement;
+    this.stepCountEl = this.layer.querySelector('.tut-step-count') as HTMLElement;
+    this.iconEl = this.layer.querySelector('.tut-step-icon') as HTMLElement;
+    this.titleEl = this.layer.querySelector('.tut-title') as HTMLElement;
+    this.bodyEl = this.layer.querySelector('.tut-body') as HTMLElement;
+    this.keysEl = this.layer.querySelector('.tut-keys') as HTMLElement;
+    this.diagramEl = this.layer.querySelector('.tut-diagram') as HTMLElement;
+    this.progressTextEl = this.layer.querySelector('.tut-progress-text') as HTMLElement;
+    this.progressFillEl = this.layer.querySelector('.tut-progress-fill') as HTMLElement;
+    this.announceEl = this.layer.querySelector('.tut-announce') as HTMLElement;
+    this.skipBtn = this.layer.querySelector('.tutorial-skip') as HTMLButtonElement;
+    this.skipBtn.addEventListener('click', () => this.onSkip?.());
+  }
+
+  setAimMode(mode: AimMode): void {
+    if (mode !== 'auto' && mode !== 'mouse') return;
+    if (this.aimMode === mode) return;
+    this.aimMode = mode;
+    if (this.current) this.renderStep(this.normalizedStep(this.current), mode);
+  }
+
+  update(view: TutorialView | null): void {
+    if (!view) {
+      if (this.current) {
+        this.current = null;
+        this.layer.hidden = true;
+        this.card.classList.remove('is-done');
+        this.lastDone = false;
+      }
+      return;
+    }
+    const step = this.normalizedStep(view);
+    const wasHidden = this.layer.hidden;
+    this.current = view;
+    if (step !== this.lastStep || this.aimMode !== this.lastMode) {
+      this.renderStep(step, this.aimMode);
+      this.lastStep = step;
+      this.lastMode = this.aimMode;
+      this.lastDone = false;
+      this.card.classList.remove('is-done');
+    }
+    if (wasHidden) {
+      this.layer.hidden = false;
+      this.layer.classList.remove('is-open');
+      void this.layer.offsetWidth;
+      this.layer.classList.add('is-open');
+    }
+    const total = Math.max(1, Math.round(view.total) || LESSON_ORDER.length);
+    const index = clamp(Math.round(view.index), 0, total - 1);
+    const goal = Math.max(1, Math.round(view.goal) || 1);
+    const shown = view.done ? goal : clamp(Math.floor(view.progress + 1e-4), 0, goal);
+    const countText = `${index + 1} / ${total}`;
+    if (this.stepCountEl.textContent !== countText) this.stepCountEl.textContent = countText;
+    const dots = this.dotsEl.children;
+    for (let i = 0; i < dots.length; i++) {
+      const dot = dots[i] as HTMLElement;
+      const isDone = i < index || (view.done && i === index);
+      const isCurrent = i === index && !view.done;
+      dot.classList.toggle('is-done', isDone && i < total);
+      dot.classList.toggle('is-current', isCurrent && i < total);
+      dot.classList.toggle('is-hidden-dot', i >= total);
+    }
+    const progText = `${shown} / ${goal}`;
+    if (this.progressTextEl.textContent !== progText) this.progressTextEl.textContent = progText;
+    const pct = `${Math.round((view.done ? 1 : progressRatio(view.progress, goal)) * 100)}%`;
+    if (this.progressFillEl.style.width !== pct) this.progressFillEl.style.width = pct;
+    if (view.done !== this.lastDone) {
+      this.lastDone = view.done;
+      this.card.classList.toggle('is-done', view.done);
+    }
+    const content = lessonContent(step, this.aimMode);
+    const announce = view.done
+      ? `${content.title} — done!`
+      : `${content.title}. Step ${index + 1} of ${total}. ${shown} of ${goal}.`;
+    if (announce !== this.lastAnnounce) {
+      this.lastAnnounce = announce;
+      this.announceEl.textContent = announce;
+    }
+  }
+
+  private normalizedStep(view: TutorialView): TutorialStepId {
+    return LESSON_ORDER.includes(view.step) ? view.step : 'move';
+  }
+
+  private renderStep(step: TutorialStepId, mode: AimMode): void {
+    const content = lessonContent(step, mode);
+    this.card.dataset.step = step;
+    this.iconEl.innerHTML = icon(content.icon);
+    this.titleEl.textContent = content.title;
+    this.bodyEl.textContent = content.body;
+    clearChildren(this.keysEl);
+    for (const group of content.keyGroups) {
+      const row = document.createElement('span');
+      row.className = 'tut-key-group';
+      for (const label of group.keys) {
+        row.appendChild(keycapEl(label, label.length > 2 ? 'wide tut-keycap' : 'tut-keycap'));
+      }
+      if (group.label) {
+        const l = document.createElement('span');
+        l.className = 'tut-key-label';
+        l.textContent = group.label;
+        row.appendChild(l);
+      }
+      this.keysEl.appendChild(row);
+    }
+    this.diagramEl.hidden = !content.diagram;
+    if (content.diagram) this.renderDiagram(this.diagramEl);
+  }
+
+  private renderDiagram(host: HTMLElement): void {
+    host.innerHTML = BASE_REACTIONS.map((r) => {
+      const a = elementInfo(r.a);
+      const b = elementInfo(r.b);
+      return `<div class="react-row" aria-label="${a.label} plus ${b.label} equals ${r.name}">
+        <span class="react-gem" aria-hidden="true">${gemMarkup(r.a)}</span><span class="react-el">${a.label}</span>
+        <span class="react-op" aria-hidden="true">+</span>
+        <span class="react-gem" aria-hidden="true">${gemMarkup(r.b)}</span><span class="react-el">${b.label}</span>
+        <span class="react-eq" aria-hidden="true">=</span><span class="react-name">${r.name}</span>
+      </div>`;
+    }).join('');
+  }
+}

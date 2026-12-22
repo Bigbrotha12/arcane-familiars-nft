@@ -1,0 +1,525 @@
+import * as THREE from 'three';
+import type { AnimName, CreatureId, CreatureView } from '../core/contracts.ts';
+import { createCreature, ensureCreature, loadCreatures, CREATURE_IDS } from '../creatures/index.ts';
+import { speciesResourceCount } from '../creatures/resources.ts';
+
+const params = new URLSearchParams(location.search);
+const allMode = params.get('all') === '1';
+const gameCam = params.get('cam') === 'game';
+const idParam = (params.get('id') ?? 'cinderKit') as CreatureId;
+const countParam = Math.max(1, Math.min(12, parseInt(params.get('count') ?? '1', 10) || 1));
+const yawParam = parseFloat(params.get('yaw') ?? (allMode ? '0' : gameCam ? '0.55' : '0.5'));
+const zoomParam = parseFloat(params.get('zoom') ?? '1');
+const animParam = params.get('anim');
+const GAME_ELEV = THREE.MathUtils.degToRad(50);
+
+const ANIM_DURATIONS: Record<AnimName, number> = {
+  attack1: 0.45,
+  attack2: 0.45,
+  attack3: 0.65,
+  cast: 0.8,
+  leap: 0.8,
+  dodge: 0.5,
+  windup: 0.9,
+  charge: 0.9,
+  hurt: 0.35,
+  stun: 1.4,
+  happy: 1.15,
+  faint: 1.0,
+};
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = makeSkyTexture();
+scene.fog = new THREE.Fog(0xffd9b8, 28, 85);
+
+function makeSkyTexture(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = 8;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0.0, '#3563d8');
+  g.addColorStop(0.28, '#4F7BE8');
+  g.addColorStop(0.44, '#7ea2f2');
+  g.addColorStop(0.49, '#FFD9B8');
+  g.addColorStop(0.55, '#a9b6f4');
+  g.addColorStop(0.64, '#4F7BE8');
+  g.addColorStop(1.0, '#3563d8');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 8, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  return tex;
+}
+
+const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.05, 200);
+
+// SPEC lights (creatures use their own toon shader; these light the ground and shadows)
+const sun = new THREE.DirectionalLight(0xffe2b0, 2.7);
+sun.position.set(-7, 11, 8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 45;
+sun.shadow.bias = -0.0006;
+sun.shadow.normalBias = 0.02;
+scene.add(sun);
+scene.add(sun.target);
+const hemi = new THREE.HemisphereLight(0xa9b8ff, 0xffc9a0, 1.15);
+scene.add(hemi);
+
+// ground disc
+const ground = new THREE.Group();
+const grassMat = new THREE.MeshStandardMaterial({ color: 0x7bc950, roughness: 0.95, metalness: 0 });
+const rimMat = new THREE.MeshStandardMaterial({ color: 0x2f8f6b, roughness: 0.95, metalness: 0 });
+const ringMat = new THREE.MeshStandardMaterial({ color: 0x5ab04a, roughness: 0.95, metalness: 0 });
+{
+  const top = new THREE.Mesh(new THREE.CircleGeometry(1, 72), grassMat);
+  top.rotation.x = -Math.PI / 2;
+  top.receiveShadow = true;
+  top.name = 'top';
+  ground.add(top);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.78, 1.0, 72), ringMat);
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.002;
+  ring.receiveShadow = true;
+  ring.name = 'ring';
+  ground.add(ring);
+  const side = new THREE.Mesh(new THREE.CylinderGeometry(1, 0.82, 0.42, 72, 1, true), rimMat);
+  side.position.y = -0.21;
+  side.name = 'side';
+  side.receiveShadow = true;
+  ground.add(side);
+  const under = new THREE.Mesh(new THREE.CircleGeometry(0.82, 48), rimMat);
+  under.rotation.x = Math.PI / 2;
+  under.position.y = -0.42;
+  ground.add(under);
+}
+scene.add(ground);
+function setGroundRadius(r: number): void {
+  for (const ch of ground.children) {
+    if (ch.name === 'top') ch.scale.setScalar(r);
+    else if (ch.name === 'ring') ch.scale.setScalar(r);
+    else if (ch.name === 'side') ch.scale.set(r, 1, r);
+  }
+  const shadowCam = sun.shadow.camera as THREE.OrthographicCamera;
+  const s = Math.max(3, r * 1.15);
+  shadowCam.left = -s;
+  shadowCam.right = s;
+  shadowCam.top = s;
+  shadowCam.bottom = -s;
+  shadowCam.updateProjectionMatrix();
+  sun.target.position.set(0, 1, 0);
+  sun.position.set(-s * 0.75, s * 1.4, s * 0.9);
+}
+
+let creatures: CreatureView[] = [];
+
+const state = {
+  anim: null as AnimName | null,
+  dur: 0.8,
+  loco: [0, 0] as [number, number],
+  blight: 0,
+  frozen: false,
+  frozenT: 0,
+};
+
+let cameraYaw = yawParam;
+const zoom = zoomParam;
+const camTarget = new THREE.Vector3(0, 0.75, 0);
+let camDist = 4.6;
+let camHeight = 0.4;
+let gameRadius = 0;
+
+function setupCamera(single: boolean): void {
+  if (gameCam && single) {
+    const c = creatures[0];
+    const h = Math.max(...creatures.map((cr) => cr.height));
+    const cols = creatures.length > 1 ? Math.min(creatures.length, 4) : 1;
+    const width = creatures.length > 1 ? cols * Math.max(1.6, c.radius * 2.8) : h * 0.8;
+    camTarget.set(0, h * 0.47, 0.12);
+    // projection height of a vertical object at distance R is H*cos(elev)*f / R
+    const elev = GAME_ELEV;
+    const f = window.innerHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)));
+    const rFor90 = ((h * Math.cos(elev) * f) / 90) * zoom;
+    const rForWidth = ((width * f) / 700) * zoom;
+    gameRadius = Math.max(rFor90, rForWidth);
+    camDist = gameRadius;
+    camHeight = 0;
+    return;
+  }
+  gameRadius = 0;
+  if (single && creatures.length === 1) {
+    const c = creatures[0];
+    const isStag = c.id === 'meadowGuardian';
+    const centerY = isStag ? 3.45 : c.height * 0.46;
+    camTarget.set(0, centerY, isStag ? 0.45 : 0.15);
+    camDist = c.height * (isStag ? 3.55 : 2.75) * zoom;
+    camHeight = camDist * Math.tan(THREE.MathUtils.degToRad(18));
+  } else if (!allMode && creatures.length > 1) {
+    const c = creatures[0];
+    const n = creatures.length;
+    const cols = Math.min(n, 4);
+    const rows = Math.ceil(n / cols);
+    const sx = Math.max(1.7, c.radius * 2.9);
+    const sz = Math.max(1.6, c.radius * 2.6);
+    camTarget.set(0, c.height * 0.42, (rows - 1) * sz * 0.2);
+    camDist = Math.max(4.5, cols * sx * 1.4 + rows * sz * 0.5 + c.height * 1.5) * zoom;
+    camHeight = camDist * Math.tan(THREE.MathUtils.degToRad(18));
+  } else {
+    camTarget.set(-0.7, 1.9, -0.3);
+    camDist = 21 * zoom;
+    camHeight = 3.3 * zoom;
+  }
+}
+
+function updateCamera(): void {
+  const cy = Math.cos(cameraYaw);
+  const sy = Math.sin(cameraYaw);
+  if (gameRadius > 0) {
+    const el = GAME_ELEV;
+    const ce = Math.cos(el),
+      se = Math.sin(el);
+    camera.position.set(
+      camTarget.x + sy * ce * gameRadius,
+      camTarget.y + se * gameRadius,
+      camTarget.z + cy * ce * gameRadius
+    );
+  } else {
+    camera.position.set(camTarget.x + sy * camDist, camTarget.y + camHeight, camTarget.z + cy * camDist);
+  }
+  camera.lookAt(camTarget);
+}
+
+const hud = document.getElementById('hud')!;
+
+function applyStateToCreatures(): void {
+  for (const c of creatures) {
+    c.setBlight(state.blight);
+    c.setLocomotion(state.loco[0], state.loco[1]);
+    if (state.anim) c.play(state.anim, state.dur);
+    else c.stopAnim();
+  }
+}
+
+function stepSim(t: number): void {
+  const dt = 1 / 60;
+  let remaining = t;
+  while (remaining > 1e-6) {
+    const s = Math.min(dt, remaining);
+    for (const c of creatures) c.update(s);
+    remaining -= s;
+  }
+}
+
+function resetCreatures(): void {
+  for (const c of creatures) c.dispose();
+  if (allMode) {
+    creatures = CREATURE_IDS.map((id) => createCreature(id));
+  } else {
+    const n = countParam;
+    creatures = Array.from({ length: n }, () => createCreature(idParam));
+  }
+  for (const c of creatures) scene.add(c.root);
+}
+
+function layoutCreatures(): void {
+  if (creatures.length === 1) {
+    creatures[0].root.position.set(0, 0, 0);
+    creatures[0].root.rotation.y = 0;
+    return;
+  }
+  if (!allMode) {
+    const c = creatures[0];
+    const n = creatures.length;
+    const cols = Math.min(n, 4);
+    const rows = Math.ceil(n / cols);
+    const sx = Math.max(1.7, c.radius * 2.9);
+    const sz = Math.max(1.6, c.radius * 2.6);
+    for (let i = 0; i < n; i++) {
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      creatures[i].root.position.set((col - (cols - 1) / 2) * sx, 0, (row - (rows - 1) / 2) * sz);
+      creatures[i].root.rotation.y = 0;
+    }
+    return;
+  }
+  const layout: Record<string, [number, number, number]> = {
+    cinderKit: [-5.2, 0, -2.0],
+    rippleDrake: [-3.1, 0, -2.0],
+    meadowGuardian: [-0.2, 0, -2.8],
+    honeyguard: [2.8, 0, -1.6],
+    cometPup: [-4.4, 0, 2.3],
+    fernhop: [-2.1, 0, 2.5],
+    zephyrPip: [0.3, 0, 2.4],
+  };
+  for (const c of creatures) {
+    const p = layout[c.id] ?? [0, 0, 0];
+    c.root.position.set(p[0], p[1], p[2]);
+    c.root.rotation.y = 0;
+  }
+}
+
+function updateHud(): void {
+  if (creatures.length === 0) {
+    hud.innerHTML = `<b>${allMode ? 'All creatures' : idParam}</b><br>loading…`;
+    return;
+  }
+  if (allMode) {
+    hud.innerHTML = `<b>All creatures</b><br>${state.anim ? state.anim : state.loco[0] > 0 ? 'run' : 'idle'}${state.frozen ? ` · frozen ${state.frozenT.toFixed(2)}s` : ''}`;
+  } else {
+    const c = creatures[0];
+    const suffix = creatures.length > 1 ? ` ×${creatures.length}` : '';
+    hud.innerHTML = `<b>${c.id}${suffix}</b><br>${state.anim ? state.anim : state.loco[0] > 0 ? 'run' : 'idle'}${state.frozen ? ` · frozen ${state.frozenT.toFixed(2)}s` : ''}`;
+  }
+}
+
+function freeze(tSeconds: number): void {
+  state.frozen = true;
+  state.frozenT = tSeconds;
+  resetCreatures();
+  layoutCreatures();
+  applyStateToCreatures();
+  stepSim(tSeconds);
+  updateHud();
+  renderer.render(scene, camera);
+}
+
+const viewApi = {
+  setYaw(rad: number): void {
+    cameraYaw = rad;
+    updateCamera();
+    renderer.render(scene, camera);
+  },
+  play(anim: AnimName, durationSec?: number): void {
+    state.anim = anim;
+    state.dur = durationSec ?? ANIM_DURATIONS[anim] ?? 0.8;
+    if (state.frozen) {
+      state.frozen = false;
+      state.frozenT = 0;
+      resetCreatures();
+      applyStateToCreatures();
+      layoutCreatures();
+    } else {
+      for (const c of creatures) c.play(state.anim, state.dur);
+    }
+    updateHud();
+  },
+  setLocomotion(speed: number, turn = 0): void {
+    state.loco = [speed, turn];
+    for (const c of creatures) c.setLocomotion(speed, turn);
+    if (state.frozen) {
+      const t = state.frozenT;
+      freeze(t);
+    }
+    updateHud();
+  },
+  setBlight(amount: number): void {
+    state.blight = amount;
+    for (const c of creatures) c.setBlight(amount);
+    renderer.render(scene, camera);
+  },
+  setBlightAt(index: number, amount: number): void {
+    if (creatures[index]) creatures[index].setBlight(amount);
+    renderer.render(scene, camera);
+  },
+  freeze,
+  stopAnim(): void {
+    state.anim = null;
+    for (const c of creatures) c.stopAnim();
+    updateHud();
+  },
+  setDissolve(amount: number): void {
+    for (const c of creatures) c.setDissolve(amount);
+    renderer.render(scene, camera);
+  },
+  setOutline(color: number | null): void {
+    for (const c of creatures) c.setOutline(color);
+    renderer.render(scene, camera);
+  },
+  flash(color: number, seconds: number): void {
+    for (const c of creatures) c.flash(color, seconds);
+  },
+  getInfo(): unknown {
+    return {
+      ids: creatures.map((c) => c.id),
+      frozen: state.frozen,
+      frozenT: state.frozenT,
+      anim: state.anim,
+      loco: state.loco,
+      camera: gameCam ? 'game' : 'studio',
+    };
+  },
+  stats(): unknown {
+    return {
+      drawCalls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles,
+      geometries: renderer.info.memory.geometries,
+      textures: renderer.info.memory.textures,
+      speciesResources: speciesResourceCount(),
+      creatures: creatures.length,
+    };
+  },
+  measure(): unknown {
+    renderer.render(scene, camera);
+    const callsWith = renderer.info.render.calls;
+    const trisWith = renderer.info.render.triangles;
+    const vis = creatures.map((c) => c.root.visible);
+    for (const c of creatures) c.root.visible = false;
+    renderer.render(scene, camera);
+    const callsWithout = renderer.info.render.calls;
+    const trisWithout = renderer.info.render.triangles;
+    for (let i = 0; i < creatures.length; i++) creatures[i].root.visible = vis[i];
+    renderer.render(scene, camera);
+    const frames = 30;
+    const t0 = performance.now();
+    for (let f = 0; f < frames; f++) {
+      for (let i = 0; i < creatures.length; i++) creatures[i].update(1 / 60);
+    }
+    const updateMs = (performance.now() - t0) / frames;
+    return {
+      creatures: creatures.length,
+      creatureDrawCalls: callsWith - callsWithout,
+      creatureTriangles: trisWith - trisWithout,
+      totalDrawCalls: callsWith,
+      updateMsPerFrame: Number(updateMs.toFixed(4)),
+      speciesResources: speciesResourceCount(),
+    };
+  },
+  clear(): void {
+    for (const c of creatures) c.dispose();
+    creatures = [];
+    updateHud();
+    renderer.render(scene, camera);
+  },
+  getBoneWorld(name: string, index = 0): [number, number, number] | null {
+    const c = creatures[index];
+    if (!c) return null;
+    let found: [number, number, number] | null = null;
+    c.root.updateWorldMatrix(true, true);
+    c.root.traverse((o) => {
+      if (o.name === name && (o as THREE.Bone).isBone) {
+        const v = new THREE.Vector3();
+        o.getWorldPosition(v);
+        found = [v.x, v.y, v.z];
+      }
+    });
+    return found;
+  },
+  getMinY(index = 0): number | null {
+    const info = this.getLowestInfo(index);
+    return info ? info[0] : null;
+  },
+  getLowestInfo(index = 0): [number, number, number, number, number, number, number] | null {
+    const c = creatures[index];
+    if (!c) return null;
+    c.root.updateMatrixWorld(true);
+    let best: [number, number, number, number, number, number, number] | null = null;
+    const v = new THREE.Vector3();
+    c.root.traverse((o) => {
+      const mesh = o as THREE.SkinnedMesh;
+      if (!mesh.isSkinnedMesh) return;
+      const u = (mesh.material as THREE.ShaderMaterial).uniforms;
+      if (!u || !u.uHeight) return;
+      mesh.skeleton.update();
+      const pos = mesh.geometry.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < pos.count; i++) {
+        const bx = pos.getX(i),
+          by = pos.getY(i),
+          bz = pos.getZ(i);
+        v.fromBufferAttribute(pos, i);
+        mesh.applyBoneTransform(i, v);
+        mesh.localToWorld(v);
+        if (!best || v.y < best[0]) best = [v.y, v.x, v.y, v.z, bx, by, bz];
+      }
+    });
+    return best;
+  },
+};
+declare global {
+  interface Window {
+    __view: typeof viewApi;
+  }
+}
+window.__view = viewApi;
+
+async function boot(): Promise<void> {
+  if (!allMode && !CREATURE_IDS.includes(idParam)) {
+    hud.textContent = `Unknown creature id: ${idParam}`;
+    return;
+  }
+  if (allMode) {
+    await loadCreatures();
+    setGroundRadius(6.2);
+  } else {
+    await ensureCreature(idParam);
+  }
+  resetCreatures();
+  layoutCreatures();
+  if (!allMode) {
+    const c = creatures[0];
+    const isStag = c.id === 'meadowGuardian';
+    const spread =
+      creatures.length > 1
+        ? Math.max(1.7, c.radius * 2.9) * Math.ceil(creatures.length / Math.min(creatures.length, 4)) * 0.62
+        : 0;
+    setGroundRadius(Math.max(isStag ? 5.8 : Math.max(2.8, c.height * 1.9), spread + c.radius * 2));
+  }
+  setupCamera(!allMode);
+  updateCamera();
+  if (animParam) {
+    if (animParam === 'run') {
+      state.loco = [1, 0];
+    } else if (animParam === 'idle') {
+      state.loco = [0, 0];
+    } else if (animParam in ANIM_DURATIONS) {
+      state.anim = animParam as AnimName;
+      state.dur = ANIM_DURATIONS[state.anim];
+    }
+  }
+  applyStateToCreatures();
+  if (params.has('blight')) state.blight = parseFloat(params.get('blight')!);
+  applyStateToCreatures();
+  updateHud();
+
+  // initial settling step so first frame is posed
+  stepSim(0.016);
+
+  const clock = new THREE.Clock();
+  function frame(): void {
+    requestAnimationFrame(frame);
+    const dt = Math.min(clock.getDelta(), 0.05);
+    if (!state.frozen) {
+      for (const c of creatures) c.update(dt);
+      updateHud();
+    }
+    renderer.render(scene, camera);
+  }
+  frame();
+}
+
+window.addEventListener('resize', () => {
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  if (creatures.length > 0) {
+    setupCamera(!allMode);
+    updateCamera();
+  }
+});
+
+boot().catch((err) => {
+  console.error(err);
+  hud.textContent = String(err);
+});

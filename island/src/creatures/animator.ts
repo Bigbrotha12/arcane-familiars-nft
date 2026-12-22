@@ -1,0 +1,1359 @@
+import * as THREE from 'three';
+import type { AnimName } from '../core/contracts.ts';
+import type { CreatureStyle } from './profiles.ts';
+
+const clamp = (x: number, a: number, b: number): number => (x < a ? a : x > b ? b : x);
+const clamp01 = (x: number): number => clamp(x, 0, 1);
+const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+function ss(a: number, b: number, x: number): number {
+  if (a === b) return x >= b ? 1 : 0;
+  const t = clamp01((x - a) / (b - a));
+  return t * t * (3 - 2 * t);
+}
+/** 0 -> 1 from a to peak, 1 -> 0 from peak to b. */
+function bump(u: number, a: number, peak: number, b: number): number {
+  if (u <= a || u >= b) return 0;
+  if (u <= peak) return ss(a, peak, u);
+  return 1 - ss(peak, b, u);
+}
+
+/** Anticipation -> strike with overshoot at 40% -> follow-through -> recover. */
+function swipeCurve(u: number): number {
+  if (u < 0.3) return -0.38 * ss(0, 0.3, u);
+  if (u < 0.4) return lerp(-0.38, 1.16, ss(0.3, 0.4, u));
+  if (u < 0.56) return lerp(1.16, 1.0, ss(0.4, 0.56, u));
+  return 1.0 * (1 - ss(0.56, 1.0, u));
+}
+
+interface ActionState {
+  name: AnimName;
+  time: number;
+  duration: number;
+}
+
+export interface AnimatorBones {
+  names: string[];
+  boneIndices: Map<string, number>;
+}
+
+export class Animator {
+  private readonly style: CreatureStyle;
+  private readonly height: number;
+  private readonly bones: THREE.Bone[];
+  private readonly idx: Map<string, number>;
+  private readonly nb: number;
+  private readonly px: Float32Array;
+  private readonly py: Float32Array;
+  private readonly pz: Float32Array;
+  private readonly startQ: THREE.Quaternion[];
+  private readonly targetQ: THREE.Quaternion;
+  private readonly euler: THREE.Euler;
+  private blendT = 1;
+  private blending = false;
+
+  private rigPos = new THREE.Vector3();
+  private rigEuler = new THREE.Vector3();
+  private rigScale = new THREE.Vector3(1, 1, 1);
+  private rigQuat = new THREE.Quaternion();
+  private startPos = new THREE.Vector3();
+  private startScale = new THREE.Vector3(1, 1, 1);
+  private startRigQuat = new THREE.Quaternion();
+
+  private time = 0;
+  private speed = 0;
+  private targetSpeed = 0;
+  private turn = 0;
+  private targetTurn = 0;
+  private gaitPhase = 0;
+  private wingPhase = 0;
+  private hopPhase = 0;
+
+  private action: ActionState | null = null;
+  actionName: AnimName | null = null;
+  actionU = 0;
+  actionTime = 0;
+  actionDuration = 0;
+  private blight = 0;
+  private plantMode: 'soles' | 'mesh' | 'none' = 'soles';
+  private plantLift = 0;
+  private soleBones: { bone: number; localY: number }[] = [];
+  private quadLegH = 0.45;
+  private bipedLegH = 0.9;
+  private restWorld: number[][] = [];
+  private samplePos: Float32Array<ArrayBufferLike> = new Float32Array(0);
+  private sampleJoints: Uint16Array<ArrayBufferLike> = new Uint16Array(0);
+  private sampleWeights: Float32Array<ArrayBufferLike> = new Float32Array(0);
+  private sampleCount = 0;
+  private sampleFootCount = 0;
+
+  // springs
+  private tailBones: number[] = [];
+  private tailX: number[] = [];
+  private tailY: number[] = [];
+  private tailVX: number[] = [];
+  private tailVY: number[] = [];
+  private tailWave: number[] = [];
+  private tailWaveY: number[] = [];
+  private earIdx: [number, number][] = [];
+  private earX: number[] = [];
+  private earZ: number[] = [];
+  private earVX: number[] = [];
+  private earVZ: number[] = [];
+  private earTwitchT = [1.2, 2.7];
+  private prevRigY = 0;
+  private velY = 0;
+  private rngState = 12345;
+
+  // scratch
+  private readonly tmpV = new THREE.Vector3();
+  eyeOpen = 1;
+
+  constructor(style: CreatureStyle, height: number, bones: THREE.Bone[], boneIndices: Map<string, number>) {
+    this.style = style;
+    this.height = height;
+    this.bones = bones;
+    this.idx = boneIndices;
+    this.nb = bones.length;
+    this.px = new Float32Array(this.nb);
+    this.py = new Float32Array(this.nb);
+    this.pz = new Float32Array(this.nb);
+    this.startQ = bones.map(() => new THREE.Quaternion());
+    this.targetQ = new THREE.Quaternion();
+    this.euler = new THREE.Euler();
+    for (let i = 0; i < bones.length; i++) {
+      const name = bones[i].name;
+      if (/^tail\d+$/.test(name)) {
+        const n = parseInt(name.slice(4), 10);
+        if (this.tailBones.length < n || this.tailBones[n - 1] === undefined) {
+          this.tailBones[n - 1] = i;
+        }
+      }
+    }
+    this.tailBones = this.tailBones.filter((v) => v !== undefined);
+    const nt = this.tailBones.length;
+    this.tailX = new Array(nt).fill(0);
+    this.tailY = new Array(nt).fill(0);
+    this.tailVX = new Array(nt).fill(0);
+    this.tailVY = new Array(nt).fill(0);
+    this.tailWave = new Array(nt).fill(0);
+    this.tailWaveY = new Array(nt).fill(0);
+    for (const side of ['L', 'R']) {
+      const a = this.idx.get(`ear${side}1`);
+      const b = this.idx.get(`ear${side}2`);
+      if (a !== undefined && b !== undefined) {
+        this.earIdx.push([a, b]);
+        this.earX.push(0, 0);
+        this.earZ.push(0, 0);
+        this.earVX.push(0, 0);
+        this.earVZ.push(0, 0);
+      }
+    }
+    for (const leg of ['foreL', 'foreR', 'hindL', 'hindR']) {
+      const pi = this.idx.get(`${leg}Paw`);
+      if (pi === undefined) continue;
+      let cur: THREE.Bone | null = bones[pi];
+      let restWorldY = 0;
+      while (cur) {
+        restWorldY += cur.position.y;
+        cur = cur.parent as THREE.Bone | null;
+      }
+      this.soleBones.push({ bone: pi, localY: -restWorldY - 0.004 });
+    }
+    for (let i = 0; i < bones.length; i++) {
+      const chain: THREE.Bone[] = [];
+      let cur: THREE.Bone | null = bones[i];
+      while (cur) {
+        chain.push(cur);
+        cur = cur.parent as THREE.Bone | null;
+      }
+      let x = 0,
+        y = 0,
+        z = 0;
+      for (let j = chain.length - 1; j >= 0; j--) {
+        x += chain[j].position.x;
+        y += chain[j].position.y;
+        z += chain[j].position.z;
+      }
+      this.restWorld.push([x, y, z]);
+    }
+    const foreIdx = this.idx.get('foreLUpper');
+    const hindIdx = this.idx.get('hindLUpper');
+    const fy = foreIdx !== undefined ? this.restWorld[foreIdx][1] : 0.45;
+    const hy = hindIdx !== undefined ? this.restWorld[hindIdx][1] : 0.45;
+    this.quadLegH = (fy + hy) * 0.5;
+    this.bipedLegH = hindIdx !== undefined ? this.restWorld[hindIdx][1] : 0.9;
+  }
+
+  setGroundSamples(
+    pos: Float32Array<ArrayBufferLike>,
+    joints: Uint16Array<ArrayBufferLike>,
+    weights: Float32Array<ArrayBufferLike>,
+    footCount: number
+  ): void {
+    this.samplePos = pos;
+    this.sampleJoints = joints;
+    this.sampleWeights = weights;
+    this.sampleCount = Math.floor(pos.length / 3);
+    this.sampleFootCount = footCount;
+  }
+
+  private rand(): number {
+    this.rngState = (this.rngState * 1664525 + 1013904223) >>> 0;
+    return this.rngState / 4294967296;
+  }
+
+  setLocomotion(speed01: number, turn: number): void {
+    this.targetSpeed = clamp01(speed01);
+    this.targetTurn = clamp(turn, -3, 3);
+  }
+
+  setBlight(amount: number): void {
+    this.blight = clamp01(amount);
+  }
+
+  play(name: AnimName, durationSec: number): void {
+    this.action = { name, time: 0, duration: Math.max(0.05, durationSec) };
+    this.captureBlend();
+  }
+
+  stopAnim(): void {
+    if (this.action) {
+      this.action = null;
+      this.captureBlend();
+    }
+  }
+
+  get currentAnim(): AnimName | null {
+    return this.action ? this.action.name : null;
+  }
+
+  private captureBlend(): void {
+    for (let i = 0; i < this.nb; i++) this.startQ[i].copy(this.bones[i].quaternion);
+    this.startPos.set(this.rigPos.x, this.rigPos.y, this.rigPos.z);
+    this.startScale.set(this.rigScale.x, this.rigScale.y, this.rigScale.z);
+    // store current composed quat
+    this.startRigQuat.copy(this.rigQuat);
+    this.blendT = 0;
+    this.blending = true;
+  }
+
+  private rot(name: string, rx: number, ry: number, rz: number): void {
+    const i = this.idx.get(name);
+    if (i === undefined) return;
+    this.px[i] += rx;
+    this.py[i] += ry;
+    this.pz[i] += rz;
+  }
+
+  private rotIdx(i: number, rx: number, ry: number, rz: number): void {
+    if (i < 0) return;
+    this.px[i] += rx;
+    this.py[i] += ry;
+    this.pz[i] += rz;
+  }
+
+  // ---- main update -------------------------------------------------------
+
+  update(dt: number, rigRoot: THREE.Group): void {
+    dt = Math.min(dt, 0.05);
+    if (dt <= 0) return;
+    this.time += dt;
+    const sm = 1 - Math.exp(-dt * 9);
+    this.speed += (this.targetSpeed - this.speed) * sm;
+    this.turn += (this.targetTurn - this.turn) * (1 - Math.exp(-dt * 8));
+    if (Math.abs(this.speed) < 0.002) this.speed = 0;
+
+    if (this.action) {
+      this.action.time += dt;
+      const a = this.action;
+      const looping = a.name === 'charge' || a.name === 'stun';
+      const held = a.name === 'windup' || a.name === 'faint';
+      if (!looping && !held && a.time >= a.duration) {
+        this.action = null;
+        this.captureBlend();
+      }
+    }
+    this.actionName = this.action ? this.action.name : null;
+    this.actionTime = this.action ? this.action.time : 0;
+    this.actionDuration = this.action ? this.action.duration : 0;
+    this.actionU = this.action ? clamp01(this.action.time / this.action.duration) : 0;
+
+    for (let i = 0; i < this.nb; i++) {
+      this.px[i] = 0;
+      this.py[i] = 0;
+      this.pz[i] = 0;
+    }
+    this.rigPos.set(0, 0, 0);
+    this.rigEuler.set(0, 0, 0);
+    this.rigScale.set(1, 1, 1);
+    this.eyeOpen = 1;
+    this.plantMode = 'soles';
+    this.plantLift = 0;
+
+    this.computeBasePose(dt);
+    if (this.action) this.computeAction(this.action, dt);
+    this.updateSprings(dt);
+    this.finalize(dt, rigRoot);
+
+    this.prevRigY = this.rigPos.y;
+  }
+
+  private computeBasePose(dt: number): void {
+    const hScale = this.height / 1.5;
+    const t = this.time;
+    const sp = this.speed;
+    const style = this.style;
+    const turn = this.turn;
+    if (style === 'float') this.plantMode = 'none';
+
+    if (sp > 0.015) {
+      if (style === 'hop') {
+        this.hopPhase += dt * (2.1 + 0.9 * sp) * sp;
+        this.hopPhase -= Math.floor(this.hopPhase);
+      } else if (style === 'float') {
+        // float has no gait cycle
+      } else {
+        const freq = style === 'stag' ? 1.55 : style === 'biped' ? 1.85 : style === 'drake' ? 2.15 : 2.35;
+        this.gaitPhase += dt * Math.PI * 2 * freq * (0.55 + 0.45 * sp);
+      }
+    }
+    if (style === 'float') {
+      this.wingPhase += dt * Math.PI * 2 * (3.2 + 6.8 * sp);
+    }
+
+    // breathing & weight shift common to all
+    const breath = Math.sin(t * 1.85);
+    const shift = Math.sin(t * 0.55);
+    this.rigScale.y *= 1 + 0.011 * breath;
+    this.rigScale.x *= 1 - 0.006 * breath;
+    this.rigScale.z *= 1 - 0.006 * breath;
+    this.rigPos.x += 0.012 * shift * hScale;
+    this.rot('spine', 0.004 * breath, 0, 0.025 * shift);
+    this.rot('chest', 0.01 * breath, 0, 0.012 * shift);
+    this.rot('head', 0.015 * Math.sin(t * 0.7), 0.055 * Math.sin(t * 0.43 + 1), -0.025 * shift);
+    // look up toward the 50-degree overhead game camera
+    this.rot('head', -0.31, 0, 0);
+    this.rot('neck', -0.03, 0, 0);
+    if (style === 'stag' && this.blight > 0) {
+      const bl = this.blight;
+      this.rot('spine', 0.1 * bl, 0, 0);
+      this.rot('chest', 0.06 * bl, 0, 0);
+      this.rot('neck', 0.16 * bl, 0, 0);
+      this.rot('head', 0.34 * bl, 0, 0);
+      this.rot('tail1', 0.26 * bl, 0, 0);
+      this.rigScale.y *= 1 - 0.025 * bl;
+    }
+    this.rot('tail1', 0, 0, 0);
+
+    // ears / body follow style
+    switch (style) {
+      case 'quad':
+      case 'drake':
+      case 'stag': {
+        const cfg =
+          style === 'stag'
+            ? { amp: 0.36, knee: 0.55, lean: 0.035, freq: 1 }
+            : style === 'drake'
+              ? { amp: 0.64, knee: 0.95, lean: 0.05, freq: 1 }
+              : { amp: 0.62, knee: 1.0, lean: 0.06, freq: 1 };
+        const A = cfg.amp * sp;
+        const phi = this.gaitPhase;
+        const s = Math.sin(phi);
+        const c = Math.cos(phi);
+        const s2 = Math.sin(phi + Math.PI);
+        const c2 = Math.cos(phi + Math.PI);
+        const legLen = this.quadLegH;
+        for (let li = 0; li < 2; li++) {
+          const side = li === 0 ? 'L' : 'R';
+          const sn = li === 0 ? s : s2;
+          const cs = li === 0 ? c : c2;
+          const upper = -A * sn;
+          const swingAmt = Math.max(0, cs);
+          const lift = cfg.knee * Math.pow(swingAmt, 1.25) * sp;
+          const lower = lift;
+          this.rot(`fore${side}Upper`, upper, 0, 0);
+          this.rot(`fore${side}Lower`, lower, 0, 0);
+          this.rot(`fore${side}Paw`, -(upper + lower) * 0.55, 0, 0);
+          this.rot(`hind${side}Upper`, upper * (style === 'drake' ? 0.92 : 1.0), 0, 0);
+          this.rot(`hind${side}Lower`, lower * 0.95 + (style === 'drake' ? 0.08 * sp : 0), 0, 0);
+          this.rot(`hind${side}Paw`, -(upper + lower) * 0.55, 0, 0);
+        }
+        const theta = A * s;
+        this.rigPos.y += -legLen * (1 - Math.cos(theta));
+        this.rigEuler.x += cfg.lean * sp;
+        this.rigEuler.z += 0.03 * sp * s - clamp(turn * 0.075, -0.3, 0.3) * sp;
+        this.rot('hips', 0, 0.09 * sp * s, 0);
+        this.rot('spine', 0.03 * sp + 0.03 * sp * Math.sin(2 * phi), -0.04 * sp * s, 0.025 * sp * Math.sin(phi));
+        this.rot('chest', 0.02 * sp * Math.sin(2 * phi + 0.4), -0.08 * sp * s, 0);
+        this.rot('neck', -0.04 * sp + 0.025 * sp * Math.sin(2 * phi), 0.03 * sp * s, 0);
+        this.rot('head', -0.04 * sp + 0.02 * sp * Math.sin(2 * phi), 0.06 * sp * s + clamp(turn * 0.12, -0.3, 0.3), 0);
+        if (style === 'drake') {
+          this.rot('spine', 0, 0, 0.07 * sp * s);
+          this.rot('head', 0.04 * sp * Math.sin(phi), 0, -0.04 * sp * s);
+        }
+        if (style === 'stag') {
+          this.rot('neck', 0.03 * sp * Math.sin(2 * phi + 0.8), 0, 0);
+          this.rot('head', 0.04 * sp * Math.sin(2 * phi), 0, 0);
+        }
+        break;
+      }
+      case 'hop': {
+        this.computeHopBase(sp);
+        break;
+      }
+      case 'float': {
+        this.computeFloatBase(sp, turn);
+        break;
+      }
+      case 'biped': {
+        const A = 0.5 * sp;
+        const phi = this.gaitPhase;
+        const s = Math.sin(phi);
+        const c = Math.cos(phi);
+        const bodyH = this.bipedLegH;
+        for (let li = 0; li < 2; li++) {
+          const side = li === 0 ? 'L' : 'R';
+          const sign = li === 0 ? 1 : -1;
+          const cs = li === 0 ? c : -c;
+          const p = sign * s;
+          const upper = -A * p;
+          const lift = 0.75 * Math.pow(Math.max(0, cs), 1.25) * sp;
+          this.rot(`hind${side}Upper`, upper, 0, 0);
+          this.rot(`hind${side}Lower`, lift, 0, 0);
+          this.rot(`hind${side}Paw`, -(upper + lift) * 0.5, 0, 0);
+          // arms counter-swing, elbows bent
+          this.rot(`fore${side}Upper`, 0.48 * sp * p, 0, 0);
+          this.rot(`fore${side}Lower`, -0.3 * sp - 0.25 * sp * p, 0, 0);
+          this.rot(`fore${side}Paw`, 0.2 * sp, 0, 0);
+        }
+        const theta = A * s;
+        this.rigPos.y += -bodyH * (1 - Math.cos(theta));
+        this.rigEuler.x += 0.05 * sp;
+        this.rigEuler.z += 0.095 * sp * s - clamp(turn * 0.06, -0.25, 0.25) * sp;
+        this.rigPos.x += 0.035 * sp * s * hScale;
+        this.rot('hips', 0, 0.1 * sp * s, 0.06 * sp * s);
+        this.rot('spine', 0.03 * sp, -0.06 * sp * s, -0.03 * sp * s);
+        this.rot('chest', 0.02 * sp * Math.sin(2 * phi), -0.1 * sp * s, 0);
+        this.rot(
+          'head',
+          -0.03 * sp + 0.025 * sp * Math.sin(2 * phi),
+          0.08 * sp * s + clamp(turn * 0.12, -0.3, 0.3),
+          -0.03 * sp * s
+        );
+        // squash on footfalls
+        const sq = 0.025 * sp * Math.cos(2 * phi);
+        this.rigScale.y *= 1 - sq;
+        this.rigScale.x *= 1 + sq * 0.7;
+        this.rigScale.z *= 1 + sq * 0.7;
+        break;
+      }
+    }
+  }
+
+  private computeHopBase(sp: number): void {
+    const hScale = this.height / 1.3;
+    const p = this.hopPhase;
+    const air = p > 0.14 && p < 0.9 ? Math.sin((Math.PI * (p - 0.14)) / 0.76) : 0;
+    const crouch = Math.max(0, 1 - Math.abs(p - 0.06) / 0.1);
+    const land = Math.max(0, 1 - Math.abs(p - 0.93) / 0.1);
+    const sq = clamp(crouch * 0.9 + land * 0.85, 0, 1) * sp;
+    const hopH = (0.13 + 0.13 * sp) * hScale;
+    this.rigPos.y += air * hopH * sp;
+    this.plantLift = this.rigPos.y;
+    const sy = 1 + 0.065 * air * sp - 0.11 * sq;
+    this.rigScale.y *= sy;
+    this.rigScale.x *= 1 / Math.sqrt(sy);
+    this.rigScale.z *= 1 / Math.sqrt(sy);
+    // body pitch: nose down on descent, up on ascent
+    const pitch = (p < 0.5 ? 1 : -1) * 0.12 * air * sp;
+    this.rigEuler.x += 0.06 * air * sp + pitch * 0.5;
+    // legs tuck in air, extend at landing
+    const tuck = air * sp;
+    this.rot('hindLUpper', -0.42 * tuck + 0.25 * sq, 0, 0.05 * tuck);
+    this.rot('hindRUpper', -0.42 * tuck + 0.25 * sq, 0, -0.05 * tuck);
+    this.rot('hindLLower', 0.95 * tuck + 0.35 * sq, 0, 0);
+    this.rot('hindRLower', 0.95 * tuck + 0.35 * sq, 0, 0);
+    this.rot('hindLPaw', -0.4 * tuck - 0.2 * sq, 0, 0);
+    this.rot('hindRPaw', -0.4 * tuck - 0.2 * sq, 0, 0);
+    this.rot('foreLUpper', -0.5 * tuck + 0.15 * sq, 0, 0);
+    this.rot('foreRUpper', -0.5 * tuck + 0.15 * sq, 0, 0);
+    this.rot('foreLLower', 0.85 * tuck + 0.3 * sq, 0, 0);
+    this.rot('foreRLower', 0.85 * tuck + 0.3 * sq, 0, 0);
+    this.rot('foreLPaw', 0.2 * tuck, 0, 0);
+    this.rot('foreRPaw', 0.2 * tuck, 0, 0);
+    this.rot('head', -0.08 * air * sp, 0, 0);
+    this.rot('spine', 0.04 * air * sp, 0, 0);
+    // leaf tail flutters
+    const tw = sp * air;
+    this.rot(
+      'tail1',
+      -0.25 * tw + 0.05 * Math.sin(this.time * 4.2),
+      0.15 * tw * Math.sin(this.hopPhase * Math.PI * 2),
+      0
+    );
+    this.rot('tail2', -0.12 * tw + 0.04 * Math.sin(this.time * 4.2 - 0.5), 0, 0);
+    this.rigEuler.z += -clamp(this.turn * 0.07, -0.25, 0.25) * sp;
+    this.rot('head', 0, clamp(this.turn * 0.15, -0.3, 0.3), 0);
+  }
+
+  private computeFloatBase(sp: number, turn: number): void {
+    const t = this.time;
+    const hover = 0.1 + 0.035 * Math.sin(t * 2.4) + 0.05 * sp;
+    this.rigPos.y += hover;
+    this.rigPos.x += 0.015 * Math.sin(t * 1.7) - clamp(turn, -2, 2) * 0.02;
+    this.rigEuler.x += 0.14 * sp + 0.03 * Math.sin(t * 2.4);
+    this.rigEuler.z += clamp(turn * 0.07, -0.3, 0.3) * sp + 0.04 * Math.sin(t * 1.3);
+    const flap = Math.sin(this.wingPhase);
+    const flap2 = Math.sin(this.wingPhase - 0.7);
+    const amp = 0.28 + 0.32 * sp;
+    if (this.earIdx.length === 2) {
+      this.rotIdx(this.earIdx[0][0], -0.05 * flap, 0, -0.32 * amp * flap - 0.06);
+      this.rotIdx(this.earIdx[0][1], 0.02 * flap2, 0, -0.4 * amp * flap2);
+      this.rotIdx(this.earIdx[1][0], -0.05 * flap2, 0, 0.32 * amp * flap2 + 0.06);
+      this.rotIdx(this.earIdx[1][1], 0.02 * flap, 0, 0.4 * amp * flap);
+    }
+    this.rot('spine', 0.02 * Math.sin(t * 2.4), 0, 0);
+    this.rot('head', -0.04 * sp, clamp(turn * 0.12, -0.25, 0.25), 0);
+    this.rot('foreLUpper', -0.22 - 0.08 * sp, 0, -0.08);
+    this.rot('foreRUpper', -0.22 - 0.08 * sp, 0, 0.08);
+    this.rot('foreLLower', 0.25, 0, 0);
+    this.rot('foreRLower', 0.25, 0, 0);
+    const dangle = Math.sin(t * 2.0 + 0.6);
+    this.rot('hindLUpper', 0.14 + 0.1 * sp + 0.07 * dangle, 0, 0.06);
+    this.rot('hindRUpper', 0.14 + 0.1 * sp - 0.07 * dangle, 0, -0.06);
+    this.rot('hindLLower', 0.28, 0, 0);
+    this.rot('hindRLower', 0.28, 0, 0);
+    const sq = 0.015 * Math.sin(this.wingPhase * 2) * (0.4 + sp);
+    this.rigScale.y *= 1 + sq;
+  }
+
+  // ---- actions -----------------------------------------------------------
+
+  private computeAction(a: ActionState, dt: number): void {
+    const name = a.name;
+    if (name === 'windup') {
+      const u = clamp01(a.time / Math.max(a.duration, 0.2));
+      const w = ss(0, 0.35, u);
+      this.windupPose(w);
+      return;
+    }
+    if (name === 'charge') {
+      this.chargePose(a.time, dt);
+      return;
+    }
+    if (name === 'stun') {
+      this.stunPose(a.time);
+      return;
+    }
+    const u = clamp01(a.time / a.duration);
+    switch (name) {
+      case 'attack1':
+        this.attackPose(u, 1, false);
+        break;
+      case 'attack2':
+        this.attackPose(u, -1, false);
+        break;
+      case 'attack3':
+        this.attackPose(u, 1, true);
+        break;
+      case 'cast':
+        this.castPose(u);
+        break;
+      case 'leap':
+        this.leapPose(u);
+        break;
+      case 'dodge':
+        this.dodgePose(u);
+        break;
+      case 'hurt':
+        this.hurtPose(u);
+        break;
+      case 'happy':
+        this.happyPose(u);
+        break;
+      case 'faint':
+        this.faintPose(u);
+        break;
+    }
+  }
+
+  private windupPose(w: number): void {
+    const t = this.time;
+    if (this.style === 'stag') {
+      const lift = ss(0, 0.55, w);
+      const tremble = 0.015 * Math.sin(t * 8.5) * w;
+      this.guardianRear(-(0.68 + tremble) * lift, lift);
+      this.rot('spine', -0.08 * lift + 0.03 * Math.sin(t * 5), 0, 0);
+      this.rot('chest', -0.06 * lift, 0, 0);
+      this.rot('neck', -0.16 * lift, 0.05 * Math.sin(t * 1.4) * lift, 0);
+      this.rot('head', -0.08 * lift, 0, 0);
+      this.rot('jaw', 0.14 * lift + 0.05 * Math.sin(t * 4.5) * lift, 0, 0);
+      this.rot('foreLUpper', 0, 0, -0.15 * lift);
+      this.rot('foreRUpper', 0, 0, 0.15 * lift);
+      const n = this.tailBones.length;
+      for (let k = 0; k < n; k++) this.rotIdx(this.tailBones[k], 0.12 * lift, 0.06 * Math.sin(t * 3 - k) * lift, 0);
+      this.eyeOpen = 0.62;
+      return;
+    }
+    const breathe = Math.sin(t * 5.5) * 0.012;
+    this.rigPos.z -= 0.1 * w;
+    const sy = 1 - 0.09 * w + breathe;
+    this.rigScale.y *= sy;
+    this.rigScale.x *= 1 + 0.07 * w;
+    this.rigScale.z *= 1 + 0.07 * w;
+    this.rigEuler.x += -0.06 * w;
+    this.rot('spine', 0.1 * w, 0.24 * w, 0);
+    this.rot('chest', 0.08 * w, 0.28 * w, 0);
+    this.rot('head', 0.16 * w, -0.26 * w, 0);
+    this.rot('jaw', 0.08 * w, 0, 0);
+    this.rot('hindLUpper', -0.24 * w, 0, 0);
+    this.rot('hindRUpper', -0.24 * w, 0, 0);
+    this.rot('hindLLower', 0.5 * w, 0, 0);
+    this.rot('hindRLower', 0.5 * w, 0, 0);
+    this.rot('foreLUpper', 0.16 * w, 0, 0);
+    this.rot('foreRUpper', 0.16 * w, 0, 0);
+    this.rot('foreLLower', 0.5 * w, 0, 0);
+    this.rot('foreRLower', 0.5 * w, 0, 0);
+    // tail raised & quivering with anticipation
+    const n = this.tailBones.length;
+    for (let k = 0; k < n; k++) {
+      this.rotIdx(this.tailBones[k], -0.18 * w, Math.sin(t * 9 + k) * 0.06 * w, 0);
+    }
+  }
+
+  private guardianRear(angle: number, air: number): void {
+    const zp = -0.78;
+    this.rigEuler.x += angle;
+    const sn = Math.sin(angle),
+      cs = Math.cos(angle);
+    this.rigPos.y += zp * sn;
+    this.rigPos.z += zp - zp * cs;
+    this.rot('hindLUpper', 0.18 * air, 0, 0);
+    this.rot('hindRUpper', 0.18 * air, 0, 0);
+    this.rot('hindLLower', 0.32 * air, 0, 0);
+    this.rot('hindRLower', 0.32 * air, 0, 0);
+    this.rot('hindLPaw', -0.28 * air, 0, 0);
+    this.rot('hindRPaw', -0.28 * air, 0, 0);
+    this.rot('foreLUpper', -0.95 * air, 0, -0.12 * air);
+    this.rot('foreRUpper', -0.95 * air, 0, 0.12 * air);
+    this.rot('foreLLower', 1.35 * air, 0, 0);
+    this.rot('foreRLower', 1.35 * air, 0, 0);
+    this.rot('foreLPaw', 0.35 * air, 0, 0);
+    this.rot('foreRPaw', 0.35 * air, 0, 0);
+    this.plantMode = 'mesh';
+  }
+
+  private guardianCastPose(u: number): void {
+    const releaseT = 0.45;
+    const rearIn = ss(0, 0.4, u);
+    const air = u < releaseT ? rearIn : rearIn * (1 - ss(releaseT, 0.56, u));
+    const slam = u < releaseT ? 0 : bump(u, releaseT, 0.54, 0.85);
+    const windup = u < releaseT ? 1 : 0;
+    const angle = -0.72 * air + 0.16 * slam;
+    this.guardianRear(angle, air);
+    this.rot('foreLUpper', -0.45 * slam, 0, -0.1 * slam);
+    this.rot('foreRUpper', -0.45 * slam, 0, 0.1 * slam);
+    this.rot('foreLLower', 0.2 * slam, 0, 0);
+    this.rot('foreRLower', 0.2 * slam, 0, 0);
+    const sy = 1 + 0.09 * air - 0.12 * slam;
+    this.rigScale.y *= sy;
+    this.rigScale.x *= 1 - 0.04 * air + 0.08 * slam;
+    this.rigScale.z *= 1 - 0.03 * air + 0.08 * slam;
+    this.rot('spine', -0.14 * air + 0.2 * slam, 0, 0);
+    this.rot('chest', -0.12 * air + 0.15 * slam, 0, 0);
+    this.rot('neck', -0.2 * air + 0.34 * slam + 0.03 * Math.sin(this.time * 9) * windup, 0, 0);
+    this.rot('head', -0.12 * air + 0.28 * slam, 0.08 * Math.sin(this.time * 6) * windup, 0);
+    this.rot('jaw', 0.12 * air + 0.55 * air * windup + 0.62 * slam, 0, 0);
+    const n = this.tailBones.length;
+    for (let k = 0; k < n; k++) {
+      this.rotIdx(this.tailBones[k], -0.16 * air + 0.15 * slam, 0, 0);
+    }
+  }
+
+  private chargePose(elapsed: number, dt: number): void {
+    const style = this.style;
+    if (style === 'hop') {
+      this.hopPhase += dt * 3.6;
+      this.hopPhase -= Math.floor(this.hopPhase);
+      this.computeHopBase(1);
+      this.rigPos.y += 0.05;
+      this.rot('head', 0.22, 0, 0);
+      this.rigEuler.x += 0.16;
+      return;
+    }
+    if (style === 'float') {
+      this.wingPhase += dt * Math.PI * 2 * 11;
+      this.rigPos.y = 0.16;
+      this.rigEuler.x += 0.35;
+      const flap = Math.sin(this.wingPhase);
+      if (this.earIdx.length === 2) {
+        this.rotIdx(this.earIdx[0][0], 0, 0, -0.25 - 0.35 * flap);
+        this.rotIdx(this.earIdx[0][1], 0, 0, -0.45 * Math.sin(this.wingPhase - 0.6));
+        this.rotIdx(this.earIdx[1][0], 0, 0, 0.25 + 0.35 * flap);
+        this.rotIdx(this.earIdx[1][1], 0, 0, 0.45 * Math.sin(this.wingPhase - 0.6));
+      }
+      this.rot('foreLUpper', 0.5, 0, -0.2);
+      this.rot('foreRUpper', 0.5, 0, 0.2);
+      this.rot('hindLUpper', 0.5, 0, 0);
+      this.rot('hindRUpper', 0.5, 0, 0);
+      this.rot('head', 0.1, 0, 0);
+      return;
+    }
+    const isBiped = style === 'biped';
+    const freq = isBiped ? 3.3 : style === 'stag' ? 2.4 : 3.2;
+    const phi = elapsed * Math.PI * 2 * freq + this.gaitPhase;
+    const s = Math.sin(phi);
+    const c = Math.cos(phi);
+    const A = isBiped ? 0.62 : style === 'stag' ? 0.86 : 0.72;
+    for (let li = 0; li < 2; li++) {
+      const side = li === 0 ? 'L' : 'R';
+      const sn = li === 0 ? s : -s;
+      const cs = li === 0 ? c : -c;
+      const upper = -A * sn;
+      const lift = 0.85 * Math.pow(Math.max(0, cs), 1.2);
+      this.rot(`fore${side}Upper`, upper, 0, 0);
+      this.rot(`fore${side}Lower`, lift, 0, 0);
+      this.rot(`fore${side}Paw`, -(upper + lift) * 0.5, 0, 0);
+      this.rot(`hind${side}Upper`, upper * (isBiped ? 0.85 : 1), 0, 0);
+      this.rot(`hind${side}Lower`, lift, 0, 0);
+      this.rot(`hind${side}Paw`, -(upper + lift) * 0.5, 0, 0);
+    }
+    this.rigPos.y += 0.035 * Math.abs(Math.sin(phi)) * (this.height / 1.5);
+    this.plantLift = this.rigPos.y;
+    this.rigEuler.x += isBiped ? 0.06 : 0.02;
+    const sq = 0.03 * Math.cos(2 * phi);
+    this.rigScale.y *= 1 - sq;
+    this.rigScale.x *= 1 + 0.025;
+    this.rigScale.z *= 1 + 0.03;
+    if (isBiped) {
+      this.rot('spine', 0.2, 0.08 * s, 0);
+      this.rot('chest', 0.16, -0.1 * s, 0);
+      this.rot('head', 0.14, 0, 0);
+      this.rot('foreLUpper', 0.55 + 0.2 * s, 0, -0.15);
+      this.rot('foreRUpper', 0.55 - 0.2 * s, 0, 0.15);
+    } else if (style === 'stag') {
+      // head down, antlers lowered forward like a charging bull
+      this.rigEuler.x += 0.06;
+      this.rot('spine', 0.12 + 0.03 * Math.sin(2 * phi), 0.06 * s, 0);
+      this.rot('chest', 0.1, -0.06 * s, 0);
+      this.rot('neck', 0.46, 0, 0);
+      this.rot('head', 0.4, 0, 0);
+      this.rot('antlerL', 0.34, 0, 0);
+      this.rot('antlerR', 0.34, 0, 0);
+      this.rot('jaw', 0.12, 0, 0);
+      const n = this.tailBones.length;
+      for (let k = 0; k < n; k++)
+        this.rotIdx(this.tailBones[k], -0.08 - 0.05 * Math.sin(phi - k * 0.4), 0.1 * Math.sin(phi - k * 0.5), 0);
+      this.eyeOpen = 0.82;
+    } else {
+      this.rot('neck', 0.3, 0, 0);
+      this.rot('head', 0.26, 0, 0);
+      this.rot('spine', 0.06 + 0.03 * Math.sin(2 * phi), 0.08 * s, 0);
+      this.rot('chest', 0.05, -0.08 * s, 0);
+      const n = this.tailBones.length;
+      for (let k = 0; k < n; k++)
+        this.rotIdx(this.tailBones[k], -0.06 - 0.04 * Math.sin(phi - k * 0.4), 0.1 * Math.sin(phi - k * 0.5), 0);
+    }
+    if (style !== 'stag') this.eyeOpen = 0.75;
+  }
+
+  private stunPose(t: number): void {
+    const hScale = this.height / 1.5;
+    this.rigPos.x += 0.045 * Math.sin(t * 3.4) * hScale;
+    this.rigEuler.z += 0.1 * Math.sin(t * 5.2) * hScale;
+    this.rigEuler.x += 0.05 * Math.sin(t * 3.1);
+    this.rigScale.y *= 0.97;
+    this.rot('spine', 0.06 * Math.sin(t * 3.4), 0.1 * Math.sin(t * 2.6), 0.08 * Math.sin(t * 5.2));
+    this.rot('neck', 0.1 + 0.08 * Math.sin(t * 4), 0.12 * Math.sin(t * 3.3), 0);
+    this.rot('head', 0.16 + 0.14 * Math.sin(t * 5.4), 0.25 * Math.sin(t * 4.1 + 0.7), 0.28 * Math.cos(t * 4.6));
+    this.rot('jaw', 0.12 + 0.06 * Math.sin(t * 4), 0, 0);
+    // droopy ears
+    if (this.earIdx.length === 2) {
+      this.rotIdx(this.earIdx[0][0], 0.35, 0, -0.45);
+      this.rotIdx(this.earIdx[0][1], 0.25, 0, -0.25);
+      this.rotIdx(this.earIdx[1][0], 0.35, 0, 0.45);
+      this.rotIdx(this.earIdx[1][1], 0.25, 0, 0.25);
+    }
+    // limp tail
+    const n = this.tailBones.length;
+    for (let k = 0; k < n; k++) this.rotIdx(this.tailBones[k], 0.14, 0.1 * Math.sin(t * 2.2 - k * 0.6), 0);
+    // wobbling legs
+    this.rot('foreLUpper', 0.08 * Math.sin(t * 3.4), 0, -0.1);
+    this.rot('foreRUpper', -0.08 * Math.sin(t * 3.4), 0, 0.1);
+    this.rot('hindLUpper', -0.06 * Math.sin(t * 3.4), 0, -0.08);
+    this.rot('hindRUpper', 0.06 * Math.sin(t * 3.4), 0, 0.08);
+    this.eyeOpen = 0.38 + 0.1 * Math.sin(t * 5);
+  }
+
+  private attackPose(u: number, side: number, big: boolean): void {
+    const sideName = side > 0 ? 'R' : 'L';
+    const other = side > 0 ? 'L' : 'R';
+    const style = this.style;
+    if (big) {
+      // lunge / bite / slam
+      const ant = ss(0, 0.28, u) * (1 - ss(0.28, 0.4, u));
+      const strike = ss(0.3, 0.4, u) * (1 - ss(0.42, 0.95, u));
+      const over = bump(u, 0.38, 0.44, 0.7);
+      this.rigPos.z += -0.14 * ant + (0.3 + 0.06) * strike + 0.05 * over;
+      const sy = 1 - 0.1 * ant + 0.14 * strike;
+      this.rigScale.y *= sy;
+      this.rigScale.x *= 1 / Math.sqrt(sy);
+      this.rigScale.z *= 1 / Math.sqrt(sy);
+      this.rigScale.z *= 1 + 0.06 * strike;
+      this.rigEuler.x += -0.16 * ant + 0.28 * strike;
+      this.rot('spine', -0.08 * ant + 0.12 * strike, 0, 0);
+      this.rot('chest', -0.05 * ant + 0.12 * strike, 0, 0);
+      this.rot('neck', 0.1 * ant - 0.14 * strike, 0, 0);
+      this.rot('head', 0.12 * ant + 0.06 * strike, 0, 0);
+      this.rot('jaw', 0.16 + 0.7 * (strike + 0.4 * over), 0, 0);
+      this.rot(`fore${sideName}Upper`, -0.25 * ant - 0.95 * strike, 0, 0);
+      this.rot(`fore${sideName}Lower`, 0.6 * ant + 0.15 * strike, 0, 0);
+      this.rot(`fore${other}Upper`, -0.25 * ant - 0.8 * strike, 0, 0);
+      this.rot(`fore${other}Lower`, 0.6 * ant + 0.2 * strike, 0, 0);
+      this.rot('hindLUpper', 0.22 * ant - 0.12 * strike, 0, 0);
+      this.rot('hindRUpper', 0.22 * ant - 0.12 * strike, 0, 0);
+      this.rot('hindLLower', 0.3 * ant, 0, 0);
+      this.rot('hindRLower', 0.3 * ant, 0, 0);
+      if (style === 'biped') {
+        this.rot(`fore${sideName}Upper`, -0.55 * ant - 0.9 * strike, 0, 0);
+        this.rot(`fore${sideName}Lower`, -0.4 + 0.5 * ant, 0, 0);
+        this.rot(`fore${other}Upper`, -0.3 * ant - 0.5 * strike, 0, 0);
+      }
+      if (style === 'float') {
+        this.rigPos.y += 0.07 * strike;
+        this.rot('jaw', 0.35 * strike, 0, 0);
+      }
+      if (style === 'stag') {
+        this.rot('neck', 0.15 * ant + 0.1 * strike, 0, 0);
+        this.rot('head', 0.25 * ant + 0.05 * strike, 0, 0);
+      }
+      return;
+    }
+    const sw = swipeCurve(u);
+    const sPos = Math.max(0, sw);
+    const sNeg = Math.max(0, -sw);
+    const styleBiped = style === 'biped';
+    const twist = -0.32 * sw * side; // body twist into swipe
+    this.rigPos.z += 0.09 * sPos - 0.03 * sNeg;
+    this.rigPos.x += -0.03 * sw * side;
+    const sy = 1 - 0.06 * sNeg + 0.07 * sPos;
+    this.rigScale.y *= sy;
+    this.rigScale.x *= 1 / Math.sqrt(sy);
+    this.rigScale.z *= 1 / Math.sqrt(sy);
+    this.rigScale.z *= 1 + 0.04 * sPos;
+    this.rigEuler.x += -0.08 * sNeg + 0.11 * sPos;
+    this.rigEuler.z += -0.05 * sw * side;
+    this.rot('hips', 0, twist * 0.25, 0);
+    this.rot('spine', 0.04 * sPos, twist * 0.65, 0.05 * sw * side);
+    this.rot('chest', 0.03 * sPos, twist * 0.6, 0);
+    this.rot('head', 0, -twist * 0.5, 0);
+    // attacking limb
+    const upper = -1.32 * clamp(sw, -0.4, 1.15) - 0.3 * sNeg;
+    const lower = styleBiped ? -0.55 * sNeg + 0.4 * sPos : 1.1 * sNeg + 0.18 * sPos;
+    this.rot(`fore${sideName}Upper`, upper, 0, -0.25 * side * sPos);
+    this.rot(`fore${sideName}Lower`, lower, 0, 0);
+    this.rot(`fore${sideName}Paw`, -upper * 0.4 - lower * 0.3, 0, 0.3 * side * sPos);
+    // off arm balances
+    this.rot(`fore${other}Upper`, 0.15 * sNeg - 0.15 * sPos, 0, 0.12 * side * sPos);
+    this.rot(`fore${other}Lower`, 0.25 * sNeg, 0, 0);
+    // legs brace
+    this.rot('hindLUpper', 0.12 * sNeg - 0.08 * sPos, 0, 0.06 * side * sw);
+    this.rot('hindRUpper', 0.12 * sNeg - 0.08 * sPos, 0, 0.06 * side * sw);
+    this.rot('hindLLower', 0.25 * sNeg + 0.05 * sPos, 0, 0);
+    this.rot('hindRLower', 0.25 * sNeg + 0.05 * sPos, 0, 0);
+    this.rot('jaw', 0.08 + 0.3 * sPos, 0, 0);
+    // tail whips opposite the strike
+    const n = this.tailBones.length;
+    for (let k = 0; k < n; k++) {
+      this.rotIdx(this.tailBones[k], -0.08 * sw * 0.4, -0.22 * sw * side * ((k + 1) / n), 0);
+    }
+    if (style === 'stag') {
+      this.rot('neck', 0.1 * sw, twist * 0.3, 0);
+    }
+    if (style === 'float') {
+      this.rigPos.y += 0.05 * sPos;
+      if (this.earIdx.length === 2) {
+        this.rotIdx(this.earIdx[0][0], 0, 0, -0.3 * sPos * (side > 0 ? 0.4 : 1));
+        this.rotIdx(this.earIdx[1][0], 0, 0, 0.3 * sPos * (side > 0 ? 1 : 0.4));
+      }
+    }
+  }
+
+  private castPose(u: number): void {
+    if (this.style === 'stag') {
+      this.guardianCastPose(u);
+      return;
+    }
+    const releaseT = 0.45;
+    const inhale = ss(0, 0.42, u) * (u < releaseT ? 1 : 1 - ss(releaseT, 0.62, u));
+    const released = u >= releaseT ? 1 : 0;
+    const snap = u >= releaseT ? ss(releaseT, releaseT + 0.05, u) * (1 - ss(0.58, 1, u)) : 0;
+    const after = u >= releaseT ? 1 - ss(releaseT, 1, u) : 0;
+    const style = this.style;
+    // rear up / inhale (lean with torso, keep feet planted)
+    this.rigPos.z -= 0.1 * inhale;
+    const sy = 1 + 0.09 * inhale - 0.075 * snap;
+    this.rigScale.y *= sy;
+    this.rigScale.x *= 1 / Math.sqrt(sy);
+    this.rigScale.z *= 1 / Math.sqrt(sy);
+    this.rigEuler.x += -0.08 * inhale + 0.05 * snap;
+    this.rot('spine', -0.14 * inhale + 0.1 * snap, 0, 0);
+    this.rot('chest', -0.12 * inhale + 0.08 * snap, 0, 0);
+    this.rot('neck', -0.2 * inhale + 0.16 * snap, 0, 0);
+    this.rot('head', -0.22 * inhale + 0.15 * snap, 0, 0);
+    const jawOpen = 0.22 * inhale + 0.68 * (released ? Math.max(snap, 0.4 * after * ss(0.45, 0.5, u)) : 0);
+    this.rot('jaw', jawOpen, 0, 0);
+    // arms/forepaws raise then thrust
+    const raise = inhale * 0.8 + (released ? snap * 0.6 : 0);
+    this.rot('foreLUpper', -1.15 * raise, 0, -0.2 * raise);
+    this.rot('foreRUpper', -1.15 * raise, 0, 0.2 * raise);
+    this.rot('foreLLower', 0.5 * inhale - 0.25 * snap, 0, 0);
+    this.rot('foreRLower', 0.5 * inhale - 0.25 * snap, 0, 0);
+    this.rot('hindLUpper', 0.08 * inhale + 0.06 * snap, 0, 0);
+    this.rot('hindRUpper', 0.08 * inhale + 0.06 * snap, 0, 0);
+    this.rot('hindLLower', 0.2 * inhale, 0, 0);
+    this.rot('hindRLower', 0.2 * inhale, 0, 0);
+    // tail rises during charge, whips down on release
+    const n = this.tailBones.length;
+    for (let k = 0; k < n; k++) {
+      this.rotIdx(this.tailBones[k], -0.14 * inhale + 0.12 * snap, 0, 0);
+    }
+    if (style === 'float' && this.earIdx.length === 2) {
+      const spread = (inhale + snap) * 0.85;
+      this.rotIdx(this.earIdx[0][0], 0, 0, -spread);
+      this.rotIdx(this.earIdx[0][1], 0, 0, -spread * 0.6);
+      this.rotIdx(this.earIdx[1][0], 0, 0, spread);
+      this.rotIdx(this.earIdx[1][1], 0, 0, spread * 0.6);
+    }
+    if (style === 'biped') {
+      this.rot('foreLLower', -0.45 * inhale, 0, 0);
+      this.rot('foreRLower', -0.45 * inhale, 0, 0);
+    }
+  }
+
+  private leapPose(u: number): void {
+    const crouch = bump(u, 0, 0.24, 0.36);
+    const launch = bump(u, 0.26, 0.34, 0.48);
+    const air = bump(u, 0.3, 0.45, 0.78);
+    const land = bump(u, 0.76, 0.84, 1.0);
+    const tuck = Math.min(1, air * 1.4);
+    const sy = 1 - 0.14 * crouch + 0.11 * launch - 0.06 * air - 0.12 * land;
+    this.rigScale.y *= sy;
+    this.rigScale.x *= 1 / Math.sqrt(sy);
+    this.rigScale.z *= 1 / Math.sqrt(sy);
+    if (tuck > 0.05) this.plantMode = 'none';
+    this.rigEuler.x += -0.12 * crouch + 0.16 * air - 0.08 * land;
+    this.rot('spine', 0.1 * crouch - 0.1 * air, 0, 0);
+    this.rot('head', 0.12 * crouch - 0.16 * air, 0, 0);
+    this.rot('jaw', 0.2 * air + 0.1 * launch, 0, 0);
+    // legs: bent in crouch, tucked up in air, absorb on land
+    const bend = 0.55 * crouch + 1.7 * tuck + 0.6 * land;
+    const upSw = -0.22 * crouch - 0.95 * tuck + 0.2 * land;
+    for (let si = 0; si < 2; si++) {
+      const s = si === 0 ? 'L' : 'R';
+      this.rot(`fore${s}Upper`, upSw - 0.3 * launch, 0, 0);
+      this.rot(`fore${s}Lower`, bend, 0, 0);
+      this.rot(`fore${s}Paw`, -0.4 * tuck, 0, 0);
+      this.rot(`hind${s}Upper`, upSw * 0.9 - 0.35 * launch, 0, 0);
+      this.rot(`hind${s}Lower`, bend * 0.95 + 0.2 * launch, 0, 0);
+      this.rot(`hind${s}Paw`, -0.35 * tuck, 0, 0);
+    }
+    this.rot('foreLUpper', 0, 0, -0.1 * (crouch + tuck));
+    this.rot('foreRUpper', 0, 0, 0.1 * (crouch + tuck));
+    this.rigEuler.x += 0.12 * air - 0.08 * crouch;
+    this.rigPos.z += 0.06 * air;
+    const n = this.tailBones.length;
+    for (let k = 0; k < n; k++) {
+      this.rotIdx(this.tailBones[k], 0.1 * crouch - 0.16 * air + 0.06 * land, 0, 0);
+    }
+    if (this.style === 'float' && this.earIdx.length === 2) {
+      const spread = 0.6 * air + 0.2 * crouch;
+      this.rotIdx(this.earIdx[0][0], 0, 0, -spread);
+      this.rotIdx(this.earIdx[0][1], 0, 0, -spread * 0.7);
+      this.rotIdx(this.earIdx[1][0], 0, 0, spread);
+      this.rotIdx(this.earIdx[1][1], 0, 0, spread * 0.7);
+    }
+  }
+
+  private dodgePose(u: number): void {
+    const style = this.style;
+    const e = ss(0, 0.12, u) * (1 - ss(0.85, 1, u));
+    this.plantMode = 'mesh';
+    if (style === 'float') {
+      // quick backward twirl dash
+      const sp = Math.sin(Math.PI * clamp01((u - 0.08) / 0.84));
+      this.rigPos.z -= 0.25 * sp;
+      this.rigEuler.y += Math.PI * 2 * ss(0.05, 0.95, u);
+      this.rigEuler.x += 0.2 * sp;
+      this.rigScale.y *= 1 - 0.08 * e;
+      if (this.earIdx.length === 2) {
+        this.rotIdx(this.earIdx[0][0], 0, 0, -0.45 * e);
+        this.rotIdx(this.earIdx[0][1], 0, 0, -0.35 * e);
+        this.rotIdx(this.earIdx[1][0], 0, 0, 0.45 * e);
+        this.rotIdx(this.earIdx[1][1], 0, 0, 0.35 * e);
+      }
+      this.rot('head', 0.15 * e, 0, 0);
+      return;
+    }
+    if (style === 'stag') {
+      // quick side dash
+      const sp = Math.sin(Math.PI * clamp01((u - 0.06) / 0.88));
+      this.rigPos.x += 0.28 * sp;
+      this.rigPos.y += 0.05 * sp;
+      this.rigEuler.z += 0.28 * sp;
+      this.rigEuler.x += 0.12 * sp;
+      this.rigScale.y *= 1 - 0.05 * e;
+      for (let si = 0; si < 2; si++) {
+        const s = si === 0 ? 'L' : 'R';
+        this.rot(`fore${s}Upper`, -0.25 * sp, 0, 0);
+        this.rot(`hind${s}Upper`, 0.2 * sp, 0, 0);
+      }
+      this.rot('head', 0, -0.3 * sp, 0);
+      return;
+    }
+    // forward tuck roll: squash into a ball and flip, hugging the ground via mesh contact clamp
+    const rollU = ss(0.04, 0.96, u);
+    const angle = Math.PI * 2 * rollU;
+    const tuck = Math.sin(Math.PI * clamp01((u - 0.02) / 0.96));
+    const sy = 1 - 0.34 * tuck;
+    this.rigScale.y *= sy;
+    this.rigScale.x *= 1 + 0.08 * tuck;
+    this.rigScale.z *= 1 + 0.04 * tuck;
+    this.rigEuler.x += angle;
+    this.rigPos.y += 0.02;
+    this.rot('head', 0.45 * tuck, 0, 0);
+    this.rot('neck', 0.25 * tuck, 0, 0);
+    this.rot('spine', 0.3 * tuck, 0, 0);
+    this.rot('jaw', 0.15 * tuck, 0, 0);
+    for (let si = 0; si < 2; si++) {
+      const s = si === 0 ? 'L' : 'R';
+      this.rot(`fore${s}Upper`, -0.65 * tuck, 0, 0);
+      this.rot(`fore${s}Lower`, 1.3 * tuck, 0, 0);
+      this.rot(`fore${s}Paw`, 0.4 * tuck, 0, 0);
+      this.rot(`hind${s}Upper`, 0.45 * tuck, 0, 0);
+      this.rot(`hind${s}Lower`, 1.35 * tuck, 0, 0);
+      this.rot(`hind${s}Paw`, 0.4 * tuck, 0, 0);
+    }
+    const n = this.tailBones.length;
+    for (let k = 0; k < n; k++) this.rotIdx(this.tailBones[k], 0.6 * tuck, 0, 0);
+    this.eyeOpen = 1 - 0.5 * tuck;
+  }
+
+  private hurtPose(u: number): void {
+    const hit = u < 0.12 ? ss(0, 0.1, u) : 1 - ss(0.12, 0.85, u);
+    this.rigPos.z -= 0.14 * hit;
+    const sy = 1 - 0.1 * hit;
+    this.rigScale.y *= sy;
+    this.rigScale.x *= 1 + 0.08 * hit;
+    this.rigScale.z *= 1 + 0.04 * hit;
+    this.rigEuler.x += -0.07 * hit;
+    this.rigEuler.z += 0.05 * hit;
+    this.rot('spine', -0.1 * hit, 0.1 * hit, 0.08 * hit);
+    this.rot('chest', -0.08 * hit, 0, 0);
+    this.rot('neck', -0.15 * hit, -0.1 * hit, 0);
+    this.rot('head', -0.22 * hit, -0.12 * hit, 0.1 * hit);
+    this.rot('jaw', 0.28 * hit, 0, 0);
+    this.rot('foreLUpper', -0.35 * hit, 0, -0.2 * hit);
+    this.rot('foreRUpper', -0.35 * hit, 0, 0.2 * hit);
+    this.rot('foreLLower', 0.4 * hit, 0, 0);
+    this.rot('foreRLower', 0.4 * hit, 0, 0);
+    this.rot('hindLUpper', 0.1 * hit, 0, -0.1 * hit);
+    this.rot('hindRUpper', 0.1 * hit, 0, 0.1 * hit);
+    if (this.earIdx.length === 2) {
+      this.rotIdx(this.earIdx[0][0], 0.35 * hit, 0, -0.2 * hit);
+      this.rotIdx(this.earIdx[0][1], 0.3 * hit, 0, -0.15 * hit);
+      this.rotIdx(this.earIdx[1][0], 0.35 * hit, 0, 0.2 * hit);
+      this.rotIdx(this.earIdx[1][1], 0.3 * hit, 0, 0.15 * hit);
+    }
+    const n = this.tailBones.length;
+    for (let k = 0; k < n; k++) this.rotIdx(this.tailBones[k], 0.12 * hit, 0.06 * hit * ((k % 2) * 2 - 1), 0);
+    this.eyeOpen = 1 - 0.55 * hit;
+  }
+
+  private happyPose(u: number): void {
+    const hScale = this.height / 1.5;
+    const hops = 2;
+    const hp = (u * hops) % 1;
+    const air = Math.sin(Math.PI * clamp01((hp - 0.05) / 0.85));
+    const land = bump(hp, 0.82, 0.94, 1.0);
+    const spin = Math.PI * 2 * ss(0.04, 0.92, u);
+    const env = ss(0, 0.12, u) * (1 - ss(0.88, 1, u));
+    this.rigPos.y += 0.18 * air * hScale;
+    this.plantLift = this.rigPos.y;
+    const sy = 1 + 0.06 * air - 0.07 * land - 0.03 * env;
+    this.rigScale.y *= sy;
+    this.rigScale.x *= 1 / Math.sqrt(sy);
+    this.rigScale.z *= 1 / Math.sqrt(sy);
+    this.rigEuler.x += -0.03 * env * air - 0.04 * land;
+    this.rigEuler.z += 0.08 * Math.sin(Math.PI * 2 * u * 2) * env;
+    // spin the whole body via yaw euler (on top of root facing)
+    this.rigEuler.y += spin;
+    this.rot('spine', -0.05 * env, 0.15 * Math.sin(u * Math.PI * 12) * env, 0);
+    this.rot('head', -0.15 * env, 0.15 * Math.sin(u * Math.PI * 12) * env, 0);
+    this.rot('jaw', 0.3 * env, 0, 0);
+    const wave = Math.sin(u * Math.PI * 12);
+    const raise = 0.9 * air + 0.3 * env;
+    this.rot('foreLUpper', -raise, 0, -0.35 * env);
+    this.rot('foreRUpper', -raise, 0, 0.35 * env);
+    this.rot('foreLLower', 0.25 * env + 0.1 * wave, 0, 0);
+    this.rot('foreRLower', 0.25 * env - 0.1 * wave, 0, 0);
+    for (let si = 0; si < 2; si++) {
+      const s = si === 0 ? 'L' : 'R';
+      this.rot(`hind${s}Upper`, -0.3 * air - 0.15 * land, 0, 0);
+      this.rot(`hind${s}Lower`, 0.55 * air + 0.4 * land, 0, 0);
+    }
+    const n = this.tailBones.length;
+    for (let k = 0; k < n; k++) {
+      this.rotIdx(this.tailBones[k], -0.18 * env, 0.28 * Math.sin(u * Math.PI * 12 - k * 0.5) * env, 0);
+    }
+    if (this.earIdx.length === 2 && this.style !== 'float') {
+      this.rotIdx(this.earIdx[0][0], -0.15 * env, 0, -0.15 * env);
+      this.rotIdx(this.earIdx[1][0], -0.15 * env, 0, 0.15 * env);
+    }
+    if (this.style === 'float' && this.earIdx.length === 2) {
+      const flap = Math.sin(u * Math.PI * 14);
+      this.rotIdx(this.earIdx[0][0], 0, 0, -0.5 * env + 0.3 * flap * env);
+      this.rotIdx(this.earIdx[1][0], 0, 0, 0.5 * env + 0.3 * flap * env);
+    }
+    this.eyeOpen = 1;
+  }
+
+  private faintPose(u: number): void {
+    const stagger = bump(u, 0, 0.2, 0.38);
+    const fall = ss(0.22, 0.62, u);
+    const settle = bump(u, 0.58, 0.68, 0.9);
+    const c = 0.4 * this.height;
+    const targetY = 0.16 * this.height;
+    const angle = 1.38 * fall;
+    this.plantMode = 'mesh';
+    this.rigEuler.x += -0.06 * stagger;
+    this.rigEuler.z += angle;
+    // keep the tipped-over body resting on the ground
+    this.rigPos.x += c * Math.sin(angle);
+    this.rigPos.y += targetY * fall - c * Math.cos(angle) * fall + 0.02 * settle;
+    const sy = 1 - 0.04 * fall;
+    this.rigScale.y *= sy;
+    this.rot('hips', 0, 0, -0.15 * fall);
+    this.rot('spine', 0.12 * stagger + 0.1 * fall, 0, 0.1 * fall);
+    this.rot('neck', 0.15 * stagger + 0.2 * fall, 0.15 * fall, 0);
+    this.rot('head', 0.2 * stagger + 0.25 * fall, 0.15 * fall, 0.2 * fall);
+    this.rot('jaw', 0.15 * fall, 0, 0);
+    if (this.earIdx.length === 2) {
+      this.rotIdx(this.earIdx[0][0], 0.45 * fall, 0, -0.5 * fall);
+      this.rotIdx(this.earIdx[0][1], 0.35 * fall, 0, -0.3 * fall);
+      this.rotIdx(this.earIdx[1][0], 0.45 * fall, 0, 0.5 * fall);
+      this.rotIdx(this.earIdx[1][1], 0.35 * fall, 0, 0.3 * fall);
+    }
+    for (let si = 0; si < 2; si++) {
+      const s = si === 0 ? 'L' : 'R';
+      this.rot(`fore${s}Upper`, -0.15 * fall, 0, (s === 'L' ? -1 : 1) * 0.3 * fall);
+      this.rot(`fore${s}Lower`, 0.35 * fall, 0, 0);
+      this.rot(`hind${s}Upper`, 0.2 * fall, 0, (s === 'L' ? -1 : 1) * 0.25 * fall);
+      this.rot(`hind${s}Lower`, 0.4 * fall, 0, 0);
+    }
+    const n = this.tailBones.length;
+    for (let k = 0; k < n; k++) this.rotIdx(this.tailBones[k], 0.2 * fall, 0.08 * fall, 0.05 * fall);
+    this.eyeOpen = 1 - 0.95 * ss(0, 0.35, u);
+  }
+
+  // ---- springs -----------------------------------------------------------
+
+  private updateSprings(dt: number): void {
+    const hScale = this.height / 1.5;
+    const t = this.time;
+    const sp = this.speed;
+    const style = this.style;
+    // vertical velocity of the rig (m/s), clamp for stability
+    const rawVel = (this.rigPos.y - this.prevRigY) / Math.max(dt, 0.001);
+    this.velY += (clamp(rawVel, -4, 4) - this.velY) * (1 - Math.exp(-dt * 22));
+    const velY = this.velY;
+    const turn = this.turn;
+
+    // tail chain
+    const nt = this.tailBones.length;
+    const tailAmpX = style === 'hop' ? 0.05 : style === 'stag' ? 0.05 : 0.07;
+    const tailAmpY = style === 'hop' ? 0.1 : style === 'stag' ? 0.09 : style === 'biped' ? 0.14 : 0.16;
+    const freq = 1.15 + sp * 0.6;
+    for (let k = 0; k < nt; k++) {
+      const frac = (k + 1) / nt;
+      const wx = tailAmpX * Math.sin(t * (1.35 + sp * 1.2) - k * 0.55) * (0.7 + 0.6 * sp);
+      const wy = tailAmpY * Math.sin(t * freq * 1.15 - k * 0.62 + 0.5) * (0.65 + 0.7 * sp);
+      this.tailWave[k] = wx;
+      this.tailWaveY[k] = wy;
+      const targetX =
+        wx -
+        clamp(velY * 0.5, -0.4, 0.4) * frac * 0.8 +
+        clamp(this.rigEuler.x, -0.5, 0.5) * 0.25 * frac +
+        (style === 'stag' ? this.blight * 0.2 : 0);
+      const targetY = wy + clamp(turn * 0.28, -0.6, 0.6) * frac + sp * 0.12 * Math.sin(this.gaitPhase - k * 0.5) * frac;
+      const stiff = (style === 'stag' ? 95 : 130) * (1 - 0.38 * frac);
+      const damp = 2 * 0.32 * Math.sqrt(stiff);
+      const sub = Math.max(1, Math.ceil(dt / 0.012));
+      const sdt = dt / sub;
+      for (let s = 0; s < sub; s++) {
+        const ax = -stiff * (this.tailX[k] - targetX) - damp * this.tailVX[k];
+        const ay = -stiff * (this.tailY[k] - targetY) - damp * this.tailVY[k];
+        this.tailVX[k] += ax * sdt;
+        this.tailVY[k] += ay * sdt;
+        this.tailX[k] = clamp(this.tailX[k] + this.tailVX[k] * sdt, -1.2, 1.2);
+        this.tailY[k] = clamp(this.tailY[k] + this.tailVY[k] * sdt, -1.3, 1.3);
+      }
+      this.rotIdx(this.tailBones[k], this.tailX[k] * hScale * 0.4, this.tailY[k] * 0.9, 0);
+    }
+
+    // ear chains
+    for (let e = 0; e < this.earIdx.length; e++) {
+      const side = e === 0 ? 1 : -1;
+      // random idle twitch
+      this.earTwitchT[e] -= dt;
+      if (this.earTwitchT[e] <= 0) {
+        this.earTwitchT[e] = 1.8 + this.rand() * 3.4;
+        const strength = (0.7 + this.rand() * 0.7) * (1 - 0.5 * sp);
+        const dir = this.rand() > 0.5 ? 1 : -1;
+        this.earVZ[e * 2] += dir * strength * 3.2;
+        this.earVX[e * 2] += (this.rand() - 0.5) * strength * 1.4;
+      }
+      const flop = style === 'hop' ? 1.5 : style === 'float' ? 0.3 : 1.0;
+      const blightDroop = style === 'stag' ? this.blight * 0.62 : 0;
+      const baseX = (style === 'float' ? 0 : -0.2 * sp) - clamp(velY * 0.45, -0.5, 0.5) * 0.8 * flop + blightDroop;
+      const baseZ =
+        (style === 'float' ? 0.06 : -0.05 - 0.06 * sp) * side +
+        clamp(turn * 0.12, -0.35, 0.35) * side +
+        blightDroop * 0.5 * side;
+      for (let b = 0; b < 2; b++) {
+        const i = e * 2 + b;
+        let targetX = b === 0 ? baseX : baseX * 0.6 + this.earX[i - 1] * 0.65;
+        let targetZ = b === 0 ? baseZ : baseZ * 0.5 + this.earZ[i - 1] * 0.6;
+        if (this.style === 'float' && this.action === null) {
+          targetX = 0;
+          targetZ = 0;
+        }
+        const stiff = b === 0 ? 150 : 85;
+        const damp = 2 * 0.28 * Math.sqrt(stiff);
+        const sub = Math.max(1, Math.ceil(dt / 0.012));
+        const sdt = dt / sub;
+        for (let s = 0; s < sub; s++) {
+          const ax = -stiff * (this.earX[i] - targetX) - damp * this.earVX[i];
+          const az = -stiff * (this.earZ[i] - targetZ) - damp * this.earVZ[i];
+          this.earVX[i] += ax * sdt;
+          this.earVZ[i] += az * sdt;
+          this.earX[i] = clamp(this.earX[i] + this.earVX[i] * sdt, -1.0, 1.0);
+          this.earZ[i] = clamp(this.earZ[i] + this.earVZ[i] * sdt, -1.1, 1.1);
+        }
+        this.rotIdx(this.earIdx[e][b], this.earX[i], 0, this.earZ[i]);
+      }
+    }
+  }
+
+  // ---- write to three ----------------------------------------------------
+
+  private finalize(dt: number, rigRoot: THREE.Group): void {
+    this.euler.set(this.rigEuler.x, this.rigEuler.y, this.rigEuler.z, 'XYZ');
+    this.rigQuat.setFromEuler(this.euler);
+
+    let alpha = 1;
+    if (this.blending) {
+      this.blendT += dt;
+      alpha = ss(0, 1, clamp01(this.blendT / 0.08));
+      if (this.blendT >= 0.08) this.blending = false;
+    }
+
+    for (let i = 0; i < this.nb; i++) {
+      this.euler.set(this.px[i], this.py[i], this.pz[i], 'XYZ');
+      this.targetQ.setFromEuler(this.euler);
+      const b = this.bones[i];
+      if (alpha >= 1) {
+        b.quaternion.copy(this.targetQ);
+      } else {
+        b.quaternion.slerpQuaternions(this.startQ[i], this.targetQ, alpha);
+      }
+    }
+
+    if (alpha >= 1) {
+      rigRoot.position.copy(this.rigPos);
+      rigRoot.quaternion.copy(this.rigQuat);
+      rigRoot.scale.copy(this.rigScale);
+    } else {
+      rigRoot.position.lerpVectors(this.startPos, this.rigPos, alpha);
+      rigRoot.quaternion.slerpQuaternions(this.startRigQuat, this.rigQuat, alpha);
+      rigRoot.scale.lerpVectors(this.startScale, this.rigScale, alpha);
+    }
+
+    // Ground contact: plant the paws, then refine with sampled skinned vertices.
+    if (
+      (this.plantMode === 'soles' || this.plantMode === 'mesh') &&
+      (this.soleBones.length > 0 || this.sampleCount > 0)
+    ) {
+      const q = this.tmpRigQ.copy(rigRoot.quaternion);
+      const p = this.tmpRigP.copy(rigRoot.position);
+      const s = this.tmpRigS.copy(rigRoot.scale);
+      rigRoot.position.set(0, 0, 0);
+      rigRoot.quaternion.identity();
+      rigRoot.scale.set(1, 1, 1);
+      rigRoot.updateMatrixWorld(true);
+      const [qx, qy, qz, qw] = [q.x, q.y, q.z, q.w];
+      const r10 = 2 * (qx * qy + qz * qw);
+      const r11 = 1 - 2 * (qx * qx + qz * qz);
+      const r12 = 2 * (qy * qz - qx * qw);
+      if (this.plantMode === 'soles' && this.soleBones.length > 0) {
+        let minY = Infinity;
+        for (const sb of this.soleBones) {
+          const m = this.bones[sb.bone].matrixWorld.elements;
+          const lx = (m[4] * sb.localY + m[12]) * s.x;
+          const ly = (m[5] * sb.localY + m[13]) * s.y;
+          const lz = (m[6] * sb.localY + m[14]) * s.z;
+          const wy = r10 * lx + r11 * ly + r12 * lz + p.y;
+          if (wy < minY) minY = wy;
+        }
+        if (Number.isFinite(minY)) {
+          this.rigPos.y += this.plantLift - minY;
+          p.y = this.rigPos.y;
+        }
+      }
+      const limit = this.plantMode === 'mesh' ? this.sampleCount : Math.min(this.sampleCount, this.sampleFootCount);
+      if (limit > 0) {
+        let minY = Infinity;
+        const sp = this.samplePos,
+          sj = this.sampleJoints,
+          sw = this.sampleWeights;
+        for (let i = 0; i < limit; i++) {
+          let lx = 0,
+            ly = 0,
+            lz = 0;
+          const o = i * 4;
+          for (let k = 0; k < 4; k++) {
+            const w = sw[o + k];
+            if (w === 0) continue;
+            const ji = sj[o + k];
+            const m = this.bones[ji].matrixWorld.elements;
+            const rw = this.restWorld[ji];
+            const bx = sp[i * 3] - rw[0];
+            const by = sp[i * 3 + 1] - rw[1];
+            const bz = sp[i * 3 + 2] - rw[2];
+            lx += w * (m[0] * bx + m[4] * by + m[8] * bz + m[12]);
+            ly += w * (m[1] * bx + m[5] * by + m[9] * bz + m[13]);
+            lz += w * (m[2] * bx + m[6] * by + m[10] * bz + m[14]);
+          }
+          const wy = r10 * (lx * s.x) + r11 * (ly * s.y) + r12 * (lz * s.z) + p.y;
+          if (wy < minY) minY = wy;
+        }
+        if (Number.isFinite(minY)) {
+          if (this.plantMode === 'mesh') {
+            this.rigPos.y -= minY;
+            p.y = this.rigPos.y;
+          } else if (minY < 0) {
+            this.rigPos.y -= minY;
+            p.y = this.rigPos.y;
+          }
+        }
+      }
+      rigRoot.position.copy(this.rigPos);
+      rigRoot.quaternion.copy(q);
+      rigRoot.scale.copy(s);
+    }
+  }
+
+  private readonly tmpRigQ = new THREE.Quaternion();
+  private readonly tmpRigP = new THREE.Vector3();
+  private readonly tmpRigS = new THREE.Vector3();
+}

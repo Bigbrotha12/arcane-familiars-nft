@@ -114,7 +114,12 @@ export const FAMILIAR_SPRITES: Partial<Record<keyof typeof FAMILIARS, FamiliarSp
   },
   archiveKeeper: {
     idle: { file: 'idle/archiveKeeper_idle.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
-    idleExcited: { file: 'idle_excited/archiveKeeper_idle_excited.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
+    idleExcited: {
+      file: 'idle_excited/archiveKeeper_idle_excited.png',
+      frameWidth: 64,
+      frameHeight: 64,
+      frameRate: 12,
+    },
     abilityEffect: 'cast_dark',
   },
   honeyBear: {
@@ -129,7 +134,12 @@ export const FAMILIAR_SPRITES: Partial<Record<keyof typeof FAMILIARS, FamiliarSp
   },
   meadowGuardian: {
     idle: { file: 'idle/meadowGuardian_idle.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
-    idleExcited: { file: 'idle_excited/meadowGuardian_idle_excited.png', frameWidth: 64, frameHeight: 64, frameRate: 12 },
+    idleExcited: {
+      file: 'idle_excited/meadowGuardian_idle_excited.png',
+      frameWidth: 64,
+      frameHeight: 64,
+      frameRate: 12,
+    },
     abilityEffect: 'cast_light',
   },
   petalWisp: {

@@ -8,3 +8,6 @@ docs
 .github
 scripts
 README.md
+island/.cache
+island/public
+island/docs

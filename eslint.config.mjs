@@ -7,6 +7,7 @@ export default tseslint.config(
     ignores: [
       '**/node_modules/**',
       '**/dist/**',
+      '**/.cache/**',
       '**/build/**',
       '**/.wrangler/**',
       '**/package-lock.json',
@@ -37,6 +38,18 @@ export default tseslint.config(
     },
     rules: {
       '@typescript-eslint/no-require-imports': 'off',
+    },
+  },
+  {
+    // Island's Node scripts also run code inside the page through Playwright.
+    files: ['island/scripts/**/*.{mjs,ts}'],
+    languageOptions: {
+      globals: Object.fromEntries(
+        [
+          ...['process', 'console', 'setTimeout', 'clearTimeout', 'performance', 'Buffer', 'URL', '__game'],
+          ...['window', 'document', 'localStorage', 'location', 'requestAnimationFrame'],
+        ].map((name) => [name, 'readonly'])
+      ),
     },
   },
   prettier

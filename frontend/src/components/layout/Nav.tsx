@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import LogoMark from '@/components/layout/LogoMark';
-import Button from '@/components/ui/Button';
+import PlayLink from '@/components/ui/PlayLink';
 
 function Nav(): JSX.Element {
   return (
@@ -16,19 +16,12 @@ function Nav(): JSX.Element {
 
         <div className="flex items-center gap-md sm:gap-6">
           <Link
-            to="/app/collection"
+            to="/classic"
             className="rounded-sm font-body text-sm text-text-secondary transition-colors hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-primary"
           >
-            Codex
+            Classic 2D
           </Link>
-          <Link
-            to="/play/game"
-            className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-primary"
-          >
-            <Button size="sm" tabIndex={-1}>
-              Play
-            </Button>
-          </Link>
+          <PlayLink size="sm">Play</PlayLink>
         </div>
       </div>
     </nav>

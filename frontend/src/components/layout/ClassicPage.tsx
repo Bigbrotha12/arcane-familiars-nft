@@ -8,7 +8,7 @@ import HowItWorks from '@/components/landing/HowItWorks';
 import BattlePreview from '@/components/landing/BattlePreview';
 import ClosingCall from '@/components/landing/ClosingCall';
 
-export default function LandingPage(): JSX.Element {
+export default function ClassicPage(): JSX.Element {
   return (
     <div className="flex min-h-screen flex-col bg-surface-primary">
       <Nav />
@@ -20,6 +20,27 @@ export default function LandingPage(): JSX.Element {
         <HowItWorks />
         <BattlePreview />
         <ClosingCall />
+        <div className="border-t border-border bg-surface-primary py-lg">
+          <div className="mx-auto max-w-content px-md sm:px-lg">
+            <p className="font-body text-sm text-text-secondary">
+              Curious about every familiar?{' '}
+              <Link
+                to="/app/collection"
+                className="rounded-sm font-medium text-accent-hover underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-primary"
+              >
+                Browse the full codex
+              </Link>
+              . Looking for the 3D game?{' '}
+              <a
+                href="/skybound/"
+                className="rounded-sm font-medium text-accent-hover underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-primary"
+              >
+                Play Skybound Meadow
+              </a>
+              .
+            </p>
+          </div>
+        </div>
       </main>
 
       <Footer />

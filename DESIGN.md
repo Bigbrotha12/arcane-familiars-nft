@@ -107,10 +107,11 @@
 
 ## Decisions Log
 
-| Date       | Decision                                    | Rationale                                                                                                                                            |
-| ---------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-07-27 | Initial design system created               | Created by /design-consultation based on product context + competitive research                                                                      |
-| 2026-07-27 | Warm/light palette over dark/crypto default | Most creature-collector games use dark + gold. Warm cream + purple-blue distinguishes Arcane Familiars and signals approachability                   |
-| 2026-07-27 | 2D illustrated direction over 3D renders    | Cheaper to produce, more memorable, aligns with "cute" positioning; competitors all chase 3D homogeneity                                             |
-| 2026-07-27 | No systems jargon on landing page           | Lead with creature appeal and game depth                                                                                                             |
-| 2026-07-27 | Fredoka + DM Sans type stack                | Fredoka's rounded forms signal friendliness; DM Sans provides clean readability; together they avoid the Inter/Roboto/Space Grotesk convergence trap |
+| Date       | Decision                                                                                             | Rationale                                                                                                                                            |
+| ---------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-07-27 | Initial design system created                                                                        | Created by /design-consultation based on product context + competitive research                                                                      |
+| 2026-07-27 | Warm/light palette over dark/crypto default                                                          | Most creature-collector games use dark + gold. Warm cream + purple-blue distinguishes Arcane Familiars and signals approachability                   |
+| 2026-07-27 | 2D illustrated direction over 3D renders                                                             | Cheaper to produce, more memorable, aligns with "cute" positioning; competitors all chase 3D homogeneity                                             |
+| 2026-07-27 | No systems jargon on landing page                                                                    | Lead with creature appeal and game depth                                                                                                             |
+| 2026-07-27 | Fredoka + DM Sans type stack                                                                         | Fredoka's rounded forms signal friendliness; DM Sans provides clean readability; together they avoid the Inter/Roboto/Space Grotesk convergence trap |
+| 2026-12-22 | Main game is the 3D Skybound Meadow, landing page leads with it, classic 2D game moves to `/classic` | The shared link should sell the 3D browser game first while the older 2D game and codex keep working at their existing addresses                     |

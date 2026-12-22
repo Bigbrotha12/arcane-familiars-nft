@@ -1,0 +1,1203 @@
+import { Vector3 } from 'three';
+import type {
+  AudioSystem,
+  Boon,
+  HudState,
+  RunSummary,
+  Settings,
+  Stage,
+  UiSystem,
+  WildId,
+  WorldView,
+  VfxSystem,
+} from '../core/contracts.ts';
+import { BOON_BY_ID, ISLET_NAMES, PLAYABLES, TITLE_ORBIT_SPEED, TUNING, ARENAS, WILD_NAMES } from './tuning.ts';
+import { Game } from './sim.ts';
+import type { InputFrame } from './entities.ts';
+import { createInputFrame } from './entities.ts';
+import { createBot, botThink, pickBotBoon } from './bot.ts';
+import type { BotState } from './bot.ts';
+import {
+  addTamed,
+  isPlayableTeam,
+  recordBest,
+  starterTeam,
+  unlockedWilds,
+  validTeamForUnlocked,
+  writeSave,
+} from './save.ts';
+import type { SaveData } from './save.ts';
+import type { PlayableId } from '../core/contracts.ts';
+import { ABILITY_DEFS } from './abilities.ts';
+import { publicBoon, rollBoonChoices } from './boons.ts';
+import { damp, mulberry32 } from './util.ts';
+import { healHero } from './combat.ts';
+import { BOON_PREFS } from './tuning.ts';
+import { Tutorial } from './tutorial.ts';
+import { ASSIST_ROLES } from './assist.ts';
+
+export type RunMode = 'title' | 'playing' | 'transition' | 'paused' | 'ending' | 'summary';
+
+export interface RunDeps {
+  stage: Stage;
+  world: WorldView;
+  vfx: VfxSystem;
+  audio: AudioSystem;
+  ui: UiSystem;
+  save: SaveData;
+  seed: number;
+  /** Multiplier for flow transition delays; tests set 0 for instant transitions. */
+  delayScale?: number;
+  onSettingsApplied?: (settings: Settings) => void;
+}
+
+interface HudHeroObj {
+  id: PlayableId;
+  name: string;
+  element: import('../core/contracts.ts').Element;
+  hp: number;
+  maxHp: number;
+  active: boolean;
+  down: boolean;
+  cooldowns: { q: number; e: number; swap: number };
+  cooldownSeconds: { q: number; e: number; swap: number };
+}
+
+export class RunFlow {
+  mode: RunMode = 'title';
+  game: Game | null = null;
+  bot: BotState | null = null;
+  autopilot = false;
+  timescale = 1;
+  titleTime = 0;
+  runRealTime = 0;
+  outcomeWon = false;
+  outcomeDelay = 0;
+  generation = 0;
+  debugGod = false;
+  team: PlayableId[] = ['cinderKit', 'cometPup', 'rippleDrake'];
+  metrics = {
+    arenaStarts: [0, -1, -1, -1, -1] as number[],
+    arenaDurations: [0, 0, 0, 0, 0] as number[],
+    bossStart: -1,
+    bossDuration: 0,
+    lostAtIslet: -1,
+    firstBoonAt: -1,
+  };
+
+  private deps: RunDeps;
+  private gen = 0;
+  private cancelP: Promise<void> = Promise.resolve();
+  private cancelRes: (() => void) | null = null;
+  private timers = new Set<ReturnType<typeof setTimeout>>();
+  private transitioning = false;
+  private boonRng = mulberry32(1);
+  private seedCounter = 0;
+  private bootSeed: number;
+  private hintText: string | null = null;
+  private lastVignette = 0;
+  private hud: HudState;
+  private hudHeroes: HudHeroObj[];
+  private hudEnemies: HudState['enemies'] = [];
+  private hudEnemyPool: HudState['enemies'] = [];
+  private hudArena: NonNullable<HudState['arena']> = { index: 0, total: 3, label: '', enemiesLeft: 0 };
+  private hudBoss: NonNullable<HudState['boss']> = { name: 'Meadow Guardian', hp: 0, maxHp: 1500, phase: 1 };
+  private hudTame: NonNullable<HudState['tamePrompt']> = { name: '', progress: 0, screenX: 0, screenY: 0 };
+  private hudAssist: NonNullable<HudState['assist']> = { id: 'fernhop', name: '' };
+  private blankFrame: InputFrame = createInputFrame();
+  private camTarget = new Vector3();
+  private camLeadX = 0;
+  private camLeadZ = 0;
+  private projVec = new Vector3();
+  private titleCenter = new Vector3();
+  private victoryHandled = false;
+  private clearedHandledFor = -1;
+  /** True while the boon overlay owns the input. */
+  boonOpen = false;
+  tutorialActive = false;
+  private resumeMode: RunMode = 'playing';
+  private unpauseWaiters: (() => void)[] = [];
+  private hintShownT = { react: 0, tame: 0 };
+  private lastAssistId = -1;
+  private lastAssistAttackSeq = -1;
+  private notices: { text: string; dur: number }[] = [];
+  private noticeText: string | null = null;
+  private noticeT = 0;
+  private downHintShown = false;
+  private hudDenied = { q: 0, e: 0, dodge: 0, swap: 0 };
+  private hudDodgeSeconds = 0;
+  private tutorial: Tutorial | null = null;
+  private arenaTotal = 0;
+  private unlockedThisRun: WildId[] = [];
+  private arenaRemovedBase = 0;
+  private bloomSent = 0;
+
+  private delayScale: number;
+
+  constructor(deps: RunDeps) {
+    this.deps = deps;
+    this.delayScale = deps.delayScale ?? 1;
+    this.bootSeed = deps.seed >>> 0;
+    this.hudHeroes = starterTeam().map((id) => ({
+      id,
+      name: '',
+      element: 'fire',
+      hp: 0,
+      maxHp: 1,
+      active: false,
+      down: false,
+      cooldowns: { q: 0, e: 0, swap: 0 },
+      cooldownSeconds: { q: 0, e: 0, swap: 0 },
+    }));
+    this.hud = {
+      heroes: this.hudHeroes as unknown as HudState['heroes'],
+      dodge: 0,
+      dodgeSeconds: 0,
+      denied: this.hudDenied,
+      combo: 0,
+      arena: null,
+      boss: null,
+      tamePrompt: null,
+      enemies: this.hudEnemies,
+      assist: null,
+      objective: '',
+    };
+  }
+
+  init(): void {
+    this.wireSettings();
+    this.enterTitle();
+  }
+
+  initForRun(opts: { islet?: number; autopilot?: boolean; tutorial?: boolean; team?: PlayableId[] } = {}): void {
+    this.wireSettings();
+    this.startRun(opts);
+  }
+
+  async boot(
+    opts: { skipGate?: boolean; autoplay?: boolean; skipTo?: number | null; team?: PlayableId[] } = {}
+  ): Promise<void> {
+    this.cancelToken();
+    this.wireSettings();
+    if (!opts.skipGate) {
+      const gate = await this.guard(this.deps.ui.showGate());
+      if (!gate.ok) return;
+    }
+    if (opts.autoplay || (opts.skipTo !== null && opts.skipTo !== undefined)) {
+      this.startRun({ islet: opts.skipTo ?? 0, autopilot: !!opts.autoplay, team: opts.team });
+    } else {
+      this.enterTitle();
+    }
+  }
+
+  private wireSettings(): void {
+    const { audio, ui, save } = this.deps;
+    audio.setVolumes({ music: save.settings.music, sfx: save.settings.sfx });
+    audio.setMuted(false);
+    ui.setAimMode(save.settings.aim);
+    ui.onTutorialSkip = () => this.skipTutorial();
+    ui.onSettingsChanged = (s: Settings) => {
+      save.settings = { ...s };
+      writeSave(save);
+      audio.setVolumes({ music: s.music, sfx: s.sfx });
+      ui.setAimMode(s.aim);
+      if (this.game) this.game.shakeEnabled = s.shake;
+      this.deps.onSettingsApplied?.(save.settings);
+    };
+  }
+
+  /** Tears down an in-progress tutorial without running its finish callbacks. */
+  private disposeTutorial(): void {
+    if (this.tutorial) {
+      this.tutorial.dispose();
+      this.tutorial = null;
+    }
+    this.tutorialActive = false;
+    if (this.game) this.game.tutorial = null;
+    this.deps.ui.tutorial(null);
+  }
+
+  skipTutorial(): void {
+    if (!this.tutorialActive || !this.tutorial) return;
+    this.tutorial.skip();
+  }
+
+  private finishTutorial(game: Game, gen: number, skipped: boolean): void {
+    if (this.gen !== gen || this.game !== game) return;
+    this.tutorialActive = false;
+    this.tutorial = null;
+    this.deps.ui.tutorial(null);
+    if (!this.deps.save.tutorialDone) {
+      this.deps.save.tutorialDone = true;
+      writeSave(this.deps.save);
+    }
+    game.noHeroDown = false;
+    game.tutorial = null;
+    const { ui, audio, world } = this.deps;
+    if (!skipped) {
+      ui.banner('Ready!', 'Cross the bridge of light', 'clear');
+    }
+    this.hintText = null;
+    ui.hint(null);
+    void this.guard(world.openBridge(0)).then((res) => {
+      if (!res.ok || this.gen !== gen || this.game !== game) return;
+      audio.play('bridge', { gain: 0.5 });
+    });
+  }
+
+  dispose(): void {
+    this.disposeTutorial();
+    this.cancelToken();
+    if (this.game) {
+      this.game.dispose();
+      this.game = null;
+    }
+    for (const t of this.timers) clearTimeout(t);
+    this.timers.clear();
+  }
+
+  private cancelToken(): number {
+    this.gen++;
+    this.generation = this.gen;
+    if (this.cancelRes) {
+      this.cancelRes();
+      this.cancelRes = null;
+    }
+    for (const t of this.timers) clearTimeout(t);
+    this.timers.clear();
+    this.unpauseWaiters.length = 0;
+    this.cancelP = new Promise<void>((r) => {
+      this.cancelRes = r;
+    });
+    return this.gen;
+  }
+
+  private async guard<T>(p: Promise<T>): Promise<{ ok: true; value: T } | { ok: false }> {
+    const cp = this.cancelP;
+    return Promise.race([p.then((value) => ({ ok: true as const, value })), cp.then(() => ({ ok: false as const }))]);
+  }
+
+  private delay(seconds: number): Promise<void> {
+    const ms = seconds * 1000 * this.delayScale;
+    if (ms <= 0) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      const id = setTimeout(() => {
+        this.timers.delete(id);
+        resolve();
+      }, ms);
+      this.timers.add(id);
+    });
+  }
+
+  /*** title ***/
+  enterTitle(): void {
+    const { stage, world, audio, ui, save } = this.deps;
+    this.disposeTutorial();
+    this.cancelToken();
+    if (this.game) {
+      this.game.dispose();
+      this.game = null;
+    }
+    this.bot = null;
+    this.mode = 'title';
+    this.boonOpen = false;
+    this.transitioning = false;
+    this.titleTime = 0;
+    this.runRealTime = 0;
+    this.outcomeWon = false;
+    this.hintText = null;
+    this.lastVignette = 0;
+    world.reset();
+    world.setBarrier(null);
+    for (let i = 0; i < 5; i++) world.setIsletBloom(i, i === 0 ? 1 : 0);
+    audio.setMusic('title');
+    stage.setMood('title');
+    ui.showHud(false);
+    ui.hint(null);
+    ui.tutorial(null);
+    ui.damageVignette(0);
+    const gen = this.gen;
+    void this.guard(
+      ui.showTitle({
+        tamed: save.tamed.slice(),
+        bestSeconds: save.bestSeconds,
+        tutorialDone: save.tutorialDone,
+      })
+    ).then(async (res) => {
+      if (!res.ok || this.gen !== gen || this.mode !== 'title') return;
+      if (res.value === 'tutorial' || !save.tutorialDone) {
+        this.startRun({ islet: 0, tutorial: true });
+        return;
+      }
+      const team = await this.chooseTeam();
+      if (team === undefined || this.mode !== 'title') return;
+      if (team) this.startRun({ islet: 0, team });
+      else this.enterTitle();
+    });
+  }
+
+  /** The picked team, null for "back to title", undefined when the flow moved on meanwhile. */
+  private async chooseTeam(): Promise<PlayableId[] | null | undefined> {
+    const { ui, save } = this.deps;
+    const gen = this.gen;
+    const remembered = validTeamForUnlocked(save.team, save.tamed);
+    const unlocked = unlockedWilds(save);
+    if (unlocked.length === 0) return remembered;
+    const pick = await this.guard(ui.showTeamSelect({ unlocked, team: remembered }));
+    if (!pick.ok || this.gen !== gen) return undefined;
+    if (!pick.value) return null;
+    save.team = validTeamForUnlocked(pick.value, save.tamed);
+    writeSave(save);
+    return save.team.slice();
+  }
+
+  /*** start / restart ***/
+  startRun(opts: { islet?: number; autopilot?: boolean; tutorial?: boolean; team?: PlayableId[] } = {}): void {
+    const islet = Math.max(0, Math.min(4, Math.floor(opts.islet ?? 0)));
+    const wantTutorial = !!opts.tutorial && islet === 0;
+    if (opts.autopilot !== undefined) this.autopilot = opts.autopilot;
+    const { world, stage, audio, ui, save } = this.deps;
+    this.disposeTutorial();
+    this.cancelToken();
+    if (this.game) {
+      this.game.dispose();
+      this.game = null;
+    }
+    const gen = this.gen;
+    const runSeed = (this.bootSeed + this.seedCounter * 7919) >>> 0;
+    this.seedCounter++;
+    const chosenTeam: PlayableId[] = wantTutorial
+      ? starterTeam()
+      : opts.team && isPlayableTeam(opts.team)
+        ? [...opts.team]
+        : validTeamForUnlocked(save.team, save.tamed);
+    this.team = chosenTeam;
+    this.unlockedThisRun = [];
+    const game = new Game({ world, vfx: this.deps.vfx, audio, stage }, runSeed, chosenTeam);
+    this.game = game;
+    this.bot = createBot(runSeed, save.settings.aim === 'auto');
+    this.boonRng = mulberry32((runSeed ^ 0x51ed270b) >>> 0);
+    game.shakeEnabled = save.settings.shake;
+    game.god = this.debugGod;
+    this.mode = 'transition';
+    this.transitioning = true;
+    this.runRealTime = 0;
+    this.outcomeWon = false;
+    this.outcomeDelay = 0;
+    this.hintText = null;
+    this.lastVignette = 0;
+    this.victoryHandled = false;
+    this.clearedHandledFor = -1;
+    this.boonOpen = false;
+    this.hintShownT = { react: 0, tame: 0 };
+    this.camLeadX = 0;
+    this.camLeadZ = 0;
+    this.lastAssistId = -1;
+    this.lastAssistAttackSeq = -1;
+    this.notices.length = 0;
+    this.noticeText = null;
+    this.noticeT = 0;
+    this.downHintShown = false;
+    this.arenaTotal = 0;
+    this.arenaRemovedBase = 0;
+    this.bloomSent = 0;
+    this.metrics = {
+      arenaStarts: [0, -1, -1, -1, -1],
+      arenaDurations: [0, 0, 0, 0, 0],
+      bossStart: -1,
+      bossDuration: 0,
+      lostAtIslet: -1,
+      firstBoonAt: -1,
+    };
+    this.titleTime = 0;
+    this.tutorialActive = wantTutorial;
+    ui.showHud(true);
+    ui.hint(null);
+    ui.tutorial(null);
+    ui.damageVignette(0);
+    world.reset();
+    world.setBarrier(null);
+    for (let i = 0; i < 5; i++) {
+      world.setIsletBloom(i, i < islet || (islet === 0 && i === 0) ? 1 : 0);
+    }
+    stage.setMood(islet >= 4 ? 'boss' : 'meadow');
+    audio.setMusic(islet >= 4 ? 'boss' : 'explore');
+
+    if (islet === 0) {
+      game.placeAtIslet(0);
+      game.tickStartOfRun();
+      this.mode = 'playing';
+      this.transitioning = false;
+      audio.setMusic('explore');
+      if (wantTutorial) {
+        this.tutorial = new Tutorial(game, {
+          onView: (view) => ui.tutorial(view),
+          onFinished: (skipped) => this.finishTutorial(game, gen, skipped),
+        });
+        return;
+      }
+      void this.guard(world.openBridge(0)).then((res) => {
+        if (res.ok && this.gen === gen) {
+          audio.play('bridge', { gain: 0.5 });
+        }
+      });
+      return;
+    }
+
+    void this.beginSkippedRun(game, gen, islet);
+  }
+
+  private async beginSkippedRun(game: Game, gen: number, islet: number): Promise<void> {
+    const { world, audio } = this.deps;
+    game.placeAtIslet(islet);
+    game.tickStartOfRun();
+    const opening: Promise<{ ok: true; value: void } | { ok: false }>[] = [];
+    for (let i = 0; i < islet && i < 4; i++) opening.push(this.guard(world.openBridge(i)));
+    const opened = await Promise.all(opening);
+    if (opened.some((r) => !r.ok) || this.gen !== gen || this.game !== game) return;
+    world.setBarrier(islet);
+    if (islet >= 1 && islet <= 3) {
+      game.prepareIsletCombat(islet);
+      game.director.startArena(game, islet);
+    } else if (islet === 4) {
+      game.prepareIsletCombat(4);
+      game.director.startBoss(game);
+    }
+    this.mode = 'playing';
+    this.transitioning = false;
+    audio.play('bridge', { gain: 0.4 });
+    this.drainEvents(game);
+  }
+
+  private drainEvents(game: Game): void {
+    if (game.events.length === 0) return;
+    const events = game.events.splice(0, game.events.length);
+    for (const ev of events) {
+      if (!this.game) continue;
+      if (ev.type === 'arenaStarted') this.onArenaStarted(game, ev.islet ?? 1);
+      else if (ev.type === 'bossStarted') this.onBossStarted(game);
+      else if (ev.type === 'tamed' && ev.wild) {
+        const isNew = addTamed(this.deps.save, ev.wild);
+        if (isNew) {
+          this.unlockedThisRun.push(ev.wild);
+          const nm = WILD_NAMES[ev.wild] ?? ev.name ?? 'Familiar';
+          if (this.noticeText !== null && this.noticeText.includes(' is down.')) {
+            this.noticeText = null;
+            this.noticeT = 0;
+          }
+          this.notices = this.notices.filter((n) => !n.text.includes(' is down.'));
+          this.notices.unshift({ text: `New familiar unlocked: ${nm}. Pick it before your next run.`, dur: 4.5 });
+        }
+        this.deps.ui.banner(`${ev.name ?? 'Familiar'} Tamed!`, ASSIST_ROLES[ev.wild] ?? 'Joins you as an ally', 'tame');
+      } else if (ev.type === 'arenaCleared') {
+        if (this.clearedHandledFor !== (ev.islet ?? -1)) {
+          this.clearedHandledFor = ev.islet ?? -1;
+          this.beginArenaClear(game, ev.islet ?? 1);
+        }
+      } else if (ev.type === 'bossPurified') {
+        this.beginEnding(game, true);
+      } else if (ev.type === 'defeat') {
+        this.beginEnding(game, false);
+      } else if (ev.type === 'heroDown') {
+        if (!this.downHintShown && ev.name) {
+          this.downHintShown = true;
+          this.queueNotice(`${ev.name} is down. Tame a creature or clear the island to bring them back.`, 5);
+        }
+      } else if (ev.type === 'revived') {
+        const text = `${ev.name ?? 'Familiar'} is back!`;
+        if (this.noticeText !== null && this.noticeText.includes(' is down.')) {
+          this.noticeText = null;
+          this.noticeT = 0;
+        }
+        this.notices = this.notices.filter((n) => !n.text.includes(' is down.'));
+        this.queueNotice(text, 2.4);
+      }
+    }
+  }
+
+  private onArenaStarted(game: Game, i: number): void {
+    const { world, audio, ui, stage } = this.deps;
+    world.setBarrier(i);
+    audio.setMusic('battle');
+    audio.play('barrier', { gain: 0.55 });
+    stage.setMood('meadow');
+    ui.banner(ARENAS[i]?.label ?? ISLET_NAMES[i], `Arena ${i} of 3`, 'arena');
+    if (i >= 1 && i <= 3) this.metrics.arenaStarts[i] = this.runRealTime;
+    this.arenaTotal = arenaEnemyTotal(i);
+    this.arenaRemovedBase = game.stats.defeated + game.stats.tamed.length;
+    this.bloomSent = 0;
+  }
+
+  private onBossStarted(_game: Game): void {
+    this.bloomSent = 0;
+    const { world, audio, ui, stage } = this.deps;
+    world.setBarrier(4);
+    audio.setMusic('boss');
+    audio.play('bossRoar', { gain: 0.85 });
+    stage.setMood('boss');
+    ui.banner('Meadow Guardian', 'Free the blighted stag', 'boss');
+    this.metrics.bossStart = this.runRealTime;
+  }
+
+  private beginArenaClear(game: Game, islet: number): void {
+    const { world, audio, ui } = this.deps;
+    const gen = this.gen;
+    this.mode = 'transition';
+    this.transitioning = true;
+    this.setHint(null);
+    if (islet >= 1 && islet <= 3) {
+      const st = this.metrics.arenaStarts[islet];
+      this.metrics.arenaDurations[islet] = st >= 0 ? Math.max(0, this.runRealTime - st) : this.runRealTime;
+    }
+    game.arenaLocked = false;
+    world.setBarrier(null);
+    world.setIsletBloom(islet, 1);
+    audio.setMusic('explore');
+    audio.play('arenaClear', { gain: 0.85 });
+    ui.banner('Arena Clear!', `${ISLET_NAMES[islet]} blooms anew`, 'clear');
+    for (const h of game.heroes) {
+      if (!h.down) healHero(h, h.maxHp * TUNING.interWaveHeal);
+    }
+    void this.afterArenaClear(game, islet, gen);
+  }
+
+  private async afterArenaClear(game: Game, islet: number, gen: number): Promise<void> {
+    const { ui, world, audio } = this.deps;
+    const wait = await this.guard(this.delay(2.05));
+    if (!wait.ok || this.gen !== gen || this.game !== game) return;
+    const up1 = await this.guard(this.whenUnpaused());
+    if (!up1.ok || this.gen !== gen || this.game !== game) return;
+    this.mode = 'transition';
+    this.metrics.firstBoonAt = this.metrics.firstBoonAt < 0 ? this.runRealTime : this.metrics.firstBoonAt;
+    const choices = rollBoonChoices(Array.from(game.boons), this.boonRng, TUNING.boons.offerCount, this.team);
+    if (choices.length > 0) {
+      if (this.autopilot) {
+        const wait2 = await this.guard(this.delay(TUNING.bot.boonReadTime));
+        if (!wait2.ok || this.gen !== gen || this.game !== game) return;
+        const picked = pickBotBoon(choices, BOON_PREFS);
+        if (picked && BOON_BY_ID[picked]) game.giveBoon(picked);
+      } else {
+        this.boonOpen = true;
+        const res = await this.guard(ui.chooseBoon(choices));
+        if (this.gen === gen) this.boonOpen = false;
+        if (!res.ok || this.gen !== gen || this.game !== game) return;
+        if (res.value && BOON_BY_ID[res.value]) game.giveBoon(res.value);
+      }
+    }
+    const bridge = await this.guard(world.openBridge(islet));
+    if (!bridge.ok || this.gen !== gen || this.game !== game) return;
+    const up2 = await this.guard(this.whenUnpaused());
+    if (!up2.ok || this.gen !== gen || this.game !== game) return;
+    audio.play('bridge', { gain: 0.5 });
+    const next = islet + 1;
+    ui.banner('Bridge of Light', next >= 4 ? 'The Guardian awaits' : `${ISLET_NAMES[next]} awaits`, 'clear');
+    this.mode = 'playing';
+    this.transitioning = false;
+    this.hintText = null;
+  }
+
+  private beginEnding(game: Game, won: boolean): void {
+    if (this.mode === 'ending' || this.mode === 'summary') return;
+    const { world, audio, ui } = this.deps;
+    this.mode = 'ending';
+    this.transitioning = false;
+    this.outcomeWon = won;
+    this.outcomeDelay = won ? TUNING.victoryPause : TUNING.defeatPause;
+    if (this.metrics.bossStart >= 0) {
+      this.metrics.bossDuration = Math.max(0, this.runRealTime - this.metrics.bossStart);
+    }
+    if (!won) this.metrics.lostAtIslet = game.islet;
+    this.setHint(null);
+    if (won) {
+      world.setBarrier(null);
+      for (let i = 0; i < 5; i++) world.setIsletBloom(i, 1);
+      audio.play('arenaClear', { gain: 0.7 });
+      ui.banner('Meadow Freed!', 'The Guardian returns to the light', 'clear');
+    } else {
+      world.setBarrier(null);
+      ui.banner('The Meadow Sleeps', 'The blight takes hold...', 'boss');
+      audio.setMusic('defeat');
+    }
+    void game;
+  }
+
+  private async showSummaryFlow(won: boolean): Promise<void> {
+    const game = this.game;
+    if (!game) return;
+    const gen = this.gen;
+    const { ui, audio, stage, save } = this.deps;
+    this.mode = 'summary';
+    this.transitioning = false;
+    if (this.hintText !== null) this.setHint(null);
+    ui.showHud(false);
+    ui.damageVignette(0);
+    const seconds = Math.round(this.runRealTime);
+    const summary: RunSummary = {
+      won,
+      seconds,
+      defeated: game.stats.defeated,
+      tamed: game.stats.tamed.slice(),
+      bestCombo: game.bestCombo,
+      reactions: game.stats.reactions,
+      boons: game.boonOrder.map((id) => publicBoon(BOON_BY_ID[id])).filter((b): b is Boon => !!b),
+      team: this.team.slice(),
+      unlocked: this.unlockedThisRun.slice(),
+    };
+    if (won) {
+      recordBest(save, seconds);
+      stage.setMood('victory');
+      audio.setMusic('victory');
+    } else {
+      audio.setMusic('defeat');
+    }
+    writeSave(save);
+    const res = await this.guard(ui.showSummary(summary));
+    if (!res.ok || this.gen !== gen) return;
+    if (res.value !== 'retry') {
+      this.enterTitle();
+      return;
+    }
+    // A new unlock is offered right away instead of hiding behind the title screen.
+    const team = this.unlockedThisRun.length > 0 && !this.autopilot ? await this.chooseTeam() : this.team.slice();
+    if (team === undefined) return;
+    if (team) this.startRun({ islet: 0, team });
+    else this.enterTitle();
+  }
+
+  private async openPause(): Promise<void> {
+    const { ui, audio, save } = this.deps;
+    const gen = this.gen;
+    if (this.mode !== 'playing' && this.mode !== 'transition') return;
+    this.resumeMode = this.mode;
+    this.mode = 'paused';
+    if (this.game) this.game.paused = true;
+    const res = await this.guard(ui.showPause({ ...save.settings }, this.team.slice()));
+    if (this.game) this.game.paused = false;
+    if (!res.ok || this.gen !== gen) return;
+    const out = res.value;
+    save.settings = { ...out.settings };
+    writeSave(save);
+    audio.setVolumes({ music: out.settings.music, sfx: out.settings.sfx });
+    if (this.game) this.game.shakeEnabled = out.settings.shake;
+    if (out.action === 'restart') {
+      if (this.tutorialActive) this.startRun({ islet: 0, tutorial: true });
+      else this.startRun({ islet: 0, team: this.team.slice() });
+      return;
+    }
+    if (out.action === 'title') {
+      this.enterTitle();
+      return;
+    }
+    this.mode = this.resumeMode;
+    const waiters = this.unpauseWaiters.splice(0, this.unpauseWaiters.length);
+    for (const w of waiters) w();
+  }
+
+  private whenUnpaused(): Promise<void> {
+    if (this.mode !== 'paused') return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      this.unpauseWaiters.push(resolve);
+    });
+  }
+
+  /** Input is live while playing and during transitions, except under the boon overlay. */
+  get acceptsInput(): boolean {
+    return this.game !== null && (this.mode === 'playing' || (this.mode === 'transition' && !this.boonOpen));
+  }
+
+  /** Opens the pause menu from outside the input path (window blur, hidden tab). */
+  requestPause(): boolean {
+    if (this.autopilot || !this.acceptsInput) return false;
+    void this.openPause();
+    return true;
+  }
+
+  setAutopilot(on: boolean): void {
+    this.autopilot = on;
+  }
+
+  private setHint(text: string | null): void {
+    if (text === this.hintText) return;
+    this.hintText = text;
+    this.deps.ui.hint(text);
+  }
+
+  private queueNotice(text: string, dur: number): void {
+    this.notices.push({ text, dur });
+  }
+
+  private currentHint(game: Game, realDt: number): string | null {
+    if (this.noticeText !== null) {
+      this.noticeT -= realDt;
+      if (this.noticeT <= 0) this.noticeText = null;
+    }
+    if (this.noticeText === null && this.notices.length > 0) {
+      const next = this.notices.shift()!;
+      this.noticeText = next.text;
+      this.noticeT = next.dur;
+    }
+    if (this.noticeText !== null) return this.noticeText;
+    return this.tutorialHint(game, realDt);
+  }
+
+  private tutorialHint(game: Game, realDt: number): string | null {
+    if (game.mode !== 'playing' || this.tutorialActive) return null;
+    if (game.director.state === 'boss' || game.islet >= 4) return null;
+    if (game.islet === 1 && game.director.state === 'combat') {
+      const auto = this.deps.save.settings.aim === 'auto';
+      const atk = auto ? '[J]' : '[Left Click]';
+      const q = auto ? '[K]' : '[Q]';
+      const e = auto ? '[L]' : '[E]';
+      const swap = auto ? '[I]' : '[Tab]';
+      const nag = TUNING.hintNagTime;
+      const wavering = game.enemies.some((e2) => e2.wavering);
+      if (wavering && !game.tutorialFlags.tamed) return 'Hold [F] near a wavering familiar to tame it';
+      if (!game.tutorialFlags.reacted && this.hintShownT.react < nag) {
+        this.hintShownT.react += realDt;
+        return `Attack with ${atk} or cast ${q} / ${e}, then swap with ${swap} or [1] [2] [3] to react`;
+      }
+      if (!game.tutorialFlags.tamed && this.hintShownT.tame < nag) {
+        this.hintShownT.tame += realDt;
+        return 'Weaken a familiar, then hold [F] to tame it';
+      }
+      return null;
+    }
+    return null;
+  }
+
+  /** True when a nearby enemy carries a mark that swapping to a ready familiar would detonate. */
+  private swapWouldReact(game: Game): boolean {
+    const hero = game.activeHero();
+    if (hero.down) return false;
+    const reach = TUNING.swap.radius;
+    for (const e of game.enemies) {
+      if (e.state === 'dead' || e.state === 'purified' || e.graceT > 0 || !e.mark || e.markT <= 0) continue;
+      if (Math.hypot(e.x - hero.x, e.z - hero.z) > reach + e.radius) continue;
+      for (const h of game.heroes) {
+        if (h === hero || h.down || h.cooldowns.swap > 0 || h.element === e.mark) continue;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Raises the islet bloom as enemies are beaten or tamed; the clear sends the full wave. */
+  private updateBloomProgress(game: Game): void {
+    let target: number;
+    if (game.director.state === 'combat' && game.islet >= 1 && game.islet <= 3 && this.arenaTotal > 0) {
+      const removed = game.stats.defeated + game.stats.tamed.length - this.arenaRemovedBase;
+      target = TUNING.bloomPerArena * Math.min(1, removed / this.arenaTotal);
+    } else if (game.director.state === 'boss' && game.boss && game.boss.state !== 'purified') {
+      const lost = 1 - Math.max(0, game.boss.hp) / game.boss.maxHp;
+      target = (TUNING.bloomPerArena * 0.75 * Math.floor(lost * 12)) / 12;
+    } else {
+      return;
+    }
+    if (target > this.bloomSent + 1e-4) {
+      this.bloomSent = target;
+      this.deps.world.setIsletBloom(game.islet, target);
+    }
+  }
+
+  private updateCamera(game: Game, frame: InputFrame, realDt = 1 / 60): void {
+    const stage = this.deps.stage;
+    const cam = TUNING.camera;
+    const hero = game.activeHero();
+    const y = this.deps.world.heightAt(hero.x, hero.z);
+    if (game.boss && game.boss.state !== 'purified' && game.mode === 'playing') {
+      const b = game.boss;
+      const dx = b.x - hero.x;
+      const dz = b.z - hero.z;
+      const sep = Math.min(1, Math.hypot(dx, dz) / 14.7);
+      // Close when trading blows, wider as the two drift apart so neither leaves the frame.
+      let mid = 0.55;
+      let zoom = cam.bossZoom + sep * 0.3;
+      let lift = 1.6 + sep * 2.3;
+      if (b.state === 'spawn') {
+        // intro push-in on the stag, easing back to the fight framing; the player keeps control throughout
+        const t = 1 - Math.min(1, Math.max(0, b.graceT / TUNING.boss.introTime));
+        const out = t <= 0.55 ? 0 : (t - 0.55) / 0.45;
+        const k = out * out * (3 - 2 * out);
+        mid = 0.62 + (mid - 0.62) * k;
+        zoom = cam.bossIntroZoom + (zoom - cam.bossIntroZoom) * k;
+        lift = 4.2 + (lift - 4.2) * k;
+      }
+      const tx = hero.x + dx * mid;
+      const tz = hero.z + dz * mid;
+      this.camTarget.set(tx, this.deps.world.heightAt(tx, tz) + lift, tz);
+      stage.follow(this.camTarget, zoom);
+    } else {
+      // Lead toward the cursor by distance, so the view never flips when the cursor crosses the hero.
+      let lx = 0;
+      let lz = 0;
+      if (frame.autoAim) {
+        const ml = Math.hypot(frame.moveX, frame.moveZ);
+        if (ml > 1e-4) {
+          lx += (frame.moveX / ml) * TUNING.cameraAuto.moveLead;
+          lz += (frame.moveZ / ml) * TUNING.cameraAuto.moveLead;
+        }
+        if (hero.targetId >= 0) {
+          const t = game.enemies.find((en) => en.id === hero.targetId);
+          if (t) {
+            const dx = t.x - hero.x;
+            const dz = t.z - hero.z;
+            const d = Math.hypot(dx, dz);
+            if (d > 1e-4) {
+              lx += (dx / d) * TUNING.cameraAuto.targetLead;
+              lz += (dz / d) * TUNING.cameraAuto.targetLead;
+            }
+          }
+        }
+        const ll = Math.hypot(lx, lz);
+        if (ll > TUNING.cameraAuto.maxLead) {
+          lx *= TUNING.cameraAuto.maxLead / ll;
+          lz *= TUNING.cameraAuto.maxLead / ll;
+        }
+        // Ease lead changes so a new target cannot swing the camera in one frame.
+        const dt = Math.max(0, Math.min(0.1, realDt));
+        lx = damp(this.camLeadX, lx, 0.14, dt);
+        lz = damp(this.camLeadZ, lz, 0.14, dt);
+        this.camLeadX = lx;
+        this.camLeadZ = lz;
+      } else if (frame !== this.blankFrame) {
+        const cdx = frame.cursorX - hero.x;
+        const cdz = frame.cursorZ - hero.z;
+        const cd = Math.hypot(cdx, cdz);
+        if (cd > 1e-3 && Number.isFinite(cd)) {
+          const k = (Math.min(1, cd / cam.leadFullDist) * cam.lead) / cd;
+          lx = cdx * k;
+          lz = cdz * k;
+        }
+      }
+      this.camTarget.set(hero.x + lx, y + cam.height, hero.z + lz);
+      stage.follow(this.camTarget, cam.defaultZoom);
+    }
+  }
+
+  private updateTitleCamera(): void {
+    const t = this.titleTime;
+    const isl = this.deps.world.islets[0] ?? { x: 0, z: 0, radius: 12 };
+    const ang = t * TITLE_ORBIT_SPEED;
+    const tx = isl.x + 0.3 + Math.sin(ang) * 1.3;
+    const tz = isl.z + 0.7 + Math.cos(ang) * 1.2;
+    this.titleCenter.set(tx, this.deps.world.heightAt(tx, tz) + 1.05, tz);
+    this.deps.stage.follow(this.titleCenter, TUNING.camera.titleZoom);
+  }
+
+  private screenPos(x: number, y: number, z: number, out: { sx: number; sy: number }): boolean {
+    const { stage } = this.deps;
+    const el = stage.renderer.domElement;
+    const w = el.clientWidth || 1280;
+    const h = el.clientHeight || 720;
+    this.projVec.set(x, y, z).project(stage.camera);
+    out.sx = (this.projVec.x * 0.5 + 0.5) * w;
+    out.sy = (-this.projVec.y * 0.5 + 0.5) * h;
+    return this.projVec.z < 1;
+  }
+
+  private sc = { sx: 0, sy: 0 };
+
+  /** Writes the screen position; off-screen points are clamped to the edge band and the result is false. */
+  private screenPosClamped(x: number, y: number, z: number, out: { sx: number; sy: number }): boolean {
+    const { stage } = this.deps;
+    const el = stage.renderer.domElement;
+    const w = el.clientWidth || 1280;
+    const h = el.clientHeight || 720;
+    this.projVec.set(x, y, z).project(stage.camera);
+    let nx = this.projVec.x;
+    let ny = this.projVec.y;
+    if (this.projVec.z <= 1 && Math.abs(nx) <= 1 && Math.abs(ny) <= 1) {
+      out.sx = (nx * 0.5 + 0.5) * w;
+      out.sy = (-ny * 0.5 + 0.5) * h;
+      return true;
+    }
+    if (this.projVec.z > 1) {
+      nx = -nx;
+      ny = -ny;
+      const l = Math.hypot(nx, ny);
+      if (l < 0.01) {
+        nx = 0;
+        ny = -1;
+      } else {
+        nx = (nx / l) * 2;
+        ny = (ny / l) * 2;
+      }
+    }
+    let sx = (nx * 0.5 + 0.5) * w;
+    let sy = (-ny * 0.5 + 0.5) * h;
+    const minX = 48;
+    const maxX = w - 48;
+    const minY = 104;
+    const maxY = h - 150;
+    sx = Math.max(minX, Math.min(maxX, sx));
+    sy = Math.max(minY, Math.min(maxY, sy));
+    out.sx = sx;
+    out.sy = sy;
+    return false;
+  }
+
+  private syncHud(game: Game): void {
+    if (this.mode !== 'playing' && this.mode !== 'transition' && this.mode !== 'ending') return;
+    const { world, ui } = this.deps;
+    // heroes
+    const maxSwap = TUNING.swap.cooldown * (game.boons.has('relayRunner') ? TUNING.boons.relayRunnerCooldownMul : 1);
+    for (let i = 0; i < 3; i++) {
+      const src = game.heroes[i];
+      const dst = this.hudHeroes[i];
+      dst.id = src.id;
+      dst.name = src.name;
+      dst.element = src.element;
+      dst.hp = src.hp;
+      dst.maxHp = src.maxHp;
+      dst.active = src.active;
+      dst.down = src.down;
+      const pdef = PLAYABLES[src.id];
+      const qMax = ABILITY_DEFS[pdef.qId].cooldown;
+      const eMax = ABILITY_DEFS[pdef.eId].cooldown;
+      dst.cooldowns.q = src.cooldowns.q > 0 ? Math.min(1, src.cooldowns.q / qMax) : 0;
+      dst.cooldowns.e = src.cooldowns.e > 0 ? Math.min(1, src.cooldowns.e / eMax) : 0;
+      dst.cooldowns.swap = src.cooldowns.swap > 0 ? Math.min(1, src.cooldowns.swap / maxSwap) : 0;
+      dst.cooldownSeconds.q = Math.max(0, src.cooldowns.q);
+      dst.cooldownSeconds.e = Math.max(0, src.cooldowns.e);
+      dst.cooldownSeconds.swap = Math.max(0, src.cooldowns.swap);
+    }
+    const hero = game.activeHero();
+    const charges = hero.dodgeCharges;
+    this.hud.dodge =
+      charges >= TUNING.dodge.charges
+        ? TUNING.dodge.charges
+        : charges + (hero.dodgeCd > 0 ? 1 - Math.min(1, hero.dodgeCd / TUNING.dodge.cooldown) : 1);
+    this.hudDodgeSeconds = charges >= TUNING.dodge.charges ? 0 : Math.max(0, hero.dodgeCd);
+    this.hud.dodgeSeconds = this.hudDodgeSeconds;
+    this.hudDenied.q = game.denied.q;
+    this.hudDenied.e = game.denied.e;
+    this.hudDenied.dodge = game.denied.dodge;
+    this.hudDenied.swap = game.denied.swap;
+    this.hud.denied = this.hudDenied;
+    this.hud.combo = game.combo;
+
+    // arena / boss
+    if (game.boss && game.boss.state !== 'purified') {
+      this.hud.boss = this.hudBoss;
+      this.hudBoss.name = game.boss.name;
+      this.hudBoss.hp = Math.max(0, game.boss.hp);
+      this.hudBoss.maxHp = game.boss.maxHp;
+      this.hudBoss.phase = game.boss.phase;
+    } else {
+      this.hud.boss = null;
+    }
+    if (game.director.state === 'combat' && game.islet >= 1 && game.islet <= 3) {
+      this.hud.arena = this.hudArena;
+      this.hudArena.index = game.islet - 1;
+      this.hudArena.total = 3;
+      this.hudArena.label = game.director.arenaLabel || ISLET_NAMES[game.islet];
+      this.hudArena.enemiesLeft = game.enemies.length;
+    } else {
+      this.hud.arena = null;
+    }
+
+    // objective
+    let objective = '';
+    if (this.tutorialActive) {
+      objective = '';
+    } else if (game.director.state === 'idle') {
+      if (game.islet < 4) {
+        const next = game.islet + 1;
+        objective = `Cross the bridge to ${ISLET_NAMES[next]}`;
+      }
+    } else if (game.director.state === 'combat') {
+      objective = this.swapWouldReact(game)
+        ? 'Swap to react!'
+        : `Wave ${game.director.waveIndex + 1}/${game.director.waveTotal} · defeat or tame`;
+    } else if (game.director.state === 'boss') {
+      objective = '';
+    } else if (game.director.state === 'cleared') {
+      objective = 'The meadow blooms...';
+    }
+    this.hud.objective = objective;
+
+    // assist
+    if (game.assists.length > 0) {
+      const a = game.assists[game.assists.length - 1];
+      this.hud.assist = this.hudAssist;
+      this.hudAssist.id = a.wild;
+      this.hudAssist.name = a.level > 1 ? `${a.name} · Lv ${a.level}` : a.name;
+      if (a.id !== this.lastAssistId) {
+        this.lastAssistId = a.id;
+        this.lastAssistAttackSeq = a.attackSeq;
+      } else if (a.attackSeq !== this.lastAssistAttackSeq) {
+        this.lastAssistAttackSeq = a.attackSeq;
+        const fx = this.deps.ui as UiSystem & { assistAttack?: () => void };
+        fx.assistAttack?.();
+      }
+    } else {
+      this.hud.assist = null;
+      this.lastAssistId = -1;
+      this.lastAssistAttackSeq = -1;
+    }
+
+    // tame prompt
+    if (game.tameTarget && game.tameTarget.wavering && !hero.down) {
+      const e = game.tameTarget;
+      const vy = world.heightAt(e.x, e.z) + e.height + 0.55;
+      this.screenPos(e.x, vy, e.z, this.sc);
+      this.hud.tamePrompt = this.hudTame;
+      this.hudTame.name = e.name;
+      this.hudTame.progress = Math.min(1, Math.max(0, e.tameProgress));
+      this.hudTame.screenX = this.sc.sx;
+      this.hudTame.screenY = this.sc.sy;
+    } else {
+      this.hud.tamePrompt = null;
+    }
+
+    // enemy pips
+    let count = 0;
+    for (const e of game.enemies) {
+      if (e.state === 'dead' || e.state === 'purified' || e.isBoss || e.graceT > 0) continue;
+      let slot = this.hudEnemyPool[count];
+      if (!slot) {
+        slot = { screenX: 0, screenY: 0, hp: 1, mark: null, wavering: false, targeted: false };
+        this.hudEnemyPool[count] = slot;
+      }
+      const vy = world.heightAt(e.x, e.z) + e.height + 0.35;
+      const onScreen = this.screenPosClamped(e.x, vy, e.z, this.sc);
+      slot.screenX = this.sc.sx;
+      slot.screenY = this.sc.sy;
+      // hp < 0 tells the HUD to draw an edge arrow instead of a bar
+      slot.hp = onScreen ? Math.max(0, e.hp / e.maxHp) : -1;
+      slot.mark = e.markT > 0 ? e.mark : null;
+      slot.wavering = e.wavering;
+      slot.targeted = hero.targetId === e.id;
+      count++;
+    }
+    this.hudEnemies.length = count;
+    for (let i = 0; i < count; i++) this.hudEnemies[i] = this.hudEnemyPool[i];
+    ui.updateHud(this.hud);
+
+    const vig = game.vignette;
+    if (Math.abs(vig - this.lastVignette) > 0.02 || (vig === 0 && this.lastVignette !== 0)) {
+      this.lastVignette = vig;
+      ui.damageVignette(vig);
+    }
+  }
+
+  private startArenaDetection(game: Game): void {
+    if (game.director.state !== 'idle' && game.director.state !== 'cleared') return;
+    const hero = game.activeHero();
+    if (hero.down) return;
+    if (game.islet < 4) {
+      for (let i = Math.max(1, game.islet + 1); i <= 3; i++) {
+        const isl = game.isletCenter(i);
+        const d = Math.hypot(hero.x - isl.x, hero.z - isl.z);
+        if (d < isl.radius * 0.58 && this.deps.world.isBridgeOpen(i - 1)) {
+          game.prepareIsletCombat(i);
+          game.director.startArena(game, i);
+          return;
+        }
+      }
+      if (game.islet === 3) {
+        const isl = game.isletCenter(4);
+        const d = Math.hypot(hero.x - isl.x, hero.z - isl.z);
+        if (d < isl.radius * 0.62 && this.deps.world.isBridgeOpen(3)) {
+          game.prepareIsletCombat(4);
+          game.director.startBoss(game);
+        }
+      }
+    }
+  }
+
+  update(frame: InputFrame, dt: number, realDt: number): void {
+    if (this.mode === 'title') {
+      this.titleTime += realDt;
+      this.updateTitleCamera();
+      return;
+    }
+    const game = this.game;
+    if (!game) return;
+
+    if (this.mode === 'paused') {
+      return;
+    }
+
+    if (this.mode === 'playing') {
+      if (frame.pausePressed) {
+        void this.openPause();
+        return;
+      }
+      this.runRealTime += realDt;
+      if (this.autopilot && this.bot) botThink(game, this.bot, frame, realDt);
+      game.frame = frame;
+      const scaled = dt * this.timescale;
+      game.advance(scaled, realDt);
+      this.startArenaDetection(game);
+      this.drainEvents(game);
+      this.updateBloomProgress(game);
+      if (this.mode === 'playing') {
+        this.updateCamera(game, frame, realDt);
+        this.setHint(this.currentHint(game, realDt));
+      }
+      this.syncHud(game);
+      return;
+    }
+
+    if (this.mode === 'transition') {
+      // The hero stays controllable while the islet blooms and the bridge grows; only the boon overlay takes the input.
+      const live = !this.boonOpen;
+      if (live && frame.pausePressed) {
+        void this.openPause();
+        return;
+      }
+      if (live) this.runRealTime += realDt;
+      if (live && this.autopilot && this.bot) botThink(game, this.bot, frame, realDt);
+      const used = live ? frame : this.blankFrame;
+      game.frame = used;
+      game.advance(dt * (live ? this.timescale : 1), realDt);
+      this.drainEvents(game);
+      this.updateCamera(game, used, realDt);
+      this.syncHud(game);
+      this.setHint(this.currentHint(game, realDt));
+      return;
+    }
+
+    if (this.mode === 'ending') {
+      game.frame = this.blankFrame;
+      game.advance(dt, realDt);
+      // cinematic framing toward the guardian
+      if (this.outcomeWon && game.boss) {
+        const b = game.boss;
+        this.camTarget.set(b.x, this.deps.world.heightAt(b.x, b.z) + 2.4, b.z);
+        this.deps.stage.follow(this.camTarget, 1.5);
+      } else if (game.boss) {
+        const b = game.boss;
+        const h = game.activeHero();
+        this.camTarget.set((b.x + h.x) * 0.5, this.deps.world.heightAt(h.x, h.z) + 1.1, (b.z + h.z) * 0.5);
+        this.deps.stage.follow(this.camTarget, 1.35);
+      }
+      this.outcomeDelay -= realDt;
+      this.syncHud(game);
+      if (this.outcomeDelay <= 0) {
+        this.outcomeDelay = Infinity;
+        void this.showSummaryFlow(this.outcomeWon);
+      }
+      return;
+    }
+
+    if (this.mode === 'summary') {
+      // keep the frozen scene rendered; nothing to simulate
+      return;
+    }
+  }
+
+  /** For debug: jump directly to an islet mid-session. */
+  skipTo(islet: number): void {
+    this.startRun({ islet, autopilot: this.autopilot });
+  }
+}
+
+function arenaEnemyTotal(islet: number): number {
+  const def = ARENAS[islet];
+  if (!def) return 0;
+  let n = 0;
+  for (const w of def.waves) for (const e of w.entries) n += e.count;
+  return n;
+}

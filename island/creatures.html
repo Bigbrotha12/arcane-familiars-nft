@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Creature Studio</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #4f7be8;
+      }
+      canvas {
+        display: block;
+      }
+      #hud {
+        position: fixed;
+        left: 16px;
+        top: 14px;
+        color: #fff8f0;
+        font-family: 'DM Sans', system-ui, sans-serif;
+        font-size: 14px;
+        text-shadow: 0 2px 6px rgba(30, 27, 75, 0.55);
+        pointer-events: none;
+        line-height: 1.45;
+      }
+      #hud b {
+        font-family: 'Fredoka', system-ui, sans-serif;
+        font-size: 20px;
+        letter-spacing: 0.3px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="hud"></div>
+    <script type="module" src="/src/dev/creatures.ts"></script>
+  </body>
+</html>

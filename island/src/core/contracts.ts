@@ -1,0 +1,350 @@
+import type { Color, Group, Object3D, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
+
+export type Element = 'fire' | 'water' | 'light' | 'wind' | 'earth';
+export const ELEMENT_COLOR: Record<Element, number> = {
+  fire: 0xf97316,
+  water: 0x3b9cf6,
+  light: 0xffd15c,
+  wind: 0x22d3ee,
+  earth: 0x10b981,
+};
+
+export type HeroId = 'cinderKit' | 'cometPup' | 'rippleDrake';
+export type WildId = 'fernhop' | 'zephyrPip' | 'honeyguard';
+/** Anyone who can be on the team: the starters, plus wild familiars once tamed. */
+export type PlayableId = HeroId | WildId;
+export type CreatureId = PlayableId | 'meadowGuardian';
+
+export type AnimName =
+  | 'attack1'
+  | 'attack2'
+  | 'attack3' // quick melee swipes, impact at 40% of duration
+  | 'cast' // rear up / inhale, release at 45%
+  | 'leap' // crouch, airborne tuck, land; the game moves root.y itself
+  | 'dodge' // full-body tuck roll or quick side dash
+  | 'windup' // anticipation pose, HELD until another anim plays
+  | 'charge' // head down gallop, loops until stopAnim
+  | 'hurt'
+  | 'stun' // stun loops until stopAnim
+  | 'happy' // joyful hop + spin, used for taming and victory
+  | 'faint';
+
+/** Ground plane is XZ, Y up, creatures face +Z at rotation.y = 0. 1 unit = 1 metre-ish; Cinder Kit is ~1.5 tall. */
+export interface CreatureView {
+  readonly id: CreatureId;
+  readonly root: Group;
+  readonly height: number;
+  readonly radius: number;
+  /** World position projectiles and breath leave from. */
+  muzzle(out: Vector3): Vector3;
+  /** 0 = idle, 1 = full run. turn is signed yaw rate in rad/s, used for body lean. */
+  setLocomotion(speed01: number, turn: number): void;
+  play(anim: AnimName, durationSec: number): void;
+  stopAnim(): void;
+  flash(color: number, seconds: number): void;
+  /** Sickly violet corruption tint on wild familiars, 0..1. Taming fades it to 0. */
+  setBlight(amount: number): void;
+  /** 0 = solid, 1 = fully dissolved into motes. */
+  setDissolve(amount: number): void;
+  setOutline(color: number | null): void;
+  update(dt: number): void;
+  dispose(): void;
+}
+
+export interface Islet {
+  readonly x: number;
+  readonly z: number;
+  readonly radius: number;
+}
+
+export interface SurfaceSample {
+  burning: number;
+  wet: number;
+  charged: number;
+}
+
+export interface WorldView {
+  readonly root: Object3D;
+  /** 0 = start, 1..3 = arenas, 4 = boss. */
+  readonly islets: readonly Islet[];
+  heightAt(x: number, z: number): number;
+  isWalkable(x: number, z: number): boolean;
+  /** Slides `to` along edges and solid props so a circle of `radius` stays on walkable ground. Writes x and z of `to`. */
+  resolveMove(from: Vector3, to: Vector3, radius: number): Vector3;
+  /** Grows the light bridge from islet i to i + 1; walkable once finished. Resolves when done. */
+  openBridge(i: number): Promise<void>;
+  isBridgeOpen(i: number): boolean;
+  /** Seals an islet with a shimmering ring while a fight is on. */
+  setBarrier(islet: number | null): void;
+  reset(): void;
+
+  ignite(x: number, z: number, radius: number): void;
+  /** Puts out fire and leaves a puddle. */
+  soak(x: number, z: number, radius: number): void;
+  /** Charges any puddle touching the circle; returns true if water was there. */
+  electrify(x: number, z: number, radius: number): boolean;
+  sampleSurface(x: number, z: number): SurfaceSample;
+  /** Steam happens where fire meets water. */
+  onSteam: ((x: number, z: number) => void) | null;
+
+  /** Bends grass around moving bodies. Up to 12 (x, z, radius) entries. */
+  setGrassPushers(list: readonly { x: number; z: number; r: number }[]): void;
+  /** 0 = blighted grey violet, 1 = lush. Eased by the world itself. */
+  setIsletBloom(islet: number, amount: number): void;
+  update(dt: number, focus: Vector3): void;
+}
+
+export type VfxName =
+  | 'slash' // crescent arc in front of the attacker
+  | 'hit'
+  | 'critHit' // spiky star burst with sparks
+  | 'dust'
+  | 'dashTrail'
+  | 'landing'
+  | 'fireBurst'
+  | 'waterBurst'
+  | 'lightBurst'
+  | 'windBurst'
+  | 'earthBurst'
+  | 'steam'
+  | 'prism'
+  | 'solarFlare' // elemental reactions, big
+  | 'heal'
+  | 'tameHearts'
+  | 'tameBurst'
+  | 'purify'
+  | 'swapIn'
+  | 'petals'
+  | 'levelUp'
+  | 'summon';
+
+export interface VfxOptions {
+  dir?: number;
+  radius?: number;
+  color?: number;
+  scale?: number;
+  duration?: number;
+}
+
+export interface ProjectileView {
+  setPosition(x: number, y: number, z: number): void;
+  destroy(burst: boolean): void;
+}
+export interface TelegraphView {
+  setProgress(t: number): void;
+  destroy(): void;
+}
+export type TelegraphShape =
+  | { kind: 'circle'; x: number; z: number; radius: number }
+  | { kind: 'ring'; x: number; z: number; inner: number; outer: number }
+  | { kind: 'line'; x: number; z: number; dir: number; length: number; width: number }
+  | { kind: 'cone'; x: number; z: number; dir: number; radius: number; angle: number };
+
+export interface VfxSystem {
+  readonly root: Object3D;
+  burst(name: VfxName, position: Vector3, options?: VfxOptions): void;
+  projectile(element: Element, radius: number): ProjectileView;
+  /** Ground decal that fills up as progress goes 0 -> 1. hostile = red-magenta, friendly = element colour. */
+  telegraph(shape: TelegraphShape, hostile: boolean, color?: number): TelegraphView;
+  /** Glow line between two moving points (taming tether, prism chains). */
+  beam(from: () => Vector3, to: () => Vector3, color: number, seconds: number): void;
+  damageNumber(position: Vector3, text: string, style: 'normal' | 'crit' | 'reaction' | 'heal' | 'hurt'): void;
+  update(dt: number, camera: PerspectiveCamera): void;
+}
+
+export interface Stage {
+  readonly renderer: WebGLRenderer;
+  readonly scene: Scene;
+  readonly camera: PerspectiveCamera;
+  /** Camera follows this point with damping; zoom 1 = default, >1 further. */
+  follow(target: Vector3, zoom: number): void;
+  snap(): void;
+  shake(strength: number): void;
+  /** Short directional camera shove along a ground direction, springing back within ~0.2 s. strength 0..1. */
+  kick(dirX: number, dirZ: number, strength: number): void;
+  /** Scales game dt for a moment. Real time in ms. */
+  hitStop(ms: number, scale?: number): void;
+  punchZoom(amount: number): void;
+  setMood(mood: 'title' | 'meadow' | 'boss' | 'victory'): void;
+  /** Screen-space cursor to ground plane at height y. */
+  cursorToGround(ndcX: number, ndcY: number, y: number, out: Vector3): Vector3;
+  /** Applies hit stop, moves the camera; returns the scaled dt for the game. */
+  begin(realDt: number): number;
+  render(): void;
+}
+
+export type SfxName =
+  | 'uiHover'
+  | 'uiClick'
+  | 'uiPick'
+  | 'swing1'
+  | 'swing2'
+  | 'swing3'
+  | 'hit'
+  | 'critHit'
+  | 'hurt'
+  | 'dodge'
+  | 'swap'
+  | 'fireCast'
+  | 'fireBurst'
+  | 'waterCast'
+  | 'waterBurst'
+  | 'lightCast'
+  | 'lightBurst'
+  | 'windCast'
+  | 'earthSlam'
+  | 'steam'
+  | 'prism'
+  | 'solarFlare'
+  | 'heal'
+  | 'warn'
+  | 'tameLoop'
+  | 'tameSuccess'
+  | 'enemyFaint'
+  | 'heroFaint'
+  | 'bridge'
+  | 'barrier'
+  | 'arenaClear'
+  | 'bossRoar'
+  | 'bossCharge'
+  | 'bossPhase'
+  | 'victory'
+  | 'defeat'
+  | 'footstep'
+  | 'hitHeavy' // finisher and heavy blow, deep thump
+  | 'abilityReady'
+  | 'denied' // cooldown finished; pressed too early
+  | 'tutorialStep' // step completed
+  | 'gale'
+  | 'bloom'; // wind and earth reactions
+export type MusicState = 'title' | 'explore' | 'battle' | 'boss' | 'victory' | 'defeat' | 'none';
+
+export interface AudioSystem {
+  /** Call from a user gesture. */
+  unlock(): Promise<void>;
+  play(name: SfxName, options?: { x?: number; z?: number; gain?: number; pitch?: number }): void;
+  /** Stops a looping sfx such as tameLoop. */
+  stop(name: SfxName): void;
+  setMusic(state: MusicState): void;
+  setListener(x: number, z: number): void;
+  setVolumes(volumes: { music: number; sfx: number }): void;
+  setMuted(muted: boolean): void;
+  update(dt: number): void;
+}
+
+export interface HeroHud {
+  id: PlayableId;
+  name: string;
+  element: Element;
+  hp: number;
+  maxHp: number;
+  active: boolean;
+  down: boolean;
+  /** 0..1 remaining cooldown; swap is the tag-in cooldown. */
+  cooldowns: { q: number; e: number; swap: number };
+  /** Same cooldowns in seconds left, for the countdown numbers. */
+  cooldownSeconds: { q: number; e: number; swap: number };
+}
+/** Counters that go up by one each time the player presses something that is not ready. */
+export interface DeniedCounts {
+  q: number;
+  e: number;
+  dodge: number;
+  swap: number;
+}
+export interface HudState {
+  /** Always three, in team order (keys 1, 2, 3). */
+  heroes: HeroHud[];
+  dodge: number;
+  /** Seconds until the next dodge charge, 0 when full. */
+  dodgeSeconds: number;
+  denied: DeniedCounts;
+  combo: number;
+  arena: { index: number; total: number; label: string; enemiesLeft: number } | null;
+  boss: { name: string; hp: number; maxHp: number; phase: number } | null;
+  tamePrompt: { name: string; progress: number; screenX: number; screenY: number } | null;
+  enemies: {
+    screenX: number;
+    screenY: number;
+    hp: number;
+    mark: Element | null;
+    wavering: boolean;
+    targeted: boolean;
+  }[];
+  assist: { id: WildId; name: string } | null;
+  objective: string;
+}
+
+export type Rarity = 'common' | 'rare' | 'epic';
+export interface Boon {
+  id: string;
+  name: string;
+  description: string;
+  element: Element | null;
+  rarity: Rarity;
+}
+export interface RunSummary {
+  won: boolean;
+  seconds: number;
+  defeated: number;
+  tamed: WildId[];
+  bestCombo: number;
+  reactions: number;
+  boons: Boon[];
+  team: PlayableId[];
+  /** Tamed for the first time ever in this run. */ unlocked: WildId[];
+}
+/** auto: keyboard only, the familiar faces where it moves and attacks lock on. mouse: the cursor aims. */
+export type AimMode = 'auto' | 'mouse';
+export interface Settings {
+  music: number;
+  sfx: number;
+  shake: boolean;
+  quality: 'high' | 'low';
+  aim: AimMode;
+}
+
+export type TutorialStepId = 'move' | 'attack' | 'abilities' | 'dodge' | 'react' | 'tame';
+export interface TutorialView {
+  step: TutorialStepId;
+  index: number;
+  total: number;
+  progress: number;
+  goal: number;
+  done: boolean;
+}
+
+export interface UiSystem {
+  /** "Press any key" screen, so the browser lets sound start before the title. Resolves on the first key, click or pad button. */
+  showGate(): Promise<void>;
+  /** tutorialDone = false makes Play lead into the tutorial and says so. */
+  showTitle(options: {
+    tamed: WildId[];
+    bestSeconds: number | null;
+    tutorialDone: boolean;
+  }): Promise<'play' | 'tutorial'>;
+  /** Pick three different familiars. Shown only when something is unlocked. Resolves null when the player goes back to the title. */
+  showTeamSelect(options: { unlocked: WildId[]; team: PlayableId[] }): Promise<PlayableId[] | null>;
+  /** Tutorial panel for the current step, or null to hide it. onTutorialSkip fires from its skip button. */
+  tutorial(view: TutorialView | null): void;
+  onTutorialSkip: (() => void) | null;
+  /** Switches every key label between the keyboard and mouse layouts. */
+  setAimMode(mode: AimMode): void;
+  showHud(visible: boolean): void;
+  updateHud(state: HudState): void;
+  /** Resolves with the picked boon id. */
+  chooseBoon(choices: Boon[]): Promise<string>;
+  banner(title: string, subtitle: string, tone: 'arena' | 'clear' | 'boss' | 'tame'): void;
+  hint(text: string | null): void;
+  showSummary(summary: RunSummary): Promise<'retry' | 'title'>;
+  /** Toggles the pause and settings menu; resolves when it closes. */
+  showPause(
+    settings: Settings,
+    team: PlayableId[]
+  ): Promise<{ action: 'resume' | 'restart' | 'title'; settings: Settings }>;
+  damageVignette(strength: number): void;
+  onSettingsChanged: ((settings: Settings) => void) | null;
+}
+
+/** Look-dev palette shared by world, vfx and ui. */
+export type Palette = Record<string, Color>;

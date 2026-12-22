@@ -20,12 +20,11 @@ const sizeStyles: Record<Size, string> = {
   lg: 'px-8 py-3.5 text-lg',
 };
 
-const Button = forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ variant = 'primary', size = 'md', className = '', children, ...props }, ref) => {
-    return (
-      <button
-        ref={ref}
-        className={`
+export type ButtonVariant = Variant;
+export type ButtonSize = Size;
+
+export function buttonClassName(variant: Variant = 'primary', size: Size = 'md', className = ''): string {
+  return `
           inline-flex items-center justify-center gap-2
           rounded-full font-body font-medium
           transition-all duration-150 ease-out
@@ -34,9 +33,13 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
           ${variantStyles[variant]}
           ${sizeStyles[size]}
           ${className}
-        `.trim()}
-        {...props}
-      >
+        `.trim();
+}
+
+const Button = forwardRef<HTMLButtonElement, ButtonProps>(
+  ({ variant = 'primary', size = 'md', className = '', children, ...props }, ref) => {
+    return (
+      <button ref={ref} className={buttonClassName(variant, size, className)} {...props}>
         {children}
       </button>
     );

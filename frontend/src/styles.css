@@ -138,6 +138,17 @@
     }
   }
 
+  /* Hero hint for touch-only devices: hidden on mouse/trackpad machines. */
+  .touch-only-hint {
+    display: none;
+  }
+
+  @media (hover: none) and (pointer: coarse) {
+    .touch-only-hint {
+      display: flex;
+    }
+  }
+
   /* Landing page entrance: a single staggered rise used on page load. */
   .landing-rise {
     animation: landing-rise 500ms ease-out both;

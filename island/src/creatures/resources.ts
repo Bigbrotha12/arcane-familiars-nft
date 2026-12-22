@@ -1,0 +1,1011 @@
+import * as THREE from 'three';
+import type { CreatureId } from '../core/contracts.ts';
+import type { Vec3, Quat } from './sdf.ts';
+import type { CreatureAsset } from './format.ts';
+import type { CreatureProfile } from './profiles.ts';
+import type { LoadedCreature } from './creature.ts';
+import {
+  createBodyMaterial,
+  createFaceMaterial,
+  createFlameMaterial,
+  createGlowMaterial,
+  createPropMaterial,
+  createSkinnedPropMaterial,
+  createSmearMaterial,
+} from './material.ts';
+
+export type ExtraRole =
+  | 'static'
+  | 'flame'
+  | 'crescentCore'
+  | 'crescentHalo'
+  | 'stars'
+  | 'honeycomb'
+  | 'runes'
+  | 'thorns'
+  | 'vines'
+  | 'blossoms';
+
+export interface ExtraDef {
+  kind: 'boneMesh' | 'skinned';
+  role: ExtraRole;
+  bone?: string;
+  bindPos?: Vec3;
+  bindQuat?: Quat;
+  scale?: number | Vec3;
+  geo: THREE.BufferGeometry;
+  mat: THREE.Material;
+  baseScale?: number;
+}
+
+export interface SpeciesResources {
+  id: CreatureId;
+  refCount: number;
+  bodyGeo: THREE.BufferGeometry;
+  bodyMat: THREE.ShaderMaterial;
+  faceGeo: THREE.BufferGeometry;
+  faceMat: THREE.ShaderMaterial;
+  eyeTex: THREE.CanvasTexture;
+  extras: ExtraDef[];
+  smearGeo: THREE.BufferGeometry;
+  smearMat: THREE.ShaderMaterial;
+  bodyIndexCount: number;
+  smearScale: number;
+  dispose(): void;
+}
+
+const cache = new Map<CreatureId, SpeciesResources>();
+
+export function acquireResources(id: CreatureId, loaded: LoadedCreature): SpeciesResources {
+  let res = cache.get(id);
+  if (res) {
+    res.refCount++;
+    return res;
+  }
+  res = buildResources(id, loaded);
+  cache.set(id, res);
+  return res;
+}
+
+export function releaseResources(id: CreatureId): void {
+  const res = cache.get(id);
+  if (!res) return;
+  res.refCount--;
+  if (res.refCount <= 0) {
+    res.dispose();
+    cache.delete(id);
+  }
+}
+
+export function speciesResourceCount(): number {
+  return cache.size;
+}
+
+function hexColor(hex: number): THREE.Color {
+  return new THREE.Color(hex);
+}
+
+function linearTriple(hex: number): [number, number, number] {
+  const c = hexColor(hex);
+  return [c.r, c.g, c.b];
+}
+
+function normalQuat(normal: Vec3, up = new THREE.Vector3(0, 1, 0)): THREE.Quaternion {
+  const z = new THREE.Vector3(normal[0], normal[1], normal[2]).normalize();
+  const x = new THREE.Vector3().crossVectors(up, z);
+  if (x.lengthSq() < 1e-5) x.set(1, 0, 0);
+  x.normalize();
+  const y = new THREE.Vector3().crossVectors(z, x);
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+}
+
+function boneRestMap(asset: CreatureAsset): Map<string, { idx: number; rest: Vec3 }> {
+  const map = new Map<string, { idx: number; rest: Vec3 }>();
+  asset.bones.forEach((b, i) => map.set(b.name, { idx: i, rest: b.rest }));
+  return map;
+}
+
+// ---------------------------------------------------------------------------
+// Combined skinned body + inverted-hull outline geometry
+// ---------------------------------------------------------------------------
+
+function buildCombinedGeometry(base: THREE.BufferGeometry): THREE.BufferGeometry {
+  const posAttr = base.attributes.position as THREE.BufferAttribute;
+  const nrmAttr = base.attributes.normal as THREE.BufferAttribute;
+  const colAttr = base.attributes.color as THREE.BufferAttribute;
+  const jntAttr = base.attributes.skinIndex as THREE.BufferAttribute;
+  const wgtAttr = base.attributes.skinWeight as THREE.BufferAttribute;
+  const index = base.index!;
+  const v = posAttr.count;
+  const tri = index.count / 3;
+
+  const pos = new Float32Array(v * 2 * 3);
+  const nrm = new Float32Array(v * 2 * 3);
+  const col = new Float32Array(v * 2 * 3);
+  const jnt = new Uint16Array(v * 2 * 4);
+  const wgt = new Float32Array(v * 2 * 4);
+  const outline = new Float32Array(v * 2);
+  for (let i = 0; i < v; i++) {
+    for (let k = 0; k < 3; k++) {
+      pos[i * 3 + k] = posAttr.array[i * 3 + k] as number;
+      pos[(v + i) * 3 + k] = posAttr.array[i * 3 + k] as number;
+      nrm[i * 3 + k] = nrmAttr.array[i * 3 + k] as number;
+      nrm[(v + i) * 3 + k] = nrmAttr.array[i * 3 + k] as number;
+      col[i * 3 + k] = colAttr.array[i * 3 + k] as number;
+      col[(v + i) * 3 + k] = colAttr.array[i * 3 + k] as number;
+    }
+    for (let k = 0; k < 4; k++) {
+      jnt[i * 4 + k] = jntAttr.array[i * 4 + k] as number;
+      jnt[(v + i) * 4 + k] = jntAttr.array[i * 4 + k] as number;
+      wgt[i * 4 + k] = wgtAttr.array[i * 4 + k] as number;
+      wgt[(v + i) * 4 + k] = wgtAttr.array[i * 4 + k] as number;
+    }
+    outline[i] = 0;
+    outline[v + i] = 1;
+  }
+  const idxArr = v * 2 < 65536 ? new Uint16Array(tri * 2 * 3) : new Uint32Array(tri * 2 * 3);
+  for (let t = 0; t < tri; t++) {
+    const a = index.getX(t * 3),
+      b = index.getX(t * 3 + 1),
+      c = index.getX(t * 3 + 2);
+    idxArr[t * 3] = a;
+    idxArr[t * 3 + 1] = b;
+    idxArr[t * 3 + 2] = c;
+    const o = (tri + t) * 3;
+    idxArr[o] = a + v;
+    idxArr[o + 1] = c + v;
+    idxArr[o + 2] = b + v;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+  geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+  geo.setAttribute('aOutline', new THREE.BufferAttribute(outline, 1));
+  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(jnt, 4));
+  geo.setAttribute('skinWeight', new THREE.BufferAttribute(wgt, 4));
+  geo.setIndex(new THREE.BufferAttribute(idxArr, 1));
+  geo.computeBoundingSphere();
+  geo.computeBoundingBox();
+  return geo;
+}
+
+// ---------------------------------------------------------------------------
+// Merged face geometry: eyes (aEye=1, uv texture) + nose, mouth line, brows
+// ---------------------------------------------------------------------------
+
+interface MergeParts {
+  pos: number[];
+  col: number[];
+  uv: number[];
+  eye: number[];
+  eyeC: number[];
+  joints: number[];
+  weights: number[];
+}
+
+function pushGeo(
+  out: MergeParts,
+  geo: THREE.BufferGeometry,
+  matrix: THREE.Matrix4,
+  color: [number, number, number],
+  eye: number,
+  eyeCenter: Vec3 | null,
+  useUV: boolean,
+  boneIdx: number
+): void {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  const pos = g.attributes.position as THREE.BufferAttribute;
+  const uvA = g.attributes.uv as THREE.BufferAttribute | undefined;
+  const v = new THREE.Vector3();
+  const ec = eyeCenter ?? [0, 0, 0];
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i).applyMatrix4(matrix);
+    out.pos.push(v.x, v.y, v.z);
+    out.col.push(color[0], color[1], color[2]);
+    if (useUV && uvA) out.uv.push(uvA.getX(i), uvA.getY(i));
+    else out.uv.push(0, 0);
+    out.eye.push(eye);
+    out.eyeC.push(ec[0], ec[1], ec[2]);
+    out.joints.push(boneIdx, 0, 0, 0);
+    out.weights.push(1, 0, 0, 0);
+  }
+  if (g !== geo) g.dispose();
+}
+
+function tubeGeo(points: THREE.Vector3[], radius: number, tubularSegments: number): THREE.BufferGeometry {
+  const curve = new THREE.CatmullRomCurve3(points);
+  return new THREE.TubeGeometry(curve, tubularSegments, radius, 5, false);
+}
+
+function buildFaceGeometry(asset: CreatureAsset, profile: CreatureProfile): THREE.BufferGeometry {
+  const out: MergeParts = { pos: [], col: [], uv: [], eye: [], eyeC: [], joints: [], weights: [] };
+  const headIdx = asset.bones.findIndex((b) => b.name === 'head');
+  const jawIdx = Math.max(
+    0,
+    asset.bones.findIndex((b) => b.name === 'jaw')
+  );
+
+  // Eye domes (bind model space, weighted to head)
+  const eyeSpec = profile.eyes;
+  const unitSphere = new THREE.SphereGeometry(1, 16, 10).toNonIndexed();
+  const eyePos = unitSphere.attributes.position as THREE.BufferAttribute;
+  for (let e = 0; e < 2 && e < asset.anchors.eyes.length; e++) {
+    const a = asset.anchors.eyes[e];
+    const pos = new THREE.Vector3(a.pos[0], a.pos[1], a.pos[2]);
+    const n = new THREE.Vector3(a.normal[0], a.normal[1], a.normal[2]).normalize();
+    const fwd = new THREE.Vector3(0, 0, 1);
+    const side = pos.x >= 0 ? 1 : -1;
+    const dir = n.clone().lerp(fwd, eyeSpec.forwardBlend).normalize();
+    dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), eyeSpec.yawOut * side);
+    dir.normalize();
+    const q = normalQuat([dir.x, dir.y, dir.z]);
+    if (eyeSpec.pitch !== 0)
+      q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), eyeSpec.pitch));
+    const center = pos.clone().addScaledVector(dir, -eyeSpec.depth * 0.3);
+    const ec: Vec3 = [center.x, center.y, center.z];
+    const m = new THREE.Matrix4().compose(center, q, new THREE.Vector3(eyeSpec.rx, eyeSpec.ry, eyeSpec.depth));
+    const v = new THREE.Vector3();
+    for (let i = 0; i < eyePos.count; i++) {
+      v.fromBufferAttribute(eyePos, i);
+      const u = 0.5 + v.x * 0.5,
+        w = 0.5 + v.y * 0.5;
+      v.applyMatrix4(m);
+      out.pos.push(v.x, v.y, v.z);
+      out.col.push(1, 1, 1);
+      out.uv.push(u, w);
+      out.eye.push(1);
+      out.eyeC.push(ec[0], ec[1], ec[2]);
+      out.joints.push(headIdx, 0, 0, 0);
+      out.weights.push(1, 0, 0, 0);
+    }
+  }
+  unitSphere.dispose();
+
+  // Nose (bind model space, weighted to head)
+  {
+    const a = asset.anchors.nose;
+    const nn = new THREE.Vector3(a.normal[0], a.normal[1], a.normal[2]).normalize();
+    const p = new THREE.Vector3(a.pos[0], a.pos[1], a.pos[2]).addScaledVector(nn, profile.face.nose.lift);
+    const g = new THREE.SphereGeometry(1, 10, 8);
+    const m = new THREE.Matrix4().compose(
+      p,
+      normalQuat([nn.x, nn.y, nn.z]),
+      new THREE.Vector3(profile.face.nose.r[0], profile.face.nose.r[1], profile.face.nose.r[2])
+    );
+    pushGeo(out, g, m, linearTriple(profile.face.nose.color), 0, null, false, headIdx);
+    g.dispose();
+  }
+  // Mouth line
+  {
+    const pts: THREE.Vector3[] = [];
+    for (const a of asset.anchors.mouth) {
+      const nn = new THREE.Vector3(a.normal[0], a.normal[1], a.normal[2]).normalize();
+      pts.push(new THREE.Vector3(a.pos[0], a.pos[1], a.pos[2]).addScaledVector(nn, profile.face.mouth.lift));
+    }
+    if (pts.length >= 2) {
+      const g = tubeGeo(pts, profile.face.mouth.radius, 20);
+      pushGeo(out, g, new THREE.Matrix4(), linearTriple(profile.face.mouth.color), 0, null, false, headIdx);
+      g.dispose();
+    }
+  }
+  // Brows
+  {
+    const all = asset.anchors.brows;
+    const half = all.length / 2;
+    for (let side = 0; side < 2; side++) {
+      const pts: THREE.Vector3[] = [];
+      for (let i = 0; i < half; i++) {
+        const a = all[side * half + i];
+        const nn = new THREE.Vector3(a.normal[0], a.normal[1], a.normal[2]).normalize();
+        pts.push(new THREE.Vector3(a.pos[0], a.pos[1], a.pos[2]).addScaledVector(nn, profile.face.brows.lift));
+      }
+      if (pts.length >= 2) {
+        const g = tubeGeo(pts, profile.face.brows.radius, 10);
+        pushGeo(out, g, new THREE.Matrix4(), linearTriple(profile.face.brows.color), 0, null, false, headIdx);
+        g.dispose();
+      }
+    }
+  }
+  // Dark pink mouth interior, weighted to the jaw bone (hidden when closed, revealed when jaw opens)
+  if (profile.mouthInterior) {
+    const mi = profile.mouthInterior;
+    const g = new THREE.SphereGeometry(1, 12, 8);
+    const m = new THREE.Matrix4().compose(
+      new THREE.Vector3(mi.center[0], mi.center[1], mi.center[2]),
+      new THREE.Quaternion(),
+      new THREE.Vector3(mi.radii[0], mi.radii[1], mi.radii[2])
+    );
+    pushGeo(out, g, m, linearTriple(mi.color), 0, null, false, jawIdx);
+    g.dispose();
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(out.pos, 3));
+  geo.setAttribute('aColor', new THREE.Float32BufferAttribute(out.col, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(out.uv, 2));
+  geo.setAttribute('aEye', new THREE.Float32BufferAttribute(out.eye, 1));
+  geo.setAttribute('aEyeC', new THREE.Float32BufferAttribute(out.eyeC, 3));
+  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(out.joints, 4));
+  geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(out.weights, 4));
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+// ---------------------------------------------------------------------------
+// Extra geometry helpers
+// ---------------------------------------------------------------------------
+
+interface SkinnedPart {
+  geo: THREE.BufferGeometry;
+  matrix: THREE.Matrix4;
+  color?: number;
+  colors?: [number, number, number][];
+  bone: string;
+  base?: THREE.Vector3 | null;
+}
+
+function mergeSkinned(parts: SkinnedPart[], asset: CreatureAsset): THREE.BufferGeometry {
+  const bm = boneRestMap(asset);
+  const pos: number[] = [];
+  const col: number[] = [];
+  const base: number[] = [];
+  const jnt: number[] = [];
+  const wgt: number[] = [];
+  const v = new THREE.Vector3();
+  for (const part of parts) {
+    const bone = bm.get(part.bone);
+    if (!bone) continue;
+    const g = part.geo.index ? part.geo.toNonIndexed() : part.geo;
+    const p = g.attributes.position as THREE.BufferAttribute;
+    const cAttr = g.attributes.aColor as THREE.BufferAttribute | undefined;
+    const baseVec = part.base ?? null;
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(part.matrix);
+      pos.push(v.x, v.y, v.z);
+      if (cAttr) {
+        col.push(cAttr.getX(i), cAttr.getY(i), cAttr.getZ(i));
+      } else if (part.colors && part.colors[i]) {
+        col.push(part.colors[i][0], part.colors[i][1], part.colors[i][2]);
+      } else {
+        const c = part.color ?? 0xffffff;
+        const t = linearTriple(c);
+        col.push(t[0], t[1], t[2]);
+      }
+      if (baseVec) {
+        base.push(baseVec.x, baseVec.y, baseVec.z);
+      } else {
+        base.push(v.x, v.y, v.z);
+      }
+      for (let k = 0; k < 4; k++) {
+        jnt.push(k === 0 ? bone.idx : 0);
+        wgt.push(k === 0 ? 1 : 0);
+      }
+    }
+    if (g !== part.geo) g.dispose();
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('aColor', new THREE.Float32BufferAttribute(col, 3));
+  geo.setAttribute('aBase', new THREE.Float32BufferAttribute(base, 3));
+  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(jnt, 4));
+  geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(wgt, 4));
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+function starShape(points: number, inner: number, outer: number): THREE.Shape {
+  const s = new THREE.Shape();
+  for (let i = 0; i < points * 2; i++) {
+    const r = i % 2 === 0 ? outer : inner;
+    const a = (i / (points * 2)) * Math.PI * 2 + Math.PI / 2;
+    const x = Math.cos(a) * r,
+      y = Math.sin(a) * r;
+    if (i === 0) s.moveTo(x, y);
+    else s.lineTo(x, y);
+  }
+  s.closePath();
+  return s;
+}
+
+function buildStarsGeometry(profile: CreatureProfile, asset: CreatureAsset): THREE.BufferGeometry {
+  const parts: SkinnedPart[] = [];
+  if (profile.starMarks) {
+    const shape = starShape(5, 0.42, 1.0);
+    for (const m of profile.starMarks) {
+      const g = new THREE.ShapeGeometry(shape);
+      const n = new THREE.Vector3(m.normal[0], m.normal[1], m.normal[2]).normalize();
+      const p = new THREE.Vector3(
+        m.pos[0] + n.x * 0.012 * (profile.height / 1.5),
+        m.pos[1] + n.y * 0.012 * (profile.height / 1.5),
+        m.pos[2] + n.z * 0.012 * (profile.height / 1.5)
+      );
+      const mtx = new THREE.Matrix4().compose(
+        p,
+        normalQuat([n.x, n.y, n.z]),
+        new THREE.Vector3(m.size, m.size, m.size)
+      );
+      parts.push({ geo: g, matrix: mtx, color: 0xffcf36, bone: m.bone });
+    }
+  }
+  if (profile.chestStar) {
+    const s = profile.chestStar;
+    const g = new THREE.ShapeGeometry(starShape(4, 0.34, 1.0));
+    const p = new THREE.Vector3(s.anchor[0], s.anchor[1], s.anchor[2]);
+    const mtx = new THREE.Matrix4().compose(p, new THREE.Quaternion(), new THREE.Vector3(s.scale, s.scale, s.scale));
+    parts.push({ geo: g, matrix: mtx, color: s.color, bone: 'chest' });
+  }
+  return mergeSkinned(parts, asset);
+}
+
+function buildHoneycombGeometry(profile: CreatureProfile, asset: CreatureAsset): THREE.BufferGeometry {
+  const parts: SkinnedPart[] = [];
+  const yAxis = new THREE.Vector3(0, 1, 0);
+  for (const grp of profile.honeycomb ?? []) {
+    for (const cell of grp.cells) {
+      const d = new THREE.Vector3(cell[0], cell[1], cell[2]);
+      const ex = d.x / grp.radii[0],
+        ey = d.y / grp.radii[1],
+        ez = d.z / grp.radii[2];
+      const t = 1 / Math.sqrt(ex * ex + ey * ey + ez * ez);
+      const pos = new THREE.Vector3(grp.center[0] + d.x * t, grp.center[1] + d.y * t, grp.center[2] + d.z * t);
+      const normal = new THREE.Vector3(ex, ey, ez).normalize();
+      pos.addScaledVector(normal, 0.014);
+      const q = new THREE.Quaternion().setFromUnitVectors(yAxis, normal);
+      const g = new THREE.CylinderGeometry(1, 1, 1, 6);
+      const m = new THREE.Matrix4().compose(pos, q, new THREE.Vector3(grp.cellRadius, 0.042, grp.cellRadius));
+      parts.push({ geo: g, matrix: m, color: grp.color, bone: grp.bone });
+    }
+  }
+  return mergeSkinned(parts, asset);
+}
+
+function buildBlossomsGeometry(profile: CreatureProfile, asset: CreatureAsset): THREE.BufferGeometry {
+  const parts: SkinnedPart[] = [];
+  const sphere = new THREE.SphereGeometry(1, 7, 5);
+  for (const fl of profile.blossoms ?? []) {
+    const n = new THREE.Vector3(fl.normal[0], fl.normal[1], fl.normal[2]).normalize();
+    const q = normalQuat([n.x, n.y, n.z]);
+    const fsize = fl.size * 1.16;
+    const center = new THREE.Vector3(fl.pos[0], fl.pos[1], fl.pos[2]).addScaledVector(n, fsize * 0.12);
+    const baseM = new THREE.Matrix4().compose(center, q, new THREE.Vector3(1, 1, 1));
+    const add = (
+      lx: number,
+      ly: number,
+      lz: number,
+      sx: number,
+      sy: number,
+      sz: number,
+      rz: number,
+      rz2: number,
+      color: number
+    ) => {
+      const local = new THREE.Matrix4().compose(
+        new THREE.Vector3(lx, ly, lz),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, rz2)),
+        new THREE.Vector3(sx, sy, sz)
+      );
+      const m = baseM.clone().multiply(local);
+      parts.push({ geo: sphere, matrix: m, color, bone: fl.bone });
+      void rz;
+    };
+    const s = fsize;
+    // green calyx behind and two small leaves
+    add(0, 0, -s * 0.04, s * 0.24, s * 0.24, s * 0.08, 0, 0, 0x5c9a38);
+    add(s * 0.22, -s * 0.24, -s * 0.02, s * 0.28, s * 0.13, s * 0.06, 0, 0.7, 0x6fb043);
+    add(-s * 0.24, -s * 0.2, -s * 0.02, s * 0.26, s * 0.12, s * 0.06, 0, -0.65, 0x6fb043);
+    // five petals
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2 + 0.35;
+      const pr = s * 0.34;
+      add(Math.cos(a) * pr, Math.sin(a) * pr, s * 0.045, s * 0.32, s * 0.21, s * 0.09, 0, a, 0xfffaf0);
+    }
+    // yellow center
+    add(0, 0, s * 0.1, s * 0.17, s * 0.17, s * 0.1, 0, 0, 0xfbbf24);
+  }
+  const geo = mergeSkinned(parts, asset);
+  sphere.dispose();
+  return geo;
+}
+
+function buildVinesGeometry(profile: CreatureProfile, asset: CreatureAsset): THREE.BufferGeometry {
+  const parts: SkinnedPart[] = [];
+  const leaf = new THREE.SphereGeometry(1, 6, 4);
+  for (const vine of profile.vines ?? []) {
+    const pts = vine.points.map((p) => new THREE.Vector3(p[0], p[1], p[2]));
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const tube = new THREE.TubeGeometry(curve, 16, vine.radius * 1.25, 5, false);
+    parts.push({ geo: tube, matrix: new THREE.Matrix4(), color: 0x4f8a2c, bone: vine.bone });
+    const leafTs = [0.32, 0.55, 0.76, 0.94];
+    for (let i = 0; i < leafTs.length; i++) {
+      const t = leafTs[i];
+      const p = curve.getPoint(t);
+      const side = i % 2 === 0 ? 1 : -1;
+      const lp = p.clone().add(new THREE.Vector3(side * vine.radius * 2.6, -0.02, 0.02 * side));
+      const m = new THREE.Matrix4().compose(
+        lp,
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0.2, side * 0.4, side * 0.7)),
+        new THREE.Vector3(0.085, 0.054, 0.032)
+      );
+      parts.push({ geo: leaf, matrix: m, color: i % 2 === 0 ? 0x8cc44a : 0x6fa83c, bone: vine.bone });
+    }
+  }
+  const geo = mergeSkinned(parts, asset);
+  leaf.dispose();
+  return geo;
+}
+
+function buildRunesGeometry(profile: CreatureProfile, asset: CreatureAsset): THREE.BufferGeometry {
+  const parts: SkinnedPart[] = [];
+  const beamCache = new Map<string, { pts: THREE.Vector3[] }>();
+  for (const s of [1, -1]) {
+    const bone = s > 0 ? 'antlerL' : 'antlerR';
+    const pts = [
+      new THREE.Vector3(0.2 * s, 4.42, 1.56),
+      new THREE.Vector3(0.62 * s, 4.8, 1.42),
+      new THREE.Vector3(1.05 * s, 5.26, 1.28),
+      new THREE.Vector3(1.45 * s, 5.82, 1.13),
+      new THREE.Vector3(1.82 * s, 6.4, 0.99),
+      new THREE.Vector3(2.0 * s, 6.78, 0.95),
+    ];
+    beamCache.set(bone, { pts });
+  }
+  const projectOnBeam = (bone: string, pos: Vec3): { point: THREE.Vector3; tangent: THREE.Vector3; t: number } => {
+    const beam = beamCache.get(bone)!;
+    const p = new THREE.Vector3(pos[0], pos[1], pos[2]);
+    let bestD = Infinity,
+      bestPoint = p.clone(),
+      bestTan = new THREE.Vector3(1, 0, 0),
+      bestT = 0;
+    for (let i = 0; i < beam.pts.length - 1; i++) {
+      const a = beam.pts[i],
+        b = beam.pts[i + 1];
+      const ab = b.clone().sub(a);
+      const l2 = ab.lengthSq();
+      const t = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / l2));
+      const q = a.clone().addScaledVector(ab, t);
+      const d = q.distanceToSquared(p);
+      if (d < bestD) {
+        bestD = d;
+        bestPoint = q;
+        bestTan = ab.clone().normalize();
+        bestT = (i + t) / (beam.pts.length - 1);
+      }
+    }
+    return { point: bestPoint, tangent: bestTan, t: bestT };
+  };
+  for (const r of profile.runes ?? []) {
+    const bone = r.bone ?? 'head';
+    const isAntler = bone === 'antlerL' || bone === 'antlerR';
+    if (isAntler) {
+      const proj = projectOnBeam(bone, r.pos);
+      const ringR = 0.14 - 0.055 * proj.t;
+      const tubeR = 0.036;
+      const ring = new THREE.TorusGeometry(ringR, tubeR, 5, 14);
+      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), proj.tangent);
+      const m = new THREE.Matrix4().compose(proj.point, q, new THREE.Vector3(1, 1, 1));
+      parts.push({ geo: ring, matrix: m, color: 0x35d8ff, bone });
+      const ring2 = new THREE.TorusGeometry(ringR * 0.64, tubeR * 0.75, 4, 10);
+      const m2 = new THREE.Matrix4().compose(proj.point, q, new THREE.Vector3(1, 1, 1));
+      parts.push({ geo: ring2, matrix: m2, color: 0x7feaff, bone });
+    } else {
+      const boneIdx = asset.bones.findIndex((b) => b.name === bone);
+      const rest = boneIdx >= 0 ? asset.bones[boneIdx].rest : [0, 0, 0];
+      const ring = new THREE.TorusGeometry(0.55 * r.size, 0.13 * r.size, 5, 12);
+      const bar = new THREE.BoxGeometry(0.22 * r.size, 0.72 * r.size, 0.14 * r.size);
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, r.pos[0] >= 0 ? 0.45 : -0.45, 0.25));
+      const pBind = new THREE.Vector3(r.pos[0], r.pos[1], r.pos[2]);
+      const mRing = new THREE.Matrix4().compose(pBind, q, new THREE.Vector3(1, 1, 1));
+      const mBar = new THREE.Matrix4().compose(
+        pBind.clone().add(new THREE.Vector3(0, 0, 0.02)),
+        q,
+        new THREE.Vector3(1, 1, 1)
+      );
+      parts.push({ geo: ring, matrix: mRing, color: 0x35d8ff, bone });
+      parts.push({ geo: bar, matrix: mBar, color: 0x7feaff, bone });
+      void rest;
+    }
+  }
+  // rune glow running along the antler beams
+  if (profile.id === 'meadowGuardian') {
+    for (const s of [1, -1]) {
+      const bone = s > 0 ? 'antlerL' : 'antlerR';
+      const pts = [
+        new THREE.Vector3(0.62 * s, 4.86, 1.48),
+        new THREE.Vector3(1.05 * s, 5.34, 1.35),
+        new THREE.Vector3(1.45 * s, 5.9, 1.21),
+        new THREE.Vector3(1.82 * s, 6.48, 1.08),
+        new THREE.Vector3(1.98 * s, 6.82, 1.04),
+      ];
+      const guide = new THREE.CatmullRomCurve3(pts);
+      const tube = new THREE.TubeGeometry(guide, 22, 0.034, 5, false);
+      parts.push({ geo: tube, matrix: new THREE.Matrix4(), color: 0x2cc8f5, bone });
+    }
+  }
+  return mergeSkinned(parts, asset);
+}
+
+function buildThornsGeometry(profile: CreatureProfile, asset: CreatureAsset): THREE.BufferGeometry {
+  const parts: SkinnedPart[] = [];
+  for (const th of profile.thorns ?? []) {
+    const dir = new THREE.Vector3(th.dir[0], th.dir[1], th.dir[2]).normalize();
+    const q = normalQuat([dir.x, dir.y, dir.z]);
+    const makeCone = (size: number, offsetAngle: number, color: number, bone: string) => {
+      const g = new THREE.ConeGeometry(size * 0.22, size, 5);
+      g.translate(0, size * 0.5, 0);
+      const qq = q.clone();
+      if (offsetAngle !== 0) {
+        const side = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 0, 1)).normalize();
+        qq.premultiply(new THREE.Quaternion().setFromAxisAngle(side, offsetAngle));
+      }
+      const p = new THREE.Vector3(th.pos[0], th.pos[1], th.pos[2]);
+      const m = new THREE.Matrix4().compose(p, qq, new THREE.Vector3(1, 1, 1));
+      parts.push({ geo: g, matrix: m, color, bone, base: p });
+    };
+    makeCone(th.size * 1.25, 0, 0xc44dff, th.bone);
+    makeCone(th.size * 0.7, 0.55, 0x9a33e0, th.bone);
+    makeCone(th.size * 0.55, -0.5, 0x9a33e0, th.bone);
+  }
+  return mergeSkinned(parts, asset);
+}
+
+// --- Crescent (tapered glowing arc) ---
+function buildCrescentGeometry(): THREE.BufferGeometry {
+  const segs = 28,
+    radial = 7;
+  const arc = Math.PI * 1.28;
+  const a0 = -arc * 0.5;
+  const pos: number[] = [];
+  const col: number[] = [];
+  const c = linearTriple(0xd6f4ff);
+  const idx: number[] = [];
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const ang = a0 + arc * t;
+    const cx = Math.cos(ang),
+      sy = Math.sin(ang);
+    const tube = 0.085 * Math.pow(Math.sin(Math.PI * t), 0.65) + 0.002;
+    for (let j = 0; j < radial; j++) {
+      const phi = (j / radial) * Math.PI * 2;
+      const rr = tube * Math.cos(phi);
+      const zz = tube * Math.sin(phi) * 0.7;
+      pos.push(cx + cx * rr, sy + sy * rr, zz);
+      col.push(c[0], c[1], c[2]);
+    }
+  }
+  for (let i = 0; i < segs; i++) {
+    for (let j = 0; j < radial; j++) {
+      const a = i * radial + j;
+      const b = i * radial + ((j + 1) % radial);
+      const c2 = (i + 1) * radial + j;
+      const d = (i + 1) * radial + ((j + 1) % radial);
+      idx.push(a, c2, b, b, c2, d);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('aColor', new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(idx);
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+// --- Flame: merged layered tongues with height gradient vertex colors ---
+function buildFlameGeometry(): THREE.BufferGeometry {
+  const tongues: {
+    x: number;
+    z: number;
+    h: number;
+    rad: number;
+    rotZ: number;
+    rotX: number;
+    yaw: number;
+    bend: number;
+    inner: boolean;
+  }[] = [
+    { x: 0, z: -0.04, h: 1.06, rad: 0.48, rotZ: 0, rotX: -0.16, yaw: 0, bend: -0.16, inner: false },
+    { x: -0.23, z: 0.0, h: 0.84, rad: 0.36, rotZ: 0.42, rotX: -0.04, yaw: 1.2, bend: 0.26, inner: false },
+    { x: 0.24, z: 0.03, h: 0.78, rad: 0.34, rotZ: -0.4, rotX: 0.02, yaw: 2.3, bend: -0.24, inner: false },
+    { x: 0.0, z: 0.18, h: 0.9, rad: 0.38, rotZ: 0.05, rotX: 0.2, yaw: 0.5, bend: 0.12, inner: false },
+    { x: -0.1, z: 0.12, h: 0.68, rad: 0.27, rotZ: 0.2, rotX: 0.12, yaw: 0.8, bend: -0.1, inner: true },
+    { x: 0.1, z: 0.15, h: 0.58, rad: 0.24, rotZ: -0.16, rotX: 0.22, yaw: 2.0, bend: 0.1, inner: true },
+    { x: -0.05, z: 0.03, h: 0.98, rad: 0.23, rotZ: -0.1, rotX: -0.22, yaw: 2.8, bend: 0.22, inner: true },
+  ];
+  const outerStops: [number, number][] = [
+    [0, 0xff3c04],
+    [0.42, 0xff6a0c],
+    [0.78, 0xffa514],
+    [1, 0xffdd3a],
+  ];
+  const innerStops: [number, number][] = [
+    [0, 0xff9a1a],
+    [0.5, 0xffc83a],
+    [0.82, 0xffe97a],
+    [1, 0xfff6c0],
+  ];
+  const stops = (list: [number, number][], t: number): [number, number, number] => {
+    let a = list[0],
+      b = list[list.length - 1];
+    for (let i = 0; i < list.length - 1; i++) {
+      if (t >= list[i][0] && t <= list[i + 1][0]) {
+        a = list[i];
+        b = list[i + 1];
+        break;
+      }
+    }
+    const f = b[0] === a[0] ? 0 : (t - a[0]) / (b[0] - a[0]);
+    const ca = hexColor(a[1]),
+      cb = hexColor(b[1]);
+    return [ca.r + (cb.r - ca.r) * f, ca.g + (cb.g - ca.g) * f, ca.b + (cb.b - ca.b) * f];
+  };
+  const unitPts = [
+    new THREE.Vector2(0, 0),
+    new THREE.Vector2(0.5, 0.04),
+    new THREE.Vector2(0.62, 0.2),
+    new THREE.Vector2(0.56, 0.42),
+    new THREE.Vector2(0.4, 0.64),
+    new THREE.Vector2(0.22, 0.84),
+    new THREE.Vector2(0.0, 1.0),
+  ];
+  const pos: number[] = [];
+  const col: number[] = [];
+  const idx: number[] = [];
+  let vOff = 0;
+  for (const t of tongues) {
+    const lathe = new THREE.LatheGeometry(unitPts, 9);
+    const g = lathe.index ? lathe.toNonIndexed() : lathe;
+    const p = g.attributes.position as THREE.BufferAttribute;
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(t.rotX, t.yaw, t.rotZ));
+    const v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i);
+      const ty = v.y;
+      let px = v.x * t.rad;
+      const pz = v.z * t.rad;
+      const py = ty * t.h;
+      px += t.bend * Math.pow(ty, 1.8);
+      const out = v.clone().set(px, py, pz).applyQuaternion(q);
+      pos.push(out.x + t.x, out.y, out.z + t.z);
+      const c = stops(t.inner ? innerStops : outerStops, clamp01(ty));
+      col.push(c[0], c[1], c[2]);
+    }
+    idx.push(); // keep indices implicit: nonindexed already
+    vOff += p.count;
+    lathe.dispose();
+    if (g !== lathe) g.dispose();
+  }
+  void vOff;
+  void idx;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('aColor', new THREE.Float32BufferAttribute(col, 3));
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+function clamp01(x: number): number {
+  return x < 0 ? 0 : x > 1 ? 1 : x;
+}
+
+// --- Collar + gem merged static geometry (relative to chest bone) ---
+function buildCollarGeometry(profile: CreatureProfile, asset: CreatureAsset): THREE.BufferGeometry | null {
+  const cm = profile.collarMesh;
+  if (!cm) return null;
+  const chestIdx = asset.bones.findIndex((b) => b.name === 'chest');
+  const rest = chestIdx >= 0 ? asset.bones[chestIdx].rest : [0, 0, 0];
+  const pos: number[] = [];
+  const col: number[] = [];
+  const append = (geo: THREE.BufferGeometry, matrix: THREE.Matrix4, color: number) => {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    const p = g.attributes.position as THREE.BufferAttribute;
+    const v = new THREE.Vector3();
+    const c = linearTriple(color);
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(matrix);
+      pos.push(v.x, v.y, v.z);
+      col.push(c[0], c[1], c[2]);
+    }
+    if (g !== geo) g.dispose();
+  };
+  const torus = new THREE.TorusGeometry(cm.radius, cm.tube, 10, 28);
+  torus.rotateX(Math.PI / 2);
+  const bandM = new THREE.Matrix4().makeTranslation(
+    cm.center[0] - rest[0],
+    cm.center[1] - rest[1],
+    cm.center[2] - rest[2]
+  );
+  append(torus, bandM, cm.color);
+  torus.dispose();
+  const gem = new THREE.OctahedronGeometry(1, 0);
+  const gemM = new THREE.Matrix4().compose(
+    new THREE.Vector3(cm.gemPos[0] - rest[0], cm.gemPos[1] - rest[1], cm.gemPos[2] - rest[2]),
+    new THREE.Quaternion(),
+    new THREE.Vector3(cm.gemScale, cm.gemScale * 1.25, cm.gemScale * 0.55)
+  );
+  append(gem, gemM, cm.gemColor);
+  gem.dispose();
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('aColor', new THREE.Float32BufferAttribute(col, 3));
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+// --- Claw / bite smear: three tapered curved streaks in the XY plane ---
+function buildSmearGeometry(): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const col: number[] = [];
+  const idx: number[] = [];
+  let vOff = 0;
+  for (let k = -1; k <= 1; k++) {
+    const segs = 8;
+    const p0 = new THREE.Vector2(-0.16, -0.06 + k * 0.075);
+    const p1 = new THREE.Vector2(0.02 + k * 0.02, 0.26 + k * 0.11);
+    const p2 = new THREE.Vector2(0.38, 0.0 + k * 0.13);
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const u = 1 - t;
+      const x = u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x;
+      const y = u * u * p0.y + 2 * u * t * p1.y + t * t * p2.y;
+      const tx = 2 * u * (p1.x - p0.x) + 2 * t * (p2.x - p1.x);
+      const ty = 2 * u * (p1.y - p0.y) + 2 * t * (p2.y - p1.y);
+      const l = Math.hypot(tx, ty) || 1;
+      const nx = -ty / l,
+        ny = tx / l;
+      const w = 0.05 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.05)), 0.55) + 0.004;
+      pos.push(x + nx * w, y + ny * w, 0, x - nx * w, y - ny * w, 0);
+      col.push(1, 1, 1, 1, 1, 1);
+      if (i < segs) {
+        const a = vOff + i * 2;
+        idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+    }
+    vOff += (segs + 1) * 2;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('aColor', new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(idx);
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+// ---------------------------------------------------------------------------
+
+function buildResources(id: CreatureId, loaded: LoadedCreature): SpeciesResources {
+  const asset = loaded.asset;
+  const profile = loaded.profile;
+  const bodyGeo = buildCombinedGeometry(loaded.geometry);
+  const bodyMat = createBodyMaterial({
+    height: profile.height,
+    cracks: profile.blightCracks,
+  });
+  const faceGeo = buildFaceGeometry(asset, profile);
+  const faceRes = createFaceMaterial({
+    palette: profile.eyes.colors,
+    heavyLid: profile.eyes.heavyLid,
+    glow: profile.eyes.glow,
+    blightA: profile.blightEye,
+    blightB: profile.blightEye ? [1.0, 0.28, 0.78] : undefined,
+  });
+  const faceMat = faceRes.material;
+  const eyeTex = faceRes.texture;
+
+  const extras: ExtraDef[] = [];
+  const extraGeos: THREE.BufferGeometry[] = [];
+  const extraMats: THREE.Material[] = [];
+
+  const addGeo = <T extends THREE.BufferGeometry>(g: T): T => {
+    extraGeos.push(g);
+    return g;
+  };
+  const addMat = <T extends THREE.Material>(m: T): T => {
+    extraMats.push(m);
+    return m;
+  };
+
+  if (profile.tailFlame) {
+    const f = profile.tailFlame;
+    const geo = addGeo(buildFlameGeometry());
+    const mat = addMat(createFlameMaterial());
+    extras.push({ kind: 'boneMesh', role: 'flame', bone: 'tail5', bindPos: f.anchor, geo, mat, baseScale: f.scale });
+  }
+  if (profile.crescent) {
+    const c = profile.crescent;
+    const geo = addGeo(buildCrescentGeometry());
+    const coreMat = addMat(createPropMaterial({ emissive: 1.2, pulse: 0.12 }));
+    const haloMat = addMat(createGlowMaterial({ color: 0x7fe4ff, baseOpacity: 0.42, pulse: 0.24 }));
+    const base = 0.27 * c.scale;
+    extras.push({
+      kind: 'boneMesh',
+      role: 'crescentCore',
+      bone: 'tail5',
+      bindPos: c.anchor,
+      bindQuat: [-0.26, 0.17, 0.13, 0.94],
+      geo,
+      mat: coreMat,
+      baseScale: base,
+    });
+    extras.push({
+      kind: 'boneMesh',
+      role: 'crescentHalo',
+      bone: 'tail5',
+      bindPos: c.anchor,
+      bindQuat: [-0.26, 0.17, 0.13, 0.94],
+      geo,
+      mat: haloMat,
+      baseScale: base * 1.42,
+    });
+  }
+  if (profile.starMarks || profile.chestStar) {
+    const geo = addGeo(buildStarsGeometry(profile, asset));
+    const mat = addMat(createSkinnedPropMaterial({ emissive: 1.25, pulse: 0.12 }));
+    extras.push({ kind: 'skinned', role: 'stars', geo, mat });
+  }
+  if (profile.collarMesh) {
+    const geo = buildCollarGeometry(profile, asset);
+    if (geo) {
+      addGeo(geo);
+      const mat = addMat(createPropMaterial({ emissive: 1.05, pulse: 0.05 }));
+      extras.push({ kind: 'boneMesh', role: 'static', bone: 'chest', bindPos: [0, 0, 0], geo, mat, baseScale: 1 });
+    }
+  }
+  if (profile.honeycomb) {
+    const geo = addGeo(buildHoneycombGeometry(profile, asset));
+    const mat = addMat(createSkinnedPropMaterial({ emissive: 1.15, pulse: 0.06 }));
+    extras.push({ kind: 'skinned', role: 'honeycomb', geo, mat });
+  }
+  if (profile.vines) {
+    const geo = addGeo(buildVinesGeometry(profile, asset));
+    const mat = addMat(createSkinnedPropMaterial({ emissive: 1.0, pulse: 0 }));
+    extras.push({ kind: 'skinned', role: 'vines', geo, mat });
+  }
+  if (profile.blossoms) {
+    const geo = addGeo(buildBlossomsGeometry(profile, asset));
+    const mat = addMat(createSkinnedPropMaterial({ emissive: 1.08, pulse: 0.04 }));
+    extras.push({ kind: 'skinned', role: 'blossoms', geo, mat });
+  }
+  if (profile.runes) {
+    const geo = addGeo(buildRunesGeometry(profile, asset));
+    const mat = addMat(createSkinnedPropMaterial({ emissive: 1.15, pulse: 0.28 }));
+    extras.push({ kind: 'skinned', role: 'runes', geo, mat });
+  }
+  if (profile.thorns) {
+    const geo = addGeo(buildThornsGeometry(profile, asset));
+    const mat = addMat(createSkinnedPropMaterial({ emissive: 1.35, pulse: 0.2, growByBlight: true }));
+    extras.push({ kind: 'skinned', role: 'thorns', geo, mat });
+  }
+
+  const smearGeo = buildSmearGeometry();
+  const smearMat = createSmearMaterial(profile.smearColor ?? 0xfff0c0);
+  const smearScale = Math.min(1.55, Math.max(0.62, (profile.height / 1.5) * 0.88));
+
+  const allGeos: THREE.BufferGeometry[] = [bodyGeo, faceGeo, ...extraGeos, smearGeo];
+  const allMats: THREE.Material[] = [bodyMat, faceMat, smearMat, ...extraMats];
+  const textures: THREE.Texture[] = [eyeTex];
+
+  return {
+    id,
+    refCount: 1,
+    bodyGeo,
+    bodyMat,
+    faceGeo,
+    faceMat,
+    eyeTex,
+    extras,
+    smearGeo,
+    smearMat,
+    bodyIndexCount: loaded.geometry.index ? loaded.geometry.index.count : 0,
+    smearScale,
+    dispose(): void {
+      for (const g of allGeos) g.dispose();
+      for (const m of allMats) m.dispose();
+      for (const t of textures) t.dispose();
+    },
+  };
+}
+
+export function boneIndexRest(asset: CreatureAsset, name: string): { idx: number; rest: Vec3 } | null {
+  const idx = asset.bones.findIndex((b) => b.name === name);
+  if (idx < 0) return null;
+  return { idx, rest: asset.bones[idx].rest };
+}

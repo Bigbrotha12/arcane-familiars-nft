@@ -5,7 +5,7 @@
   "main": "index.tsx",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && bash ../scripts/build-island.sh",
     "preview": "vite preview",
     "type-check": "tsc --noEmit"
   },

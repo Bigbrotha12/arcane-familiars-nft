@@ -10,7 +10,8 @@ A browser-based creature-collector game. Summon familiars, battle with turn-base
 ├── backend/           # Cloudflare Worker (Hono + D1) — game state, battles, dungeons
 ├── docs/              # Plans, architecture decisions
 ├── frontend/          # React SPA (Vite + SWC + Tailwind) — HUD + landing
-├── game/              # Phaser 4 scenes (world map, exploration, battle)
+├── game/              # Phaser 4 scenes (world map, exploration, battle) for the classic 2D game
+├── island/            # Three.js 3D game (Skybound Meadow), own lockfile, built by scripts/build-island.sh into the site at /skybound/
 └── packages/
     └── game-logic/    # Shared pure-TS engine: combat math, items, types (vitest)
 ```
@@ -78,6 +79,13 @@ npm run db:setup  # applies migrations + seed to the local D1 (idempotent)
 npm run backend:dev    # wrangler dev
 npm run frontend:dev   # http://localhost:8080
 ```
+
+### Run the 3D game (Skybound Meadow)
+```bash
+cd island && npm run dev    # http://localhost:5180
+cd island && npm test
+```
+The site build runs `scripts/build-island.sh`, which builds `island/` into `frontend/dist/skybound/`.
 
 ## Game Mechanics
 

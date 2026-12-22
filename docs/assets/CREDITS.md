@@ -6,6 +6,20 @@ only, one row per source, and every CC-BY work also listed on the in-app
 are in `game/public/assets/licenses/`. Licences were checked on each source
 page on 2026-11-16.
 
+## Skybound Meadow (3D game, `island/`)
+
+Code, 3D models, world, effects, music composition and sound effects were made
+for this game. Portraits are the original Arcane Familiars 2D game art (see the
+classic game record below).
+
+| Component | Title | Author | Source | Licence | Use |
+| --- | --- | --- | --- | --- | --- |
+| `island/` renderer | three.js | three.js authors | https://threejs.org | MIT | 3D rendering |
+| Music rendering | FluidR3 GM soundfont | Frank Wen | https://github.com/pianobooster/fluid-soundfont | MIT | Rendered the Skybound Meadow music |
+| Fonts | Fredoka, DM Sans, JetBrains Mono | their respective authors | https://fonts.google.com/ | SIL Open Font License 1.1 | Game and site typefaces |
+
+## Classic 2D game
+
 Art not listed here (areas 1–3, the original familiars, items, the light /
 water / fire effects) was generated for this project.
 
