@@ -197,7 +197,7 @@ export function damageEnemy(
       if (kind) {
         e.mark = null;
         e.markT = 0;
-        triggerReaction(game, e, kind);
+        triggerReaction(game, e, kind, cur, element);
       }
     }
     if (e.hp > 0) {
@@ -217,7 +217,7 @@ export function damageEnemy(
   return actual;
 }
 
-export function triggerReaction(game: Game, target: EnemyState, kind: ReactionKind): void {
+export function triggerReaction(game: Game, target: EnemyState, kind: ReactionKind, prevElement: Element | null = null, nextElement: Element | null = null): void {
   game.stats.reactions++;
   game.tutorialFlags.reacted = true;
   game.onReaction?.(target);
@@ -330,7 +330,7 @@ export function triggerReaction(game: Game, target: EnemyState, kind: ReactionKi
         }
       }
     }
-  } else {
+  } else if (kind === 'solar') {
     game.vfx.burst('solarFlare', center);
     sfx(game, 'solarFlare', target.x, target.z, 1);
     game.reactionLabel('solar', center);
@@ -352,6 +352,69 @@ export function triggerReaction(game: Game, target: EnemyState, kind: ReactionKi
         });
       }
     }
+  } else if (kind === 'gale') {
+    const g = r.gale;
+    const spread: Element = prevElement && prevElement !== 'wind' ? prevElement : (nextElement && nextElement !== 'wind' ? nextElement : 'wind');
+    const color = game.elementColor(spread);
+    game.vfx.burst('windBurst', center, { radius: g.radius * 0.65, color });
+    sfx(game, 'gale', target.x, target.z, 0.95);
+    game.reactionLabel('gale', center);
+    const view = game.vfx.telegraph({ kind: 'ring', x: target.x, z: target.z, inner: g.radius * 0.25, outer: g.radius }, false, color);
+    view.setProgress(0.15);
+    game.reactionFx.push({
+      kind: 'gale', x: target.x, z: target.z, t: 0, dur: 0.36, radius: g.radius,
+      element: spread, color, view, burstDone: false,
+    });
+    const nearby = game.enemies.slice();
+    for (const other of nearby) {
+      if (other.state === 'dead' || other.graceT > 0 || other.state === 'purified') continue;
+      if (dist(other.x, other.z, target.x, target.z) > g.radius + other.radius) continue;
+      const odx = target.x - other.x;
+      const odz = target.z - other.z;
+      const ol = Math.hypot(odx, odz) || 1;
+      if (other !== target) {
+        game.vfx.beam(
+          () => new Vector3(other.x, game.world.heightAt(other.x, other.z) + 0.7, other.z),
+          () => new Vector3(target.x, game.world.heightAt(target.x, target.z) + 0.9, target.z),
+          color, 0.3,
+        );
+        const pull = g.pullSpeed * (other.isBoss ? g.bossPullMul : 1);
+        other.vx += (odx / ol) * pull;
+        other.vz += (odz / ol) * pull;
+      }
+      damageEnemy(game, other, g.damage, null, 'reaction', {
+        reaction: true, silentNumber: true, silentSound: true, elementForNumber: true,
+        noImpact: false, dirX: odx / ol, dirZ: odz / ol,
+      });
+      if (other !== target && (other.state as string) !== 'dead' && (other.state as string) !== 'purified' && other.graceT <= 0) {
+        other.mark = spread;
+        other.markT = TUNING.markDuration;
+      }
+    }
+  } else if (kind === 'bloom') {
+    const b = r.bloom;
+    const color = 0x10b981;
+    game.vfx.burst('earthBurst', center, { radius: b.radius * 0.65, color });
+    game.vfx.burst('petals', center, { radius: b.radius * 0.85, color: 0x34d399 });
+    sfx(game, 'bloom', target.x, target.z, 0.95);
+    game.reactionLabel('bloom', center);
+    const view = game.vfx.telegraph({ kind: 'ring', x: target.x, z: target.z, inner: b.radius * 0.28, outer: b.radius }, false, color);
+    view.setProgress(0.15);
+    game.reactionFx.push({
+      kind: 'bloom', x: target.x, z: target.z, t: 0, dur: 0.5, radius: b.radius,
+      element: 'earth', color, view, burstDone: false,
+    });
+    const nearby = game.enemies.slice();
+    for (const other of nearby) {
+      if (other.state === 'dead' || other.graceT > 0 || other.state === 'purified') continue;
+      if (dist(other.x, other.z, target.x, target.z) > b.radius + other.radius) continue;
+      damageEnemy(game, other, b.damage, null, 'reaction', {
+        reaction: true, silentNumber: true, silentSound: true, elementForNumber: true,
+        stagger: b.hold,
+      });
+    }
+    const active = game.activeHero();
+    if (!active.down) healHero(active, b.heal);
   }
   // Prism Heart boon: every reaction arcs at two nearby enemies
   if (game.boons.has('prismHeart')) {
@@ -528,6 +591,7 @@ export function damageHero(game: Game, hero: import('./entities.ts').HeroState, 
     }
     return 'dodged';
   }
+  if (hero.guardT > 0) amount *= TUNING.abilities.royalGuard.damageMul;
   const alive = game.heroes.reduce((n, h) => n + (h.down ? 0 : 1), 0);
   if (alive <= 1 && hero.hp < hero.maxHp * TUNING.lastStandingThreshold) {
     amount *= TUNING.lastStandingDamageMul;
@@ -642,6 +706,11 @@ function reviveHeroState(game: Game, hero: import('./entities.ts').HeroState, fr
   hero.attackHitDone = false;
   hero.attackHits = 0;
   hero.dashT = 0;
+  hero.dashKind = null;
+  hero.dashHits.clear();
+  hero.carryIds.clear();
+  hero.guardT = 0;
+  hero.leapKind = null;
   hero.leapT = 0;
   hero.leapDur = 0;
   hero.castKind = null;

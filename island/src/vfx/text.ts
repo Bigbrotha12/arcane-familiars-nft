@@ -440,6 +440,12 @@ export class DamageText {
       } else if (t.includes('SOLAR')) {
         item.fillA = hexLin(0xfff8cc);
         item.fillB = hexLin(0xff8a2a);
+      } else if (t.includes('GALE')) {
+        item.fillA = hexLin(0xdcfbff);
+        item.fillB = hexLin(0x22d3ee);
+      } else if (t.includes('BLOOM')) {
+        item.fillA = hexLin(0xd9fff2);
+        item.fillB = hexLin(0x10b981);
       } else if (t.includes('HEAL') || t.includes('BLESS')) {
         item.fillA = hexLin(0xe0fff4);
         item.fillB = hexLin(0x2dd4bf);

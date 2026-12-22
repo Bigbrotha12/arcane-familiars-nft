@@ -19,6 +19,7 @@ uniform float uDir;
 uniform vec4 uDims;
 uniform float uMode;
 uniform float uKind;
+uniform float uFriendly;
 uniform vec3 uColor;
 uniform vec3 uInk;
 uniform float uProgress;
@@ -70,8 +71,9 @@ void main() {
     }
     float inside = cov(d, aa);
     float inkOuter = cov(d - 0.085, aa);
-    res = overLayer(res, vec4(uInk, inkOuter * 0.88));
-    res = overLayer(res, vec4(uInk * 0.85, inside * 0.36));
+    // Friendly areas stay see-through: only an outline, no dark bed.
+    res = overLayer(res, vec4(uInk, inkOuter * 0.88 * (1.0 - inside * uFriendly)));
+    res = overLayer(res, vec4(uInk * 0.85, inside * 0.36 * (1.0 - uFriendly)));
     float fillMask = inside * cov(fillFront, aa);
     float pat = 0.5 + 0.5 * sin((l.x + l.y) * 9.0 - uTime * 3.2);
     vec3 fillCol = mix(uColor * 0.9, uColor * 1.3, step(0.72, pat));
@@ -344,6 +346,7 @@ export class GroundDecals {
           uDims: { value: new THREE.Vector4() },
           uMode: { value: 0 },
           uKind: { value: 0 },
+          uFriendly: { value: 0 },
           uColor: { value: new THREE.Vector3(1, 1, 1) },
           uInk: { value: new THREE.Vector3(PAL.ink[0], PAL.ink[1], PAL.ink[2]) },
           uProgress: { value: 0 },
@@ -426,6 +429,7 @@ export class GroundDecals {
     d.age = 0;
     d.duration = 1;
     u.uMode.value = 0;
+    u.uFriendly.value = hostile ? 0 : 1;
     u.uProgress.value = 0;
     u.uTime.value = 0;
     u.uAlpha.value = 1;

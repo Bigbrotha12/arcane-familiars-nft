@@ -1,5 +1,6 @@
-import type { HeroId } from '../core/contracts.ts';
-import { HEROES } from './tuning.ts';
+import type { PlayableId } from '../core/contracts.ts';
+import { PLAYABLES } from './tuning.ts';
+import { ABILITY_DEFS } from './abilities.ts';
 import type { AbilitySlot } from './tuning.ts';
 import { angleDiff, wrapAngle, yawFromDir } from './util.ts';
 
@@ -68,22 +69,18 @@ export function pickSoftLockTarget<T extends Targetable>(
   return best;
 }
 
-export function attackUsefulRange(heroId: HeroId, step: number): number {
-  const def = HEROES[heroId];
+export function attackUsefulRange(heroId: PlayableId, step: number): number {
+  const def = PLAYABLES[heroId];
   if (def.bolt) return def.bolt.range;
+  if (def.darts) return def.darts.range + 0.9;
   const combo = def.combo;
   const cfg = combo[((step % combo.length) + combo.length) % combo.length]!;
   return cfg.range + cfg.lunge + 0.9;
 }
 
-export function abilityUsefulRange(heroId: HeroId, slot: AbilitySlot): number {
-  if (slot === 'q') {
-    if (heroId === 'cinderKit') return 6.9;
-    if (heroId === 'cometPup') return 9;
-    return 10;
-  }
-  if (heroId === 'cinderKit') return 5.2;
-  return 0;
+export function abilityUsefulRange(heroId: PlayableId, slot: AbilitySlot): number {
+  const def = PLAYABLES[heroId];
+  return ABILITY_DEFS[slot === 'q' ? def.qId : def.eId].usefulRange;
 }
 
 export function pickAutoAimTarget<T extends Targetable>(

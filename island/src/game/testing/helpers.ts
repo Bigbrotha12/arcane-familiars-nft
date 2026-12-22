@@ -1,7 +1,9 @@
 import { Game } from '../sim.ts';
 import type { EnemyState, InputFrame } from '../entities.ts';
+import type { PlayableId } from '../../core/contracts.ts';
 import { createInputFrame } from '../entities.ts';
-import { FIXED_DT, TUNING } from '../tuning.ts';
+import { ABILITY_DEFS } from '../abilities.ts';
+import { FIXED_DT, HERO_ORDER, PLAYABLES, TUNING } from '../tuning.ts';
 import {
   createStubAudio, createStubStage, createStubVfx, createStubWorld,
 } from './stubs.ts';
@@ -17,12 +19,12 @@ export interface TestHarness {
   frame: InputFrame;
 }
 
-export function makeGame(seed = 1234, placeIslet = 0): TestHarness {
+export function makeGame(seed = 1234, placeIslet = 0, team: readonly PlayableId[] = HERO_ORDER): TestHarness {
   const world = createStubWorld();
   const vfx = createStubVfx();
   const audio = createStubAudio();
   const stage = createStubStage();
-  const game = new Game({ world, vfx, audio, stage }, seed);
+  const game = new Game({ world, vfx, audio, stage }, seed, team);
   game.placeAtIslet(placeIslet);
   const frame = createInputFrame();
   game.frame = frame;
@@ -61,8 +63,6 @@ export function hitEnemy(h: TestHarness, e: EnemyState, element: import('../../c
   return damageEnemy(h.game, e, amount, element, source, { heroHit: true });
 }
 
-export function maxQ(id: keyof typeof TUNING.abilities | string): number {
-  if (id === 'cinderKit') return TUNING.abilities.cinderDash.cooldown;
-  if (id === 'cometPup') return TUNING.abilities.cometDive.cooldown;
-  return TUNING.abilities.tideRush.cooldown;
+export function maxQ(id: PlayableId): number {
+  return ABILITY_DEFS[PLAYABLES[id].qId].cooldown;
 }

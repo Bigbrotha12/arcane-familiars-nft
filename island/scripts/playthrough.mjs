@@ -31,7 +31,7 @@ if (fast) {
   await id('pause-resume').click(); await page.waitForTimeout(500);
   await page.evaluate(() => { __game.autopilot(true); __game.god(true); __game.timescale(4); });
 } else {
-  await page.goto(`${base}/index.html?autoplay=1&seed=${process.env.SEED ?? 1}`);
+  await page.goto(`${base}/index.html?autoplay=1&seed=${process.env.SEED ?? 1}${process.env.TEAM ? `&team=${process.env.TEAM}` : ""}`);
 }
 let last = '';
 while (!(await id('summary-play-again').isVisible())) {

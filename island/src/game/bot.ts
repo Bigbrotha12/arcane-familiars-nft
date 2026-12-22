@@ -1,6 +1,7 @@
 import type { Game } from './sim.ts';
 import type { EnemyState, HeroState, InputFrame } from './entities.ts';
-import { TUNING } from './tuning.ts';
+import { PLAYABLES, TUNING } from './tuning.ts';
+import { ABILITY_DEFS } from './abilities.ts';
 import { angleDiff, clamp, dist, mulberry32, randRange, wrapAngle, yawFromDir } from './util.ts';
 
 interface Threat {
@@ -402,6 +403,22 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
       }
       if (bestCand >= 0) desiredSwap = bestCand;
     }
+    if (desiredSwap < 0 && !taming) {
+      // Teams with two familiars of one element (the two earth wilds) would otherwise leave one benched forever.
+      const hasDuplicate = game.heroes.some((a, i) => game.heroes.some((b, j) => j > i && a.element === b.element));
+      if (hasDuplicate) {
+        let alt: HeroState | null = null;
+        for (const h of game.heroes) {
+          if (h.down || h.index === hero.index || h.cooldowns.swap > 0 || h.element !== hero.element) continue;
+          if (!alt || h.hp / h.maxHp > alt.hp / alt.maxHp) alt = h;
+        }
+        const bothCooling = hero.cooldowns.q > 0.2 && hero.cooldowns.e > 0.2;
+        const lowHp = hero.hp < hero.maxHp * 0.62;
+        if (alt && (lowHp || bothCooling || alt.hp / alt.maxHp > hero.hp / hero.maxHp + 0.18)) {
+          desiredSwap = alt.index;
+        }
+      }
+    }
     if (desiredSwap >= 0 && bot.swapHoldT <= 0) {
       // don't swap into a wavering tame target
       if (!taming) {
@@ -425,8 +442,9 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
     const d = Math.hypot(dx, dz) || 1;
     const nx = dx / d;
     const nz = dz / d;
-    const isRanged = hero.id === 'rippleDrake';
-    const desired = taming ? 1.9 : isRanged ? 6.4 : target.isBoss ? 2.7 : 1.9;
+    const pdef = PLAYABLES[hero.id];
+    const isRanged = !!pdef.bolt || !!pdef.darts;
+    const desired = taming ? 1.9 : target.isBoss && !isRanged ? 2.7 : pdef.preferredRange;
     bot.strafeT -= 1 / 60;
     if (bot.strafeT <= 0) {
       bot.strafeT = 1.2 + bot.rng() * 1.4;
@@ -452,31 +470,25 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
       frame.cursorX = target.x;
       frame.cursorZ = target.z;
       // attacks
-      const inMeleeRange = d <= (isRanged ? 11 : target.isBoss ? 3.3 : 2.35) + target.radius * 0.5;
+      const atkRange = pdef.bolt ? Math.min(11, pdef.bolt.range)
+        : pdef.darts ? pdef.darts.range
+          : target.isBoss ? 3.3 : pdef.preferredRange + 0.45;
+      const inMeleeRange = d <= atkRange + target.radius * 0.5;
       const aggro = hero.hp > hero.maxHp * 0.12;
       if (inMeleeRange && aggro && frame.pickHero < 0 && !braceForDodge) frame.attackHeld = true;
-      // abilities
+      // abilities read their own useful triggers from the ability definitions
       const cdQ = hero.cooldowns.q;
       const cdE = hero.cooldowns.e;
       // abilities pressed mid-swing sit in the input buffer until the recovery starts
       const canAct = !hero.dodgeActive && hero.leapDur <= 0 && hero.dashT <= 0 && hero.castKind === null && !braceForDodge;
       if (canAct) {
-        if (cdQ <= 0) {
-          if (hero.id === 'cinderKit' && d <= 6.0 && d >= 1.0) frame.qPressed = true;
-          else if (hero.id === 'cometPup' && d <= 8.6 && d >= 1.3) frame.qPressed = true;
-          else if (hero.id === 'rippleDrake' && d <= 9.6 && d >= 1.5) frame.qPressed = true;
-        }
-        if (cdE <= 0) {
-          if (hero.id === 'cinderKit') {
-            if (d <= 5.2) frame.ePressed = true;
-          } else if (hero.id === 'cometPup') {
-            const bossThreat = game.boss && game.boss.state !== 'purified' && game.boss.state !== 'stunned';
-            const many = game.enemies.length >= 2;
-            if (bossThreat || many || hero.hp < hero.maxHp * 0.65) frame.ePressed = true;
-          } else if (hero.id === 'rippleDrake') {
-            if (hero.hp < hero.maxHp * 0.42) frame.ePressed = true;
-          }
-        }
+        const bossThreat = !!(game.boss && game.boss.state !== 'purified' && game.boss.state !== 'stunned');
+        const many = game.enemies.length >= 2;
+        const botCtx = { game, hero, target, d, bossThreat, many };
+        const qDef = ABILITY_DEFS[pdef.qId];
+        const eDef = ABILITY_DEFS[pdef.eId];
+        if (cdQ <= 0 && qDef.botUse?.(botCtx)) frame.qPressed = true;
+        if (cdE <= 0 && eDef.botUse?.(botCtx)) frame.ePressed = true;
       }
     }
   } else {

@@ -3,7 +3,7 @@ import { clearChildren, keycapEl } from './dom.ts';
 import { clamp, progressRatio } from './format.ts';
 import { gemMarkup, icon } from './icons.ts';
 import { elementInfo } from './data.ts';
-import { LESSON_ORDER, REACTIONS, lessonContent } from './lessons.ts';
+import { BASE_REACTIONS, LESSON_ORDER, lessonContent } from './lessons.ts';
 
 export class TutorialPanel {
   readonly layer: HTMLElement;
@@ -166,7 +166,7 @@ export class TutorialPanel {
   }
 
   private renderDiagram(host: HTMLElement): void {
-    host.innerHTML = REACTIONS.map((r) => {
+    host.innerHTML = BASE_REACTIONS.map((r) => {
       const a = elementInfo(r.a);
       const b = elementInfo(r.b);
       return `<div class="react-row" aria-label="${a.label} plus ${b.label} equals ${r.name}">

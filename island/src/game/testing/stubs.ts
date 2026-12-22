@@ -432,6 +432,11 @@ export interface StubUi extends UiSystem {
   aimMode: 'auto' | 'mouse';
   aimModes: ('auto' | 'mouse')[];
   gateCalls: number;
+  teamSelectCalls: number;
+  teamSelectOptions: { unlocked: WildId[]; team: import('../../core/contracts.ts').PlayableId[] }[];
+  teamSelectResult: import('../../core/contracts.ts').PlayableId[] | null;
+  teamSelectResolve: ((team: import('../../core/contracts.ts').PlayableId[] | null) => void) | null;
+  pauseTeams: import('../../core/contracts.ts').PlayableId[][];
   assistAttacks: number;
   gateResolve: (() => void) | null;
   summaryResult: 'retry' | 'title' | 'pending';
@@ -447,7 +452,8 @@ export function createStubUi(): StubUi {
     banners: [], hints: [], summaries: [], boonsShown: [], pauseShown: [], vignettes: [],
     hudVisible: false, lastHud: null, titleCalls: 0, titleOptions: [],
     tutorialViews: [], lastTutorial: null, aimMode: 'auto', aimModes: [],
-    gateCalls: 0, assistAttacks: 0, gateResolve: null, summaryResult: 'pending',
+    gateCalls: 0, teamSelectCalls: 0, teamSelectOptions: [], teamSelectResult: null, teamSelectResolve: null,
+    pauseTeams: [], assistAttacks: 0, gateResolve: null, summaryResult: 'pending',
     titleResolve: null, summaryResolve: null, pauseQueue: [], boonPick: null,
     onTutorialSkip: null,
     showGate(): Promise<void> {
@@ -466,6 +472,13 @@ export function createStubUi(): StubUi {
     tutorial(view): void {
       ui.tutorialViews.push(view);
       ui.lastTutorial = view;
+    },
+    showTeamSelect(options): Promise<import('../../core/contracts.ts').PlayableId[] | null> {
+      ui.teamSelectCalls++;
+      ui.teamSelectOptions.push(options);
+      return new Promise((resolve) => {
+        ui.teamSelectResolve = (team) => resolve(team);
+      });
     },
     setAimMode(mode): void {
       ui.aimMode = mode;
@@ -494,8 +507,9 @@ export function createStubUi(): StubUi {
         ui.summaryResolve = resolve;
       });
     },
-    showPause(settings: Settings): Promise<{ action: 'resume' | 'restart' | 'title'; settings: Settings }> {
+    showPause(settings: Settings, team: import('../../core/contracts.ts').PlayableId[]): Promise<{ action: 'resume' | 'restart' | 'title'; settings: Settings }> {
       ui.pauseShown.push(settings);
+      ui.pauseTeams.push([...team]);
       const next = ui.pauseQueue.shift();
       return Promise.resolve(next ?? { action: 'resume', settings });
     },
@@ -510,7 +524,7 @@ export function createStubUi(): StubUi {
 }
 
 export function createFreshSave(): SaveData {
-  return { tamed: [], bestSeconds: null, tutorialDone: false, settings: defaultSettings() };
+  return { tamed: [], team: ['cinderKit', 'cometPup', 'rippleDrake'], bestSeconds: null, tutorialDone: false, settings: defaultSettings() };
 }
 
 export { ISLET_NAMES };

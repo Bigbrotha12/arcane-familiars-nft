@@ -1,7 +1,6 @@
-import type { Boon, RunSummary, WildId } from '../core/contracts.ts';
-import { WILDS } from './data.ts';
+import type { Boon, PlayableId, RunSummary, WildId } from '../core/contracts.ts';
+import { PLAYABLES, STARTER_ORDER, WILDS, elementInfo } from './data.ts';
 import { clearChildren } from './dom.ts';
-import { elementInfo } from './data.ts';
 import { createPadListener } from './gamepad.ts';
 import { formatTime, prefersReducedMotion } from './format.ts';
 import { emblemMarkup, icon } from './icons.ts';
@@ -13,6 +12,9 @@ export class SummaryScreen {
   private headingEl: HTMLElement;
   private storyEl: HTMLElement;
   private tamedStage: HTMLElement;
+  private teamList: HTMLElement;
+  private unlockedEl: HTMLElement;
+  private unlockedTextEl: HTMLElement;
   private boonsList: HTMLElement;
   private timeEl: HTMLElement;
   private defeatedEl: HTMLElement;
@@ -47,6 +49,14 @@ export class SummaryScreen {
             <div class="summary-kicker"></div>
             <h1 class="summary-heading" id="summary-heading"></h1>
             <p class="summary-story"></p>
+            <div class="summary-unlocked" data-testid="summary-unlocked" hidden>
+              <span class="unlocked-ico" aria-hidden="true">${icon('sparkle')}</span>
+              <span class="unlocked-text"></span>
+            </div>
+            <div class="summary-team">
+              <h3 class="section-label">Your team</h3>
+              <div class="summary-team-list" data-testid="summary-team"></div>
+            </div>
             <div class="summary-tamed">
               <h3 class="section-label">Tamed friends</h3>
               <div class="tamed-stage"></div>
@@ -85,6 +95,9 @@ export class SummaryScreen {
     this.headingEl = this.layer.querySelector('.summary-heading') as HTMLElement;
     this.storyEl = this.layer.querySelector('.summary-story') as HTMLElement;
     this.tamedStage = this.layer.querySelector('.tamed-stage') as HTMLElement;
+    this.teamList = this.layer.querySelector('.summary-team-list') as HTMLElement;
+    this.unlockedEl = this.layer.querySelector('[data-testid="summary-unlocked"]') as HTMLElement;
+    this.unlockedTextEl = this.layer.querySelector('.unlocked-text') as HTMLElement;
     this.boonsList = this.layer.querySelector('.boon-list') as HTMLElement;
     this.timeEl = this.layer.querySelector('[data-stat="time"]') as HTMLElement;
     this.defeatedEl = this.layer.querySelector('[data-stat="defeated"]') as HTMLElement;
@@ -110,6 +123,8 @@ export class SummaryScreen {
       ? 'The Guardian blooms with light, the blight melts into wildflowers, and the sky belongs to the familiars once more.'
       : 'The familiars rest beneath the violet mist. The meadow remembers your courage and will bloom when you return.';
 
+    this.renderTeam(summary.team ?? []);
+    this.renderUnlocked(summary.unlocked ?? []);
     this.renderTamed(summary.tamed);
     this.renderBoons(summary.boons);
 
@@ -188,6 +203,41 @@ export class SummaryScreen {
     return new Promise<'retry' | 'title'>((resolve) => {
       this.resolve = resolve;
     });
+  }
+
+  private renderTeam(team: PlayableId[]): void {
+    clearChildren(this.teamList);
+    const ids = Array.from(new Set((team ?? []).filter((id): id is PlayableId => !!PLAYABLES[id]))).slice(0, 3);
+    const showIds = ids.length > 0 ? ids : [...STARTER_ORDER];
+    for (const id of showIds) {
+      const h = PLAYABLES[id];
+      const el = elementInfo(h.element);
+      const item = document.createElement('div');
+      item.className = 'summary-team-item';
+      item.dataset.testid = `summary-team-${id}`;
+      item.style.setProperty('--el', el.color);
+      item.style.setProperty('--el-pale', el.pale);
+      item.innerHTML = `<span class="summary-team-med"><img src="${h.portrait}" alt="" draggable="false"></span><span class="summary-team-name"></span>`;
+      (item.querySelector('.summary-team-name') as HTMLElement).textContent = h.name;
+      item.setAttribute('aria-label', `${h.name}, ${el.label}`);
+      this.teamList.appendChild(item);
+    }
+  }
+
+  private renderUnlocked(unlocked: WildId[]): void {
+    const ids = Array.from(new Set((unlocked ?? []).filter((id): id is WildId => !!WILDS[id])));
+    if (ids.length === 0) {
+      this.unlockedEl.hidden = true;
+      this.unlockedTextEl.textContent = '';
+      return;
+    }
+    const names = ids.map((id) => WILDS[id].name);
+    const joined = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+    const plural = names.length > 1;
+    this.unlockedTextEl.textContent = plural
+      ? `New familiars unlocked: ${joined}. Pick them before your next run.`
+      : `New familiar unlocked: ${joined}. Pick it before your next run.`;
+    this.unlockedEl.hidden = false;
   }
 
   private renderTamed(tamed: WildId[]): void {

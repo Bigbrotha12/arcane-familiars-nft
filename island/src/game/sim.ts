@@ -14,7 +14,7 @@ import {
 import {
   BOON_BY_ID, FIXED_DT, HEROES, TUNING, tokensForIslet,
 } from './tuning.ts';
-import { clamp, damp, dist, mulberry32, randRange, wrapAngle, yawFromDir } from './util.ts';
+import { clamp, damp, dist, elementBurst, mulberry32, randRange, wrapAngle, yawFromDir } from './util.ts';
 import type { Rng } from './util.ts';
 import {
   cancelEnemyAttack, damageEnemy, damageHero, downHero, healHero, healTeam, purifyBoss, sfx, showDamageNumber, triggerSteamAt as triggerSteamImpl,
@@ -77,6 +77,10 @@ export class Game {
   waves: WaveEffect[] = [];
   strikes: DelayedStrike[] = [];
   decoys: Decoy[] = [];
+  thorns: import('./entities.ts').ThornZone[] = [];
+  tornadoes: import('./entities.ts').TornadoZone[] = [];
+  heroGusts: import('./entities.ts').HeroGust[] = [];
+  reactionFx: import('./entities.ts').ReactionFx[] = [];
   gone: GoneRecord[] = [];
   events: GameEvent[] = [];
   tokenHolders = new Set<number>();
@@ -135,7 +139,7 @@ export class Game {
   tameLoopActive = false;
   buffers: Buffers;
   latch: PressLatch = createLatch();
-  private reactionLabelT: Record<ReactionKind, number> = { steam: -99, prism: -99, solar: -99 };
+  private reactionLabelT: Record<ReactionKind, number> = { steam: -99, prism: -99, solar: -99, gale: -99, bloom: -99 };
   frame: InputFrame = createInputFrame();
   nextId = 1;
 
@@ -152,15 +156,18 @@ export class Game {
   private pocketDirZ = 0;
   private movedInit = false;
 
-  constructor(deps: SimDeps, seed: number) {
+  team: import('../core/contracts.ts').PlayableId[] = ['cinderKit', 'cometPup', 'rippleDrake'];
+
+  constructor(deps: SimDeps, seed: number, team: readonly import('../core/contracts.ts').PlayableId[] = ['cinderKit', 'cometPup', 'rippleDrake']) {
     this.world = deps.world;
     this.vfx = deps.vfx;
     this.audio = deps.audio;
     this.stage = deps.stage;
     this.seed = seed;
     this.rng = mulberry32(seed);
+    this.team = team.slice(0, 3);
     this.buffers = createBuffers();
-    this.heroes = createHeroStates();
+    this.heroes = createHeroStates(this.team);
     this.steamHandler = (x: number, z: number) => this.onWorldSteam(x, z);
     this.world.onSteam = this.steamHandler;
     this.resetRun(seed);
@@ -186,7 +193,7 @@ export class Game {
     this.alpha = 0;
     this.islet = 0;
     this.arenaLocked = false;
-    this.heroes = createHeroStates();
+    this.heroes = createHeroStates(this.team);
     this.activeIndex = 0;
     this.assists = [];
     this.enemies = [];
@@ -196,6 +203,10 @@ export class Game {
     this.waves = [];
     this.strikes = [];
     this.decoys = [];
+    this.thorns = [];
+    this.tornadoes = [];
+    this.heroGusts = [];
+    this.reactionFx = [];
     this.gone = [];
     this.events = [];
     this.tokenHolders.clear();
@@ -250,7 +261,7 @@ export class Game {
     }
     this.buffers = createBuffers();
     clearLatch(this.latch);
-    this.reactionLabelT = { steam: -99, prism: -99, solar: -99 };
+    this.reactionLabelT = { steam: -99, prism: -99, solar: -99, gale: -99, bloom: -99 };
     clearInputFrame(this.frame);
     this.nextId = 1;
     this.abilityTelegraph = null;
@@ -281,6 +292,10 @@ export class Game {
       }
     }
     if (this.world.onSteam === this.steamHandler) this.world.onSteam = null;
+    for (const r of this.thorns) r.view?.destroy();
+    for (const r of this.tornadoes) r.view?.destroy();
+    for (const r of this.heroGusts) r.view?.destroy();
+    for (const r of this.reactionFx) r.view?.destroy();
     for (const r of this.fxRings) r.view.destroy();
     this.fxRings.length = 0;
     for (const e of this.enemies) {
@@ -900,6 +915,8 @@ export class Game {
     this.updateWaves(dt);
     this.updateStrikes(dt);
     this.updateDecoys(dt);
+    this.updateHeroAbilityZones(dt);
+    this.updateReactionFx(dt);
     this.updateStarGuard(dt);
 
     // tutorial flags feed the arena hints
@@ -1402,6 +1419,148 @@ export class Game {
             heroHit: true, heavy: true, knockback: 1.2, dirX: dx / l, dirZ: dz / l,
           });
         }
+      }
+    }
+  }
+
+  updateHeroAbilityZones(dt: number): void {
+    // Thorn patches
+    for (let i = this.thorns.length - 1; i >= 0; i--) {
+      const z = this.thorns[i]!;
+      z.t += dt;
+      z.tick += dt;
+      if (z.tick >= z.tickInterval) {
+        z.tick -= z.tickInterval;
+        const py = this.world.heightAt(z.x, z.z);
+        this.vfx.burst('earthBurst', { x: z.x, y: py + 0.2, z: z.z } as never, { radius: z.radius * 0.55, color: 0x10b981 });
+        for (const e of this.enemies.slice()) {
+          if (e.state === 'dead' || e.graceT > 0 || e.state === 'purified') continue;
+          if (dist(e.x, e.z, z.x, z.z) <= z.radius + e.radius) {
+            damageEnemy(this, e, z.damage, z.element, 'ability', {
+              heroHit: true, knockback: 0, silentSound: true, noImpact: true, dirX: 0, dirZ: 1,
+            });
+            if ((e.state as string) !== 'dead' && (e.state as string) !== 'purified') {
+              e.slowT = Math.max(e.slowT, z.slowDur);
+              e.slowFactor = Math.min(e.slowFactor, z.slowFactor);
+            }
+          }
+        }
+      }
+      if (z.t >= z.dur) {
+        z.view?.destroy();
+        this.thorns.splice(i, 1);
+      }
+    }
+    // Whirlwinds pull enemies together and tick damage
+    for (let i = this.tornadoes.length - 1; i >= 0; i--) {
+      const t = this.tornadoes[i]!;
+      t.t += dt;
+      t.tick += dt;
+      this.moveEntity(t.x, t.z, t.dirX * t.speed * dt, t.dirZ * t.speed * dt, 0.6);
+      t.x = this.moveResX;
+      t.z = this.moveResZ;
+      t.viewT -= dt;
+      if (t.viewT <= 0) {
+        t.viewT = 0.28;
+        t.view?.destroy();
+        const view = this.vfx.telegraph({ kind: 'ring', x: t.x, z: t.z, inner: t.radius * 0.35, outer: t.radius }, false, 0x22d3ee);
+        view.setProgress(1);
+        t.view = view;
+        const py = this.world.heightAt(t.x, t.z);
+        this.vfx.burst('windBurst', { x: t.x, y: py + 0.45, z: t.z } as never, { radius: t.radius, color: 0x22d3ee });
+        sfx(this, 'windCast', t.x, t.z, 0.3, 1.15);
+      }
+      for (const e of this.enemies.slice()) {
+        if (e.state === 'dead' || e.graceT > 0 || e.state === 'purified') continue;
+        const dx = t.x - e.x;
+        const dz = t.z - e.z;
+        const d = Math.hypot(dx, dz);
+        if (d <= t.radius + e.radius) {
+          if (d > 0.1) {
+            const pull = Math.min(d, t.pull * dt * (e.isBoss ? 0.25 : 1));
+            this.moveEntity(e.x, e.z, (dx / d) * pull, (dz / d) * pull, e.radius);
+            e.x = this.moveResX;
+            e.z = this.moveResZ;
+          }
+          if (t.tick >= t.tickInterval) {
+            damageEnemy(this, e, t.damage, 'wind', 'ability', {
+              heroHit: true, knockback: 0, silentNumber: true, silentSound: true, noImpact: true, dirX: dx, dirZ: dz,
+            });
+          }
+        }
+      }
+      if (t.tick >= t.tickInterval) t.tick -= t.tickInterval;
+      if (t.t >= t.dur) {
+        t.view?.destroy();
+        this.tornadoes.splice(i, 1);
+      }
+    }
+    // Feather Blink gusts shove enemies away from the departure point
+    for (let i = this.heroGusts.length - 1; i >= 0; i--) {
+      const g = this.heroGusts[i]!;
+      g.t += dt;
+      for (const e of this.enemies.slice()) {
+        if (e.state === 'dead' || e.graceT > 0 || e.state === 'purified') continue;
+        const dx = e.x - g.x;
+        const dz = e.z - g.z;
+        const d = Math.hypot(dx, dz);
+        if (d <= g.r + e.radius) {
+          const l = d || 1;
+          const push = g.pushSpeed * dt * (e.isBoss ? 0.2 : 1);
+          this.moveEntity(e.x, e.z, (dx / l) * push, (dz / l) * push, e.radius);
+          e.x = this.moveResX;
+          e.z = this.moveResZ;
+          if (!e.isBoss) {
+            e.vx += (dx / l) * 1.2;
+            e.vz += (dz / l) * 1.2;
+          }
+        }
+      }
+      if (g.t >= g.dur) {
+        g.view?.destroy();
+        this.heroGusts.splice(i, 1);
+      } else {
+        g.view?.setProgress(Math.max(0, 1 - g.t / g.dur));
+      }
+    }
+  }
+
+  updateReactionFx(dt: number): void {
+    for (let i = this.reactionFx.length - 1; i >= 0; i--) {
+      const fx = this.reactionFx[i]!;
+      fx.t += dt;
+      const p = Math.min(1, fx.t / fx.dur);
+      const py = this.world.heightAt(fx.x, fx.z);
+      if (fx.kind === 'gale') {
+        fx.view?.setProgress(Math.max(0, 1 - p));
+        if (!fx.burstDone && p >= 0.48) {
+          fx.burstDone = true;
+          this.vfx.burst(elementBurst(fx.element), { x: fx.x, y: py + 0.5, z: fx.z } as never, { radius: fx.radius * 0.8, color: fx.color });
+          this.vfx.burst('windBurst', { x: fx.x, y: py + 0.4, z: fx.z } as never, { radius: fx.radius * 0.65, color: fx.color });
+        }
+      } else {
+        fx.view?.setProgress(Math.max(0, 1 - p));
+        if (!fx.burstDone && p >= 0.25) {
+          fx.burstDone = true;
+          for (let k = 0; k < 5; k++) {
+            const a = (k / 5) * Math.PI * 2 + 0.3;
+            const rr = fx.radius * 0.55;
+            const gx = fx.x + Math.sin(a) * rr;
+            const gz = fx.z + Math.cos(a) * rr;
+            const gy = this.world.heightAt(gx, gz);
+            this.vfx.beam(
+              () => new Vector3(gx, gy, gz),
+              () => new Vector3(gx + Math.sin(a) * 0.25, gy + 1.3 + (k % 2) * 0.35, gz + Math.cos(a) * 0.25),
+              0x10b981, 0.35,
+            );
+          }
+          this.vfx.burst('petals', { x: fx.x, y: py + 0.7, z: fx.z } as never, { radius: fx.radius * 0.8, color: fx.color });
+          this.vfx.burst('earthBurst', { x: fx.x, y: py + 0.25, z: fx.z } as never, { radius: fx.radius * 0.55, color: 0x10b981 });
+        }
+      }
+      if (fx.t >= fx.dur) {
+        fx.view?.destroy();
+        this.reactionFx.splice(i, 1);
       }
     }
   }

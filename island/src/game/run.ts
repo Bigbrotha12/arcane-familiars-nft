@@ -2,14 +2,16 @@ import { Vector3 } from 'three';
 import type {
   AudioSystem, Boon, HudState, RunSummary, Settings, Stage, UiSystem, WildId, WorldView, VfxSystem,
 } from '../core/contracts.ts';
-import { BOON_BY_ID, HERO_ORDER, ISLET_NAMES, TITLE_ORBIT_SPEED, TUNING, ARENAS } from './tuning.ts';
+import { BOON_BY_ID, HERO_ORDER, ISLET_NAMES, PLAYABLES, TITLE_ORBIT_SPEED, TUNING, ARENAS, WILD_NAMES } from './tuning.ts';
 import { Game } from './sim.ts';
 import type { InputFrame } from './entities.ts';
 import { createInputFrame } from './entities.ts';
 import { createBot, botThink, pickBotBoon } from './bot.ts';
 import type { BotState } from './bot.ts';
-import { addTamed, recordBest, writeSave } from './save.ts';
+import { addTamed, isPlayableTeam, recordBest, starterTeam, unlockedWilds, validTeamForUnlocked, writeSave } from './save.ts';
 import type { SaveData } from './save.ts';
+import type { PlayableId } from '../core/contracts.ts';
+import { ABILITY_DEFS } from './abilities.ts';
 import { publicBoon, rollBoonChoices } from './boons.ts';
 import { damp, mulberry32 } from './util.ts';
 import { healHero } from './combat.ts';
@@ -33,7 +35,7 @@ export interface RunDeps {
 }
 
 interface HudHeroObj {
-  id: import('../core/contracts.ts').HeroId;
+  id: PlayableId;
   name: string;
   element: import('../core/contracts.ts').Element;
   hp: number;
@@ -57,6 +59,7 @@ export class RunFlow {
   outcomeDelay = 0;
   generation = 0;
   debugGod = false;
+  team: PlayableId[] = ['cinderKit', 'cometPup', 'rippleDrake'];
   metrics = {
     arenaStarts: [0, -1, -1, -1, -1] as number[],
     arenaDurations: [0, 0, 0, 0, 0] as number[],
@@ -109,6 +112,7 @@ export class RunFlow {
   private hudDodgeSeconds = 0;
   private tutorial: Tutorial | null = null;
   private arenaTotal = 0;
+  private unlockedThisRun: WildId[] = [];
   private arenaRemovedBase = 0;
   private bloomSent = 0;
 
@@ -118,7 +122,7 @@ export class RunFlow {
     this.deps = deps;
     this.delayScale = deps.delayScale ?? 1;
     this.bootSeed = deps.seed >>> 0;
-    this.hudHeroes = HERO_ORDER.map((id) => ({
+    this.hudHeroes = starterTeam().map((id) => ({
       id, name: '', element: 'fire', hp: 0, maxHp: 1, active: false, down: false,
       cooldowns: { q: 0, e: 0, swap: 0 },
       cooldownSeconds: { q: 0, e: 0, swap: 0 },
@@ -136,12 +140,12 @@ export class RunFlow {
     this.enterTitle();
   }
 
-  initForRun(opts: { islet?: number; autopilot?: boolean; tutorial?: boolean } = {}): void {
+  initForRun(opts: { islet?: number; autopilot?: boolean; tutorial?: boolean; team?: PlayableId[] } = {}): void {
     this.wireSettings();
     this.startRun(opts);
   }
 
-  async boot(opts: { skipGate?: boolean; autoplay?: boolean; skipTo?: number | null } = {}): Promise<void> {
+  async boot(opts: { skipGate?: boolean; autoplay?: boolean; skipTo?: number | null; team?: PlayableId[] } = {}): Promise<void> {
     this.cancelToken();
     this.wireSettings();
     if (!opts.skipGate) {
@@ -149,7 +153,7 @@ export class RunFlow {
       if (!gate.ok) return;
     }
     if (opts.autoplay || opts.skipTo !== null && opts.skipTo !== undefined) {
-      this.startRun({ islet: opts.skipTo ?? 0, autopilot: !!opts.autoplay });
+      this.startRun({ islet: opts.skipTo ?? 0, autopilot: !!opts.autoplay, team: opts.team });
     } else {
       this.enterTitle();
     }
@@ -285,15 +289,36 @@ export class RunFlow {
     const gen = this.gen;
     void this.guard(ui.showTitle({
       tamed: save.tamed.slice(), bestSeconds: save.bestSeconds, tutorialDone: save.tutorialDone,
-    })).then((res) => {
+    })).then(async (res) => {
       if (!res.ok || this.gen !== gen || this.mode !== 'title') return;
-      if (res.value === 'tutorial' || !save.tutorialDone) this.startRun({ islet: 0, tutorial: true });
-      else this.startRun({ islet: 0 });
+      if (res.value === 'tutorial' || !save.tutorialDone) {
+        this.startRun({ islet: 0, tutorial: true });
+        return;
+      }
+      const team = await this.chooseTeam();
+      if (team === undefined || this.mode !== 'title') return;
+      if (team) this.startRun({ islet: 0, team });
+      else this.enterTitle();
     });
   }
 
+  /** The picked team, null for "back to title", undefined when the flow moved on meanwhile. */
+  private async chooseTeam(): Promise<PlayableId[] | null | undefined> {
+    const { ui, save } = this.deps;
+    const gen = this.gen;
+    const remembered = validTeamForUnlocked(save.team, save.tamed);
+    const unlocked = unlockedWilds(save);
+    if (unlocked.length === 0) return remembered;
+    const pick = await this.guard(ui.showTeamSelect({ unlocked, team: remembered }));
+    if (!pick.ok || this.gen !== gen) return undefined;
+    if (!pick.value) return null;
+    save.team = validTeamForUnlocked(pick.value, save.tamed);
+    writeSave(save);
+    return save.team.slice();
+  }
+
   /*** start / restart ***/
-  startRun(opts: { islet?: number; autopilot?: boolean; tutorial?: boolean } = {}): void {
+  startRun(opts: { islet?: number; autopilot?: boolean; tutorial?: boolean; team?: PlayableId[] } = {}): void {
     const islet = Math.max(0, Math.min(4, Math.floor(opts.islet ?? 0)));
     const wantTutorial = !!opts.tutorial && islet === 0;
     if (opts.autopilot !== undefined) this.autopilot = opts.autopilot;
@@ -307,7 +332,14 @@ export class RunFlow {
     const gen = this.gen;
     const runSeed = (this.bootSeed + this.seedCounter * 7919) >>> 0;
     this.seedCounter++;
-    const game = new Game({ world, vfx: this.deps.vfx, audio, stage }, runSeed);
+    const chosenTeam: PlayableId[] = wantTutorial
+      ? starterTeam()
+      : opts.team && isPlayableTeam(opts.team)
+        ? [...opts.team]
+        : validTeamForUnlocked(save.team, save.tamed);
+    this.team = chosenTeam;
+    this.unlockedThisRun = [];
+    const game = new Game({ world, vfx: this.deps.vfx, audio, stage }, runSeed, chosenTeam);
     this.game = game;
     this.bot = createBot(runSeed, save.settings.aim === 'auto');
     this.boonRng = mulberry32((runSeed ^ 0x51ed270b) >>> 0);
@@ -411,7 +443,17 @@ export class RunFlow {
       if (ev.type === 'arenaStarted') this.onArenaStarted(game, ev.islet ?? 1);
       else if (ev.type === 'bossStarted') this.onBossStarted(game);
       else if (ev.type === 'tamed' && ev.wild) {
-        addTamed(this.deps.save, ev.wild);
+        const isNew = addTamed(this.deps.save, ev.wild);
+        if (isNew) {
+          this.unlockedThisRun.push(ev.wild);
+          const nm = WILD_NAMES[ev.wild] ?? ev.name ?? 'Familiar';
+          if (this.noticeText !== null && this.noticeText.includes(' is down.')) {
+            this.noticeText = null;
+            this.noticeT = 0;
+          }
+          this.notices = this.notices.filter((n) => !n.text.includes(' is down.'));
+          this.notices.unshift({ text: `New familiar unlocked: ${nm}. Pick it before your next run.`, dur: 4.5 });
+        }
         this.deps.ui.banner(`${ev.name ?? 'Familiar'} Tamed!`, ASSIST_ROLES[ev.wild] ?? 'Joins you as an ally', 'tame');
       } else if (ev.type === 'arenaCleared') {
         if (this.clearedHandledFor !== (ev.islet ?? -1)) {
@@ -493,7 +535,7 @@ export class RunFlow {
     if (!up1.ok || this.gen !== gen || this.game !== game) return;
     this.mode = 'transition';
     this.metrics.firstBoonAt = this.metrics.firstBoonAt < 0 ? this.runRealTime : this.metrics.firstBoonAt;
-    const choices = rollBoonChoices(Array.from(game.boons), this.boonRng);
+    const choices = rollBoonChoices(Array.from(game.boons), this.boonRng, TUNING.boons.offerCount, this.team);
     if (choices.length > 0) {
       if (this.autopilot) {
         const wait2 = await this.guard(this.delay(TUNING.bot.boonReadTime));
@@ -564,6 +606,8 @@ export class RunFlow {
       bestCombo: game.bestCombo,
       reactions: game.stats.reactions,
       boons: game.boonOrder.map((id) => publicBoon(BOON_BY_ID[id])).filter((b): b is Boon => !!b),
+      team: this.team.slice(),
+      unlocked: this.unlockedThisRun.slice(),
     };
     if (won) {
       recordBest(save, seconds);
@@ -575,7 +619,14 @@ export class RunFlow {
     writeSave(save);
     const res = await this.guard(ui.showSummary(summary));
     if (!res.ok || this.gen !== gen) return;
-    if (res.value === 'retry') this.startRun({ islet: 0 });
+    if (res.value !== 'retry') {
+      this.enterTitle();
+      return;
+    }
+    // A new unlock is offered right away instead of hiding behind the title screen.
+    const team = this.unlockedThisRun.length > 0 && !this.autopilot ? await this.chooseTeam() : this.team.slice();
+    if (team === undefined) return;
+    if (team) this.startRun({ islet: 0, team });
     else this.enterTitle();
   }
 
@@ -586,7 +637,7 @@ export class RunFlow {
     this.resumeMode = this.mode;
     this.mode = 'paused';
     if (this.game) this.game.paused = true;
-    const res = await this.guard(ui.showPause({ ...save.settings }));
+    const res = await this.guard(ui.showPause({ ...save.settings }, this.team.slice()));
     if (this.game) this.game.paused = false;
     if (!res.ok || this.gen !== gen) return;
     const out = res.value;
@@ -596,7 +647,7 @@ export class RunFlow {
     if (this.game) this.game.shakeEnabled = out.settings.shake;
     if (out.action === 'restart') {
       if (this.tutorialActive) this.startRun({ islet: 0, tutorial: true });
-      else this.startRun({ islet: 0 });
+      else this.startRun({ islet: 0, team: this.team.slice() });
       return;
     }
     if (out.action === 'title') {
@@ -864,8 +915,9 @@ export class RunFlow {
       dst.maxHp = src.maxHp;
       dst.active = src.active;
       dst.down = src.down;
-      const qMax = src.id === 'cinderKit' ? TUNING.abilities.cinderDash.cooldown : src.id === 'cometPup' ? TUNING.abilities.cometDive.cooldown : TUNING.abilities.tideRush.cooldown;
-      const eMax = src.id === 'cinderKit' ? TUNING.abilities.blazeRing.cooldown : src.id === 'cometPup' ? TUNING.abilities.starGuard.cooldown : TUNING.abilities.healingSpring.cooldown;
+      const pdef = PLAYABLES[src.id];
+      const qMax = ABILITY_DEFS[pdef.qId].cooldown;
+      const eMax = ABILITY_DEFS[pdef.eId].cooldown;
       dst.cooldowns.q = src.cooldowns.q > 0 ? Math.min(1, src.cooldowns.q / qMax) : 0;
       dst.cooldowns.e = src.cooldowns.e > 0 ? Math.min(1, src.cooldowns.e / eMax) : 0;
       dst.cooldowns.swap = src.cooldowns.swap > 0 ? Math.min(1, src.cooldowns.swap / maxSwap) : 0;

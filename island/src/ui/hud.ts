@@ -1,5 +1,5 @@
-import type { AimMode, Element, HeroHud, HeroId, HudState, WildId } from '../core/contracts.ts';
-import { HEROES, HERO_ORDER, WILDS, elementInfo } from './data.ts';
+import type { AimMode, Element, HeroHud, HudState, PlayableId, WildId } from '../core/contracts.ts';
+import { PLAYABLES, STARTER_ORDER, WILDS, elementInfo } from './data.ts';
 import { clamp, dodgePipFills, formatCooldown, prefersReducedMotion } from './format.ts';
 import { gemMarkup, icon } from './icons.ts';
 import { keysFor } from './keys.ts';
@@ -28,7 +28,7 @@ interface AbilityRefs {
   lastCooling: boolean | null;
   lastSweepDeg: number | null;
   lastCdText: string | null;
-  lastHero: HeroId | null;
+  lastHero: PlayableId | null;
   lastIcon: string;
   lastName: string;
   lastColor: string;
@@ -37,6 +37,7 @@ interface AbilityRefs {
 }
 
 interface HeroRefs {
+  heroId: PlayableId;
   root: HTMLElement;
   medBody: HTMLElement;
   ring: SVGCircleElement;
@@ -56,6 +57,7 @@ interface HeroRefs {
   lastReact: boolean;
   lastKey: string;
   lastAria: string;
+  lastElement: string;
 }
 
 interface EnemyMarker {
@@ -83,7 +85,7 @@ interface TameRefs {
 export class HudView {
   readonly layer: HTMLElement;
   readonly vignette: HTMLElement;
-  private heroes = new Map<HeroId, HeroRefs>();
+  private heroSlots: HeroRefs[] = [];
   private abilityQ: AbilityRefs;
   private abilityE: AbilityRefs;
   private dodgeBlock: HTMLElement;
@@ -137,7 +139,7 @@ export class HudView {
   private reduced = prefersReducedMotion();
   private visible = false;
   private aimMode: AimMode = 'auto';
-  private activeHeroId: HeroId | null = null;
+  private activeHeroId: PlayableId | null = null;
   private lastSwapDenied: number | null = null;
   private deniedTimers: Partial<Record<DeniedKind, number>> = {};
   private deniedAnims: Partial<Record<DeniedKind, Animation | null>> = {};
@@ -148,9 +150,10 @@ export class HudView {
     this.layer.dataset.testid = 'hud';
     this.layer.hidden = true;
 
-    const heroMarkup = HERO_ORDER.map((id) => {
-      const h = HEROES[id];
-      return `<div class="hero-med" data-hero="${id}" data-testid="hud-hero-${id}" style="--el:${h.color}">
+    const heroMarkup = STARTER_ORDER.map((id, slot) => {
+      const h = PLAYABLES[id];
+      const el = elementInfo(h.element);
+      return `<div class="hero-med" data-hero="${id}" data-slot="${slot}" data-testid="hud-hero-${id}" style="--el:${el.color};--el-hi:${el.light}">
         <div class="med-body">
           <div class="med-portrait-wrap"><img class="med-portrait" src="${h.portrait}" alt="" draggable="false"></div>
           <svg class="med-hp-ring" viewBox="0 0 100 100" aria-hidden="true">
@@ -251,13 +254,16 @@ export class HudView {
       </div>
     `;
 
-    for (const id of HERO_ORDER) {
-      const root = this.layer.querySelector(`.hero-med[data-hero="${id}"]`) as HTMLElement;
-      const hero = HEROES[id];
+    for (let slot = 0; slot < STARTER_ORDER.length; slot++) {
+      const id = STARTER_ORDER[slot];
+      const root = this.layer.querySelector(`.hero-med[data-slot="${slot}"]`) as HTMLElement;
+      const hero = PLAYABLES[id];
+      const el = elementInfo(hero.element);
       const ring = root.querySelector('.med-ring-value') as SVGCircleElement;
       ring.style.strokeDasharray = HP_RING_C.toFixed(2);
       const pips = Array.from(root.querySelectorAll('.med-ab-pip')) as HTMLElement[];
-      this.heroes.set(id, {
+      this.heroSlots.push({
+        heroId: id,
         root,
         medBody: root.querySelector('.med-body') as HTMLElement,
         ring,
@@ -277,8 +283,10 @@ export class HudView {
         lastReact: false,
         lastKey: '',
         lastAria: '',
+        lastElement: hero.element,
       });
       root.setAttribute('aria-label', hero.name);
+      void el;
     }
 
     this.abilityQ = this.buildAbility('q');
@@ -413,13 +421,39 @@ export class HudView {
 
   private updateHeroes(heroes: HeroHud[], enemies: HudState['enemies']): void {
     const max = 3;
-    let activeId: HeroId | null = null;
+    let activeId: PlayableId | null = null;
     for (let i = 0; i < heroes.length && i < max; i++) {
       const h = heroes[i];
-      const refs = this.heroes.get(h.id);
+      if (!PLAYABLES[h.id]) continue;
+      const refs = this.heroSlots[i];
       if (!refs) continue;
       if (h.active) activeId = h.id;
-      const info = HEROES[h.id];
+      const info = PLAYABLES[h.id];
+      const element = h.element ?? info.element;
+      if (refs.heroId !== h.id) {
+        refs.heroId = h.id;
+        refs.root.dataset.hero = h.id;
+        refs.root.dataset.testid = `hud-hero-${h.id}`;
+        refs.img.src = info.portrait;
+        refs.lastActive = null;
+        refs.lastDown = null;
+        refs.lastLow = null;
+        refs.lastPct = null;
+        refs.lastHpText = '';
+        refs.lastSwap = null;
+        refs.lastSwapText = null;
+        refs.lastPipKey = null;
+        refs.lastReact = false;
+        refs.lastKey = '';
+        refs.lastAria = '';
+        refs.root.classList.remove('can-react');
+      }
+      if (refs.lastElement !== element) {
+        refs.lastElement = element;
+        const el = elementInfo(element);
+        refs.root.style.setProperty('--el', el.color);
+        refs.root.style.setProperty('--el-hi', el.light);
+      }
       const ratio = h.maxHp > 0 ? clamp(h.hp / h.maxHp, 0, 1) : 0;
       const pct = Math.round(ratio * 1000) / 1000;
       const active = !!h.active;
@@ -474,17 +508,23 @@ export class HudView {
         refs.abPips[1].classList.toggle('is-ready', eReady);
       }
       // every pair of different elements reacts, so any foreign mark in view is a swap opportunity
-      const react = !active && !down && swap <= 0.005 && enemies.some((e) => e.hp > 0 && e.mark !== null && e.mark !== info.element);
+      const react = !active && !down && swap <= 0.005 && enemies.some((e) => e.hp > 0 && e.mark !== null && e.mark !== element);
       if (react !== refs.lastReact) {
         refs.root.classList.toggle('can-react', react);
         refs.lastReact = react;
       }
-      const label = `${info.name}: ${Math.max(0, Math.ceil(h.hp))} of ${h.maxHp} health${active ? ', active' : ''}${down ? ', down' : ''}${swap > 0.005 ? `, swap cooldown ${swapText || Math.round(swap * 100) + ' percent'}` : ''}`;
+      const heroName = h.name || info.name;
+      const label = `${heroName}: ${Math.max(0, Math.ceil(h.hp))} of ${h.maxHp} health${active ? ', active' : ''}${down ? ', down' : ''}${swap > 0.005 ? `, swap cooldown ${swapText || Math.round(swap * 100) + ' percent'}` : ''}`;
       if (label !== refs.lastAria) {
         refs.lastAria = label;
         refs.root.setAttribute('aria-label', label);
       }
-      if (!refs.img.getAttribute('src')) refs.img.src = info.portrait;
+    }
+    for (let i = heroes.length; i < this.heroSlots.length; i++) {
+      this.heroSlots[i].root.hidden = true;
+    }
+    for (let i = 0; i < Math.min(heroes.length, this.heroSlots.length); i++) {
+      this.heroSlots[i].root.hidden = false;
     }
     this.activeHeroId = activeId;
   }
@@ -506,9 +546,9 @@ export class HudView {
 
   private updateAbilities(state: HudState): void {
     const active = state.heroes.find((h) => h.active) ?? state.heroes[0];
-    if (!active) return;
-    const info = HEROES[active.id];
-    const element = elementInfo(info.element);
+    if (!active || !PLAYABLES[active.id]) return;
+    const info = PLAYABLES[active.id];
+    const element = elementInfo(active.element ?? info.element);
     const qSec = active.cooldownSeconds?.q ?? 0;
     const eSec = active.cooldownSeconds?.e ?? 0;
     const denied = state.denied ?? { q: 0, e: 0, dodge: 0, swap: 0 };
@@ -518,7 +558,7 @@ export class HudView {
 
   private applyAbility(
     refs: AbilityRefs, iconName: Parameters<typeof icon>[0], name: string,
-    cooldown: number, seconds: number, heroId: HeroId, color: string, lightColor: string, deniedCount: number,
+    cooldown: number, seconds: number, heroId: PlayableId, color: string, lightColor: string, deniedCount: number,
   ): void {
     const cd = Math.round(clamp(cooldown, 0, 1) * 1000) / 1000;
     const cooling = cd > 0.001;
@@ -613,8 +653,7 @@ export class HudView {
       target = this.dodgeBlock;
       shakeEl = this.dodgeBlock;
     } else {
-      const id = this.activeHeroId;
-      const refs = id ? this.heroes.get(id) : null;
+      const refs = this.heroSlots.find((slot) => slot.heroId === this.activeHeroId) ?? null;
       if (refs) {
         target = refs.root;
         shakeEl = refs.medBody;

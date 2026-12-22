@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AudioSystem, MusicState, SfxName } from '../core/contracts.ts';
 import { createAudio } from './index.ts';
 import type { AudioSystemExt } from './system.ts';
-import { musicSliderGain, sfxSliderGain, MUSIC_TRIM_DB, VOLUME_CURVE_EXP } from './config.ts';
+import { fallbackManifest, musicSliderGain, sfxSliderGain, MUSIC_TRIM_DB, SFX_NAMES, VOLUME_CURVE_EXP } from './config.ts';
 
 class FakeParam {
   value: number;
@@ -350,6 +350,16 @@ describe('audio routing and volume curve', () => {
     expect(intSrc).toBeTruthy();
     expect(after.debugState().currentFiles).toEqual(['music/battle_base.ogg', 'music/battle_intensity.ogg']);
     expect(after.debugState().errors).toEqual([]);
+  });
+
+  it('includes the gale and bloom reaction sounds in the fallback manifest', () => {
+    expect(SFX_NAMES).toContain('gale');
+    expect(SFX_NAMES).toContain('bloom');
+    const manifest = fallbackManifest();
+    expect(manifest.sfx.gale.files).toEqual(['sfx/gale_1.ogg', 'sfx/gale_2.ogg']);
+    expect(manifest.sfx.bloom.files).toEqual(['sfx/bloom_1.ogg', 'sfx/bloom_2.ogg']);
+    expect(manifest.sfx.gale.loop).toBe(false);
+    expect(manifest.sfx.bloom.loop).toBe(false);
   });
 
   it('exposes a debug analyser and applies volumes set before unlock', async () => {

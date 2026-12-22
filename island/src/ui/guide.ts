@@ -1,8 +1,8 @@
-import type { AimMode } from '../core/contracts.ts';
-import { HEROES, HERO_ORDER, elementInfo } from './data.ts';
+import type { AimMode, PlayableId } from '../core/contracts.ts';
+import { PLAYABLES, STARTER_ORDER, elementInfo } from './data.ts';
 import { emblemMarkup, gemMarkup, icon } from './icons.ts';
 import { keysFor } from './keys.ts';
-import { LESSON_ORDER, REACTIONS, lessonContent } from './lessons.ts';
+import { LESSON_ORDER, REACTIONS, lessonContent, reactionFormula, reactionsForTeam } from './lessons.ts';
 
 function caps(labels: string[]): string {
   return labels.map((l) => `<kbd class="keycap${l.length > 2 ? ' wide' : ''}">${l}</kbd>`).join('');
@@ -14,8 +14,29 @@ export function guideBackButtonMarkup(): string {
   </button>`;
 }
 
-export function guideMarkup(mode: AimMode): string {
+function reactionRowMarkup(r: (typeof REACTIONS)[number], teamHas: boolean): string {
+  const f = reactionFormula(r);
+  const side = (index: number) => {
+    const el = f.elements[index];
+    const label = f.labels[index];
+    const gem = el ? `<span class="react-gem" aria-hidden="true">${gemMarkup(el)}</span>` : '';
+    return `${gem}<span class="react-el">${label}</span>`;
+  };
+  return `<div class="guide-reaction-row${teamHas ? ' is-team' : ''}" data-reaction="${r.id}">
+    <div class="guide-reaction-formula" aria-label="${r.rule} equals ${r.name}">
+      ${side(0)}<span class="react-op" aria-hidden="true">+</span>${side(1)}<span class="react-eq" aria-hidden="true">=</span><span class="react-name">${r.name}</span>
+      ${teamHas ? `<span class="react-team-mark">${icon('check')} Your team</span>` : ''}
+    </div>
+    <span class="guide-reaction-desc">${r.desc}</span>
+  </div>`;
+}
+
+export function guideMarkup(mode: AimMode, team: PlayableId[] = STARTER_ORDER): string {
   const keys = keysFor(mode);
+  const validIds = Array.from(new Set((team.length > 0 ? team : STARTER_ORDER).filter((id) => PLAYABLES[id])));
+  const teamIds = validIds.length > 0 ? validIds : [...STARTER_ORDER];
+  const teamReactionIds = new Set(reactionsForTeam(teamIds.map((id) => PLAYABLES[id].element)).map((r) => r.id));
+
   const lessons = LESSON_ORDER.map((id) => {
     const c = lessonContent(id, mode);
     const keyRow = c.keyGroups.map((g) => `${caps(g.keys)}${g.label ? `<span class="guide-key-label">${g.label}</span>` : ''}`).join(' ');
@@ -28,22 +49,10 @@ export function guideMarkup(mode: AimMode): string {
     </li>`;
   }).join('');
 
-  const reactions = REACTIONS.map((r) => {
-    const a = elementInfo(r.a);
-    const b = elementInfo(r.b);
-    return `<div class="guide-reaction-row">
-      <div class="guide-reaction-formula" aria-label="${a.label} plus ${b.label} equals ${r.name}">
-        <span class="react-gem" aria-hidden="true">${gemMarkup(r.a)}</span><span class="react-el">${a.label}</span>
-        <span class="react-op" aria-hidden="true">+</span>
-        <span class="react-gem" aria-hidden="true">${gemMarkup(r.b)}</span><span class="react-el">${b.label}</span>
-        <span class="react-eq" aria-hidden="true">=</span><span class="react-name">${r.name}</span>
-      </div>
-      <span class="guide-reaction-desc">${r.desc}</span>
-    </div>`;
-  }).join('');
+  const reactions = REACTIONS.map((r) => reactionRowMarkup(r, teamReactionIds.has(r.id))).join('');
 
-  const heroes = HERO_ORDER.map((id) => {
-    const h = HEROES[id];
+  const heroes = teamIds.map((id) => {
+    const h = PLAYABLES[id];
     const el = elementInfo(h.element);
     const ability = (slot: 'q' | 'e', key: string) => {
       const a = h[slot];
@@ -72,6 +81,8 @@ export function guideMarkup(mode: AimMode): string {
     ? 'Aim is set to Auto: your familiar faces where you move and attacks lock onto the nearest foe.'
     : 'Aim is set to Mouse: your familiar attacks toward the cursor. J still attacks toward the cursor.';
 
+  const teamLine = `Your team: ${teamIds.map((id) => PLAYABLES[id].name).join(', ')}.`;
+
   return `
     <div class="guide-grid">
       <section class="guide-col guide-col-left">
@@ -79,11 +90,12 @@ export function guideMarkup(mode: AimMode): string {
         <ul class="guide-lessons">${lessons}</ul>
         <h2 class="guide-section-title">${icon('flame')} Element reactions</h2>
         <div class="guide-reactions">${reactions}</div>
-        <p class="guide-gem-note">${gemMarkup(null, 'guide-note-gem')} The gem above an enemy’s bar shows the element left on it. Hit with a different element to react.</p>
+        <p class="guide-gem-note">${gemMarkup(null, 'guide-note-gem')} The gem above an enemy’s bar shows the element left on it. Hit with a different element to react. Wind and Earth add Gale and Bloom to any team that mixes them in.</p>
         <p class="guide-aim-note">${icon('crosshair')} ${aimLine}</p>
       </section>
       <section class="guide-col guide-col-right">
-        <h2 class="guide-section-title">${icon('sparkle')} Your familiars</h2>
+        <h2 class="guide-section-title">${icon('sparkle')} Your team</h2>
+        <p class="guide-team-line">${teamLine}</p>
         <div class="guide-heroes">${heroes}</div>
         <h2 class="guide-section-title">${icon('heart')} Field notes</h2>
         <p class="guide-gem-note">Tamed allies fight for you. Taming a creature or clearing an islet brings fallen familiars back.</p>

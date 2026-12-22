@@ -30,10 +30,12 @@ The command:
    `.cache/audio/spectrograms/`.
 
 `--only music`, `--only sfx` or `--only ambient` re-bakes one group while
-keeping the rest of the manifest and verification report. The v2 sound updates
-were baked with `python3 scripts/bake-audio.py --only sfx`; the music and
-ambient files were not regenerated. A full bake takes about 70 seconds and
-writes about 8.77 MB (82 files: 9 music, 71 SFX, 1 ambience, `manifest.json`).
+keeping the rest of the manifest and verification report; `--only
+sfx:name1,name2` bakes only the named SFX (used for v4's `--only
+sfx:gale,bloom`). The v2 sound updates were baked with `--only sfx`; v4 added
+`gale` and `bloom` with `--only sfx:gale,bloom` and left every other audio file
+byte-identical (SHA-256 checked). A full bake takes about 70 seconds and
+writes about 8.85 MB (86 files: 9 music, 75 SFX, 1 ambience, `manifest.json`).
 
 ## The theme and the score
 
@@ -111,7 +113,7 @@ resonators, short synthetic convolution reverb, and soft saturation.
 | Combat | `swing1` ×2, `swing2` ×2, `swing3` ×2, `hit` ×3, `critHit` ×2, `hitHeavy` ×2, `hurt` ×2, `enemyFaint` ×2, `heroFaint` ×1, `warn` ×1 | swings are swept noise; `hit`/`critHit` layer a deep pitch-dropping thump, boosted low-mid body (140–560 Hz and 240–900 Hz), mid crack, sharp 1.5–4.2 kHz snap and a gentle D-pentatonic sparkle tail, low-passed around 5.2 kHz to keep highs smooth; `critHit` adds a softer FM ring and chime; `hitHeavy` is a deeper, longer chest thump (thump 118→38 Hz, extra 110–420 Hz body and 52 Hz chest layer) with body and snap |
 | Feedback | `abilityReady` ×2, `denied` ×2, `tutorialStep` ×2 | `abilityReady` is a soft two-note D-pentatonic chime (A5→D6 or F♯5→A5, gentle 6 ms attack, low-passed, 0.76 s); `denied` is a muted low-passed double tick (two ~45 ms wooden knocks, 0.17 s); `tutorialStep` is a bright little D-pentatonic arpeggio (D5–F♯5–A5–D6 or E5–F♯5–A5–D6) |
 | Elements | `fireCast` ×2, `fireBurst` ×2, `waterCast` ×2, `waterBurst` ×2, `lightCast` ×2, `lightBurst` ×2, `windCast` ×2, `earthSlam` ×2 | fire whooshes + crackle impulses; water splash + rising-pitch bubble resonances; light is bell-like shimmer strictly in D major pentatonic (D E F♯ A B); wind is resonant swept noise; earth is sub thump + crunch + rubble |
-| Reactions & magic | `steam` ×2, `prism` ×2, `solarFlare` ×1, `heal` ×2, `tameLoop` ×1, `tameSuccess` ×1, `bridge` ×1, `barrier` ×1, `arenaClear` ×1 | steam hiss/whistle, prism bell cascade, solar flare rising roar + boom + bright chord, warm heal bells, `tameLoop` is a seamless 1.8 s circular rising purr (60→80 Hz) with D-pentatonic bells, `bridge`/`arenaClear` use D major chimes |
+| Reactions & magic | `steam` ×2, `prism` ×2, `solarFlare` ×1, `gale` ×2, `bloom` ×2, `heal` ×2, `tameLoop` ×1, `tameSuccess` ×1, `bridge` ×1, `barrier` ×1, `arenaClear` ×1 | steam hiss/whistle, prism bell cascade, solar flare rising roar + boom + bright chord, `gale` is an airy rising band-pass suction into a soft low/mid burst with a gentle D-pentatonic shimmer and airy tail, `bloom` layers a warm low D note, a woody stick-slip creak, a leafy pop with rustle crackles; warm heal bells, `tameLoop` is a seamless 1.8 s circular rising purr (60→80 Hz) with D-pentatonic bells, `bridge`/`arenaClear` use D major chimes |
 | Boss & stings | `bossRoar` ×1, `bossCharge` ×1, `bossPhase` ×1, `victory` ×1, `defeat` ×1 | `bossRoar` is a layered saw/noise source through three swept formants with growl AM and sub; bossPhase adds boom, crash, dark choir cluster and bells; victory is a synthesised brass fanfare |
 
 Ambient bed: `ambient/meadow.ogg` — 24.0 s seamless stereo loop of rolling
@@ -201,8 +203,9 @@ Open `/audio.html` on the dev server. It has:
   `victory`, `defeat`, `none`) with live "now playing" bar progress;
 - intensity slider/auto/full, ambience slider, music/SFX volume sliders,
   master mute, listener X/Z sliders and positioned-hit presets;
-- a button for every one of the 41 `SfxName`s with variant counts (including
-  the new Feedback group), plus a stop-loop control;
+- a button for every one of the 43 `SfxName`s with variant counts (including
+  the Feedback group and `gale`/`bloom` under Reactions & magic), plus a
+  stop-loop control;
 - sliders showing effective gain in dB for music/SFX (defaults 70% / 85%,
   matching the game's saved defaults);
 - a live runtime diagnostics panel (context state, buffers loaded/failed,
@@ -235,7 +238,7 @@ checks fail. Results from the last full bake (`.cache/audio/verify.json`):
 
 - **Stem pairs (sum of base + intensity):** battle −16.06 LUFS / −1.40 dBTP;
   boss −16.05 LUFS / −1.56 dBTP. No clipping (all peaks below 0 dBFS and all
-  true peaks below −0.9 dBTP), DC offsets < 0.0007 across all 41 SFX, 71 SFX
+  true peaks below −0.9 dBTP), DC offsets < 0.0007 across all 43 SFX, 75 SFX
   files total.
 - **Loop seams:** ratio of the sample jump across the wrap to the 99.9th
   percentile adjacent-sample delta. All loops are ≤ 0.36 (title 0.007,
@@ -256,8 +259,8 @@ checks fail. Results from the last full bake (`.cache/audio/verify.json`):
   `bossRoar`, splash + bubble specks in `waterBurst`, bell partials in
   `lightBurst`/`tameLoop`, birdsong chirp arcs over broadband wind in
   `meadow`.
-- **Size:** `public/audio/` totals **8.77 MB** including `manifest.json`
-  (71 SFX files + 9 music files + 1 ambience file), under the 9 MB budget.
+- **Size:** `public/audio/` totals **8.85 MB** including `manifest.json`
+  (75 SFX files + 9 music files + 1 ambience file), under the 9 MB budget.
 
 ### Version 2 measurements
 
@@ -338,9 +341,43 @@ Band energy (dBFS, 20–120 / 120–500 / 500–2000 / 2000–5000 / 5000–1200
 `hit` −18.2 / −23.8 / −30.3 / −38.3 / −49.8; `critHit` −19.7 / −24.9 / −23.6 /
 −32.1 / −45.8; `hitHeavy` −18.5 / −22.4 / −23.1 / −36.5 / −55.1. All new and
 reworked SFX pass the bake verification (no clipping, DC offset < 0.0003,
-peaks ≤ −1.4 dBFS); `public/audio/` is 8.77 MB with 41 SFX names / 71 SFX
+peaks ≤ −1.4 dBFS); `public/audio/` is 8.85 MB with 43 SFX names / 75 SFX
 files. The full music and ambient verification numbers above are unchanged
 because those files were not regenerated.
+
+### Version 4: gale and bloom
+
+`gale` and `bloom` were baked with
+`python3 scripts/bake-audio.py --only sfx:gale,bloom` (two variations each,
+`public/audio/sfx/gale_1.ogg` … `bloom_2.ogg`). A SHA-256 check over all 81
+previously existing audio files (9 music, 1 ambience, 71 SFX) reported every
+file unchanged; `manifest.json` and `.cache/audio/verify.json` were updated
+with the four new entries and the rest preserved. Both sounds were matched to
+the existing reaction sounds (`prism`, `steam`, `solarFlare`), which sit
+around −16 to −19 LUFS (with the big one-shot `solarFlare` at −12 LUFS):
+
+| File | Duration (s) | Peak dBFS | True peak dBTP | RMS dBFS | LUFS | DC offset | Size |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `sfx/gale_1.ogg` | 1.710 | −1.89 | −1.89 | −20.40 | −15.73 | 0.000071 | 19.0 KB |
+| `sfx/gale_2.ogg` | 1.703 | −3.31 | −3.28 | −20.69 | −16.40 | 0.000120 | 19.2 KB |
+| `sfx/bloom_1.ogg` | 1.784 | −2.58 | −2.49 | −17.07 | −16.29 | 0.000011 | 19.2 KB |
+| `sfx/bloom_2.ogg` | 1.840 | −2.02 | −2.01 | −17.79 | −17.36 | 0.000002 | 19.3 KB |
+| `sfx/prism_1.ogg` (reference) | 1.973 | −1.70 | −1.66 | −19.29 | −15.76 | 0.000001 | 23.4 KB |
+| `sfx/steam_1.ogg` (reference) | 1.248 | −3.83 | −3.13 | −22.75 | −19.17 | 0.000000 | 16.6 KB |
+| `sfx/solarFlare_1.ogg` (reference) | 2.350 | −0.95 | −0.92 | −17.03 | −12.26 | 0.000002 | 27.4 KB |
+
+(`.cache/audio/verify.json` stores variant 1 as the representative entry;
+variant 2 values above were measured directly with the same tools.) Both pass
+the bake checks (no clipping, DC < 0.0002, true peak ≤ −1.9 dBTP), and their spectra
+were inspected as `.cache/audio/spectrograms/gale_1.png` / `bloom_1.png`:
+`gale` shows the rising suction band peaking at ~0.46 s followed by a soft
+burst and decaying airy tail; `bloom` shows the continuous low D note, the
+stick-slip creak pulses before ~0.35 s, the bright leafy pop onset and leaf
+rustle tail. Runtime gains are `SFX_GAIN.gale = 0.78` and
+`SFX_GAIN.bloom = 0.78` (same as `prism`), with modest music ducking
+(`gale` 0.24, `bloom` 0.22) like the other reactions. The audio unit tests
+(`vitest run src/audio/system.test.ts`) pass 7/7, including a check that both
+new names and their two variants are present in the fallback manifest.
 
 ### Known limits
 
@@ -359,3 +396,6 @@ because those files were not regenerated.
 - `hit`/`critHit`/`hitHeavy` are tonal-noise composites verified by spectrum
   and levels rather than by ear; the subjective "punch" remains a judgement
   call.
+- `gale` and `bloom` were likewise tuned by measured level/spectrum, not by
+  ear; `bloom` has more low-frequency RMS than `prism` at a similar LUFS
+  because of its sustained warm low note.

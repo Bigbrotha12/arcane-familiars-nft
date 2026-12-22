@@ -19,7 +19,7 @@ export function createBossState(game: Game, x: number, z: number): BossState {
     wavering: false, waverUsed: true, waverT: 0, tameProgress: 0, graceT: cfg.introTime,
     state: 'spawn', stateT: 0, attackKind: null, attackDir: yaw, attackX: x, attackZ: z, attackDone: false,
     telegraph: null, attackT: 0, attackDur: 0, attackSeq: 0, tokenHeld: false,
-    aiT: 0, attackCd: 1.0, blinkCd: 0, hopPhase: 0, hopOffset: 0,
+    aiT: 0, heroTauntT: 0, attackCd: 1.0, blinkCd: 0, hopPhase: 0, hopOffset: 0,
     chargeDist: 0, chargeHit: false, chargeMax: 0, applyStaggerT: 0,
     elite: false, pounceLeft: 0,
     anim: makeAnim(), flashSeq: 0, flashColor: 0xffffff, hitSeq: 0, hitDirX: 0, hitDirZ: 0, hitStrength: 0, isBoss: true,

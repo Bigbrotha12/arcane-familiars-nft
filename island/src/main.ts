@@ -2,7 +2,8 @@ import {
   Vector3, Group, Mesh, OctahedronGeometry, RingGeometry, MeshStandardMaterial, MeshBasicMaterial,
   BackSide, DoubleSide, AdditiveBlending,
 } from 'three';
-import type { CreatureId, CreatureView, VfxSystem, WorldView, AudioSystem, UiSystem } from './core/contracts.ts';
+import type { CreatureId, CreatureView, VfxSystem, WorldView, AudioSystem, UiSystem, PlayableId } from './core/contracts.ts';
+import { ELEMENT_COLOR } from './core/contracts.ts';
 import { loadCreatures, createCreature } from './creatures/index.ts';
 import { createWorld } from './world/index.ts';
 import { createStage } from './stage/index.ts';
@@ -13,11 +14,12 @@ import { RunFlow } from './game/run.ts';
 import { InputManager } from './game/input.ts';
 import { createInputFrame } from './game/entities.ts';
 import type { InputFrame } from './game/entities.ts';
-import { FIXED_DT, TITLE_ORBIT_SPEED, TUNING } from './game/tuning.ts';
-import { loadSave } from './game/save.ts';
+import { FIXED_DT, HERO_ORDER, PLAYABLES, TITLE_ORBIT_SPEED, TUNING } from './game/tuning.ts';
+import { isPlayableTeam, loadSave } from './game/save.ts';
 import { wrapAngle } from './game/util.ts';
 import { ASSIST_COLORS } from './game/assist.ts';
-import { damageHero, downHero, reviveLongestDown } from './game/combat.ts';
+import { damageEnemy, damageHero, downHero, reviveLongestDown } from './game/combat.ts';
+import { purifyEnemy } from './game/heroes.ts';
 
 const params = new URLSearchParams(location.search);
 const seedParam = params.get('seed');
@@ -29,6 +31,9 @@ const skipParam = params.get('skip');
 const skipTo = skipParam !== null && skipParam !== '' && Number.isFinite(Number(skipParam))
   ? Math.max(0, Math.min(4, Math.floor(Number(skipParam))))
   : null;
+const teamParam = params.get('team');
+const urlTeamRaw = teamParam ? teamParam.split(',').map((v) => v.trim()).filter(Boolean) : null;
+const urlTeam: PlayableId[] | undefined = urlTeamRaw && isPlayableTeam(urlTeamRaw) ? urlTeamRaw : undefined;
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const uiRoot = document.getElementById('ui-root') as HTMLElement;
@@ -76,9 +81,12 @@ interface AssistViewEntry {
   lastFlashSeq: number;
 }
 
-const heroViews: CreatureView[] = [];
-const heroLastAnim: number[] = [0, 0, 0];
-const heroLastFlash: number[] = [0, 0, 0];
+const heroViews = new Map<PlayableId, CreatureView>();
+const heroLastAnim = new Map<PlayableId, number>();
+const heroLastFlash = new Map<PlayableId, number>();
+let heroRing: Mesh | null = null;
+let heroRingMat: MeshBasicMaterial | null = null;
+const heroRingGeo = new RingGeometry(0.72, 1.0, 36);
 const enemyViews = new Map<number, EnemyViewEntry>();
 const assistViews = new Map<number, AssistViewEntry>();
 const goneById = new Map<number, { kind: 'dead' | 'tamed'; x: number; z: number; yaw: number }>();
@@ -224,11 +232,25 @@ function clearEnemyViews(): void {
 }
 
 function resetHeroViews(): void {
-  for (let i = 0; i < 3; i++) {
-    heroLastAnim[i] = -1;
-    heroLastFlash[i] = 0;
+  for (const id of heroViews.keys()) {
+    heroLastAnim.set(id, -1);
+    heroLastFlash.set(id, 0);
   }
   titleHeroReady = false;
+}
+
+function heroView(id: PlayableId): CreatureView {
+  let view = heroViews.get(id);
+  if (!view) {
+    view = createCreature(id);
+    view.root.scale.setScalar(PLAYABLES[id].viewScale);
+    view.root.visible = false;
+    stage.scene.add(view.root);
+    heroViews.set(id, view);
+    heroLastAnim.set(id, -1);
+    heroLastFlash.set(id, 0);
+  }
+  return view;
 }
 
 function animView(
@@ -256,11 +278,17 @@ function updateCreatureView(view: CreatureView, dt: number): void {
 }
 
 function updateTitleHeroes(realDt: number): void {
+  if (heroRing) heroRing.visible = false;
+  const shown = new Set<PlayableId>(HERO_ORDER);
+  for (const [id, view] of heroViews) {
+    if (!shown.has(id)) view.root.visible = false;
+  }
   for (let i = 0; i < 3; i++) {
-    const view = heroViews[i];
-    if (!view) continue;
+    const id = HERO_ORDER[i]!;
+    const view = heroView(id);
+    view.root.scale.setScalar(PLAYABLES[id].viewScale);
     view.root.visible = true;
-    const spot = titleSpots[i];
+    const spot = titleSpots[i]!;
     const y = world.heightAt(spot.x, spot.z);
     if (!titleHeroReady) {
       view.root.position.set(spot.x, y, spot.z);
@@ -280,11 +308,13 @@ function updateTitleHeroes(realDt: number): void {
 
 function syncGameViews(game: RunFlow['game'], realDt: number, alpha: number): void {
   if (!game) return;
-  // hero transform helper
+  // hero transform helper: chosen team read from the game, views created once and reused
+  for (const v of heroViews.values()) v.root.visible = false;
   const updateHero = (i: number) => {
-    const view = heroViews[i];
-    if (!view) return;
     const h = game.heroes[i];
+    if (!h) return;
+    const view = heroView(h.id);
+    view.root.scale.setScalar(PLAYABLES[h.id].viewScale);
     const visible = h.active || (game.mode === 'defeat' && h.index === game.activeIndex && h.down);
     view.root.visible = visible;
     if (!visible) return;
@@ -297,11 +327,12 @@ function syncGameViews(game: RunFlow['game'], realDt: number, alpha: number): vo
     const sp01 = Math.min(1, moved / FIXED_DT / h.speed);
     const turn = Math.round(wrapAngle(h.yaw - h.prevYaw) / FIXED_DT);
     view.setLocomotion(game.mode === 'playing' ? sp01 : 0, turn);
-    if (h.anim.seq !== heroLastAnim[i]) {
-      heroLastAnim[i] = animView(view, heroLastAnim[i], h.anim);
+    const lastAnim = heroLastAnim.get(h.id) ?? -1;
+    if (h.anim.seq !== lastAnim) {
+      heroLastAnim.set(h.id, animView(view, lastAnim, h.anim));
     }
-    if (h.flashSeq !== heroLastFlash[i]) {
-      heroLastFlash[i] = h.flashSeq;
+    if (h.flashSeq !== (heroLastFlash.get(h.id) ?? 0)) {
+      heroLastFlash.set(h.id, h.flashSeq);
       view.flash(h.flashColor, h.flashDur);
     }
     view.setBlight(0);
@@ -310,6 +341,20 @@ function syncGameViews(game: RunFlow['game'], realDt: number, alpha: number): vo
     updateCreatureView(view, realDt);
   };
   for (let i = 0; i < 3; i++) updateHero(i);
+  // element ring under the active hero so playable wilds read apart from wild allies/enemies
+  const activeHero = game.activeHero();
+  if (heroRing && heroRingMat) {
+    const showRing = !activeHero.down && (game.mode === 'playing' || game.mode === 'victory');
+    heroRing.visible = showRing;
+    if (showRing) {
+      const hx = activeHero.prevX + (activeHero.x - activeHero.prevX) * alpha;
+      const hz = activeHero.prevZ + (activeHero.z - activeHero.prevZ) * alpha;
+      const scale = Math.max(0.58, activeHero.radius * 2.15) * (1 + Math.sin(performance.now() * 0.004) * 0.04);
+      heroRing.position.set(hx, world.heightAt(hx, hz) + 0.06, hz);
+      heroRing.scale.set(scale, scale, scale);
+      heroRingMat.color.setHex(ELEMENT_COLOR[activeHero.element]);
+    }
+  }
 
   // enemy views
   const liveIds = liveEnemyIds;
@@ -524,13 +569,15 @@ async function boot(): Promise<void> {
   } catch (err) {
     console.error('creature load failed', err);
   }
-  for (let i = 0; i < 3; i++) {
-    const id = (['cinderKit', 'cometPup', 'rippleDrake'] as const)[i];
-    const view = createCreature(id);
-    stage.scene.add(view.root);
-    view.root.scale.setScalar(TUNING.visual.heroScale);
-    heroViews.push(view);
-  }
+  for (const id of HERO_ORDER) heroView(id);
+  heroRingMat = new MeshBasicMaterial({
+    color: 0xffd15c, transparent: true, opacity: 0.9, side: DoubleSide,
+    depthWrite: false, blending: AdditiveBlending,
+  });
+  heroRing = new Mesh(heroRingGeo, heroRingMat);
+  heroRing.rotation.x = -Math.PI / 2;
+  heroRing.visible = false;
+  stage.scene.add(heroRing);
   if (loadingEl) loadingEl.classList.add('is-gone');
 
   // Quality is baked into the scene at load, so a change waits for the title screen instead of ending the run.
@@ -589,6 +636,7 @@ async function boot(): Promise<void> {
           mode: run?.mode,
           gameMode: g.mode,
           islet: g.islet,
+          team: g.team.slice(),
           time: Number(g.time.toFixed(2)),
           director: g.director.state,
           wave: g.director.waveIndex,
@@ -622,6 +670,7 @@ async function boot(): Promise<void> {
           targeted: g.activeHero().targetId,
           aimMode: save.settings.aim,
           tutorialDone: save.tutorialDone,
+          tamed: save.tamed.slice(),
           autoAim: g.frame ? g.frame.autoAim : false,
           autopilot: run?.autopilot,
           timescale: run?.timescale,
@@ -719,6 +768,49 @@ async function boot(): Promise<void> {
         const back = reviveLongestDown(g, TUNING.reviveOnTame, 'tame');
         return back?.name ?? 'none';
       },
+      debugSpawnEnemy(wild: 'fernhop' | 'zephyrPip' | 'honeyguard', dx = 2.4, dz = 0, hp = 320): number {
+        const g = run?.game;
+        if (!g) return -1;
+        const h = g.activeHero();
+        const e = g.spawnEnemy(wild, h.x + dx, h.z + dz);
+        e.graceT = 0;
+        e.state = 'circle';
+        e.stunT = 0;
+        e.speed = 0;
+        e.attackCd = 999;
+        e.waverUsed = true;
+        e.hp = hp;
+        e.maxHp = hp;
+        return e.id;
+      },
+      debugStrike(element: 'fire' | 'water' | 'light' | 'wind' | 'earth'): string {
+        const g = run?.game;
+        if (!g) return 'no-game';
+        const h = g.activeHero();
+        let best = null as import('./game/entities.ts').EnemyState | null;
+        let bestD = Infinity;
+        for (const e of g.enemies) {
+          if (e.state === 'dead' || e.state === 'purified' || e.graceT > 0) continue;
+          const d = Math.hypot(e.x - h.x, e.z - h.z);
+          if (d < bestD) { bestD = d; best = e; }
+        }
+        if (!best) return 'none';
+        damageEnemy(g, best, 2, element, 'debug', { heroHit: true, silentNumber: true, silentSound: true, noImpact: true });
+        return `${best.id}:${element}:${best.mark ?? ''}`;
+      },
+      debugTame(wild: 'fernhop' | 'zephyrPip' | 'honeyguard'): string {
+        const g = run?.game;
+        if (!g) return 'no-game';
+        const h = g.activeHero();
+        const e = g.spawnEnemy(wild, h.x + 1.4, h.z);
+        e.graceT = 0;
+        e.state = 'waver';
+        e.wavering = true;
+        e.waverUsed = true;
+        e.hp = 1;
+        purifyEnemy(g, e);
+        return wild;
+      },
     };
   }
 
@@ -727,7 +819,7 @@ async function boot(): Promise<void> {
     gatePadRaf = 0;
   }
   // Not awaited: the meadow must already be moving behind the "press any key" screen.
-  void run.boot({ skipGate, autoplay, skipTo }).then(() => {
+  void run.boot({ skipGate, autoplay, skipTo, team: urlTeam }).then(() => {
     input.reset();
     void audio.unlock();
   });
@@ -786,6 +878,7 @@ async function boot(): Promise<void> {
     }
 
     if (run.mode === 'title') {
+      if (heroRing) heroRing.visible = false;
       // hide game entities while on title
       for (const entry of enemyViews.values()) entry.view.root.visible = false;
       for (const entry of assistViews.values()) { entry.view.root.visible = false; entry.ring.visible = false; }

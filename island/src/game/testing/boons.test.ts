@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeGame, addDummyEnemy, hitEnemy, spawnDummyAt, step } from './helpers.ts';
-import { BOON_DEFS, BOON_PREFS, TUNING } from '../tuning.ts';
+import { BOON_DEFS, BOON_PREFS, TUNING, boonUsefulForTeam } from '../tuning.ts';
 import { rollBoonChoices } from '../boons.ts';
 import { mulberry32 } from '../util.ts';
 import { damageHero } from '../combat.ts';
@@ -42,6 +42,41 @@ describe('boon offers', () => {
       if (b.id === 'wildfire' || b.id === 'relayRunner') continue;
       expect(counts[b.id] ?? 0).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('team-aware boon offers', () => {
+  it('never offers starter-kit boons that would do nothing on an all-wild team', () => {
+    const rng = mulberry32(99);
+    const team = ['fernhop', 'zephyrPip', 'honeyguard'] as const;
+    const seen = new Set<string>();
+    for (let i = 0; i < 160; i++) {
+      const choices = rollBoonChoices([], rng, 3, team);
+      expect(choices.length).toBe(3);
+      for (const c of choices) {
+        expect(boonUsefulForTeam(c.id, team)).toBe(true);
+        seen.add(c.id);
+      }
+    }
+    for (const dead of ['wildfire', 'undertow', 'shootingStars', 'hearth', 'cometTail', 'riptide', 'steamEngine', 'supercell']) {
+      expect(seen.has(dead)).toBe(false);
+    }
+    expect(seen.has('afterimage')).toBe(true);
+    expect(seen.has('galeStep')).toBe(true);
+    expect(seen.has('relayRunner')).toBe(true);
+  });
+
+  it('offers kit boons only when the matching starter is on the team', () => {
+    const rng = mulberry32(123);
+    const team = ['cinderKit', 'rippleDrake', 'fernhop'] as const;
+    const seen = new Set<string>();
+    for (let i = 0; i < 240; i++) {
+      for (const c of rollBoonChoices([], rng, 3, team)) seen.add(c.id);
+    }
+    for (const useful of ['wildfire', 'hearth', 'undertow', 'riptide', 'steamEngine', 'afterimage', 'stoneheart']) {
+      expect(seen.has(useful)).toBe(true);
+    }
+    for (const dead of ['supercell', 'shootingStars', 'cometTail']) expect(seen.has(dead)).toBe(false);
   });
 });
 

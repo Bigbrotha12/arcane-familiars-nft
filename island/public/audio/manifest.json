@@ -343,6 +343,20 @@
         "sfx/tutorialStep_2.ogg"
       ],
       "loop": false
+    },
+    "gale": {
+      "files": [
+        "sfx/gale_1.ogg",
+        "sfx/gale_2.ogg"
+      ],
+      "loop": false
+    },
+    "bloom": {
+      "files": [
+        "sfx/bloom_1.ogg",
+        "sfx/bloom_2.ogg"
+      ],
+      "loop": false
     }
   },
   "ambient": {

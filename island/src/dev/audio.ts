@@ -20,7 +20,7 @@ const SFX_GROUPS: Array<{ title: string; names: SfxName[] }> = [
   { title: 'Combat', names: ['swing1', 'swing2', 'swing3', 'hit', 'critHit', 'hitHeavy', 'hurt', 'enemyFaint', 'heroFaint', 'warn'] },
   { title: 'Feedback', names: ['abilityReady', 'denied', 'tutorialStep'] },
   { title: 'Elements', names: ['fireCast', 'fireBurst', 'waterCast', 'waterBurst', 'lightCast', 'lightBurst', 'windCast', 'earthSlam'] },
-  { title: 'Reactions & magic', names: ['steam', 'prism', 'solarFlare', 'heal', 'tameLoop', 'tameSuccess', 'bridge', 'barrier', 'arenaClear'] },
+  { title: 'Reactions & magic', names: ['steam', 'prism', 'solarFlare', 'gale', 'bloom', 'heal', 'tameLoop', 'tameSuccess', 'bridge', 'barrier', 'arenaClear'] },
   { title: 'Boss & stings', names: ['bossRoar', 'bossCharge', 'bossPhase', 'victory', 'defeat'] },
 ];
 
@@ -42,7 +42,7 @@ const brand = el('div', 'brand');
 brand.append(el('div', 'mark', '♪'));
 const titleWrap = el('div');
 titleWrap.append(el('h1', '', 'Skybound Meadow · Audio Lab'));
-titleWrap.append(el('p', 'subtitle', 'Original score, two-stem battles, ambient bed and 41 synthesised SFX. Every control below is live.'));
+titleWrap.append(el('p', 'subtitle', 'Original score, two-stem battles, ambient bed and 43 synthesised SFX. Every control below is live.'));
 brand.append(titleWrap);
 const topRight = el('div', 'top-right');
 const statusPill = el('div', 'pill');

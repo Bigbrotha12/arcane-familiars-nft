@@ -49,7 +49,7 @@ export class TitleScreen {
   private countEl: HTMLElement;
   private controlsGrid: HTMLElement;
   private controlsNoteEl: HTMLElement;
-  private slots = new Map<WildId, { li: HTMLElement; img: HTMLImageElement; name: HTMLElement; badge: HTMLElement }>();
+  private slots = new Map<WildId, { li: HTMLElement; img: HTMLImageElement; name: HTMLElement; badge: HTMLElement; status: HTMLElement }>();
   private resolve: ((action: 'play' | 'tutorial') => void) | null = null;
   private stopPad: (() => void) | null = null;
   private keyHandler: ((e: KeyboardEvent) => void) | null = null;
@@ -66,6 +66,7 @@ export class TitleScreen {
           <span class="wild-badge">${icon('lock')}</span>
         </div>
         <span class="wild-name">???</span>
+        <span class="wild-status" hidden>Playable</span>
       </li>`;
     }).join('');
 
@@ -142,7 +143,8 @@ export class TitleScreen {
       const img = li.querySelector('img') as HTMLImageElement;
       const name = li.querySelector('.wild-name') as HTMLElement;
       const badge = li.querySelector('.wild-badge') as HTMLElement;
-      this.slots.set(id, { li, img, name, badge });
+      const status = li.querySelector('.wild-status') as HTMLElement;
+      this.slots.set(id, { li, img, name, badge, status });
     }
 
     this.playBtn.addEventListener('click', (e) => {
@@ -185,6 +187,7 @@ export class TitleScreen {
       slot.name.textContent = isTamed ? wild.name : '???';
       slot.li.setAttribute('aria-label', isTamed ? `${wild.name}, tamed` : `${wild.name}, not yet tamed`);
       slot.badge.innerHTML = isTamed ? icon('star') : icon('lock');
+      slot.status.hidden = !isTamed;
     }
     this.countEl.textContent = `${tamed.size} / ${WILD_ORDER.length} tamed`;
     const strong = this.bestEl.querySelector('strong') as HTMLElement;

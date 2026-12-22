@@ -1,4 +1,4 @@
-import type { AnimName, Element, HeroId, Islet, VfxName, WildId } from '../core/contracts.ts';
+import type { AnimName, Element, HeroId, Islet, PlayableId, VfxName, WildId } from '../core/contracts.ts';
 import type { TelegraphView, ProjectileView } from '../core/contracts.ts';
 
 export interface InputFrame {
@@ -44,7 +44,7 @@ export interface AnimState {
 
 export interface HeroState {
   index: number;
-  id: HeroId;
+  id: PlayableId;
   name: string;
   element: Element;
   hp: number;
@@ -86,10 +86,14 @@ export interface HeroState {
   dashT: number;
   dashDirX: number;
   dashDirZ: number;
+  dashKind: 'cinderDash' | 'honeyCharge' | null;
   dashIgniteT: number;
   dashHits: Set<number>;
+  carryIds: Set<number>;
+  guardT: number;
   castKind: 'blazeRing' | null;
   castT: number;
+  leapKind: 'cometDive' | 'cloverLeap' | null;
   leapT: number;
   leapDur: number;
   leapStartX: number;
@@ -148,6 +152,7 @@ export interface EnemyState {
   attackSeq: number;
   tokenHeld: boolean;
   aiT: number;
+  heroTauntT: number;
   attackCd: number;
   blinkCd: number;
   hopPhase: number;
@@ -406,6 +411,59 @@ export interface RingAttack {
   done: boolean;
 }
 
+export interface ThornZone {
+  id: number;
+  x: number; z: number;
+  radius: number;
+  t: number;
+  dur: number;
+  tick: number;
+  tickInterval: number;
+  damage: number;
+  slowFactor: number;
+  slowDur: number;
+  element: Element;
+  view: TelegraphView | null;
+}
+
+export interface TornadoZone {
+  id: number;
+  x: number; z: number;
+  dirX: number; dirZ: number;
+  speed: number;
+  radius: number;
+  t: number;
+  dur: number;
+  tick: number;
+  tickInterval: number;
+  damage: number;
+  pull: number;
+  view: TelegraphView | null;
+  viewT: number;
+}
+
+export interface HeroGust {
+  id: number;
+  x: number; z: number;
+  r: number;
+  t: number;
+  dur: number;
+  pushSpeed: number;
+  view: TelegraphView | null;
+}
+
+export interface ReactionFx {
+  kind: 'gale' | 'bloom';
+  x: number; z: number;
+  t: number;
+  dur: number;
+  radius: number;
+  element: Element;
+  color: number;
+  view: TelegraphView | null;
+  burstDone: boolean;
+}
+
 export interface GoneRecord {
   id: number;
   wild: WildId;
@@ -421,7 +479,7 @@ export interface GameEvent {
   wild?: WildId;
   name?: string;
   islet?: number;
-  heroId?: import('../core/contracts.ts').HeroId;
+  heroId?: PlayableId;
 }
 
 export interface SimDeps {

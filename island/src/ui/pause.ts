@@ -1,9 +1,10 @@
-import type { AimMode, Settings } from '../core/contracts.ts';
+import type { AimMode, PlayableId, Settings } from '../core/contracts.ts';
 import { cloneSettings, focusableIn } from './dom.ts';
 import { createPadListener, type PadAction } from './gamepad.ts';
 import { icon } from './icons.ts';
 import { clamp } from './format.ts';
 import { guideBackButtonMarkup, guideMarkup } from './guide.ts';
+import { STARTER_ORDER } from './data.ts';
 
 type PauseResult = { action: 'resume' | 'restart' | 'title'; settings: Settings };
 
@@ -28,6 +29,7 @@ export class PauseScreen {
   private fullscreenLabel: HTMLElement;
   private settings: Settings = { music: 0.7, sfx: 0.8, shake: true, quality: 'high', aim: 'auto' };
   private guideMode: AimMode = 'auto';
+  private team: PlayableId[] = [...STARTER_ORDER];
   private view: 'main' | 'guide' = 'main';
   private resolve: ((r: PauseResult) => void) | null = null;
   private stopPad: (() => void) | null = null;
@@ -246,7 +248,7 @@ export class PauseScreen {
   }
 
   private renderGuide(): void {
-    this.guideBody.innerHTML = guideMarkup(this.guideMode);
+    this.guideBody.innerHTML = guideMarkup(this.guideMode, this.team);
   }
 
   private syncFullscreenLabel(): void {
@@ -264,13 +266,14 @@ export class PauseScreen {
     this.syncFullscreenLabel();
   }
 
-  show(settings: Settings): Promise<PauseResult> {
+  show(settings: Settings, team: PlayableId[] = STARTER_ORDER): Promise<PauseResult> {
     if (this.resolve) {
       const result: PauseResult = { action: 'resume', settings: cloneSettings(this.settings) };
       this.close('resume');
       return Promise.resolve(result);
     }
     this.settings = cloneSettings(settings);
+    this.team = Array.isArray(team) && team.length > 0 ? team.slice(0, 3) : [...STARTER_ORDER];
     this.guideMode = this.settings.aim;
     this.view = 'main';
     this.viewMain.hidden = false;

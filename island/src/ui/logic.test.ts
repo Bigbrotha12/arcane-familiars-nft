@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { DODGE_REFILL_SECONDS, dodgePipFills, formatCooldown, progressRatio } from './format.ts';
 import { keysFor, abilityKeyLabels } from './keys.ts';
-import { LESSON_ORDER, REACTIONS, lessonContent } from './lessons.ts';
+import { LESSON_ORDER, REACTIONS, lessonContent, reactionBetween, reactionsForTeam } from './lessons.ts';
 import { guideMarkup } from './guide.ts';
-import { ELEMENTS, HEROES, HERO_ORDER, elementInfo } from './data.ts';
+import { PLAYABLES as GAME_PLAYABLES } from '../game/tuning.ts';
+import { ELEMENTS, HEROES, HERO_ORDER, PLAYABLES, PLAYABLE_ORDER, STARTER_ORDER, WILD_ORDER, WILDS, elementInfo } from './data.ts';
 
 describe('formatCooldown', () => {
   it('returns empty when ready and whole seconds at or above 1 s', () => {
@@ -110,17 +111,62 @@ describe('lessons and data', () => {
     }
   });
 
-  it('lists the three reactions and true hero ability descriptions', () => {
-    expect(REACTIONS.map((r) => r.name)).toEqual(['Steam Burst', 'Prism Arc', 'Solar Flare']);
-    for (const id of HERO_ORDER) {
-      const h = HEROES[id];
+  it('lists all five reactions and true ability descriptions for all six playables', () => {
+    expect(REACTIONS.map((r) => r.name)).toEqual(['Steam Burst', 'Prism Arc', 'Solar Flare', 'Gale', 'Bloom']);
+    expect(PLAYABLE_ORDER).toEqual([...STARTER_ORDER, ...WILD_ORDER]);
+    expect(Object.keys(PLAYABLES).sort()).toEqual([...PLAYABLE_ORDER].sort());
+    expect(PLAYABLES.zephyrPip.q.name).toBe('Feather Blink');
+    expect(PLAYABLES.honeyguard.q.name).toBe('Honey Charge');
+    for (const id of PLAYABLE_ORDER) {
+      const h = PLAYABLES[id];
       expect(h.attack.length).toBeGreaterThan(10);
+      expect(h.role.split(' ').length).toBeLessThanOrEqual(3);
+      expect(h.hp).toBeGreaterThan(50);
+      expect(h.speed).toBeGreaterThan(5);
+      expect(h.q.name.length).toBeGreaterThan(3);
+      expect(h.e.name.length).toBeGreaterThan(3);
       expect(h.q.desc.length).toBeGreaterThan(20);
       expect(h.e.desc.length).toBeGreaterThan(20);
     }
+    for (const id of PLAYABLE_ORDER) {
+      const def = GAME_PLAYABLES[id];
+      const ui = PLAYABLES[id];
+      expect([ui.name, ui.element, ui.hp, ui.speed, ui.q.name, ui.e.name]).toEqual([def.name, def.element, def.hp, def.speed, def.q, def.e]);
+    }
+    expect(WILDS.honeyguard.element).toBe('earth');
+    expect(WILDS.zephyrPip.element).toBe('wind');
     for (const el of ['fire', 'water', 'light', 'wind', 'earth'] as const) {
       expect(ELEMENTS[el].color).toMatch(/^#[0-9A-F]{6}$/i);
     }
     expect(elementInfo(null).key).toBe('arcane');
+  });
+
+  it('computes Gale and Bloom reaction rules', () => {
+    expect(reactionBetween('fire', 'fire')).toBeNull();
+    expect(reactionBetween('earth', 'earth')).toBeNull();
+    expect(reactionBetween('fire', 'water')).toBe('steam');
+    expect(reactionBetween('water', 'light')).toBe('prism');
+    expect(reactionBetween('fire', 'light')).toBe('solar');
+    for (const other of ['fire', 'water', 'light', 'earth'] as const) {
+      expect(reactionBetween('wind', other)).toBe('gale');
+      expect(reactionBetween(other, 'wind')).toBe('gale');
+    }
+    expect(reactionBetween('earth', 'fire')).toBe('bloom');
+    expect(reactionBetween('water', 'earth')).toBe('bloom');
+    expect(reactionBetween('earth', 'light')).toBe('bloom');
+    expect(reactionsForTeam(['fire', 'water', 'light']).map((r) => r.id)).toEqual(['steam', 'prism', 'solar']);
+    expect(reactionsForTeam(['fire', 'earth', 'water']).map((r) => r.id)).toEqual(['steam', 'bloom']);
+    expect(reactionsForTeam(['wind', 'earth']).map((r) => r.id)).toEqual(['gale']);
+    expect(reactionsForTeam(['earth', null, undefined])).toEqual([]);
+  });
+
+  it('guide shows the current team and all five reactions', () => {
+    const g = guideMarkup('auto', ['fernhop', 'zephyrPip', 'honeyguard']);
+    expect(g).toContain('Fernhop');
+    expect(g).toContain('Zephyr Pip');
+    expect(g).toContain('Honeyguard');
+    expect(g).not.toContain('Cinder Kit');
+    expect((g.match(/guide-reaction-row/g) ?? []).length).toBe(5);
+    for (const nm of ['Steam Burst', 'Prism Arc', 'Solar Flare', 'Gale', 'Bloom']) expect(g).toContain(nm);
   });
 });

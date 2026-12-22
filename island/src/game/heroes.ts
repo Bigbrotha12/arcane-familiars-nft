@@ -1,21 +1,23 @@
-import type { Element, HeroId, VfxName } from '../core/contracts.ts';
+import type { Element, HeroId, PlayableId, VfxName } from '../core/contracts.ts';
 import type { Game } from './sim.ts';
 import type { EnemyState, HeroState, InputFrame } from './entities.ts';
 import { makeAnim, setAnim } from './entities.ts';
-import { HEROES, TUNING } from './tuning.ts';
+import { HEROES, PLAYABLES, TUNING, HERO_ORDER } from './tuning.ts';
 import {
   angleDiff, clamp, damp, dirFromYaw, dist, elementBurst, elementCast, lerp, wrapAngle, yawFromDir,
 } from './util.ts';
 import {
   damageEnemy, healHero, healTeam, reviveLongestDown, sfx, startWaver,
 } from './combat.ts';
+import { ABILITY_DEFS } from './abilities.ts';
+import type { AbilityBotCtx, AbilityCastCtx } from './abilities.ts';
 import {
   abilityUsefulRange, attackUsefulRange, autoDodgeDirection, dirTowardTarget, isTargetable, leapLanding,
   pickSoftLockTarget,
 } from './targeting.ts';
 
-export function createHeroState(index: number, id: HeroId): HeroState {
-  const def = HEROES[id];
+export function createHeroState(index: number, id: PlayableId): HeroState {
+  const def = PLAYABLES[id];
   return {
     index, id, name: def.name, element: def.element,
     hp: def.hp, maxHp: def.hp, speed: def.speed, radius: def.radius * TUNING.visual.heroScale, height: def.height,
@@ -27,19 +29,16 @@ export function createHeroState(index: number, id: HeroId): HeroState {
     dodgeDirX: 0, dodgeDirZ: -1, dodgePerfectDone: false, dodgeTrailT: 0,
     attacking: false, attackStep: 0, attackPhase: 'windup', attackTimer: 0,
     attackDirX: 0, attackDirZ: -1, attackHitDone: false, attackHits: 0,
-    dashT: 0, dashDirX: 0, dashDirZ: -1, dashIgniteT: 0, dashHits: new Set(),
+    dashKind: null, dashT: 0, dashDirX: 0, dashDirZ: -1, dashIgniteT: 0, dashHits: new Set(),
+    carryIds: new Set(), guardT: 0,
     castKind: null, castT: 0,
-    leapT: 0, leapDur: 0, leapStartX: 0, leapStartZ: 0, leapTargetX: 0, leapTargetZ: 0,
+    leapKind: null, leapT: 0, leapDur: 0, leapStartX: 0, leapStartZ: 0, leapTargetX: 0, leapTargetZ: 0,
     anim: makeAnim(), flashSeq: 0, flashColor: 0xffffff, flashDur: 0.16, hitAnimT: 0, stepDist: 0, targetId: -1,
   };
 }
 
-export function createHeroStates(): HeroState[] {
-  return [
-    createHeroState(0, 'cinderKit'),
-    createHeroState(1, 'cometPup'),
-    createHeroState(2, 'rippleDrake'),
-  ];
+export function createHeroStates(team: readonly PlayableId[] = HERO_ORDER): HeroState[] {
+  return team.slice(0, 3).map((id, i) => createHeroState(i, id));
 }
 
 export function placeHeroes(game: Game, x: number, z: number, yaw: number): void {
@@ -65,6 +64,7 @@ export function tickHeroTimers(game: Game, dt: number): void {
     h.invuln = Math.max(0, h.invuln - dt);
     h.hurtTimer = Math.max(0, h.hurtTimer - dt);
     h.shieldTimer = Math.max(0, h.shieldTimer - dt);
+    h.guardT = Math.max(0, h.guardT - dt);
     if (h.dodgeCd > 0 && h.dodgeCharges < TUNING.dodge.charges) {
       h.dodgeCd -= dt;
       if (h.dodgeCd <= 0) {
@@ -191,12 +191,14 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
 
   // 1. ongoing locked states
   if (hero.leapDur > 0) {
-    updateLeap(game, hero, dt);
+    const id = hero.leapKind ?? PLAYABLES[hero.id].qId;
+    ABILITY_DEFS[id].update?.(game, hero, dt);
     updateTame(game, hero, frame, dt);
     return;
   }
   if (hero.dashT > 0) {
-    updateDash(game, hero, dt);
+    const id = hero.dashKind ?? PLAYABLES[hero.id].qId;
+    ABILITY_DEFS[id].update?.(game, hero, dt);
     updateTame(game, hero, frame, dt);
     return;
   }
@@ -206,7 +208,7 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
     return;
   }
   if (hero.castKind === 'blazeRing') {
-    updateCast(game, hero, dt);
+    ABILITY_DEFS.blazeRing.update?.(game, hero, dt);
     updateTame(game, hero, frame, dt);
     moveHero(game, hero, frame, dt, 0.25);
     return;
@@ -236,21 +238,29 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
     return;
   }
 
-  // 4. abilities
+  // 4. abilities: each definition owns its cast, update and useful range
+  const pdef = PLAYABLES[hero.id];
+  const castCtx: AbilityCastCtx = {
+    frame, aimX, aimZ, target: null, auto, prefYaw,
+  };
   if (buf.q > 0 && canCast && hero.cooldowns.q <= 0) {
+    const qDef = ABILITY_DEFS[pdef.qId];
     let qx = aimX;
     let qz = aimZ;
     let qTarget: EnemyState | null = null;
-    if (auto) {
+    if (auto && qDef.usefulRange > 0) {
       qTarget = pickSoftLockTarget(game.enemies, {
         heroX: hero.x, heroZ: hero.z, preferredYaw: prefYaw, moving,
-        range: abilityUsefulRange(hero.id, 'q'), currentId: hero.targetId,
+        range: qDef.usefulRange, currentId: hero.targetId,
       });
       if (qTarget) hero.targetId = qTarget.id;
       const d = dirTowardTarget(hero.x, hero.z, qTarget, prefYaw);
       qx = d.x; qz = d.z;
+    } else if (!auto) {
+      qx = aimX; qz = aimZ;
     }
-    if (castQ(game, hero, frame, qx, qz, auto ? qTarget : null, auto, prefYaw)) {
+    castCtx.aimX = qx; castCtx.aimZ = qz; castCtx.target = auto ? qTarget : null;
+    if (qDef.cast(game, hero, castCtx)) {
       buf.q = 0;
       game.denyPending.q = false;
       game.onAbilityUsed?.(hero, 'q');
@@ -259,13 +269,14 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
     }
   }
   if (buf.e > 0 && canCast && hero.cooldowns.e <= 0) {
+    const eDef = ABILITY_DEFS[pdef.eId];
     let ex = aimX;
     let ez = aimZ;
+    let eTarget: EnemyState | null = null;
     if (auto) {
-      const er = abilityUsefulRange(hero.id, 'e');
-      if (er > 0) {
-        const eTarget = pickSoftLockTarget(game.enemies, {
-          heroX: hero.x, heroZ: hero.z, preferredYaw: prefYaw, moving, range: er, currentId: hero.targetId,
+      if (eDef.usefulRange > 0) {
+        eTarget = pickSoftLockTarget(game.enemies, {
+          heroX: hero.x, heroZ: hero.z, preferredYaw: prefYaw, moving, range: eDef.usefulRange, currentId: hero.targetId,
         });
         if (eTarget) hero.targetId = eTarget.id;
         const d = dirTowardTarget(hero.x, hero.z, eTarget, prefYaw);
@@ -275,7 +286,8 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
         ez = Math.cos(prefYaw);
       }
     }
-    if (castE(game, hero, frame, ex, ez)) {
+    castCtx.aimX = ex; castCtx.aimZ = ez; castCtx.target = auto ? eTarget : null;
+    if (eDef.cast(game, hero, frame ? castCtx : castCtx)) {
       buf.e = 0;
       game.denyPending.e = false;
       game.onAbilityUsed?.(hero, 'e');
@@ -367,7 +379,7 @@ function moveHero(game: Game, hero: HeroState, frame: InputFrame, dt: number, fa
 }
 
 function startAttack(game: Game, hero: HeroState, aimX: number, aimZ: number): void {
-  hero.attackStep = hero.attackStep % HEROES[hero.id].combo.length;
+  hero.attackStep = hero.attackStep % PLAYABLES[hero.id].combo.length;
   startAttackWithDir(game, hero, aimX, aimZ);
 }
 
@@ -393,7 +405,7 @@ function updateAttack(
   game: Game, hero: HeroState, dt: number, wantAttack: boolean, auto: boolean,
   prefYaw: number, moving: boolean, aimX: number, aimZ: number,
 ): void {
-  const def = HEROES[hero.id];
+  const def = PLAYABLES[hero.id];
   const stepIdx = hero.attackStep % def.combo.length;
   const cfg = def.combo[stepIdx];
   hero.attackTimer -= dt;
@@ -437,7 +449,7 @@ function updateAttack(
 
 function startAttackWithDir(game: Game, hero: HeroState, dirX: number, dirZ: number): void {
   // Continue combo from the already incremented step
-  const def = HEROES[hero.id];
+  const def = PLAYABLES[hero.id];
   const stepIdx = hero.attackStep % def.combo.length;
   const cfg = def.combo[stepIdx];
   hero.attacking = true;
@@ -470,14 +482,14 @@ function startAttackWithDir(game: Game, hero: HeroState, dirX: number, dirZ: num
     const swing = stepIdx === 0 ? 'swing1' : stepIdx === 1 ? 'swing2' : 'swing3';
     sfx(game, swing, hero.x, hero.z, 0.55);
   } else {
-    sfx(game, 'waterCast', hero.x, hero.z, 0.35, 1.15);
+    sfx(game, def.element === 'wind' ? 'windCast' : def.element === 'light' ? 'lightCast' : def.element === 'fire' ? 'fireCast' : def.element === 'earth' ? 'earthSlam' : 'waterCast', hero.x, hero.z, 0.35, 1.15);
   }
 }
 
 function doAttackHit(game: Game, hero: HeroState, melee: boolean, stepIdx: number, cfg: { damage: number; range: number; arc: number }): void {
   if (hero.attackHitDone) return;
   hero.attackHitDone = true;
-  const def = HEROES[hero.id];
+  const def = PLAYABLES[hero.id];
   if (melee) {
     const yaw = Math.atan2(hero.attackDirX, hero.attackDirZ);
     const hitPos = new Vector3Like(hero.x + hero.attackDirX * 1.1, game.world.heightAt(hero.x, hero.z) + 0.9, hero.z + hero.attackDirZ * 1.1);
@@ -496,8 +508,8 @@ function doAttackHit(game: Game, hero: HeroState, melee: boolean, stepIdx: numbe
       const nz = d > 1e-4 ? dz / d : hero.attackDirZ;
       damageEnemy(game, e, cfg.damage, def.element, 'melee', {
         heroHit: true,
-        heavy: stepIdx === 2,
-        knockback: stepIdx === 2 ? TUNING.impact.knockbackFinisher : TUNING.impact.knockbackLight,
+        heavy: stepIdx === def.combo.length - 1,
+        knockback: stepIdx === def.combo.length - 1 ? TUNING.impact.knockbackFinisher : TUNING.impact.knockbackLight,
         dirX: nx, dirZ: nz,
       });
       hero.attackHits++;
@@ -513,7 +525,7 @@ function doAttackHit(game: Game, hero: HeroState, melee: boolean, stepIdx: numbe
       cfg.damage,
     );
   } else if (def.bolt) {
-    const mods = game.boons.has('riptide');
+    const mods = game.boons.has('riptide') && def.element === 'water';
     const count = 1 + (mods ? TUNING.boons.riptideExtraBolts : 0);
     const dmg = def.bolt.damage * (mods ? TUNING.boons.riptideDamageMul : 1);
     for (let i = 0; i < count; i++) {
@@ -522,10 +534,24 @@ function doAttackHit(game: Game, hero: HeroState, melee: boolean, stepIdx: numbe
       const dx = Math.sin(ang);
       const dz = Math.cos(ang);
       game.spawnProjectile({
-        kind: 'heroBolt', element: 'water', owner: 'hero', source: 'bolt',
+        kind: 'heroBolt', element: def.element, owner: 'hero', source: 'bolt',
         x: hero.x + dx * 0.7, y: game.world.heightAt(hero.x, hero.z) + 0.95, z: hero.z + dz * 0.7,
         dirX: dx, dirZ: dz, speed: def.bolt.speed, radius: def.bolt.radius, damage: dmg,
         maxT: def.bolt.range / def.bolt.speed, homing: def.bolt.homing,
+      });
+    }
+  } else if (def.darts) {
+    const cfgD = def.darts;
+    for (let i = 0; i < cfgD.count; i++) {
+      const offset = (i - (cfgD.count - 1) / 2) * cfgD.spread;
+      const ang = Math.atan2(hero.attackDirX, hero.attackDirZ) + offset;
+      const dx = Math.sin(ang);
+      const dz = Math.cos(ang);
+      game.spawnProjectile({
+        kind: 'heroBolt', element: def.element, owner: 'hero', source: 'bolt',
+        x: hero.x + dx * 0.6, y: game.world.heightAt(hero.x, hero.z) + 0.9, z: hero.z + dz * 0.6,
+        dirX: dx, dirZ: dz, speed: cfgD.speed, radius: cfgD.radius, damage: cfgD.damage,
+        maxT: cfgD.range / cfgD.speed, homing: cfgD.homing,
       });
     }
   }
@@ -537,8 +563,9 @@ class Vector3Like {
 }
 
 function spawnHeroShard(game: Game, hero: HeroState, cfg: { range: number }): void {
-  const def = HEROES.cometPup;
+  const def = PLAYABLES[hero.id];
   const shard = def.shard!;
+  if (!shard) return;
   const dx = hero.attackDirX;
   const dz = hero.attackDirZ;
   game.spawnProjectile({
@@ -633,269 +660,6 @@ function updateDodge(game: Game, hero: HeroState, dt: number): void {
   }
 }
 
-function castQ(
-  game: Game, hero: HeroState, frame: InputFrame, aimX: number, aimZ: number,
-  autoTarget: EnemyState | null = null, auto = false, prefYaw = 0,
-): boolean {
-  const ab = TUNING.abilities;
-  if (hero.id === 'cinderKit') {
-    hero.cooldowns.q = ab.cinderDash.cooldown;
-    hero.dashT = ab.cinderDash.duration;
-    hero.dashDirX = aimX;
-    hero.dashDirZ = aimZ;
-    hero.dashIgniteT = 0;
-    hero.dashHits.clear();
-    hero.attacking = false;
-    hero.vx = 0;
-    hero.vz = 0;
-    hero.invuln = Math.max(hero.invuln, ab.cinderDash.invuln);
-    hero.yaw = yawFromDir(aimX, aimZ);
-    setAnim(hero.anim, 'charge', ab.cinderDash.duration);
-    sfx(game, 'fireCast', hero.x, hero.z, 0.85);
-    game.vfx.burst('fireBurst', { x: hero.x, y: game.world.heightAt(hero.x, hero.z) + 0.5, z: hero.z } as never, { scale: 0.4 });
-    return true;
-  }
-  if (hero.id === 'cometPup') {
-    const range = ab.cometDive.range;
-    let tx: number;
-    let tz: number;
-    if (auto) {
-      const land = leapLanding(hero.x, hero.z, range, autoTarget, prefYaw, 4.5);
-      tx = land.x;
-      tz = land.z;
-    } else {
-      tx = frame.cursorX;
-      tz = frame.cursorZ;
-      const dx = tx - hero.x;
-      const dz = tz - hero.z;
-      const d = Math.hypot(dx, dz);
-      if (!Number.isFinite(d) || d < 0.01) {
-        tx = hero.x + aimX * range;
-        tz = hero.z + aimZ * range;
-      } else {
-        const clamped = Math.min(range, d);
-        tx = hero.x + (dx / d) * clamped;
-        tz = hero.z + (dz / d) * clamped;
-      }
-    }
-    // Clamp target to walkable ground along the path
-    game.moveEntity(hero.x, hero.z, tx - hero.x, tz - hero.z, hero.radius);
-    tx = game.moveResX;
-    tz = game.moveResZ;
-    hero.cooldowns.q = ab.cometDive.cooldown;
-    hero.attacking = false;
-    hero.leapT = 0;
-    hero.leapDur = ab.cometDive.airtime;
-    hero.leapStartX = hero.x;
-    hero.leapStartZ = hero.z;
-    hero.leapTargetX = tx;
-    hero.leapTargetZ = tz;
-    hero.vx = 0;
-    hero.vz = 0;
-    setAnim(hero.anim, 'leap', ab.cometDive.airtime);
-    sfx(game, 'lightCast', hero.x, hero.z, 0.85);
-    game.vfx.burst('lightBurst', { x: hero.x, y: game.world.heightAt(hero.x, hero.z) + 0.5, z: hero.z } as never, { scale: 0.4 });
-    return true;
-  }
-  if (hero.id === 'rippleDrake') {
-    const t = ab.tideRush;
-    hero.cooldowns.q = t.cooldown;
-    hero.attacking = false;
-    hero.vx = 0; hero.vz = 0;
-    setAnim(hero.anim, 'cast', 0.3);
-    game.waves.push({
-      x: hero.x, z: hero.z, ox: hero.x, oz: hero.z, dirX: aimX, dirZ: aimZ,
-      dist: 0, maxDist: t.distance, speed: t.speed, width: t.width, damage: t.damage, push: t.push,
-      phase: 'push', hitIds: new Set(), puddleDist: 0, dead: false, vfxT: 0,
-    });
-    sfx(game, 'waterCast', hero.x, hero.z, 0.9);
-    game.vfx.burst('waterBurst', { x: hero.x + aimX, y: game.world.heightAt(hero.x, hero.z) + 0.4, z: hero.z + aimZ } as never, { scale: 0.55 });
-    return true;
-  }
-  return false;
-}
-
-function castE(game: Game, hero: HeroState, _frame: InputFrame, _aimX: number, _aimZ: number): boolean {
-  const ab = TUNING.abilities;
-  if (hero.id === 'cinderKit') {
-    hero.cooldowns.e = ab.blazeRing.cooldown;
-    hero.attacking = false;
-    hero.castKind = 'blazeRing';
-    hero.castT = 0;
-    hero.vx = 0; hero.vz = 0;
-    setAnim(hero.anim, 'cast', ab.blazeRing.windup);
-    game.beginAbilityTelegraph({
-      kind: 'circle', x: hero.x, z: hero.z, radius: ab.blazeRing.radius,
-    }, false, game.elementColor('fire'));
-    sfx(game, 'fireCast', hero.x, hero.z, 0.8, 0.9);
-    return true;
-  }
-  if (hero.id === 'cometPup') {
-    hero.cooldowns.e = ab.starGuard.cooldown;
-    game.starGuardT = ab.starGuard.duration;
-    game.starCometT = 0.2;
-    for (const h of game.heroes) {
-      if (!h.down) h.shieldTimer = Math.max(h.shieldTimer, ab.starGuard.duration);
-    }
-    hero.attacking = false;
-    hero.vx = 0; hero.vz = 0;
-    setAnim(hero.anim, 'cast', 0.3);
-    sfx(game, 'lightCast', hero.x, hero.z, 0.9);
-    game.vfx.burst('lightBurst', { x: hero.x, y: game.world.heightAt(hero.x, hero.z) + 1.0, z: hero.z } as never, { radius: 2.5 });
-    game.vfx.burst('swapIn', { x: hero.x, y: game.world.heightAt(hero.x, hero.z) + 0.9, z: hero.z } as never, { color: 0xfff3c4 });
-    return true;
-  }
-  if (hero.id === 'rippleDrake') {
-    const h = ab.healingSpring;
-    hero.cooldowns.e = h.cooldown;
-    hero.attacking = false;
-    hero.vx = 0; hero.vz = 0;
-    setAnim(hero.anim, 'cast', 0.35);
-    game.addHealPool(hero.x, hero.z, h.radius, h.duration, h.healPerSec);
-    game.world.soak(hero.x, hero.z, h.radius);
-    sfx(game, 'waterCast', hero.x, hero.z, 0.85);
-    sfx(game, 'heal', hero.x, hero.z, 0.45, 1.1);
-    game.vfx.burst('heal', { x: hero.x, y: game.world.heightAt(hero.x, hero.z) + 0.7, z: hero.z } as never, { radius: h.radius });
-    game.vfx.burst('waterBurst', { x: hero.x, y: game.world.heightAt(hero.x, hero.z) + 0.3, z: hero.z } as never, { radius: h.radius, color: 0x3b9cf6 });
-    return true;
-  }
-  return false;
-}
-
-function updateDash(game: Game, hero: HeroState, dt: number): void {
-  const cfg = TUNING.abilities.cinderDash;
-  hero.dashT -= dt;
-  const speed = cfg.speed;
-  game.moveEntity(hero.x, hero.z, hero.dashDirX * speed * dt, hero.dashDirZ * speed * dt, hero.radius);
-  hero.x = game.moveResX;
-  hero.z = game.moveResZ;
-  hero.y = 0;
-  hero.dashIgniteT -= dt;
-  if (hero.dashIgniteT <= 0) {
-    hero.dashIgniteT = 0.045;
-    game.igniteFire(hero.x, hero.z, cfg.fireRadius);
-    game.vfx.burst('dashTrail', { x: hero.x, y: game.world.heightAt(hero.x, hero.z) + 0.35, z: hero.z } as never, { color: game.elementColor('fire') });
-  }
-  for (const e of game.enemies.slice()) {
-    if (e.state === 'dead' || e.graceT > 0 || hero.dashHits.has(e.id)) continue;
-    if (dist(e.x, e.z, hero.x, hero.z) <= cfg.radius + e.radius) {
-      hero.dashHits.add(e.id);
-      const dx = e.x - hero.x;
-      const dz = e.z - hero.z;
-      const l = Math.hypot(dx, dz) || 1;
-      damageEnemy(game, e, cfg.damage, 'fire', 'ability', {
-        heroHit: true, heavy: true, knockback: cfg.knockback, dirX: dx / l, dirZ: dz / l,
-      });
-    }
-  }
-  game.damageCrystalsAt(hero.x, hero.z, cfg.radius + 0.3, cfg.damage * 0.6);
-  if (hero.dashT <= 0) {
-    hero.dashT = 0;
-    if (hero.anim.name === 'charge') {
-      hero.anim.name = null;
-      hero.anim.seq++;
-    }
-  }
-}
-
-function updateLeap(game: Game, hero: HeroState, dt: number): void {
-  const ab = TUNING.abilities.cometDive;
-  hero.leapT += dt;
-  const k = clamp(hero.leapT / hero.leapDur, 0, 1);
-  hero.x = lerp(hero.leapStartX, hero.leapTargetX, k);
-  hero.z = lerp(hero.leapStartZ, hero.leapTargetZ, k);
-  hero.y = Math.sin(k * Math.PI) * ab.height;
-  if (k >= 1) {
-    hero.leapDur = 0;
-    hero.leapT = 0;
-    hero.y = 0;
-    hero.x = hero.leapTargetX;
-    hero.z = hero.leapTargetZ;
-    if (hero.anim.name === 'leap') {
-      hero.anim.name = null;
-      hero.anim.seq++;
-    }
-    game.vfx.burst('landing', { x: hero.x, y: game.world.heightAt(hero.x, hero.z) + 0.1, z: hero.z } as never, { radius: ab.radius });
-    game.vfx.burst('lightBurst', { x: hero.x, y: game.world.heightAt(hero.x, hero.z) + 0.4, z: hero.z } as never, { radius: ab.radius });
-    sfx(game, 'lightBurst', hero.x, hero.z, 0.9);
-    sfx(game, 'earthSlam', hero.x, hero.z, 0.55);
-    game.shake(0.3);
-    const list = game.enemies.slice();
-    for (const e of list) {
-      if (e.state === 'dead' || e.graceT > 0) continue;
-      if (dist(e.x, e.z, hero.x, hero.z) <= ab.radius + e.radius) {
-        const dx = e.x - hero.x;
-        const dz = e.z - hero.z;
-        const l = Math.hypot(dx, dz) || 1;
-        damageEnemy(game, e, ab.damage, 'light', 'ability', {
-          heroHit: true, heavy: true, knockback: ab.knockback, dirX: dx / l, dirZ: dz / l,
-        });
-      }
-    }
-    game.electrifyAt(hero.x, hero.z, ab.radius);
-    game.damageCrystalsAt(hero.x, hero.z, ab.radius, ab.damage);
-    if (game.boons.has('cometTail')) {
-      for (let i = 0; i < TUNING.boons.cometTailCount; i++) {
-        const a = (i / TUNING.boons.cometTailCount) * Math.PI * 2 + 0.4;
-        const r = 2.4 + (i % 2) * 1.0;
-        game.strikes.push({
-          x: hero.x + Math.sin(a) * r, z: hero.z + Math.cos(a) * r,
-          radius: TUNING.boons.cometTailRadius, delay: TUNING.boons.cometTailDelay + i * 0.05,
-          t: 0, damage: TUNING.boons.cometTailDamage, element: 'light', source: 'ability',
-          knockback: 1.2, friendly: true, done: false, vfx: 'lightBurst',
-        });
-      }
-    }
-  }
-}
-
-function updateCast(game: Game, hero: HeroState, dt: number): void {
-  const cfg = TUNING.abilities.blazeRing;
-  hero.castT += dt;
-  game.updateAbilityTelegraph(hero.castT / cfg.windup);
-  if (hero.castT >= cfg.windup) {
-    hero.castKind = null;
-    hero.castT = 0;
-    hero.anim.name = null;
-    hero.anim.seq++;
-    game.endAbilityTelegraph();
-    // release centered on hero
-    const cx = hero.x;
-    const cz = hero.z;
-    game.vfx.burst('fireBurst', { x: cx, y: game.world.heightAt(cx, cz) + 0.3, z: cz } as never, { radius: cfg.radius });
-    sfx(game, 'fireBurst', cx, cz, 0.9);
-    game.shake(0.3);
-    game.igniteFire(cx, cz, cfg.radius);
-    game.damageCrystalsAt(cx, cz, cfg.radius, cfg.damage);
-    const list = game.enemies.slice();
-    for (const e of list) {
-      if (e.state === 'dead' || e.graceT > 0) continue;
-      if (dist(e.x, e.z, cx, cz) <= cfg.radius + e.radius) {
-        const dx = e.x - cx;
-        const dz = e.z - cz;
-        const l = Math.hypot(dx, dz) || 1;
-        damageEnemy(game, e, cfg.damage, 'fire', 'ability', {
-          heroHit: true, heavy: true, knockback: cfg.knockback, dirX: dx / l, dirZ: dz / l,
-        });
-        if ((e.state as string) !== 'dead') {
-          e.burnT = Math.max(e.burnT, cfg.burnDur);
-          e.burnDps = Math.max(e.burnDps, cfg.burnDps);
-        }
-      }
-    }
-    if (game.boons.has('hearth')) {
-      const outer = TUNING.boons.hearthRingOuter;
-      const inner = TUNING.boons.hearthRingInner;
-      const mid = (outer + inner) * 0.5;
-      const rad = (outer - inner) * 0.5 + 0.9;
-      for (let i = 0; i < 10; i++) {
-        const a = (i / 10) * Math.PI * 2;
-        game.igniteFire(cx + Math.sin(a) * mid, cz + Math.cos(a) * mid, rad);
-      }
-    }
-  }
-}
-
 export function trySwap(game: Game, hero: HeroState, pick: number, swapEdge: boolean): boolean {
   if (hero.dodgeActive || hero.leapDur > 0 || hero.dashT > 0 || hero.castKind !== null) return false;
   let target: HeroState | null = null;
@@ -924,9 +688,13 @@ export function trySwap(game: Game, hero: HeroState, pick: number, swapEdge: boo
   target.cooldowns.swap = swapCd;
   target.attacking = false;
   target.dashT = 0;
+  target.dashKind = null;
   target.leapDur = 0;
+  target.leapKind = null;
   target.dodgeActive = false;
   target.castKind = null;
+  target.guardT = 0;
+  target.carryIds.clear();
   target.y = 0;
   target.vx = 0;
   target.vz = 0;
@@ -1054,7 +822,7 @@ function cancelEnemyAttackHelper(game: Game, e: EnemyState): void {
   e.attackKind = null;
 }
 
-export function healHeroById(game: Game, id: HeroId, amount: number): void {
+export function healHeroById(game: Game, id: PlayableId, amount: number): void {
   const h = game.heroes.find((x) => x.id === id);
   if (h) healHero(h, amount);
 }

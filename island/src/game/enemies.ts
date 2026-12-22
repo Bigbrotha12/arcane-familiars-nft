@@ -27,7 +27,7 @@ export function createEnemyState(id: number, wild: WildId, x: number, z: number,
     wavering: false, waverUsed: false, waverT: 0, tameProgress: 0, graceT: TUNING.enemies.spawnGrace,
     state: 'spawn', stateT: 0, attackKind: null, attackDir: 0, attackX: 0, attackZ: 0, attackDone: false,
     telegraph: null, attackT: 0, attackDur: 0, attackSeq: 0, tokenHeld: false,
-    aiT: 0, attackCd: 0.8, blinkCd: 0, hopPhase: 0, hopOffset: 0,
+    aiT: 0, heroTauntT: 0, attackCd: 0.8, blinkCd: 0, hopPhase: 0, hopOffset: 0,
     chargeDist: 0, chargeHit: false, chargeMax: 0, applyStaggerT: 0,
     elite, pounceLeft: 0,
     anim: makeAnim(), flashSeq: 0, flashColor: 0xffffff, hitSeq: 0, hitDirX: 0, hitDirZ: 0, hitStrength: 0, isBoss: false,
@@ -75,6 +75,7 @@ function updateEnemyTimers(game: Game, e: EnemyState, dt: number): void {
   }
   if (e.missT > 0) e.missT -= dt;
   if (e.aiT > 0) e.aiT -= dt;
+  if (e.heroTauntT > 0) e.heroTauntT -= dt;
   if (e.burnT > 0) {
     e.burnT -= dt;
     e.burnTick -= dt;
@@ -90,6 +91,7 @@ function updateEnemyTimers(game: Game, e: EnemyState, dt: number): void {
 
 function targetPos(game: Game, e: EnemyState): { x: number; z: number; isHero: boolean } {
   const h = game.activeHero();
+  if (e.heroTauntT > 0) return { x: h.x, z: h.z, isHero: true };
   if (e.attackKind && e.attackKind.startsWith('assist')) {
     // handled elsewhere
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeGame, addDummyEnemy, spawnDummyAt, hitEnemy, step } from './helpers.ts';
-import { TUNING } from '../tuning.ts';
+import { TUNING, reactionKind } from '../tuning.ts';
 import { damageEnemy, damageHero } from '../combat.ts';
 
 describe('element marks and reactions', () => {
@@ -99,6 +99,80 @@ describe('element marks and reactions', () => {
     hitEnemy(h, e, 'water', 5);
     expect(e.mark).toBe('water');
     expect(h.game.stats.reactions).toBe(1);
+  });
+
+  it('wind + any other element triggers Gale: pulls in, damages once, and spreads the other mark without chaining', () => {
+    const h = makeGame();
+    const target = addDummyEnemy(h, 'honeyguard', 3, 0);
+    target.hp = 300; target.maxHp = 320; target.waverUsed = true;
+    const near = addDummyEnemy(h, 'fernhop', 5.0, 0);
+    near.hp = 200; near.maxHp = 200; near.waverUsed = true;
+    const far = addDummyEnemy(h, 'fernhop', 10.0, 0);
+    far.hp = 200; far.maxHp = 200; far.waverUsed = true;
+    const hpTarget = target.hp;
+    const hpFar = far.hp;
+    hitEnemy(h, target, 'wind', 5);
+    hitEnemy(h, target, 'fire', 5);
+    expect(h.game.stats.reactions).toBe(1);
+    expect(h.game.stats.reactions).toBe(1);
+    expect(h.audio.played.some((p) => p.name === 'gale')).toBe(true);
+    expect(h.vfx.stats.burstNames.get('windBurst') ?? 0).toBeGreaterThan(0);
+    expect(h.game.reactionFx.some((fx) => fx.kind === 'gale')).toBe(true);
+    expect(target.hp).toBeLessThan(hpTarget - 5);
+    expect(near.hp).toBeLessThan(200);
+    expect(far.hp).toBe(hpFar);
+    expect(near.mark).toBe('fire');
+    expect(far.mark).toBeNull();
+    // pulling: near enemy gains velocity toward the target
+    expect(near.vx).toBeLessThan(0);
+    const d0 = Math.hypot(near.x - target.x, near.z - target.z);
+    step(h.game, 0.25);
+    expect(Math.hypot(near.x - target.x, near.z - target.z)).toBeLessThan(d0);
+    expect(h.game.stats.reactions).toBe(1);
+  });
+
+  it('earth + fire/water/light triggers Bloom: area damage, ~1.2 s hold, and a small active-hero heal', () => {
+    for (const other of ['fire', 'water', 'light'] as const) {
+      const h = makeGame();
+      const hero = h.game.activeHero();
+      hero.x = 0; hero.z = 0;
+      const target = addDummyEnemy(h, 'honeyguard', 3, 0);
+      target.hp = 320; target.maxHp = 320; target.waverUsed = true;
+      const near = addDummyEnemy(h, 'fernhop', 5.0, 0);
+      near.hp = 200; near.maxHp = 200; near.waverUsed = true;
+      hero.hp = 50;
+      const hpNear = near.hp;
+      const hpTarget = target.hp;
+      hitEnemy(h, target, 'earth', 5);
+      hitEnemy(h, target, other, 5);
+      expect(h.game.stats.reactions).toBe(1);
+      expect(h.audio.played.some((p) => p.name === 'bloom')).toBe(true);
+      expect(h.game.reactionFx.some((fx) => fx.kind === 'bloom')).toBe(true);
+      expect(h.vfx.stats.burstNames.get('petals') ?? 0).toBeGreaterThan(0);
+      expect(near.hp).toBeLessThan(hpNear);
+      expect(target.hp).toBeLessThan(hpTarget - 5);
+      expect(near.state).toBe('stunned');
+      expect(near.stunT).toBeGreaterThan(0.8);
+      expect(hero.hp).toBe(50 + TUNING.react.bloom.heal);
+    }
+  });
+
+  it('wind + earth is Gale (wind rule wins) and same elements never react', () => {
+    expect(reactionKind('wind', 'earth')).toBe('gale');
+    expect(reactionKind('earth', 'wind')).toBe('gale');
+    expect(reactionKind('earth', 'water')).toBe('bloom');
+    expect(reactionKind('earth', 'earth')).toBeNull();
+    expect(reactionKind('wind', 'wind')).toBeNull();
+    expect(reactionKind('fire', 'water')).toBe('steam');
+    expect(reactionKind('water', 'light')).toBe('prism');
+    expect(reactionKind('fire', 'light')).toBe('solar');
+    const h = makeGame();
+    const e = addDummyEnemy(h, 'honeyguard', 3, 0);
+    e.hp = 300; e.maxHp = 320; e.waverUsed = true;
+    hitEnemy(h, e, 'earth', 5);
+    hitEnemy(h, e, 'earth', 5);
+    expect(h.game.stats.reactions).toBe(0);
+    expect(e.mark).toBe('earth');
   });
 
   it('fire meeting a puddle turns it to steam and damages nearby enemies', () => {

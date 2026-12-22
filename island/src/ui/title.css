@@ -603,3 +603,24 @@
   .title-tutorial-note { font-size: 9.5px; margin-left: 4px; padding: 1px 7px 1px 5px; gap: 3px; }
   .controls-note { margin-top: 5px; padding-top: 5px; font-size: 10px; }
 }
+
+.wild-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 7px 2px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #6FF1DE, #2DD4BF);
+  border: 1.5px solid var(--ink);
+  font-family: 'DM Sans', sans-serif;
+  font-weight: 800;
+  font-size: clamp(7px, 0.58vw, 8.5px);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink);
+  line-height: 1.25;
+  white-space: nowrap;
+  box-shadow: 0 1.5px 0 rgba(30, 27, 75, 0.2);
+}
+.wild-status[hidden] { display: none !important; }
+.wild-slot.is-tamed { gap: 2px; }

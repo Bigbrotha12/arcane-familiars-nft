@@ -1,4 +1,4 @@
-import type { Boon, Element, HeroId, Rarity, WildId } from '../core/contracts.ts';
+import type { Boon, Element, HeroId, PlayableId, Rarity, WildId } from '../core/contracts.ts';
 
 export const FIXED_DT = 1 / 60;
 export const TITLE_ORBIT_SPEED = 0.11;
@@ -12,6 +12,34 @@ export const ISLET_NAMES = [
 ] as const;
 
 export const HERO_ORDER: readonly HeroId[] = ['cinderKit', 'cometPup', 'rippleDrake'];
+export const WILD_PLAYABLE_ORDER: readonly WildId[] = ['fernhop', 'zephyrPip', 'honeyguard'];
+export const PLAYABLE_ORDER: readonly PlayableId[] = [...HERO_ORDER, ...WILD_PLAYABLE_ORDER];
+export const ALL_TEAMS: readonly (readonly PlayableId[])[] = [
+  ['cinderKit', 'cometPup', 'rippleDrake'],
+  ['cinderKit', 'cometPup', 'fernhop'],
+  ['cinderKit', 'cometPup', 'zephyrPip'],
+  ['cinderKit', 'cometPup', 'honeyguard'],
+  ['cinderKit', 'rippleDrake', 'fernhop'],
+  ['cinderKit', 'rippleDrake', 'zephyrPip'],
+  ['cinderKit', 'rippleDrake', 'honeyguard'],
+  ['cinderKit', 'fernhop', 'zephyrPip'],
+  ['cinderKit', 'fernhop', 'honeyguard'],
+  ['cinderKit', 'zephyrPip', 'honeyguard'],
+  ['cometPup', 'rippleDrake', 'fernhop'],
+  ['cometPup', 'rippleDrake', 'zephyrPip'],
+  ['cometPup', 'rippleDrake', 'honeyguard'],
+  ['cometPup', 'fernhop', 'zephyrPip'],
+  ['cometPup', 'fernhop', 'honeyguard'],
+  ['cometPup', 'zephyrPip', 'honeyguard'],
+  ['rippleDrake', 'fernhop', 'zephyrPip'],
+  ['rippleDrake', 'fernhop', 'honeyguard'],
+  ['rippleDrake', 'zephyrPip', 'honeyguard'],
+  ['fernhop', 'zephyrPip', 'honeyguard'],
+];
+
+export type AbilityId =
+  | 'cinderDash' | 'blazeRing' | 'cometDive' | 'starGuard' | 'tideRush' | 'healingSpring'
+  | 'cloverLeap' | 'thornGarden' | 'featherBlink' | 'whirlwind' | 'honeyCharge' | 'royalGuard';
 
 export const HERO_NAMES: Record<HeroId, string> = {
   cinderKit: 'Cinder Kit',
@@ -35,8 +63,18 @@ export interface ComboStep {
   lunge: number;
 }
 
+export interface DartFan {
+  count: number;
+  spread: number;
+  damage: number;
+  speed: number;
+  range: number;
+  radius: number;
+  homing: number;
+}
+
 export interface HeroDef {
-  id: HeroId;
+  id: PlayableId;
   name: string;
   element: Element;
   hp: number;
@@ -47,39 +85,85 @@ export interface HeroDef {
   combo: ComboStep[];
   shard?: { damage: number; range: number; speed: number; radius: number };
   bolt?: { damage: number; speed: number; range: number; homing: number; radius: number };
+  darts?: DartFan;
   q: string;
   e: string;
+  qId: AbilityId;
+  eId: AbilityId;
+  role: string;
+  attack: string;
+  preferredRange: number;
+  viewScale: number;
 }
 
-export const HEROES: Record<HeroId, HeroDef> = {
+export const HEROES: Record<PlayableId, HeroDef> = {
   cinderKit: {
-    id: 'cinderKit', name: 'Cinder Kit', element: 'fire', hp: 110, speed: 7.6, radius: 0.45, height: 1.5, melee: true,
+    id: 'cinderKit', name: 'Cinder Kit', element: 'fire', hp: 118, speed: 7.6, radius: 0.45, height: 1.5, melee: true,
     combo: [
-      { windup: 0.1, active: 0.1, recovery: 0.42, damage: 18, range: 2.3, arc: 1.05, lunge: 1.0 },
-      { windup: 0.1, active: 0.1, recovery: 0.44, damage: 20, range: 2.3, arc: 1.1, lunge: 1.0 },
-      { windup: 0.16, active: 0.12, recovery: 0.54, damage: 30, range: 2.6, arc: 1.2, lunge: 2.2 },
+      { windup: 0.1, active: 0.1, recovery: 0.42, damage: 21, range: 2.3, arc: 1.05, lunge: 1.0 },
+      { windup: 0.1, active: 0.1, recovery: 0.44, damage: 23, range: 2.3, arc: 1.1, lunge: 1.0 },
+      { windup: 0.16, active: 0.12, recovery: 0.54, damage: 33, range: 2.6, arc: 1.2, lunge: 2.2 },
     ],
     q: 'Cinder Dash', e: 'Blaze Ring',
+    qId: 'cinderDash', eId: 'blazeRing', role: 'Melee brawler',
+    attack: 'Three-hit claw combo; the last swing lunges hard.', preferredRange: 1.9, viewScale: 1.35,
   },
   cometPup: {
-    id: 'cometPup', name: 'Comet Pup', element: 'light', hp: 130, speed: 7.0, radius: 0.45, height: 1.55, melee: true,
+    id: 'cometPup', name: 'Comet Pup', element: 'light', hp: 115, speed: 7.0, radius: 0.45, height: 1.55, melee: true,
     combo: [
       { windup: 0.1, active: 0.1, recovery: 0.39, damage: 15, range: 2.15, arc: 1.0, lunge: 0.9 },
       { windup: 0.1, active: 0.1, recovery: 0.4, damage: 17, range: 2.15, arc: 1.05, lunge: 0.9 },
       { windup: 0.16, active: 0.12, recovery: 0.5, damage: 24, range: 2.4, arc: 1.15, lunge: 1.8 },
     ],
-    shard: { damage: 9, range: 5.0, speed: 21, radius: 0.28 },
+    shard: { damage: 3, range: 5.0, speed: 21, radius: 0.28 },
     q: 'Comet Dive', e: 'Star Guard',
+    qId: 'cometDive', eId: 'starGuard', role: 'Mobile striker',
+    attack: 'Three-hit combo that also throws a short-range light shard.', preferredRange: 1.9, viewScale: 1.35,
   },
   rippleDrake: {
-    id: 'rippleDrake', name: 'Ripple Drake', element: 'water', hp: 95, speed: 6.8, radius: 0.45, height: 1.5, melee: false,
+    id: 'rippleDrake', name: 'Ripple Drake', element: 'water', hp: 112, speed: 6.8, radius: 0.45, height: 1.5, melee: false,
     combo: [
       { windup: 0.14, active: 0.06, recovery: 0.49, damage: 0, range: 0, arc: 0, lunge: 0 },
     ],
-    bolt: { damage: 17, speed: 19, range: 11.5, homing: 2.4, radius: 0.32 },
+    bolt: { damage: 19, speed: 19, range: 11.5, homing: 2.4, radius: 0.32 },
     q: 'Tide Rush', e: 'Healing Spring',
+    qId: 'tideRush', eId: 'healingSpring', role: 'Ranged support',
+    attack: 'Long-range water bolts that home toward foes.', preferredRange: 6.4, viewScale: 1.35,
+  },
+  fernhop: {
+    id: 'fernhop', name: 'Fernhop', element: 'earth', hp: 94, speed: 7.6, radius: 0.42, height: 1.25, melee: true,
+    combo: [
+      { windup: 0.07, active: 0.08, recovery: 0.24, damage: 7, range: 1.9, arc: 0.95, lunge: 0.8 },
+      { windup: 0.07, active: 0.08, recovery: 0.26, damage: 8, range: 1.9, arc: 1.0, lunge: 0.8 },
+      { windup: 0.14, active: 0.12, recovery: 0.45, damage: 16, range: 2.4, arc: 1.15, lunge: 1.8 },
+    ],
+    q: 'Clover Leap', e: 'Thorn Garden',
+    qId: 'cloverLeap', eId: 'thornGarden', role: 'Fast pouncer',
+    attack: 'Three quick kicks; the last one is a hopping slam.', preferredRange: 1.9, viewScale: 1.25,
+  },
+  zephyrPip: {
+    id: 'zephyrPip', name: 'Zephyr Pip', element: 'wind', hp: 98, speed: 7.8, radius: 0.36, height: 1.0, melee: false,
+    combo: [
+      { windup: 0.08, active: 0.06, recovery: 0.28, damage: 0, range: 0, arc: 0, lunge: 0 },
+    ],
+    darts: { count: 3, spread: 0.2, damage: 8, speed: 18, range: 6.5, radius: 0.23, homing: 2.2 },
+    q: 'Feather Blink', e: 'Whirlwind',
+    qId: 'featherBlink', eId: 'whirlwind', role: 'Ranged skirmisher',
+    attack: 'A short-range fan of three wind darts.', preferredRange: 4.3, viewScale: 1.25,
+  },
+  honeyguard: {
+    id: 'honeyguard', name: 'Honeyguard', element: 'earth', hp: 130, speed: 6.0, radius: 0.62, height: 2.1, melee: true,
+    combo: [
+      { windup: 0.16, active: 0.12, recovery: 0.52, damage: 16, range: 2.8, arc: 1.45, lunge: 0.9 },
+      { windup: 0.2, active: 0.14, recovery: 0.62, damage: 23, range: 3.0, arc: 1.65, lunge: 1.3 },
+    ],
+    q: 'Honey Charge', e: 'Royal Guard',
+    qId: 'honeyCharge', eId: 'royalGuard', role: 'Slow tank',
+    attack: 'Two heavy paw swings with a wide arc.', preferredRange: 2.4, viewScale: 0.875,
   },
 };
+
+export const PLAYABLES: Record<PlayableId, HeroDef> = HEROES;
 
 export const TUNING = {
   moveAccelTime: 0.08,
@@ -128,14 +212,22 @@ export const TUNING = {
     steam: { radius: 4, damage: 26, slow: 0.45, slowDur: 4, missDur: 4, missChance: 0.35 },
     prism: { chains: 4, chainRange: 6, damage: 26, supercellExtraChains: 2, supercellPerChain: 2, supercellDamage: 16 },
     solar: { radius: 3.6, damage: 46, stagger: 1.2 },
+    gale: { radius: 5.3, damage: 27, pullSpeed: 9.0, bossPullMul: 0.25 },
+    bloom: { radius: 2.9, damage: 9, hold: 1.2, heal: 2 },
   },
   abilities: {
     cinderDash: { duration: 0.22, speed: 24, radius: 1.35, damage: 24, cooldown: 13, fireRadius: 1.0, fireDur: 3.2, invuln: 0.12, knockback: 1.2 },
     blazeRing: { windup: 0.35, radius: 5, damage: 38, burnDps: 8, burnDur: 3, cooldown: 24, fireDps: 9, knockback: 1.3 },
     cometDive: { range: 9, airtime: 0.36, radius: 3.5, damage: 40, cooldown: 16, height: 2.1, electrifyDur: 3.5, knockback: 1.8 },
     starGuard: { duration: 2.5, cooldown: 26, reflectDamage: 16 },
-    tideRush: { distance: 10, speed: 15, width: 3.2, damage: 24, push: 2.2, cooldown: 16, puddleR: 1.75, puddleDur: 8, pullDamage: 15, pullPush: 1.7 },
-    healingSpring: { radius: 3.5, duration: 5, healPerSec: 7, cooldown: 22, puddleDur: 8 },
+    tideRush: { distance: 10, speed: 15, width: 3.2, damage: 26, push: 2.2, cooldown: 16, puddleR: 1.75, puddleDur: 8, pullDamage: 16, pullPush: 1.7 },
+    healingSpring: { radius: 3.5, duration: 5, healPerSec: 9, cooldown: 22, puddleDur: 8 },
+    cloverLeap: { range: 6.0, radius: 2.6, damage: 19, cooldown: 14, airtime: 0.34, height: 1.8, rootTime: 1.0, knockback: 0.8 },
+    thornGarden: { range: 6.0, radius: 2.7, duration: 4.0, tick: 0.6, damage: 5, slowFactor: 0.65, slowDur: 0.8, cooldown: 16 },
+    featherBlink: { distance: 5.5, radius: 3.4, push: 3.6, gustDuration: 1.1, cooldown: 7, invuln: 0.3 },
+    whirlwind: { range: 7.0, radius: 3.4, speed: 3.0, duration: 3.2, pull: 8.0, tick: 0.4, damage: 11, cooldown: 11, castAhead: 4.0 },
+    honeyCharge: { duration: 0.6, speed: 18, radius: 1.4, damage: 16, cooldown: 16, push: 2.0, carryStun: 0.7, invuln: 0.15 },
+    royalGuard: { radius: 4.8, duration: 3.0, damageMul: 0.5, cooldown: 30 },
   },
   enemies: {
     spawnGrace: 0.6,
@@ -366,15 +458,21 @@ export function tokensForIslet(islet: number): number {
   return TUNING.enemyMaxTokens;
 }
 
-export type ReactionKind = 'steam' | 'prism' | 'solar';
+export type ReactionKind = 'steam' | 'prism' | 'solar' | 'gale' | 'bloom';
 
 export const REACTION_NAMES: Record<ReactionKind, string> = {
   steam: 'Steam Burst!',
   prism: 'Prism Arc!',
   solar: 'Solar Flare!',
+  gale: 'Gale!',
+  bloom: 'Bloom!',
 };
 
 export function reactionKind(a: Element, b: Element): ReactionKind | null {
+  if (a === b) return null;
+  if (a === 'wind' || b === 'wind') return 'gale';
+  if ((a === 'earth' && (b === 'fire' || b === 'water' || b === 'light'))
+    || (b === 'earth' && (a === 'fire' || a === 'water' || a === 'light'))) return 'bloom';
   if ((a === 'fire' && b === 'water') || (a === 'water' && b === 'fire')) return 'steam';
   if ((a === 'water' && b === 'light') || (a === 'light' && b === 'water')) return 'prism';
   if ((a === 'fire' && b === 'light') || (a === 'light' && b === 'fire')) return 'solar';
@@ -515,6 +613,28 @@ export const BOON_DEFS: BoonDef[] = [
 ];
 
 export const BOON_BY_ID: Record<string, BoonDef> = Object.fromEntries(BOON_DEFS.map((b) => [b.id, b]));
+
+/** Boons whose trigger needs a particular starter kit are only offered when that kit is on the team. */
+export function boonUsefulForTeam(id: string, team: readonly PlayableId[]): boolean {
+  const has = (pid: PlayableId): boolean => team.includes(pid);
+  switch (id) {
+    case 'wildfire':
+    case 'hearth':
+      return has('cinderKit');
+    case 'undertow':
+    case 'riptide':
+      return has('rippleDrake');
+    case 'shootingStars':
+    case 'cometTail':
+      return has('cometPup');
+    case 'steamEngine':
+      return has('cinderKit') && has('rippleDrake');
+    case 'supercell':
+      return has('rippleDrake') && has('cometPup');
+    default:
+      return true;
+  }
+}
 
 export const BOON_PREFS = [
   'relayRunner', 'supercell', 'steamEngine', 'wildfire', 'shootingStars', 'hearth', 'undertow',

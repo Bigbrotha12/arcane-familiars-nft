@@ -2426,6 +2426,77 @@ def sfx_footstep(rng, v):
     return finish_sfx(y, peak_db=-4.0, fade_out=0.008)
 
 
+def sfx_gale(rng, v):
+    total = 1.05 + 0.08 * v
+    n = int(total * SR)
+    y = np.zeros(n)
+    # inward airy suction: rising bandpass noise that swells toward the burst
+    sn = int((0.48 + 0.04 * v) * SR)
+    ts = tt(sn)
+    u = ts / (sn / SR)
+    fc = (250 + 1650 * u ** 1.75) * (1 + 0.07 * v)
+    suction = svf_bp(white(sn, rng), fc, q=0.42) * (u ** 1.7)
+    air = svf_bp(white(sn, rng), fc * 1.75, q=0.5) * (u ** 2.1)
+    hum = sine(90 + 75 * u, sn) * (u ** 1.45)
+    y[:sn] += suction * 0.95 + air * 0.42 + hum * 0.32
+    # soft burst
+    bst = int(0.44 * SR)
+    bn = min(n - bst, int(0.62 * SR))
+    tb = tt(bn)
+    burst_noise = bandpass(white(bn, rng), 420, 3200) * exp_env(bn, 0.12, 0.005)
+    burst_body = bandpass(white(bn, rng), 160, 700) * exp_env(bn, 0.16, 0.008)
+    burst_thump = sine(62 + 38 * np.exp(-tb / 0.06), bn) * exp_env(bn, 0.11, 0.004)
+    shimmer = np.zeros(bn)
+    for i, pitch in enumerate([86, 88, 90] if v == 0 else [88, 90, 93]):
+        f = freq_of(pitch) * rng.uniform(0.995, 1.005)
+        shimmer += (0.08 - i * 0.015) * np.sin(2 * np.pi * f * tb + i) * np.exp(-tb / (0.14 + i * 0.03))
+    y[bst:bst + bn] += burst_noise * 0.85 + burst_body * 0.6 + burst_thump * 0.55 + shimmer
+    # airy tail
+    y += bandpass(white(n, rng), 380, 2200) * exp_env(n, 0.3, 0.04) * 0.16
+    y = lowpass(y, 5200)
+    y = np.tanh(y * 1.1) / 1.1
+    return finish_sfx(reverb_mono(y, 0.24, 0.32, 0.8, seed=410 + v), peak_db=-3.0, fade_in=0.004, fade_out=0.03)
+
+
+def sfx_bloom(rng, v):
+    dur = 1.0 + 0.05 * v
+    n = int(dur * SR)
+    t = tt(n)
+    y = np.zeros(n)
+    # warm low note (D2/A2/D3 or D2/G2/D3)
+    notes = [(38, 0.42), (45, 0.24), (50, 0.16)] if v == 0 else [(38, 0.4), (43, 0.2), (50, 0.18)]
+    for pitch, amp in notes:
+        f = freq_of(pitch)
+        env = (1 - np.exp(-t / 0.055)) * np.exp(-t / 0.48)
+        tone = np.sin(2 * np.pi * f * t) + 0.28 * np.sin(4 * np.pi * f * t) + 0.12 * np.sin(6 * np.pi * f * t)
+        y += amp * lowpass(tone, 620) * env
+    # woody stick-slip creak
+    cn = int(0.36 * SR)
+    tc = tt(cn)
+    uc = tc / 0.36
+    rate = (27 + 5 * v) * (1 + 0.04 * np.sin(2 * np.pi * 6 * tc))
+    f_creak = (145 + 120 * uc ** 1.4) * (1 + 0.05 * v)
+    slip = 0.3 + 0.7 * (0.5 + 0.5 * np.sin(2 * np.pi * rate * tc)) ** 2.2
+    creak = bandpass(saw(f_creak, cn) * slip, 240, 1300)
+    creak += 0.35 * bandpass(white(cn, rng), 320, 1400) * (0.4 + 0.6 * np.sin(2 * np.pi * rate * tc) ** 2)
+    creak *= np.sin(np.pi * uc) ** 1.25
+    y[:cn] += creak * 0.72
+    # leafy pop + rustle
+    pst = int((0.31 + 0.03 * v) * SR)
+    pn = min(n - pst, int(0.5 * SR))
+    tp = tt(pn)
+    pop = bandpass(white(pn, rng), 700, 4200) * exp_env(pn, 0.05, 0.002)
+    pop += 0.45 * bandpass(white(pn, rng), 1500, 5000) * exp_env(pn, 0.022, 0.001)
+    pop += 0.45 * sine(115 + 65 * np.exp(-tp / 0.045), pn) * exp_env(pn, 0.07, 0.002)
+    rustle = np.zeros(pn)
+    add_crackles(rustle, rng, 10 + 3 * v, 1700, 4800, dur_range=(0.008, 0.03), gain=0.35, span=(0.04, 0.8))
+    pop += rustle * 0.65
+    y[pst:pst + pn] += pop * 0.95
+    y = lowpass(y, 5000)
+    y = np.tanh(y * 1.12) / 1.12
+    return finish_sfx(reverb_mono(y, 0.22, 0.3, 0.8, seed=420 + v), peak_db=-2.2, fade_in=0.002, fade_out=0.03)
+
+
 SFX_FUNCS = {
     "uiHover": sfx_uiHover, "uiClick": sfx_uiClick, "uiPick": sfx_uiPick,
     "swing1": lambda r, v: sfx_swing(r, v, 0),
@@ -2444,6 +2515,7 @@ SFX_FUNCS = {
     "bossCharge": sfx_bossCharge, "bossPhase": sfx_bossPhase,
     "victory": sfx_victory, "defeat": sfx_defeat, "footstep": sfx_footstep,
     "abilityReady": sfx_abilityReady, "denied": sfx_denied, "tutorialStep": sfx_tutorialStep,
+    "gale": sfx_gale, "bloom": sfx_bloom,
 }
 
 SFX_VARIANTS = {
@@ -2457,6 +2529,7 @@ SFX_VARIANTS = {
     "bridge": 1, "barrier": 1, "arenaClear": 1, "bossRoar": 1,
     "bossCharge": 1, "bossPhase": 1, "victory": 1, "defeat": 1, "footstep": 3,
     "hitHeavy": 2, "abilityReady": 2, "denied": 2, "tutorialStep": 2,
+    "gale": 2, "bloom": 2,
 }
 
 
@@ -2831,9 +2904,15 @@ def write_mix_wav(x, path):
     return path
 
 
-def bake_sfx(manifest, verify):
+def bake_sfx(manifest, verify, only_names=None):
     print("  synthesising SFX...")
+    if only_names is not None:
+        unknown = [n for n in only_names if n not in SFX_FUNCS]
+        if unknown:
+            raise ValueError(f"unknown SFX names: {unknown}")
     for name, func in SFX_FUNCS.items():
+        if only_names is not None and name not in only_names:
+            continue
         nvar = SFX_VARIANTS[name]
         files = []
         for v in range(nvar):
@@ -2874,7 +2953,7 @@ def make_spectrograms():
     targets = list((OUT / "music").glob("*.ogg")) + list((OUT / "ambient").glob("*.ogg"))
     targets += [OUT / "sfx" / f"{n}_1.ogg" for n in
                 ("hit", "critHit", "hitHeavy", "abilityReady", "denied", "tutorialStep",
-                 "fireBurst", "waterBurst", "lightBurst", "bossRoar", "tameLoop", "solarFlare", "victory")]
+                 "gale", "bloom", "fireBurst", "waterBurst", "lightBurst", "bossRoar", "tameLoop", "solarFlare", "victory")]
     for p in targets:
         if p.exists():
             render_spectrogram(p, spec_dir / (p.stem + ".png"))
@@ -2882,9 +2961,15 @@ def make_spectrograms():
 
 def main():
     only = None
+    only_sfx = None
     args = sys.argv[1:]
     if "--only" in args:
-        only = args[args.index("--only") + 1]
+        raw_only = args[args.index("--only") + 1]
+        if raw_only.startswith("sfx:"):
+            only = "sfx"
+            only_sfx = [n.strip() for n in raw_only[4:].split(",") if n.strip()]
+        else:
+            only = raw_only
     CACHE.mkdir(parents=True, exist_ok=True)
     (OUT / "music").mkdir(parents=True, exist_ok=True)
     (OUT / "sfx").mkdir(parents=True, exist_ok=True)
@@ -2900,7 +2985,7 @@ def main():
         print("Rendering music...")
         bake_music(ir_path, manifest, verify)
     if only is None or only == "sfx":
-        bake_sfx(manifest, verify)
+        bake_sfx(manifest, verify, only_sfx)
     if only is None or only == "ambient":
         bake_ambient(manifest, verify)
 

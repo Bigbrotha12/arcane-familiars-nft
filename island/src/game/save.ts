@@ -1,7 +1,9 @@
-import type { Settings, WildId } from '../core/contracts.ts';
+import type { PlayableId, Settings, WildId } from '../core/contracts.ts';
+import { HERO_ORDER, PLAYABLE_ORDER } from './tuning.ts';
 
 export interface SaveData {
   tamed: WildId[];
+  team: PlayableId[];
   bestSeconds: number | null;
   tutorialDone: boolean;
   settings: Settings;
@@ -13,8 +15,37 @@ export function defaultSettings(): Settings {
   return { music: 0.7, sfx: 0.85, shake: true, quality: 'high', aim: 'auto' };
 }
 
+export function starterTeam(): PlayableId[] {
+  return [...HERO_ORDER];
+}
+
+export function isPlayableId(value: unknown): value is PlayableId {
+  return typeof value === 'string' && (PLAYABLE_ORDER as readonly string[]).includes(value);
+}
+
+/** Shape check only: exactly three different known playable familiars. */
+export function isPlayableTeam(value: unknown): value is PlayableId[] {
+  if (!Array.isArray(value) || value.length !== 3) return false;
+  if (!value.every(isPlayableId)) return false;
+  return new Set(value).size === 3;
+}
+
+/** Saved/selected team check: three different familiars that are starters or unlocked in `tamed`. */
+export function validTeamForUnlocked(value: unknown, tamed: readonly WildId[]): PlayableId[] {
+  if (!isPlayableTeam(value)) return starterTeam();
+  for (const id of value) {
+    if ((HERO_ORDER as readonly string[]).includes(id)) continue;
+    if (!(tamed as readonly string[]).includes(id)) return starterTeam();
+  }
+  return [...value];
+}
+
+export function unlockedWilds(save: Pick<SaveData, 'tamed'>): WildId[] {
+  return save.tamed.filter((id): id is WildId => id === 'fernhop' || id === 'zephyrPip' || id === 'honeyguard');
+}
+
 export function defaultSave(): SaveData {
-  return { tamed: [], bestSeconds: null, tutorialDone: false, settings: defaultSettings() };
+  return { tamed: [], team: starterTeam(), bestSeconds: null, tutorialDone: false, settings: defaultSettings() };
 }
 
 function storage(): Storage | null {
@@ -48,8 +79,11 @@ export function loadSave(): SaveData {
       quality: s.quality === 'low' ? 'low' : 'high',
       aim: s.aim === 'mouse' ? 'mouse' : 'auto',
     };
+    const cleanTamed = Array.from(new Set(tamed));
     return {
-      tamed: Array.from(new Set(tamed)), bestSeconds: best,
+      tamed: cleanTamed,
+      team: validTeamForUnlocked(parsed.team, cleanTamed),
+      bestSeconds: best,
       tutorialDone: parsed.tutorialDone === true, settings,
     };
   } catch {
@@ -67,11 +101,13 @@ export function writeSave(data: SaveData): void {
   }
 }
 
-export function addTamed(data: SaveData, id: WildId): void {
+export function addTamed(data: SaveData, id: WildId): boolean {
   if (!data.tamed.includes(id)) {
     data.tamed = [...data.tamed, id];
     writeSave(data);
+    return true;
   }
+  return false;
 }
 
 export function recordBest(data: SaveData, seconds: number): boolean {

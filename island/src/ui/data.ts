@@ -1,4 +1,5 @@
-import type { Element, HeroId, WildId } from '../core/contracts.ts';
+import type { Element, HeroId, PlayableId, WildId } from '../core/contracts.ts';
+import { PLAYABLES as STATS } from '../game/tuning.ts';
 
 export interface ElementInfo {
   key: Element | 'arcane';
@@ -23,48 +24,92 @@ export function elementInfo(el: Element | null | undefined): ElementInfo {
   return ELEMENTS[el ?? 'arcane'];
 }
 
+export type AbilityIcon =
+  | 'dash' | 'ring' | 'dive' | 'shield' | 'wave' | 'spring'
+  | 'clover' | 'thorn' | 'blink' | 'whirlwind' | 'charge' | 'guard';
+
 export interface AbilityInfo {
   name: string;
-  icon: 'dash' | 'ring' | 'dive' | 'shield' | 'wave' | 'spring';
+  icon: AbilityIcon;
   desc: string;
 }
 
-export interface HeroInfo {
-  id: HeroId;
+export interface PlayableInfo {
+  id: PlayableId;
   name: string;
   shortName: string;
   element: Element;
   portrait: string;
   color: string;
+  role: string;
+  hp: number;
+  speed: number;
   attack: string;
   q: AbilityInfo;
   e: AbilityInfo;
 }
 
-export const HERO_ORDER: HeroId[] = ['cinderKit', 'cometPup', 'rippleDrake'];
+export const STARTER_ORDER: HeroId[] = ['cinderKit', 'cometPup', 'rippleDrake'];
+export const WILD_ORDER: WildId[] = ['fernhop', 'zephyrPip', 'honeyguard'];
+export const PLAYABLE_ORDER: PlayableId[] = [...STARTER_ORDER, ...WILD_ORDER];
 
-export const HEROES: Record<HeroId, HeroInfo> = {
+export const PLAYABLES: Record<PlayableId, PlayableInfo> = {
   cinderKit: {
     id: 'cinderKit', name: 'Cinder Kit', shortName: 'Cinder', element: 'fire',
     portrait: './ui/cinderKit.webp', color: '#F97316',
-    attack: 'Melee three-hit claw combo; the last slash lunges forward.',
-    q: { name: 'Cinder Dash', icon: 'dash', desc: 'Flame dash that damages foes on contact, ignites grass in your path and briefly makes you invulnerable.' },
-    e: { name: 'Blaze Ring', icon: 'ring', desc: 'Short windup, then a ring of fire bursts around you, damaging and burning nearby enemies.' },
+    role: 'Melee brawler', hp: STATS.cinderKit.hp, speed: STATS.cinderKit.speed,
+    attack: 'Three-hit claw combo; the last swing lunges hard.',
+    q: { name: 'Cinder Dash', icon: 'dash', desc: 'Dash through foes, leaving a trail of fire.' },
+    e: { name: 'Blaze Ring', icon: 'ring', desc: 'A ring of fire bursts around you and burns everyone it touches.' },
   },
   cometPup: {
     id: 'cometPup', name: 'Comet Pup', shortName: 'Comet', element: 'light',
     portrait: './ui/cometPup.webp', color: '#FFD15C',
-    attack: 'Melee bites that also throw a short star shard.',
-    q: { name: 'Comet Dive', icon: 'dive', desc: 'Leap up to 9 m and slam down in a 3.5 m circle; electrifies any puddle you land on.' },
-    e: { name: 'Star Guard', icon: 'shield', desc: 'Shield the whole team for 2.5 s; the shield reflects enemy projectiles.' },
+    role: 'Mobile striker', hp: STATS.cometPup.hp, speed: STATS.cometPup.speed,
+    attack: 'Three-hit combo that also throws a short-range light shard.',
+    q: { name: 'Comet Dive', icon: 'dive', desc: 'Leap at your target and slam down. Electrifies puddles.' },
+    e: { name: 'Star Guard', icon: 'shield', desc: 'Shield the whole team for a moment and bounce shots back.' },
   },
   rippleDrake: {
     id: 'rippleDrake', name: 'Ripple Drake', shortName: 'Ripple', element: 'water',
     portrait: './ui/rippleDrake.webp', color: '#3B9CF6',
-    attack: 'Ranged water bolts with light homing.',
-    q: { name: 'Tide Rush', icon: 'wave', desc: 'Send a 10 m wave that damages and shoves enemies back, leaving puddles in its wake.' },
-    e: { name: 'Healing Spring', icon: 'spring', desc: 'A spring for 5 s: stand inside to heal 7 HP per second, and the ground stays wet.' },
+    role: 'Ranged support', hp: STATS.rippleDrake.hp, speed: STATS.rippleDrake.speed,
+    attack: 'Long-range water bolts that home toward foes.',
+    q: { name: 'Tide Rush', icon: 'wave', desc: 'A long wave that shoves foes back and leaves puddles.' },
+    e: { name: 'Healing Spring', icon: 'spring', desc: 'Stand in the spring to heal. Leaves the ground wet.' },
   },
+  fernhop: {
+    id: 'fernhop', name: 'Fernhop', shortName: 'Fern', element: 'earth',
+    portrait: './ui/fernhop.webp', color: '#10B981',
+    role: 'Fast pouncer', hp: STATS.fernhop.hp, speed: STATS.fernhop.speed,
+    attack: 'Three quick kicks; the last one is a hopping slam.',
+    q: { name: 'Clover Leap', icon: 'clover', desc: 'Hop onto your target and slam, rooting small foes.' },
+    e: { name: 'Thorn Garden', icon: 'thorn', desc: 'A patch of thorns that hurts and slows foes inside.' },
+  },
+  zephyrPip: {
+    id: 'zephyrPip', name: 'Zephyr Pip', shortName: 'Zephyr', element: 'wind',
+    portrait: './ui/zephyrPip.webp', color: '#22D3EE',
+    role: 'Ranged skirmisher', hp: STATS.zephyrPip.hp, speed: STATS.zephyrPip.speed,
+    attack: 'A short-range fan of three wind darts.',
+    q: { name: 'Feather Blink', icon: 'blink', desc: 'Blink away and leave a gust that shoves foes back.' },
+    e: { name: 'Whirlwind', icon: 'whirlwind', desc: 'A drifting tornado that pulls foes together.' },
+  },
+  honeyguard: {
+    id: 'honeyguard', name: 'Honeyguard', shortName: 'Honey', element: 'earth',
+    portrait: './ui/honeyguard.webp', color: '#10B981',
+    role: 'Slow tank', hp: STATS.honeyguard.hp, speed: STATS.honeyguard.speed,
+    attack: 'Two heavy paw swings with a wide arc.',
+    q: { name: 'Honey Charge', icon: 'charge', desc: 'A long charge that carries small foes along.' },
+    e: { name: 'Royal Guard', icon: 'guard', desc: 'Draw nearby foes to you and take half damage for a moment.' },
+  },
+};
+
+/** Compatibility views over PLAYABLES for starter and wild subsets. */
+export const HERO_ORDER: HeroId[] = STARTER_ORDER;
+export const HEROES: Record<HeroId, PlayableInfo> = {
+  cinderKit: PLAYABLES.cinderKit,
+  cometPup: PLAYABLES.cometPup,
+  rippleDrake: PLAYABLES.rippleDrake,
 };
 
 export interface WildInfo {
@@ -75,12 +120,10 @@ export interface WildInfo {
   color: string;
 }
 
-export const WILD_ORDER: WildId[] = ['fernhop', 'zephyrPip', 'honeyguard'];
-
 export const WILDS: Record<WildId, WildInfo> = {
-  fernhop: { id: 'fernhop', name: 'Fernhop', element: 'earth', portrait: './ui/fernhop.webp', color: '#10B981' },
-  zephyrPip: { id: 'zephyrPip', name: 'Zephyr Pip', element: 'wind', portrait: './ui/zephyrPip.webp', color: '#22D3EE' },
-  honeyguard: { id: 'honeyguard', name: 'Honeyguard', element: 'earth', portrait: './ui/honeyguard.webp', color: '#F59E0B' },
+  fernhop: { id: 'fernhop', name: PLAYABLES.fernhop.name, element: PLAYABLES.fernhop.element, portrait: PLAYABLES.fernhop.portrait, color: PLAYABLES.fernhop.color },
+  zephyrPip: { id: 'zephyrPip', name: PLAYABLES.zephyrPip.name, element: PLAYABLES.zephyrPip.element, portrait: PLAYABLES.zephyrPip.portrait, color: PLAYABLES.zephyrPip.color },
+  honeyguard: { id: 'honeyguard', name: PLAYABLES.honeyguard.name, element: PLAYABLES.honeyguard.element, portrait: PLAYABLES.honeyguard.portrait, color: PLAYABLES.honeyguard.color },
 };
 
 export const elementColorVar = (el: Element | null | undefined): string => elementInfo(el).color;

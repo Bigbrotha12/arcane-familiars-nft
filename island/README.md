@@ -15,9 +15,11 @@ and Honeyguard draws enemies onto its slam. Taming a creature or clearing an isl
 fallen familiars back. Crystals are collected by walking near them: heal crystals when a
 standing familiar is hurt, and cooldown crystals when an ability is cooling down.
 
+Taming a creature once also makes it playable: pick any three familiars before a run.
+
 Design: `docs/SPEC.md`. Audio: `docs/AUDIO.md`. Credits: `public/CREDITS.txt`.
 
 - `npm run bake:creatures` / `npm run bake:audio` regenerate `public/creatures` and `public/audio`.
-- `index.html?autoplay=1&skip=0..4&seed=n` lets the bot play from a given islet.
+- `index.html?autoplay=1&skip=0..4&seed=n&team=a,b,c` lets the bot play from a given islet.
 - `scripts/playthrough.mjs` and `scripts/film.mjs` drive a real browser for checks
   (set `PLAYWRIGHT_DIR` to an installed Playwright).

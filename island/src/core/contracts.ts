@@ -11,7 +11,9 @@ export const ELEMENT_COLOR: Record<Element, number> = {
 
 export type HeroId = 'cinderKit' | 'cometPup' | 'rippleDrake';
 export type WildId = 'fernhop' | 'zephyrPip' | 'honeyguard';
-export type CreatureId = HeroId | WildId | 'meadowGuardian';
+/** Anyone who can be on the team: the starters, plus wild familiars once tamed. */
+export type PlayableId = HeroId | WildId;
+export type CreatureId = PlayableId | 'meadowGuardian';
 
 export type AnimName =
   | 'attack1' | 'attack2' | 'attack3' // quick melee swipes, impact at 40% of duration
@@ -139,7 +141,8 @@ export type SfxName =
   | 'bridge' | 'barrier' | 'arenaClear' | 'bossRoar' | 'bossCharge' | 'bossPhase' | 'victory' | 'defeat' | 'footstep'
   | 'hitHeavy' // finisher and heavy blow, deep thump
   | 'abilityReady' | 'denied' // cooldown finished; pressed too early
-  | 'tutorialStep'; // step completed
+  | 'tutorialStep' // step completed
+  | 'gale' | 'bloom'; // wind and earth reactions
 export type MusicState = 'title' | 'explore' | 'battle' | 'boss' | 'victory' | 'defeat' | 'none';
 
 export interface AudioSystem {
@@ -156,7 +159,7 @@ export interface AudioSystem {
 }
 
 export interface HeroHud {
-  id: HeroId; name: string; element: Element; hp: number; maxHp: number; active: boolean; down: boolean;
+  id: PlayableId; name: string; element: Element; hp: number; maxHp: number; active: boolean; down: boolean;
   /** 0..1 remaining cooldown; swap is the tag-in cooldown. */
   cooldowns: { q: number; e: number; swap: number };
   /** Same cooldowns in seconds left, for the countdown numbers. */
@@ -165,6 +168,7 @@ export interface HeroHud {
 /** Counters that go up by one each time the player presses something that is not ready. */
 export interface DeniedCounts { q: number; e: number; dodge: number; swap: number }
 export interface HudState {
+  /** Always three, in team order (keys 1, 2, 3). */
   heroes: HeroHud[];
   dodge: number;
   /** Seconds until the next dodge charge, 0 when full. */
@@ -181,7 +185,7 @@ export interface HudState {
 
 export type Rarity = 'common' | 'rare' | 'epic';
 export interface Boon { id: string; name: string; description: string; element: Element | null; rarity: Rarity }
-export interface RunSummary { won: boolean; seconds: number; defeated: number; tamed: WildId[]; bestCombo: number; reactions: number; boons: Boon[] }
+export interface RunSummary { won: boolean; seconds: number; defeated: number; tamed: WildId[]; bestCombo: number; reactions: number; boons: Boon[]; team: PlayableId[]; /** Tamed for the first time ever in this run. */ unlocked: WildId[] }
 /** auto: keyboard only, the familiar faces where it moves and attacks lock on. mouse: the cursor aims. */
 export type AimMode = 'auto' | 'mouse';
 export interface Settings { music: number; sfx: number; shake: boolean; quality: 'high' | 'low'; aim: AimMode }
@@ -194,6 +198,8 @@ export interface UiSystem {
   showGate(): Promise<void>;
   /** tutorialDone = false makes Play lead into the tutorial and says so. */
   showTitle(options: { tamed: WildId[]; bestSeconds: number | null; tutorialDone: boolean }): Promise<'play' | 'tutorial'>;
+  /** Pick three different familiars. Shown only when something is unlocked. Resolves null when the player goes back to the title. */
+  showTeamSelect(options: { unlocked: WildId[]; team: PlayableId[] }): Promise<PlayableId[] | null>;
   /** Tutorial panel for the current step, or null to hide it. onTutorialSkip fires from its skip button. */
   tutorial(view: TutorialView | null): void;
   onTutorialSkip: (() => void) | null;
@@ -207,7 +213,7 @@ export interface UiSystem {
   hint(text: string | null): void;
   showSummary(summary: RunSummary): Promise<'retry' | 'title'>;
   /** Toggles the pause and settings menu; resolves when it closes. */
-  showPause(settings: Settings): Promise<{ action: 'resume' | 'restart' | 'title'; settings: Settings }>;
+  showPause(settings: Settings, team: PlayableId[]): Promise<{ action: 'resume' | 'restart' | 'title'; settings: Settings }>;
   damageVignette(strength: number): void;
   onSettingsChanged: ((settings: Settings) => void) | null;
 }

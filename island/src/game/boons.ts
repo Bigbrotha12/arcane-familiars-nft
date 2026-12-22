@@ -1,5 +1,5 @@
-import type { Boon, Element, Rarity } from '../core/contracts.ts';
-import { BOON_BY_ID, BOON_DEFS, TUNING } from './tuning.ts';
+import type { Boon, Element, PlayableId, Rarity } from '../core/contracts.ts';
+import { BOON_BY_ID, BOON_DEFS, HERO_ORDER, TUNING, boonUsefulForTeam } from './tuning.ts';
 import type { BoonDef } from './tuning.ts';
 import { pickWeighted } from './util.ts';
 import type { Rng } from './util.ts';
@@ -14,12 +14,14 @@ export function publicBoon(def: BoonDef): Boon {
   return { id: def.id, name: def.name, description: def.description, element: def.element, rarity: def.rarity };
 }
 
-export function rollBoonChoices(owned: readonly string[], rng: Rng, count = TUNING.boons.offerCount): Boon[] {
+export function rollBoonChoices(
+  owned: readonly string[], rng: Rng, count = TUNING.boons.offerCount, team: readonly PlayableId[] = HERO_ORDER,
+): Boon[] {
   const taken = new Set(owned);
   const result: Boon[] = [];
   const rarities: Rarity[] = ['common', 'rare', 'epic'];
   while (result.length < count) {
-    const pool = BOON_DEFS.filter((b) => !taken.has(b.id));
+    const pool = BOON_DEFS.filter((b) => !taken.has(b.id) && boonUsefulForTeam(b.id, team));
     if (pool.length === 0) break;
     const byRarity = rarities
       .map((r) => pool.filter((b) => b.rarity === r))

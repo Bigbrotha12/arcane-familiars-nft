@@ -1,10 +1,11 @@
-import type { AimMode, Boon, HudState, RunSummary, Settings, TutorialView, UiSystem, WildId } from '../core/contracts.ts';
+import type { AimMode, Boon, HudState, PlayableId, RunSummary, Settings, TutorialView, UiSystem, WildId } from '../core/contracts.ts';
 import './base.css';
 import './title.css';
 import './hud.css';
 import './gate.css';
 import './tutorial.css';
 import './screens.css';
+import './team.css';
 import { BannerView } from './banner.ts';
 import { BoonScreen } from './boon.ts';
 import { GateScreen } from './gate.ts';
@@ -13,6 +14,7 @@ import { HudView } from './hud.ts';
 import { PauseScreen } from './pause.ts';
 import { SummaryScreen } from './summary.ts';
 import { TitleScreen } from './title.ts';
+import { TeamSelectScreen } from './team.ts';
 import { TutorialPanel } from './tutorial.ts';
 
 export function createUi(root: HTMLElement): UiSystem {
@@ -29,6 +31,7 @@ export function createUi(root: HTMLElement): UiSystem {
   const hint = new HintView();
   const pause = new PauseScreen();
   const summary = new SummaryScreen();
+  const teamSelect = new TeamSelectScreen();
 
   container.append(
     hud.vignette,
@@ -40,6 +43,7 @@ export function createUi(root: HTMLElement): UiSystem {
     boon.layer,
     pause.layer,
     summary.layer,
+    teamSelect.layer,
     gate.layer,
   );
 
@@ -97,9 +101,15 @@ export function createUi(root: HTMLElement): UiSystem {
     showSummary(runSummary: RunSummary): Promise<'retry' | 'title'> {
       return summary.show(runSummary);
     },
-    showPause(settings: Settings): Promise<{ action: 'resume' | 'restart' | 'title'; settings: Settings }> {
+    showTeamSelect(options: { unlocked: WildId[]; team: PlayableId[] }): Promise<PlayableId[] | null> {
+      hud.show(false);
+      hint.show(null);
+      tutorial.update(null);
+      return teamSelect.show(options);
+    },
+    showPause(settings: Settings, team: PlayableId[]): Promise<{ action: 'resume' | 'restart' | 'title'; settings: Settings }> {
       if (settings.aim !== currentAim) applyAim(settings.aim);
-      return pause.show(settings);
+      return pause.show(settings, team);
     },
     damageVignette(strength: number): void {
       hud.damageVignette(strength);

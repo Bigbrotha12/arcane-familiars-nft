@@ -34,7 +34,7 @@ export const SFX_NAMES: SfxName[] = [
   'fireCast', 'fireBurst', 'waterCast', 'waterBurst', 'lightCast', 'lightBurst', 'windCast', 'earthSlam',
   'steam', 'prism', 'solarFlare', 'heal', 'warn', 'tameLoop', 'tameSuccess', 'enemyFaint', 'heroFaint',
   'bridge', 'barrier', 'arenaClear', 'bossRoar', 'bossCharge', 'bossPhase', 'victory', 'defeat', 'footstep',
-  'hitHeavy', 'abilityReady', 'denied', 'tutorialStep',
+  'hitHeavy', 'abilityReady', 'denied', 'tutorialStep', 'gale', 'bloom',
 ];
 
 export const SFX_VARIANTS: Record<SfxName, number> = {
@@ -47,7 +47,7 @@ export const SFX_VARIANTS: Record<SfxName, number> = {
   tameLoop: 1, tameSuccess: 1, enemyFaint: 2, heroFaint: 1,
   bridge: 1, barrier: 1, arenaClear: 1, bossRoar: 1,
   bossCharge: 1, bossPhase: 1, victory: 1, defeat: 1, footstep: 3,
-  hitHeavy: 2, abilityReady: 2, denied: 2, tutorialStep: 2,
+  hitHeavy: 2, abilityReady: 2, denied: 2, tutorialStep: 2, gale: 2, bloom: 2,
 };
 
 export const SFX_GAIN: Record<SfxName, number> = {
@@ -60,7 +60,7 @@ export const SFX_GAIN: Record<SfxName, number> = {
   tameLoop: 0.42, tameSuccess: 0.72, enemyFaint: 0.55, heroFaint: 0.7,
   bridge: 0.7, barrier: 0.62, arenaClear: 0.78, bossRoar: 0.9,
   bossCharge: 0.72, bossPhase: 0.92, victory: 0.75, defeat: 0.72, footstep: 0.3,
-  hitHeavy: 0.95, abilityReady: 0.42, denied: 0.5, tutorialStep: 0.55,
+  hitHeavy: 0.95, abilityReady: 0.42, denied: 0.5, tutorialStep: 0.55, gale: 0.78, bloom: 0.78,
 };
 
 export interface DuckSpec {
@@ -81,6 +81,8 @@ export const BIG_HITS: Partial<Record<SfxName, DuckSpec>> = {
   prism: { amount: 0.28, hold: 0.09, release: 0.34, intensity: 0.12 },
   solarFlare: { amount: 0.4, hold: 0.14, release: 0.45, intensity: 0.22 },
   heal: { amount: 0.08, hold: 0.04, release: 0.2, intensity: 0.02 },
+  gale: { amount: 0.24, hold: 0.08, release: 0.32, intensity: 0.08 },
+  bloom: { amount: 0.22, hold: 0.08, release: 0.3, intensity: 0.07 },
   tameSuccess: { amount: 0.2, hold: 0.08, release: 0.3, intensity: 0.06 },
   arenaClear: { amount: 0.3, hold: 0.12, release: 0.4, intensity: 0.1 },
   bridge: { amount: 0.24, hold: 0.1, release: 0.35, intensity: 0.06 },
