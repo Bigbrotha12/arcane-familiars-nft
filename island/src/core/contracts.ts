@@ -252,6 +252,23 @@ export interface DeniedCounts {
   dodge: number;
   swap: number;
 }
+export interface HudAlly {
+  id: number;
+  wild: WildId;
+  name: string;
+  level: number;
+  attackSeq: number;
+}
+
+export interface HudBoon {
+  id: string;
+  name: string;
+  description: string;
+  element: Element | null;
+  rarity: Rarity;
+  procs: number;
+}
+
 export interface HudState {
   /** Always three, in team order (keys 1, 2, 3). */
   heroes: HeroHud[];
@@ -271,7 +288,11 @@ export interface HudState {
     wavering: boolean;
     targeted: boolean;
   }[];
+  /** Newest ally, kept for older consumers; `allies` carries the full list. */
   assist: { id: WildId; name: string } | null;
+  allies?: HudAlly[];
+  kindred?: boolean;
+  boons?: HudBoon[];
   objective: string;
 }
 
@@ -340,7 +361,8 @@ export interface UiSystem {
   /** Toggles the pause and settings menu; resolves when it closes. */
   showPause(
     settings: Settings,
-    team: PlayableId[]
+    team: PlayableId[],
+    boons?: Boon[]
   ): Promise<{ action: 'resume' | 'restart' | 'title'; settings: Settings }>;
   damageVignette(strength: number): void;
   onSettingsChanged: ((settings: Settings) => void) | null;

@@ -104,6 +104,8 @@ export class RunFlow {
   private hudBoss: NonNullable<HudState['boss']> = { name: 'Meadow Guardian', hp: 0, maxHp: 1500, phase: 1 };
   private hudTame: NonNullable<HudState['tamePrompt']> = { name: '', progress: 0, screenX: 0, screenY: 0 };
   private hudAssist: NonNullable<HudState['assist']> = { id: 'fernhop', name: '' };
+  private hudAllies: NonNullable<HudState['allies']> = [];
+  private hudBoons: NonNullable<HudState['boons']> = [];
   private blankFrame: InputFrame = createInputFrame();
   private camTarget = new Vector3();
   private camLeadX = 0;
@@ -118,8 +120,7 @@ export class RunFlow {
   private resumeMode: RunMode = 'playing';
   private unpauseWaiters: (() => void)[] = [];
   private hintShownT = { react: 0, tame: 0 };
-  private lastAssistId = -1;
-  private lastAssistAttackSeq = -1;
+  private allyAttackSeqs = new Map<number, number>();
   private notices: { text: string; dur: number }[] = [];
   private noticeText: string | null = null;
   private noticeT = 0;
@@ -160,6 +161,9 @@ export class RunFlow {
       tamePrompt: null,
       enemies: this.hudEnemies,
       assist: null,
+      allies: this.hudAllies,
+      kindred: false,
+      boons: this.hudBoons,
       objective: '',
     };
   }
@@ -392,8 +396,7 @@ export class RunFlow {
     this.hintShownT = { react: 0, tame: 0 };
     this.camLeadX = 0;
     this.camLeadZ = 0;
-    this.lastAssistId = -1;
-    this.lastAssistAttackSeq = -1;
+    this.allyAttackSeqs.clear();
     this.notices.length = 0;
     this.noticeText = null;
     this.noticeT = 0;
@@ -671,7 +674,13 @@ export class RunFlow {
     this.resumeMode = this.mode;
     this.mode = 'paused';
     if (this.game) this.game.paused = true;
-    const res = await this.guard(ui.showPause({ ...save.settings }, this.team.slice()));
+    const boons = this.game
+      ? this.game.boonOrder
+          .map((id) => BOON_BY_ID[id])
+          .filter((def): def is NonNullable<typeof def> => !!def)
+          .map(publicBoon)
+      : [];
+    const res = await this.guard(ui.showPause({ ...save.settings }, this.team.slice(), boons));
     if (this.game) this.game.paused = false;
     if (!res.ok || this.gen !== gen) return;
     const out = res.value;
@@ -1016,24 +1025,47 @@ export class RunFlow {
     }
     this.hud.objective = objective;
 
-    // assist
+    // allies
+    this.hudAllies.length = 0;
+    const seenAllies = new Set<number>();
+    for (const a of game.assists) {
+      seenAllies.add(a.id);
+      this.hudAllies.push({
+        id: a.id,
+        wild: a.wild,
+        name: a.name,
+        level: a.level,
+        attackSeq: a.attackSeq,
+      });
+      const prevSeq = this.allyAttackSeqs.get(a.id);
+      if (prevSeq === undefined) {
+        this.allyAttackSeqs.set(a.id, a.attackSeq);
+      } else if (a.attackSeq !== prevSeq) {
+        this.allyAttackSeqs.set(a.id, a.attackSeq);
+        const fx = this.deps.ui as UiSystem & { assistAttack?: (info?: { wild: WildId; id: number }) => void };
+        fx.assistAttack?.({ wild: a.wild, id: a.id });
+      }
+    }
+    for (const id of [...this.allyAttackSeqs.keys()]) {
+      if (!seenAllies.has(id)) this.allyAttackSeqs.delete(id);
+    }
+    this.hud.kindred = game.boons.has('kindred');
     if (game.assists.length > 0) {
       const a = game.assists[game.assists.length - 1];
       this.hud.assist = this.hudAssist;
       this.hudAssist.id = a.wild;
       this.hudAssist.name = a.level > 1 ? `${a.name} · Lv ${a.level}` : a.name;
-      if (a.id !== this.lastAssistId) {
-        this.lastAssistId = a.id;
-        this.lastAssistAttackSeq = a.attackSeq;
-      } else if (a.attackSeq !== this.lastAssistAttackSeq) {
-        this.lastAssistAttackSeq = a.attackSeq;
-        const fx = this.deps.ui as UiSystem & { assistAttack?: () => void };
-        fx.assistAttack?.();
-      }
     } else {
       this.hud.assist = null;
-      this.lastAssistId = -1;
-      this.lastAssistAttackSeq = -1;
+    }
+
+    // boons owned
+    this.hudBoons.length = 0;
+    for (const id of game.boonOrder) {
+      const def = BOON_BY_ID[id];
+      if (!def) continue;
+      const pub = publicBoon(def);
+      this.hudBoons.push({ ...pub, procs: game.boonProcs[id] ?? 0 });
     }
 
     // tame prompt

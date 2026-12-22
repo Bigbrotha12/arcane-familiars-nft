@@ -353,3 +353,587 @@ describe('boon rules', () => {
 function gameSetupTame(h: ReturnType<typeof makeGame>) {
   h.game.prepareIsletCombat(1);
 }
+
+describe('every boon works in a real run, survives the next islet and counts its procs', () => {
+  it('Wildfire ignites and burns nearby enemies, also on the next islet', () => {
+    const off = makeGame();
+    off.game.prepareIsletCombat(1);
+    const a0 = spawnDummyAt(off, 'fernhop', 3, 0);
+    a0.hp = 120;
+    a0.maxHp = 120;
+    a0.burnT = 2;
+    a0.burnDps = 6;
+    const b0 = spawnDummyAt(off, 'fernhop', 5.5, 0);
+    b0.hp = 90;
+    b0.maxHp = 90;
+    b0.waverUsed = true;
+    const ig0 = off.world.igniteCount;
+    hitEnemy(off, a0, 'fire', 1000);
+    expect(off.world.igniteCount - ig0).toBe(0);
+    expect(b0.burnT).toBe(0);
+
+    const h = makeGame();
+    h.game.prepareIsletCombat(1);
+    h.game.giveBoon('wildfire');
+    const run = (islet: number) => {
+      h.game.prepareIsletCombat(islet);
+      h.game.enemies.length = 0;
+      const x = h.game.arenaCenterX;
+      const z = h.game.arenaCenterZ;
+      const a = spawnDummyAt(h, 'fernhop', x + 3, z);
+      a.hp = 120;
+      a.maxHp = 120;
+      a.burnT = 2;
+      a.burnDps = 6;
+      const b = spawnDummyAt(h, 'fernhop', x + 5.5, z);
+      b.hp = 90;
+      b.maxHp = 90;
+      b.waverUsed = true;
+      const ig = h.world.igniteCount;
+      hitEnemy(h, a, 'fire', 1000);
+      expect(a.state).toBe('dead');
+      expect(h.world.igniteCount - ig).toBeGreaterThan(0);
+      expect(b.burnT).toBeGreaterThan(0);
+      return h.game.boonProcCount('wildfire');
+    };
+    const p1 = run(1);
+    expect(p1).toBeGreaterThan(0);
+    const p2 = run(2);
+    expect(p2).toBeGreaterThan(p1);
+  });
+
+  it('Undertow makes Tide Rush pull on the way back, also on the next islet', () => {
+    const off = makeGame();
+    off.game.setActiveHero(2, true, false);
+    const castWave = (h: ReturnType<typeof makeGame>) => {
+      const hero = h.game.activeHero();
+      hero.x = h.game.arenaCenterX;
+      hero.z = h.game.arenaCenterZ;
+      hero.cooldowns.q = 0;
+      h.game.waves.length = 0;
+      h.frame.aimX = 0;
+      h.frame.aimZ = -1;
+      h.frame.qPressed = true;
+      h.game.stepFixed(1 / 60);
+      h.frame.qPressed = false;
+      let sawPull = false;
+      for (let i = 0; i < 120; i++) {
+        h.game.stepFixed(1 / 60);
+        if (h.game.waves[0]?.phase === 'pull') sawPull = true;
+      }
+      return sawPull;
+    };
+    off.game.prepareIsletCombat(1);
+    expect(castWave(off)).toBe(false);
+    expect(off.game.boonProcCount('undertow')).toBe(0);
+
+    const h = makeGame();
+    h.game.prepareIsletCombat(1);
+    h.game.setActiveHero(2, true, false);
+    h.game.giveBoon('undertow');
+    expect(castWave(h)).toBe(true);
+    const p1 = h.game.boonProcCount('undertow');
+    expect(p1).toBeGreaterThan(0);
+    h.game.prepareIsletCombat(2);
+    expect(castWave(h)).toBe(true);
+    expect(h.game.boonProcCount('undertow')).toBeGreaterThan(p1);
+  });
+
+  it('Afterimage leaves an exploding decoy on every dodge, also on the next islet', () => {
+    const dodge = (h: ReturnType<typeof makeGame>, islet: number) => {
+      h.game.prepareIsletCombat(islet);
+      h.game.enemies.length = 0;
+      h.game.decoys.length = 0;
+      const hero = h.game.activeHero();
+      hero.x = h.game.arenaCenterX;
+      hero.z = h.game.arenaCenterZ;
+      hero.dodgeActive = false;
+      hero.dodgeT = 0;
+      hero.dodgeCharges = 2;
+      hero.dodgeCd = 0;
+      const e = spawnDummyAt(h, 'honeyguard', hero.x + 2.2, hero.z);
+      e.hp = 170;
+      e.maxHp = 170;
+      e.waverUsed = true;
+      h.frame.moveX = 1;
+      h.frame.moveZ = 0;
+      h.frame.dodgePressed = true;
+      h.game.stepFixed(1 / 60);
+      h.frame.dodgePressed = false;
+      const decoys = h.game.decoys.length;
+      step(h.game, 0.6);
+      return { decoys, hpLoss: 170 - e.hp, proc: h.game.boonProcCount('afterimage') };
+    };
+    const off = makeGame();
+    expect(dodge(off, 1)).toEqual({ decoys: 0, hpLoss: 0, proc: 0 });
+    const h = makeGame();
+    h.game.giveBoon('afterimage');
+    const first = dodge(h, 1);
+    expect(first.decoys).toBe(1);
+    expect(first.hpLoss).toBeGreaterThan(0);
+    expect(first.proc).toBe(1);
+    const second = dodge(h, 2);
+    expect(second.decoys).toBe(1);
+    expect(second.hpLoss).toBeGreaterThan(0);
+    expect(second.proc).toBe(2);
+  });
+
+  it('Relay Runner shortens swaps and refills dodge charges, also on the next islet', () => {
+    const swap = (h: ReturnType<typeof makeGame>, from: number, to: number, islet: number) => {
+      h.game.prepareIsletCombat(islet);
+      h.game.setActiveHero(from, true, false);
+      const a = h.game.heroes[from];
+      const b = h.game.heroes[to];
+      a.cooldowns.swap = 0;
+      b.cooldowns.swap = 0;
+      b.dodgeCharges = 0;
+      b.dodgeCd = 0.5;
+      h.frame.pickHero = to;
+      h.game.stepFixed(1 / 60);
+      h.frame.pickHero = -1;
+      return { active: h.game.activeIndex, swapCd: b.cooldowns.swap, dodge: b.dodgeCharges };
+    };
+    const off = makeGame();
+    const base = swap(off, 0, 1, 1);
+    expect(base.active).toBe(1);
+    expect(base.swapCd).toBeCloseTo(TUNING.swap.cooldown, 2);
+    expect(base.dodge).toBe(0);
+    expect(off.game.boonProcCount('relayRunner')).toBe(0);
+
+    const h = makeGame();
+    h.game.giveBoon('relayRunner');
+    const first = swap(h, 0, 1, 1);
+    expect(first.swapCd).toBeCloseTo(TUNING.swap.cooldown * 0.6, 2);
+    expect(first.dodge).toBe(2);
+    expect(h.game.boonProcCount('relayRunner')).toBe(1);
+    const second = swap(h, 1, 0, 2);
+    expect(second.swapCd).toBeCloseTo(TUNING.swap.cooldown * 0.6, 2);
+    expect(second.dodge).toBe(2);
+    expect(h.game.boonProcCount('relayRunner')).toBe(2);
+  });
+
+  it('Supercell adds extra Prism Arc chains, also on the next islet', () => {
+    const prism = (h: ReturnType<typeof makeGame>, islet: number) => {
+      h.game.prepareIsletCombat(islet);
+      h.game.enemies.length = 0;
+      const cx = h.game.arenaCenterX + 3;
+      const cz = h.game.arenaCenterZ;
+      const list = [];
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const rad = i === 0 ? 0 : 1.1;
+        const e = spawnDummyAt(h, 'honeyguard', cx + Math.cos(a) * rad, cz + Math.sin(a) * rad);
+        e.hp = 200;
+        e.maxHp = 200;
+        e.waverUsed = true;
+        list.push(e);
+      }
+      hitEnemy(h, list[0]!, 'water', 5);
+      hitEnemy(h, list[0]!, 'light', 5);
+      return { damaged: list.filter((e) => e.hp < 200).length, proc: h.game.boonProcCount('supercell') };
+    };
+    const off = makeGame();
+    expect(prism(off, 1).damaged).toBe(4);
+    expect(off.game.boonProcCount('supercell')).toBe(0);
+
+    const h = makeGame();
+    h.game.giveBoon('supercell');
+    const first = prism(h, 1);
+    expect(first.damaged).toBeGreaterThan(4);
+    expect(first.proc).toBeGreaterThan(0);
+    const second = prism(h, 2);
+    expect(second.damaged).toBeGreaterThan(4);
+    expect(second.proc).toBeGreaterThan(first.proc);
+  });
+
+  it('Kindred keeps a second ally, including the same kind, and still does so after moving islets', () => {
+    const off = makeGame();
+    off.game.addAssist('fernhop');
+    off.game.addAssist('fernhop');
+    expect(off.game.assists).toHaveLength(1);
+    expect(off.game.assists[0].level).toBe(2);
+
+    const h = makeGame();
+    h.game.prepareIsletCombat(1);
+    h.game.giveBoon('kindred');
+    h.game.addAssist('fernhop');
+    h.game.prepareIsletCombat(2);
+    h.game.addAssist('fernhop');
+    expect(h.game.assists).toHaveLength(2);
+    expect(h.game.assists.map((a) => a.wild)).toEqual(['fernhop', 'fernhop']);
+    expect(h.game.assists.map((a) => a.level)).toEqual([1, 1]);
+    expect(h.game.boonProcCount('kindred')).toBe(1);
+    h.game.prepareIsletCombat(3);
+    h.game.addAssist('honeyguard');
+    expect(h.game.assists).toHaveLength(2);
+    expect(h.game.boonProcCount('kindred')).toBe(2);
+  });
+
+  it('Steam Engine heals 10 on Steam Burst, also on the next islet', () => {
+    const steam = (h: ReturnType<typeof makeGame>, islet: number) => {
+      h.game.prepareIsletCombat(islet);
+      h.game.enemies.length = 0;
+      for (const hero of h.game.heroes) hero.hp = 50;
+      const e = spawnDummyAt(h, 'honeyguard', h.game.arenaCenterX + 3, h.game.arenaCenterZ);
+      e.hp = 170;
+      e.maxHp = 170;
+      hitEnemy(h, e, 'fire', 5);
+      hitEnemy(h, e, 'water', 5);
+      return h.game.heroes.map((hero) => hero.hp - 50);
+    };
+    const off = makeGame();
+    expect(steam(off, 1)).toEqual([0, 0, 0]);
+
+    const h = makeGame();
+    h.game.giveBoon('steamEngine');
+    expect(steam(h, 1)).toEqual([10, 10, 10]);
+    expect(h.game.boonProcCount('steamEngine')).toBe(1);
+    expect(steam(h, 2)).toEqual([10, 10, 10]);
+    expect(h.game.boonProcCount('steamEngine')).toBe(2);
+  });
+
+  it('Shooting Stars calls comets while Star Guard holds, also on the next islet', () => {
+    const guard = (h: ReturnType<typeof makeGame>, islet: number) => {
+      h.game.prepareIsletCombat(islet);
+      h.game.enemies.length = 0;
+      h.game.strikes.length = 0;
+      h.game.starGuardT = 0;
+      h.game.starCometT = 0;
+      h.game.setActiveHero(1, true, false);
+      const hero = h.game.activeHero();
+      hero.x = h.game.arenaCenterX;
+      hero.z = h.game.arenaCenterZ;
+      hero.cooldowns.e = 0;
+      const e = spawnDummyAt(h, 'honeyguard', hero.x + 3, hero.z);
+      e.hp = 400;
+      e.maxHp = 400;
+      e.waverUsed = true;
+      h.frame.ePressed = true;
+      h.game.stepFixed(1 / 60);
+      h.frame.ePressed = false;
+      step(h.game, 1.0);
+      return { hpLoss: 400 - e.hp, proc: h.game.boonProcCount('shootingStars') };
+    };
+    const off = makeGame();
+    expect(guard(off, 1).proc).toBe(0);
+    expect(off.game.boonProcCount('shootingStars')).toBe(0);
+
+    const h = makeGame();
+    h.game.giveBoon('shootingStars');
+    const first = guard(h, 1);
+    expect(first.proc).toBeGreaterThan(0);
+    expect(first.hpLoss).toBeGreaterThan(0);
+    const second = guard(h, 2);
+    expect(second.proc).toBeGreaterThan(first.proc);
+    expect(second.hpLoss).toBeGreaterThan(0);
+  });
+
+  it('Hearth leaves a burning ring on detonation, also on the next islet', () => {
+    const ring = (h: ReturnType<typeof makeGame>, islet: number) => {
+      h.game.prepareIsletCombat(islet);
+      h.game.enemies.length = 0;
+      h.game.setActiveHero(0, true, false);
+      const hero = h.game.activeHero();
+      hero.x = h.game.arenaCenterX;
+      hero.z = h.game.arenaCenterZ;
+      hero.cooldowns.e = 0;
+      const before = h.world.igniteCount;
+      h.frame.ePressed = true;
+      h.game.stepFixed(1 / 60);
+      h.frame.ePressed = false;
+      step(h.game, 0.5);
+      return { ignited: h.world.igniteCount - before, proc: h.game.boonProcCount('hearth') };
+    };
+    const off = makeGame();
+    const plain = ring(off, 1);
+    expect(off.game.boonProcCount('hearth')).toBe(0);
+
+    const h = makeGame();
+    h.game.giveBoon('hearth');
+    const first = ring(h, 1);
+    expect(first.ignited).toBeGreaterThan(plain.ignited + 5);
+    expect(first.ignited).toBeGreaterThanOrEqual(10);
+    expect(first.proc).toBe(1);
+    const second = ring(h, 2);
+    expect(second.ignited).toBeGreaterThanOrEqual(10);
+    expect(second.proc).toBe(2);
+  });
+
+  it('Comet Tail adds delayed star bursts, also on the next islet', () => {
+    const dive = (h: ReturnType<typeof makeGame>, islet: number) => {
+      h.game.prepareIsletCombat(islet);
+      h.game.enemies.length = 0;
+      h.game.strikes.length = 0;
+      h.game.setActiveHero(1, true, false);
+      const hero = h.game.activeHero();
+      hero.x = h.game.arenaCenterX;
+      hero.z = h.game.arenaCenterZ;
+      hero.y = 0;
+      hero.leapDur = 0;
+      hero.leapT = 0;
+      hero.castKind = null;
+      hero.cooldowns.q = 0;
+      h.frame.aimX = 0;
+      h.frame.aimZ = -1;
+      h.frame.cursorX = 0;
+      h.frame.cursorZ = 0;
+      h.frame.qPressed = true;
+      h.game.stepFixed(1 / 60);
+      h.frame.qPressed = false;
+      step(h.game, 0.42);
+      return { bursts: h.game.strikes.length, proc: h.game.boonProcCount('cometTail') };
+    };
+    const off = makeGame();
+    expect(dive(off, 1).bursts).toBe(0);
+    expect(off.game.boonProcCount('cometTail')).toBe(0);
+
+    const h = makeGame();
+    h.game.giveBoon('cometTail');
+    const first = dive(h, 1);
+    expect(first.bursts).toBeGreaterThanOrEqual(2);
+    expect(first.proc).toBe(1);
+    const second = dive(h, 2);
+    expect(second.bursts).toBeGreaterThanOrEqual(2);
+    expect(second.proc).toBe(2);
+  });
+
+  it('Riptide fires a three-bolt fan, also on the next islet', () => {
+    const fan = (h: ReturnType<typeof makeGame>, islet: number) => {
+      h.game.prepareIsletCombat(islet);
+      h.game.enemies.length = 0;
+      h.game.projectiles.length = 0;
+      h.game.setActiveHero(2, true, false);
+      const hero = h.game.activeHero();
+      hero.x = h.game.arenaCenterX;
+      hero.z = h.game.arenaCenterZ;
+      hero.attacking = false;
+      hero.attackStep = 0;
+      hero.cooldowns.q = 0;
+      hero.cooldowns.e = 0;
+      h.frame.aimX = 0;
+      h.frame.aimZ = -1;
+      h.frame.attackPressed = true;
+      h.game.stepFixed(1 / 60);
+      h.frame.attackPressed = false;
+      h.frame.attackHeld = false;
+      step(h.game, 0.44);
+      return {
+        bolts: h.game.projectiles.filter((p) => p.kind === 'heroBolt').length,
+        proc: h.game.boonProcCount('riptide'),
+      };
+    };
+    const off = makeGame();
+    expect(fan(off, 1).bolts).toBe(1);
+    expect(off.game.boonProcCount('riptide')).toBe(0);
+
+    const h = makeGame();
+    h.game.giveBoon('riptide');
+    const first = fan(h, 1);
+    expect(first.bolts).toBe(3);
+    expect(first.proc).toBe(1);
+    const second = fan(h, 2);
+    expect(second.bolts).toBe(3);
+    expect(second.proc).toBe(2);
+  });
+
+  it('Gale Step damages and knocks back on a perfect dodge, also on the next islet', () => {
+    const perfect = (h: ReturnType<typeof makeGame>, islet: number) => {
+      h.game.prepareIsletCombat(islet);
+      h.game.enemies.length = 0;
+      const hero = h.game.activeHero();
+      hero.x = h.game.arenaCenterX;
+      hero.z = h.game.arenaCenterZ;
+      hero.hp = hero.maxHp;
+      hero.down = false;
+      hero.invuln = 0;
+      hero.dodgeActive = false;
+      hero.dodgeT = 0;
+      hero.dodgePerfectDone = false;
+      hero.dodgeCharges = 2;
+      hero.dodgeCd = 0;
+      const e = spawnDummyAt(h, 'honeyguard', hero.x + 2.5, hero.z);
+      e.hp = 170;
+      e.maxHp = 170;
+      e.waverUsed = true;
+      h.frame.moveX = 1;
+      h.frame.moveZ = 0;
+      h.frame.dodgePressed = true;
+      h.game.stepFixed(1 / 60);
+      h.frame.dodgePressed = false;
+      const res = damageHero(h.game, hero, 10, 'test');
+      return { res, hpLoss: 170 - e.hp, proc: h.game.boonProcCount('galeStep') };
+    };
+    const off = makeGame();
+    expect(perfect(off, 1)).toEqual({ res: 'perfect', hpLoss: 0, proc: 0 });
+
+    const h = makeGame();
+    h.game.giveBoon('galeStep');
+    const first = perfect(h, 1);
+    expect(first.res).toBe('perfect');
+    expect(first.hpLoss).toBeGreaterThan(0);
+    expect(first.proc).toBe(1);
+    const second = perfect(h, 2);
+    expect(second.res).toBe('perfect');
+    expect(second.hpLoss).toBeGreaterThan(0);
+    expect(second.proc).toBe(2);
+  });
+
+  it('Stoneheart saves from one lethal hit per arena, also on the next islet', () => {
+    const hit = (h: ReturnType<typeof makeGame>, islet: number) => {
+      h.game.prepareIsletCombat(islet);
+      h.game.enemies.length = 0;
+      const hero = h.game.activeHero();
+      hero.x = h.game.arenaCenterX;
+      hero.z = h.game.arenaCenterZ;
+      hero.hp = 10;
+      hero.down = false;
+      hero.invuln = 0;
+      const e = spawnDummyAt(h, 'honeyguard', hero.x + 2, hero.z);
+      e.hp = 170;
+      e.maxHp = 170;
+      e.waverUsed = true;
+      const res = damageHero(h.game, hero, 500, 'test');
+      return { res, hp: hero.hp, down: hero.down, hpLoss: 170 - e.hp, proc: h.game.boonProcCount('stoneheart') };
+    };
+    const off = makeGame();
+    const dead = hit(off, 1);
+    expect(dead.res).toBe('down');
+    expect(dead.hp).toBe(0);
+    expect(dead.down).toBe(true);
+    expect(dead.hpLoss).toBe(0);
+    expect(dead.proc).toBe(0);
+
+    const h = makeGame();
+    h.game.giveBoon('stoneheart');
+    const first = hit(h, 1);
+    expect(first.res).toBe('stoneheart');
+    expect(first.hp).toBe(1);
+    expect(first.down).toBe(false);
+    expect(first.hpLoss).toBeGreaterThan(0);
+    expect(first.proc).toBe(1);
+    const second = hit(h, 2);
+    expect(second.res).toBe('stoneheart');
+    expect(second.hp).toBe(1);
+    expect(second.hpLoss).toBeGreaterThan(0);
+    expect(second.proc).toBe(2);
+  });
+
+  it('Bramble Pact speeds allies by 35% and adds 8 tame healing, also on the next islet', () => {
+    const tameAndAttack = (h: ReturnType<typeof makeGame>, islet: number) => {
+      h.game.prepareIsletCombat(islet);
+      h.game.enemies.length = 0;
+      h.game.assists.length = 0;
+      const hero = h.game.activeHero();
+      hero.x = h.game.arenaCenterX;
+      hero.z = h.game.arenaCenterZ;
+      hero.hp = 50;
+      const e = spawnDummyAt(h, 'fernhop', hero.x + 1.5, hero.z);
+      e.hp = 90;
+      e.maxHp = 90;
+      e.state = 'circle';
+      e.stunT = 0;
+      e.attackCd = 999;
+      e.graceT = 0;
+      hitEnemy(h, e, 'fire', 70);
+      e.x = hero.x + 1.5;
+      e.z = hero.z;
+      h.frame.tameHeld = true;
+      h.game.stepFixed(1 / 60);
+      step(h.game, 1.2);
+      h.frame.tameHeld = false;
+      const healed = hero.hp - 50;
+      const ally = h.game.assists[0]!;
+      ally.x = hero.x;
+      ally.z = hero.z;
+      ally.attackCd = 0;
+      const target = spawnDummyAt(h, 'fernhop', hero.x + 1.8, hero.z);
+      target.hp = 55;
+      target.maxHp = 55;
+      target.waverUsed = true;
+      h.game.stepFixed(1 / 60);
+      return { healed, cd: ally.attackCd, proc: h.game.boonProcCount('bramblePact') };
+    };
+    const off = makeGame();
+    const plain = tameAndAttack(off, 1);
+    expect(plain.healed).toBe(TUNING.enemies.tameHeal);
+    expect(plain.cd).toBeCloseTo(TUNING.assist.fernhop.cooldown, 2);
+    expect(plain.proc).toBe(0);
+
+    const h = makeGame();
+    h.game.giveBoon('bramblePact');
+    const first = tameAndAttack(h, 1);
+    expect(first.healed).toBe(TUNING.enemies.tameHeal + TUNING.boons.brambleHealBonus);
+    expect(first.cd).toBeCloseTo(TUNING.assist.fernhop.cooldown * TUNING.boons.brambleCooldownMul, 2);
+    expect(first.proc).toBeGreaterThanOrEqual(2);
+    const second = tameAndAttack(h, 2);
+    expect(second.healed).toBe(TUNING.enemies.tameHeal + TUNING.boons.brambleHealBonus);
+    expect(second.cd).toBeCloseTo(TUNING.assist.fernhop.cooldown * TUNING.boons.brambleCooldownMul, 2);
+    expect(second.proc).toBeGreaterThan(first.proc);
+  });
+
+  it('Prism Heart arcs into nearby enemies on every reaction, also on the next islet', () => {
+    const arc = (h: ReturnType<typeof makeGame>, islet: number) => {
+      h.game.prepareIsletCombat(islet);
+      h.game.enemies.length = 0;
+      const cx = h.game.arenaCenterX;
+      const cz = h.game.arenaCenterZ;
+      const a = spawnDummyAt(h, 'honeyguard', cx + 3, cz);
+      a.hp = 170;
+      a.maxHp = 170;
+      a.waverUsed = true;
+      const b = spawnDummyAt(h, 'honeyguard', a.x + 5.6, cz);
+      b.hp = 170;
+      b.maxHp = 170;
+      b.waverUsed = true;
+      hitEnemy(h, a, 'fire', 5);
+      hitEnemy(h, a, 'water', 5);
+      return { bHp: b.hp, proc: h.game.boonProcCount('prismHeart') };
+    };
+    const off = makeGame();
+    expect(arc(off, 1).bHp).toBe(170);
+    expect(off.game.boonProcCount('prismHeart')).toBe(0);
+
+    const h = makeGame();
+    h.game.giveBoon('prismHeart');
+    const first = arc(h, 1);
+    expect(first.bHp).toBeLessThan(170);
+    expect(first.proc).toBe(1);
+    const second = arc(h, 2);
+    expect(second.bHp).toBeLessThan(170);
+    expect(second.proc).toBe(2);
+  });
+
+  it('Chain Spark refunds half of remaining cooldowns on every reaction, also on the next islet', () => {
+    const spark = (h: ReturnType<typeof makeGame>, islet: number) => {
+      h.game.prepareIsletCombat(islet);
+      h.game.enemies.length = 0;
+      const hero = h.game.activeHero();
+      hero.cooldowns.q = 3;
+      hero.cooldowns.e = 6;
+      const e = spawnDummyAt(h, 'honeyguard', h.game.arenaCenterX + 3, h.game.arenaCenterZ);
+      e.hp = 170;
+      e.maxHp = 170;
+      e.waverUsed = true;
+      hitEnemy(h, e, 'fire', 5);
+      hitEnemy(h, e, 'light', 5);
+      return { q: hero.cooldowns.q, e: hero.cooldowns.e, proc: h.game.boonProcCount('chainSpark') };
+    };
+    const off = makeGame();
+    if (off.game.activeHero().cooldowns.q > 0) off.game.activeHero().cooldowns.q = 0;
+    const plain = spark(off, 1);
+    expect(plain.q).toBeCloseTo(3, 5);
+    expect(plain.e).toBeCloseTo(6, 5);
+    expect(plain.proc).toBe(0);
+
+    const h = makeGame();
+    h.game.giveBoon('chainSpark');
+    const first = spark(h, 1);
+    expect(first.q).toBeCloseTo(1.5, 1);
+    expect(first.e).toBeCloseTo(3, 1);
+    expect(first.proc).toBe(1);
+    const second = spark(h, 2);
+    expect(second.q).toBeCloseTo(1.5, 1);
+    expect(second.e).toBeCloseTo(3, 1);
+    expect(second.proc).toBe(2);
+  });
+});

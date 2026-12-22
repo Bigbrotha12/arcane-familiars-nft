@@ -1,0 +1,31 @@
+import type { Rarity } from '../core/contracts.ts';
+import type { IconName } from './icons.ts';
+
+export const RARITY_LABEL: Record<Rarity, string> = {
+  common: 'Common',
+  rare: 'Rare',
+  epic: 'Epic',
+};
+
+export const BOON_ICONS: Record<string, IconName> = {
+  wildfire: 'boonWildfire',
+  undertow: 'boonUndertow',
+  afterimage: 'boonAfterimage',
+  relayRunner: 'boonRelayRunner',
+  supercell: 'boonSupercell',
+  kindred: 'boonKindred',
+  steamEngine: 'boonSteamEngine',
+  shootingStars: 'boonShootingStars',
+  hearth: 'boonHearth',
+  cometTail: 'boonCometTail',
+  riptide: 'boonRiptide',
+  galeStep: 'boonGaleStep',
+  stoneheart: 'boonStoneheart',
+  bramblePact: 'boonBramblePact',
+  prismHeart: 'boonPrismHeart',
+  chainSpark: 'boonChainSpark',
+};
+
+export function boonIconName(id: string): IconName {
+  return BOON_ICONS[id] ?? 'sparkle';
+}

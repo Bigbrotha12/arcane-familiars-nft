@@ -294,6 +294,7 @@ function updateBlazeRing(game: Game, hero: HeroState, dt: number): void {
       }
     }
     if (game.boons.has('hearth')) {
+      game.boonProc('hearth');
       const outer = TUNING.boons.hearthRingOuter;
       const inner = TUNING.boons.hearthRingInner;
       const mid = (outer + inner) * 0.5;
@@ -367,6 +368,7 @@ function updateCometDive(game: Game, hero: HeroState, dt: number): void {
     game.electrifyAt(hero.x, hero.z, ab.radius);
     game.damageCrystalsAt(hero.x, hero.z, ab.radius, ab.damage);
     if (game.boons.has('cometTail')) {
+      game.boonProc('cometTail');
       for (let i = 0; i < TUNING.boons.cometTailCount; i++) {
         const a = (i / TUNING.boons.cometTailCount) * Math.PI * 2 + 0.4;
         const r = 2.4 + (i % 2) * 1.0;

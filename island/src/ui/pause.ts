@@ -1,11 +1,12 @@
-import type { AimMode, PlayableId, Settings } from '../core/contracts.ts';
+import type { AimMode, Boon, PlayableId, Settings } from '../core/contracts.ts';
 import type { KeyMode } from './keys.ts';
 import { cloneSettings, focusableIn } from './dom.ts';
 import { createPadListener, type PadAction } from './gamepad.ts';
 import { icon } from './icons.ts';
 import { clamp } from './format.ts';
 import { guideBackButtonMarkup, guideMarkup } from './guide.ts';
-import { STARTER_ORDER } from './data.ts';
+import { STARTER_ORDER, elementInfo } from './data.ts';
+import { boonIconName, RARITY_LABEL } from './boonMeta.ts';
 
 type PauseResult = { action: 'resume' | 'restart' | 'title'; settings: Settings };
 
@@ -28,6 +29,8 @@ export class PauseScreen {
   private qualityBtn: HTMLButtonElement;
   private fullscreenBtn: HTMLButtonElement;
   private fullscreenLabel: HTMLElement;
+  private boonsList: HTMLElement;
+  private boons: Boon[] = [];
   private settings: Settings = { music: 0.7, sfx: 0.8, shake: true, quality: 'high', aim: 'auto' };
   private guideMode: KeyMode = 'auto';
   private team: PlayableId[] = [...STARTER_ORDER];
@@ -52,6 +55,8 @@ export class PauseScreen {
       <div class="card pause-card">
         <div class="pause-tape" aria-hidden="true"></div>
         <div class="pause-view pause-view-main">
+          <div class="pause-main-grid">
+            <div class="pause-top">
           <div class="pause-head-row">
             <span class="pause-orn left" aria-hidden="true">${icon('leaf')}</span>
             <h1 class="pause-heading" id="pause-heading">Paused</h1>
@@ -76,6 +81,11 @@ export class PauseScreen {
               <button type="button" class="btn btn-soft" data-testid="pause-title"><span class="btn-ico">${icon('home')}</span><span>Title</span></button>
             </div>
           </div>
+            </div>
+            <aside class="pause-boons" data-testid="pause-boons" aria-label="Your power-ups">
+              <h2 class="pause-boons-title">${icon('sparkle')} Your power-ups</h2>
+              <ul class="pause-boon-list"></ul>
+            </aside>
           <div class="settings-block">
             <div class="settings-head">
               <span>Settings</span>
@@ -118,6 +128,7 @@ export class PauseScreen {
               <span class="btn-ico">${icon('fullscreen')}</span><span class="fs-label">Fullscreen</span>
             </button>
           </div>
+          </div>
         </div>
         <div class="pause-view pause-view-guide" hidden>
           <div class="guide-head">
@@ -149,6 +160,7 @@ export class PauseScreen {
     this.qualityBtn = this.layer.querySelector('[data-testid="settings-quality"]') as HTMLButtonElement;
     this.fullscreenBtn = this.layer.querySelector('[data-testid="pause-fullscreen"]') as HTMLButtonElement;
     this.fullscreenLabel = this.fullscreenBtn.querySelector('.fs-label') as HTMLElement;
+    this.boonsList = this.layer.querySelector('.pause-boon-list') as HTMLElement;
 
     this.resumeBtn.addEventListener('click', () => this.close('resume'));
     (this.layer.querySelector('[data-testid="pause-restart"]') as HTMLButtonElement).addEventListener('click', () =>
@@ -252,6 +264,46 @@ export class PauseScreen {
     if (this.view === 'guide') this.renderGuide();
   }
 
+  private renderBoons(): void {
+    this.boonsList.innerHTML = '';
+    if (this.boons.length === 0) {
+      const li = document.createElement('li');
+      li.className = 'pause-boon-empty';
+      li.textContent = 'None yet. Clear an islet to choose one.';
+      this.boonsList.appendChild(li);
+      return;
+    }
+    for (const boon of this.boons) {
+      const info = elementInfo(boon.element);
+      const li = document.createElement('li');
+      li.className = 'pause-boon';
+      li.dataset.boonId = boon.id;
+      li.dataset.rarity = boon.rarity;
+      li.dataset.testid = `pause-boon-${boon.id}`;
+      li.style.setProperty('--el', info.color);
+      li.style.setProperty('--el-hi', info.light);
+      li.style.setProperty('--el-dark', info.dark);
+      li.style.setProperty('--el-pale', info.pale);
+      li.innerHTML = `<span class="pause-boon-ico" aria-hidden="true">${icon(boonIconName(boon.id))}</span>
+        <div class="pause-boon-info">
+          <div class="pause-boon-head">
+            <strong class="pause-boon-name"></strong>
+            <span class="pause-boon-rarity"></span>
+          </div>
+          <p class="pause-boon-desc"></p>
+        </div>`;
+      (li.querySelector('.pause-boon-name') as HTMLElement).textContent = boon.name;
+      (li.querySelector('.pause-boon-rarity') as HTMLElement).textContent =
+        `${RARITY_LABEL[boon.rarity] ?? 'Common'} · ${info.label}`;
+      (li.querySelector('.pause-boon-desc') as HTMLElement).textContent = boon.description;
+      li.setAttribute(
+        'aria-label',
+        `${boon.name}, ${RARITY_LABEL[boon.rarity] ?? 'Common'} ${info.label} power-up. ${boon.description}`
+      );
+      this.boonsList.appendChild(li);
+    }
+  }
+
   private renderGuide(): void {
     this.guideBody.innerHTML = guideMarkup(this.guideMode, this.team);
   }
@@ -271,7 +323,7 @@ export class PauseScreen {
     this.syncFullscreenLabel();
   }
 
-  show(settings: Settings, team: PlayableId[] = STARTER_ORDER): Promise<PauseResult> {
+  show(settings: Settings, team: PlayableId[] = STARTER_ORDER, boons: Boon[] = []): Promise<PauseResult> {
     if (this.resolve) {
       const result: PauseResult = { action: 'resume', settings: cloneSettings(this.settings) };
       this.close('resume');
@@ -279,6 +331,7 @@ export class PauseScreen {
     }
     this.settings = cloneSettings(settings);
     this.team = Array.isArray(team) && team.length > 0 ? team.slice(0, 3) : [...STARTER_ORDER];
+    this.boons = Array.isArray(boons) ? boons.slice() : [];
     this.guideMode = this.layer.closest('.is-touch') ? 'touch' : this.settings.aim;
     this.view = 'main';
     this.viewMain.hidden = false;
@@ -286,6 +339,7 @@ export class PauseScreen {
     this.card.classList.remove('is-guide');
     this.layer.setAttribute('aria-labelledby', 'pause-heading');
     this.applySettings();
+    this.renderBoons();
     this.renderGuide();
     this.card.scrollTop = 0;
     this.layer.hidden = false;

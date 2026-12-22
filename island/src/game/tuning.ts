@@ -866,7 +866,7 @@ export const BOON_DEFS: BoonDef[] = [
     name: 'Kindred',
     element: null,
     rarity: 'epic',
-    description: 'You can keep two tamed familiars as assists instead of one.',
+    description: 'Keep two tamed allies at your side instead of one. They can be the same kind.',
   },
   {
     id: 'steamEngine',

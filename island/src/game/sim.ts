@@ -158,6 +158,7 @@ export class Game {
   director = new Director();
   boons = new Set<string>();
   boonOrder: string[] = [];
+  boonProcs: Record<string, number> = {};
   stats: GameStats = {
     spawned: 0,
     defeated: 0,
@@ -294,6 +295,7 @@ export class Game {
     this.director.reset();
     this.boons.clear();
     this.boonOrder = [];
+    this.boonProcs = {};
     this.stats = {
       spawned: 0,
       defeated: 0,
@@ -864,6 +866,14 @@ export class Game {
     this.boons.add(id);
     this.boonOrder.push(id);
     return true;
+  }
+
+  boonProc(id: string): void {
+    this.boonProcs[id] = (this.boonProcs[id] ?? 0) + 1;
+  }
+
+  boonProcCount(id: string): number {
+    return this.boonProcs[id] ?? 0;
   }
 
   killAll(): void {
@@ -1522,6 +1532,7 @@ export class Game {
       if (w.dist >= w.maxDist || blocked) {
         if (w.phase === 'push' && this.boons.has('undertow') && w.maxDist > 0.5) {
           toPull();
+          this.boonProc('undertow');
         } else {
           w.dead = true;
         }
@@ -1825,6 +1836,7 @@ export class Game {
           done: false,
           vfx: 'lightBurst',
         });
+        this.boonProc('shootingStars');
         this.vfx.burst('lightBurst', { x: best.x, y: this.world.heightAt(best.x, best.z) + 3.5, z: best.z } as never, {
           scale: 0.35,
           color: 0xfff3c4,

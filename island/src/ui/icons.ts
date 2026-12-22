@@ -42,7 +42,23 @@ export type IconName =
   | 'blink'
   | 'whirlwind'
   | 'charge'
-  | 'guard';
+  | 'guard'
+  | 'boonWildfire'
+  | 'boonUndertow'
+  | 'boonAfterimage'
+  | 'boonRelayRunner'
+  | 'boonSupercell'
+  | 'boonKindred'
+  | 'boonSteamEngine'
+  | 'boonShootingStars'
+  | 'boonHearth'
+  | 'boonCometTail'
+  | 'boonRiptide'
+  | 'boonGaleStep'
+  | 'boonStoneheart'
+  | 'boonBramblePact'
+  | 'boonPrismHeart'
+  | 'boonChainSpark';
 
 const PATHS: Record<IconName, string> = {
   play: '<path d="M8.2 5.1v13.8c0 .9 1 1.5 1.8 1L20 13c.8-.5.8-1.6 0-2.1L10 4.1c-.8-.5-1.8.1-1.8 1z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>',
@@ -113,6 +129,38 @@ const PATHS: Record<IconName, string> = {
     '<path d="M3.4 12h9.2M9.8 7.2L14.6 12l-4.8 4.8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.4 5.2l3.2 3.6-3.2 3.6M17.4 11.6l3.2 3.6-3.2 3.6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/><path d="M2.8 8.4v7.2M5.6 9.6v4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/>',
   guard:
     '<path d="M12 2.6l8 2.8v6.1c0 4.8-3.2 8.2-8 9.9-4.8-1.7-8-5.1-8-9.9V5.4l8-2.8z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M7.6 9.4l1.5 3 2.9-2.8 2.9 2.8 1.5-3-.8 5.2H8.4l-.8-5.2z" fill="#FFF8F0" opacity=".92"/><circle cx="12" cy="16.4" r="1.3" fill="currentColor"/><path d="M6.2 9.4h11.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".7"/>',
+  boonWildfire:
+    '<path d="M12.5 2.6c.7 3.1 4 4.6 5 7.9 1.4 4.8-1.1 8.8-5.4 8.8-4 0-7-3-5.9-7 .6-2.3 2.5-3.4 3.4-5.8.7 1.9 1.5 2.5 2.2 2.5 0-2.2.2-4.2.7-6.4z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 13.2c.4 1.7 2 2.6 1.9 4.3-.2 1.4-1.3 2.2-2.4 2.2-1.4 0-2.5-1.1-2.1-2.6.2-1.2 1.3-1.6 1.5-2.9.4.5.7.8 1.1 1 0-.7 0-1.4 0-2z" fill="#FFF8F0" opacity=".78"/><path d="M3.2 20.6c1.2-1.4 2.4-1.4 3.6 0 1.2-1.4 2.4-1.4 3.6 0M13.6 20.6c1.2-1.4 2.4-1.4 3.6 0 1.2-1.4 2.4-1.4 3.6 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".65"/>',
+  boonUndertow:
+    '<path d="M3 12.8c2.3 0 3.2-1.6 4.5-3.4C8.8 7.2 10.4 5.2 12.8 5.2c2 0 3.5 1.3 3.5 3.1 0 1.3-.9 2.1-2 2.1-.9 0-1.6-.5-1.7-1.3.7.3 1.4 0 1.5-.7.2-.8-.4-1.3-1.2-1.3-1.4 0-2.5 1.8-3.6 3.7C8.1 13.1 6.5 15 3 15z" fill="currentColor"/><path d="M3 19.4c2.8 0 4.5-1.7 6.2-4.1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".65"/><path d="M19.6 4.4v9.2M16.6 7.2l3-3 3 3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+  boonAfterimage:
+    '<circle cx="8.6" cy="6.6" r="2.3" fill="currentColor"/><path d="M4.8 19.4V18c0-2.4 1.6-4 3.8-4s3.8 1.6 3.8 4v1.4z" fill="currentColor"/><circle cx="16.2" cy="7" r="1.9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-dasharray="2 2"/><path d="M13.4 19.4v-1.2c0-2 1.3-3.3 2.9-3.3 1.7 0 2.9 1.3 2.9 3.3v1.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="2.2 2"/><path d="M18.8 3.2c.25 1.4 1 2.15 2.4 2.4-1.4.25-2.15 1-2.4 2.4-.25-1.4-1-2.15-2.4-2.4 1.4-.25 2.15-1 2.4-2.4z" fill="currentColor" opacity=".8"/>',
+  boonRelayRunner:
+    '<path d="M19.2 9.2A7.8 7.8 0 0 0 5 8.2M4.8 14.8a7.8 7.8 0 0 0 14.2 1" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4.2 4.4v4.4h4.4M19.8 19.6v-4.4h-4.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12.8 7.8l-3.1 4.5h2.5l-.6 3.5 3.2-4.6h-2.6z" fill="currentColor"/>',
+  boonSupercell:
+    '<path d="M12 3l7.2 5.5-2.8 8.5H7.6L4.8 8.5 12 3z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 7.2l3.7 2.8-1.4 4.4H9.7L8.3 10l3.7-2.8z" fill="#FFF8F0" opacity=".88"/><path d="M2.8 13.6l2.2 3.4M21.2 13.6L19 17M8.2 20.2l1.2-2.4M15.8 20.2l-1.2-2.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M3.6 18.2l1.8 1.8M20.4 18.2l-1.8 1.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" opacity=".7"/>',
+  boonKindred:
+    '<path d="M8.6 20s-5.8-3.2-5.8-8.2A3.3 3.3 0 0 1 8.6 9.9a3.3 3.3 0 0 1 5.8 1.9c0 5-5.8 8.2-5.8 8.2z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M16.4 17.6s-3.8-2-3.8-5.2a2.2 2.2 0 0 1 3.8-1.3 2.2 2.2 0 0 1 3.8 1.3c0 3.2-3.8 5.2-3.8 5.2z" fill="currentColor" opacity=".7"/><path d="M12.2 3.2c.3 1.6 1.1 2.4 2.7 2.7-1.6.3-2.4 1.1-2.7 2.7-.3-1.6-1.1-2.4-2.7-2.7 1.6-.3 2.4-1.1 2.7-2.7z" fill="currentColor"/>',
+  boonSteamEngine:
+    '<path d="M7.2 8.6c-2.1 0-3.6 1.4-3.6 3.2 0 1.9 1.5 3.2 3.6 3.2h9.4c2.3 0 4-1.5 4-3.6 0-2-1.4-3.4-3.4-3.6-.7-2.4-2.8-4-5.4-4-2.8 0-5 1.9-5.3 4.8z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M10.8 9.8h2.4v2.2h2.2v2.4h-2.2v2.2h-2.4v-2.2H8.6v-2.4h2.2z" fill="#FFF8F0"/><path d="M4.6 20.2c1.4-1 2.6-1 4 0M15.4 20.2c1.4-1 2.6-1 4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".65"/>',
+  boonShootingStars:
+    '<path d="M15.2 3l1.8 3.7 4.1.6-3 2.9.7 4.1-3.6-2-3.6 2 .7-4.1-3-2.9 4.1-.6z" fill="currentColor" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M3.2 5.2l4.9 3.2M2.8 11l4.9 1.8M5.8 17.8l4.5-1.9" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" opacity=".72"/>',
+  boonHearth:
+    '<path d="M12 3.2c-.6 3.4-4.6 4.7-4.6 9.2a4.6 4.6 0 0 0 9.2 0c0-2-1.2-3.2-2-4.7-.5 1.4-1.3 2-2 2 0-2.1-.2-4.5-.6-6.5z" fill="currentColor" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M12 11.2c.3 1.8 1.8 2.6 1.6 4.3-.2 1.2-1.1 1.9-2 1.9-1.2 0-2.2-1-1.8-2.3.2-1 1-1.3 1.2-2.4.3.4.6.7.8.9 0-.8.1-1.6.2-2.4z" fill="#FFF8F0" opacity=".82"/><ellipse cx="12" cy="20" rx="7.2" ry="1.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-dasharray="2.4 2" opacity=".7"/>',
+  boonCometTail:
+    '<circle cx="16.4" cy="7.6" r="3.8" fill="currentColor" stroke="currentColor" stroke-width="1.3"/><path d="M13 10.5L3.2 17.2l6.4-1.1-2.1 3.7 6.8-5.4z" fill="currentColor" opacity=".72"/><path d="M4.2 6.2l2.2 1.4M8.4 14.4c.2-1.2-.2-2.2-1.1-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".62"/><circle cx="19.6" cy="16" r="1.2" fill="currentColor"/><circle cx="16.2" cy="20" r="1" fill="currentColor" opacity=".72"/>',
+  boonRiptide:
+    '<path d="M12 21V11M12 12L4.4 5.4M12 12l7.6-6.6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/><path d="M4.4 5.4L10.2 5.8 8.2 11zM19.6 5.4l-5.8.4L15.8 11zM12 2.2l2.7 4.4L12 9.1 9.3 6.6z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M3.8 19.4c2 0 2.7-1 4.1-1s2.1 1 4.1 1 2.7-1 4.1-1 2.1 1 4.1 1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" opacity=".62"/>',
+  boonGaleStep:
+    '<path d="M4 8.4c5.4-2.4 11.4-2.4 15.8.2 2 1.1 2.2 3.3.5 4.3-2 .8-4.4-.1-4.6-1.6-.1-1.2 1-1.9 2.2-1.3M4.8 13.4c3.6-1.2 7.2-.8 10 1.1 1.8 1.2 1.5 3.1-.4 3.6-1.6.4-3.2-.5-3.2-1.8 0-1 1-1.5 1.9-1" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><path d="M3 17.6h5.2M6 20.2h4M17.6 18.6l3.2-1.3-1.6-2.8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" opacity=".75"/>',
+  boonStoneheart:
+    '<path d="M12 3.2l8.2 3v6.2c0 4.6-3.2 7.7-8.2 9.2-5-1.5-8.2-4.6-8.2-9.2V6.2L12 3.2z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 17.2s-4.2-2.4-4.2-5.4a2.5 2.5 0 0 1 4.2-1.6 2.5 2.5 0 0 1 4.2 1.6c0 3-4.2 5.4-4.2 5.4z" fill="#FFF8F0"/><path d="M12 4.6v2.2M5.6 6.8l2 1.5M18.4 6.8l-2 1.5" fill="none" stroke="#FFF8F0" stroke-width="1.5" stroke-linecap="round" opacity=".65"/>',
+  boonBramblePact:
+    '<path d="M5 20.4c2.7-1.2 4.6-3.8 6.4-7 1.6-2.9 3.8-5.3 6.4-6.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><path d="M11.4 12.4C8.8 10.6 8.8 7.4 11.4 5.6c2.6 1.8 2.6 5 0 6.8z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M8 16.4l4 .4-2.4 2.4zM11.6 10.4l3.8-.4-1.6 2.6zM15.4 5.8l3.2-.6-1.4 2.6zM15.2 17.2c-.6-1.6.2-3 1.8-3.6.5 1.6-.2 3-1.8 3.6z" fill="currentColor"/><path d="M18.2 3.8c.3 1.5 1 2.2 2.5 2.5-1.5.3-2.2 1-2.5 2.5-.3-1.5-1-2.2-2.5-2.5 1.5-.3 2.2-1 2.5-2.5z" fill="currentColor" opacity=".75"/>',
+  boonPrismHeart:
+    '<path d="M12 20.2s-7-4.1-7-9.1A4.1 4.1 0 0 1 12 8.4a4.1 4.1 0 0 1 7 2.7c0 5-7 9.1-7 9.1z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 10.2l2.2 3.2L12 16.6l-2.2-3.2z" fill="#FFF8F0"/><path d="M3 4.2l2.3 2.3M21 4.2l-2.3 2.3M12 1.6v2.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
+  boonChainSpark:
+    '<path d="M9.2 14.8l5.6-5.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M7.8 16.2l-1.7 1.7a3.1 3.1 0 0 1-4.4-4.4l3.2-3.2a3.1 3.1 0 0 1 4.4 0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" transform="translate(1.8 0)"/><path d="M16.2 7.8l1.7-1.7a3.1 3.1 0 0 1 4.4 4.4l-3.2 3.2a3.1 3.1 0 0 1-4.4 0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" transform="translate(-1.8 0)"/><path d="M12.4 3.8l-2.8 5.4h3.1l-1 4.9 3.9-6.1h-3.1l1.1-4.2z" fill="currentColor" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/>',
   paw: '<ellipse cx="6.4" cy="10.2" rx="2.1" ry="2.8" fill="currentColor"/><ellipse cx="17.6" cy="10.2" rx="2.1" ry="2.8" fill="currentColor"/><ellipse cx="9.8" cy="6.2" rx="2.1" ry="2.8" fill="currentColor"/><ellipse cx="14.2" cy="6.2" rx="2.1" ry="2.8" fill="currentColor"/><path d="M12 11.4c2.8 0 5.4 2.4 5.4 5 0 2-1.6 3.2-3.6 3.2-1 0-1.4-.4-1.8-.4s-.8.4-1.8.4c-2 0-3.6-1.2-3.6-3.2 0-2.6 2.6-5 5.4-5z" fill="currentColor"/>',
 };
 

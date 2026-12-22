@@ -96,6 +96,86 @@ describe('taming', () => {
     expect(h.game.assists.map((a) => a.wild)).toEqual(['honeyguard', 'fernhop']);
   });
 
+  it('without Kindred a second tame of the same kind only levels the ally up', () => {
+    const h = makeGame();
+    h.game.addAssist('fernhop');
+    h.game.addAssist('fernhop');
+    expect(h.game.assists.map((a) => a.wild)).toEqual(['fernhop']);
+    expect(h.game.assists[0].level).toBe(2);
+    expect(h.game.boonProcCount('kindred')).toBe(0);
+  });
+
+  it('Kindred adds same-kind allies on free opposite sides and keeps them apart', () => {
+    const h = makeGame();
+    h.game.giveBoon('kindred');
+    const a = h.game.addAssist('fernhop');
+    expect(h.game.assists).toHaveLength(1);
+    expect(h.game.boonProcCount('kindred')).toBe(0);
+    const b = h.game.addAssist('fernhop');
+    expect(h.game.assists).toHaveLength(2);
+    expect(h.game.assists.map((x) => x.wild)).toEqual(['fernhop', 'fernhop']);
+    expect(h.game.assists.map((x) => x.level)).toEqual([1, 1]);
+    expect(a).not.toBe(b);
+    expect(Math.sign(a.orbit)).toBe(-Math.sign(b.orbit));
+    expect(Math.abs(a.orbit)).toBeCloseTo(2.4, 5);
+    expect(Math.abs(b.orbit)).toBeCloseTo(2.4, 5);
+    expect(h.game.boonProcCount('kindred')).toBe(1);
+    a.x = 1;
+    a.z = 1;
+    b.x = 1;
+    b.z = 1;
+    step(h.game, 0.05);
+    expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(1.1);
+  });
+
+  it('Kindred with full slots levels the lowest same kind, does nothing at max, and alternates sides on replacement', () => {
+    const h = makeGame();
+    h.game.giveBoon('kindred');
+    h.game.addAssist('fernhop');
+    h.game.addAssist('fernhop');
+    const lvls = () =>
+      h.game.assists
+        .map((x) => x.level)
+        .sort()
+        .join(',');
+    h.game.addAssist('fernhop');
+    expect(h.game.assists).toHaveLength(2);
+    expect(lvls()).toBe('1,2');
+    expect(h.game.boonProcCount('kindred')).toBe(1);
+    h.game.addAssist('fernhop');
+    expect(lvls()).toBe('2,2');
+    h.game.addAssist('fernhop');
+    expect(lvls()).toBe('2,3');
+    h.game.addAssist('fernhop');
+    expect(lvls()).toBe('3,3');
+    const before = h.game.assists.map((x) => `${x.id}:${x.level}`).join('|');
+    h.game.addAssist('fernhop');
+    expect(h.game.assists.map((x) => `${x.id}:${x.level}`).join('|')).toBe(before);
+    expect(h.game.assists).toHaveLength(2);
+    expect(h.game.boonProcCount('kindred')).toBe(1);
+
+    h.game.addAssist('honeyguard');
+    expect(h.game.assists.map((x) => x.wild)).toEqual(['fernhop', 'honeyguard']);
+    expect(Math.sign(h.game.assists[0].orbit)).toBe(-Math.sign(h.game.assists[1].orbit));
+    expect(h.game.boonProcCount('kindred')).toBe(2);
+    h.game.addAssist('zephyrPip');
+    expect(h.game.assists.map((x) => x.wild)).toEqual(['honeyguard', 'zephyrPip']);
+    expect(Math.sign(h.game.assists[0].orbit)).toBe(-Math.sign(h.game.assists[1].orbit));
+    expect(h.game.boonProcCount('kindred')).toBe(3);
+  });
+
+  it('Kindred still adds a same-kind second ally after moving to the next islet', () => {
+    const h = makeGame();
+    h.game.giveBoon('kindred');
+    h.game.addAssist('fernhop');
+    h.game.prepareIsletCombat(2);
+    h.game.addAssist('fernhop');
+    expect(h.game.assists.map((x) => x.wild)).toEqual(['fernhop', 'fernhop']);
+    expect(h.game.assists.map((x) => x.level)).toEqual([1, 1]);
+    expect(Math.sign(h.game.assists[0].orbit)).toBe(-Math.sign(h.game.assists[1].orbit));
+    expect(h.game.boonProcCount('kindred')).toBe(1);
+  });
+
   it('defeating a wavering familiar gives no assist or tame credit', () => {
     const h = makeGame();
     const e = addDummyEnemy(h, 'fernhop');

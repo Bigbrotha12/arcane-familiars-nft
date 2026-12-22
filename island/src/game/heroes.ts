@@ -667,6 +667,7 @@ function doAttackHit(
     );
   } else if (def.bolt) {
     const mods = game.boons.has('riptide') && def.element === 'water';
+    if (mods) game.boonProc('riptide');
     const count = 1 + (mods ? TUNING.boons.riptideExtraBolts : 0);
     const dmg = def.bolt.damage * (mods ? TUNING.boons.riptideDamageMul : 1);
     for (let i = 0; i < count; i++) {
@@ -812,6 +813,7 @@ function startDodge(game: Game, hero: HeroState, frame: InputFrame, auto = false
   hero.flashDur = 0.16;
   game.stage?.punchZoom(TUNING.dodge.punch);
   if (game.boons.has('afterimage')) {
+    game.boonProc('afterimage');
     game.decoys.push({
       x: hero.x,
       z: hero.z,
@@ -906,6 +908,7 @@ export function trySwap(game: Game, hero: HeroState, pick: number, swapEdge: boo
   if (game.boons.has('relayRunner')) {
     target.dodgeCharges = TUNING.dodge.charges;
     target.dodgeCd = 0;
+    game.boonProc('relayRunner');
   }
   game.tutorialFlags.swapped = true;
   const cheb = { x: target.x, y: game.world.heightAt(target.x, target.z) + 0.8, z: target.z };
@@ -989,7 +992,9 @@ export function purifyEnemy(game: Game, e: EnemyState): void {
   game.vfx.burst('tameHearts', pos as never);
   game.vfx.burst('tameBurst', pos as never);
   sfx(game, 'tameSuccess', e.x, e.z, 0.9);
-  const heal = TUNING.enemies.tameHeal + (game.boons.has('bramblePact') ? TUNING.boons.brambleHealBonus : 0);
+  const brambleBonus = game.boons.has('bramblePact') ? TUNING.boons.brambleHealBonus : 0;
+  if (brambleBonus > 0) game.boonProc('bramblePact');
+  const heal = TUNING.enemies.tameHeal + brambleBonus;
   healTeam(game, heal, true);
   for (const h of game.heroes) {
     if (!h.down) h.invuln = Math.max(h.invuln, TUNING.enemies.tameInvuln);
