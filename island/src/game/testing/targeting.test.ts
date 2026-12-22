@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
-  abilityUsefulRange, attackUsefulRange, autoDodgeDirection, dirTowardTarget, leapLanding, pickSoftLockTarget,
-  preferredYawOf, isTargetable,
+  abilityUsefulRange,
+  attackUsefulRange,
+  autoDodgeDirection,
+  dirTowardTarget,
+  leapLanding,
+  pickSoftLockTarget,
+  preferredYawOf,
+  isTargetable,
 } from '../targeting.ts';
 import type { Targetable } from '../targeting.ts';
-import { TUNING } from '../tuning.ts';
 import { createBot, botThink } from '../bot.ts';
 import { makeGame, spawnDummyAt } from './helpers.ts';
 import { createInputFrame } from '../entities.ts';
@@ -23,32 +28,60 @@ describe('auto-aim targeting', () => {
     ];
     expect(pickSoftLockTarget(list, { heroX: 0, heroZ: 0, preferredYaw: 0, moving: false, range: 10 })).toBeNull();
     const alive = target(5, 2, 0);
-    expect(pickSoftLockTarget([...list, alive], {
-      heroX: 0, heroZ: 0, preferredYaw: 0, moving: false, range: 10,
-    })?.id).toBe(5);
+    expect(
+      pickSoftLockTarget([...list, alive], {
+        heroX: 0,
+        heroZ: 0,
+        preferredYaw: 0,
+        moving: false,
+        range: 10,
+      })?.id
+    ).toBe(5);
     expect(isTargetable(target(9, 0, 0))).toBe(true);
   });
 
   it('only picks a wavering enemy when nothing else is in range', () => {
     const wavering = target(1, 1, 0, { wavering: true });
     const normal = target(2, 5, 0, { wavering: false });
-    expect(pickSoftLockTarget([wavering, normal], {
-      heroX: 0, heroZ: 0, preferredYaw: 0, moving: false, range: 10,
-    })?.id).toBe(2);
-    expect(pickSoftLockTarget([wavering], {
-      heroX: 0, heroZ: 0, preferredYaw: 0, moving: false, range: 10,
-    })?.id).toBe(1);
+    expect(
+      pickSoftLockTarget([wavering, normal], {
+        heroX: 0,
+        heroZ: 0,
+        preferredYaw: 0,
+        moving: false,
+        range: 10,
+      })?.id
+    ).toBe(2);
+    expect(
+      pickSoftLockTarget([wavering], {
+        heroX: 0,
+        heroZ: 0,
+        preferredYaw: 0,
+        moving: false,
+        range: 10,
+      })?.id
+    ).toBe(1);
     // a normal enemy out of range leaves the wavering one in range selectable
-    expect(pickSoftLockTarget([wavering, target(3, 20, 0)], {
-      heroX: 0, heroZ: 0, preferredYaw: 0, moving: false, range: 4,
-    })?.id).toBe(1);
+    expect(
+      pickSoftLockTarget([wavering, target(3, 20, 0)], {
+        heroX: 0,
+        heroZ: 0,
+        preferredYaw: 0,
+        moving: false,
+        range: 4,
+      })?.id
+    ).toBe(1);
   });
 
   it('standing still allows any direction and picks nearest', () => {
     const front = target(1, 0, 2.9);
     const behind = target(2, 0, -1.6);
     const pick = pickSoftLockTarget([front, behind], {
-      heroX: 0, heroZ: 0, preferredYaw: 0, moving: false, range: 6,
+      heroX: 0,
+      heroZ: 0,
+      preferredYaw: 0,
+      moving: false,
+      range: 6,
     });
     expect(pick?.id).toBe(2);
   });
@@ -58,18 +91,31 @@ describe('auto-aim targeting', () => {
     const behind = target(2, 0, -2.0);
     // facing +Z with a 4m enemy in front beats a 2m enemy behind when moving
     const pick = pickSoftLockTarget([front, behind], {
-      heroX: 0, heroZ: 0, preferredYaw: 0, moving: true, range: 8,
+      heroX: 0,
+      heroZ: 0,
+      preferredYaw: 0,
+      moving: true,
+      range: 8,
     });
     expect(pick?.id).toBe(1);
     // current target wins a close call
     const a = target(1, 1.0, 2.0);
     const b = target(2, 1.5, 2.0);
     const near = pickSoftLockTarget([a, b], {
-      heroX: 0, heroZ: 0, preferredYaw: 0, moving: false, range: 8,
+      heroX: 0,
+      heroZ: 0,
+      preferredYaw: 0,
+      moving: false,
+      range: 8,
     });
     expect(near?.id).toBe(1);
     const sticky = pickSoftLockTarget([a, b], {
-      heroX: 0, heroZ: 0, preferredYaw: 0, moving: false, range: 8, currentId: 2,
+      heroX: 0,
+      heroZ: 0,
+      preferredYaw: 0,
+      moving: false,
+      range: 8,
+      currentId: 2,
     });
     expect(sticky?.id).toBe(2);
   });
@@ -114,17 +160,25 @@ describe('auto-aim targeting', () => {
     const h = makeGame();
     const hero = h.game.activeHero();
     const e = spawnDummyAt(h, 'fernhop', hero.x, hero.z - 2.2);
-    e.hp = 90; e.maxHp = 90; e.waverUsed = true;
+    e.hp = 90;
+    e.maxHp = 90;
+    e.waverUsed = true;
     h.frame.autoAim = true;
-    h.frame.moveX = 1; h.frame.moveZ = 0;
+    h.frame.moveX = 1;
+    h.frame.moveZ = 0;
     h.game.stepFixed(1 / 60);
     expect(hero.yaw).toBeCloseTo(Math.PI / 2, 2);
-    h.frame.moveX = 0; h.frame.moveZ = 0;
+    h.frame.moveX = 0;
+    h.frame.moveZ = 0;
     h.game.stepFixed(1 / 60);
     expect(hero.yaw).toBeCloseTo(Math.PI / 2, 2);
     // cursor/aim garbage must not alter the target or facing
-    h.frame.aimX = -1; h.frame.aimZ = 0; h.frame.cursorX = 999; h.frame.cursorZ = -999;
-    h.frame.attackPressed = true; h.frame.attackHeld = true;
+    h.frame.aimX = -1;
+    h.frame.aimZ = 0;
+    h.frame.cursorX = 999;
+    h.frame.cursorZ = -999;
+    h.frame.attackPressed = true;
+    h.frame.attackHeld = true;
     h.game.stepFixed(1 / 60);
     h.frame.attackPressed = false;
     expect(hero.targetId).toBe(e.id);
@@ -136,12 +190,17 @@ describe('auto-aim targeting', () => {
     const h = makeGame();
     h.game.setActiveHero(1, true, false);
     const hero = h.game.activeHero();
-    hero.x = 0; hero.z = 0;
+    hero.x = 0;
+    hero.z = 0;
     const e = spawnDummyAt(h, 'honeyguard', 0, -5);
-    e.hp = 320; e.maxHp = 320; e.waverUsed = true;
+    e.hp = 320;
+    e.maxHp = 320;
+    e.waverUsed = true;
     h.frame.autoAim = true;
-    h.frame.aimX = 1; h.frame.aimZ = 0;
-    h.frame.cursorX = 50; h.frame.cursorZ = 50;
+    h.frame.aimX = 1;
+    h.frame.aimZ = 0;
+    h.frame.cursorX = 50;
+    h.frame.cursorZ = 50;
     h.frame.qPressed = true;
     h.game.stepFixed(1 / 60);
     h.frame.qPressed = false;
@@ -155,7 +214,9 @@ describe('auto-aim targeting', () => {
     const h = makeGame();
     const hero = h.game.activeHero();
     const e = spawnDummyAt(h, 'fernhop', hero.x, hero.z - 2.5);
-    e.hp = 90; e.maxHp = 90; e.waverUsed = true;
+    e.hp = 90;
+    e.maxHp = 90;
+    e.waverUsed = true;
     const bot = createBot(7, true);
     expect(bot.autoAim).toBe(true);
     const frame = createInputFrame();

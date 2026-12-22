@@ -510,7 +510,7 @@ export class GroundDecals {
     maxR: number,
     width: number,
     color: number,
-    duration: number,
+    duration: number
   ): Decal {
     const d = this.acquire();
     const u = d.material.uniforms;
@@ -530,14 +530,7 @@ export class GroundDecals {
     return d;
   }
 
-  spawnRune(
-    x: number,
-    z: number,
-    radius: number,
-    color: number,
-    variant: number,
-    duration: number,
-  ): Decal {
+  spawnRune(x: number, z: number, radius: number, color: number, variant: number, duration: number): Decal {
     const d = this.acquire();
     const u = d.material.uniforms;
     d.mode = 2;
@@ -579,15 +572,7 @@ export class GroundDecals {
     return d;
   }
 
-  spawnMotif(
-    x: number,
-    z: number,
-    radius: number,
-    color: number,
-    variant: number,
-    duration: number,
-    dir = 0,
-  ): Decal {
+  spawnMotif(x: number, z: number, radius: number, color: number, variant: number, duration: number, dir = 0): Decal {
     const d = this.acquire();
     const u = d.material.uniforms;
     d.mode = 4;
@@ -654,4 +639,3 @@ export class GroundDecals {
     }
   }
 }
-

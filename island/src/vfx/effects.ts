@@ -35,7 +35,6 @@ interface Ctx {
 const SHAPE_STAR = 1;
 const SHAPE_DROP = 2;
 const SHAPE_SHARD = 3;
-const SHAPE_FLAME = 4;
 const SHAPE_CRESCENT = 5;
 const SHAPE_RING = 6;
 const SHAPE_LEAF = 7;
@@ -43,7 +42,6 @@ const SHAPE_PETAL = 8;
 const SHAPE_RAY = 9;
 const SHAPE_HEART = 10;
 const SHAPE_ROCK = 11;
-const SHAPE_SUN = 12;
 const SHAPE_PLUS = 13;
 const SHAPE_ROUND_FLAME = 14;
 const SHAPE_SOFT_PUFF = 15;
@@ -111,7 +109,7 @@ export class Effects {
     cc: RGB,
     life: number,
     erodeStart = 0.4,
-    opts: { thin?: number; refracted?: boolean } = {},
+    opts: { thin?: number; refracted?: boolean } = {}
   ): void {
     const thin = opts.thin ?? 0.5;
     this.c.particles.spawn({
@@ -134,7 +132,15 @@ export class Effects {
     });
   }
 
-  private shock(x: number, z: number, startR: number, maxR: number, width: number, colorHex: number, duration: number): void {
+  private shock(
+    x: number,
+    z: number,
+    startR: number,
+    maxR: number,
+    width: number,
+    colorHex: number,
+    duration: number
+  ): void {
     this.c.decals.spawnShock(x, z, startR, maxR, Math.min(0.15, width * 0.6), colorHex, duration);
   }
 
@@ -151,7 +157,16 @@ export class Effects {
     ca: RGB,
     cb: RGB,
     cc: RGB,
-    opts: { end?: number; h0?: number; drag?: number; delay?: number; attack?: number; sway?: number; spin?: number; erodeStart?: number } = {},
+    opts: {
+      end?: number;
+      h0?: number;
+      drag?: number;
+      delay?: number;
+      attack?: number;
+      sway?: number;
+      spin?: number;
+      erodeStart?: number;
+    } = {}
   ): void {
     const end = opts.end ?? 0.52;
     const h0 = opts.h0 ?? w0;
@@ -195,7 +210,17 @@ export class Effects {
     ca: RGB,
     cb: RGB,
     cc: RGB,
-    opts: { drag?: number; ay?: number; erodeStart?: number; spin?: number; w1?: number; h0?: number; h1?: number; delay?: number; attack?: number } = {},
+    opts: {
+      drag?: number;
+      ay?: number;
+      erodeStart?: number;
+      spin?: number;
+      w1?: number;
+      h0?: number;
+      h1?: number;
+      delay?: number;
+      attack?: number;
+    } = {}
   ): void {
     this.c.particles.spawn({
       shape: SHAPE_STAR,
@@ -238,7 +263,7 @@ export class Effects {
     ca: RGB,
     cb: RGB,
     cc: RGB,
-    opts: { drag?: number; ay?: number; spin?: number; erodeStart?: number; delay?: number; attack?: number } = {},
+    opts: { drag?: number; ay?: number; spin?: number; erodeStart?: number; delay?: number; attack?: number } = {}
   ): void {
     this.c.particles.spawn({
       shape: SHAPE_RAY,
@@ -363,7 +388,15 @@ export class Effects {
     }
   }
 
-  slash(x: number, y: number, z: number, dir: number, radius: number, color: number | undefined, duration: number | undefined): void {
+  slash(
+    x: number,
+    y: number,
+    z: number,
+    dir: number,
+    radius: number,
+    color: number | undefined,
+    duration: number | undefined
+  ): void {
     const life = duration ?? 0.44;
     this.c.slashes.spawn(x, y + 0.85, z, dir, radius, color, life);
     const col = color !== undefined ? rgb(color) : PAL.goldLight;
@@ -393,7 +426,7 @@ export class Effects {
         COL.white,
         hdr(mixRGB(col, [1, 1, 1], 0.2), 1.15),
         hdr(col, 1.15),
-        { drag: 2.8, erodeStart: 0.4, attack: 0.16 },
+        { drag: 2.8, erodeStart: 0.4, attack: 0.16 }
       );
     }
     // Tiny element bits: embers/stars for warm, droplets for water, sparkles otherwise.
@@ -429,9 +462,37 @@ export class Effects {
           attack: 0.18,
         });
       } else if (i % 2 === 0) {
-        this.spark(px, py, pz, vx, this.r(0.3, 1.1), vz, this.r(0.08, 0.14), this.r(0.28, 0.4), COL.fireHot, hdr(col, 1.25), COL.fireMid, { drag: 2.4, ay: -1.5, erodeStart: 0.45, attack: 0.16 });
+        this.spark(
+          px,
+          py,
+          pz,
+          vx,
+          this.r(0.3, 1.1),
+          vz,
+          this.r(0.08, 0.14),
+          this.r(0.28, 0.4),
+          COL.fireHot,
+          hdr(col, 1.25),
+          COL.fireMid,
+          { drag: 2.4, ay: -1.5, erodeStart: 0.45, attack: 0.16 }
+        );
       } else {
-        this.streak(px, py, pz, vx, this.r(0.4, 1.4), vz, this.r(0.28, 0.46), 0.055, this.r(0, Math.PI * 2), this.r(0.26, 0.38), COL.white, COL.fireHot, COL.fireMid, { drag: 2.5, ay: -1.0, erodeStart: 0.4, attack: 0.16 });
+        this.streak(
+          px,
+          py,
+          pz,
+          vx,
+          this.r(0.4, 1.4),
+          vz,
+          this.r(0.28, 0.46),
+          0.055,
+          this.r(0, Math.PI * 2),
+          this.r(0.26, 0.38),
+          COL.white,
+          COL.fireHot,
+          COL.fireMid,
+          { drag: 2.5, ay: -1.0, erodeStart: 0.4, attack: 0.16 }
+        );
       }
     }
     // A few tiny embers on the sweep leading edge.
@@ -450,7 +511,7 @@ export class Effects {
         COL.white,
         COL.fireHot,
         hdr(col, 1.2),
-        { drag: 2.6, erodeStart: 0.42, attack: 0.16 },
+        { drag: 2.6, erodeStart: 0.42, attack: 0.16 }
       );
     }
   }
@@ -483,7 +544,7 @@ export class Effects {
         hot,
         mid,
         out,
-        { drag: 8, spin: 0, erodeStart: 0.44, attack: 0.14 },
+        { drag: 8, spin: 0, erodeStart: 0.44, attack: 0.14 }
       );
     }
     this.spark(x, cy, z, 0, 0, 0, (crit ? 0.5 : 0.34) * scale, 0.26, hot, mid, out, {
@@ -515,12 +576,16 @@ export class Effects {
         hot,
         mid,
         out,
-        { drag: 7, spin: 0, attack: 0.14 },
+        { drag: 7, spin: 0, attack: 0.14 }
       );
     }
-    this.ringBillboard(x, cy, z, 0.5 * scale, (crit ? 2.6 : 1.9) * scale, hot, mid, out, crit ? 0.3 : 0.24, 0.4, { thin: 0.42 });
+    this.ringBillboard(x, cy, z, 0.5 * scale, (crit ? 2.6 : 1.9) * scale, hot, mid, out, crit ? 0.3 : 0.24, 0.4, {
+      thin: 0.42,
+    });
     if (crit) {
-      this.ringBillboard(x, cy, z, 0.35 * scale, 1.65 * scale, COL.goldHot, COL.pinkHot, COL.pinkDeep, 0.36, 0.46, { thin: 0.32 });
+      this.ringBillboard(x, cy, z, 0.35 * scale, 1.65 * scale, COL.goldHot, COL.pinkHot, COL.pinkDeep, 0.36, 0.46, {
+        thin: 0.32,
+      });
     }
   }
 
@@ -536,16 +601,42 @@ export class Effects {
       const px = x + Math.sin(a) * d;
       const pz = z + Math.cos(a) * d;
       const w0 = this.r(0.26, 0.4) * scale;
-      this.softPuff(px, y + this.r(0.12, 0.25), pz, Math.sin(a) * this.r(0.8, 1.6), this.r(0.3, 0.7), Math.cos(a) * this.r(0.8, 1.6), w0, this.r(0.32, 0.46), ca, cb, cc, {
-        end: 0.42,
-        drag: 2.6,
-        delay: this.r(0, 0.03),
-      });
+      this.softPuff(
+        px,
+        y + this.r(0.12, 0.25),
+        pz,
+        Math.sin(a) * this.r(0.8, 1.6),
+        this.r(0.3, 0.7),
+        Math.cos(a) * this.r(0.8, 1.6),
+        w0,
+        this.r(0.32, 0.46),
+        ca,
+        cb,
+        cc,
+        {
+          end: 0.42,
+          drag: 2.6,
+          delay: this.r(0, 0.03),
+        }
+      );
     }
     this.shock(x, z, 0.2, 1.4 * scale, 0.085, 0xd9b98a, 0.3);
     for (let i = 0; i < 3; i++) {
       const a = this.r(0, Math.PI * 2);
-      this.spark(x + Math.sin(a) * 0.35, y + 0.2, z + Math.cos(a) * 0.35, Math.sin(a) * 1.2, 1.0, Math.cos(a) * 1.2, 0.06, 0.3, COL.cream, rgb(0xc9a878), rgb(0x9f8165), { drag: 2, ay: -3 });
+      this.spark(
+        x + Math.sin(a) * 0.35,
+        y + 0.2,
+        z + Math.cos(a) * 0.35,
+        Math.sin(a) * 1.2,
+        1.0,
+        Math.cos(a) * 1.2,
+        0.06,
+        0.3,
+        COL.cream,
+        rgb(0xc9a878),
+        rgb(0x9f8165),
+        { drag: 2, ay: -3 }
+      );
     }
   }
 
@@ -573,16 +664,29 @@ export class Effects {
         COL.white,
         hdr(col, 1.25),
         hdr(mixRGB(col, PAL.ink, 0.25), 1.0),
-        { drag: 2.4, erodeStart: 0.36, attack: 0.16 },
+        { drag: 2.4, erodeStart: 0.36, attack: 0.16 }
       );
     }
     for (let i = 0; i < 2; i++) {
       const back = this.r(0.3, 1.0) * scale;
       const w0 = this.r(0.24, 0.36) * scale;
-      this.softPuff(x - fx * back, y + this.r(0.3, 0.6), z - fz * back, -fx * 0.7, 0.3, -fz * 0.7, w0, this.r(0.3, 0.42), hdr(PAL.cream, 1.0), rgb(0xe6d4b4), rgb(0xc2a984), {
-        end: 0.45,
-        drag: 2.4,
-      });
+      this.softPuff(
+        x - fx * back,
+        y + this.r(0.3, 0.6),
+        z - fz * back,
+        -fx * 0.7,
+        0.3,
+        -fz * 0.7,
+        w0,
+        this.r(0.3, 0.42),
+        hdr(PAL.cream, 1.0),
+        rgb(0xe6d4b4),
+        rgb(0xc2a984),
+        {
+          end: 0.45,
+          drag: 2.4,
+        }
+      );
     }
   }
 
@@ -590,21 +694,61 @@ export class Effects {
     const R = (radius ?? 2.6) * scale;
     const colHex = color ?? 0xffd9a0;
     this.shock(x, z, 0.3, R * 1.08, 0.2, colHex, 0.42);
-    this.ringBillboard(x, y + 0.2, z, 0.4, R * 0.88, COL.goldHot, hdr(rgb(0xffc06a), 1.15), hdr(rgb(0xc98f5a), 1.05), 0.34, 0.42, { thin: 0.34 });
+    this.ringBillboard(
+      x,
+      y + 0.2,
+      z,
+      0.4,
+      R * 0.88,
+      COL.goldHot,
+      hdr(rgb(0xffc06a), 1.15),
+      hdr(rgb(0xc98f5a), 1.05),
+      0.34,
+      0.42,
+      { thin: 0.34 }
+    );
     const n = 7;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + this.r(-0.25, 0.25);
       const d = R * this.r(0.45, 0.82);
       const w0 = this.r(0.32, 0.48) * scale;
-      this.softPuff(x + Math.sin(a) * d, y + this.r(0.12, 0.3), z + Math.cos(a) * d, Math.sin(a) * this.r(1.2, 2.0), this.r(0.3, 0.8), Math.cos(a) * this.r(1.2, 2.0), w0, this.r(0.34, 0.5), hdr(PAL.cream, 1.0), rgb(0xcfb993), rgb(0xa8917c), {
-        end: 0.4,
-        drag: 2.6,
-        delay: this.r(0, 0.04),
-      });
+      this.softPuff(
+        x + Math.sin(a) * d,
+        y + this.r(0.12, 0.3),
+        z + Math.cos(a) * d,
+        Math.sin(a) * this.r(1.2, 2.0),
+        this.r(0.3, 0.8),
+        Math.cos(a) * this.r(1.2, 2.0),
+        w0,
+        this.r(0.34, 0.5),
+        hdr(PAL.cream, 1.0),
+        rgb(0xcfb993),
+        rgb(0xa8917c),
+        {
+          end: 0.4,
+          drag: 2.6,
+          delay: this.r(0, 0.04),
+        }
+      );
     }
     for (let i = 0; i < 4; i++) {
       const a = this.r(0, Math.PI * 2);
-      this.streak(x + Math.sin(a) * 0.3, y + 0.25, z + Math.cos(a) * 0.3, Math.sin(a) * 2.2, this.r(2.2, 3.6), Math.cos(a) * 2.2, 0.5 * scale, 0.08 * scale, a, 0.34, COL.fireHot, COL.goldHot, rgb(0xd9b382), { drag: 3, ay: -6 });
+      this.streak(
+        x + Math.sin(a) * 0.3,
+        y + 0.25,
+        z + Math.cos(a) * 0.3,
+        Math.sin(a) * 2.2,
+        this.r(2.2, 3.6),
+        Math.cos(a) * 2.2,
+        0.5 * scale,
+        0.08 * scale,
+        a,
+        0.34,
+        COL.fireHot,
+        COL.goldHot,
+        rgb(0xd9b382),
+        { drag: 3, ay: -6 }
+      );
     }
   }
 
@@ -621,7 +765,9 @@ export class Effects {
       spin: 0.8,
     });
     this.shock(x, z, radius * 0.55, radius * 1.02, 0.13, 0xffa040, 0.38);
-    this.ringBillboard(x, y + 0.16, z, radius * 0.78, radius * 0.96, COL.fireHot, COL.fireMid, COL.fireOut, 0.26, 0.4, { thin: 0.22 });
+    this.ringBillboard(x, y + 0.16, z, radius * 0.78, radius * 0.96, COL.fireHot, COL.fireMid, COL.fireOut, 0.26, 0.4, {
+      thin: 0.22,
+    });
     const n = Math.round(Math.min(20, Math.max(9, radius * 3.8)));
     const a0 = this.r(0, Math.PI * 2);
     for (let i = 0; i < n; i++) {
@@ -664,14 +810,39 @@ export class Effects {
     for (let i = 0; i < 5; i++) {
       const a = this.r(0, Math.PI * 2);
       const d = radius * this.r(0.8, 0.95);
-      this.spark(x + Math.sin(a) * d, y + this.r(0.25, 0.6), z + Math.cos(a) * d, Math.sin(a) * this.r(0.4, 1.1), this.r(1.4, 2.6), Math.cos(a) * this.r(0.4, 1.1), this.r(0.08, 0.13), this.r(0.42, 0.62), COL.fireHot, COL.fireMid, COL.fireOut, { drag: 1.4, ay: 0.6, erodeStart: 0.45 });
+      this.spark(
+        x + Math.sin(a) * d,
+        y + this.r(0.25, 0.6),
+        z + Math.cos(a) * d,
+        Math.sin(a) * this.r(0.4, 1.1),
+        this.r(1.4, 2.6),
+        Math.cos(a) * this.r(0.4, 1.1),
+        this.r(0.08, 0.13),
+        this.r(0.42, 0.62),
+        COL.fireHot,
+        COL.fireMid,
+        COL.fireOut,
+        { drag: 1.4, ay: 0.6, erodeStart: 0.45 }
+      );
     }
   }
 
   waterBurst(x: number, y: number, z: number, radius: number): void {
     const k = Math.min(1.1, Math.max(0.55, radius / 3.2));
     this.shock(x, z, radius * 0.45, radius * 0.98, 0.15, 0x45b6ff, 0.46);
-    this.ringBillboard(x, y + 0.14, z, radius * 0.55, radius * 0.9, COL.waterFoam, COL.waterLight, COL.waterDeep, 0.26, 0.4, { thin: 0.24 });
+    this.ringBillboard(
+      x,
+      y + 0.14,
+      z,
+      radius * 0.55,
+      radius * 0.9,
+      COL.waterFoam,
+      COL.waterLight,
+      COL.waterDeep,
+      0.26,
+      0.4,
+      { thin: 0.24 }
+    );
     const n = Math.round(Math.min(20, Math.max(10, radius * 4)));
     const a0 = this.r(0, Math.PI * 2);
     for (let i = 0; i < n; i++) {
@@ -714,10 +885,23 @@ export class Effects {
       const a = (i / ring) * Math.PI * 2 + this.r(-0.25, 0.25);
       const d = radius * this.r(0.72, 0.94);
       const w0 = this.r(0.28, 0.44) * k;
-      this.softPuff(x + Math.sin(a) * d, y + this.r(0.12, 0.28), z + Math.cos(a) * d, Math.sin(a) * 0.8, 0.5, Math.cos(a) * 0.8, w0, this.r(0.3, 0.44), hdr(rgb(0xd0f2ff), 1.05), rgb(0x68c4e8), rgb(0x3b8fc0), {
-        end: 0.46,
-        drag: 2.4,
-      });
+      this.softPuff(
+        x + Math.sin(a) * d,
+        y + this.r(0.12, 0.28),
+        z + Math.cos(a) * d,
+        Math.sin(a) * 0.8,
+        0.5,
+        Math.cos(a) * 0.8,
+        w0,
+        this.r(0.3, 0.44),
+        hdr(rgb(0xd0f2ff), 1.05),
+        rgb(0x68c4e8),
+        rgb(0x3b8fc0),
+        {
+          end: 0.46,
+          drag: 2.4,
+        }
+      );
     }
   }
 
@@ -772,9 +956,24 @@ export class Effects {
     for (let i = 0; i < 8; i++) {
       const a = this.r(0, Math.PI * 2);
       const off = this.screenOffset(a, this.r(0.5, 0.9) * radius);
-      this.spark(x + off[0], cy + off[1], z + off[2], 0, this.r(0.3, 1.0), 0, this.r(0.1, 0.17) * k, this.r(0.4, 0.7), COL.fireHot, COL.goldHot, hdr(base, 1.15), { drag: 1.4, erodeStart: 0.36, delay: this.r(0.02, 0.1) });
+      this.spark(
+        x + off[0],
+        cy + off[1],
+        z + off[2],
+        0,
+        this.r(0.3, 1.0),
+        0,
+        this.r(0.1, 0.17) * k,
+        this.r(0.4, 0.7),
+        COL.fireHot,
+        COL.goldHot,
+        hdr(base, 1.15),
+        { drag: 1.4, erodeStart: 0.36, delay: this.r(0.02, 0.1) }
+      );
     }
-    this.ringBillboard(x, cy, z, 0.5, radius * 0.82, COL.goldHot, hdr(base, 1.2), hdr(rgb(0xd07a12), 1.05), 0.3, 0.42, { thin: 0.26 });
+    this.ringBillboard(x, cy, z, 0.5, radius * 0.82, COL.goldHot, hdr(base, 1.2), hdr(rgb(0xd07a12), 1.05), 0.3, 0.42, {
+      thin: 0.26,
+    });
   }
 
   windBurst(x: number, y: number, z: number, radius: number, color: number | undefined): void {
@@ -848,16 +1047,45 @@ export class Effects {
     for (let i = 0; i < 7; i++) {
       const a = a0 + (i / 7) * Math.PI * 2;
       const off = this.screenOffset(a, radius * this.r(0.68, 0.86));
-      this.streak(x + off[0], cy + off[1], z + off[2], Math.cos(a) * 2.2, Math.sin(a) * 2.2 * SC_UP_Y, Math.sin(a) * 2.2 * SC_UP_Z, this.r(0.8, 1.3) * (radius / 3.4), 0.06, a, this.r(0.32, 0.46), COL.windLight, hdr(base, 1.25), COL.windDeep, { drag: 2.8, erodeStart: 0.34 });
+      this.streak(
+        x + off[0],
+        cy + off[1],
+        z + off[2],
+        Math.cos(a) * 2.2,
+        Math.sin(a) * 2.2 * SC_UP_Y,
+        Math.sin(a) * 2.2 * SC_UP_Z,
+        this.r(0.8, 1.3) * (radius / 3.4),
+        0.06,
+        a,
+        this.r(0.32, 0.46),
+        COL.windLight,
+        hdr(base, 1.25),
+        COL.windDeep,
+        { drag: 2.8, erodeStart: 0.34 }
+      );
     }
-    this.ringBillboard(x, cy, z, 0.4, radius * 0.86, COL.windLight, hdr(base, 1.24), COL.windDeep, 0.3, 0.42, { thin: 0.26 });
+    this.ringBillboard(x, cy, z, 0.4, radius * 0.86, COL.windLight, hdr(base, 1.24), COL.windDeep, 0.3, 0.42, {
+      thin: 0.26,
+    });
   }
 
   earthBurst(x: number, y: number, z: number, radius: number, color?: number): void {
     const k = Math.min(1.1, Math.max(0.55, radius / 3.2));
     const tint = color !== undefined ? rgb(color) : null;
     this.shock(x, z, radius * 0.4, radius * 1.02, 0.22, 0xc99c62, 0.5);
-    this.ringBillboard(x, y + 0.14, z, 0.4, radius * 0.84, COL.leafLight, COL.goldHot, hdr(rgb(0xa07a54), 1.0), 0.32, 0.42, { thin: 0.28 });
+    this.ringBillboard(
+      x,
+      y + 0.14,
+      z,
+      0.4,
+      radius * 0.84,
+      COL.leafLight,
+      COL.goldHot,
+      hdr(rgb(0xa07a54), 1.0),
+      0.32,
+      0.42,
+      { thin: 0.28 }
+    );
     const n = Math.round(Math.min(16, Math.max(9, radius * 3.6)));
     const a0 = this.r(0, Math.PI * 2);
     for (let i = 0; i < n; i++) {
@@ -901,10 +1129,23 @@ export class Effects {
       const a = a0 + 0.4 + (i / puffs) * Math.PI * 2 + this.r(-0.25, 0.25);
       const d = radius * this.r(0.76, 0.95);
       const w0 = this.r(0.28, 0.42) * k;
-      this.softPuff(x + Math.sin(a) * d, y + this.r(0.12, 0.28), z + Math.cos(a) * d, Math.sin(a) * 1.0, this.r(0.3, 0.8), Math.cos(a) * 1.0, w0, this.r(0.32, 0.45), hdr(PAL.cream, 1.0), rgb(0xc7ad8a), rgb(0x977e66), {
-        end: 0.4,
-        drag: 2.6,
-      });
+      this.softPuff(
+        x + Math.sin(a) * d,
+        y + this.r(0.12, 0.28),
+        z + Math.cos(a) * d,
+        Math.sin(a) * 1.0,
+        this.r(0.3, 0.8),
+        Math.cos(a) * 1.0,
+        w0,
+        this.r(0.32, 0.45),
+        hdr(PAL.cream, 1.0),
+        rgb(0xc7ad8a),
+        rgb(0x977e66),
+        {
+          end: 0.4,
+          drag: 2.6,
+        }
+      );
     }
     for (let i = 0; i < 6; i++) {
       const a = a0 + (i / 6) * Math.PI * 2 + this.r(-0.3, 0.3);
@@ -937,14 +1178,39 @@ export class Effects {
     for (let i = 0; i < 5; i++) {
       const a = a0 + (i / 5) * Math.PI * 2;
       const d = radius * this.r(0.7, 0.9);
-      this.spark(x + Math.sin(a) * d, y + 0.35, z + Math.cos(a) * d, Math.sin(a) * 1.2, this.r(2.4, 4.2), Math.cos(a) * 1.2, this.r(0.08, 0.13), 0.6, COL.white, COL.leafLight, COL.green, { drag: 0.8, ay: -10, erodeStart: 0.5 });
+      this.spark(
+        x + Math.sin(a) * d,
+        y + 0.35,
+        z + Math.cos(a) * d,
+        Math.sin(a) * 1.2,
+        this.r(2.4, 4.2),
+        Math.cos(a) * 1.2,
+        this.r(0.08, 0.13),
+        0.6,
+        COL.white,
+        COL.leafLight,
+        COL.green,
+        { drag: 0.8, ay: -10, erodeStart: 0.5 }
+      );
     }
   }
 
   steam(x: number, y: number, z: number, radius: number): void {
     const k = Math.min(1.25, Math.max(0.6, radius / 3.8));
     this.shock(x, z, radius * 0.5, radius * 1.03, 0.24, 0x8fdfe8, 0.62);
-    this.ringBillboard(x, y + 0.25, z, radius * 0.55, radius * 0.98, COL.waterFoam, hdr(rgb(0xa8eef5), 1.08), hdr(rgb(0x78c8e4), 1.0), 0.46, 0.42, { thin: 0.3 });
+    this.ringBillboard(
+      x,
+      y + 0.25,
+      z,
+      radius * 0.55,
+      radius * 0.98,
+      COL.waterFoam,
+      hdr(rgb(0xa8eef5), 1.08),
+      hdr(rgb(0x78c8e4), 1.0),
+      0.46,
+      0.42,
+      { thin: 0.3 }
+    );
     const n = 8;
     const a0 = this.r(0, Math.PI * 2);
     for (let i = 0; i < n; i++) {
@@ -956,15 +1222,28 @@ export class Effects {
       const cool = i % 3 === 0;
       const cb = cool ? rgb(0x7fbfdc) : rgb(0xe6bd8c);
       const cc = cool ? rgb(0x4a76b4) : rgb(0x9b78bc);
-      this.softPuff(px, y + this.r(0.4, 0.95), pz, Math.sin(a) * this.r(0.5, 1.05), this.r(0.35, 0.8), Math.cos(a) * this.r(0.5, 1.05), w0, this.r(0.95, 1.28), hdr(rgb(0xfff8e8), 1.04), cb, cc, {
-        end: 1.28,
-        drag: 0.95,
-        erodeStart: 0.5,
-        attack: 0.3,
-        delay: this.r(0, 0.11),
-        spin: this.r(-0.6, 0.6),
-        sway: 0.4,
-      });
+      this.softPuff(
+        px,
+        y + this.r(0.4, 0.95),
+        pz,
+        Math.sin(a) * this.r(0.5, 1.05),
+        this.r(0.35, 0.8),
+        Math.cos(a) * this.r(0.5, 1.05),
+        w0,
+        this.r(0.95, 1.28),
+        hdr(rgb(0xfff8e8), 1.04),
+        cb,
+        cc,
+        {
+          end: 1.28,
+          drag: 0.95,
+          erodeStart: 0.5,
+          attack: 0.3,
+          delay: this.r(0, 0.11),
+          spin: this.r(-0.6, 0.6),
+          sway: 0.4,
+        }
+      );
     }
     for (let i = 0; i < 6; i++) {
       const a = a0 + (i / 6) * Math.PI * 2 + this.r(-0.3, 0.3);
@@ -994,7 +1273,20 @@ export class Effects {
     for (let i = 0; i < 4; i++) {
       const a = this.r(0, Math.PI * 2);
       const d = radius * this.r(0.5, 0.85);
-      this.spark(x + Math.sin(a) * d, y + this.r(0.6, 1.4), z + Math.cos(a) * d, 0, this.r(0.4, 1.0), 0, this.r(0.08, 0.13), this.r(0.5, 0.78), COL.white, COL.waterFoam, rgb(0xb596d8), { drag: 1.4, erodeStart: 0.42 });
+      this.spark(
+        x + Math.sin(a) * d,
+        y + this.r(0.6, 1.4),
+        z + Math.cos(a) * d,
+        0,
+        this.r(0.4, 1.0),
+        0,
+        this.r(0.08, 0.13),
+        this.r(0.5, 0.78),
+        COL.white,
+        COL.waterFoam,
+        rgb(0xb596d8),
+        { drag: 1.4, erodeStart: 0.42 }
+      );
     }
   }
 
@@ -1060,7 +1352,10 @@ export class Effects {
       });
     }
     // One very thin refracted ring; no thick rings.
-    this.ringBillboard(x, cy, z, radius * 0.35, radius * 0.55, COL.goldHot, COL.pinkHot, COL.teal, 0.34, 0.45, { thin: 0.16, refracted: true });
+    this.ringBillboard(x, cy, z, radius * 0.35, radius * 0.55, COL.goldHot, COL.pinkHot, COL.teal, 0.34, 0.45, {
+      thin: 0.16,
+      refracted: true,
+    });
     this.shock(x, z, radius * 0.35, radius * 0.92, 0.09, 0xffd15c, 0.42);
     this.spark(x, cy, z, 0, 0, 0, 0.3 * k, 0.22, COL.fireHot, COL.goldHot, hdr(PAL.pink, 1.1), {
       drag: 0,
@@ -1074,7 +1369,20 @@ export class Effects {
       const a = a0 + (i / 10) * Math.PI * 2 + this.r(-0.3, 0.3);
       const off = this.screenOffset(a, radius * this.r(0.38, 0.84));
       const rc = PAL.rainbow[i % PAL.rainbow.length];
-      this.spark(x + off[0], cy + off[1], z + off[2], 0, this.r(0.1, 0.6), 0, this.r(0.08, 0.14) * k, this.r(0.45, 0.7), hdr(rc, 1.35), hdr(rc, 1.28), hdr(mixRGB(rc, PAL.ink, 0.28), 1.0), { drag: 1.4, erodeStart: 0.38, delay: this.r(0.02, 0.1) });
+      this.spark(
+        x + off[0],
+        cy + off[1],
+        z + off[2],
+        0,
+        this.r(0.1, 0.6),
+        0,
+        this.r(0.08, 0.14) * k,
+        this.r(0.45, 0.7),
+        hdr(rc, 1.35),
+        hdr(rc, 1.28),
+        hdr(mixRGB(rc, PAL.ink, 0.28), 1.0),
+        { drag: 1.4, erodeStart: 0.38, delay: this.r(0.02, 0.1) }
+      );
     }
   }
 
@@ -1097,7 +1405,20 @@ export class Effects {
     for (let i = 0; i < n; i++) {
       const a = a0 + (i / n) * Math.PI * 2 + this.r(-0.2, 0.2);
       const d = radius * this.r(0.5, 0.86);
-      this.spark(x + Math.sin(a) * d, y + this.r(0.2, 0.7), z + Math.cos(a) * d, 0, this.r(0.8, 1.8), 0, this.r(0.09, 0.16), this.r(0.55, 0.9), COL.fireHot, COL.goldHot, COL.fireMid, { drag: 0.9, erodeStart: 0.4, delay: this.r(0.03, 0.18) });
+      this.spark(
+        x + Math.sin(a) * d,
+        y + this.r(0.2, 0.7),
+        z + Math.cos(a) * d,
+        0,
+        this.r(0.8, 1.8),
+        0,
+        this.r(0.09, 0.16),
+        this.r(0.55, 0.9),
+        COL.fireHot,
+        COL.goldHot,
+        COL.fireMid,
+        { drag: 0.9, erodeStart: 0.4, delay: this.r(0.03, 0.18) }
+      );
     }
   }
 
@@ -1107,7 +1428,19 @@ export class Effects {
     const k = Math.min(1.15, Math.max(0.65, radius / 2.6));
     this.c.decals.spawnRune(x, z, radius * 0.88, hex, 0, 1.3);
     this.shock(x, z, radius * 0.35, radius * 0.95, 0.14, hex, 0.46);
-    this.ringBillboard(x, y + 0.35, z, radius * 0.5, radius * 0.88, COL.mintHot, hdr(base, 1.22), COL.tealDeep, 0.42, 0.42, { thin: 0.26 });
+    this.ringBillboard(
+      x,
+      y + 0.35,
+      z,
+      radius * 0.5,
+      radius * 0.88,
+      COL.mintHot,
+      hdr(base, 1.22),
+      COL.tealDeep,
+      0.42,
+      0.42,
+      { thin: 0.26 }
+    );
     const n = 9;
     const a0 = this.r(0, Math.PI * 2);
     for (let i = 0; i < n; i++) {
@@ -1142,13 +1475,28 @@ export class Effects {
     for (let i = 0; i < 9; i++) {
       const a = this.r(0, Math.PI * 2);
       const d = radius * this.r(0.35, 0.86);
-      this.spark(x + Math.sin(a) * d, y + this.r(0.3, 1.1), z + Math.cos(a) * d, 0, this.r(0.4, 1.2), 0, this.r(0.09, 0.16), this.r(0.55, 0.9), COL.goldHot, COL.mintHot, base, { drag: 0.8, erodeStart: 0.45, delay: this.r(0, 0.25) });
+      this.spark(
+        x + Math.sin(a) * d,
+        y + this.r(0.3, 1.1),
+        z + Math.cos(a) * d,
+        0,
+        this.r(0.4, 1.2),
+        0,
+        this.r(0.09, 0.16),
+        this.r(0.55, 0.9),
+        COL.goldHot,
+        COL.mintHot,
+        base,
+        { drag: 0.8, erodeStart: 0.45, delay: this.r(0, 0.25) }
+      );
     }
   }
 
   tameHearts(x: number, y: number, z: number, scale: number): void {
     const cy = y + 0.95 * scale;
-    this.ringBillboard(x, cy, z, 0.35 * scale, 1.45 * scale, COL.pinkHot, COL.pink, COL.pinkDeep, 0.32, 0.42, { thin: 0.3 });
+    this.ringBillboard(x, cy, z, 0.35 * scale, 1.45 * scale, COL.pinkHot, COL.pink, COL.pinkDeep, 0.32, 0.42, {
+      thin: 0.3,
+    });
     const n = 7;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + this.r(-0.3, 0.3);
@@ -1184,7 +1532,20 @@ export class Effects {
     for (let i = 0; i < 5; i++) {
       const a = this.r(0, Math.PI * 2);
       const d = this.r(0.35, 1.4) * scale;
-      this.spark(x + Math.sin(a) * d, cy + this.r(-0.1, 0.7), z + Math.cos(a) * d, 0, this.r(0.4, 1.0), 0, this.r(0.08, 0.14) * scale, this.r(0.55, 0.9), COL.goldHot, COL.pinkHot, COL.pink, { drag: 1, erodeStart: 0.4, delay: this.r(0.05, 0.28) });
+      this.spark(
+        x + Math.sin(a) * d,
+        cy + this.r(-0.1, 0.7),
+        z + Math.cos(a) * d,
+        0,
+        this.r(0.4, 1.0),
+        0,
+        this.r(0.08, 0.14) * scale,
+        this.r(0.55, 0.9),
+        COL.goldHot,
+        COL.pinkHot,
+        COL.pink,
+        { drag: 1, erodeStart: 0.4, delay: this.r(0.05, 0.28) }
+      );
     }
   }
 
@@ -1192,8 +1553,22 @@ export class Effects {
     const cy = y + 1.0 * scale;
     this.c.decals.spawnRune(x, z, 2.05 * scale, 0xf472b6, 1, 1.35);
     this.shock(x, z, 0.35, 2.9 * scale, 0.2, 0xffcf7a, 0.55);
-    this.ringBillboard(x, cy, z, 0.5 * scale, 2.45 * scale, COL.pinkHot, COL.pink, hdr(PAL.violetLight, 1.1), 0.42, 0.4, { thin: 0.28 });
-    this.ringBillboard(x, cy, z, 0.3 * scale, 1.7 * scale, COL.goldHot, COL.gold, hdr(rgb(0xd07a12), 1.0), 0.52, 0.45, { thin: 0.22 });
+    this.ringBillboard(
+      x,
+      cy,
+      z,
+      0.5 * scale,
+      2.45 * scale,
+      COL.pinkHot,
+      COL.pink,
+      hdr(PAL.violetLight, 1.1),
+      0.42,
+      0.4,
+      { thin: 0.28 }
+    );
+    this.ringBillboard(x, cy, z, 0.3 * scale, 1.7 * scale, COL.goldHot, COL.gold, hdr(rgb(0xd07a12), 1.0), 0.52, 0.45, {
+      thin: 0.22,
+    });
     // Violet shards crack off the blight.
     const a0 = this.r(0, Math.PI * 2);
     for (let i = 0; i < 9; i++) {
@@ -1229,7 +1604,14 @@ export class Effects {
         delay: this.r(0, 0.08),
       });
     }
-    const petalCols: RGB[] = [COL.pinkHot, hdr(PAL.pinkLight, 1.25), PAL.cream, PAL.goldLight, COL.mintHot, PAL.violetLight];
+    const petalCols: RGB[] = [
+      COL.pinkHot,
+      hdr(PAL.pinkLight, 1.25),
+      PAL.cream,
+      PAL.goldLight,
+      COL.mintHot,
+      PAL.violetLight,
+    ];
     for (let i = 0; i < 18; i++) {
       const a = (i / 18) * Math.PI * 2 + this.r(-0.25, 0.25);
       const dir3 = this.screenVec(a, this.r(1.8, 3.2) * scale);
@@ -1291,11 +1673,31 @@ export class Effects {
         delay: this.r(0, 0.12),
       });
     }
-    this.spark(x, cy, z, 0, 0, 0, 0.34 * scale, 0.22, COL.fireHot, COL.goldHot, COL.pinkHot, { drag: 0, w1: 0.9 * scale, h0: 0.34 * scale, h1: 0.9 * scale, erodeStart: 0.45, attack: 0.12 });
+    this.spark(x, cy, z, 0, 0, 0, 0.34 * scale, 0.22, COL.fireHot, COL.goldHot, COL.pinkHot, {
+      drag: 0,
+      w1: 0.9 * scale,
+      h0: 0.34 * scale,
+      h1: 0.9 * scale,
+      erodeStart: 0.45,
+      attack: 0.12,
+    });
     for (let i = 0; i < 10; i++) {
       const a = this.r(0, Math.PI * 2);
       const d = this.r(0.4, 1.75) * scale;
-      this.spark(x + Math.sin(a) * d, cy + this.r(-0.4, 0.9), z + Math.cos(a) * d, 0, this.r(0.3, 1.1), 0, this.r(0.08, 0.15) * scale, this.r(0.5, 0.9), COL.goldHot, COL.pinkHot, PAL.violetLight, { drag: 1.1, erodeStart: 0.4, delay: this.r(0.02, 0.16) });
+      this.spark(
+        x + Math.sin(a) * d,
+        cy + this.r(-0.4, 0.9),
+        z + Math.cos(a) * d,
+        0,
+        this.r(0.3, 1.1),
+        0,
+        this.r(0.08, 0.15) * scale,
+        this.r(0.5, 0.9),
+        COL.goldHot,
+        COL.pinkHot,
+        PAL.violetLight,
+        { drag: 1.1, erodeStart: 0.4, delay: this.r(0.02, 0.16) }
+      );
     }
   }
 
@@ -1309,8 +1711,22 @@ export class Effects {
     this.c.decals.spawnRune(x, z, radius * 0.9, 0x7df2c8, 1, 1.7);
     // Warm golden wave.
     this.shock(x, z, 0.5, radius * 1.06, 0.28, 0xffd98a, 0.8);
-    this.ringBillboard(x, cy, z, 0.6, radius * 0.95, COL.goldHot, hdr(rgb(0xffc45c), 1.22), hdr(rgb(0xe08a2a), 1.05), 0.58, 0.36, { thin: 0.2 });
-    this.ringBillboard(x, cy, z, 0.4, radius * 0.72, COL.pinkHot, COL.pink, PAL.violetLight, 0.72, 0.42, { thin: 0.24 });
+    this.ringBillboard(
+      x,
+      cy,
+      z,
+      0.6,
+      radius * 0.95,
+      COL.goldHot,
+      hdr(rgb(0xffc45c), 1.22),
+      hdr(rgb(0xe08a2a), 1.05),
+      0.58,
+      0.36,
+      { thin: 0.2 }
+    );
+    this.ringBillboard(x, cy, z, 0.4, radius * 0.72, COL.pinkHot, COL.pink, PAL.violetLight, 0.72, 0.42, {
+      thin: 0.24,
+    });
     this.ringBillboard(x, cy, z, 0.3, radius * 0.5, COL.mintHot, COL.mint, COL.tealDeep, 0.86, 0.45, { thin: 0.2 });
     // Violet shards crack off and fall away.
     const a0 = this.r(0, Math.PI * 2);
@@ -1349,7 +1765,14 @@ export class Effects {
       });
     }
     // Petals + small hearts drift upward in a ring.
-    const petalCols: RGB[] = [COL.pinkHot, hdr(PAL.pinkLight, 1.25), PAL.cream, PAL.goldLight, COL.mintHot, PAL.violetLight];
+    const petalCols: RGB[] = [
+      COL.pinkHot,
+      hdr(PAL.pinkLight, 1.25),
+      PAL.cream,
+      PAL.goldLight,
+      COL.mintHot,
+      PAL.violetLight,
+    ];
     const petalN = 28;
     for (let i = 0; i < petalN; i++) {
       const a = a0 + (i / petalN) * Math.PI * 2 + this.r(-0.25, 0.25);
@@ -1417,26 +1840,58 @@ export class Effects {
       const a = (i / 4) * Math.PI * 2 + 0.7;
       const d = radius * this.r(0.72, 0.9);
       const w0 = this.r(0.42, 0.62) * k;
-      this.softPuff(x + Math.sin(a) * d, y + this.r(0.35, 0.8), z + Math.cos(a) * d, Math.sin(a) * 0.6, 0.6, Math.cos(a) * 0.6, w0, this.r(0.8, 1.05), hdr(rgb(0xfff7e6), 1.04), rgb(0xffe9c4), rgb(0xd9b48c), {
-        end: 0.55,
-        drag: 1.2,
-        delay: this.r(0, 0.15),
-      });
+      this.softPuff(
+        x + Math.sin(a) * d,
+        y + this.r(0.35, 0.8),
+        z + Math.cos(a) * d,
+        Math.sin(a) * 0.6,
+        0.6,
+        Math.cos(a) * 0.6,
+        w0,
+        this.r(0.8, 1.05),
+        hdr(rgb(0xfff7e6), 1.04),
+        rgb(0xffe9c4),
+        rgb(0xd9b48c),
+        {
+          end: 0.55,
+          drag: 1.2,
+          delay: this.r(0, 0.15),
+        }
+      );
     }
     // Golden sparkles rising.
     for (let i = 0; i < 12; i++) {
       const a = this.r(0, Math.PI * 2);
       const d = this.r(0.5, radius * 0.85);
-      this.spark(x + Math.sin(a) * d, y + this.r(0.3, 2.1) * Math.min(1.5, k), z + Math.cos(a) * d, 0, this.r(0.4, 1.3), 0, this.r(0.09, 0.17) * Math.min(1.5, k), this.r(0.6, 1.0), COL.goldHot, COL.goldHot, hdr(PAL.rainbow[i % PAL.rainbow.length], 1.25), { drag: 0.8, erodeStart: 0.4, delay: this.r(0.02, 0.28) });
+      this.spark(
+        x + Math.sin(a) * d,
+        y + this.r(0.3, 2.1) * Math.min(1.5, k),
+        z + Math.cos(a) * d,
+        0,
+        this.r(0.4, 1.3),
+        0,
+        this.r(0.09, 0.17) * Math.min(1.5, k),
+        this.r(0.6, 1.0),
+        COL.goldHot,
+        COL.goldHot,
+        hdr(PAL.rainbow[i % PAL.rainbow.length], 1.25),
+        { drag: 0.8, erodeStart: 0.4, delay: this.r(0.02, 0.28) }
+      );
     }
-    this.spark(x, cy, z, 0, 0, 0, 0.4 * k, 0.26, COL.fireHot, COL.goldHot, COL.mintHot, { drag: 0, w1: 1.05 * k, h0: 0.4 * k, h1: 1.05 * k, erodeStart: 0.45, attack: 0.14 });
+    this.spark(x, cy, z, 0, 0, 0, 0.4 * k, 0.26, COL.fireHot, COL.goldHot, COL.mintHot, {
+      drag: 0,
+      w1: 1.05 * k,
+      h0: 0.4 * k,
+      h1: 1.05 * k,
+      erodeStart: 0.45,
+      attack: 0.14,
+    });
   }
 
   swapIn(x: number, y: number, z: number, radius: number, color: number | undefined): void {
     const hex = color ?? ELEMENT_COLOR.light;
     const base = rgb(hex);
     const bright = mixRGB(base, [1, 1, 1], 0.35);
-    const dark = mixRGB(base, PAL.ink, 0.3);
     const groundY = y - 0.55;
     // Column of vertical element-coloured light ribbons for 0.35 s.
     const offsets: [number, number][] = [
@@ -1450,7 +1905,13 @@ export class Effects {
       const [ox, oz] = offsets[i];
       const a = new THREE.Vector3(x + ox, groundY, z + oz);
       const b = new THREE.Vector3(x + ox * 0.62, y + (i === 4 ? 2.95 : 2.35), z + oz * 0.62);
-      this.c.ribbons.spawnBeam(() => a, () => b, i === 4 ? bright : base, 0.35, i === 4 ? 0.14 : 0.1);
+      this.c.ribbons.spawnBeam(
+        () => a,
+        () => b,
+        i === 4 ? bright : base,
+        0.35,
+        i === 4 ? 0.14 : 0.1
+      );
     }
     for (let i = 0; i < 7; i++) {
       const ox = this.r(-0.34, 0.34);
@@ -1469,7 +1930,7 @@ export class Effects {
         COL.white,
         mixRGB(base, [1, 1, 1], 0.3),
         hdr(base, 1.15),
-        { drag: 1.1, erodeStart: 0.42, attack: 0.14 },
+        { drag: 1.1, erodeStart: 0.42, attack: 0.14 }
       );
     }
     // Element motif stamped on the ground.
@@ -1512,9 +1973,29 @@ export class Effects {
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2 + this.r(-0.3, 0.3);
       const off = this.screenOffset(a, radius * this.r(0.55, 0.95));
-      this.spark(x + off[0], y + off[1] + 0.4, z + off[2], 0, this.r(0.4, 1.2), 0, this.r(0.09, 0.15), this.r(0.35, 0.55), COL.white, COL.goldHot, hdr(base, 1.15), { drag: 1.4, erodeStart: 0.36, delay: this.r(0, 0.05) });
+      this.spark(
+        x + off[0],
+        y + off[1] + 0.4,
+        z + off[2],
+        0,
+        this.r(0.4, 1.2),
+        0,
+        this.r(0.09, 0.15),
+        this.r(0.35, 0.55),
+        COL.white,
+        COL.goldHot,
+        hdr(base, 1.15),
+        { drag: 1.4, erodeStart: 0.36, delay: this.r(0, 0.05) }
+      );
     }
-    this.spark(x, y + 0.45, z, 0, 0, 0, 0.3, 0.2, COL.white, COL.goldHot, hdr(base, 1.2), { drag: 0, w1: 0.8, h0: 0.3, h1: 0.8, erodeStart: 0.45, attack: 0.12 });
+    this.spark(x, y + 0.45, z, 0, 0, 0, 0.3, 0.2, COL.white, COL.goldHot, hdr(base, 1.2), {
+      drag: 0,
+      w1: 0.8,
+      h0: 0.3,
+      h1: 0.8,
+      erodeStart: 0.45,
+      attack: 0.12,
+    });
   }
 
   petals(x: number, y: number, z: number, radius: number, duration: number): void {
@@ -1558,7 +2039,20 @@ export class Effects {
     for (let i = 0; i < 10; i++) {
       const a = this.r(0, Math.PI * 2);
       const d = Math.sqrt(this.r(0, 1)) * radius * 0.9;
-      this.spark(x + Math.sin(a) * d, y + this.r(0.4, 3.2), z + Math.cos(a) * d, 0, this.r(0.1, 0.5), 0, this.r(0.08, 0.15), this.r(0.7, 1.25), COL.goldHot, COL.pinkHot, PAL.violetLight, { drag: 0.4, erodeStart: 0.4, delay: this.r(0, 0.4) });
+      this.spark(
+        x + Math.sin(a) * d,
+        y + this.r(0.4, 3.2),
+        z + Math.cos(a) * d,
+        0,
+        this.r(0.1, 0.5),
+        0,
+        this.r(0.08, 0.15),
+        this.r(0.7, 1.25),
+        COL.goldHot,
+        COL.pinkHot,
+        PAL.violetLight,
+        { drag: 0.4, erodeStart: 0.4, delay: this.r(0, 0.4) }
+      );
     }
   }
 
@@ -1566,24 +2060,109 @@ export class Effects {
     const cy = y + 0.95 * scale;
     this.c.decals.spawnRune(x, z, 2.15 * scale, 0xffd15c, 3, 1.45);
     this.shock(x, z, 0.4, 2.9 * scale, 0.2, 0xffc23d, 0.56);
-    this.ringBillboard(x, cy, z, 0.45 * scale, 2.35 * scale, COL.goldHot, hdr(rgb(0xffb13b), 1.2), hdr(rgb(0xd87a12), 1.0), 0.42, 0.4, { thin: 0.28 });
-    this.ringBillboard(x, cy + 0.4 * scale, z, 0.32 * scale, 1.65 * scale, COL.mintHot, COL.goldHot, COL.gold, 0.56, 0.42, { thin: 0.22 });
-    this.ringBillboard(x, cy + 0.85 * scale, z, 0.25 * scale, 1.2 * scale, COL.pinkHot, COL.goldHot, hdr(rgb(0xd87a12), 1.0), 0.68, 0.45, { thin: 0.2 });
+    this.ringBillboard(
+      x,
+      cy,
+      z,
+      0.45 * scale,
+      2.35 * scale,
+      COL.goldHot,
+      hdr(rgb(0xffb13b), 1.2),
+      hdr(rgb(0xd87a12), 1.0),
+      0.42,
+      0.4,
+      { thin: 0.28 }
+    );
+    this.ringBillboard(
+      x,
+      cy + 0.4 * scale,
+      z,
+      0.32 * scale,
+      1.65 * scale,
+      COL.mintHot,
+      COL.goldHot,
+      COL.gold,
+      0.56,
+      0.42,
+      { thin: 0.22 }
+    );
+    this.ringBillboard(
+      x,
+      cy + 0.85 * scale,
+      z,
+      0.25 * scale,
+      1.2 * scale,
+      COL.pinkHot,
+      COL.goldHot,
+      hdr(rgb(0xd87a12), 1.0),
+      0.68,
+      0.45,
+      { thin: 0.2 }
+    );
     for (let i = 0; i < 15; i++) {
       const a = (i / 15) * Math.PI * 2 + this.r(-0.2, 0.2);
       const d = this.r(0.5, 1.9) * scale;
-      this.spark(x + Math.sin(a) * d, y + this.r(0.2, 0.9), z + Math.cos(a) * d, 0, this.r(1.5, 3.2), 0, this.r(0.11, 0.2) * scale, this.r(0.7, 1.15), COL.fireHot, COL.goldHot, COL.gold, { drag: 0.5, erodeStart: 0.48, delay: this.r(0, 0.2), w1: 0.28 * scale });
+      this.spark(
+        x + Math.sin(a) * d,
+        y + this.r(0.2, 0.9),
+        z + Math.cos(a) * d,
+        0,
+        this.r(1.5, 3.2),
+        0,
+        this.r(0.11, 0.2) * scale,
+        this.r(0.7, 1.15),
+        COL.fireHot,
+        COL.goldHot,
+        COL.gold,
+        { drag: 0.5, erodeStart: 0.48, delay: this.r(0, 0.2), w1: 0.28 * scale }
+      );
     }
     for (let i = 0; i < 11; i++) {
       const off = this.screenOffset(this.r(-0.5, 0.5) + Math.PI * 0.5, this.r(0.2, 1.0) * scale);
-      this.streak(x + off[0], y + this.r(0.3, 0.7), z + off[2], 0, this.r(1.8, 3.0), 0, this.r(1.8, 2.9) * scale, 0.1 * scale, Math.PI * 0.5 + this.r(-0.18, 0.18), this.r(0.58, 0.92), COL.fireHot, COL.goldHot, hdr(rgb(0xff9a2e), 1.15), { drag: 0.6, erodeStart: 0.45, delay: this.r(0, 0.18) });
+      this.streak(
+        x + off[0],
+        y + this.r(0.3, 0.7),
+        z + off[2],
+        0,
+        this.r(1.8, 3.0),
+        0,
+        this.r(1.8, 2.9) * scale,
+        0.1 * scale,
+        Math.PI * 0.5 + this.r(-0.18, 0.18),
+        this.r(0.58, 0.92),
+        COL.fireHot,
+        COL.goldHot,
+        hdr(rgb(0xff9a2e), 1.15),
+        { drag: 0.6, erodeStart: 0.45, delay: this.r(0, 0.18) }
+      );
     }
     for (let i = 0; i < 3; i++) {
       const a = (i / 3) * Math.PI * 2 + 0.5;
       const d = 1.4 * scale;
-      this.softPuff(x + Math.sin(a) * d, y + this.r(0.3, 0.7), z + Math.cos(a) * d, 0, this.r(0.6, 1.0), 0, this.r(0.3, 0.44) * scale, this.r(0.55, 0.8), hdr(rgb(0xfff2cc), 1.04), rgb(0xffd48a), rgb(0xd9a06a), { end: 0.45, erodeStart: 0.6, delay: this.r(0, 0.12) });
+      this.softPuff(
+        x + Math.sin(a) * d,
+        y + this.r(0.3, 0.7),
+        z + Math.cos(a) * d,
+        0,
+        this.r(0.6, 1.0),
+        0,
+        this.r(0.3, 0.44) * scale,
+        this.r(0.55, 0.8),
+        hdr(rgb(0xfff2cc), 1.04),
+        rgb(0xffd48a),
+        rgb(0xd9a06a),
+        { end: 0.45, erodeStart: 0.6, delay: this.r(0, 0.12) }
+      );
     }
-    this.spark(x, cy, z, 0, 0, 0, 0.5 * scale, 0.3, COL.fireHot, COL.goldHot, COL.gold, { drag: 0, w1: 1.3 * scale, h0: 0.5 * scale, h1: 1.3 * scale, erodeStart: 0.44, spin: 1.2, attack: 0.12 });
+    this.spark(x, cy, z, 0, 0, 0, 0.5 * scale, 0.3, COL.fireHot, COL.goldHot, COL.gold, {
+      drag: 0,
+      w1: 1.3 * scale,
+      h0: 0.5 * scale,
+      h1: 1.3 * scale,
+      erodeStart: 0.44,
+      spin: 1.2,
+      attack: 0.12,
+    });
   }
 
   summon(x: number, y: number, z: number, scale: number, color?: number, radius?: number): void {
@@ -1592,31 +2171,97 @@ export class Effects {
     const hex = color ?? 0x9a6cff;
     this.c.decals.spawnRune(x, z, 2.05 * scale, hex, 2, 1.0);
     this.shock(x, z, 0.35, 2.5 * scale, 0.2, hex, 0.48);
-    this.ringBillboard(x, y + 0.9 * scale, z, 0.4 * scale, 2.1 * scale, hdr(mixRGB(base, [1, 1, 1], 0.35), 1.2), hdr(base, 1.2), COL.violetDeep, 0.38, 0.4, { thin: 0.26 });
+    this.ringBillboard(
+      x,
+      y + 0.9 * scale,
+      z,
+      0.4 * scale,
+      2.1 * scale,
+      hdr(mixRGB(base, [1, 1, 1], 0.35), 1.2),
+      hdr(base, 1.2),
+      COL.violetDeep,
+      0.38,
+      0.4,
+      { thin: 0.26 }
+    );
     const n = 6;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + this.r(-0.25, 0.25);
       const d = scale * this.r(0.8, 1.15);
       const w0 = this.r(0.32, 0.46) * scale;
-      this.softPuff(x + Math.sin(a) * d, y + this.r(0.25, 0.65), z + Math.cos(a) * d, Math.sin(a) * 0.6, this.r(0.7, 1.3), Math.cos(a) * 0.6, w0, this.r(0.55, 0.78), hdr(mixRGB(base, [1, 1, 1], 0.3), 1.12), mixRGB(base, PAL.ink, 0.3), COL.violetDeep, {
-        end: 0.5,
-        drag: 1.6,
-        delay: this.r(0, 0.08),
-      });
+      this.softPuff(
+        x + Math.sin(a) * d,
+        y + this.r(0.25, 0.65),
+        z + Math.cos(a) * d,
+        Math.sin(a) * 0.6,
+        this.r(0.7, 1.3),
+        Math.cos(a) * 0.6,
+        w0,
+        this.r(0.55, 0.78),
+        hdr(mixRGB(base, [1, 1, 1], 0.3), 1.12),
+        mixRGB(base, PAL.ink, 0.3),
+        COL.violetDeep,
+        {
+          end: 0.5,
+          drag: 1.6,
+          delay: this.r(0, 0.08),
+        }
+      );
     }
     for (let i = 0; i < 10; i++) {
       const a = (i / 10) * Math.PI * 2 + this.r(-0.25, 0.25);
       const d = scale * this.r(0.6, 1.0);
       const px = x + Math.sin(a) * d;
       const pz = z + Math.cos(a) * d;
-      this.streak(px, y + this.r(0.15, 0.5), pz, Math.sin(a) * 0.5, this.r(1.8, 3.2), Math.cos(a) * 0.5, this.r(0.6, 1.0) * scale, 0.075 * scale, Math.PI * 0.5 + this.r(-0.2, 0.2), this.r(0.45, 0.72), hdr(mixRGB(base, [1, 1, 1], 0.4), 1.22), hdr(base, 1.2), COL.violetDeep, { drag: 1.2, erodeStart: 0.42, delay: this.r(0, 0.1) });
+      this.streak(
+        px,
+        y + this.r(0.15, 0.5),
+        pz,
+        Math.sin(a) * 0.5,
+        this.r(1.8, 3.2),
+        Math.cos(a) * 0.5,
+        this.r(0.6, 1.0) * scale,
+        0.075 * scale,
+        Math.PI * 0.5 + this.r(-0.2, 0.2),
+        this.r(0.45, 0.72),
+        hdr(mixRGB(base, [1, 1, 1], 0.4), 1.22),
+        hdr(base, 1.2),
+        COL.violetDeep,
+        { drag: 1.2, erodeStart: 0.42, delay: this.r(0, 0.1) }
+      );
     }
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2 + this.r(-0.3, 0.3);
       const d = scale * this.r(0.6, 1.2);
-      this.spark(x + Math.sin(a) * d, y + this.r(0.2, 1.2) * scale, z + Math.cos(a) * d, 0, this.r(0.5, 1.5), 0, this.r(0.09, 0.15), this.r(0.42, 0.68), hdr(mixRGB(base, [1, 1, 1], 0.45), 1.2), hdr(base, 1.18), COL.blight, { drag: 1.4, erodeStart: 0.42, delay: this.r(0.02, 0.12) });
+      this.spark(
+        x + Math.sin(a) * d,
+        y + this.r(0.2, 1.2) * scale,
+        z + Math.cos(a) * d,
+        0,
+        this.r(0.5, 1.5),
+        0,
+        this.r(0.09, 0.15),
+        this.r(0.42, 0.68),
+        hdr(mixRGB(base, [1, 1, 1], 0.45), 1.2),
+        hdr(base, 1.18),
+        COL.blight,
+        { drag: 1.4, erodeStart: 0.42, delay: this.r(0.02, 0.12) }
+      );
     }
-    this.spark(x, y + 0.6 * scale, z, 0, 0, 0, 0.3 * scale, 0.18, hdr(mixRGB(base, [1, 1, 1], 0.5), 1.2), hdr(base, 1.2), COL.violetDeep, { drag: 0, w1: 0.75 * scale, h0: 0.3 * scale, h1: 0.75 * scale, erodeStart: 0.45, attack: 0.12 });
+    this.spark(
+      x,
+      y + 0.6 * scale,
+      z,
+      0,
+      0,
+      0,
+      0.3 * scale,
+      0.18,
+      hdr(mixRGB(base, [1, 1, 1], 0.5), 1.2),
+      hdr(base, 1.2),
+      COL.violetDeep,
+      { drag: 0, w1: 0.75 * scale, h0: 0.3 * scale, h1: 0.75 * scale, erodeStart: 0.45, attack: 0.12 }
+    );
   }
 
   projectileBurst(element: Element, x: number, y: number, z: number, radius: number): void {
@@ -1648,10 +2293,25 @@ export class Effects {
       }
       for (let i = 0; i < 5; i++) {
         const a = this.r(0, Math.PI * 2);
-        this.spark(x, y, z, Math.sin(a) * 2.4, this.r(0.8, 2.2), Math.cos(a) * 2.4, this.r(0.07, 0.12), 0.3, COL.fireHot, COL.fireMid, COL.fireOut, { drag: 3 });
+        this.spark(
+          x,
+          y,
+          z,
+          Math.sin(a) * 2.4,
+          this.r(0.8, 2.2),
+          Math.cos(a) * 2.4,
+          this.r(0.07, 0.12),
+          0.3,
+          COL.fireHot,
+          COL.fireMid,
+          COL.fireOut,
+          { drag: 3 }
+        );
       }
     } else if (element === 'water') {
-      this.ringBillboard(x, y, z, 0.15, 0.95 * k, COL.waterFoam, COL.waterLight, COL.waterDeep, 0.24, 0.4, { thin: 0.28 });
+      this.ringBillboard(x, y, z, 0.15, 0.95 * k, COL.waterFoam, COL.waterLight, COL.waterDeep, 0.24, 0.4, {
+        thin: 0.28,
+      });
       for (let i = 0; i < 7; i++) {
         const a = (i / 7) * Math.PI * 2 + this.r(-0.2, 0.2);
         this.c.particles.spawn({
@@ -1674,10 +2334,25 @@ export class Effects {
       }
       for (let i = 0; i < 4; i++) {
         const a = (i / 4) * Math.PI * 2;
-        this.softPuff(x + Math.sin(a) * 0.32 * k, y, z + Math.cos(a) * 0.32 * k, Math.sin(a) * 0.5, 0.3, Math.cos(a) * 0.5, 0.16 * k, 0.3, hdr(rgb(0xd0f2ff), 1.05), rgb(0x68c4e8), rgb(0x3b8fc0), { end: 0.45, erodeStart: 0.6 });
+        this.softPuff(
+          x + Math.sin(a) * 0.32 * k,
+          y,
+          z + Math.cos(a) * 0.32 * k,
+          Math.sin(a) * 0.5,
+          0.3,
+          Math.cos(a) * 0.5,
+          0.16 * k,
+          0.3,
+          hdr(rgb(0xd0f2ff), 1.05),
+          rgb(0x68c4e8),
+          rgb(0x3b8fc0),
+          { end: 0.45, erodeStart: 0.6 }
+        );
       }
     } else if (element === 'light') {
-      this.ringBillboard(x, y, z, 0.15, 0.9 * k, COL.goldHot, COL.gold, hdr(rgb(0xd07a12), 1.0), 0.24, 0.4, { thin: 0.26 });
+      this.ringBillboard(x, y, z, 0.15, 0.9 * k, COL.goldHot, COL.gold, hdr(rgb(0xd07a12), 1.0), 0.24, 0.4, {
+        thin: 0.26,
+      });
       for (let i = 0; i < 5; i++) {
         const a = (i / 5) * Math.PI * 2 + this.r(-0.2, 0.2);
         this.c.particles.spawn({
@@ -1700,9 +2375,15 @@ export class Effects {
           erodeStart: 0.55,
         });
       }
-      this.spark(x, y, z, 0, 0, 0, 0.2 * k, 0.2, COL.fireHot, COL.goldHot, COL.gold, { drag: 0, w1: 0.55 * k, erodeStart: 0.45 });
+      this.spark(x, y, z, 0, 0, 0, 0.2 * k, 0.2, COL.fireHot, COL.goldHot, COL.gold, {
+        drag: 0,
+        w1: 0.55 * k,
+        erodeStart: 0.45,
+      });
     } else if (element === 'wind') {
-      this.ringBillboard(x, y, z, 0.15, 0.9 * k, COL.windLight, hdr(PAL.wind, 1.25), COL.windDeep, 0.22, 0.4, { thin: 0.26 });
+      this.ringBillboard(x, y, z, 0.15, 0.9 * k, COL.windLight, hdr(PAL.wind, 1.25), COL.windDeep, 0.22, 0.4, {
+        thin: 0.26,
+      });
       for (let i = 0; i < 3; i++) {
         const a = (i / 3) * Math.PI * 2 + this.r(-0.2, 0.2);
         this.c.particles.spawn({
@@ -1729,10 +2410,27 @@ export class Effects {
       }
       for (let i = 0; i < 4; i++) {
         const a = this.r(0, Math.PI * 2);
-        this.streak(x, y, z, Math.sin(a) * 2.2, this.r(-0.4, 1.1), Math.cos(a) * 2.2, 0.42 * k, 0.06, a, 0.26, COL.windLight, hdr(PAL.wind, 1.25), COL.windDeep, { drag: 3.5 });
+        this.streak(
+          x,
+          y,
+          z,
+          Math.sin(a) * 2.2,
+          this.r(-0.4, 1.1),
+          Math.cos(a) * 2.2,
+          0.42 * k,
+          0.06,
+          a,
+          0.26,
+          COL.windLight,
+          hdr(PAL.wind, 1.25),
+          COL.windDeep,
+          { drag: 3.5 }
+        );
       }
     } else {
-      this.ringBillboard(x, y, z, 0.15, 0.85 * k, COL.leafLight, COL.goldHot, hdr(rgb(0xa07a54), 1.0), 0.24, 0.4, { thin: 0.26 });
+      this.ringBillboard(x, y, z, 0.15, 0.85 * k, COL.leafLight, COL.goldHot, hdr(rgb(0xa07a54), 1.0), 0.24, 0.4, {
+        thin: 0.26,
+      });
       for (let i = 0; i < 4; i++) {
         const a = (i / 4) * Math.PI * 2 + this.r(-0.25, 0.25);
         this.c.particles.spawn({
@@ -1757,7 +2455,20 @@ export class Effects {
       }
       for (let i = 0; i < 3; i++) {
         const a = (i / 3) * Math.PI * 2;
-        this.softPuff(x + Math.sin(a) * 0.3 * k, y, z + Math.cos(a) * 0.3 * k, Math.sin(a) * 0.5, 0.4, Math.cos(a) * 0.5, 0.16 * k, 0.32, hdr(PAL.cream, 1.0), rgb(0xc7ad8a), rgb(0x977e66), { end: 0.42, erodeStart: 0.6 });
+        this.softPuff(
+          x + Math.sin(a) * 0.3 * k,
+          y,
+          z + Math.cos(a) * 0.3 * k,
+          Math.sin(a) * 0.5,
+          0.4,
+          Math.cos(a) * 0.5,
+          0.16 * k,
+          0.32,
+          hdr(PAL.cream, 1.0),
+          rgb(0xc7ad8a),
+          rgb(0x977e66),
+          { end: 0.42, erodeStart: 0.6 }
+        );
       }
     }
   }

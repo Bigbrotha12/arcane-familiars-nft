@@ -1,4 +1,4 @@
-import type { AnimName, Element, HeroId, Islet, PlayableId, VfxName, WildId } from '../core/contracts.ts';
+import type { AnimName, Element, Islet, PlayableId, VfxName, WildId } from '../core/contracts.ts';
 import type { TelegraphView, ProjectileView } from '../core/contracts.ts';
 
 export interface InputFrame {
@@ -23,17 +23,42 @@ export interface InputFrame {
 
 export function createInputFrame(): InputFrame {
   return {
-    autoAim: false, moveX: 0, moveZ: 0, aimX: 0, aimZ: -1, cursorX: 0, cursorZ: 0,
-    attackHeld: false, attackPressed: false, dodgePressed: false, qPressed: false, ePressed: false,
-    swapPressed: false, pickHero: -1, tameHeld: false, pausePressed: false,
+    autoAim: false,
+    moveX: 0,
+    moveZ: 0,
+    aimX: 0,
+    aimZ: -1,
+    cursorX: 0,
+    cursorZ: 0,
+    attackHeld: false,
+    attackPressed: false,
+    dodgePressed: false,
+    qPressed: false,
+    ePressed: false,
+    swapPressed: false,
+    pickHero: -1,
+    tameHeld: false,
+    pausePressed: false,
   };
 }
 
 export function clearInputFrame(f: InputFrame): void {
   f.autoAim = false;
-  f.moveX = 0; f.moveZ = 0; f.aimX = 0; f.aimZ = -1; f.cursorX = 0; f.cursorZ = 0;
-  f.attackHeld = false; f.attackPressed = false; f.dodgePressed = false; f.qPressed = false; f.ePressed = false;
-  f.swapPressed = false; f.pickHero = -1; f.tameHeld = false; f.pausePressed = false;
+  f.moveX = 0;
+  f.moveZ = 0;
+  f.aimX = 0;
+  f.aimZ = -1;
+  f.cursorX = 0;
+  f.cursorZ = 0;
+  f.attackHeld = false;
+  f.attackPressed = false;
+  f.dodgePressed = false;
+  f.qPressed = false;
+  f.ePressed = false;
+  f.swapPressed = false;
+  f.pickHero = -1;
+  f.tameHeld = false;
+  f.pausePressed = false;
 }
 
 export interface AnimState {
@@ -52,9 +77,14 @@ export interface HeroState {
   speed: number;
   radius: number;
   height: number;
-  x: number; y: number; z: number;
-  prevX: number; prevY: number; prevZ: number;
-  vx: number; vz: number;
+  x: number;
+  y: number;
+  z: number;
+  prevX: number;
+  prevY: number;
+  prevZ: number;
+  vx: number;
+  vz: number;
   yaw: number;
   prevYaw: number;
   active: boolean;
@@ -120,9 +150,14 @@ export interface EnemyState {
   radius: number;
   height: number;
   speed: number;
-  x: number; y: number; z: number;
-  prevX: number; prevY: number; prevZ: number;
-  vx: number; vz: number; // knockback velocity
+  x: number;
+  y: number;
+  z: number;
+  prevX: number;
+  prevY: number;
+  prevZ: number;
+  vx: number;
+  vz: number; // knockback velocity
   yaw: number;
   prevYaw: number;
   mark: Element | null;
@@ -175,8 +210,18 @@ export interface EnemyState {
 }
 
 export type EnemyStateName =
-  | 'spawn' | 'idle' | 'circle' | 'telegraph' | 'recovery' | 'charge' | 'stunned' | 'waver'
-  | 'phase' | 'storm' | 'purified' | 'dead';
+  | 'spawn'
+  | 'idle'
+  | 'circle'
+  | 'telegraph'
+  | 'recovery'
+  | 'charge'
+  | 'stunned'
+  | 'waver'
+  | 'phase'
+  | 'storm'
+  | 'purified'
+  | 'dead';
 
 export interface BossState extends EnemyState {
   wild: 'meadowGuardian';
@@ -214,8 +259,10 @@ export interface AssistState {
   id: number;
   wild: WildId;
   name: string;
-  x: number; z: number;
-  prevX: number; prevZ: number;
+  x: number;
+  z: number;
+  prevX: number;
+  prevZ: number;
   yaw: number;
   prevYaw: number;
   attackCd: number;
@@ -244,9 +291,14 @@ export interface ProjectileState {
   element: Element;
   owner: 'hero' | 'enemy';
   source: string;
-  x: number; y: number; z: number;
-  prevX: number; prevY: number; prevZ: number;
-  vx: number; vz: number;
+  x: number;
+  y: number;
+  z: number;
+  prevX: number;
+  prevY: number;
+  prevZ: number;
+  vx: number;
+  vz: number;
   speed: number;
   radius: number;
   damage: number;
@@ -413,7 +465,8 @@ export interface RingAttack {
 
 export interface ThornZone {
   id: number;
-  x: number; z: number;
+  x: number;
+  z: number;
   radius: number;
   t: number;
   dur: number;
@@ -428,8 +481,10 @@ export interface ThornZone {
 
 export interface TornadoZone {
   id: number;
-  x: number; z: number;
-  dirX: number; dirZ: number;
+  x: number;
+  z: number;
+  dirX: number;
+  dirZ: number;
   speed: number;
   radius: number;
   t: number;
@@ -444,7 +499,8 @@ export interface TornadoZone {
 
 export interface HeroGust {
   id: number;
-  x: number; z: number;
+  x: number;
+  z: number;
   r: number;
   t: number;
   dur: number;
@@ -454,7 +510,8 @@ export interface HeroGust {
 
 export interface ReactionFx {
   kind: 'gale' | 'bloom';
-  x: number; z: number;
+  x: number;
+  z: number;
   t: number;
   dur: number;
   radius: number;

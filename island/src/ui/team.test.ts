@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { PlayableId } from '../core/contracts.ts';
-import { assignSlot, canStart, isUnlocked, makeSelection, slotOf, teamIds, toggleFamiliar, nextFocus } from './team-logic.ts';
+import {
+  assignSlot,
+  canStart,
+  isUnlocked,
+  makeSelection,
+  slotOf,
+  teamIds,
+  toggleFamiliar,
+  nextFocus,
+} from './team-logic.ts';
 
 const unlocked = ['fernhop', 'zephyrPip'] as const;
 const U = [...unlocked];
@@ -14,7 +23,10 @@ describe('team selection rules', () => {
   });
 
   it('validates initial teams by unlocking, uniqueness and size', () => {
-    const s = makeSelection(['cinderKit', 'fernhop', 'fernhop', 'honeyguard', 'cometPup', 'rippleDrake'] as PlayableId[], U);
+    const s = makeSelection(
+      ['cinderKit', 'fernhop', 'fernhop', 'honeyguard', 'cometPup', 'rippleDrake'] as PlayableId[],
+      U
+    );
     expect(s.slots).toEqual(['cinderKit', 'fernhop', 'cometPup']);
     expect(canStart(s)).toBe(true);
     const invalid = makeSelection(['honeyguard', 'bogus' as PlayableId], U);
@@ -89,12 +101,24 @@ describe('team selection rules', () => {
 
 describe('team screen focus grid', () => {
   const grid = ['a', 'b', 'c', 'd', 'e', 'f'];
-  const go = (from: string, dir: 'left' | 'right' | 'up' | 'down', canStart = true) => nextFocus(from, dir, grid, 'back', 'start', canStart);
+  const go = (from: string, dir: 'left' | 'right' | 'up' | 'down', canStart = true) =>
+    nextFocus(from, dir, grid, 'back', 'start', canStart);
   it('moves by row and column', () => {
-    expect([go('a', 'down'), go('e', 'up'), go('b', 'right'), go('f', 'left'), go('a', 'left')]).toEqual(['d', 'b', 'c', 'e', 'a']);
+    expect([go('a', 'down'), go('e', 'up'), go('b', 'right'), go('f', 'left'), go('a', 'left')]).toEqual([
+      'd',
+      'b',
+      'c',
+      'e',
+      'a',
+    ]);
   });
   it('reaches Start and Back from the edges, and Start only when it is enabled', () => {
-    expect([go('c', 'right'), go('f', 'right'), go('d', 'down'), go('b', 'up')]).toEqual(['start', 'start', 'start', 'back']);
+    expect([go('c', 'right'), go('f', 'right'), go('d', 'down'), go('b', 'up')]).toEqual([
+      'start',
+      'start',
+      'start',
+      'back',
+    ]);
     expect([go('c', 'right', false), go('d', 'down', false)]).toEqual(['c', 'd']);
     expect([go('start', 'left'), go('start', 'up'), go('back', 'down')]).toEqual(['f', 'c', 'a']);
   });

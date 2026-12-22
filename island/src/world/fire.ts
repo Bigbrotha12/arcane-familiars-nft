@@ -13,12 +13,7 @@ export interface FireView {
 
 function makeFlameGeometry(): THREE.BufferGeometry {
   const geo = new THREE.BufferGeometry();
-  const pos = new Float32Array([
-    -0.5, 0, 0,
-    0.5, 0, 0,
-    0.5, 1, 0,
-    -0.5, 1, 0,
-  ]);
+  const pos = new Float32Array([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0]);
   const uv = new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]);
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
@@ -26,7 +21,11 @@ function makeFlameGeometry(): THREE.BufferGeometry {
   return geo;
 }
 
-export function createFire(defs: readonly IsletDef[], fields: readonly SurfaceField[], quality: 'high' | 'low'): FireView {
+export function createFire(
+  defs: readonly IsletDef[],
+  fields: readonly SurfaceField[],
+  quality: 'high' | 'low'
+): FireView {
   const maxFlames = quality === 'high' ? 900 : 420;
   const geo = makeFlameGeometry();
   const mat = new THREE.ShaderMaterial({
@@ -38,7 +37,7 @@ export function createFire(defs: readonly IsletDef[], fields: readonly SurfaceFi
       uOuter: { value: new THREE.Color(0xff8a2b) },
       uInner: { value: new THREE.Color(0xffd44a) },
     },
-    vertexShader: /* glsl */`
+    vertexShader: /* glsl */ `
       varying vec2 vUv;
       varying vec3 vOrigin;
       void main() {
@@ -53,7 +52,7 @@ export function createFire(defs: readonly IsletDef[], fields: readonly SurfaceFi
         gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
       }
     `,
-    fragmentShader: /* glsl */`
+    fragmentShader: /* glsl */ `
       uniform float uTime;
       uniform vec3 uOuter;
       uniform vec3 uInner;
@@ -103,7 +102,7 @@ export function createFire(defs: readonly IsletDef[], fields: readonly SurfaceFi
           const idx = j * size + i;
           const b = f.burn[idx]!;
           if (b <= 0.1 || !f.grassMask[idx]) continue;
-          if (((i * 7 + j * 13) % 5) < 2) continue;
+          if ((i * 7 + j * 13) % 5 < 2) continue;
           const h1 = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453;
           const h2 = Math.sin(i * 39.346 + j * 11.135) * 24634.6345;
           const f1 = h1 - Math.floor(h1);

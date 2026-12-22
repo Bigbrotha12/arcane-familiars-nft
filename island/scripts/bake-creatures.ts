@@ -14,12 +14,6 @@ fs.mkdirSync(outDir, { recursive: true });
 
 const ALL: CreatureId[] = ['cinderKit', 'cometPup', 'rippleDrake', 'fernhop', 'zephyrPip', 'honeyguard', 'meadowGuardian'];
 
-function smin(a: number, b: number, k: number): number {
-  if (k <= 0) return a < b ? a : b;
-  const h = Math.max(0, Math.min(1, 0.5 + (0.5 * (b - a)) / k));
-  return b * (1 - h) + a * h - k * h * (1 - h);
-}
-
 function bakeCreature(id: CreatureId): void {
   const t0 = performance.now();
   const def = SCULPTS[id]();
@@ -198,7 +192,9 @@ function bakeCreature(id: CreatureId): void {
   // Fix winding to match gradient (outward)
   let triList: number[] = [];
   for (let t = 0; t < tris.length; t += 3) {
-    let a = tris[t], b2 = tris[t + 1], c = tris[t + 2];
+    const a = tris[t];
+    let b2 = tris[t + 1];
+    let c = tris[t + 2];
     const ax = posArr[a * 3], ay = posArr[a * 3 + 1], az = posArr[a * 3 + 2];
     const bx = posArr[b2 * 3], by = posArr[b2 * 3 + 1], bz = posArr[b2 * 3 + 2];
     const cx = posArr[c * 3], cy = posArr[c * 3 + 1], cz = posArr[c * 3 + 2];

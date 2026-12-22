@@ -78,20 +78,30 @@ export function approachAngle(current: number, target: number, maxDelta: number)
 
 export function elementBurst(el: import('../core/contracts.ts').Element): import('../core/contracts.ts').VfxName {
   switch (el) {
-    case 'fire': return 'fireBurst';
-    case 'water': return 'waterBurst';
-    case 'light': return 'lightBurst';
-    case 'wind': return 'windBurst';
-    default: return 'earthBurst';
+    case 'fire':
+      return 'fireBurst';
+    case 'water':
+      return 'waterBurst';
+    case 'light':
+      return 'lightBurst';
+    case 'wind':
+      return 'windBurst';
+    default:
+      return 'earthBurst';
   }
 }
 
 export function elementCast(el: import('../core/contracts.ts').Element): import('../core/contracts.ts').SfxName {
   switch (el) {
-    case 'fire': return 'fireCast';
-    case 'water': return 'waterCast';
-    case 'light': return 'lightCast';
-    case 'wind': return 'windCast';
-    default: return 'earthSlam';
+    case 'fire':
+      return 'fireCast';
+    case 'water':
+      return 'waterCast';
+    case 'light':
+      return 'lightCast';
+    case 'wind':
+      return 'windCast';
+    default:
+      return 'earthSlam';
   }
 }

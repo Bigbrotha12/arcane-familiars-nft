@@ -143,7 +143,15 @@ export class SlashPool {
     }
   }
 
-  spawn(x: number, y: number, z: number, dir: number, radius: number, colorHex: number | undefined, duration?: number): void {
+  spawn(
+    x: number,
+    y: number,
+    z: number,
+    dir: number,
+    radius: number,
+    colorHex: number | undefined,
+    duration?: number
+  ): void {
     let item = this.items[this.cursor];
     for (let n = 0; n < MAX; n++) {
       const c = this.items[(this.cursor + n) % MAX];

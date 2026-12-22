@@ -1,17 +1,31 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  SAVE_KEY, addTamed, defaultSave, isPlayableTeam, loadSave, recordBest, starterTeam, unlockedWilds,
-  validTeamForUnlocked, writeSave,
+  SAVE_KEY,
+  addTamed,
+  defaultSave,
+  isPlayableTeam,
+  loadSave,
+  recordBest,
+  starterTeam,
+  unlockedWilds,
+  validTeamForUnlocked,
+  writeSave,
 } from '../save.ts';
 
-interface FakeStorage { data: Map<string, string>; getItem(k: string): string | null; setItem(k: string, v: string): void; }
+interface FakeStorage {
+  data: Map<string, string>;
+  getItem(k: string): string | null;
+  setItem(k: string, v: string): void;
+}
 
 function installStorage(): FakeStorage {
   const data = new Map<string, string>();
   const st: FakeStorage = {
     data,
     getItem: (k) => (data.has(k) ? data.get(k)! : null),
-    setItem: (k, v) => { data.set(k, String(v)); },
+    setItem: (k, v) => {
+      data.set(k, String(v));
+    },
   };
   (globalThis as unknown as { localStorage: FakeStorage }).localStorage = st;
   return st;
@@ -51,11 +65,14 @@ describe('save data', () => {
 
   it('loads old saves with tutorialDone false, aim auto and starter team, and persists new fields', () => {
     const st = installStorage();
-    st.setItem(SAVE_KEY, JSON.stringify({
-      tamed: ['fernhop', 'bogus'],
-      bestSeconds: 345,
-      settings: { music: 0.4, sfx: 0.6, shake: false, quality: 'low' },
-    }));
+    st.setItem(
+      SAVE_KEY,
+      JSON.stringify({
+        tamed: ['fernhop', 'bogus'],
+        bestSeconds: 345,
+        settings: { music: 0.4, sfx: 0.6, shake: false, quality: 'low' },
+      })
+    );
     const old = loadSave();
     expect(old.tamed).toEqual(['fernhop']);
     expect(old.bestSeconds).toBe(345);
@@ -84,8 +101,9 @@ describe('save data', () => {
     expect(isPlayableTeam(['fernhop', 'fernhop', 'honeyguard'])).toBe(false);
     expect(isPlayableTeam(['fernhop', 'zephyrPip'])).toBe(false);
     expect(isPlayableTeam(['fernhop', 'zephyrPip', 'nope'])).toBe(false);
-    expect(validTeamForUnlocked(['fernhop', 'zephyrPip', 'honeyguard'], ['fernhop', 'zephyrPip', 'honeyguard']))
-      .toEqual(['fernhop', 'zephyrPip', 'honeyguard']);
+    expect(
+      validTeamForUnlocked(['fernhop', 'zephyrPip', 'honeyguard'], ['fernhop', 'zephyrPip', 'honeyguard'])
+    ).toEqual(['fernhop', 'zephyrPip', 'honeyguard']);
     // locked wild or malformed team falls back to starters
     expect(validTeamForUnlocked(['fernhop', 'zephyrPip', 'honeyguard'], ['fernhop'])).toEqual(starterTeam());
     expect(validTeamForUnlocked(['cinderKit', 'cinderKit', 'rippleDrake'], ['fernhop'])).toEqual(starterTeam());

@@ -1,9 +1,25 @@
 import { Group, PerspectiveCamera, Scene, Vector3 } from 'three';
 import type { WebGLRenderer } from 'three';
 import type {
-  AudioSystem, Boon, Element, HudState, MusicState, ProjectileView, RunSummary, Settings, SfxName,
-  Stage, SurfaceSample, TelegraphShape, TelegraphView, UiSystem, VfxName, VfxOptions, VfxSystem,
-  WildId, WorldView,
+  AudioSystem,
+  Boon,
+  Element,
+  HudState,
+  MusicState,
+  ProjectileView,
+  RunSummary,
+  Settings,
+  SfxName,
+  Stage,
+  SurfaceSample,
+  TelegraphShape,
+  TelegraphView,
+  UiSystem,
+  VfxName,
+  VfxOptions,
+  VfxSystem,
+  WildId,
+  WorldView,
 } from '../../core/contracts.ts';
 import { ISLET_NAMES } from '../tuning.ts';
 import type { SaveData } from '../save.ts';
@@ -41,8 +57,22 @@ export interface StubWorld extends WorldView {
   setBridgeOpenImmediate(i: number): void;
 }
 
-interface StubBurnPatch { x: number; z: number; r: number; t: number; dur: number; }
-interface StubWetPatch { x: number; z: number; r: number; t: number; dur: number; charged: boolean; chargeT: number; }
+interface StubBurnPatch {
+  x: number;
+  z: number;
+  r: number;
+  t: number;
+  dur: number;
+}
+interface StubWetPatch {
+  x: number;
+  z: number;
+  r: number;
+  t: number;
+  dur: number;
+  charged: boolean;
+  chargeT: number;
+}
 
 export function createStubWorld(opts: { instantBridges?: boolean } = {}): StubWorld {
   const instant = opts.instantBridges ?? true;
@@ -271,8 +301,17 @@ export interface StubVfx extends VfxSystem {
 
 export function createStubVfx(): StubVfx {
   const stats: VfxStats = {
-    bursts: 0, projectiles: 0, telegraphs: 0, beams: 0, numbers: 0,
-    lastBurst: null, lastNumber: null, lastNumberStyle: null, lastNumberY: 0, destroyedProjectiles: 0, destroyedTelegraphs: 0,
+    bursts: 0,
+    projectiles: 0,
+    telegraphs: 0,
+    beams: 0,
+    numbers: 0,
+    lastBurst: null,
+    lastNumber: null,
+    lastNumberStyle: null,
+    lastNumberY: 0,
+    destroyedProjectiles: 0,
+    destroyedTelegraphs: 0,
     burstNames: new Map(),
   };
   return {
@@ -328,7 +367,11 @@ export function createStubAudio(): StubAudio {
   const played: { name: SfxName; gain: number }[] = [];
   const loops = new Set<string>();
   return {
-    played, loops, music: 'none', volumes: { music: 0.7, sfx: 0.85 }, muted: false,
+    played,
+    loops,
+    music: 'none',
+    volumes: { music: 0.7, sfx: 0.85 },
+    muted: false,
     async unlock(): Promise<void> {},
     play(name: SfxName, options?: { x?: number; z?: number; gain?: number; pitch?: number }): void {
       played.push({ name, gain: options?.gain ?? 1 });
@@ -383,7 +426,13 @@ export function createStubStage(): StubStage {
     } as unknown as WebGLRenderer,
     scene,
     camera,
-    followCalls, hitStops, shakes, kicks, punches, mood: 'title', dom,
+    followCalls,
+    hitStops,
+    shakes,
+    kicks,
+    punches,
+    mood: 'title',
+    dom,
     follow(target: Vector3, zoom: number): void {
       followCalls.push({ x: target.x, y: target.y, z: target.z, zoom });
     },
@@ -449,12 +498,33 @@ export interface StubUi extends UiSystem {
 export function createStubUi(): StubUi {
   const ui: StubUi = {
     onSettingsChanged: null,
-    banners: [], hints: [], summaries: [], boonsShown: [], pauseShown: [], vignettes: [],
-    hudVisible: false, lastHud: null, titleCalls: 0, titleOptions: [],
-    tutorialViews: [], lastTutorial: null, aimMode: 'auto', aimModes: [],
-    gateCalls: 0, teamSelectCalls: 0, teamSelectOptions: [], teamSelectResult: null, teamSelectResolve: null,
-    pauseTeams: [], assistAttacks: 0, gateResolve: null, summaryResult: 'pending',
-    titleResolve: null, summaryResolve: null, pauseQueue: [], boonPick: null,
+    banners: [],
+    hints: [],
+    summaries: [],
+    boonsShown: [],
+    pauseShown: [],
+    vignettes: [],
+    hudVisible: false,
+    lastHud: null,
+    titleCalls: 0,
+    titleOptions: [],
+    tutorialViews: [],
+    lastTutorial: null,
+    aimMode: 'auto',
+    aimModes: [],
+    gateCalls: 0,
+    teamSelectCalls: 0,
+    teamSelectOptions: [],
+    teamSelectResult: null,
+    teamSelectResolve: null,
+    pauseTeams: [],
+    assistAttacks: 0,
+    gateResolve: null,
+    summaryResult: 'pending',
+    titleResolve: null,
+    summaryResolve: null,
+    pauseQueue: [],
+    boonPick: null,
     onTutorialSkip: null,
     showGate(): Promise<void> {
       ui.gateCalls++;
@@ -492,7 +562,7 @@ export function createStubUi(): StubUi {
     },
     chooseBoon(choices: Boon[]): Promise<string> {
       ui.boonsShown.push(choices);
-      const pick = ui.boonPick ? ui.boonPick(choices) : choices[0]?.id ?? '';
+      const pick = ui.boonPick ? ui.boonPick(choices) : (choices[0]?.id ?? '');
       return Promise.resolve(pick);
     },
     banner(title: string, subtitle: string, tone: 'arena' | 'clear' | 'boss' | 'tame'): void {
@@ -507,7 +577,10 @@ export function createStubUi(): StubUi {
         ui.summaryResolve = resolve;
       });
     },
-    showPause(settings: Settings, team: import('../../core/contracts.ts').PlayableId[]): Promise<{ action: 'resume' | 'restart' | 'title'; settings: Settings }> {
+    showPause(
+      settings: Settings,
+      team: import('../../core/contracts.ts').PlayableId[]
+    ): Promise<{ action: 'resume' | 'restart' | 'title'; settings: Settings }> {
       ui.pauseShown.push(settings);
       ui.pauseTeams.push([...team]);
       const next = ui.pauseQueue.shift();
@@ -524,7 +597,13 @@ export function createStubUi(): StubUi {
 }
 
 export function createFreshSave(): SaveData {
-  return { tamed: [], team: ['cinderKit', 'cometPup', 'rippleDrake'], bestSeconds: null, tutorialDone: false, settings: defaultSettings() };
+  return {
+    tamed: [],
+    team: ['cinderKit', 'cometPup', 'rippleDrake'],
+    bestSeconds: null,
+    tutorialDone: false,
+    settings: defaultSettings(),
+  };
 }
 
 export { ISLET_NAMES };

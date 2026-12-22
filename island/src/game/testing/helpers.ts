@@ -3,10 +3,8 @@ import type { EnemyState, InputFrame } from '../entities.ts';
 import type { PlayableId } from '../../core/contracts.ts';
 import { createInputFrame } from '../entities.ts';
 import { ABILITY_DEFS } from '../abilities.ts';
-import { FIXED_DT, HERO_ORDER, PLAYABLES, TUNING } from '../tuning.ts';
-import {
-  createStubAudio, createStubStage, createStubVfx, createStubWorld,
-} from './stubs.ts';
+import { FIXED_DT, HERO_ORDER, PLAYABLES } from '../tuning.ts';
+import { createStubAudio, createStubStage, createStubVfx, createStubWorld } from './stubs.ts';
 import type { StubAudio, StubStage, StubVfx, StubWorld } from './stubs.ts';
 import { damageEnemy } from '../combat.ts';
 
@@ -42,7 +40,11 @@ export function step(game: Game, seconds: number, frame?: InputFrame): void {
 
 export function addDummyEnemy(h: TestHarness, wild: EnemyState['wild'] = 'fernhop', x = 4, z = 0): EnemyState {
   h.game.placeAtIslet(0);
-  const enemy = h.game.spawnEnemy(wild as import('../../core/contracts.ts').WildId, h.game.activeHero().x + x, h.game.activeHero().z + z);
+  const enemy = h.game.spawnEnemy(
+    wild as import('../../core/contracts.ts').WildId,
+    h.game.activeHero().x + x,
+    h.game.activeHero().z + z
+  );
   enemy.graceT = 0;
   enemy.state = 'stunned';
   enemy.stunT = 999;
@@ -59,7 +61,13 @@ export function spawnDummyAt(h: TestHarness, wild: EnemyState['wild'], x: number
   return enemy;
 }
 
-export function hitEnemy(h: TestHarness, e: EnemyState, element: import('../../core/contracts.ts').Element, amount = 10, source = 'melee') {
+export function hitEnemy(
+  h: TestHarness,
+  e: EnemyState,
+  element: import('../../core/contracts.ts').Element,
+  amount = 10,
+  source = 'melee'
+) {
   return damageEnemy(h.game, e, amount, element, source, { heroHit: true });
 }
 

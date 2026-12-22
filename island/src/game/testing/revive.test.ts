@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { makeGame, spawnDummyAt, step } from './helpers.ts';
+import { makeGame, spawnDummyAt } from './helpers.ts';
 import { downHero, reviveAllDown, reviveHero, reviveLongestDown } from '../combat.ts';
 import { purifyEnemy } from '../heroes.ts';
 import { TUNING } from '../tuning.ts';
 import { createInputFrame } from '../entities.ts';
 import { RunFlow } from '../run.ts';
 import {
-  createFreshSave, createStubAudio, createStubStage, createStubUi, createStubVfx, createStubWorld,
+  createFreshSave,
+  createStubAudio,
+  createStubStage,
+  createStubUi,
+  createStubVfx,
+  createStubWorld,
 } from './stubs.ts';
 
 function downFirstTwo(h: ReturnType<typeof makeGame>) {
@@ -17,9 +22,16 @@ function downFirstTwo(h: ReturnType<typeof makeGame>) {
 }
 
 function dirty(h: ReturnType<typeof makeGame>, hero: ReturnType<ReturnType<typeof makeGame>['game']['activeHero']>) {
-  hero.cooldowns.q = 5; hero.cooldowns.e = 4; hero.cooldowns.swap = 3;
-  hero.invuln = 2; hero.dodgeActive = true; hero.attacking = true; hero.castKind = 'blazeRing';
-  hero.dashT = 0.4; hero.anim.name = 'hurt'; hero.dodgeCharges = 0;
+  hero.cooldowns.q = 5;
+  hero.cooldowns.e = 4;
+  hero.cooldowns.swap = 3;
+  hero.invuln = 2;
+  hero.dodgeActive = true;
+  hero.attacking = true;
+  hero.castKind = 'blazeRing';
+  hero.dashT = 0.4;
+  hero.anim.name = 'hurt';
+  hero.dodgeCharges = 0;
 }
 
 describe('reviving downed familiars', () => {
@@ -34,7 +46,12 @@ describe('reviving downed familiars', () => {
     expect(g.activeIndex).toBe(2);
     expect(first.downAt).toBeLessThan(second.downAt);
     const e = spawnDummyAt(h, 'fernhop', 5, 5);
-    e.wavering = true; e.state = 'waver'; e.waverT = 30; e.hp = 10; e.maxHp = 90; e.waverUsed = true;
+    e.wavering = true;
+    e.state = 'waver';
+    e.waverT = 30;
+    e.hp = 10;
+    e.maxHp = 90;
+    e.waverUsed = true;
     purifyEnemy(g, e);
     expect(first.down).toBe(false);
     expect(second.down).toBe(true);

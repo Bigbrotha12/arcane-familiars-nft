@@ -1,7 +1,16 @@
 import type { AudioSystem, MusicState, SfxName } from '../core/contracts.ts';
 import {
-  BIG_HITS, DEFAULT_LISTENER_REF, MAX_VOICES_PER_SOUND, MAX_VOICES_TOTAL, PITCH_JITTER, SFX_GAIN, SFX_NAMES,
-  mergeManifest, fallbackManifest, musicSliderGain, sfxSliderGain,
+  BIG_HITS,
+  DEFAULT_LISTENER_REF,
+  MAX_VOICES_PER_SOUND,
+  MAX_VOICES_TOTAL,
+  PITCH_JITTER,
+  SFX_GAIN,
+  SFX_NAMES,
+  mergeManifest,
+  fallbackManifest,
+  musicSliderGain,
+  sfxSliderGain,
 } from './config.ts';
 import type { AudioManifest, MusicEntry, SfxEntry } from './config.ts';
 
@@ -105,7 +114,9 @@ function defaultBase(): string {
     if (typeof document !== 'undefined' && document.baseURI) {
       return new URL('audio/', document.baseURI).href;
     }
-  } catch { /* fall through */ }
+  } catch {
+    /* fall through */
+  }
   return '/audio/';
 }
 
@@ -167,16 +178,21 @@ export class AudioEngine implements AudioSystemExt {
     return this.unlockPromise.then(async () => {
       try {
         if (this.ctx && this.ctx.state === 'suspended') await this.ctx.resume();
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
     });
   }
 
   private async doUnlock(): Promise<void> {
     try {
-      const w = typeof window !== 'undefined' ? window as unknown as {
-        AudioContext?: typeof AudioContext;
-        webkitAudioContext?: typeof AudioContext;
-      } : null;
+      const w =
+        typeof window !== 'undefined'
+          ? (window as unknown as {
+              AudioContext?: typeof AudioContext;
+              webkitAudioContext?: typeof AudioContext;
+            })
+          : null;
       const Ctor = w?.AudioContext ?? w?.webkitAudioContext;
       if (!Ctor) {
         this.unlocked = true;
@@ -188,7 +204,9 @@ export class AudioEngine implements AudioSystemExt {
       this.unlocked = true;
       try {
         if (ctx.state === 'suspended') await ctx.resume();
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
       await this.loadManifest();
       this.manifestLoaded = true;
       // Title music is decoded and started before anything else is fetched.
@@ -411,7 +429,11 @@ export class AudioEngine implements AudioSystemExt {
       const fanfareBuf = this.buffers.get(entry.fanfare);
       const loopBuf = this.buffers.get(entry.files[0]);
       if (!loopBuf) {
-        try { trackGain.disconnect(); } catch { /* ignore */ }
+        try {
+          trackGain.disconnect();
+        } catch {
+          /* ignore */
+        }
         return;
       }
       trackGain.gain.setValueAtTime(0, startAt);
@@ -462,7 +484,11 @@ export class AudioEngine implements AudioSystemExt {
         if (buf) loaded.push(buf);
       }
       if (loaded.length === 0) {
-        try { trackGain.disconnect(); } catch { /* ignore */ }
+        try {
+          trackGain.disconnect();
+        } catch {
+          /* ignore */
+        }
         return;
       }
       trackGain.gain.setValueAtTime(0, startAt);
@@ -503,7 +529,11 @@ export class AudioEngine implements AudioSystemExt {
     } else {
       const buf = this.buffers.get(entry.files[0]);
       if (!buf) {
-        try { trackGain.disconnect(); } catch { /* ignore */ }
+        try {
+          trackGain.disconnect();
+        } catch {
+          /* ignore */
+        }
         return;
       }
       const src = ctx.createBufferSource();
@@ -511,7 +541,9 @@ export class AudioEngine implements AudioSystemExt {
       src.connect(trackGain);
       trackGain.gain.setValueAtTime(0, startAt);
       trackGain.gain.linearRampToValueAtTime(1, startAt + 0.15);
-      src.onended = () => { track.ended = true; };
+      src.onended = () => {
+        track.ended = true;
+      };
       src.start(startAt);
       track.sources.push(src);
       track.startTime = 0;
@@ -573,7 +605,11 @@ export class AudioEngine implements AudioSystemExt {
     try {
       source.stop(when);
     } catch {
-      try { source.disconnect(); } catch { /* ignore */ }
+      try {
+        source.disconnect();
+      } catch {
+        /* ignore */
+      }
     }
   }
 
@@ -675,9 +711,23 @@ export class AudioEngine implements AudioSystemExt {
       this.voices.push(voice);
       source.onended = () => {
         voice.dead = true;
-        try { source.disconnect(); } catch { /* ignore */ }
-        try { gainNode.disconnect(); } catch { /* ignore */ }
-        if (panner) { try { panner.disconnect(); } catch { /* ignore */ } }
+        try {
+          source.disconnect();
+        } catch {
+          /* ignore */
+        }
+        try {
+          gainNode.disconnect();
+        } catch {
+          /* ignore */
+        }
+        if (panner) {
+          try {
+            panner.disconnect();
+          } catch {
+            /* ignore */
+          }
+        }
         const idx = this.voices.indexOf(voice);
         if (idx >= 0) this.voices.splice(idx, 1);
       };
@@ -711,7 +761,11 @@ export class AudioEngine implements AudioSystemExt {
       g.linearRampToValueAtTime(0, now + fade);
       voice.source.stop(now + fade + 0.01);
     } catch {
-      try { voice.source.stop(); } catch { /* ignore */ }
+      try {
+        voice.source.stop();
+      } catch {
+        /* ignore */
+      }
     }
   }
 
@@ -802,7 +856,9 @@ export class AudioEngine implements AudioSystemExt {
       } else {
         param.setTargetAtTime(value, now, tau);
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }
 
   setAmbience(level: number): void {
@@ -944,8 +1000,14 @@ export class AudioEngine implements AudioSystemExt {
   createDebugAnalyser(bus: 'master' | 'music' | 'sfx' | 'ambience' = 'master'): AnalyserNode | null {
     const ctx = this.ctx;
     if (!ctx) return null;
-    const source = bus === 'master' ? this.compressor : bus === 'music' ? this.musicGain
-      : bus === 'sfx' ? this.sfxGain : this.ambienceBus;
+    const source =
+      bus === 'master'
+        ? this.compressor
+        : bus === 'music'
+          ? this.musicGain
+          : bus === 'sfx'
+            ? this.sfxGain
+            : this.ambienceBus;
     if (!source) return null;
     try {
       const analyser = ctx.createAnalyser();

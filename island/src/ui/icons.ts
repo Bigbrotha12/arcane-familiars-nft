@@ -2,53 +2,117 @@ import type { Element } from '../core/contracts.ts';
 import { elementInfo } from './data.ts';
 
 export type IconName =
-  | 'play' | 'clock' | 'sparkle' | 'star' | 'heart' | 'lock' | 'check' | 'arrowRight'
-  | 'restart' | 'home' | 'volume' | 'fullscreen' | 'mouse' | 'leaf' | 'book' | 'pause'
-  | 'x' | 'gamepad' | 'music' | 'sword' | 'trophy' | 'crosshair' | 'flower' | 'bolt'
-  | 'dash' | 'ring' | 'dive' | 'shield' | 'wave' | 'spring' | 'dodge' | 'feather' | 'flame'
-  | 'quill' | 'paw' | 'clover' | 'thorn' | 'blink' | 'whirlwind' | 'charge' | 'guard';
+  | 'play'
+  | 'clock'
+  | 'sparkle'
+  | 'star'
+  | 'heart'
+  | 'lock'
+  | 'check'
+  | 'arrowRight'
+  | 'restart'
+  | 'home'
+  | 'volume'
+  | 'fullscreen'
+  | 'mouse'
+  | 'leaf'
+  | 'book'
+  | 'pause'
+  | 'x'
+  | 'gamepad'
+  | 'music'
+  | 'sword'
+  | 'trophy'
+  | 'crosshair'
+  | 'flower'
+  | 'bolt'
+  | 'dash'
+  | 'ring'
+  | 'dive'
+  | 'shield'
+  | 'wave'
+  | 'spring'
+  | 'dodge'
+  | 'feather'
+  | 'flame'
+  | 'quill'
+  | 'paw'
+  | 'clover'
+  | 'thorn'
+  | 'blink'
+  | 'whirlwind'
+  | 'charge'
+  | 'guard';
 
 const PATHS: Record<IconName, string> = {
   play: '<path d="M8.2 5.1v13.8c0 .9 1 1.5 1.8 1L20 13c.8-.5.8-1.6 0-2.1L10 4.1c-.8-.5-1.8.1-1.8 1z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>',
-  clock: '<circle cx="12" cy="12.2" r="8.6" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 7.4v5.1l3.3 2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12.2" r="1.3" fill="currentColor"/>',
-  sparkle: '<path d="M12 2.4c.65 5.1 2.5 6.95 7.6 7.6-5.1.65-6.95 2.5-7.6 7.6-.65-5.1-2.5-6.95-7.6-7.6 5.1-.65 6.95-2.5 7.6-7.6z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M19 15.6c.3 2.2 1.1 3 3.3 3.3-2.2.3-3 1.1-3.3 3.3-.3-2.2-1.1-3-3.3-3.3 2.2-.3 3-1.1 3.3-3.3z" fill="currentColor" opacity=".8"/>',
+  clock:
+    '<circle cx="12" cy="12.2" r="8.6" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 7.4v5.1l3.3 2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12.2" r="1.3" fill="currentColor"/>',
+  sparkle:
+    '<path d="M12 2.4c.65 5.1 2.5 6.95 7.6 7.6-5.1.65-6.95 2.5-7.6 7.6-.65-5.1-2.5-6.95-7.6-7.6 5.1-.65 6.95-2.5 7.6-7.6z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M19 15.6c.3 2.2 1.1 3 3.3 3.3-2.2.3-3 1.1-3.3 3.3-.3-2.2-1.1-3-3.3-3.3 2.2-.3 3-1.1 3.3-3.3z" fill="currentColor" opacity=".8"/>',
   star: '<path d="M12 2.7l2.7 5.6 6.2.8-4.5 4.3 1.1 6.1L12 16.6l-5.5 2.9 1.1-6.1-4.5-4.3 6.2-.8L12 2.7z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>',
-  heart: '<path d="M12 20.4S3.6 15.7 3.6 9.4A4.7 4.7 0 0 1 12 6.3a4.7 4.7 0 0 1 8.4 3.1c0 6.3-8.4 11-8.4 11z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>',
+  heart:
+    '<path d="M12 20.4S3.6 15.7 3.6 9.4A4.7 4.7 0 0 1 12 6.3a4.7 4.7 0 0 1 8.4 3.1c0 6.3-8.4 11-8.4 11z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>',
   lock: '<rect x="5" y="10.4" width="14" height="10.2" rx="3" fill="currentColor" opacity=".9"/><path d="M8 10.4V8a4 4 0 0 1 8 0v2.4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="15.2" r="1.7" fill="#FFF8F0"/><path d="M12 15.8v2.1" stroke="#FFF8F0" stroke-width="1.6" stroke-linecap="round"/>',
-  check: '<path d="M4.5 12.6l4.8 4.8L19.5 6.8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
-  arrowRight: '<path d="M4 12h14.5M12.8 6.1L18.8 12l-6 5.9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
-  restart: '<path d="M19.2 12a7.2 7.2 0 1 1-2.1-5.1" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M17.6 3.4v4.3h-4.3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
+  check:
+    '<path d="M4.5 12.6l4.8 4.8L19.5 6.8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
+  arrowRight:
+    '<path d="M4 12h14.5M12.8 6.1L18.8 12l-6 5.9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
+  restart:
+    '<path d="M19.2 12a7.2 7.2 0 1 1-2.1-5.1" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M17.6 3.4v4.3h-4.3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
   home: '<path d="M3.6 11.4L12 3.8l8.4 7.6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.8 10.4v9.2h12.4v-9.2" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><path d="M10 19.6v-5.2h4v5.2" fill="currentColor" opacity=".85"/>',
-  volume: '<path d="M4 9.7h3.4L12 5.6v12.8l-4.6-4.1H4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M15.4 9.1a4.2 4.2 0 0 1 0 5.8M17.8 6.7a7.7 7.7 0 0 1 0 10.6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>',
-  fullscreen: '<path d="M4.5 9.5V4.5h5M19.5 9.5v-5h-5M4.5 14.5v5h5M19.5 14.5v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
-  mouse: '<rect x="6.4" y="2.8" width="11.2" height="18.4" rx="5.6" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="M12 3.4v6.2" stroke="currentColor" stroke-width="2.1"/><path d="M6.9 9.2h10.2" stroke="currentColor" stroke-width="2.1"/><path d="M7.2 4.9h4.2v4.3H7.2z" fill="currentColor" opacity=".8"/>',
+  volume:
+    '<path d="M4 9.7h3.4L12 5.6v12.8l-4.6-4.1H4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M15.4 9.1a4.2 4.2 0 0 1 0 5.8M17.8 6.7a7.7 7.7 0 0 1 0 10.6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>',
+  fullscreen:
+    '<path d="M4.5 9.5V4.5h5M19.5 9.5v-5h-5M4.5 14.5v5h5M19.5 14.5v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
+  mouse:
+    '<rect x="6.4" y="2.8" width="11.2" height="18.4" rx="5.6" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="M12 3.4v6.2" stroke="currentColor" stroke-width="2.1"/><path d="M6.9 9.2h10.2" stroke="currentColor" stroke-width="2.1"/><path d="M7.2 4.9h4.2v4.3H7.2z" fill="currentColor" opacity=".8"/>',
   leaf: '<path d="M19.6 4.3C12 4.2 5.8 8 4.8 14.2c-.5 3.2 1.2 5 3.7 5 6.2-.2 10.5-6.2 11.1-14.9z" fill="currentColor" opacity=".9"/><path d="M5.2 19.6c2.8-3.3 5.8-6.1 9.7-8.6" fill="none" stroke="#FFF8F0" stroke-width="1.8" stroke-linecap="round" opacity=".85"/>',
   book: '<path d="M3.4 5.7c2.9-.8 5.8-.5 8.6 1.1 2.8-1.6 5.7-1.9 8.6-1.1v12.6c-2.9-.8-5.8-.5-8.6 1.1-2.8-1.6-5.7-1.9-8.6-1.1V5.7z" fill="currentColor" opacity=".85" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 6.8v12.5" stroke="#FFF8F0" stroke-width="1.7" opacity=".8"/>',
-  pause: '<rect x="5.8" y="4.2" width="4.4" height="15.6" rx="2" fill="currentColor"/><rect x="13.8" y="4.2" width="4.4" height="15.6" rx="2" fill="currentColor"/>',
+  pause:
+    '<rect x="5.8" y="4.2" width="4.4" height="15.6" rx="2" fill="currentColor"/><rect x="13.8" y="4.2" width="4.4" height="15.6" rx="2" fill="currentColor"/>',
   x: '<path d="M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>',
-  gamepad: '<path d="M7.4 7.3h9.2a4.6 4.6 0 0 1 4.5 3.6l.9 4.7c.4 2-1 3.5-2.7 3.1-1.4-.3-2.3-1.3-3.3-2.5H8c-1 1.2-1.9 2.2-3.3 2.5-1.7.4-3.1-1.1-2.7-3.1l.9-4.7a4.6 4.6 0 0 1 4.5-3.6z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.2 10.2v4.2M5.1 12.3h4.2" stroke="#FFF8F0" stroke-width="1.7" stroke-linecap="round"/><circle cx="15.9" cy="11.1" r="1.1" fill="#FFF8F0"/><circle cx="17.9" cy="13.4" r="1.1" fill="#FFF8F0"/>',
-  music: '<path d="M9 17.8V6.4l9.4-2.2v11.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="6.6" cy="17.9" rx="3.1" ry="2.5" fill="currentColor"/><ellipse cx="16" cy="15.5" rx="3.1" ry="2.5" fill="currentColor"/>',
-  sword: '<path d="M19.8 4.2l-1.2 4.4-9.4 9.4-3.2-3.2 9.4-9.4 4.4-1.2z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M5.8 14.2l4 4M4.2 19.8l3.4-3.4" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/>',
-  trophy: '<path d="M7.2 4h9.6v4.4a4.8 4.8 0 0 1-9.6 0V4z" fill="currentColor"/><path d="M7.2 5.4H4a3.4 3.4 0 0 0 3.4 5M16.8 5.4H20a3.4 3.4 0 0 1-3.4 5M12 13.2v4M8.2 20h7.6l-.8-2.8H9z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>',
-  crosshair: '<circle cx="12" cy="12" r="6.6" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="M12 2.6v4M12 17.4v4M2.6 12h4M17.4 12h4" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/>',
-  flower: '<g fill="currentColor"><ellipse cx="12" cy="6.5" rx="3.1" ry="4.1"/><ellipse cx="12" cy="17.5" rx="3.1" ry="4.1"/><ellipse cx="6.5" cy="12" rx="4.1" ry="3.1"/><ellipse cx="17.5" cy="12" rx="4.1" ry="3.1"/></g><circle cx="12" cy="12" r="2.9" fill="#FFF8F0"/>',
+  gamepad:
+    '<path d="M7.4 7.3h9.2a4.6 4.6 0 0 1 4.5 3.6l.9 4.7c.4 2-1 3.5-2.7 3.1-1.4-.3-2.3-1.3-3.3-2.5H8c-1 1.2-1.9 2.2-3.3 2.5-1.7.4-3.1-1.1-2.7-3.1l.9-4.7a4.6 4.6 0 0 1 4.5-3.6z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.2 10.2v4.2M5.1 12.3h4.2" stroke="#FFF8F0" stroke-width="1.7" stroke-linecap="round"/><circle cx="15.9" cy="11.1" r="1.1" fill="#FFF8F0"/><circle cx="17.9" cy="13.4" r="1.1" fill="#FFF8F0"/>',
+  music:
+    '<path d="M9 17.8V6.4l9.4-2.2v11.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="6.6" cy="17.9" rx="3.1" ry="2.5" fill="currentColor"/><ellipse cx="16" cy="15.5" rx="3.1" ry="2.5" fill="currentColor"/>',
+  sword:
+    '<path d="M19.8 4.2l-1.2 4.4-9.4 9.4-3.2-3.2 9.4-9.4 4.4-1.2z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M5.8 14.2l4 4M4.2 19.8l3.4-3.4" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/>',
+  trophy:
+    '<path d="M7.2 4h9.6v4.4a4.8 4.8 0 0 1-9.6 0V4z" fill="currentColor"/><path d="M7.2 5.4H4a3.4 3.4 0 0 0 3.4 5M16.8 5.4H20a3.4 3.4 0 0 1-3.4 5M12 13.2v4M8.2 20h7.6l-.8-2.8H9z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>',
+  crosshair:
+    '<circle cx="12" cy="12" r="6.6" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="M12 2.6v4M12 17.4v4M2.6 12h4M17.4 12h4" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/>',
+  flower:
+    '<g fill="currentColor"><ellipse cx="12" cy="6.5" rx="3.1" ry="4.1"/><ellipse cx="12" cy="17.5" rx="3.1" ry="4.1"/><ellipse cx="6.5" cy="12" rx="4.1" ry="3.1"/><ellipse cx="17.5" cy="12" rx="4.1" ry="3.1"/></g><circle cx="12" cy="12" r="2.9" fill="#FFF8F0"/>',
   bolt: '<path d="M13.6 2.4L4.8 13.6h5.7l-1.2 8 8.9-11.3h-5.7l1.1-7.9z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>',
   dash: '<circle cx="16.3" cy="12.2" r="4.9" fill="currentColor"/><path d="M8.6 8.1C6.3 7.1 4 6.8 1.6 7.3c2 .8 3.4 1.9 4.4 3.2z" fill="currentColor" opacity=".9"/><path d="M9.8 11.1c-3.1-1.2-6.2-1.2-9.4 0 2.9.6 5.2 1.8 6.9 3.4z" fill="currentColor" opacity=".9"/><path d="M8.3 15.9c-2.1 1.1-4.3 1.5-6.7 1.2 1.8-.8 3.1-1.9 4-3.3z" fill="currentColor" opacity=".72"/><path d="M14.7 9.6c1.3.3 2.3 1.2 2.7 2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".4"/>',
   ring: '<g transform="translate(12 12.4)" fill="currentColor"><path d="M0 -3C-2.5-4.2-3.4-6.6-2.3-9.2-0.3-8.1 .8-6.2 .7-4.1Z"/><path d="M0 -3C-2.5-4.2-3.4-6.6-2.3-9.2-0.3-8.1 .8-6.2 .7-4.1Z" transform="rotate(60)"/><path d="M0 -3C-2.5-4.2-3.4-6.6-2.3-9.2-0.3-8.1 .8-6.2 .7-4.1Z" transform="rotate(120)"/><path d="M0 -3C-2.5-4.2-3.4-6.6-2.3-9.2-0.3-8.1 .8-6.2 .7-4.1Z" transform="rotate(180)"/><path d="M0 -3C-2.5-4.2-3.4-6.6-2.3-9.2-0.3-8.1 .8-6.2 .7-4.1Z" transform="rotate(240)"/><path d="M0 -3C-2.5-4.2-3.4-6.6-2.3-9.2-0.3-8.1 .8-6.2 .7-4.1Z" transform="rotate(300)"/><circle r="1.7" fill="currentColor"/></g>',
   dive: '<path d="M12 3.2l2.1 4.4 4.8.6-3.5 3.3.9 4.8-4.3-2.3-4.3 2.3.9-4.8-3.5-3.3 4.8-.6L12 3.2z" fill="currentColor"/><path d="M12 16.2v5.1M8.8 18.6L12 21.8l3.2-3.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
-  shield: '<path d="M12 2.8l8 2.9v6c0 4.7-3.2 8-8 9.6-4.8-1.6-8-4.9-8-9.6v-6l8-2.9z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 6.6l1.4 3 3.2.4-2.4 2.2.6 3.2-2.8-1.6-2.8 1.6.6-3.2-2.4-2.2 3.2-.4 1.4-3z" fill="#FFF8F0" opacity=".9"/>',
+  shield:
+    '<path d="M12 2.8l8 2.9v6c0 4.7-3.2 8-8 9.6-4.8-1.6-8-4.9-8-9.6v-6l8-2.9z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 6.6l1.4 3 3.2.4-2.4 2.2.6 3.2-2.8-1.6-2.8 1.6.6-3.2-2.4-2.2 3.2-.4 1.4-3z" fill="#FFF8F0" opacity=".9"/>',
   wave: '<path d="M2.8 16.6c2.2 0 3.2-2.2 4.6-4.6C9.1 9.3 11 5.8 14 5.8c2.4 0 4.2 1.6 4.2 3.7 0 1.7-1.2 2.9-2.7 2.9-1.3 0-2.2-.8-2.3-1.9 1 .4 1.9 0 2.1-.9.2-1-.5-1.7-1.5-1.7-1.9 0-3.4 2.8-4.8 5.5-1.6 3.1-3.4 5.3-6.2 5.3v-2.1z" fill="currentColor"/><path d="M2.8 20.2c3.7 0 5.8-2.7 8-6.3" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" opacity=".65"/>',
-  spring: '<path d="M12 2.8c-2.6 4-6.6 6.4-6.6 10a6.6 6.6 0 0 0 13.2 0c0-3.6-4-6-6.6-10z" fill="currentColor"/><path d="M12 10.4v5.4M9.3 13.1h5.4" stroke="#FFF8F0" stroke-width="2" stroke-linecap="round"/><path d="M4.5 21c1.9 1.3 4.5 1.3 7.5 0 3 1.3 5.6 1.3 7.5 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/>',
-  dodge: '<path d="M3.2 8.4c4.6-.7 8.9.4 12.4 3.1l2.2 1.7-2.6 1.1c-3.9 1.4-7.9.9-11.7-1.5" fill="currentColor" opacity=".9"/><path d="M14.6 5.2c2.3.1 4.4 1.2 6 3.2M16.2 17.2c2.1-.2 4-1.2 5.2-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
-  feather: '<path d="M19.8 4.1c-4.7-.3-8.9 1.2-11.4 4.4-1.9 2.5-2.4 5.5-1.7 8.6l4.6-4.4.9.9-4.4 4.6c3.1.8 6.1.2 8.6-1.7 3.2-2.5 4.7-6.7 4.4-11.4l-1-1z" fill="currentColor"/><path d="M5.1 20.2l6.2-6.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
-  flame: '<path d="M12.6 2.6c.8 3.5 4.5 5.1 5.6 8.8 1.8 5.5-1.4 10.1-6.1 10.1-4.5 0-7.9-3.4-6.6-8 .7-2.6 2.9-3.8 3.8-6.5.8 2.2 1.8 2.9 2.5 2.9 0-2.4.2-4.6.8-7.3z" fill="currentColor" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M12.2 13.2c.5 2 2.4 3 2.2 5-.2 1.7-1.5 2.6-2.7 2.6-1.6 0-2.9-1.3-2.5-3 .3-1.4 1.5-1.9 1.7-3.4.5.6.9.9 1.3 1.2 0-.8 0-1.6 0-2.4z" fill="#FFF8F0" opacity=".5"/>',
-  quill: '<path d="M20 3.4c-5.4.2-9.5 2.6-11.3 6.7-.7 1.6-.9 3.2-.8 4.8l-2.4 3.7 1 2.6 2.8-2.6c1.7.1 3.5-.2 5.1-1 4-1.9 5.8-8.2 5.6-14.2z" fill="currentColor"/><path d="M6.6 16.4l5.2-5.2" stroke="#FFF8F0" stroke-width="1.5" stroke-linecap="round" opacity=".8"/>',
-  clover: '<g fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M12 10.6C9.2 7.8 9.2 4.2 12 2.2c2.8 2 2.8 5.6 0 8.4z"/><path d="M12 10.6c2.8-2.8 6.4-2.8 8.4 0-2 2.8-5.6 2.8-8.4 0z"/><path d="M12 10.6c2.8 2.8 2.8 6.4 0 8.4-2.8-2-2.8-5.6 0-8.4z"/><path d="M12 10.6c-2.8 2.8-6.4 2.8-8.4 0 2-2.8 5.6-2.8 8.4 0z"/></g><path d="M12 15.4c0 2.3.5 4.2 2 5.6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>',
-  thorn: '<path d="M4.6 20.4c3-1.2 5.4-4.4 7.4-8.2 2-3.8 4.6-6.8 7.4-8.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><g fill="currentColor"><path d="M6.6 16.2l4.2.8-2.8 2.3z"/><path d="M10.2 10.8l4.2.2-2.5 2.6z"/><path d="M13.8 6.4l3.8-.6-2 2.9z"/><path d="M17.2 4.2l3 .8-1.8 2.1z"/><path d="M8 17.4c-1.6-.2-2.8.2-3.6 1.2 1.6.6 3 .4 4.2-.4z"/></g>',
-  blink: '<path d="M17.8 4.2c-4.4-.2-8.2 1.4-10.4 4.4-1.4 2-1.7 4.2-1.1 6.2l3.6-3.4.8.8-3.4 3.6c2.4.5 4.7-.1 6.5-1.6 2.6-2.1 3.8-5.7 4-10z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M2.8 7.6h3.8M2.4 11h3M4 14.4h2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".6"/><path d="M18.6 17.2c.3 1.8 1.1 2.6 2.9 2.9-1.8.3-2.6 1.1-2.9 2.9-.3-1.8-1.1-2.6-2.9-2.9 1.8-.3 2.6-1.1 2.9-2.9z" fill="currentColor" opacity=".8"/>',
-  whirlwind: '<path d="M3.2 7.6c4.8-2.2 10-2.2 14.8 0 2.2 1 2.6 3.2.8 4.2-2 .9-4.6.2-4.8-1.4-.2-1.4 1.2-2 2.4-1.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M5 13.4c3.6-1.4 7.6-1.2 11 .6 1.8.9 2 2.6.7 3.4-1.6.9-3.8.2-3.8-1.2 0-1.1 1.1-1.5 2-1" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><path d="M8.4 19.8c1.8-.6 3.7-.5 5.4.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".75"/>',
-  charge: '<path d="M3.4 12h9.2M9.8 7.2L14.6 12l-4.8 4.8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.4 5.2l3.2 3.6-3.2 3.6M17.4 11.6l3.2 3.6-3.2 3.6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/><path d="M2.8 8.4v7.2M5.6 9.6v4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/>',
-  guard: '<path d="M12 2.6l8 2.8v6.1c0 4.8-3.2 8.2-8 9.9-4.8-1.7-8-5.1-8-9.9V5.4l8-2.8z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M7.6 9.4l1.5 3 2.9-2.8 2.9 2.8 1.5-3-.8 5.2H8.4l-.8-5.2z" fill="#FFF8F0" opacity=".92"/><circle cx="12" cy="16.4" r="1.3" fill="currentColor"/><path d="M6.2 9.4h11.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".7"/>',
+  spring:
+    '<path d="M12 2.8c-2.6 4-6.6 6.4-6.6 10a6.6 6.6 0 0 0 13.2 0c0-3.6-4-6-6.6-10z" fill="currentColor"/><path d="M12 10.4v5.4M9.3 13.1h5.4" stroke="#FFF8F0" stroke-width="2" stroke-linecap="round"/><path d="M4.5 21c1.9 1.3 4.5 1.3 7.5 0 3 1.3 5.6 1.3 7.5 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/>',
+  dodge:
+    '<path d="M3.2 8.4c4.6-.7 8.9.4 12.4 3.1l2.2 1.7-2.6 1.1c-3.9 1.4-7.9.9-11.7-1.5" fill="currentColor" opacity=".9"/><path d="M14.6 5.2c2.3.1 4.4 1.2 6 3.2M16.2 17.2c2.1-.2 4-1.2 5.2-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+  feather:
+    '<path d="M19.8 4.1c-4.7-.3-8.9 1.2-11.4 4.4-1.9 2.5-2.4 5.5-1.7 8.6l4.6-4.4.9.9-4.4 4.6c3.1.8 6.1.2 8.6-1.7 3.2-2.5 4.7-6.7 4.4-11.4l-1-1z" fill="currentColor"/><path d="M5.1 20.2l6.2-6.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+  flame:
+    '<path d="M12.6 2.6c.8 3.5 4.5 5.1 5.6 8.8 1.8 5.5-1.4 10.1-6.1 10.1-4.5 0-7.9-3.4-6.6-8 .7-2.6 2.9-3.8 3.8-6.5.8 2.2 1.8 2.9 2.5 2.9 0-2.4.2-4.6.8-7.3z" fill="currentColor" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M12.2 13.2c.5 2 2.4 3 2.2 5-.2 1.7-1.5 2.6-2.7 2.6-1.6 0-2.9-1.3-2.5-3 .3-1.4 1.5-1.9 1.7-3.4.5.6.9.9 1.3 1.2 0-.8 0-1.6 0-2.4z" fill="#FFF8F0" opacity=".5"/>',
+  quill:
+    '<path d="M20 3.4c-5.4.2-9.5 2.6-11.3 6.7-.7 1.6-.9 3.2-.8 4.8l-2.4 3.7 1 2.6 2.8-2.6c1.7.1 3.5-.2 5.1-1 4-1.9 5.8-8.2 5.6-14.2z" fill="currentColor"/><path d="M6.6 16.4l5.2-5.2" stroke="#FFF8F0" stroke-width="1.5" stroke-linecap="round" opacity=".8"/>',
+  clover:
+    '<g fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M12 10.6C9.2 7.8 9.2 4.2 12 2.2c2.8 2 2.8 5.6 0 8.4z"/><path d="M12 10.6c2.8-2.8 6.4-2.8 8.4 0-2 2.8-5.6 2.8-8.4 0z"/><path d="M12 10.6c2.8 2.8 2.8 6.4 0 8.4-2.8-2-2.8-5.6 0-8.4z"/><path d="M12 10.6c-2.8 2.8-6.4 2.8-8.4 0 2-2.8 5.6-2.8 8.4 0z"/></g><path d="M12 15.4c0 2.3.5 4.2 2 5.6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>',
+  thorn:
+    '<path d="M4.6 20.4c3-1.2 5.4-4.4 7.4-8.2 2-3.8 4.6-6.8 7.4-8.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><g fill="currentColor"><path d="M6.6 16.2l4.2.8-2.8 2.3z"/><path d="M10.2 10.8l4.2.2-2.5 2.6z"/><path d="M13.8 6.4l3.8-.6-2 2.9z"/><path d="M17.2 4.2l3 .8-1.8 2.1z"/><path d="M8 17.4c-1.6-.2-2.8.2-3.6 1.2 1.6.6 3 .4 4.2-.4z"/></g>',
+  blink:
+    '<path d="M17.8 4.2c-4.4-.2-8.2 1.4-10.4 4.4-1.4 2-1.7 4.2-1.1 6.2l3.6-3.4.8.8-3.4 3.6c2.4.5 4.7-.1 6.5-1.6 2.6-2.1 3.8-5.7 4-10z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M2.8 7.6h3.8M2.4 11h3M4 14.4h2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".6"/><path d="M18.6 17.2c.3 1.8 1.1 2.6 2.9 2.9-1.8.3-2.6 1.1-2.9 2.9-.3-1.8-1.1-2.6-2.9-2.9 1.8-.3 2.6-1.1 2.9-2.9z" fill="currentColor" opacity=".8"/>',
+  whirlwind:
+    '<path d="M3.2 7.6c4.8-2.2 10-2.2 14.8 0 2.2 1 2.6 3.2.8 4.2-2 .9-4.6.2-4.8-1.4-.2-1.4 1.2-2 2.4-1.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M5 13.4c3.6-1.4 7.6-1.2 11 .6 1.8.9 2 2.6.7 3.4-1.6.9-3.8.2-3.8-1.2 0-1.1 1.1-1.5 2-1" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><path d="M8.4 19.8c1.8-.6 3.7-.5 5.4.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".75"/>',
+  charge:
+    '<path d="M3.4 12h9.2M9.8 7.2L14.6 12l-4.8 4.8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.4 5.2l3.2 3.6-3.2 3.6M17.4 11.6l3.2 3.6-3.2 3.6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/><path d="M2.8 8.4v7.2M5.6 9.6v4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/>',
+  guard:
+    '<path d="M12 2.6l8 2.8v6.1c0 4.8-3.2 8.2-8 9.9-4.8-1.7-8-5.1-8-9.9V5.4l8-2.8z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M7.6 9.4l1.5 3 2.9-2.8 2.9 2.8 1.5-3-.8 5.2H8.4l-.8-5.2z" fill="#FFF8F0" opacity=".92"/><circle cx="12" cy="16.4" r="1.3" fill="currentColor"/><path d="M6.2 9.4h11.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".7"/>',
   paw: '<ellipse cx="6.4" cy="10.2" rx="2.1" ry="2.8" fill="currentColor"/><ellipse cx="17.6" cy="10.2" rx="2.1" ry="2.8" fill="currentColor"/><ellipse cx="9.8" cy="6.2" rx="2.1" ry="2.8" fill="currentColor"/><ellipse cx="14.2" cy="6.2" rx="2.1" ry="2.8" fill="currentColor"/><path d="M12 11.4c2.8 0 5.4 2.4 5.4 5 0 2-1.6 3.2-3.6 3.2-1 0-1.4-.4-1.8-.4s-.8.4-1.8.4c-2 0-3.6-1.2-3.6-3.2 0-2.6 2.6-5 5.4-5z" fill="currentColor"/>',
 };
 
@@ -72,7 +136,7 @@ export function gemMarkup(el: Element | null | undefined, cls = ''): string {
 export function emblemMarkup(el: Element | null | undefined, cls = ''): string {
   const info = elementInfo(el);
   const ink = '#1E1B4B';
-  let art = '';
+  let art: string;
   switch (info.key) {
     case 'fire':
       art = `

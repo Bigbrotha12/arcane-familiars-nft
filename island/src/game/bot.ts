@@ -2,7 +2,7 @@ import type { Game } from './sim.ts';
 import type { EnemyState, HeroState, InputFrame } from './entities.ts';
 import { PLAYABLES, TUNING } from './tuning.ts';
 import { ABILITY_DEFS } from './abilities.ts';
-import { angleDiff, clamp, dist, mulberry32, randRange, wrapAngle, yawFromDir } from './util.ts';
+import { angleDiff, dist, mulberry32, randRange, yawFromDir } from './util.ts';
 
 interface Threat {
   time: number;
@@ -41,7 +41,9 @@ export function createBot(seed: number, autoAim = false): BotState {
   const cfg = TUNING.bot;
   const deg = Math.PI / 180;
   return {
-    autoAim, rng, dodgeSkill,
+    autoAim,
+    rng,
+    dodgeSkill,
     dodgeChance: cfg.dodgeChance,
     dodgeLead: cfg.dodgeLead,
     reactionTime: cfg.reactionBase + (rng() * 2 - 1) * cfg.reactionVar,
@@ -53,7 +55,8 @@ export function createBot(seed: number, autoAim = false): BotState {
     strafeDir: rng() < 0.5 ? -1 : 1,
     strafeT: 0,
     stuckT: 0,
-    lastX: 0, lastZ: 0,
+    lastX: 0,
+    lastZ: 0,
     moveBlockT: 0,
     blockDir: 0,
     tempThreat: { time: Infinity, dirX: 0, dirZ: 1, key: '' },
@@ -83,7 +86,7 @@ function perpAway(px: number, pz: number, heroX: number, heroZ: number): { x: nu
   // perpendicular to direction (px,pz), on the side the hero is already on
   const nx = -pz;
   const nz = px;
-  const side = (heroX * nx + heroZ * nz) >= 0 ? 1 : -1;
+  const side = heroX * nx + heroZ * nz >= 0 ? 1 : -1;
   return { x: nx * side, z: nz * side };
 }
 
@@ -96,7 +99,8 @@ function evaluateThreats(game: Game, hero: HeroState, bot: BotState): void {
   const t = bot.tempThreat;
   t.time = Infinity;
   t.key = '';
-  t.dirX = 0; t.dirZ = 1;
+  t.dirX = 0;
+  t.dirZ = 1;
 
   for (const e of game.enemies) {
     if (e.state === 'dead' || e.state === 'purified') continue;
@@ -107,7 +111,7 @@ function evaluateThreats(game: Game, hero: HeroState, bot: BotState): void {
         const dx = hero.x - e.attackX;
         const dz = hero.z - e.attackZ;
         if (Math.hypot(dx, dz) <= TUNING.enemies.fernhop.pounceRadius + 0.15) {
-          const away = norm(dx || (hero.x - e.x), dz || (hero.z - e.z));
+          const away = norm(dx || hero.x - e.x, dz || hero.z - e.z);
           addThreat(bot, left, away.x, away.z, keyBase);
         }
       } else if (e.wild === 'zephyrPip' && e.attackKind === 'darts') {
@@ -138,7 +142,11 @@ function evaluateThreats(game: Game, hero: HeroState, bot: BotState): void {
         const rz = hero.z - e.z;
         const along = rx * dirX + rz * dirZ;
         const lateral = Math.abs(rx * dirZ - rz * dirX);
-        if (along > -0.3 && along < TUNING.enemies.honeyguard.chargeRange + 1 && lateral <= TUNING.enemies.honeyguard.chargeWidth / 2 + 0.55) {
+        if (
+          along > -0.3 &&
+          along < TUNING.enemies.honeyguard.chargeRange + 1 &&
+          lateral <= TUNING.enemies.honeyguard.chargeWidth / 2 + 0.55
+        ) {
           const p = perpAway(dirX, dirZ, rx, rz);
           addThreat(bot, left, p.x, p.z, keyBase);
         }
@@ -236,10 +244,17 @@ function evaluateThreats(game: Game, hero: HeroState, bot: BotState): void {
 
 export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 60): void {
   frame.autoAim = bot.autoAim;
-  frame.moveX = 0; frame.moveZ = 0;
-  frame.attackHeld = false; frame.attackPressed = false;
-  frame.dodgePressed = false; frame.qPressed = false; frame.ePressed = false;
-  frame.swapPressed = false; frame.pickHero = -1; frame.tameHeld = false; frame.pausePressed = false;
+  frame.moveX = 0;
+  frame.moveZ = 0;
+  frame.attackHeld = false;
+  frame.attackPressed = false;
+  frame.dodgePressed = false;
+  frame.qPressed = false;
+  frame.ePressed = false;
+  frame.swapPressed = false;
+  frame.pickHero = -1;
+  frame.tameHeld = false;
+  frame.pausePressed = false;
   if (game.mode !== 'playing') return;
   const hero = game.activeHero();
   if (hero.down) return;
@@ -301,11 +316,9 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
       }
     }
   }
-  let target = combatTarget;
-  let targetDist = bestD;
+  let target: EnemyState | null;
   if (tameTarget && hero.hp > hero.maxHp * 0.18) {
     target = tameTarget;
-    targetDist = tameD;
   } else {
     // attack any remaining wavering enemy we decided not to tame
     for (const e of game.enemies) {
@@ -317,7 +330,6 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
       }
     }
     target = combatTarget;
-    targetDist = bestD;
   }
   const taming = !!(tameTarget && target === tameTarget && hero.hp > hero.maxHp * 0.18);
 
@@ -452,16 +464,20 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
     }
     if (taming) {
       if (d > 2.2) {
-        moveX = nx; moveZ = nz;
+        moveX = nx;
+        moveZ = nz;
       } else if (d < 1.1) {
-        moveX = -nx * 0.6; moveZ = -nz * 0.6;
+        moveX = -nx * 0.6;
+        moveZ = -nz * 0.6;
       }
       if (d <= TUNING.enemies.tameRange + target.radius * 0.25 - 0.15) frame.tameHeld = true;
     } else {
       if (d > desired + 0.35) {
-        moveX = nx; moveZ = nz;
+        moveX = nx;
+        moveZ = nz;
       } else if (d < desired - 0.6) {
-        moveX = -nx; moveZ = -nz;
+        moveX = -nx;
+        moveZ = -nz;
       } else {
         // orbit target
         moveX = -nz * bot.strafeDir;
@@ -470,9 +486,13 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
       frame.cursorX = target.x;
       frame.cursorZ = target.z;
       // attacks
-      const atkRange = pdef.bolt ? Math.min(11, pdef.bolt.range)
-        : pdef.darts ? pdef.darts.range
-          : target.isBoss ? 3.3 : pdef.preferredRange + 0.45;
+      const atkRange = pdef.bolt
+        ? Math.min(11, pdef.bolt.range)
+        : pdef.darts
+          ? pdef.darts.range
+          : target.isBoss
+            ? 3.3
+            : pdef.preferredRange + 0.45;
       const inMeleeRange = d <= atkRange + target.radius * 0.5;
       const aggro = hero.hp > hero.maxHp * 0.12;
       if (inMeleeRange && aggro && frame.pickHero < 0 && !braceForDodge) frame.attackHeld = true;
@@ -480,7 +500,8 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
       const cdQ = hero.cooldowns.q;
       const cdE = hero.cooldowns.e;
       // abilities pressed mid-swing sit in the input buffer until the recovery starts
-      const canAct = !hero.dodgeActive && hero.leapDur <= 0 && hero.dashT <= 0 && hero.castKind === null && !braceForDodge;
+      const canAct =
+        !hero.dodgeActive && hero.leapDur <= 0 && hero.dashT <= 0 && hero.castKind === null && !braceForDodge;
       if (canAct) {
         const bossThreat = !!(game.boss && game.boss.state !== 'purified' && game.boss.state !== 'stunned');
         const many = game.enemies.length >= 2;

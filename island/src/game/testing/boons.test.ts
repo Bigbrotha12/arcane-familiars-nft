@@ -32,7 +32,7 @@ describe('boon offers', () => {
         counts[id] = (counts[id] ?? 0) + 1;
       }
     }
-    expect((counts.fernhop ?? 0)).toBe(0);
+    expect(counts.fernhop ?? 0).toBe(0);
     // common boons appear more often than epics
     const common = BOON_DEFS.filter((b) => b.rarity === 'common').reduce((a, b) => a + (counts[b.id] ?? 0), 0);
     const epic = BOON_DEFS.filter((b) => b.rarity === 'epic').reduce((a, b) => a + (counts[b.id] ?? 0), 0);
@@ -58,7 +58,16 @@ describe('team-aware boon offers', () => {
         seen.add(c.id);
       }
     }
-    for (const dead of ['wildfire', 'undertow', 'shootingStars', 'hearth', 'cometTail', 'riptide', 'steamEngine', 'supercell']) {
+    for (const dead of [
+      'wildfire',
+      'undertow',
+      'shootingStars',
+      'hearth',
+      'cometTail',
+      'riptide',
+      'steamEngine',
+      'supercell',
+    ]) {
       expect(seen.has(dead)).toBe(false);
     }
     expect(seen.has('afterimage')).toBe(true);
@@ -113,7 +122,8 @@ describe('boon rules', () => {
     h.game.giveBoon('wildfire');
     const a = addDummyEnemy(h, 'fernhop', 3, 0);
     const b = spawnDummyAt(h, 'fernhop', a.x + 2.5, a.z);
-    a.burnT = 2; a.burnDps = 6;
+    a.burnT = 2;
+    a.burnDps = 6;
     const ignitesBefore = h.world.igniteCount;
     hitEnemy(h, a, 'fire', 100);
     expect(a.state).toBe('dead');
@@ -126,8 +136,10 @@ describe('boon rules', () => {
     h.game.setActiveHero(2, true, false);
     h.game.giveBoon('undertow');
     const hero = h.game.activeHero();
-    hero.x = 0; hero.z = 4;
-    h.frame.aimX = 0; h.frame.aimZ = -1;
+    hero.x = 0;
+    hero.z = 4;
+    h.frame.aimX = 0;
+    h.frame.aimZ = -1;
     h.frame.qPressed = true;
     h.game.stepFixed(1 / 60);
     h.frame.qPressed = false;
@@ -145,9 +157,12 @@ describe('boon rules', () => {
     const h = makeGame();
     h.game.giveBoon('afterimage');
     const hero = h.game.activeHero();
-    hero.x = 0; hero.z = 0;
+    hero.x = 0;
+    hero.z = 0;
     const e = spawnDummyAt(h, 'honeyguard', 2.2, 0);
-    e.hp = 170; e.maxHp = 170; e.waverUsed = true;
+    e.hp = 170;
+    e.maxHp = 170;
+    e.waverUsed = true;
     h.frame.moveX = 1;
     h.frame.dodgePressed = true;
     h.game.stepFixed(1 / 60);
@@ -163,9 +178,12 @@ describe('boon rules', () => {
     h.game.setActiveHero(1, true, false);
     h.game.giveBoon('shootingStars');
     const hero = h.game.activeHero();
-    hero.x = 0; hero.z = 4;
+    hero.x = 0;
+    hero.z = 4;
     const e = spawnDummyAt(h, 'honeyguard', 3, 4);
-    e.hp = 400; e.maxHp = 400; e.waverUsed = true;
+    e.hp = 400;
+    e.maxHp = 400;
+    e.waverUsed = true;
     h.frame.ePressed = true;
     h.game.stepFixed(1 / 60);
     h.frame.ePressed = false;
@@ -193,9 +211,12 @@ describe('boon rules', () => {
     h.game.setActiveHero(1, true, false);
     h.game.giveBoon('cometTail');
     const hero = h.game.activeHero();
-    hero.x = 0; hero.z = 4;
-    h.frame.aimX = 0; h.frame.aimZ = -1;
-    h.frame.cursorX = 0; h.frame.cursorZ = 0;
+    hero.x = 0;
+    hero.z = 4;
+    h.frame.aimX = 0;
+    h.frame.aimZ = -1;
+    h.frame.cursorX = 0;
+    h.frame.cursorZ = 0;
     h.frame.qPressed = true;
     h.game.stepFixed(1 / 60);
     h.frame.qPressed = false;
@@ -209,8 +230,10 @@ describe('boon rules', () => {
     h.game.setActiveHero(2, true, false);
     h.game.giveBoon('riptide');
     const hero = h.game.activeHero();
-    hero.x = 0; hero.z = 4;
-    h.frame.aimX = 0; h.frame.aimZ = -1;
+    hero.x = 0;
+    hero.z = 4;
+    h.frame.aimX = 0;
+    h.frame.aimZ = -1;
     h.frame.attackPressed = true;
     h.game.stepFixed(1 / 60);
     h.frame.attackPressed = false;
@@ -224,9 +247,12 @@ describe('boon rules', () => {
     const h = makeGame();
     h.game.giveBoon('galeStep');
     const hero = h.game.activeHero();
-    hero.x = 0; hero.z = 0;
+    hero.x = 0;
+    hero.z = 0;
     const e = spawnDummyAt(h, 'honeyguard', 2.5, 0);
-    e.hp = 170; e.maxHp = 170; e.waverUsed = true;
+    e.hp = 170;
+    e.maxHp = 170;
+    e.waverUsed = true;
     h.frame.moveX = 1;
     h.frame.dodgePressed = true;
     h.game.stepFixed(1 / 60);
@@ -242,7 +268,9 @@ describe('boon rules', () => {
     h.game.prepareIsletCombat(1);
     const hero = h.game.activeHero();
     const e = spawnDummyAt(h, 'honeyguard', hero.x + 2, hero.z);
-    e.hp = 170; e.maxHp = 170; e.waverUsed = true;
+    e.hp = 170;
+    e.maxHp = 170;
+    e.waverUsed = true;
     hero.hp = 10;
     const res = damageHero(h.game, hero, 500, 'test');
     expect(res).toBe('stoneheart');
@@ -265,16 +293,21 @@ describe('boon rules', () => {
     const hero = h.game.activeHero();
     hero.hp = 50;
     const e = addDummyEnemy(h, 'fernhop');
-    e.state = 'circle'; e.stunT = 0; e.attackCd = 999;
+    e.state = 'circle';
+    e.stunT = 0;
+    e.attackCd = 999;
     hitEnemy(h, e, 'fire', 70);
-    e.x = hero.x + 1.5; e.z = hero.z;
+    e.x = hero.x + 1.5;
+    e.z = hero.z;
     h.frame.tameHeld = true;
     step(h.game, 1.2);
     expect(hero.hp).toBe(50 + TUNING.enemies.tameHeal + TUNING.boons.brambleHealBonus);
     const assist = h.game.assists[0];
     assist.attackCd = 0;
     const t = spawnDummyAt(h, 'fernhop', assist.x + 1.5, assist.z);
-    t.hp = 55; t.maxHp = 55; t.waverUsed = true;
+    t.hp = 55;
+    t.maxHp = 55;
+    t.waverUsed = true;
     h.game.stepFixed(1 / 60);
     expect(assist.attackCd).toBeCloseTo(TUNING.assist.fernhop.cooldown * TUNING.boons.brambleCooldownMul, 2);
   });
@@ -283,11 +316,16 @@ describe('boon rules', () => {
     const h = makeGame();
     h.game.giveBoon('prismHeart');
     const hero = h.game.activeHero();
-    hero.x = 0; hero.z = 0;
+    hero.x = 0;
+    hero.z = 0;
     const a = spawnDummyAt(h, 'honeyguard', 3, 0);
-    a.hp = 170; a.maxHp = 170; a.waverUsed = true;
+    a.hp = 170;
+    a.maxHp = 170;
+    a.waverUsed = true;
     const b = spawnDummyAt(h, 'honeyguard', 8.6, 0);
-    b.hp = 170; b.maxHp = 170; b.waverUsed = true;
+    b.hp = 170;
+    b.maxHp = 170;
+    b.waverUsed = true;
     hitEnemy(h, a, 'fire', 5);
     hitEnemy(h, a, 'water', 5);
     // b is outside Steam Burst radius 4 from a but within Prism Arc range 6
@@ -301,7 +339,8 @@ describe('boon rules', () => {
     hero.cooldowns.q = 3;
     hero.cooldowns.e = 6;
     const e = addDummyEnemy(h, 'honeyguard', 4, 0);
-    e.hp = 170; e.maxHp = 170;
+    e.hp = 170;
+    e.maxHp = 170;
     hitEnemy(h, e, 'fire', 5);
     hitEnemy(h, e, 'light', 5);
     expect(hero.cooldowns.q).toBeLessThan(1.6);

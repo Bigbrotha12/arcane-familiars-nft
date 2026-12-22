@@ -17,16 +17,35 @@ const MUSIC_ITEMS: Array<{ state: MusicState; label: string; meta: string; badge
 
 const SFX_GROUPS: Array<{ title: string; names: SfxName[] }> = [
   { title: 'UI & movement', names: ['uiHover', 'uiClick', 'uiPick', 'footstep', 'dodge', 'swap'] },
-  { title: 'Combat', names: ['swing1', 'swing2', 'swing3', 'hit', 'critHit', 'hitHeavy', 'hurt', 'enemyFaint', 'heroFaint', 'warn'] },
+  {
+    title: 'Combat',
+    names: ['swing1', 'swing2', 'swing3', 'hit', 'critHit', 'hitHeavy', 'hurt', 'enemyFaint', 'heroFaint', 'warn'],
+  },
   { title: 'Feedback', names: ['abilityReady', 'denied', 'tutorialStep'] },
-  { title: 'Elements', names: ['fireCast', 'fireBurst', 'waterCast', 'waterBurst', 'lightCast', 'lightBurst', 'windCast', 'earthSlam'] },
-  { title: 'Reactions & magic', names: ['steam', 'prism', 'solarFlare', 'gale', 'bloom', 'heal', 'tameLoop', 'tameSuccess', 'bridge', 'barrier', 'arenaClear'] },
+  {
+    title: 'Elements',
+    names: ['fireCast', 'fireBurst', 'waterCast', 'waterBurst', 'lightCast', 'lightBurst', 'windCast', 'earthSlam'],
+  },
+  {
+    title: 'Reactions & magic',
+    names: [
+      'steam',
+      'prism',
+      'solarFlare',
+      'gale',
+      'bloom',
+      'heal',
+      'tameLoop',
+      'tameSuccess',
+      'bridge',
+      'barrier',
+      'arenaClear',
+    ],
+  },
   { title: 'Boss & stings', names: ['bossRoar', 'bossCharge', 'bossPhase', 'victory', 'defeat'] },
 ];
 
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K, className = '', text = '',
-): HTMLElementTagNameMap[K] {
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text) node.textContent = text;
@@ -42,7 +61,13 @@ const brand = el('div', 'brand');
 brand.append(el('div', 'mark', '♪'));
 const titleWrap = el('div');
 titleWrap.append(el('h1', '', 'Skybound Meadow · Audio Lab'));
-titleWrap.append(el('p', 'subtitle', 'Original score, two-stem battles, ambient bed and 43 synthesised SFX. Every control below is live.'));
+titleWrap.append(
+  el(
+    'p',
+    'subtitle',
+    'Original score, two-stem battles, ambient bed and 43 synthesised SFX. Every control below is live.'
+  )
+);
 brand.append(titleWrap);
 const topRight = el('div', 'top-right');
 const statusPill = el('div', 'pill');
@@ -61,7 +86,13 @@ app.append(layout);
 // Music card
 const musicCard = el('section', 'card');
 musicCard.append(el('h2', '', '♫ Music'));
-musicCard.append(el('p', 'hint', 'Crossfades are quantised to the outgoing track’s next bar line. Battle and Boss run two synchronised stems: base + intensity.'));
+musicCard.append(
+  el(
+    'p',
+    'hint',
+    'Crossfades are quantised to the outgoing track’s next bar line. Battle and Boss run two synchronised stems: base + intensity.'
+  )
+);
 const musicGrid = el('div', 'music-grid');
 const musicButtons = new Map<MusicState, HTMLButtonElement>();
 for (const item of MUSIC_ITEMS) {
@@ -94,7 +125,14 @@ const nowFiles = el('div', 'now-files', 'No track loaded yet.');
 nowPanel.append(nowTop, barTrack, nowFiles);
 musicCard.append(nowPanel);
 const featureRow = el('div', 'feature-row');
-for (const text of ['gapless loops', 'bar-line crossfades', 'linked stem limiter', 'title-first lazy decode', 'perceptual volume curve', '−16 LUFS · OGG q5']) {
+for (const text of [
+  'gapless loops',
+  'bar-line crossfades',
+  'linked stem limiter',
+  'title-first lazy decode',
+  'perceptual volume curve',
+  '−16 LUFS · OGG q5',
+]) {
   featureRow.append(el('span', 'chip', text));
 }
 musicCard.append(featureRow);
@@ -103,12 +141,23 @@ layout.append(musicCard);
 // Mixer / stems / ambience card
 const mixerCard = el('section', 'card');
 mixerCard.append(el('h2', '', '◈ Mixer, stems & listener'));
-mixerCard.append(el('p', 'hint', 'Intensity blends the second stem in battle and boss. Listener position drives distance attenuation and stereo pan. Ambience follows the music slider.'));
+mixerCard.append(
+  el(
+    'p',
+    'hint',
+    'Intensity blends the second stem in battle and boss. Listener position drives distance attenuation and stereo pan. Ambience follows the music slider.'
+  )
+);
 const controls = el('div', 'controls');
 
 function sliderRow(
-  label: string, min: number, max: number, value: number, format: (v: number) => string,
-  onInput: (v: number) => void, onChange?: (v: number) => void,
+  label: string,
+  min: number,
+  max: number,
+  value: number,
+  format: (v: number) => string,
+  onInput: (v: number) => void,
+  onChange?: (v: number) => void
 ): { row: HTMLDivElement; input: HTMLInputElement; output: HTMLOutputElement } {
   const row = el('div', 'row');
   const head = el('div', 'row-head');
@@ -133,9 +182,17 @@ function sliderRow(
 }
 
 // intensity
-const intensityRow = sliderRow('Intensity (battle / boss)', 0, 100, 45, (v) => `${v}%`, (v) => {
-  audio.setIntensity(v / 100);
-}, (v) => appendLog(`intensity → ${v}%`));
+const intensityRow = sliderRow(
+  'Intensity (battle / boss)',
+  0,
+  100,
+  45,
+  (v) => `${v}%`,
+  (v) => {
+    audio.setIntensity(v / 100);
+  },
+  (v) => appendLog(`intensity → ${v}%`)
+);
 const intensityBtns = el('div', 'inline-btns');
 const autoIntensityBtn = el('button', 'mini-btn', 'Auto intensity');
 autoIntensityBtn.addEventListener('click', () => {
@@ -153,9 +210,16 @@ intensityBtns.append(autoIntensityBtn, intensityFullBtn);
 controls.append(intensityRow.row, intensityBtns);
 
 // ambience
-const ambienceRow = sliderRow('Ambience bed (wind + birdsong)', 0, 100, 100, (v) => `${v}%`, (v) => {
-  audio.setAmbience(v / 100);
-});
+const ambienceRow = sliderRow(
+  'Ambience bed (wind + birdsong)',
+  0,
+  100,
+  100,
+  (v) => `${v}%`,
+  (v) => {
+    audio.setAmbience(v / 100);
+  }
+);
 controls.append(ambienceRow.row);
 
 // volumes
@@ -196,14 +260,28 @@ controls.append(muteBtn);
 // listener
 let listenerX = 0;
 let listenerZ = 0;
-const listenerXRow = sliderRow('Listener X', -15, 15, listenerX, (v) => `${v} m`, (v) => {
-  listenerX = v;
-  audio.setListener(listenerX, listenerZ);
-});
-const listenerZRow = sliderRow('Listener Z', -15, 15, listenerZ, (v) => `${v} m`, (v) => {
-  listenerZ = v;
-  audio.setListener(listenerX, listenerZ);
-});
+const listenerXRow = sliderRow(
+  'Listener X',
+  -15,
+  15,
+  listenerX,
+  (v) => `${v} m`,
+  (v) => {
+    listenerX = v;
+    audio.setListener(listenerX, listenerZ);
+  }
+);
+const listenerZRow = sliderRow(
+  'Listener Z',
+  -15,
+  15,
+  listenerZ,
+  (v) => `${v} m`,
+  (v) => {
+    listenerZ = v;
+    audio.setListener(listenerX, listenerZ);
+  }
+);
 const listenerBtns = el('div', 'listener-btns');
 const listenerPresets: Array<{ label: string; x: number; z: number }> = [
   { label: 'Hit at origin', x: 0, z: 0 },
@@ -237,7 +315,13 @@ layout.append(mixerCard);
 // ---- status card ----------------------------------------------------------
 const statusCard = el('section', 'card');
 statusCard.append(el('h2', '', '◉ Runtime state'));
-statusCard.append(el('p', 'hint', 'Live Web Audio diagnostics. All playback is lazy-decoded; missing files are reported here and never throw.'));
+statusCard.append(
+  el(
+    'p',
+    'hint',
+    'Live Web Audio diagnostics. All playback is lazy-decoded; missing files are reported here and never throw.'
+  )
+);
 const stats = el('div', 'stats');
 const statValues: Record<string, HTMLSpanElement> = {};
 const statKeys: Array<[string, string]> = [
@@ -268,7 +352,13 @@ app.append(statusCard);
 // ---- SFX card -------------------------------------------------------------
 const sfxCard = el('section', 'card sfx-card');
 sfxCard.append(el('h2', '', '♬ Sound effects'));
-sfxCard.append(el('p', 'hint', 'Every SfxName in the contract. Common sounds have 2–3 variants; playback adds ±4% pitch jitter, at most 6 voices per sound and 28 total.'));
+sfxCard.append(
+  el(
+    'p',
+    'hint',
+    'Every SfxName in the contract. Common sounds have 2–3 variants; playback adds ±4% pitch jitter, at most 6 voices per sound and 28 total.'
+  )
+);
 const sfxGroups = el('div', 'sfx-groups');
 const sfxButtons = new Map<SfxName, HTMLButtonElement>();
 for (const group of SFX_GROUPS) {
@@ -301,7 +391,11 @@ const footer = el('p', 'foot', 'FluidR3_GM.sf2 (MIT) · score & SFX baked from s
 app.append(footer);
 
 // ---- logging / state ------------------------------------------------------
-interface LogEntry { text: string; tone: string; time: string; }
+interface LogEntry {
+  text: string;
+  tone: string;
+  time: string;
+}
 const logs: LogEntry[] = [];
 
 function appendLog(text: string, tone = ''): void {
@@ -330,20 +424,25 @@ let unlockedOnce = false;
 
 function ensureUnlocked(): Promise<void> {
   if (!unlockPromise) {
-    unlockPromise = audio.unlock().then(() => {
-      unlockedOnce = true;
-      enableBtn.classList.add('ready');
-      enableBtn.textContent = 'Audio enabled';
-      appendLog('audio context unlocked', 'ok');
-      refresh();
-    }).catch(() => {
-      appendLog('unlock failed', 'err');
-    });
+    unlockPromise = audio
+      .unlock()
+      .then(() => {
+        unlockedOnce = true;
+        enableBtn.classList.add('ready');
+        enableBtn.textContent = 'Audio enabled';
+        appendLog('audio context unlocked', 'ok');
+        refresh();
+      })
+      .catch(() => {
+        appendLog('unlock failed', 'err');
+      });
   }
   return unlockPromise;
 }
 
-enableBtn.addEventListener('click', () => { void ensureUnlocked(); });
+enableBtn.addEventListener('click', () => {
+  void ensureUnlocked();
+});
 
 function refresh(): void {
   const d = audio.debugState();
@@ -353,14 +452,19 @@ function refresh(): void {
   statValues.state.textContent = `${d.currentState} (want ${d.musicState})`;
   statValues.context.textContent = d.contextState;
   statValues.buffers.textContent = `${d.loadedBuffers} loaded${d.failedBuffers ? ` · ${d.failedBuffers} failed` : ''}${d.pendingLoads ? ` · ${d.pendingLoads}…` : ''}`;
-  const voiceNames = Object.entries(d.voicesByName).map(([k, v]) => `${k}:${v}`).join(' ');
+  const voiceNames = Object.entries(d.voicesByName)
+    .map(([k, v]) => `${k}:${v}`)
+    .join(' ');
   statValues.voices.textContent = `${d.voices} / 28${voiceNames ? ` · ${voiceNames}` : ''}`;
   statValues.intensity.textContent = `${Math.round(d.intensity * 100)}%${d.manualIntensity === null ? ' auto' : ' manual'}`;
   statValues.duck.textContent = d.duck.toFixed(2);
   statValues.ambience.textContent = `${d.ambience.toFixed(2)}${d.ambienceStarted ? '' : ' (loading)'}`;
   statValues.bar.textContent = d.barDur > 0 ? `${d.barDur.toFixed(3)} s` : '—';
-  statValues.gain.textContent = d.effectiveMusicGain > 0 ? `${(20 * Math.log10(d.effectiveMusicGain)).toFixed(1)} dB` : '−∞ dB';
-  statValues.files.textContent = d.currentFiles.length ? d.currentFiles.map((f) => f.replace('music/', '')).join(', ') : '—';
+  statValues.gain.textContent =
+    d.effectiveMusicGain > 0 ? `${(20 * Math.log10(d.effectiveMusicGain)).toFixed(1)} dB` : '−∞ dB';
+  statValues.files.textContent = d.currentFiles.length
+    ? d.currentFiles.map((f) => f.replace('music/', '')).join(', ')
+    : '—';
   statValues.errors.textContent = d.errors.length ? `${d.errors.length} (see log)` : '0';
   for (const [state, btn] of musicButtons) {
     btn.classList.toggle('active', state === d.musicState || (state === d.currentState && d.currentState !== 'none'));
@@ -382,15 +486,17 @@ function refresh(): void {
     }
   }
   barFill.style.width = `${Math.max(0, Math.min(100, progress * 100)).toFixed(1)}%`;
-  nowFiles.textContent = d.currentFiles.length
-    ? d.currentFiles.join('  ·  ')
-    : 'Silence — nothing playing.';
+  nowFiles.textContent = d.currentFiles.length ? d.currentFiles.join('  ·  ') : 'Silence — nothing playing.';
   if (d.manualIntensity === null && document.activeElement !== intensityRow.input) {
     const pct = Math.round(d.intensity * 100);
     intensityRow.input.value = String(pct);
     intensityRow.output.textContent = `${pct}%`;
   }
-  if (d.errors.length > 0 && logs.length > 0 && !logs.some((l) => l.tone === 'err' && l.text.includes(d.errors[d.errors.length - 1]))) {
+  if (
+    d.errors.length > 0 &&
+    logs.length > 0 &&
+    !logs.some((l) => l.tone === 'err' && l.text.includes(d.errors[d.errors.length - 1]))
+  ) {
     // Surface runtime errors without spamming the log every refresh.
     const lastErr = d.errors[d.errors.length - 1];
     if (!lastErr.startsWith('manifest: ')) appendLog(`error: ${lastErr}`, 'err');

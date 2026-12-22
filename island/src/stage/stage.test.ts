@@ -133,7 +133,9 @@ describe('DynamicResolution', () => {
 
   it('recovers after a long smooth stretch and backs off when recovery fails', () => {
     const d = new DynamicResolution(0.7);
-    const run = (dt: number, seconds: number): void => { for (let t = 0; t < seconds; t += dt) d.sample(dt); };
+    const run = (dt: number, seconds: number): void => {
+      for (let t = 0; t < seconds; t += dt) d.sample(dt);
+    };
     run(0.025, 6);
     expect(d.scale).toBe(0.7);
     run(1 / 60, 10);

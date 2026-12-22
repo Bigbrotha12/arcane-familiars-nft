@@ -16,7 +16,10 @@ export interface LoadedCreature {
 
 export type CreatureSource = () => LoadedCreature;
 
-export function buildGeometry(asset: CreatureAsset, decoded: ReturnType<typeof import('./format.ts').decodeMesh>): THREE.BufferGeometry {
+export function buildGeometry(
+  asset: CreatureAsset,
+  decoded: ReturnType<typeof import('./format.ts').decodeMesh>
+): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
   const v = asset.vertexCount;
   g.setAttribute('position', new THREE.BufferAttribute(decoded.positions, 3));
@@ -161,15 +164,22 @@ export class CreatureViewImpl implements CreatureView {
       }
       const pawVerts = new Map<number, number[]>();
       for (let i = 0; i < total; i++) {
-        let strongest = 0, bestW = -1;
+        let strongest = 0,
+          bestW = -1;
         for (let k = 0; k < 4; k++) {
           const w = wAttr.getComponent(i, k);
-          if (w > bestW) { bestW = w; strongest = k; }
+          if (w > bestW) {
+            bestW = w;
+            strongest = k;
+          }
         }
         const ji = jAttr.getComponent(i, strongest);
         if (pawBoneSet.has(ji)) {
           let arr = pawVerts.get(ji);
-          if (!arr) { arr = []; pawVerts.set(ji, arr); }
+          if (!arr) {
+            arr = [];
+            pawVerts.set(ji, arr);
+          }
           arr.push(i);
         }
       }
@@ -188,16 +198,46 @@ export class CreatureViewImpl implements CreatureView {
       const strideTarget = this.profile.height > 2 ? 480 : 240;
       const step = Math.max(1, Math.floor(total / strideTarget));
       for (let i = 0; i < total; i += step) pick.push(i);
-      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
-      let iMinX = 0, iMaxX = 0, iMinY = 0, iMaxY = 0, iMinZ = 0, iMaxZ = 0;
+      let minX = Infinity,
+        maxX = -Infinity,
+        minY = Infinity,
+        maxY = -Infinity,
+        minZ = Infinity,
+        maxZ = -Infinity;
+      let iMinX = 0,
+        iMaxX = 0,
+        iMinY = 0,
+        iMaxY = 0,
+        iMinZ = 0,
+        iMaxZ = 0;
       for (let i = 0; i < total; i++) {
-        const x = posAttr.getX(i), y = posAttr.getY(i), z = posAttr.getZ(i);
-        if (x < minX) { minX = x; iMinX = i; }
-        if (x > maxX) { maxX = x; iMaxX = i; }
-        if (y < minY) { minY = y; iMinY = i; }
-        if (y > maxY) { maxY = y; iMaxY = i; }
-        if (z < minZ) { minZ = z; iMinZ = i; }
-        if (z > maxZ) { maxZ = z; iMaxZ = i; }
+        const x = posAttr.getX(i),
+          y = posAttr.getY(i),
+          z = posAttr.getZ(i);
+        if (x < minX) {
+          minX = x;
+          iMinX = i;
+        }
+        if (x > maxX) {
+          maxX = x;
+          iMaxX = i;
+        }
+        if (y < minY) {
+          minY = y;
+          iMinY = i;
+        }
+        if (y > maxY) {
+          maxY = y;
+          iMaxY = i;
+        }
+        if (z < minZ) {
+          minZ = z;
+          iMinZ = i;
+        }
+        if (z > maxZ) {
+          maxZ = z;
+          iMaxZ = i;
+        }
       }
       pick.push(iMinX, iMaxX, iMinY, iMaxY, iMinZ, iMaxZ);
       const n = pick.length;
@@ -206,7 +246,9 @@ export class CreatureViewImpl implements CreatureView {
       const sw = new Float32Array(n * 4);
       for (let s = 0; s < n; s++) {
         const i = pick[s];
-        sp[s * 3] = posAttr.getX(i); sp[s * 3 + 1] = posAttr.getY(i); sp[s * 3 + 2] = posAttr.getZ(i);
+        sp[s * 3] = posAttr.getX(i);
+        sp[s * 3 + 1] = posAttr.getY(i);
+        sp[s * 3 + 2] = posAttr.getZ(i);
         for (let k = 0; k < 4; k++) {
           sj[s * 4 + k] = jAttr.getComponent(i, k);
           sw[s * 4 + k] = wAttr.getComponent(i, k);
@@ -221,7 +263,7 @@ export class CreatureViewImpl implements CreatureView {
     this.muzzleAnchor.position.set(
       this.asset.muzzle[0] - headRest[0],
       this.asset.muzzle[1] - headRest[1],
-      this.asset.muzzle[2] - headRest[2],
+      this.asset.muzzle[2] - headRest[2]
     );
     bones[headIdx].add(this.muzzleAnchor);
 
@@ -272,7 +314,14 @@ export class CreatureViewImpl implements CreatureView {
         mesh.userData.creatureState = this.state;
         if (def.role === 'thorns') mesh.visible = false;
         this.rigRoot.add(mesh);
-        this.extras.push({ role: def.role, mesh, baseScale: 1, baseQuat: new THREE.Quaternion(), basePos: new THREE.Vector3(), def });
+        this.extras.push({
+          role: def.role,
+          mesh,
+          baseScale: 1,
+          baseQuat: new THREE.Quaternion(),
+          basePos: new THREE.Vector3(),
+          def,
+        });
       }
     }
 
@@ -301,7 +350,7 @@ export class CreatureViewImpl implements CreatureView {
     this.smearBite.position.set(
       this.asset.muzzle[0] - headRest[0],
       this.asset.muzzle[1] - headRest[1] - 0.01,
-      this.asset.muzzle[2] - headRest[2] + 0.02,
+      this.asset.muzzle[2] - headRest[2] + 0.02
     );
     this.smearBite.scale.setScalar(this.res.smearScale * 0.72);
     bones[headIdx].add(this.smearBite);

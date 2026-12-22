@@ -58,11 +58,7 @@ function toVec(v: VecLike, out: THREE.Vector3): THREE.Vector3 {
   return out;
 }
 
-function setFreeCamera(
-  pos?: VecLike | null,
-  target?: VecLike | null,
-  fov?: number,
-): void {
+function setFreeCamera(pos?: VecLike | null, target?: VecLike | null, fov?: number): void {
   if (!pos) {
     freeCam = false;
     setGameFocus();

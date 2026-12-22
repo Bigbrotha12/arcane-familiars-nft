@@ -1,7 +1,17 @@
 import * as THREE from 'three';
 import { PAL, rainbowAt, type RGB } from './colors.ts';
 
-export type NumberStyle = 'normal' | 'crit' | 'reaction' | 'heal' | 'hurt' | 'allyFernhop' | 'allyZephyrPip' | 'allyHoneyguard' | 'note' | 'perfect';
+export type NumberStyle =
+  | 'normal'
+  | 'crit'
+  | 'reaction'
+  | 'heal'
+  | 'hurt'
+  | 'allyFernhop'
+  | 'allyZephyrPip'
+  | 'allyHoneyguard'
+  | 'note'
+  | 'perfect';
 
 const CHARSET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ!?+-%.,:x/';
 const COLS = 8;

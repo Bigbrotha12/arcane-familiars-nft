@@ -3,8 +3,10 @@ import { makeGame, addDummyEnemy, hitEnemy, spawnDummyAt, step } from './helpers
 import { TUNING } from '../tuning.ts';
 
 function moveEnemyTo(enemy: import('../entities.ts').EnemyState, x: number, z: number) {
-  enemy.x = x; enemy.z = z;
-  enemy.prevX = x; enemy.prevZ = z;
+  enemy.x = x;
+  enemy.z = z;
+  enemy.prevX = x;
+  enemy.prevZ = z;
 }
 
 describe('taming', () => {
@@ -33,7 +35,9 @@ describe('taming', () => {
   it('holding F within 3 m for 1.1 s purifies, heals 12 and grants an assist', () => {
     const h = makeGame();
     const e = addDummyEnemy(h, 'fernhop');
-    e.state = 'circle'; e.stunT = 0; e.attackCd = 999;
+    e.state = 'circle';
+    e.stunT = 0;
+    e.attackCd = 999;
     hitEnemy(h, e, 'fire', 70);
     expect(e.wavering).toBe(true);
     const hero = h.game.activeHero();
@@ -59,7 +63,9 @@ describe('taming', () => {
   it('taming progress resets when F is released or the hero leaves range', () => {
     const h = makeGame();
     const e = addDummyEnemy(h, 'fernhop');
-    e.state = 'circle'; e.stunT = 0; e.attackCd = 999;
+    e.state = 'circle';
+    e.stunT = 0;
+    e.attackCd = 999;
     hitEnemy(h, e, 'fire', 70);
     const hero = h.game.activeHero();
     moveEnemyTo(e, hero.x + 1.5, hero.z);
@@ -93,7 +99,8 @@ describe('taming', () => {
   it('defeating a wavering familiar gives no assist or tame credit', () => {
     const h = makeGame();
     const e = addDummyEnemy(h, 'fernhop');
-    e.state = 'circle'; e.stunT = 0;
+    e.state = 'circle';
+    e.stunT = 0;
     hitEnemy(h, e, 'fire', 70);
     expect(e.wavering).toBe(true);
     hitEnemy(h, e, 'fire', 100);
@@ -105,12 +112,17 @@ describe('taming', () => {
   it('assists follow and attack nearby enemies', () => {
     const h = makeGame();
     const hero = h.game.activeHero();
-    hero.x = 0; hero.z = 0;
+    hero.x = 0;
+    hero.z = 0;
     const e = spawnDummyAt(h, 'fernhop', 3, 0);
-    e.hp = 55; e.maxHp = 55; e.wavering = false; e.waverUsed = true;
+    e.hp = 55;
+    e.maxHp = 55;
+    e.wavering = false;
+    e.waverUsed = true;
     h.game.addAssist('fernhop');
     const assist = h.game.assists[0];
-    assist.x = 2.0; assist.z = 0;
+    assist.x = 2.0;
+    assist.z = 0;
     step(h.game, 2.0);
     expect(e.hp).toBeLessThan(55);
     expect(assist.x).not.toBe(2.0);
@@ -119,12 +131,19 @@ describe('taming', () => {
   it('Honeyguard assist taunts and slams', () => {
     const h = makeGame();
     const hero = h.game.activeHero();
-    hero.x = 0; hero.z = 0;
+    hero.x = 0;
+    hero.z = 0;
     const e = spawnDummyAt(h, 'honeyguard', 2.5, 0);
-    e.hp = 170; e.maxHp = 170; e.waverUsed = true; e.state = 'circle'; e.stunT = 0; e.attackCd = 999;
+    e.hp = 170;
+    e.maxHp = 170;
+    e.waverUsed = true;
+    e.state = 'circle';
+    e.stunT = 0;
+    e.attackCd = 999;
     h.game.addAssist('honeyguard');
     const assist = h.game.assists[0];
-    assist.x = 1.5; assist.z = 0;
+    assist.x = 1.5;
+    assist.z = 0;
     assist.attackCd = 0;
     h.game.stepFixed(1 / 60);
     expect(assist.lungeT).toBeGreaterThan(0);

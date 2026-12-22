@@ -8,7 +8,7 @@ import { damageHero, perfectDodge } from '../combat.ts';
 import { TUNING } from '../tuning.ts';
 import { Spring } from '../../stage/math.ts';
 import { PunchZoom } from '../../stage/punch.ts';
-import { createStubAudio, createStubStage, createStubVfx, createStubWorld } from './stubs.ts';
+import { createStubAudio, createStubVfx, createStubWorld } from './stubs.ts';
 import type { Stage } from '../../core/contracts.ts';
 import { makeGame } from './helpers.ts';
 
@@ -22,8 +22,11 @@ class RigStage implements Stage {
   camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 0.3, 600);
   followTarget = new THREE.Vector3();
   currentTarget = new THREE.Vector3();
-  sx = new Spring(); sy = new Spring(); sz = new Spring();
-  zoomSpring = new Spring(); zoomTarget = 1;
+  sx = new Spring();
+  sy = new Spring();
+  sz = new Spring();
+  zoomSpring = new Spring();
+  zoomTarget = 1;
   punch = new PunchZoom();
   constructor() {
     this.zoomSpring.snap(1);
@@ -62,9 +65,13 @@ class RigStage implements Stage {
   shake(): void {}
   kick(): void {}
   hitStop(): void {}
-  punchZoom(amount: number): void { this.punch.punch(amount); }
+  punchZoom(amount: number): void {
+    this.punch.punch(amount);
+  }
   setMood(): void {}
-  cursorToGround(): THREE.Vector3 { return new THREE.Vector3(); }
+  cursorToGround(): THREE.Vector3 {
+    return new THREE.Vector3();
+  }
   begin(realDt: number): number {
     const dt = Math.min(realDt, 0.1);
     this.updateCamera(dt);
@@ -101,7 +108,8 @@ function measureDodge(perfect: boolean): DodgeRun {
   const total = 70;
   for (let f = 0; f < total; f++) {
     const simDt = rig.begin(1 / 60);
-    if (f === 2) frame.dodgePressed = true; else frame.dodgePressed = false;
+    if (f === 2) frame.dodgePressed = true;
+    else frame.dodgePressed = false;
     game.frame = frame;
     game.advance(simDt, 1 / 60);
     if (perfect && hitAt < 0 && hero.dodgeActive && !hero.dodgePerfectDone && hero.dodgeT >= 0.02) {
@@ -123,7 +131,10 @@ function measureDodge(perfect: boolean): DodgeRun {
   let max = 0;
   let maxFrame = 0;
   for (let i = 0; i < deltas.length; i++) {
-    if (deltas[i]! > max) { max = deltas[i]!; maxFrame = i; }
+    if (deltas[i]! > max) {
+      max = deltas[i]!;
+      maxFrame = i;
+    }
   }
   return { max, maxFrame, avg: deltas.reduce((a, b) => a + b, 0) / deltas.length, frames: deltas };
 }
@@ -132,7 +143,10 @@ describe('perfect dodge feedback', () => {
   it('moves the hero on screen no more per frame than an ordinary dodge at 60 Hz', () => {
     const normal = measureDodge(false);
     const perfect = measureDodge(true);
-    writeSync(1, `\nDODGE 60Hz screen movement: ordinary max=${normal.max.toFixed(1)}px@${normal.maxFrame} avg=${normal.avg.toFixed(1)}px | perfect max=${perfect.max.toFixed(1)}px@${perfect.maxFrame} avg=${perfect.avg.toFixed(1)}px\n`);
+    writeSync(
+      1,
+      `\nDODGE 60Hz screen movement: ordinary max=${normal.max.toFixed(1)}px@${normal.maxFrame} avg=${normal.avg.toFixed(1)}px | perfect max=${perfect.max.toFixed(1)}px@${perfect.maxFrame} avg=${perfect.avg.toFixed(1)}px\n`
+    );
     expect(perfect.max).toBeLessThanOrEqual(normal.max + 0.5);
     expect(normal.max).toBeLessThan(28);
     expect(perfect.max).toBeLessThan(28);

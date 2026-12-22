@@ -4,7 +4,7 @@ import { keysFor, abilityKeyLabels } from './keys.ts';
 import { LESSON_ORDER, REACTIONS, lessonContent, reactionBetween, reactionsForTeam } from './lessons.ts';
 import { guideMarkup } from './guide.ts';
 import { PLAYABLES as GAME_PLAYABLES } from '../game/tuning.ts';
-import { ELEMENTS, HEROES, HERO_ORDER, PLAYABLES, PLAYABLE_ORDER, STARTER_ORDER, WILD_ORDER, WILDS, elementInfo } from './data.ts';
+import { ELEMENTS, PLAYABLES, PLAYABLE_ORDER, STARTER_ORDER, WILD_ORDER, WILDS, elementInfo } from './data.ts';
 
 describe('formatCooldown', () => {
   it('returns empty when ready and whole seconds at or above 1 s', () => {
@@ -85,13 +85,17 @@ describe('lessons and data', () => {
   it('covers all six tutorial steps with the required teaching copy', () => {
     expect(LESSON_ORDER).toEqual(['move', 'attack', 'abilities', 'dodge', 'react', 'tame']);
     for (const mode of ['auto', 'mouse'] as const) {
-      expect(lessonContent('abilities', mode).body).toContain('Strong moves. The number counts down until you can use it again.');
+      expect(lessonContent('abilities', mode).body).toContain(
+        'Strong moves. The number counts down until you can use it again.'
+      );
       expect(lessonContent('dodge', mode).body).toContain('Pink shapes on the ground show where an attack will land.');
       const react = lessonContent('react', mode);
       expect(react.body).toContain('Hits leave an element on the enemy. Swap to a different familiar to set it off.');
       expect(react.body).toContain('gem over the bar');
       expect(react.diagram).toBe(true);
-      expect(lessonContent('tame', mode).body).toContain('Weakened familiars waver, with a golden bar. Stay close and hold F.');
+      expect(lessonContent('tame', mode).body).toContain(
+        'Weakened familiars waver, with a golden bar. Stay close and hold F.'
+      );
       expect(lessonContent('tame', mode).body).toContain('allies that fight for you');
       expect(lessonContent('tame', mode).body).toContain('Clearing an islet also revives');
       expect(lessonContent('tame', mode).body).toContain('Walk near crystals');
@@ -131,7 +135,14 @@ describe('lessons and data', () => {
     for (const id of PLAYABLE_ORDER) {
       const def = GAME_PLAYABLES[id];
       const ui = PLAYABLES[id];
-      expect([ui.name, ui.element, ui.hp, ui.speed, ui.q.name, ui.e.name]).toEqual([def.name, def.element, def.hp, def.speed, def.q, def.e]);
+      expect([ui.name, ui.element, ui.hp, ui.speed, ui.q.name, ui.e.name]).toEqual([
+        def.name,
+        def.element,
+        def.hp,
+        def.speed,
+        def.q,
+        def.e,
+      ]);
     }
     expect(WILDS.honeyguard.element).toBe('earth');
     expect(WILDS.zephyrPip.element).toBe('wind');

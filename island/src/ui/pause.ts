@@ -150,8 +150,12 @@ export class PauseScreen {
     this.fullscreenLabel = this.fullscreenBtn.querySelector('.fs-label') as HTMLElement;
 
     this.resumeBtn.addEventListener('click', () => this.close('resume'));
-    (this.layer.querySelector('[data-testid="pause-restart"]') as HTMLButtonElement).addEventListener('click', () => this.close('restart'));
-    (this.layer.querySelector('[data-testid="pause-title"]') as HTMLButtonElement).addEventListener('click', () => this.close('title'));
+    (this.layer.querySelector('[data-testid="pause-restart"]') as HTMLButtonElement).addEventListener('click', () =>
+      this.close('restart')
+    );
+    (this.layer.querySelector('[data-testid="pause-title"]') as HTMLButtonElement).addEventListener('click', () =>
+      this.close('title')
+    );
     this.guideBtn.addEventListener('click', () => this.openGuide());
     this.backBtn.addEventListener('click', () => this.backToMain());
 

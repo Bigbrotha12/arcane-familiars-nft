@@ -3,12 +3,28 @@ import { PLAYABLES, PLAYABLE_ORDER, elementInfo } from './data.ts';
 import { createPadListener } from './gamepad.ts';
 import { emblemMarkup, gemMarkup, icon } from './icons.ts';
 import { reactionFormula, reactionsForTeam } from './lessons.ts';
-import { assignSlot, canStart, isUnlocked, makeSelection, slotOf, teamIds, toggleFamiliar, type TeamSelection, nextFocus } from './team-logic.ts';
+import {
+  assignSlot,
+  canStart,
+  isUnlocked,
+  makeSelection,
+  slotOf,
+  teamIds,
+  toggleFamiliar,
+  type TeamSelection,
+  nextFocus,
+} from './team-logic.ts';
 import type { FocusDir } from './team-logic.ts';
 
 const DIR_KEYS: Record<string, FocusDir | undefined> = {
-  arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right',
-  arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down',
+  arrowleft: 'left',
+  a: 'left',
+  arrowright: 'right',
+  d: 'right',
+  arrowup: 'up',
+  w: 'up',
+  arrowdown: 'down',
+  s: 'down',
 };
 const FOCUS_BACK = 'back';
 const FOCUS_START = 'start';
@@ -162,7 +178,9 @@ export class TeamSelectScreen {
     void this.layer.offsetWidth;
     this.layer.classList.add('is-open');
     this.applySelection(false);
-    const startKey = canStart(this.selection) ? FOCUS_START : teamIds(this.selection)[0] ?? PLAYABLE_ORDER.find((id) => isUnlocked(id, this.unlocked)) ?? PLAYABLE_ORDER[0];
+    const startKey = canStart(this.selection)
+      ? FOCUS_START
+      : (teamIds(this.selection)[0] ?? PLAYABLE_ORDER.find((id) => isUnlocked(id, this.unlocked)) ?? PLAYABLE_ORDER[0]);
     this.focusKey = startKey;
     this.focusKeyEl(startKey);
 
@@ -264,8 +282,13 @@ export class TeamSelectScreen {
     if (!isUnlocked(id, this.unlocked)) {
       const el = this.cards.get(id);
       el?.animate(
-        [{ transform: 'translateX(0)' }, { transform: 'translateX(-3px)' }, { transform: 'translateX(3px)' }, { transform: 'translateX(0)' }],
-        { duration: 180, easing: 'ease-out' },
+        [
+          { transform: 'translateX(0)' },
+          { transform: 'translateX(-3px)' },
+          { transform: 'translateX(3px)' },
+          { transform: 'translateX(0)' },
+        ],
+        { duration: 180, easing: 'ease-out' }
       );
       return;
     }
@@ -306,35 +329,39 @@ export class TeamSelectScreen {
       btn.dataset.el = h.element;
     }
 
-    this.slotsEl.innerHTML = ([0, 1, 2] as const).map((i) => {
-      const id = this.selection.slots[i];
-      if (!id) {
-        return `<li class="team-slot is-empty" data-testid="team-slot-${i}">
+    this.slotsEl.innerHTML = ([0, 1, 2] as const)
+      .map((i) => {
+        const id = this.selection.slots[i];
+        if (!id) {
+          return `<li class="team-slot is-empty" data-testid="team-slot-${i}">
           <kbd class="keycap team-slot-key">${i + 1}</kbd>
           <span class="team-slot-med empty" aria-hidden="true">${icon('sparkle')}</span>
           <span class="team-slot-info"><strong>Empty slot</strong><span>Choose a familiar</span></span>
         </li>`;
-      }
-      const h = PLAYABLES[id];
-      const el = elementInfo(h.element);
-      return `<li class="team-slot is-filled" data-testid="team-slot-${i}" data-id="${id}" style="--el:${el.color}; --el-hi:${el.light}; --el-pale:${el.pale}">
+        }
+        const h = PLAYABLES[id];
+        const el = elementInfo(h.element);
+        return `<li class="team-slot is-filled" data-testid="team-slot-${i}" data-id="${id}" style="--el:${el.color}; --el-hi:${el.light}; --el-pale:${el.pale}">
         <kbd class="keycap team-slot-key">${i + 1}</kbd>
         <span class="team-slot-med"><img src="${h.portrait}" alt="" draggable="false"></span>
         <span class="team-slot-info"><strong>${h.name}</strong><span>${el.label} · ${h.role} · ${h.hp} HP</span></span>
       </li>`;
-    }).join('');
+      })
+      .join('');
 
     const elements = ids.map((id) => PLAYABLES[id].element);
     const reactions = reactionsForTeam(elements);
     if (reactions.length > 0) {
-      this.reactionsEl.innerHTML = `<div class="team-react-chips">${reactions.map((r) => {
-        const f = reactionFormula(r);
-        const gems = f.elements
-          .filter((el): el is NonNullable<typeof el> => !!el)
-          .map((el) => `<span class="react-gem" aria-hidden="true">${gemMarkup(el)}</span>`)
-          .join('');
-        return `<span class="team-react-chip" data-reaction="${r.id}" title="${r.desc}">${gems}<span class="team-react-name">${r.name}</span></span>`;
-      }).join('')}</div>`;
+      this.reactionsEl.innerHTML = `<div class="team-react-chips">${reactions
+        .map((r) => {
+          const f = reactionFormula(r);
+          const gems = f.elements
+            .filter((el): el is NonNullable<typeof el> => !!el)
+            .map((el) => `<span class="react-gem" aria-hidden="true">${gemMarkup(el)}</span>`)
+            .join('');
+          return `<span class="team-react-chip" data-reaction="${r.id}" title="${r.desc}">${gems}<span class="team-react-name">${r.name}</span></span>`;
+        })
+        .join('')}</div>`;
     } else {
       this.reactionsEl.innerHTML = `<p class="team-react-warning">${icon('sparkle')}<span>No reactions yet! Mix two different elements — like Fire + Water — to set one off.</span></p>`;
     }

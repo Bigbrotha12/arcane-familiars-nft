@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import type { BridgeDef } from './layout.ts';
-import { BRIDGE_WIDTH } from './layout.ts';
 import { WORLD_UNIFORMS } from './toon.ts';
 
 export const BRIDGE_DECK_Y = 0.12;
@@ -82,7 +81,7 @@ function createTileMaterial(kind: 0 | 1, def: BridgeDef): THREE.ShaderMaterial {
       uEdge: { value: new THREE.Color(kind === 0 ? 0xfbbf24 : 0x2dd4bf) },
       uGlow: { value: new THREE.Color(0xfff8f0) },
     },
-    vertexShader: /* glsl */`
+    vertexShader: /* glsl */ `
       varying vec3 vWorld;
       varying vec3 vNormalW;
       void main() {
@@ -98,7 +97,7 @@ function createTileMaterial(kind: 0 | 1, def: BridgeDef): THREE.ShaderMaterial {
         gl_Position = projectionMatrix * viewMatrix * wp;
       }
     `,
-    fragmentShader: /* glsl */`
+    fragmentShader: /* glsl */ `
       uniform float uTime;
       uniform vec2 uStart;
       uniform vec2 uDir;
@@ -227,7 +226,11 @@ export function createBridges(defs: readonly BridgeDef[]): BridgeView {
         const y = localT <= 0 ? -5.2 : -4.8 + (BRIDGE_DECK_Y + 4.8) * eased + hover * localT;
         const scale = localT <= 0 ? 0.001 : 0.55 + 0.45 * eased;
         dummy.position.set(tile.x, y, tile.z);
-        dummy.rotation.set(Math.sin(time * 1.1 + tile.phase) * 0.035, time * 0.12 * (tile.lane === 0 ? 1 : -1) * 0 + Math.sin(time * 0.7 + tile.phase) * 0.12, Math.cos(time * 0.9 + tile.phase) * 0.03);
+        dummy.rotation.set(
+          Math.sin(time * 1.1 + tile.phase) * 0.035,
+          time * 0.12 * (tile.lane === 0 ? 1 : -1) * 0 + Math.sin(time * 0.7 + tile.phase) * 0.12,
+          Math.cos(time * 0.9 + tile.phase) * 0.03
+        );
         dummy.scale.setScalar(scale);
         dummy.updateMatrix();
         mesh.setMatrixAt(tile.idx, dummy.matrix);
@@ -248,7 +251,9 @@ export function createBridges(defs: readonly BridgeDef[]): BridgeView {
       if (!st) return Promise.resolve();
       if (st.open) return Promise.resolve();
       if (st.animating) {
-        return new Promise((resolve) => { st.resolvers.push(resolve); });
+        return new Promise((resolve) => {
+          st.resolvers.push(resolve);
+        });
       }
       st.animating = true;
       st.progress = 0;

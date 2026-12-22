@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { IsletDef } from './layout.ts';
 import {
   boundaryRadius,
@@ -151,14 +150,16 @@ function buildRockGeometry(def: IsletDef, quality: 'high' | 'low'): THREE.Buffer
     for (let sIdx = 0; sIdx < segs; sIdx++) {
       const ang = (sIdx / segs) * Math.PI * 2;
       const R = boundaryRadius(def.index, ang);
-      const rockNoise = 1 + 0.09 * Math.sin(ang * 4 + layer * 1.7 + def.phase)
-        + 0.05 * Math.sin(ang * 7 - layer * 2.3)
-        + 0.03 * Math.sin(ang * 11 + layer * 0.9);
+      const rockNoise =
+        1 +
+        0.09 * Math.sin(ang * 4 + layer * 1.7 + def.phase) +
+        0.05 * Math.sin(ang * 7 - layer * 2.3) +
+        0.03 * Math.sin(ang * 11 + layer * 0.9);
       const driftX = Math.sin(layer * 1.3 + def.phase) * 0.14 * t * t * def.radius;
       const driftZ = Math.cos(layer * 1.1 + def.phase) * 0.1 * t * t * def.radius;
       const rr = Math.max(0.02, R * taper * shelf * tierMul * rockNoise);
       verts.push(Math.cos(ang) * rr + driftX, y + (isBottom ? -0.22 : 0.0), Math.sin(ang) * rr + driftZ);
-      let c = top.clone().lerp(under, Math.min(1, t * 1.15));
+      const c = top.clone().lerp(under, Math.min(1, t * 1.15));
       c.lerp(deep, Math.max(0, t - 0.52) * 1.25);
       if (layer % 2 === 1) c.multiplyScalar(0.82);
       else c.multiplyScalar(1.08);
@@ -233,7 +234,7 @@ function addTube(
   r0: number,
   r1: number,
   sides: number,
-  color: THREE.Color,
+  color: THREE.Color
 ): void {
   const base = verts.length / 3;
   for (let k = 0; k < pts.length; k++) {
@@ -249,7 +250,10 @@ function addTube(
     const sideB = tangent.clone().cross(sideA).normalize();
     for (let s = 0; s < sides; s++) {
       const a = (s / sides) * Math.PI * 2;
-      const off = sideA.clone().multiplyScalar(Math.cos(a) * rad).add(sideB.clone().multiplyScalar(Math.sin(a) * rad));
+      const off = sideA
+        .clone()
+        .multiplyScalar(Math.cos(a) * rad)
+        .add(sideB.clone().multiplyScalar(Math.sin(a) * rad));
       verts.push(p.x + off.x, p.y + off.y, p.z + off.z);
       cols.push(color.r, color.g, color.b);
     }
@@ -271,15 +275,18 @@ function buildVinesGeometry(def: IsletDef, quality: 'high' | 'low'): THREE.Buffe
   const verts: number[] = [];
   const cols: number[] = [];
   const indices: number[] = [];
-  const vineCols = [new THREE.Color(0x3d9663), new THREE.Color(0x5ab55b), new THREE.Color(0x2f7f5c), new THREE.Color(0x76bf4c)];
+  const vineCols = [
+    new THREE.Color(0x3d9663),
+    new THREE.Color(0x5ab55b),
+    new THREE.Color(0x2f7f5c),
+    new THREE.Color(0x76bf4c),
+  ];
   const rootCols = [new THREE.Color(0x43356b), new THREE.Color(0x5a4880), new THREE.Color(0x352a5a)];
   const vineCount = quality === 'high' ? 26 : 14;
   const rootCount = quality === 'high' ? 16 : 9;
   for (let i = 0; i < vineCount; i++) {
     const ang = rnd() * Math.PI * 2;
     const R = boundaryRadius(def.index, ang) * (0.995 + rnd() * 0.035);
-    const sx = def.x + Math.cos(ang) * R;
-    const sz = def.z + Math.sin(ang) * R;
     const len = 2.0 + rnd() * 2.6;
     const pts: THREE.Vector3[] = [];
     const segCount = 4;
@@ -289,11 +296,13 @@ function buildVinesGeometry(def: IsletDef, quality: 'high' | 'low'): THREE.Buffe
       const y = -0.2 - t * len;
       const rad = R * (0.995 - t * 0.02);
       const wob = Math.sin(t * 2.6 + i) * 0.28;
-      pts.push(new THREE.Vector3(
-        def.x + Math.cos(ang) * rad + Math.cos(ang + 1.57) * (sway * t + wob),
-        y,
-        def.z + Math.sin(ang) * rad + Math.sin(ang + 1.57) * (sway * t + wob),
-      ));
+      pts.push(
+        new THREE.Vector3(
+          def.x + Math.cos(ang) * rad + Math.cos(ang + 1.57) * (sway * t + wob),
+          y,
+          def.z + Math.sin(ang) * rad + Math.sin(ang + 1.57) * (sway * t + wob)
+        )
+      );
     }
     addTube(verts, cols, indices, pts, 0.09 + rnd() * 0.05, 0.025, 4, vineCols[Math.floor(rnd() * vineCols.length)]!);
     const leaves = quality === 'high' ? 2 : 1;
@@ -330,11 +339,13 @@ function buildVinesGeometry(def: IsletDef, quality: 'high' | 'low'): THREE.Buffe
     const pts: THREE.Vector3[] = [];
     for (let k = 0; k <= 4; k++) {
       const tt = k / 4;
-      pts.push(new THREE.Vector3(
-        sx + Math.cos(ang) * Math.sin(tt * 2.0) * 0.35,
-        yTop - tt * len,
-        sz + Math.sin(ang) * Math.sin(tt * 1.7) * 0.3,
-      ));
+      pts.push(
+        new THREE.Vector3(
+          sx + Math.cos(ang) * Math.sin(tt * 2.0) * 0.35,
+          yTop - tt * len,
+          sz + Math.sin(ang) * Math.sin(tt * 1.7) * 0.3
+        )
+      );
     }
     addTube(verts, cols, indices, pts, 0.12 + rnd() * 0.07, 0.03, 4, rootCols[Math.floor(rnd() * rootCols.length)]!);
   }
@@ -387,7 +398,11 @@ function buildWaterfall(def: IsletDef): THREE.BufferGeometry {
   return geo;
 }
 
-function createGroundMaterial(def: IsletDef, field: SurfaceField, colliders: readonly { x: number; z: number; r: number }[]): {
+function createGroundMaterial(
+  def: IsletDef,
+  field: SurfaceField,
+  colliders: readonly { x: number; z: number; r: number }[]
+): {
   mat: THREE.MeshToonMaterial;
   texture: THREE.DataTexture;
   data: Uint8Array;
@@ -429,7 +444,12 @@ function createGroundMaterial(def: IsletDef, field: SurfaceField, colliders: rea
     uSurfInv: { value: 1 / extent },
     uSurfTexel: { value: 1 / field.size },
     uArenaR: { value: def.arenaRadius },
-    uRuneCenter: { value: new THREE.Vector2(def.x + (def.index === 0 ? SHRINE_OFFSET_X : 0), def.z + (def.index === 0 ? SHRINE_OFFSET_Z : 0)) },
+    uRuneCenter: {
+      value: new THREE.Vector2(
+        def.x + (def.index === 0 ? SHRINE_OFFSET_X : 0),
+        def.z + (def.index === 0 ? SHRINE_OFFSET_Z : 0)
+      ),
+    },
     uPathSegs: { value: pathVecs },
     uPathCount: { value: segs.length },
     uPathWidth: { value: PATH_WIDTH },
@@ -462,7 +482,7 @@ function createGroundMaterial(def: IsletDef, field: SurfaceField, colliders: rea
       .replace(
         '#include <common>',
         `#include <common>
-varying vec3 vWPos;`,
+varying vec3 vWPos;`
       )
       .replace(
         '#include <project_vertex>',
@@ -471,7 +491,7 @@ varying vec3 vWPos;`,
   vec4 wp = vec4(transformed, 1.0);
   wp = modelMatrix * wp;
   vWPos = wp.xyz;
-}`,
+}`
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -759,19 +779,19 @@ vec3 groundColor(vec2 p) {
   c = mix(c, c * vec3(0.86, 0.86, 1.0), shadow * 0.34);
   return c;
 }
-`,
+`
       )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-diffuseColor.rgb = groundColor(vWPos.xz);`,
+diffuseColor.rgb = groundColor(vWPos.xz);`
       )
       .replace(
         'vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;',
         `vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;
 {
   outgoingLight = max(outgoingLight, diffuseColor.rgb * vec3(0.64, 0.63, 0.88) * 0.86);
-}`,
+}`
       );
   };
   mat.customProgramCacheKey = () => `ground2_${def.index}`;
@@ -782,7 +802,7 @@ export function createIsletTerrain(
   def: IsletDef,
   field: SurfaceField,
   quality: 'high' | 'low',
-  colliders: readonly { x: number; z: number; r: number }[] = [],
+  colliders: readonly { x: number; z: number; r: number }[] = []
 ): TerrainView {
   const groundGeo = buildGroundGeometry(def, quality);
   const gm = createGroundMaterial(def, field, colliders);
@@ -800,7 +820,13 @@ export function createIsletTerrain(
   lip.name = `lip_${def.index}`;
 
   const rockGeo = buildRockGeometry(def, quality);
-  const rockMat = createToonMaterial({ vertexColors: true, flatShading: true, islet: def.index, rim: 0.08, shadowFloor: true });
+  const rockMat = createToonMaterial({
+    vertexColors: true,
+    flatShading: true,
+    islet: def.index,
+    rim: 0.08,
+    shadowFloor: true,
+  });
   const rock = new THREE.Mesh(rockGeo, rockMat);
   rock.position.set(def.x, 0, def.z);
   rock.castShadow = true;
@@ -808,7 +834,13 @@ export function createIsletTerrain(
   rock.name = `rock_${def.index}`;
 
   const vineGeo = buildVinesGeometry(def, quality);
-  const vinesMat = createToonMaterial({ vertexColors: true, islet: def.index, windAmp: 0.025, rim: 0.12, shadowFloor: true });
+  const vinesMat = createToonMaterial({
+    vertexColors: true,
+    islet: def.index,
+    windAmp: 0.025,
+    rim: 0.12,
+    shadowFloor: true,
+  });
   const vines = new THREE.Mesh(vineGeo, vinesMat);
   vines.castShadow = false;
   vines.name = `vines_${def.index}`;
@@ -825,7 +857,7 @@ export function createIsletTerrain(
         uLight: { value: new THREE.Color(0x9ceef5) },
         uFoam: { value: new THREE.Color(0xfff8f0) },
       },
-      vertexShader: /* glsl */`
+      vertexShader: /* glsl */ `
         varying vec2 vUv;
         varying vec3 vWPos;
         void main() {
@@ -835,7 +867,7 @@ export function createIsletTerrain(
           gl_Position = projectionMatrix * viewMatrix * wp;
         }
       `,
-      fragmentShader: /* glsl */`
+      fragmentShader: /* glsl */ `
         uniform float uTime;
         uniform vec3 uWater;
         uniform vec3 uLight;

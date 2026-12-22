@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { makeGame, addDummyEnemy, spawnDummyAt, hitEnemy, step } from './helpers.ts';
+import { makeGame, addDummyEnemy, spawnDummyAt, hitEnemy } from './helpers.ts';
 import { TUNING } from '../tuning.ts';
 import { createBot } from '../bot.ts';
 import { damageHero } from '../combat.ts';
@@ -54,16 +54,26 @@ describe('pass 2 balance numbers', () => {
     const h = makeGame();
     h.game.crystals.length = 0;
     const hero = h.game.activeHero();
-    hero.x = -6; hero.z = 0;
+    hero.x = -6;
+    hero.z = 0;
     const e = spawnDummyAt(h, 'fernhop', 3, 0);
-    e.hp = 90; e.maxHp = 90; e.graceT = 0; e.state = 'stunned'; e.stunT = 999;
+    e.hp = 90;
+    e.maxHp = 90;
+    e.graceT = 0;
+    e.state = 'stunned';
+    e.stunT = 999;
     h.world.ignite(3, 0, 1.5);
     tickGame(h, 0.35);
     expect(h.game.stats.damageBySource.fire ?? 0).toBeGreaterThan(0);
     expect(e.hp).toBeLessThan(90);
     // charged puddle
     const e2 = spawnDummyAt(h, 'honeyguard', -3, 0);
-    e2.hp = 320; e2.maxHp = 320; e2.waverUsed = true; e2.graceT = 0; e2.state = 'stunned'; e2.stunT = 999;
+    e2.hp = 320;
+    e2.maxHp = 320;
+    e2.waverUsed = true;
+    e2.graceT = 0;
+    e2.state = 'stunned';
+    e2.stunT = 999;
     h.game.addPuddle(-3, 0, 2);
     h.world.electrify(-3, 0, 2);
     expect(h.world.sampleSurface(-3, 0).charged).toBeGreaterThan(0.2);
@@ -85,12 +95,15 @@ describe('pass 2 taming, crystals and bot', () => {
   it('taming grants invulnerability, heal, Bonded buff and levels up the same assist to 3', () => {
     const h = makeGame();
     const e = addDummyEnemy(h, 'fernhop');
-    e.state = 'circle'; e.stunT = 0; e.attackCd = 999;
+    e.state = 'circle';
+    e.stunT = 0;
+    e.attackCd = 999;
     hitEnemy(h, e, 'fire', 70);
     expect(e.wavering).toBe(true);
     const hero = h.game.activeHero();
     hero.hp = 50;
-    e.x = hero.x + 1.5; e.z = hero.z;
+    e.x = hero.x + 1.5;
+    e.z = hero.z;
     h.frame.tameHeld = true;
     tickGame(h, 1.15);
     expect(h.game.enemies.includes(e)).toBe(false);
@@ -100,7 +113,9 @@ describe('pass 2 taming, crystals and bot', () => {
     expect(h.game.bondedT).toBeGreaterThan(5.5);
     // bonded +25% damage
     const dummy = spawnDummyAt(h, 'fernhop', 5, 5);
-    dummy.hp = 200; dummy.maxHp = 200; dummy.waverUsed = true;
+    dummy.hp = 200;
+    dummy.maxHp = 200;
+    dummy.waverUsed = true;
     const before = dummy.hp;
     hitEnemy(h, dummy, 'fire', 20);
     expect(before - dummy.hp).toBeCloseTo(25, 2);
@@ -133,7 +148,8 @@ describe('pass 2 taming, crystals and bot', () => {
     const healC = h.game.crystals.find((c) => c.kind === 'heal')!;
     const hero = h.game.activeHero();
     for (const hh of h.game.heroes) hh.hp = 40;
-    hero.x = healC.x + 0.2; hero.z = healC.z;
+    hero.x = healC.x + 0.2;
+    hero.z = healC.z;
     h.game.damageCrystalsAt(healC.x, healC.z, 1, 100);
     expect(healC.alive).toBe(false);
     expect(h.game.drops.length).toBe(1);
@@ -143,8 +159,10 @@ describe('pass 2 taming, crystals and bot', () => {
     for (const hh of h.game.heroes) expect(hh.hp).toBeGreaterThanOrEqual(60);
     for (const hh of h.game.heroes) expect(hh.hp).toBeLessThan(61);
     const moteC = h.game.crystals.find((c) => c.kind === 'mote' && c.alive)!;
-    hero.x = moteC.x + 0.2; hero.z = moteC.z;
-    hero.cooldowns.q = 10; hero.cooldowns.e = 10;
+    hero.x = moteC.x + 0.2;
+    hero.z = moteC.z;
+    hero.cooldowns.q = 10;
+    hero.cooldowns.e = 10;
     h.game.damageCrystalsAt(moteC.x, moteC.z, 1, 100);
     tickGame(h, 0.25);
     expect(hero.cooldowns.q).toBeLessThan(8.3);

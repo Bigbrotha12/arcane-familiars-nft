@@ -84,7 +84,6 @@ const ground = new THREE.Group();
 const grassMat = new THREE.MeshStandardMaterial({ color: 0x7bc950, roughness: 0.95, metalness: 0 });
 const rimMat = new THREE.MeshStandardMaterial({ color: 0x2f8f6b, roughness: 0.95, metalness: 0 });
 const ringMat = new THREE.MeshStandardMaterial({ color: 0x5ab04a, roughness: 0.95, metalness: 0 });
-let groundRadius = 3.4;
 {
   const top = new THREE.Mesh(new THREE.CircleGeometry(1, 72), grassMat);
   top.rotation.x = -Math.PI / 2;
@@ -109,7 +108,6 @@ let groundRadius = 3.4;
 }
 scene.add(ground);
 function setGroundRadius(r: number): void {
-  groundRadius = r;
   for (const ch of ground.children) {
     if (ch.name === 'top') ch.scale.setScalar(r);
     else if (ch.name === 'ring') ch.scale.setScalar(r);
@@ -117,14 +115,16 @@ function setGroundRadius(r: number): void {
   }
   const shadowCam = sun.shadow.camera as THREE.OrthographicCamera;
   const s = Math.max(3, r * 1.15);
-  shadowCam.left = -s; shadowCam.right = s; shadowCam.top = s; shadowCam.bottom = -s;
+  shadowCam.left = -s;
+  shadowCam.right = s;
+  shadowCam.top = s;
+  shadowCam.bottom = -s;
   shadowCam.updateProjectionMatrix();
   sun.target.position.set(0, 1, 0);
   sun.position.set(-s * 0.75, s * 1.4, s * 0.9);
 }
 
 let creatures: CreatureView[] = [];
-const labels: string[] = [];
 
 const state = {
   anim: null as AnimName | null,
@@ -136,8 +136,8 @@ const state = {
 };
 
 let cameraYaw = yawParam;
-let zoom = zoomParam;
-let camTarget = new THREE.Vector3(0, 0.75, 0);
+const zoom = zoomParam;
+const camTarget = new THREE.Vector3(0, 0.75, 0);
 let camDist = 4.6;
 let camHeight = 0.4;
 let gameRadius = 0;
@@ -189,18 +189,15 @@ function updateCamera(): void {
   const sy = Math.sin(cameraYaw);
   if (gameRadius > 0) {
     const el = GAME_ELEV;
-    const ce = Math.cos(el), se = Math.sin(el);
+    const ce = Math.cos(el),
+      se = Math.sin(el);
     camera.position.set(
       camTarget.x + sy * ce * gameRadius,
       camTarget.y + se * gameRadius,
-      camTarget.z + cy * ce * gameRadius,
+      camTarget.z + cy * ce * gameRadius
     );
   } else {
-    camera.position.set(
-      camTarget.x + sy * camDist,
-      camTarget.y + camHeight,
-      camTarget.z + cy * camDist,
-    );
+    camera.position.set(camTarget.x + sy * camDist, camTarget.y + camHeight, camTarget.z + cy * camDist);
   }
   camera.lookAt(camTarget);
 }
@@ -438,7 +435,9 @@ const viewApi = {
       mesh.skeleton.update();
       const pos = mesh.geometry.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < pos.count; i++) {
-        const bx = pos.getX(i), by = pos.getY(i), bz = pos.getZ(i);
+        const bx = pos.getX(i),
+          by = pos.getY(i),
+          bz = pos.getZ(i);
         v.fromBufferAttribute(pos, i);
         mesh.applyBoneTransform(i, v);
         mesh.localToWorld(v);
@@ -471,7 +470,10 @@ async function boot(): Promise<void> {
   if (!allMode) {
     const c = creatures[0];
     const isStag = c.id === 'meadowGuardian';
-    const spread = creatures.length > 1 ? Math.max(1.7, c.radius * 2.9) * Math.ceil(creatures.length / Math.min(creatures.length, 4)) * 0.62 : 0;
+    const spread =
+      creatures.length > 1
+        ? Math.max(1.7, c.radius * 2.9) * Math.ceil(creatures.length / Math.min(creatures.length, 4)) * 0.62
+        : 0;
     setGroundRadius(Math.max(isStag ? 5.8 : Math.max(2.8, c.height * 1.9), spread + c.radius * 2));
   }
   setupCamera(!allMode);

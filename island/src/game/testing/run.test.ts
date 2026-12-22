@@ -3,7 +3,12 @@ import { RunFlow } from '../run.ts';
 import { createInputFrame } from '../entities.ts';
 import { TUNING } from '../tuning.ts';
 import {
-  createFreshSave, createStubAudio, createStubStage, createStubUi, createStubVfx, createStubWorld,
+  createFreshSave,
+  createStubAudio,
+  createStubStage,
+  createStubUi,
+  createStubVfx,
+  createStubWorld,
 } from './stubs.ts';
 
 function makeRun(seed = 42) {
@@ -155,13 +160,15 @@ describe('run flow and cancellation', () => {
     await flush();
     const hero = h.run.game!.activeHero();
     const lead = TUNING.camera.lead;
-    h.frame.cursorX = hero.x + TUNING.camera.leadFullDist * 2; h.frame.cursorZ = hero.z;
+    h.frame.cursorX = hero.x + TUNING.camera.leadFullDist * 2;
+    h.frame.cursorZ = hero.z;
     h.run.update(h.frame, 1 / 60, 1 / 60);
     let call = h.stage.followCalls.at(-1)!;
     expect(call.zoom).toBeCloseTo(TUNING.camera.defaultZoom, 2);
     expect(call.x - h.run.game!.activeHero().x).toBeCloseTo(lead, 1);
     // a cursor just either side of the hero barely moves the view
-    h.frame.cursorX = h.run.game!.activeHero().x + 0.4; h.frame.cursorZ = h.run.game!.activeHero().z;
+    h.frame.cursorX = h.run.game!.activeHero().x + 0.4;
+    h.frame.cursorZ = h.run.game!.activeHero().z;
     h.run.update(h.frame, 1 / 60, 1 / 60);
     call = h.stage.followCalls.at(-1)!;
     expect(Math.abs(call.x - h.run.game!.activeHero().x)).toBeLessThan(0.1);

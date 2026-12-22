@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import type { Element, SfxName, VfxName, WildId } from '../core/contracts.ts';
+import type { Element, SfxName, WildId } from '../core/contracts.ts';
 import type { Game } from './sim.ts';
 import type { EnemyState } from './entities.ts';
 import { TUNING, reactionKind } from './tuning.ts';
@@ -28,9 +28,7 @@ export function sfx(game: Game, name: SfxName, x?: number, z?: number, gain = 1,
 }
 
 // Custom VFX text styles (ally colours, crystal notes) travel past the public style union.
-export function showDamageNumber(
-  game: Game, position: Vector3, text: string, style: string,
-): void {
+export function showDamageNumber(game: Game, position: Vector3, text: string, style: string): void {
   (game.vfx.damageNumber as unknown as (p: Vector3, t: string, s: string) => void)(position, text, style);
 }
 
@@ -57,7 +55,7 @@ export function damageEnemy(
   amount: number,
   element: Element | null,
   source: string,
-  opts: DamageOpts = {},
+  opts: DamageOpts = {}
 ): number {
   if (e.state === 'dead' || e.state === 'purified') return 0;
   if (e.graceT > 0) return 0;
@@ -106,9 +104,7 @@ export function damageEnemy(
 
   const training = game.trainingEnemy === e;
   const floorOne = training || !!opts.leaveAtOne;
-  const actual = floorOne
-    ? Math.min(Math.max(0, e.hp - 1), dmg)
-    : Math.min(e.hp, dmg);
+  const actual = floorOne ? Math.min(Math.max(0, e.hp - 1), dmg) : Math.min(e.hp, dmg);
   e.hp -= floorOne ? actual : dmg;
   addDamageStat(game, source, actual);
   if (actual > 0 && (heroHit || opts.reaction)) {
@@ -143,7 +139,7 @@ export function damageEnemy(
 
   const kb = opts.knockback ?? 0;
   if (kb > 0) {
-    const mul = e.isBoss ? TUNING.impact.knockbackBossMul : (frontArmored ? 0.5 : 1);
+    const mul = e.isBoss ? TUNING.impact.knockbackBossMul : frontArmored ? 0.5 : 1;
     const speed = (kb * mul) / TUNING.impact.knockbackTau;
     e.vx += kx * speed;
     e.vz += kz * speed;
@@ -211,13 +207,26 @@ export function damageEnemy(
   if ((e.state as string) === 'dead' || (e.state as string) === 'purified') return actual;
   if (e.hp <= 0 && !training) {
     handleEnemyDeath(game, e, source);
-  } else if (!e.isBoss && !training && !e.waverUsed && e.hp / e.maxHp <= TUNING.enemies.tameThreshold && e.graceT <= 0 && e.hp > 0) {
+  } else if (
+    !e.isBoss &&
+    !training &&
+    !e.waverUsed &&
+    e.hp / e.maxHp <= TUNING.enemies.tameThreshold &&
+    e.graceT <= 0 &&
+    e.hp > 0
+  ) {
     startWaver(game, e);
   }
   return actual;
 }
 
-export function triggerReaction(game: Game, target: EnemyState, kind: ReactionKind, prevElement: Element | null = null, nextElement: Element | null = null): void {
+export function triggerReaction(
+  game: Game,
+  target: EnemyState,
+  kind: ReactionKind,
+  prevElement: Element | null = null,
+  nextElement: Element | null = null
+): void {
   game.stats.reactions++;
   game.tutorialFlags.reacted = true;
   game.onReaction?.(target);
@@ -235,8 +244,14 @@ export function triggerReaction(game: Game, target: EnemyState, kind: ReactionKi
         const odz = other.z - target.z;
         const ol = Math.hypot(odx, odz) || 1;
         damageEnemy(game, other, r.steam.damage, null, 'reaction', {
-          reaction: true, silentNumber: true, silentSound: true, elementForNumber: true,
-          knockback: 1.0, dirX: odx / ol, dirZ: odz / ol, heavy: true,
+          reaction: true,
+          silentNumber: true,
+          silentSound: true,
+          elementForNumber: true,
+          knockback: 1.0,
+          dirX: odx / ol,
+          dirZ: odz / ol,
+          heavy: true,
         });
         if ((other.state as string) !== 'dead') {
           other.slowT = Math.max(other.slowT, r.steam.slowDur);
@@ -257,7 +272,10 @@ export function triggerReaction(game: Game, target: EnemyState, kind: ReactionKi
     let prevX = target.x;
     let prevZ = target.z;
     const primary = damageEnemy(game, target, r.prism.damage, null, 'reaction', {
-      reaction: true, silentNumber: true, silentSound: true, elementForNumber: true,
+      reaction: true,
+      silentNumber: true,
+      silentSound: true,
+      elementForNumber: true,
     });
     void primary;
     // chain to up to 3 other enemies (4 total)
@@ -286,11 +304,19 @@ export function triggerReaction(game: Game, target: EnemyState, kind: ReactionKi
     };
     const baseTargets = chainFrom(prevX, prevZ, r.prism.chains - 1, hit);
     for (const t of baseTargets) {
-      game.vfx.beam(() => new Vector3(prevX, game.world.heightAt(prevX, prevZ) + 0.8, prevZ), () => new Vector3(t.x, game.world.heightAt(t.x, t.z) + 0.8, t.z), 0xfff0a8, 0.35);
+      game.vfx.beam(
+        () => new Vector3(prevX, game.world.heightAt(prevX, prevZ) + 0.8, prevZ),
+        () => new Vector3(t.x, game.world.heightAt(t.x, t.z) + 0.8, t.z),
+        0xfff0a8,
+        0.35
+      );
       prevX = t.x;
       prevZ = t.z;
       damageEnemy(game, t, r.prism.damage, null, 'reaction', {
-        reaction: true, silentNumber: true, silentSound: true, elementForNumber: true,
+        reaction: true,
+        silentNumber: true,
+        silentSound: true,
+        elementForNumber: true,
       });
     }
     if (game.boons.has('supercell')) {
@@ -321,11 +347,19 @@ export function triggerReaction(game: Game, target: EnemyState, kind: ReactionKi
         }
         if (extra.length === 0) break;
         for (const t of extra) {
-          game.vfx.beam(() => new Vector3(prevX, game.world.heightAt(prevX, prevZ) + 0.8, prevZ), () => new Vector3(t.x, game.world.heightAt(t.x, t.z) + 0.8, t.z), 0xffe066, 0.3);
+          game.vfx.beam(
+            () => new Vector3(prevX, game.world.heightAt(prevX, prevZ) + 0.8, prevZ),
+            () => new Vector3(t.x, game.world.heightAt(t.x, t.z) + 0.8, t.z),
+            0xffe066,
+            0.3
+          );
           prevX = t.x;
           prevZ = t.z;
           damageEnemy(game, t, r.prism.supercellDamage, null, 'reaction', {
-            reaction: true, silentNumber: true, silentSound: true, elementForNumber: true,
+            reaction: true,
+            silentNumber: true,
+            silentSound: true,
+            elementForNumber: true,
           });
         }
       }
@@ -337,8 +371,12 @@ export function triggerReaction(game: Game, target: EnemyState, kind: ReactionKi
     const list = game.enemies.slice();
     // primary heavy hit + stagger
     damageEnemy(game, target, r.solar.damage, null, 'reaction', {
-      reaction: true, silentNumber: true, silentSound: true, stagger: r.solar.stagger,
-      knockback: 0.8, heavy: true,
+      reaction: true,
+      silentNumber: true,
+      silentSound: true,
+      stagger: r.solar.stagger,
+      knockback: 0.8,
+      heavy: true,
     });
     for (const other of list) {
       if (other === target || other.state === 'dead' || other.graceT > 0) continue;
@@ -347,23 +385,46 @@ export function triggerReaction(game: Game, target: EnemyState, kind: ReactionKi
         const odz = other.z - target.z;
         const ol = Math.hypot(odx, odz) || 1;
         damageEnemy(game, other, r.solar.damage * 0.45, null, 'reaction', {
-          reaction: true, silentNumber: true, silentSound: true, elementForNumber: true,
-          knockback: 1.2, dirX: odx / ol, dirZ: odz / ol, heavy: true,
+          reaction: true,
+          silentNumber: true,
+          silentSound: true,
+          elementForNumber: true,
+          knockback: 1.2,
+          dirX: odx / ol,
+          dirZ: odz / ol,
+          heavy: true,
         });
       }
     }
   } else if (kind === 'gale') {
     const g = r.gale;
-    const spread: Element = prevElement && prevElement !== 'wind' ? prevElement : (nextElement && nextElement !== 'wind' ? nextElement : 'wind');
+    const spread: Element =
+      prevElement && prevElement !== 'wind'
+        ? prevElement
+        : nextElement && nextElement !== 'wind'
+          ? nextElement
+          : 'wind';
     const color = game.elementColor(spread);
     game.vfx.burst('windBurst', center, { radius: g.radius * 0.65, color });
     sfx(game, 'gale', target.x, target.z, 0.95);
     game.reactionLabel('gale', center);
-    const view = game.vfx.telegraph({ kind: 'ring', x: target.x, z: target.z, inner: g.radius * 0.25, outer: g.radius }, false, color);
+    const view = game.vfx.telegraph(
+      { kind: 'ring', x: target.x, z: target.z, inner: g.radius * 0.25, outer: g.radius },
+      false,
+      color
+    );
     view.setProgress(0.15);
     game.reactionFx.push({
-      kind: 'gale', x: target.x, z: target.z, t: 0, dur: 0.36, radius: g.radius,
-      element: spread, color, view, burstDone: false,
+      kind: 'gale',
+      x: target.x,
+      z: target.z,
+      t: 0,
+      dur: 0.36,
+      radius: g.radius,
+      element: spread,
+      color,
+      view,
+      burstDone: false,
     });
     const nearby = game.enemies.slice();
     for (const other of nearby) {
@@ -376,17 +437,28 @@ export function triggerReaction(game: Game, target: EnemyState, kind: ReactionKi
         game.vfx.beam(
           () => new Vector3(other.x, game.world.heightAt(other.x, other.z) + 0.7, other.z),
           () => new Vector3(target.x, game.world.heightAt(target.x, target.z) + 0.9, target.z),
-          color, 0.3,
+          color,
+          0.3
         );
         const pull = g.pullSpeed * (other.isBoss ? g.bossPullMul : 1);
         other.vx += (odx / ol) * pull;
         other.vz += (odz / ol) * pull;
       }
       damageEnemy(game, other, g.damage, null, 'reaction', {
-        reaction: true, silentNumber: true, silentSound: true, elementForNumber: true,
-        noImpact: false, dirX: odx / ol, dirZ: odz / ol,
+        reaction: true,
+        silentNumber: true,
+        silentSound: true,
+        elementForNumber: true,
+        noImpact: false,
+        dirX: odx / ol,
+        dirZ: odz / ol,
       });
-      if (other !== target && (other.state as string) !== 'dead' && (other.state as string) !== 'purified' && other.graceT <= 0) {
+      if (
+        other !== target &&
+        (other.state as string) !== 'dead' &&
+        (other.state as string) !== 'purified' &&
+        other.graceT <= 0
+      ) {
         other.mark = spread;
         other.markT = TUNING.markDuration;
       }
@@ -398,18 +470,33 @@ export function triggerReaction(game: Game, target: EnemyState, kind: ReactionKi
     game.vfx.burst('petals', center, { radius: b.radius * 0.85, color: 0x34d399 });
     sfx(game, 'bloom', target.x, target.z, 0.95);
     game.reactionLabel('bloom', center);
-    const view = game.vfx.telegraph({ kind: 'ring', x: target.x, z: target.z, inner: b.radius * 0.28, outer: b.radius }, false, color);
+    const view = game.vfx.telegraph(
+      { kind: 'ring', x: target.x, z: target.z, inner: b.radius * 0.28, outer: b.radius },
+      false,
+      color
+    );
     view.setProgress(0.15);
     game.reactionFx.push({
-      kind: 'bloom', x: target.x, z: target.z, t: 0, dur: 0.5, radius: b.radius,
-      element: 'earth', color, view, burstDone: false,
+      kind: 'bloom',
+      x: target.x,
+      z: target.z,
+      t: 0,
+      dur: 0.5,
+      radius: b.radius,
+      element: 'earth',
+      color,
+      view,
+      burstDone: false,
     });
     const nearby = game.enemies.slice();
     for (const other of nearby) {
       if (other.state === 'dead' || other.graceT > 0 || other.state === 'purified') continue;
       if (dist(other.x, other.z, target.x, target.z) > b.radius + other.radius) continue;
       damageEnemy(game, other, b.damage, null, 'reaction', {
-        reaction: true, silentNumber: true, silentSound: true, elementForNumber: true,
+        reaction: true,
+        silentNumber: true,
+        silentSound: true,
+        elementForNumber: true,
         stagger: b.hold,
       });
     }
@@ -435,11 +522,19 @@ export function triggerReaction(game: Game, target: EnemyState, kind: ReactionKi
       }
       if (!best) break;
       exclude.add(best.id);
-      game.vfx.beam(() => new Vector3(fx, game.world.heightAt(fx, fz) + 0.8, fz), () => new Vector3(best!.x, game.world.heightAt(best!.x, best!.z) + 0.8, best!.z), 0xfff0a8, 0.3);
+      game.vfx.beam(
+        () => new Vector3(fx, game.world.heightAt(fx, fz) + 0.8, fz),
+        () => new Vector3(best!.x, game.world.heightAt(best!.x, best!.z) + 0.8, best!.z),
+        0xfff0a8,
+        0.3
+      );
       fx = best.x;
       fz = best.z;
       damageEnemy(game, best, TUNING.boons.prismHeartDamage, null, 'reaction', {
-        reaction: true, silentNumber: true, silentSound: true, elementForNumber: true,
+        reaction: true,
+        silentNumber: true,
+        silentSound: true,
+        elementForNumber: true,
       });
     }
   }
@@ -468,7 +563,13 @@ export function triggerSteamAt(game: Game, x: number, z: number, radius: number,
       const odz = e.z - z;
       const ol = Math.hypot(odx, odz) || 1;
       damageEnemy(game, e, r.damage, null, 'reaction', {
-        reaction: true, silentNumber: true, silentSound: true, knockback: 1.0, dirX: odx / ol, dirZ: odz / ol, heavy: true,
+        reaction: true,
+        silentNumber: true,
+        silentSound: true,
+        knockback: 1.0,
+        dirX: odx / ol,
+        dirZ: odz / ol,
+        heavy: true,
       });
       if ((e.state as string) !== 'dead') {
         e.slowT = Math.max(e.slowT, r.slowDur);
@@ -539,8 +640,13 @@ export function handleEnemyDeath(game: Game, e: EnemyState, source: string): voi
   const pos = new Vector3(e.x, game.world.heightAt(e.x, e.z) + 0.6, e.z);
   game.vfx.burst('dust', pos, { radius: Math.max(1.2, e.radius * 2) });
   const hd = Math.hypot(e.hitDirX, e.hitDirZ);
-  game.queueImpact(hd > 1e-4 ? e.hitDirX : 0, hd > 1e-4 ? e.hitDirZ : 1,
-    TUNING.impact.kickKillPop, TUNING.impact.shakeLight, 0);
+  game.queueImpact(
+    hd > 1e-4 ? e.hitDirX : 0,
+    hd > 1e-4 ? e.hitDirZ : 1,
+    TUNING.impact.kickKillPop,
+    TUNING.impact.shakeLight,
+    0
+  );
   game.vfx.burst('hit', pos, { scale: 1.35, color: game.elementColor(game.activeHero().element) });
   sfx(game, 'enemyFaint', e.x, e.z, 0.7);
   void source;
@@ -580,7 +686,13 @@ export interface HeroDamageOpts {
 
 export type HeroDamageResult = 'hit' | 'dodged' | 'perfect' | 'immune' | 'stoneheart' | 'down';
 
-export function damageHero(game: Game, hero: import('./entities.ts').HeroState, amount: number, source: string, opts: HeroDamageOpts = {}): HeroDamageResult {
+export function damageHero(
+  game: Game,
+  hero: import('./entities.ts').HeroState,
+  amount: number,
+  source: string,
+  opts: HeroDamageOpts = {}
+): HeroDamageResult {
   if (game.mode !== 'playing' || hero.down) return 'immune';
   if (game.god || game.noHeroDown) return 'immune';
   if (hero.invuln > 0) return 'immune';
@@ -611,7 +723,12 @@ export function damageHero(game: Game, hero: import('./entities.ts').HeroState, 
         const dz = e.z - hero.z;
         const l = Math.hypot(dx, dz) || 1;
         damageEnemy(game, e, TUNING.boons.stoneheartDamage, null, 'ability', {
-          heroHit: true, heavy: true, knockback: 2.2, dirX: dx / l, dirZ: dz / l, silentNumber: false,
+          heroHit: true,
+          heavy: true,
+          knockback: 2.2,
+          dirX: dx / l,
+          dirZ: dz / l,
+          silentNumber: false,
         });
       }
     }
@@ -673,7 +790,11 @@ export function perfectDodge(game: Game, hero: import('./entities.ts').HeroState
         const dz = e.z - hero.z;
         const l = Math.hypot(dx, dz) || 1;
         damageEnemy(game, e, TUNING.boons.galeDamage, null, 'ability', {
-          heroHit: true, heavy: true, knockback: 2.2, dirX: dx / l, dirZ: dz / l,
+          heroHit: true,
+          heavy: true,
+          knockback: 2.2,
+          dirX: dx / l,
+          dirZ: dz / l,
         });
       }
     }
@@ -733,7 +854,10 @@ function reviveHeroState(game: Game, hero: import('./entities.ts').HeroState, fr
 export type ReviveSource = 'tame' | 'clear';
 
 export function reviveHero(
-  game: Game, hero: import('./entities.ts').HeroState, fraction: number, source: ReviveSource = 'clear',
+  game: Game,
+  hero: import('./entities.ts').HeroState,
+  fraction: number,
+  source: ReviveSource = 'clear'
 ): boolean {
   if (!hero.down || game.mode !== 'playing') return false;
   reviveHeroState(game, hero, fraction);
@@ -743,7 +867,9 @@ export function reviveHero(
 }
 
 export function reviveLongestDown(
-  game: Game, fraction: number = TUNING.reviveOnTame, source: ReviveSource = 'tame',
+  game: Game,
+  fraction: number = TUNING.reviveOnTame,
+  source: ReviveSource = 'tame'
 ): import('./entities.ts').HeroState | null {
   if (game.mode !== 'playing') return null;
   let best: import('./entities.ts').HeroState | null = null;
@@ -756,7 +882,9 @@ export function reviveLongestDown(
 }
 
 export function reviveAllDown(
-  game: Game, fraction: number = TUNING.reviveOnClear, source: ReviveSource = 'clear',
+  game: Game,
+  fraction: number = TUNING.reviveOnClear,
+  source: ReviveSource = 'clear'
 ): import('./entities.ts').HeroState[] {
   if (game.mode !== 'playing') return [];
   const out: import('./entities.ts').HeroState[] = [];

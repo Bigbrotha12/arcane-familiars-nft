@@ -8,7 +8,11 @@ export function formatCooldown(seconds: number): string {
 }
 
 /** [fill 0..1, fill 0..1] for the two dodge charge pips, including the partial refill pip. */
-export function dodgePipFills(charges: number, dodgeSeconds: number, refillSeconds = DODGE_REFILL_SECONDS): [number, number] {
+export function dodgePipFills(
+  charges: number,
+  dodgeSeconds: number,
+  refillSeconds = DODGE_REFILL_SECONDS
+): [number, number] {
   const c = clamp(Number.isFinite(charges) ? charges : 0, 0, 2);
   const ds = Number.isFinite(dodgeSeconds) ? Math.max(0, dodgeSeconds) : 0;
   const full = Math.floor(c + 1e-4);
@@ -57,8 +61,11 @@ export function parseHintTokens(text: string): HintToken[] {
 }
 
 export function prefersReducedMotion(): boolean {
-  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
 }
 
 export function isEditableTarget(target: EventTarget | null): boolean {

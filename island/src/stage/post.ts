@@ -272,7 +272,13 @@ export class PostChain {
     this.renderer.render(this.fsScene, this.fsCam);
   }
 
-  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, mood: MoodParams, time: number, clearColor: THREE.Color): void {
+  render(
+    scene: THREE.Scene,
+    camera: THREE.PerspectiveCamera,
+    mood: MoodParams,
+    time: number,
+    clearColor: THREE.Color
+  ): void {
     const r = this.renderer;
     if (!this.sceneRT) return;
     r.setRenderTarget(this.sceneRT);

@@ -171,7 +171,6 @@ const tmpB = new THREE.Vector3();
 const tmpDir = new THREE.Vector3();
 const tmpView = new THREE.Vector3();
 const tmpSide = new THREE.Vector3();
-const tmpTan = new THREE.Vector3();
 const tmpUp = new THREE.Vector3(0, 1, 0);
 
 export class Ribbons {
@@ -270,13 +269,7 @@ export class Ribbons {
     return r;
   }
 
-  spawnBeam(
-    from: () => THREE.Vector3,
-    to: () => THREE.Vector3,
-    color: RGB,
-    seconds: number,
-    width = 0.11,
-  ): void {
+  spawnBeam(from: () => THREE.Vector3, to: () => THREE.Vector3, color: RGB, seconds: number, width = 0.11): void {
     const r = this.acquire();
     r.kind = K_BEAM;
     r.age = 0;
@@ -298,7 +291,7 @@ export class Ribbons {
     life: number,
     seed: number,
     branches = 2,
-    jitter = 0.32,
+    jitter = 0.32
   ): void {
     const r = this.acquire();
     r.kind = K_LIGHTNING;
@@ -313,7 +306,14 @@ export class Ribbons {
     const rng = mulberry32((seed * 2654435761) >>> 0);
     const strokes: Stroke[] = [];
 
-    const buildStroke = (a: THREE.Vector3, b: THREE.Vector3, segs: number, jit: number, wMul: number, phase: number): Stroke => {
+    const buildStroke = (
+      a: THREE.Vector3,
+      b: THREE.Vector3,
+      segs: number,
+      jit: number,
+      wMul: number,
+      phase: number
+    ): Stroke => {
       const st = makeStroke();
       st.widthMul = wMul;
       const n = segs + 1;
@@ -379,7 +379,12 @@ export class Ribbons {
         const j = 2 + Math.floor(rng() * 3);
         const at2 = new THREE.Vector3(sub.pts[j * 3], sub.pts[j * 3 + 1], sub.pts[j * 3 + 2]);
         const side2 = new THREE.Vector3().crossVectors(bd, tmpUp).normalize();
-        const bd2 = bd.clone().multiplyScalar(0.6).addScaledVector(side2, sign * -0.8).add(new THREE.Vector3(0, 0.2, 0)).normalize();
+        const bd2 = bd
+          .clone()
+          .multiplyScalar(0.6)
+          .addScaledVector(side2, sign * -0.8)
+          .add(new THREE.Vector3(0, 0.2, 0))
+          .normalize();
         const end2 = at2.clone().addScaledVector(bd2, blen * 0.45);
         strokes.push(buildStroke(at2, end2, 4, jitter * 0.45, 0.34, 0.25 + b * 0.14));
       }
@@ -467,7 +472,7 @@ export class Ribbons {
       seed: number,
       age01: number,
       kind: number,
-      alpha: number,
+      alpha: number
     ) => {
       if (vc >= MAX_VERTS) return;
       const p3 = vc * 3;
@@ -513,10 +518,18 @@ export class Ribbons {
         const w = tmpSide;
         const o = r.color;
         const inn = r.innerColor;
-        const a0x = tmpA.x - w.x, a0y = tmpA.y - w.y, a0z = tmpA.z - w.z;
-        const a1x = tmpA.x + w.x, a1y = tmpA.y + w.y, a1z = tmpA.z + w.z;
-        const b0x = tmpB.x - w.x, b0y = tmpB.y - w.y, b0z = tmpB.z - w.z;
-        const b1x = tmpB.x + w.x, b1y = tmpB.y + w.y, b1z = tmpB.z + w.z;
+        const a0x = tmpA.x - w.x,
+          a0y = tmpA.y - w.y,
+          a0z = tmpA.z - w.z;
+        const a1x = tmpA.x + w.x,
+          a1y = tmpA.y + w.y,
+          a1z = tmpA.z + w.z;
+        const b0x = tmpB.x - w.x,
+          b0y = tmpB.y - w.y,
+          b0z = tmpB.z - w.z;
+        const b1x = tmpB.x + w.x,
+          b1y = tmpB.y + w.y,
+          b1z = tmpB.z + w.z;
         const s = r.seed;
         pushVert(a0x, a0y, a0z, -1, 0, o[0], o[1], o[2], inn[0], inn[1], inn[2], s, age01, 0, alpha);
         pushVert(a1x, a1y, a1z, 1, 0, o[0], o[1], o[2], inn[0], inn[1], inn[2], s, age01, 0, alpha);
@@ -544,15 +557,33 @@ export class Ribbons {
             const t1 = st.cumulative[i + 1];
             const w0 = hw * (0.07 + 0.93 * Math.pow(Math.max(0, Math.sin(Math.PI * t0)), 0.55));
             const w1 = hw * (0.07 + 0.93 * Math.pow(Math.max(0, Math.sin(Math.PI * t1)), 0.55));
-            const sx = tmpSide.x, sy = tmpSide.y, sz = tmpSide.z;
-            const ax0 = tmpA.x - sx * w0, ay0 = tmpA.y - sy * w0, az0 = tmpA.z - sz * w0;
-            const ax1 = tmpA.x + sx * w0, ay1 = tmpA.y + sy * w0, az1 = tmpA.z + sz * w0;
-            const bx0 = tmpB.x - sx * w1, by0 = tmpB.y - sy * w1, bz0 = tmpB.z - sz * w1;
-            const bx1 = tmpB.x + sx * w1, by1 = tmpB.y + sy * w1, bz1 = tmpB.z + sz * w1;
-            const o00 = st.outer[i0], o01 = st.outer[i0 + 1], o02 = st.outer[i0 + 2];
-            const o10 = st.outer[i1], o11 = st.outer[i1 + 1], o12 = st.outer[i1 + 2];
-            const in00 = st.inner[i0], in01 = st.inner[i0 + 1], in02 = st.inner[i0 + 2];
-            const in10 = st.inner[i1], in11 = st.inner[i1 + 1], in12 = st.inner[i1 + 2];
+            const sx = tmpSide.x,
+              sy = tmpSide.y,
+              sz = tmpSide.z;
+            const ax0 = tmpA.x - sx * w0,
+              ay0 = tmpA.y - sy * w0,
+              az0 = tmpA.z - sz * w0;
+            const ax1 = tmpA.x + sx * w0,
+              ay1 = tmpA.y + sy * w0,
+              az1 = tmpA.z + sz * w0;
+            const bx0 = tmpB.x - sx * w1,
+              by0 = tmpB.y - sy * w1,
+              bz0 = tmpB.z - sz * w1;
+            const bx1 = tmpB.x + sx * w1,
+              by1 = tmpB.y + sy * w1,
+              bz1 = tmpB.z + sz * w1;
+            const o00 = st.outer[i0],
+              o01 = st.outer[i0 + 1],
+              o02 = st.outer[i0 + 2];
+            const o10 = st.outer[i1],
+              o11 = st.outer[i1 + 1],
+              o12 = st.outer[i1 + 2];
+            const in00 = st.inner[i0],
+              in01 = st.inner[i0 + 1],
+              in02 = st.inner[i0 + 2];
+            const in10 = st.inner[i1],
+              in11 = st.inner[i1 + 1],
+              in12 = st.inner[i1 + 2];
             const s = r.seed;
             const al = r.alpha;
             pushVert(ax0, ay0, az0, -1, t0, o00, o01, o02, in00, in01, in02, s, age01, 1, al);
@@ -587,11 +618,21 @@ export class Ribbons {
           tmpSide.normalize();
           const w0 = (r.width * Math.pow(1 - tail0, 0.75) + 0.02) * 0.5;
           const w1 = (r.width * Math.pow(1 - tail1, 0.75) + 0.02) * 0.5;
-          const sx = tmpSide.x, sy = tmpSide.y, sz = tmpSide.z;
-          const ax0 = tmpA.x - sx * w0, ay0 = tmpA.y - sy * w0, az0 = tmpA.z - sz * w0;
-          const ax1 = tmpA.x + sx * w0, ay1 = tmpA.y + sy * w0, az1 = tmpA.z + sz * w0;
-          const bx0 = tmpB.x - sx * w1, by0 = tmpB.y - sy * w1, bz0 = tmpB.z - sz * w1;
-          const bx1 = tmpB.x + sx * w1, by1 = tmpB.y + sy * w1, bz1 = tmpB.z + sz * w1;
+          const sx = tmpSide.x,
+            sy = tmpSide.y,
+            sz = tmpSide.z;
+          const ax0 = tmpA.x - sx * w0,
+            ay0 = tmpA.y - sy * w0,
+            az0 = tmpA.z - sz * w0;
+          const ax1 = tmpA.x + sx * w0,
+            ay1 = tmpA.y + sy * w0,
+            az1 = tmpA.z + sz * w0;
+          const bx0 = tmpB.x - sx * w1,
+            by0 = tmpB.y - sy * w1,
+            bz0 = tmpB.z - sz * w1;
+          const bx1 = tmpB.x + sx * w1,
+            by1 = tmpB.y + sy * w1,
+            bz1 = tmpB.z + sz * w1;
           pushVert(ax0, ay0, az0, -1, tail0, o[0], o[1], o[2], inn[0], inn[1], inn[2], s, age01, 2, r.alpha);
           pushVert(ax1, ay1, az1, 1, tail0, o[0], o[1], o[2], inn[0], inn[1], inn[2], s, age01, 2, r.alpha);
           pushVert(bx1, by1, bz1, 1, tail1, o[0], o[1], o[2], inn[0], inn[1], inn[2], s, age01, 2, r.alpha);

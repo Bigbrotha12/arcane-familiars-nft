@@ -129,7 +129,9 @@ export class TutorialPanel {
       this.card.classList.toggle('is-done', view.done);
     }
     const content = lessonContent(step, this.aimMode);
-    const announce = view.done ? `${content.title} — done!` : `${content.title}. Step ${index + 1} of ${total}. ${shown} of ${goal}.`;
+    const announce = view.done
+      ? `${content.title} — done!`
+      : `${content.title}. Step ${index + 1} of ${total}. ${shown} of ${goal}.`;
     if (announce !== this.lastAnnounce) {
       this.lastAnnounce = announce;
       this.announceEl.textContent = announce;

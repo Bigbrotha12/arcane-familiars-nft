@@ -65,7 +65,7 @@ export function createBarriers(defs: readonly IsletDef[]): BarrierView {
         uCream: { value: new THREE.Color(0xfff8f0) },
         uHeight: { value: 1.2 },
       },
-      vertexShader: /* glsl */`
+      vertexShader: /* glsl */ `
         varying vec2 vUv;
         varying vec3 vWPos;
         void main() {
@@ -75,7 +75,7 @@ export function createBarriers(defs: readonly IsletDef[]): BarrierView {
           gl_Position = projectionMatrix * viewMatrix * wp;
         }
       `,
-      fragmentShader: /* glsl */`
+      fragmentShader: /* glsl */ `
         uniform float uTime;
         uniform float uStrength;
         uniform vec3 uViolet;

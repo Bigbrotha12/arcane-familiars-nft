@@ -2,7 +2,7 @@ import { lazy, StrictMode, Suspense } from 'react';
 import { createBrowserRouter, RouterProvider, Navigate } from 'react-router-dom';
 import Layout from '@/components/layout/Layout';
 import ComingSoon from '@/components/common/ComingSoon';
-import LandingPage from '@/components/layout/LandingPage';
+import SkyboundLanding from '@/components/landing/skybound/SkyboundLanding';
 import PrivacyPolicy from '@/components/legal/PrivacyPolicy';
 import TermsOfService from '@/components/legal/TermsOfService';
 import Credits from '@/components/legal/Credits';
@@ -10,6 +10,7 @@ const FamiliarStatusPreview = lazy(() => import('@/components/game/hud/FamiliarS
 
 // Route-level code splitting keeps the game shell and HUD out of the initial
 // landing-page bundle.
+const ClassicPage = lazy(() => import('@/components/layout/ClassicPage'));
 const PlayLayout = lazy(() => import('@/components/layout/PlayLayout'));
 const GamePage = lazy(() => import('@/components/game/GamePage'));
 const CollectionPage = lazy(() => import('@/components/collection/CollectionPage'));
@@ -25,7 +26,15 @@ function RouteLoading(): JSX.Element {
 const router = createBrowserRouter([
   {
     path: '/',
-    element: <LandingPage />,
+    element: <SkyboundLanding />,
+  },
+  {
+    path: '/classic',
+    element: (
+      <Suspense fallback={<RouteLoading />}>
+        <ClassicPage />
+      </Suspense>
+    ),
   },
   {
     path: '/privacy',

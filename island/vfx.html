@@ -5,30 +5,101 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>VFX Lab — Skybound Meadow</title>
     <style>
-      html, body { margin: 0; height: 100%; overflow: hidden; background: #4f7be8; }
-      #stage { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #4f7be8;
+      }
+      #stage {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        display: block;
+      }
       #panel {
-        position: fixed; left: 12px; top: 12px; width: 318px; max-height: calc(100vh - 24px);
-        overflow: auto; box-sizing: border-box; padding: 10px 12px 12px;
-        background: rgba(30, 27, 75, 0.84); border: 2px solid rgba(255, 248, 240, 0.28);
-        border-radius: 14px; color: #fff8f0; font-family: 'Fredoka', 'Trebuchet MS', system-ui, sans-serif;
-        box-shadow: 0 10px 30px rgba(30, 27, 75, 0.45); user-select: none; z-index: 5;
+        position: fixed;
+        left: 12px;
+        top: 12px;
+        width: 318px;
+        max-height: calc(100vh - 24px);
+        overflow: auto;
+        box-sizing: border-box;
+        padding: 10px 12px 12px;
+        background: rgba(30, 27, 75, 0.84);
+        border: 2px solid rgba(255, 248, 240, 0.28);
+        border-radius: 14px;
+        color: #fff8f0;
+        font-family: 'Fredoka', 'Trebuchet MS', system-ui, sans-serif;
+        box-shadow: 0 10px 30px rgba(30, 27, 75, 0.45);
+        user-select: none;
+        z-index: 5;
       }
-      #panel.hidden { display: none; }
-      #title { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
-      #title b { font-size: 17px; letter-spacing: 0.3px; color: #ffe9b0; }
-      #title span { font-size: 11px; color: #b9b4e8; font-family: 'JetBrains Mono', ui-monospace, monospace; }
-      #grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+      #panel.hidden {
+        display: none;
+      }
+      #title {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        margin-bottom: 8px;
+      }
+      #title b {
+        font-size: 17px;
+        letter-spacing: 0.3px;
+        color: #ffe9b0;
+      }
+      #title span {
+        font-size: 11px;
+        color: #b9b4e8;
+        font-family: 'JetBrains Mono', ui-monospace, monospace;
+      }
+      #grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 5px;
+      }
       button {
-        font: 600 12px/1.2 'Fredoka', 'Trebuchet MS', system-ui, sans-serif; padding: 6px 7px;
-        border-radius: 8px; border: 1.5px solid rgba(255, 248, 240, 0.22);
-        background: rgba(124, 92, 252, 0.38); color: #fff8f0; cursor: pointer; text-align: left;
-        transition: transform 0.08s ease, background 0.12s ease;
+        font:
+          600 12px/1.2 'Fredoka',
+          'Trebuchet MS',
+          system-ui,
+          sans-serif;
+        padding: 6px 7px;
+        border-radius: 8px;
+        border: 1.5px solid rgba(255, 248, 240, 0.22);
+        background: rgba(124, 92, 252, 0.38);
+        color: #fff8f0;
+        cursor: pointer;
+        text-align: left;
+        transition:
+          transform 0.08s ease,
+          background 0.12s ease;
       }
-      button:hover { background: rgba(124, 92, 252, 0.75); transform: translateY(-1px); }
-      button.active { background: #fbbf24; color: #1e1b4b; border-color: #fff8f0; }
-      .section { margin: 9px 0 4px; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: #a5e8e0; }
-      #hint { margin-top: 8px; font-size: 11px; line-height: 1.35; color: #c9c4f2; }
+      button:hover {
+        background: rgba(124, 92, 252, 0.75);
+        transform: translateY(-1px);
+      }
+      button.active {
+        background: #fbbf24;
+        color: #1e1b4b;
+        border-color: #fff8f0;
+      }
+      .section {
+        margin: 9px 0 4px;
+        font-size: 11px;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        color: #a5e8e0;
+      }
+      #hint {
+        margin-top: 8px;
+        font-size: 11px;
+        line-height: 1.35;
+        color: #c9c4f2;
+      }
     </style>
   </head>
   <body>
@@ -36,7 +107,10 @@
     <div id="panel">
       <div id="title"><b>VFX Lab</b><span id="status"></span></div>
       <div id="grid"></div>
-      <div id="hint">?name=prism&amp;t=0.15 freezes a demo. ?ui=0 hides this panel. ?mood=boss changes grade. ?ground=burnt shows charred turf.</div>
+      <div id="hint">
+        ?name=prism&amp;t=0.15 freezes a demo. ?ui=0 hides this panel. ?mood=boss changes grade. ?ground=burnt shows
+        charred turf.
+      </div>
     </div>
     <script type="module" src="/src/dev/vfx.ts"></script>
   </body>

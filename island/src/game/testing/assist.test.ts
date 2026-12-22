@@ -5,7 +5,12 @@ import { createInputFrame } from '../entities.ts';
 import { RunFlow } from '../run.ts';
 import { chooseAllyTarget } from '../assist.ts';
 import {
-  createStubAudio, createStubStage, createStubUi, createStubVfx, createStubWorld, createFreshSave,
+  createStubAudio,
+  createStubStage,
+  createStubUi,
+  createStubVfx,
+  createStubWorld,
+  createFreshSave,
 } from './stubs.ts';
 
 function sturdy(h: ReturnType<typeof makeGame>, x: number, z: number, hp = 140) {
@@ -20,12 +25,15 @@ describe('tamed ally behaviour', () => {
   it('prefers the hero target in reach, otherwise the nearest steady enemy, and avoids wavering targets', () => {
     const h = makeGame();
     const hero = h.game.activeHero();
-    hero.x = 0; hero.z = 0;
+    hero.x = 0;
+    hero.z = 0;
     const north = sturdy(h, 0, 3.0);
     const east = sturdy(h, 2.0, 0);
     h.game.addAssist('fernhop');
     const a = h.game.assists[0]!;
-    a.x = 0; a.z = 0; a.attackCd = 0;
+    a.x = 0;
+    a.z = 0;
+    a.attackCd = 0;
     hero.targetId = north.id;
     expect(chooseAllyTarget(h.game, a)?.id).toBe(north.id);
     hero.targetId = -1;
@@ -44,11 +52,14 @@ describe('tamed ally behaviour', () => {
   it('pounces over about 0.2 s, lands on contact, shows a small ally-coloured number, and adds no shake or hit-stop', () => {
     const h = makeGame();
     const hero = h.game.activeHero();
-    hero.x = 0; hero.z = 0;
+    hero.x = 0;
+    hero.z = 0;
     const e = sturdy(h, 2.6, 0, 140);
     h.game.addAssist('fernhop');
     const a = h.game.assists[0]!;
-    a.x = 0; a.z = 0; a.attackCd = 0;
+    a.x = 0;
+    a.z = 0;
+    a.attackCd = 0;
     h.game.stepFixed(1 / 60);
     expect(a.lungeT).toBeCloseTo(TUNING.assist.lungeTime, 4);
     expect(e.hp).toBe(140);
@@ -73,14 +84,21 @@ describe('tamed ally behaviour', () => {
   it('leaves a wavering enemy untouched while any other enemy is available', () => {
     const h = makeGame();
     const hero = h.game.activeHero();
-    hero.x = 0; hero.z = 0;
+    hero.x = 0;
+    hero.z = 0;
     const steady = sturdy(h, 1.2, 0, 140);
     const wavering = spawnDummyAt(h, 'fernhop', 1.25, 0.35);
-    wavering.hp = 20; wavering.maxHp = 90; wavering.waverUsed = true;
-    wavering.wavering = true; wavering.state = 'waver'; wavering.waverT = 30;
+    wavering.hp = 20;
+    wavering.maxHp = 90;
+    wavering.waverUsed = true;
+    wavering.wavering = true;
+    wavering.state = 'waver';
+    wavering.waverT = 30;
     h.game.addAssist('fernhop');
     const a = h.game.assists[0]!;
-    a.x = 0.8; a.z = 0; a.attackCd = 0;
+    a.x = 0.8;
+    a.z = 0;
+    a.attackCd = 0;
     step(h.game, 0.3);
     expect(steady.hp).toBeLessThan(140);
     expect(wavering.hp).toBe(20);
@@ -89,12 +107,20 @@ describe('tamed ally behaviour', () => {
   it('never finishes off a wavering enemy', () => {
     const h = makeGame();
     const hero = h.game.activeHero();
-    hero.x = 0; hero.z = 0;
+    hero.x = 0;
+    hero.z = 0;
     const e = spawnDummyAt(h, 'fernhop', 1.2, 0);
-    e.hp = 5; e.maxHp = 90; e.waverUsed = true; e.wavering = true; e.state = 'waver'; e.waverT = 30;
+    e.hp = 5;
+    e.maxHp = 90;
+    e.waverUsed = true;
+    e.wavering = true;
+    e.state = 'waver';
+    e.waverT = 30;
     h.game.addAssist('fernhop');
     const a = h.game.assists[0]!;
-    a.x = 0.5; a.z = 0; a.attackCd = 0;
+    a.x = 0.5;
+    a.z = 0;
+    a.attackCd = 0;
     step(h.game, 0.35);
     expect(e.hp).toBe(1);
     expect(h.game.enemies.includes(e)).toBe(true);
@@ -104,12 +130,15 @@ describe('tamed ally behaviour', () => {
   it('Zephyr Pip shoots a homing bolt from range instead of lunging', () => {
     const h = makeGame();
     const hero = h.game.activeHero();
-    hero.x = 0; hero.z = 0;
+    hero.x = 0;
+    hero.z = 0;
     const e = sturdy(h, 7, 0, 140);
     const before = h.vfx.stats.projectiles;
     h.game.addAssist('zephyrPip');
     const a = h.game.assists[0]!;
-    a.x = 0; a.z = 0; a.attackCd = 0;
+    a.x = 0;
+    a.z = 0;
+    a.attackCd = 0;
     h.game.stepFixed(1 / 60);
     expect(h.vfx.stats.projectiles).toBe(before + 1);
     expect(a.lungeT).toBe(0);
@@ -125,18 +154,28 @@ describe('tamed ally behaviour', () => {
   it('a taunted Fernhop pounces toward the ally and does not hurt a hero beside it', () => {
     const h = makeGame();
     const hero = h.game.activeHero();
-    hero.x = 0; hero.z = 0; hero.yaw = 0;
+    hero.x = 0;
+    hero.z = 0;
+    hero.yaw = 0;
     h.game.addAssist('honeyguard');
     const a = h.game.assists[0]!;
     const ang = hero.yaw + Math.PI + a.orbit;
     a.x = hero.x + Math.sin(ang) * TUNING.assist.followDist;
     a.z = hero.z + Math.cos(ang) * TUNING.assist.followDist;
     const e = spawnDummyAt(h, 'fernhop', a.x, a.z + 2.7);
-    e.hp = 140; e.maxHp = 140; e.waverUsed = true;
-    e.state = 'circle'; e.stunT = 0; e.attackCd = 0; e.graceT = 0;
+    e.hp = 140;
+    e.maxHp = 140;
+    e.waverUsed = true;
+    e.state = 'circle';
+    e.stunT = 0;
+    e.attackCd = 0;
+    e.graceT = 0;
     e.aiT = 20;
     // hero stands inside the pounce circle but is not the taunted target
-    hero.x = a.x + 0.9; hero.z = a.z; hero.prevX = hero.x; hero.prevZ = hero.z;
+    hero.x = a.x + 0.9;
+    hero.z = a.z;
+    hero.prevX = hero.x;
+    hero.prevZ = hero.z;
     const hp = hero.hp;
     step(h.game, 0.9);
     expect(e.state).not.toBe('spawn');
@@ -147,15 +186,21 @@ describe('tamed ally behaviour', () => {
   it('Honeyguard slams, taunts nearby small enemies for a moment, and bosses stay immune', () => {
     const h = makeGame();
     const hero = h.game.activeHero();
-    hero.x = 0; hero.z = 0;
+    hero.x = 0;
+    hero.z = 0;
     const small = sturdy(h, 1.8, 0, 140);
     h.game.director.startBoss(h.game);
     h.game.arenaLocked = false;
     const boss = h.game.boss!;
-    boss.x = 2.2; boss.z = 0; boss.prevX = 2.2; boss.prevZ = 0;
+    boss.x = 2.2;
+    boss.z = 0;
+    boss.prevX = 2.2;
+    boss.prevZ = 0;
     h.game.addAssist('honeyguard');
     const a = h.game.assists[0]!;
-    a.x = 0.5; a.z = 0; a.attackCd = 0;
+    a.x = 0.5;
+    a.z = 0;
+    a.attackCd = 0;
     h.game.stepFixed(1 / 60);
     expect(a.lungeT).toBeGreaterThan(0);
     expect(small.hp).toBe(140);
@@ -187,13 +232,19 @@ describe('ally HUD and join message', () => {
     h.run.initForRun({ islet: 0 });
     const g = h.run.game!;
     const hero = g.activeHero();
-    hero.x = 0; hero.z = 0;
+    hero.x = 0;
+    hero.z = 0;
     g.addAssist('zephyrPip');
     g.addAssist('zephyrPip');
     const a = g.assists[0]!;
     // put the enemy in range and let the first attack fire
     const e = g.spawnEnemy('fernhop', 3, 0);
-    e.hp = 200; e.maxHp = 200; e.waverUsed = true; e.graceT = 0; e.state = 'stunned'; e.stunT = 999;
+    e.hp = 200;
+    e.maxHp = 200;
+    e.waverUsed = true;
+    e.graceT = 0;
+    e.state = 'stunned';
+    e.stunT = 999;
     a.attackCd = 0;
     for (let i = 0; i < 4; i++) h.run.update(h.frame, 1 / 60, 1 / 60);
     expect(h.ui.lastHud?.assist?.name).toContain('Lv 2');

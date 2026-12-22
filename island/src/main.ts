@@ -1,8 +1,16 @@
 import {
-  Vector3, Group, Mesh, OctahedronGeometry, RingGeometry, MeshStandardMaterial, MeshBasicMaterial,
-  BackSide, DoubleSide, AdditiveBlending,
+  Vector3,
+  Group,
+  Mesh,
+  OctahedronGeometry,
+  RingGeometry,
+  MeshStandardMaterial,
+  MeshBasicMaterial,
+  BackSide,
+  DoubleSide,
+  AdditiveBlending,
 } from 'three';
-import type { CreatureId, CreatureView, VfxSystem, WorldView, AudioSystem, UiSystem, PlayableId } from './core/contracts.ts';
+import type { CreatureId, CreatureView, WorldView, AudioSystem, UiSystem, PlayableId } from './core/contracts.ts';
 import { ELEMENT_COLOR } from './core/contracts.ts';
 import { loadCreatures, createCreature } from './creatures/index.ts';
 import { createWorld } from './world/index.ts';
@@ -23,16 +31,23 @@ import { purifyEnemy } from './game/heroes.ts';
 
 const params = new URLSearchParams(location.search);
 const seedParam = params.get('seed');
-const seed = seedParam !== null && seedParam !== '' && Number.isFinite(Number(seedParam))
-  ? Number(seedParam) >>> 0
-  : (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
+const seed =
+  seedParam !== null && seedParam !== '' && Number.isFinite(Number(seedParam))
+    ? Number(seedParam) >>> 0
+    : (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
 const autoplay = params.get('autoplay') === '1';
 const skipParam = params.get('skip');
-const skipTo = skipParam !== null && skipParam !== '' && Number.isFinite(Number(skipParam))
-  ? Math.max(0, Math.min(4, Math.floor(Number(skipParam))))
-  : null;
+const skipTo =
+  skipParam !== null && skipParam !== '' && Number.isFinite(Number(skipParam))
+    ? Math.max(0, Math.min(4, Math.floor(Number(skipParam))))
+    : null;
 const teamParam = params.get('team');
-const urlTeamRaw = teamParam ? teamParam.split(',').map((v) => v.trim()).filter(Boolean) : null;
+const urlTeamRaw = teamParam
+  ? teamParam
+      .split(',')
+      .map((v) => v.trim())
+      .filter(Boolean)
+  : null;
 const urlTeam: PlayableId[] | undefined = urlTeamRaw && isPlayableTeam(urlTeamRaw) ? urlTeamRaw : undefined;
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -91,7 +106,14 @@ const enemyViews = new Map<number, EnemyViewEntry>();
 const assistViews = new Map<number, AssistViewEntry>();
 const goneById = new Map<number, { kind: 'dead' | 'tamed'; x: number; z: number; yaw: number }>();
 
-interface CrystalView { group: Group; shards: Group; ring: Mesh; lastFlash: number; phase: number; radius: number; }
+interface CrystalView {
+  group: Group;
+  shards: Group;
+  ring: Mesh;
+  lastFlash: number;
+  phase: number;
+  radius: number;
+}
 const crystalViews = new Map<number, CrystalView>();
 const dropViews = new Map<number, { mesh: Mesh; heal: boolean }>();
 const shardGeo = new OctahedronGeometry(1, 0);
@@ -99,12 +121,40 @@ const crystalRingGeo = new RingGeometry(0.72, 1.0, 28);
 const assistRingGeo = new RingGeometry(0.76, 1.0, 32);
 const crystalOutlineMat = new MeshBasicMaterial({ color: 0x1e1b4b, side: BackSide });
 const crystalMats = {
-  heal: new MeshStandardMaterial({ color: 0x7ef7e6, emissive: 0x14b8a6, emissiveIntensity: 1.25, roughness: 0.22, metalness: 0.08, flatShading: true }),
-  mote: new MeshStandardMaterial({ color: 0xffe28a, emissive: 0xf59e0b, emissiveIntensity: 1.25, roughness: 0.22, metalness: 0.08, flatShading: true }),
+  heal: new MeshStandardMaterial({
+    color: 0x7ef7e6,
+    emissive: 0x14b8a6,
+    emissiveIntensity: 1.25,
+    roughness: 0.22,
+    metalness: 0.08,
+    flatShading: true,
+  }),
+  mote: new MeshStandardMaterial({
+    color: 0xffe28a,
+    emissive: 0xf59e0b,
+    emissiveIntensity: 1.25,
+    roughness: 0.22,
+    metalness: 0.08,
+    flatShading: true,
+  }),
 };
 const crystalRingMats = {
-  heal: new MeshBasicMaterial({ color: 0x5ff5e4, transparent: true, opacity: 0.55, side: DoubleSide, depthWrite: false, blending: AdditiveBlending }),
-  mote: new MeshBasicMaterial({ color: 0xffd76a, transparent: true, opacity: 0.55, side: DoubleSide, depthWrite: false, blending: AdditiveBlending }),
+  heal: new MeshBasicMaterial({
+    color: 0x5ff5e4,
+    transparent: true,
+    opacity: 0.55,
+    side: DoubleSide,
+    depthWrite: false,
+    blending: AdditiveBlending,
+  }),
+  mote: new MeshBasicMaterial({
+    color: 0xffd76a,
+    transparent: true,
+    opacity: 0.55,
+    side: DoubleSide,
+    depthWrite: false,
+    blending: AdditiveBlending,
+  }),
 };
 const dropMats = {
   heal: new MeshBasicMaterial({ color: 0x8ffff0 }),
@@ -162,14 +212,13 @@ function syncPickupViews(game: NonNullable<RunFlow['game']>, realDt: number, tim
     if (!c.alive) continue;
     cv.shards.rotation.y += realDt * (0.75 + (c.phase % 0.4));
     cv.shards.position.y = 0.02 + Math.sin(time * 2.1 + c.phase) * 0.09;
-    let pulse = 1;
     if (c.flashSeq !== cv.lastFlash) {
       cv.lastFlash = c.flashSeq;
       cv.group.scale.setScalar(1.22);
     } else if (cv.group.scale.x > 1.001) {
       cv.group.scale.setScalar(Math.max(1, cv.group.scale.x - realDt * 2.6));
     }
-    pulse = cv.group.scale.x;
+    const pulse = cv.group.scale.x;
     const ringPulse = rsPulse(time, c.phase, pulse);
     cv.ring.scale.set(cv.radius * 1.9 * ringPulse, cv.radius * 1.9 * ringPulse, 1);
   }
@@ -254,7 +303,9 @@ function heroView(id: PlayableId): CreatureView {
 }
 
 function animView(
-  view: CreatureView, lastSeq: number, anim: { name: string | null; duration: number; seq: number },
+  view: CreatureView,
+  lastSeq: number,
+  anim: { name: string | null; duration: number; seq: number }
 ): number {
   if (anim.seq === lastSeq) return lastSeq;
   if (anim.name) view.play(anim.name as Parameters<CreatureView['play']>[0], anim.duration);
@@ -264,9 +315,13 @@ function animView(
 
 function updateCreatureView(view: CreatureView, dt: number): void {
   const r = view.root;
-  const px = r.position.x, py = r.position.y, pz = r.position.z;
+  const px = r.position.x,
+    py = r.position.y,
+    pz = r.position.z;
   const ry = r.rotation.y;
-  const sx = r.scale.x, sy = r.scale.y, sz = r.scale.z;
+  const sx = r.scale.x,
+    sy = r.scale.y,
+    sz = r.scale.z;
   r.position.set(0, 0, 0);
   r.rotation.y = 0;
   r.scale.set(1, 1, 1);
@@ -368,9 +423,22 @@ function syncGameViews(game: RunFlow['game'], realDt: number, alpha: number): vo
       const scale = TUNING.visual.enemyScale * (e.elite ? TUNING.visual.eliteScale : 1);
       view.root.scale.setScalar(scale);
       entry = {
-        view, baseScale: scale, lastAnimSeq: -1, lastFlashSeq: 0, lastHitSeq: 0,
-        squashT: 1, squashDur: TUNING.impact.squashDur, squashDirX: 0, squashDirZ: 1, squashStrength: 0,
-        blight: 1, dying: false, dyingT: 0, dyingDur: 0.7, dyingKind: 'dead', playStart: false,
+        view,
+        baseScale: scale,
+        lastAnimSeq: -1,
+        lastFlashSeq: 0,
+        lastHitSeq: 0,
+        squashT: 1,
+        squashDur: TUNING.impact.squashDur,
+        squashDirX: 0,
+        squashDirZ: 1,
+        squashStrength: 0,
+        blight: 1,
+        dying: false,
+        dyingT: 0,
+        dyingDur: 0.7,
+        dyingKind: 'dead',
+        playStart: false,
       };
       enemyViews.set(e.id, entry);
     }
@@ -414,17 +482,17 @@ function syncGameViews(game: RunFlow['game'], realDt: number, alpha: number): vo
       view.root.scale.set(
         b * (1 - comp * wx + bulge * (1 - wx)),
         b * (1 + bulge * 0.55),
-        b * (1 - comp * wz + bulge * (1 - wz)),
+        b * (1 - comp * wz + bulge * (1 - wz))
       );
     } else {
       view.root.scale.setScalar(entry.baseScale);
     }
     const purified = e.isBoss && (e.state as string) === 'purified';
-    const targetBlight = purified ? 0 : (e.wavering ? Math.max(0, 1 - e.tameProgress * 0.85) : 1);
+    const targetBlight = purified ? 0 : e.wavering ? Math.max(0, 1 - e.tameProgress * 0.85) : 1;
     entry.blight += (targetBlight - entry.blight) * Math.min(1, realDt * 2.2);
     view.setBlight(entry.blight);
     view.setDissolve(0);
-    view.setOutline(e.wavering ? TUNING.visual.tameOutline : (e.elite ? TUNING.visual.eliteOutline : null));
+    view.setOutline(e.wavering ? TUNING.visual.tameOutline : e.elite ? TUNING.visual.eliteOutline : null);
     updateCreatureView(view, realDt);
   }
   // removed enemies fade out
@@ -479,10 +547,17 @@ function syncGameViews(game: RunFlow['game'], realDt: number, alpha: number): vo
       const view = createCreature(a.wild as CreatureId);
       stage.scene.add(view.root);
       view.root.scale.setScalar(TUNING.visual.enemyScale * (1 + TUNING.assist.levelVisualStep * (a.level - 1)));
-      const ring = new Mesh(assistRingGeo, new MeshBasicMaterial({
-        color: ASSIST_COLORS[a.wild], transparent: true, opacity: 0.85,
-        side: DoubleSide, depthWrite: false, blending: AdditiveBlending,
-      }));
+      const ring = new Mesh(
+        assistRingGeo,
+        new MeshBasicMaterial({
+          color: ASSIST_COLORS[a.wild],
+          transparent: true,
+          opacity: 0.85,
+          side: DoubleSide,
+          depthWrite: false,
+          blending: AdditiveBlending,
+        })
+      );
       ring.rotation.x = -Math.PI / 2;
       stage.scene.add(ring);
       entry = { view, ring, lastAnimSeq: -1, lastFlashSeq: 0 };
@@ -535,7 +610,9 @@ function updateWorldAndAudio(realDt: number, frameIn: InputFrame): void {
   const addPush = (x: number, z: number, r: number) => {
     if (n >= 12) return;
     const p = pushPool[n++];
-    p.x = x; p.z = z; p.r = r;
+    p.x = x;
+    p.z = z;
+    p.r = r;
     pushList.push(p);
   };
   if (run && run.mode === 'title') {
@@ -571,8 +648,12 @@ async function boot(): Promise<void> {
   }
   for (const id of HERO_ORDER) heroView(id);
   heroRingMat = new MeshBasicMaterial({
-    color: 0xffd15c, transparent: true, opacity: 0.9, side: DoubleSide,
-    depthWrite: false, blending: AdditiveBlending,
+    color: 0xffd15c,
+    transparent: true,
+    opacity: 0.9,
+    side: DoubleSide,
+    depthWrite: false,
+    blending: AdditiveBlending,
   });
   heroRing = new Mesh(heroRingGeo, heroRingMat);
   heroRing.rotation.x = -Math.PI / 2;
@@ -584,7 +665,13 @@ async function boot(): Promise<void> {
   let wantedQuality = quality;
   let reloading = false;
   run = new RunFlow({
-    stage, world, vfx, audio, ui, save, seed,
+    stage,
+    world,
+    vfx,
+    audio,
+    ui,
+    save,
+    seed,
     onSettingsApplied: (s) => {
       input.aimMode = s.aim;
       wantedQuality = s.quality;
@@ -621,9 +708,13 @@ async function boot(): Promise<void> {
   if (!skipGate) gatePadPoll();
 
   // Losing focus mid-fight pauses instead of letting the meadow run on unattended.
-  const pauseOnLeave = () => { run?.requestPause(); };
+  const pauseOnLeave = () => {
+    run?.requestPause();
+  };
   window.addEventListener('blur', pauseOnLeave);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pauseOnLeave(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pauseOnLeave();
+  });
 
   // --- debug API (dev builds only) ---
   if (import.meta.env.DEV) {
@@ -641,15 +732,44 @@ async function boot(): Promise<void> {
           director: g.director.state,
           wave: g.director.waveIndex,
           enemies: g.enemies.map((e) => ({
-            id: e.id, wild: e.wild, hp: Math.round(e.hp), maxHp: e.maxHp, state: e.state,
-            x: Number(e.x.toFixed(2)), z: Number(e.z.toFixed(2)), mark: e.mark, wavering: e.wavering,
+            id: e.id,
+            wild: e.wild,
+            hp: Math.round(e.hp),
+            maxHp: e.maxHp,
+            state: e.state,
+            x: Number(e.x.toFixed(2)),
+            z: Number(e.z.toFixed(2)),
+            mark: e.mark,
+            wavering: e.wavering,
             phase: e.isBoss ? (e as import('./game/entities.ts').BossState).phase : undefined,
           })),
-          boss: g.boss ? { hp: Math.round(g.boss.hp), maxHp: g.boss.maxHp, phase: g.boss.phase, state: g.boss.state, x: Number(g.boss.x.toFixed(1)), z: Number(g.boss.z.toFixed(1)) } : null,
+          boss: g.boss
+            ? {
+                hp: Math.round(g.boss.hp),
+                maxHp: g.boss.maxHp,
+                phase: g.boss.phase,
+                state: g.boss.state,
+                x: Number(g.boss.x.toFixed(1)),
+                z: Number(g.boss.z.toFixed(1)),
+              }
+            : null,
           heroes: g.heroes.map((h) => ({
-            id: h.id, hp: Math.round(h.hp), maxHp: h.maxHp, active: h.active, down: h.down,
-            x: Number(h.x.toFixed(2)), z: Number(h.z.toFixed(2)), yaw: Number(h.yaw.toFixed(2)), attacking: h.attacking,
-            element: h.element, dodgeCharges: h.dodgeCharges, cooldowns: { q: Number(h.cooldowns.q.toFixed(2)), e: Number(h.cooldowns.e.toFixed(2)), swap: Number(h.cooldowns.swap.toFixed(2)) },
+            id: h.id,
+            hp: Math.round(h.hp),
+            maxHp: h.maxHp,
+            active: h.active,
+            down: h.down,
+            x: Number(h.x.toFixed(2)),
+            z: Number(h.z.toFixed(2)),
+            yaw: Number(h.yaw.toFixed(2)),
+            attacking: h.attacking,
+            element: h.element,
+            dodgeCharges: h.dodgeCharges,
+            cooldowns: {
+              q: Number(h.cooldowns.q.toFixed(2)),
+              e: Number(h.cooldowns.e.toFixed(2)),
+              swap: Number(h.cooldowns.swap.toFixed(2)),
+            },
           })),
           activeIndex: g.activeIndex,
           boons: Array.from(g.boons),
@@ -792,10 +912,18 @@ async function boot(): Promise<void> {
         for (const e of g.enemies) {
           if (e.state === 'dead' || e.state === 'purified' || e.graceT > 0) continue;
           const d = Math.hypot(e.x - h.x, e.z - h.z);
-          if (d < bestD) { bestD = d; best = e; }
+          if (d < bestD) {
+            bestD = d;
+            best = e;
+          }
         }
         if (!best) return 'none';
-        damageEnemy(g, best, 2, element, 'debug', { heroHit: true, silentNumber: true, silentSound: true, noImpact: true });
+        damageEnemy(g, best, 2, element, 'debug', {
+          heroHit: true,
+          silentNumber: true,
+          silentSound: true,
+          noImpact: true,
+        });
         return `${best.id}:${element}:${best.mark ?? ''}`;
       },
       debugTame(wild: 'fernhop' | 'zephyrPip' | 'honeyguard'): string {
@@ -816,7 +944,6 @@ async function boot(): Promise<void> {
 
   if (gatePadRaf) {
     cancelAnimationFrame(gatePadRaf);
-    gatePadRaf = 0;
   }
   // Not awaited: the meadow must already be moving behind the "press any key" screen.
   void run.boot({ skipGate, autoplay, skipTo, team: urlTeam }).then(() => {
@@ -881,7 +1008,10 @@ async function boot(): Promise<void> {
       if (heroRing) heroRing.visible = false;
       // hide game entities while on title
       for (const entry of enemyViews.values()) entry.view.root.visible = false;
-      for (const entry of assistViews.values()) { entry.view.root.visible = false; entry.ring.visible = false; }
+      for (const entry of assistViews.values()) {
+        entry.view.root.visible = false;
+        entry.ring.visible = false;
+      }
       updateTitleHeroes(rawDt);
     } else if (run.game) {
       const alpha = run.game.alpha;

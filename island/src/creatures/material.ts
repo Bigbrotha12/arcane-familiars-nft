@@ -61,7 +61,7 @@ const FOG_UNIFORMS = (): Record<string, THREE.IUniform> => ({
 
 function bindState(
   material: THREE.ShaderMaterial,
-  apply: (u: Record<string, THREE.IUniform>, st: CreatureRenderState) => void,
+  apply: (u: Record<string, THREE.IUniform>, st: CreatureRenderState) => void
 ): void {
   material.onBeforeRender = (_renderer, _scene, _camera, _geometry, object) => {
     const st = (object.userData as { creatureState?: CreatureRenderState }).creatureState;
@@ -471,7 +471,10 @@ export interface FaceMaterialOpts {
   blightB?: [number, number, number];
 }
 
-export function createFaceMaterial(opts: FaceMaterialOpts): { material: THREE.ShaderMaterial; texture: THREE.CanvasTexture } {
+export function createFaceMaterial(opts: FaceMaterialOpts): {
+  material: THREE.ShaderMaterial;
+  texture: THREE.CanvasTexture;
+} {
   const texture = createEyeTexture(opts.palette, opts.heavyLid ?? false);
   const blightA = opts.blightA ?? [0.36, 0.12, 0.78];
   const blightB = opts.blightB ?? [0.92, 0.62, 1.0];

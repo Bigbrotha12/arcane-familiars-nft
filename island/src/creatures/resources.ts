@@ -14,7 +14,17 @@ import {
   createSmearMaterial,
 } from './material.ts';
 
-export type ExtraRole = 'static' | 'flame' | 'crescentCore' | 'crescentHalo' | 'stars' | 'honeycomb' | 'runes' | 'thorns' | 'vines' | 'blossoms';
+export type ExtraRole =
+  | 'static'
+  | 'flame'
+  | 'crescentCore'
+  | 'crescentHalo'
+  | 'stars'
+  | 'honeycomb'
+  | 'runes'
+  | 'thorns'
+  | 'vines'
+  | 'blossoms';
 
 export interface ExtraDef {
   kind: 'boneMesh' | 'skinned';
@@ -135,7 +145,9 @@ function buildCombinedGeometry(base: THREE.BufferGeometry): THREE.BufferGeometry
   }
   const idxArr = v * 2 < 65536 ? new Uint16Array(tri * 2 * 3) : new Uint32Array(tri * 2 * 3);
   for (let t = 0; t < tri; t++) {
-    const a = index.getX(t * 3), b = index.getX(t * 3 + 1), c = index.getX(t * 3 + 2);
+    const a = index.getX(t * 3),
+      b = index.getX(t * 3 + 1),
+      c = index.getX(t * 3 + 2);
     idxArr[t * 3] = a;
     idxArr[t * 3 + 1] = b;
     idxArr[t * 3 + 2] = c;
@@ -179,7 +191,7 @@ function pushGeo(
   eye: number,
   eyeCenter: Vec3 | null,
   useUV: boolean,
-  boneIdx: number,
+  boneIdx: number
 ): void {
   const g = geo.index ? geo.toNonIndexed() : geo;
   const pos = g.attributes.position as THREE.BufferAttribute;
@@ -208,7 +220,10 @@ function tubeGeo(points: THREE.Vector3[], radius: number, tubularSegments: numbe
 function buildFaceGeometry(asset: CreatureAsset, profile: CreatureProfile): THREE.BufferGeometry {
   const out: MergeParts = { pos: [], col: [], uv: [], eye: [], eyeC: [], joints: [], weights: [] };
   const headIdx = asset.bones.findIndex((b) => b.name === 'head');
-  const jawIdx = Math.max(0, asset.bones.findIndex((b) => b.name === 'jaw'));
+  const jawIdx = Math.max(
+    0,
+    asset.bones.findIndex((b) => b.name === 'jaw')
+  );
 
   // Eye domes (bind model space, weighted to head)
   const eyeSpec = profile.eyes;
@@ -224,18 +239,16 @@ function buildFaceGeometry(asset: CreatureAsset, profile: CreatureProfile): THRE
     dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), eyeSpec.yawOut * side);
     dir.normalize();
     const q = normalQuat([dir.x, dir.y, dir.z]);
-    if (eyeSpec.pitch !== 0) q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), eyeSpec.pitch));
+    if (eyeSpec.pitch !== 0)
+      q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), eyeSpec.pitch));
     const center = pos.clone().addScaledVector(dir, -eyeSpec.depth * 0.3);
     const ec: Vec3 = [center.x, center.y, center.z];
-    const m = new THREE.Matrix4().compose(
-      center,
-      q,
-      new THREE.Vector3(eyeSpec.rx, eyeSpec.ry, eyeSpec.depth),
-    );
+    const m = new THREE.Matrix4().compose(center, q, new THREE.Vector3(eyeSpec.rx, eyeSpec.ry, eyeSpec.depth));
     const v = new THREE.Vector3();
     for (let i = 0; i < eyePos.count; i++) {
       v.fromBufferAttribute(eyePos, i);
-      const u = 0.5 + v.x * 0.5, w = 0.5 + v.y * 0.5;
+      const u = 0.5 + v.x * 0.5,
+        w = 0.5 + v.y * 0.5;
       v.applyMatrix4(m);
       out.pos.push(v.x, v.y, v.z);
       out.col.push(1, 1, 1);
@@ -257,7 +270,7 @@ function buildFaceGeometry(asset: CreatureAsset, profile: CreatureProfile): THRE
     const m = new THREE.Matrix4().compose(
       p,
       normalQuat([nn.x, nn.y, nn.z]),
-      new THREE.Vector3(profile.face.nose.r[0], profile.face.nose.r[1], profile.face.nose.r[2]),
+      new THREE.Vector3(profile.face.nose.r[0], profile.face.nose.r[1], profile.face.nose.r[2])
     );
     pushGeo(out, g, m, linearTriple(profile.face.nose.color), 0, null, false, headIdx);
     g.dispose();
@@ -300,7 +313,7 @@ function buildFaceGeometry(asset: CreatureAsset, profile: CreatureProfile): THRE
     const m = new THREE.Matrix4().compose(
       new THREE.Vector3(mi.center[0], mi.center[1], mi.center[2]),
       new THREE.Quaternion(),
-      new THREE.Vector3(mi.radii[0], mi.radii[1], mi.radii[2]),
+      new THREE.Vector3(mi.radii[0], mi.radii[1], mi.radii[2])
     );
     pushGeo(out, g, m, linearTriple(mi.color), 0, null, false, jawIdx);
     g.dispose();
@@ -385,7 +398,8 @@ function starShape(points: number, inner: number, outer: number): THREE.Shape {
   for (let i = 0; i < points * 2; i++) {
     const r = i % 2 === 0 ? outer : inner;
     const a = (i / (points * 2)) * Math.PI * 2 + Math.PI / 2;
-    const x = Math.cos(a) * r, y = Math.sin(a) * r;
+    const x = Math.cos(a) * r,
+      y = Math.sin(a) * r;
     if (i === 0) s.moveTo(x, y);
     else s.lineTo(x, y);
   }
@@ -403,9 +417,13 @@ function buildStarsGeometry(profile: CreatureProfile, asset: CreatureAsset): THR
       const p = new THREE.Vector3(
         m.pos[0] + n.x * 0.012 * (profile.height / 1.5),
         m.pos[1] + n.y * 0.012 * (profile.height / 1.5),
-        m.pos[2] + n.z * 0.012 * (profile.height / 1.5),
+        m.pos[2] + n.z * 0.012 * (profile.height / 1.5)
       );
-      const mtx = new THREE.Matrix4().compose(p, normalQuat([n.x, n.y, n.z]), new THREE.Vector3(m.size, m.size, m.size));
+      const mtx = new THREE.Matrix4().compose(
+        p,
+        normalQuat([n.x, n.y, n.z]),
+        new THREE.Vector3(m.size, m.size, m.size)
+      );
       parts.push({ geo: g, matrix: mtx, color: 0xffcf36, bone: m.bone });
     }
   }
@@ -425,13 +443,11 @@ function buildHoneycombGeometry(profile: CreatureProfile, asset: CreatureAsset):
   for (const grp of profile.honeycomb ?? []) {
     for (const cell of grp.cells) {
       const d = new THREE.Vector3(cell[0], cell[1], cell[2]);
-      const ex = d.x / grp.radii[0], ey = d.y / grp.radii[1], ez = d.z / grp.radii[2];
+      const ex = d.x / grp.radii[0],
+        ey = d.y / grp.radii[1],
+        ez = d.z / grp.radii[2];
       const t = 1 / Math.sqrt(ex * ex + ey * ey + ez * ez);
-      const pos = new THREE.Vector3(
-        grp.center[0] + d.x * t,
-        grp.center[1] + d.y * t,
-        grp.center[2] + d.z * t,
-      );
+      const pos = new THREE.Vector3(grp.center[0] + d.x * t, grp.center[1] + d.y * t, grp.center[2] + d.z * t);
       const normal = new THREE.Vector3(ex, ey, ez).normalize();
       pos.addScaledVector(normal, 0.014);
       const q = new THREE.Quaternion().setFromUnitVectors(yAxis, normal);
@@ -452,11 +468,21 @@ function buildBlossomsGeometry(profile: CreatureProfile, asset: CreatureAsset): 
     const fsize = fl.size * 1.16;
     const center = new THREE.Vector3(fl.pos[0], fl.pos[1], fl.pos[2]).addScaledVector(n, fsize * 0.12);
     const baseM = new THREE.Matrix4().compose(center, q, new THREE.Vector3(1, 1, 1));
-    const add = (lx: number, ly: number, lz: number, sx: number, sy: number, sz: number, rz: number, rz2: number, color: number) => {
+    const add = (
+      lx: number,
+      ly: number,
+      lz: number,
+      sx: number,
+      sy: number,
+      sz: number,
+      rz: number,
+      rz2: number,
+      color: number
+    ) => {
       const local = new THREE.Matrix4().compose(
         new THREE.Vector3(lx, ly, lz),
         new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, rz2)),
-        new THREE.Vector3(sx, sy, sz),
+        new THREE.Vector3(sx, sy, sz)
       );
       const m = baseM.clone().multiply(local);
       parts.push({ geo: sphere, matrix: m, color, bone: fl.bone });
@@ -498,7 +524,7 @@ function buildVinesGeometry(profile: CreatureProfile, asset: CreatureAsset): THR
       const m = new THREE.Matrix4().compose(
         lp,
         new THREE.Quaternion().setFromEuler(new THREE.Euler(0.2, side * 0.4, side * 0.7)),
-        new THREE.Vector3(0.085, 0.054, 0.032),
+        new THREE.Vector3(0.085, 0.054, 0.032)
       );
       parts.push({ geo: leaf, matrix: m, color: i % 2 === 0 ? 0x8cc44a : 0x6fa83c, bone: vine.bone });
     }
@@ -526,16 +552,23 @@ function buildRunesGeometry(profile: CreatureProfile, asset: CreatureAsset): THR
   const projectOnBeam = (bone: string, pos: Vec3): { point: THREE.Vector3; tangent: THREE.Vector3; t: number } => {
     const beam = beamCache.get(bone)!;
     const p = new THREE.Vector3(pos[0], pos[1], pos[2]);
-    let bestD = Infinity, bestPoint = p.clone(), bestTan = new THREE.Vector3(1, 0, 0), bestT = 0;
+    let bestD = Infinity,
+      bestPoint = p.clone(),
+      bestTan = new THREE.Vector3(1, 0, 0),
+      bestT = 0;
     for (let i = 0; i < beam.pts.length - 1; i++) {
-      const a = beam.pts[i], b = beam.pts[i + 1];
+      const a = beam.pts[i],
+        b = beam.pts[i + 1];
       const ab = b.clone().sub(a);
       const l2 = ab.lengthSq();
       const t = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / l2));
       const q = a.clone().addScaledVector(ab, t);
       const d = q.distanceToSquared(p);
       if (d < bestD) {
-        bestD = d; bestPoint = q; bestTan = ab.clone().normalize(); bestT = (i + t) / (beam.pts.length - 1);
+        bestD = d;
+        bestPoint = q;
+        bestTan = ab.clone().normalize();
+        bestT = (i + t) / (beam.pts.length - 1);
       }
     }
     return { point: bestPoint, tangent: bestTan, t: bestT };
@@ -562,7 +595,11 @@ function buildRunesGeometry(profile: CreatureProfile, asset: CreatureAsset): THR
       const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, r.pos[0] >= 0 ? 0.45 : -0.45, 0.25));
       const pBind = new THREE.Vector3(r.pos[0], r.pos[1], r.pos[2]);
       const mRing = new THREE.Matrix4().compose(pBind, q, new THREE.Vector3(1, 1, 1));
-      const mBar = new THREE.Matrix4().compose(pBind.clone().add(new THREE.Vector3(0, 0, 0.02)), q, new THREE.Vector3(1, 1, 1));
+      const mBar = new THREE.Matrix4().compose(
+        pBind.clone().add(new THREE.Vector3(0, 0, 0.02)),
+        q,
+        new THREE.Vector3(1, 1, 1)
+      );
       parts.push({ geo: ring, matrix: mRing, color: 0x35d8ff, bone });
       parts.push({ geo: bar, matrix: mBar, color: 0x7feaff, bone });
       void rest;
@@ -613,7 +650,8 @@ function buildThornsGeometry(profile: CreatureProfile, asset: CreatureAsset): TH
 
 // --- Crescent (tapered glowing arc) ---
 function buildCrescentGeometry(): THREE.BufferGeometry {
-  const segs = 28, radial = 7;
+  const segs = 28,
+    radial = 7;
   const arc = Math.PI * 1.28;
   const a0 = -arc * 0.5;
   const pos: number[] = [];
@@ -623,7 +661,8 @@ function buildCrescentGeometry(): THREE.BufferGeometry {
   for (let i = 0; i <= segs; i++) {
     const t = i / segs;
     const ang = a0 + arc * t;
-    const cx = Math.cos(ang), sy = Math.sin(ang);
+    const cx = Math.cos(ang),
+      sy = Math.sin(ang);
     const tube = 0.085 * Math.pow(Math.sin(Math.PI * t), 0.65) + 0.002;
     for (let j = 0; j < radial; j++) {
       const phi = (j / radial) * Math.PI * 2;
@@ -653,7 +692,15 @@ function buildCrescentGeometry(): THREE.BufferGeometry {
 // --- Flame: merged layered tongues with height gradient vertex colors ---
 function buildFlameGeometry(): THREE.BufferGeometry {
   const tongues: {
-    x: number; z: number; h: number; rad: number; rotZ: number; rotX: number; yaw: number; bend: number; inner: boolean;
+    x: number;
+    z: number;
+    h: number;
+    rad: number;
+    rotZ: number;
+    rotX: number;
+    yaw: number;
+    bend: number;
+    inner: boolean;
   }[] = [
     { x: 0, z: -0.04, h: 1.06, rad: 0.48, rotZ: 0, rotX: -0.16, yaw: 0, bend: -0.16, inner: false },
     { x: -0.23, z: 0.0, h: 0.84, rad: 0.36, rotZ: 0.42, rotX: -0.04, yaw: 1.2, bend: 0.26, inner: false },
@@ -663,15 +710,31 @@ function buildFlameGeometry(): THREE.BufferGeometry {
     { x: 0.1, z: 0.15, h: 0.58, rad: 0.24, rotZ: -0.16, rotX: 0.22, yaw: 2.0, bend: 0.1, inner: true },
     { x: -0.05, z: 0.03, h: 0.98, rad: 0.23, rotZ: -0.1, rotX: -0.22, yaw: 2.8, bend: 0.22, inner: true },
   ];
-  const outerStops: [number, number][] = [[0, 0xff3c04], [0.42, 0xff6a0c], [0.78, 0xffa514], [1, 0xffdd3a]];
-  const innerStops: [number, number][] = [[0, 0xff9a1a], [0.5, 0xffc83a], [0.82, 0xffe97a], [1, 0xfff6c0]];
+  const outerStops: [number, number][] = [
+    [0, 0xff3c04],
+    [0.42, 0xff6a0c],
+    [0.78, 0xffa514],
+    [1, 0xffdd3a],
+  ];
+  const innerStops: [number, number][] = [
+    [0, 0xff9a1a],
+    [0.5, 0xffc83a],
+    [0.82, 0xffe97a],
+    [1, 0xfff6c0],
+  ];
   const stops = (list: [number, number][], t: number): [number, number, number] => {
-    let a = list[0], b = list[list.length - 1];
+    let a = list[0],
+      b = list[list.length - 1];
     for (let i = 0; i < list.length - 1; i++) {
-      if (t >= list[i][0] && t <= list[i + 1][0]) { a = list[i]; b = list[i + 1]; break; }
+      if (t >= list[i][0] && t <= list[i + 1][0]) {
+        a = list[i];
+        b = list[i + 1];
+        break;
+      }
     }
     const f = b[0] === a[0] ? 0 : (t - a[0]) / (b[0] - a[0]);
-    const ca = hexColor(a[1]), cb = hexColor(b[1]);
+    const ca = hexColor(a[1]),
+      cb = hexColor(b[1]);
     return [ca.r + (cb.r - ca.r) * f, ca.g + (cb.g - ca.g) * f, ca.b + (cb.b - ca.b) * f];
   };
   const unitPts = [
@@ -697,8 +760,8 @@ function buildFlameGeometry(): THREE.BufferGeometry {
       v.fromBufferAttribute(p, i);
       const ty = v.y;
       let px = v.x * t.rad;
-      let pz = v.z * t.rad;
-      let py = ty * t.h;
+      const pz = v.z * t.rad;
+      const py = ty * t.h;
       px += t.bend * Math.pow(ty, 1.8);
       const out = v.clone().set(px, py, pz).applyQuaternion(q);
       pos.push(out.x + t.x, out.y, out.z + t.z);
@@ -710,7 +773,8 @@ function buildFlameGeometry(): THREE.BufferGeometry {
     lathe.dispose();
     if (g !== lathe) g.dispose();
   }
-  void vOff; void idx;
+  void vOff;
+  void idx;
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('aColor', new THREE.Float32BufferAttribute(col, 3));
@@ -745,7 +809,9 @@ function buildCollarGeometry(profile: CreatureProfile, asset: CreatureAsset): TH
   const torus = new THREE.TorusGeometry(cm.radius, cm.tube, 10, 28);
   torus.rotateX(Math.PI / 2);
   const bandM = new THREE.Matrix4().makeTranslation(
-    cm.center[0] - rest[0], cm.center[1] - rest[1], cm.center[2] - rest[2],
+    cm.center[0] - rest[0],
+    cm.center[1] - rest[1],
+    cm.center[2] - rest[2]
   );
   append(torus, bandM, cm.color);
   torus.dispose();
@@ -753,7 +819,7 @@ function buildCollarGeometry(profile: CreatureProfile, asset: CreatureAsset): TH
   const gemM = new THREE.Matrix4().compose(
     new THREE.Vector3(cm.gemPos[0] - rest[0], cm.gemPos[1] - rest[1], cm.gemPos[2] - rest[2]),
     new THREE.Quaternion(),
-    new THREE.Vector3(cm.gemScale, cm.gemScale * 1.25, cm.gemScale * 0.55),
+    new THREE.Vector3(cm.gemScale, cm.gemScale * 1.25, cm.gemScale * 0.55)
   );
   append(gem, gemM, cm.gemColor);
   gem.dispose();
@@ -783,7 +849,8 @@ function buildSmearGeometry(): THREE.BufferGeometry {
       const tx = 2 * u * (p1.x - p0.x) + 2 * t * (p2.x - p1.x);
       const ty = 2 * u * (p1.y - p0.y) + 2 * t * (p2.y - p1.y);
       const l = Math.hypot(tx, ty) || 1;
-      const nx = -ty / l, ny = tx / l;
+      const nx = -ty / l,
+        ny = tx / l;
       const w = 0.05 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.05)), 0.55) + 0.004;
       pos.push(x + nx * w, y + ny * w, 0, x - nx * w, y - ny * w, 0);
       col.push(1, 1, 1, 1, 1, 1);
@@ -827,8 +894,14 @@ function buildResources(id: CreatureId, loaded: LoadedCreature): SpeciesResource
   const extraGeos: THREE.BufferGeometry[] = [];
   const extraMats: THREE.Material[] = [];
 
-  const addGeo = <T extends THREE.BufferGeometry>(g: T): T => { extraGeos.push(g); return g; };
-  const addMat = <T extends THREE.Material>(m: T): T => { extraMats.push(m); return m; };
+  const addGeo = <T extends THREE.BufferGeometry>(g: T): T => {
+    extraGeos.push(g);
+    return g;
+  };
+  const addMat = <T extends THREE.Material>(m: T): T => {
+    extraMats.push(m);
+    return m;
+  };
 
   if (profile.tailFlame) {
     const f = profile.tailFlame;
@@ -843,12 +916,24 @@ function buildResources(id: CreatureId, loaded: LoadedCreature): SpeciesResource
     const haloMat = addMat(createGlowMaterial({ color: 0x7fe4ff, baseOpacity: 0.42, pulse: 0.24 }));
     const base = 0.27 * c.scale;
     extras.push({
-      kind: 'boneMesh', role: 'crescentCore', bone: 'tail5', bindPos: c.anchor,
-      bindQuat: [-0.26, 0.17, 0.13, 0.94], geo, mat: coreMat, baseScale: base,
+      kind: 'boneMesh',
+      role: 'crescentCore',
+      bone: 'tail5',
+      bindPos: c.anchor,
+      bindQuat: [-0.26, 0.17, 0.13, 0.94],
+      geo,
+      mat: coreMat,
+      baseScale: base,
     });
     extras.push({
-      kind: 'boneMesh', role: 'crescentHalo', bone: 'tail5', bindPos: c.anchor,
-      bindQuat: [-0.26, 0.17, 0.13, 0.94], geo, mat: haloMat, baseScale: base * 1.42,
+      kind: 'boneMesh',
+      role: 'crescentHalo',
+      bone: 'tail5',
+      bindPos: c.anchor,
+      bindQuat: [-0.26, 0.17, 0.13, 0.94],
+      geo,
+      mat: haloMat,
+      baseScale: base * 1.42,
     });
   }
   if (profile.starMarks || profile.chestStar) {

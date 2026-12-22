@@ -74,16 +74,18 @@ export class Director {
   }
 
   private formationPositions(
-    game: Game, formation: Formation, entries: WaveEntry[], idx: number,
+    game: Game,
+    formation: Formation,
+    entries: WaveEntry[],
+    idx: number
   ): { x: number; z: number }[] {
     const center = game.isletCenter(this.islet);
     const R = game.arenaBaseRadius;
     const hero = game.activeHero();
     const hx = hero.x - center.x;
     const hz = hero.z - center.z;
-    const farAngle = Math.hypot(hx, hz) > 0.8
-      ? Math.atan2(center.x - hero.x, center.z - hero.z)
-      : game.rng() * Math.PI * 2;
+    const farAngle =
+      Math.hypot(hx, hz) > 0.8 ? Math.atan2(center.x - hero.x, center.z - hero.z) : game.rng() * Math.PI * 2;
     const polar = (angle: number, radius: number) => ({
       x: center.x + Math.sin(angle) * radius,
       z: center.z + Math.cos(angle) * radius,
@@ -116,7 +118,8 @@ export class Director {
       return result;
     }
     if (formation === 'ring' || formation === 'elite') {
-      const phase = formation === 'elite' ? farAngle + Math.PI * 0.75 : farAngle + Math.PI / Math.max(1, total) + game.rng() * 0.25;
+      const phase =
+        formation === 'elite' ? farAngle + Math.PI * 0.75 : farAngle + Math.PI / Math.max(1, total) + game.rng() * 0.25;
       const rad = R * (formation === 'elite' ? 0.5 : 0.6);
       for (let i = 0; i < entry.count; i++) {
         const k = entryOffset + i;

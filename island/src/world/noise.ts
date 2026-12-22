@@ -67,7 +67,14 @@ export function mulberry32(seed: number): () => number {
   };
 }
 
-export function distToSegment(px: number, pz: number, ax: number, az: number, bx: number, bz: number): {
+export function distToSegment(
+  px: number,
+  pz: number,
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number
+): {
   dist: number;
   t: number;
 } {

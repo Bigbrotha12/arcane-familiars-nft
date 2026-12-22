@@ -2,25 +2,59 @@ import { Vector3 } from 'three';
 import { ELEMENT_COLOR } from '../core/contracts.ts';
 import type { DeniedCounts } from '../core/contracts.ts';
 import type {
-  Element, Islet, ProjectileView, TelegraphShape, TelegraphView, VfxName, WildId,
+  Element,
+  Islet,
+  ProjectileView,
+  TelegraphShape,
+  TelegraphView,
+  VfxName,
+  WildId,
 } from '../core/contracts.ts';
 import type {
-  AssistState, BossState, CrystalDrop, CrystalState, Decoy, DelayedStrike, EnemyState, GameEvent, GameStats,
-  GoneRecord, GustZone, HealPool, HeroState, InputFrame, ProjectileState, RingAttack, SimDeps, WaveEffect,
+  AssistState,
+  BossState,
+  CrystalDrop,
+  CrystalState,
+  Decoy,
+  DelayedStrike,
+  EnemyState,
+  GameEvent,
+  GameStats,
+  GoneRecord,
+  GustZone,
+  HealPool,
+  HeroState,
+  InputFrame,
+  ProjectileState,
+  RingAttack,
+  SimDeps,
+  WaveEffect,
 } from './entities.ts';
-import {
-  DEFAULT_ISLETS, clearInputFrame, createInputFrame, makeAnim,
-} from './entities.ts';
-import {
-  BOON_BY_ID, FIXED_DT, HEROES, TUNING, tokensForIslet,
-} from './tuning.ts';
-import { clamp, damp, dist, elementBurst, mulberry32, randRange, wrapAngle, yawFromDir } from './util.ts';
+import { DEFAULT_ISLETS, clearInputFrame, createInputFrame } from './entities.ts';
+import { BOON_BY_ID, FIXED_DT, TUNING, tokensForIslet } from './tuning.ts';
+import { clamp, dist, elementBurst, mulberry32, wrapAngle, yawFromDir } from './util.ts';
 import type { Rng } from './util.ts';
 import {
-  cancelEnemyAttack, damageEnemy, damageHero, downHero, healHero, healTeam, purifyBoss, sfx, showDamageNumber, triggerSteamAt as triggerSteamImpl,
+  cancelEnemyAttack,
+  damageEnemy,
+  damageHero,
+  downHero,
+  healHero,
+  healTeam,
+  sfx,
+  showDamageNumber,
+  triggerSteamAt as triggerSteamImpl,
 } from './combat.ts';
 import {
-  createBuffers, createHeroStates, createLatch, clearLatch, latchFrame, placeHeroes, tickHeroTimers, updateActiveHero, healHeroById,
+  createBuffers,
+  createHeroStates,
+  createLatch,
+  clearLatch,
+  latchFrame,
+  placeHeroes,
+  tickHeroTimers,
+  updateActiveHero,
+  healHeroById,
 } from './heroes.ts';
 import { spawnEnemy, updateEnemies } from './enemies.ts';
 import { createBossState, startBossPhase } from './boss.ts';
@@ -37,10 +71,16 @@ export interface SpawnProjectileParams {
   element: Element;
   owner: 'hero' | 'enemy';
   source: string;
-  x: number; y: number; z: number;
-  dirX: number; dirZ: number;
-  speed: number; radius: number; damage: number;
-  maxT: number; homing: number;
+  x: number;
+  y: number;
+  z: number;
+  dirX: number;
+  dirZ: number;
+  speed: number;
+  radius: number;
+  damage: number;
+  maxT: number;
+  homing: number;
   assistWild?: import('../core/contracts.ts').WildId;
   ignoreHero?: boolean;
 }
@@ -94,7 +134,9 @@ export class Game {
   surfaceTick = 0;
   impact = new ImpactAccumulator();
   hitStopBudget = new HitStopBudget(
-    TUNING.impact.hitStopBudgetCap, TUNING.impact.hitStopRefillPerSec, TUNING.impact.hitStopMinGrant,
+    TUNING.impact.hitStopBudgetCap,
+    TUNING.impact.hitStopRefillPerSec,
+    TUNING.impact.hitStopMinGrant
   );
   denied: DeniedCounts = { q: 0, e: 0, dodge: 0, swap: 0 };
   denyPending = { q: false, e: false, dodge: false, swap: false };
@@ -117,7 +159,15 @@ export class Game {
   boons = new Set<string>();
   boonOrder: string[] = [];
   stats: GameStats = {
-    spawned: 0, defeated: 0, tamed: [], reactions: 0, damageBySource: {}, damageBySourceWhileAlly: {}, damageTakenBySource: {}, deathsByIslet: {}, hurtCount: 0,
+    spawned: 0,
+    defeated: 0,
+    tamed: [],
+    reactions: 0,
+    damageBySource: {},
+    damageBySourceWhileAlly: {},
+    damageTakenBySource: {},
+    deathsByIslet: {},
+    hurtCount: 0,
   };
   tutorialFlags = { moved: false, attacked: false, dodged: false, swapped: false, reacted: false, tamed: false };
   combo = 0;
@@ -158,7 +208,11 @@ export class Game {
 
   team: import('../core/contracts.ts').PlayableId[] = ['cinderKit', 'cometPup', 'rippleDrake'];
 
-  constructor(deps: SimDeps, seed: number, team: readonly import('../core/contracts.ts').PlayableId[] = ['cinderKit', 'cometPup', 'rippleDrake']) {
+  constructor(
+    deps: SimDeps,
+    seed: number,
+    team: readonly import('../core/contracts.ts').PlayableId[] = ['cinderKit', 'cometPup', 'rippleDrake']
+  ) {
     this.world = deps.world;
     this.vfx = deps.vfx;
     this.audio = deps.audio;
@@ -175,7 +229,11 @@ export class Game {
 
   private onWorldSteam(x: number, z: number): void {
     if (this.mode !== 'playing' || this.paused) return;
-    if (this.time - this.lastSteamT < TUNING.surface.steamThrottle && dist(x, z, this.lastSteamX, this.lastSteamZ) < 3.5) return;
+    if (
+      this.time - this.lastSteamT < TUNING.surface.steamThrottle &&
+      dist(x, z, this.lastSteamX, this.lastSteamZ) < 3.5
+    )
+      return;
     this.lastSteamT = this.time;
     this.lastSteamX = x;
     this.lastSteamZ = z;
@@ -237,7 +295,15 @@ export class Game {
     this.boons.clear();
     this.boonOrder = [];
     this.stats = {
-      spawned: 0, defeated: 0, tamed: [], reactions: 0, damageBySource: {}, damageBySourceWhileAlly: {}, damageTakenBySource: {}, deathsByIslet: {}, hurtCount: 0,
+      spawned: 0,
+      defeated: 0,
+      tamed: [],
+      reactions: 0,
+      damageBySource: {},
+      damageBySourceWhileAlly: {},
+      damageTakenBySource: {},
+      deathsByIslet: {},
+      hurtCount: 0,
     };
     this.tutorialFlags = { moved: false, attacked: false, dodged: false, swapped: false, reacted: false, tamed: false };
     this.combo = 0;
@@ -536,7 +602,9 @@ export class Game {
     if (phase === 2 && !this.vineTelegraph) {
       const r = TUNING.boss.vineTargetRadius;
       this.vineTelegraph = this.vfx.telegraph(
-        { kind: 'ring', x: this.arenaCenterX, z: this.arenaCenterZ, inner: r - 0.4, outer: r + 0.4 }, false, 0x10b981,
+        { kind: 'ring', x: this.arenaCenterX, z: this.arenaCenterZ, inner: r - 0.4, outer: r + 0.4 },
+        false,
+        0x10b981
       );
       this.vineTelegraph.setProgress(1);
     }
@@ -572,7 +640,10 @@ export class Game {
   electrifyAt(x: number, z: number, r: number, _dur = 3): boolean {
     const any = this.world.electrify(x, z, r);
     if (any) {
-      this.vfx.burst('lightBurst', { x, y: this.world.heightAt(x, z) + 0.3, z } as never, { radius: r * 0.5, color: 0x7dd3fc });
+      this.vfx.burst('lightBurst', { x, y: this.world.heightAt(x, z) + 0.3, z } as never, {
+        radius: r * 0.5,
+        color: 0x7dd3fc,
+      });
       sfx(this, 'lightCast', x, z, 0.55, 1.15);
     }
     return any;
@@ -580,24 +651,39 @@ export class Game {
 
   spawnGustZone(x: number, z: number): void {
     const cfg = TUNING.elite;
-    const telegraph = this.vfx.telegraph(
-      { kind: 'circle', x, z, radius: cfg.gustRadius }, false, 0x22d3ee,
-    );
+    const telegraph = this.vfx.telegraph({ kind: 'circle', x, z, radius: cfg.gustRadius }, false, 0x22d3ee);
     telegraph.setProgress(1);
-    this.gustZones.push({ x, z, r: cfg.gustRadius, t: 0, dur: cfg.gustDuration, pushSpeed: cfg.gustPushSpeed, telegraph });
-    this.vfx.burst('windBurst', { x, y: this.world.heightAt(x, z) + 0.4, z } as never, { radius: cfg.gustRadius, color: 0x22d3ee });
+    this.gustZones.push({
+      x,
+      z,
+      r: cfg.gustRadius,
+      t: 0,
+      dur: cfg.gustDuration,
+      pushSpeed: cfg.gustPushSpeed,
+      telegraph,
+    });
+    this.vfx.burst('windBurst', { x, y: this.world.heightAt(x, z) + 0.4, z } as never, {
+      radius: cfg.gustRadius,
+      color: 0x22d3ee,
+    });
     sfx(this, 'windCast', x, z, 0.45, 0.85);
   }
 
   spawnShockRing(x: number, z: number): void {
     const cfg = TUNING.elite;
-    const telegraph = this.vfx.telegraph(
-      { kind: 'ring', x, z, inner: cfg.shockInner, outer: cfg.shockRadius }, true,
-    );
+    const telegraph = this.vfx.telegraph({ kind: 'ring', x, z, inner: cfg.shockInner, outer: cfg.shockRadius }, true);
     telegraph.setProgress(0);
     this.ringAttacks.push({
-      x, z, radius: cfg.shockRadius, innerR: cfg.shockInner, delay: cfg.shockDelay,
-      t: 0, damage: cfg.shockDamage, source: 'shock', telegraph, done: false,
+      x,
+      z,
+      radius: cfg.shockRadius,
+      innerR: cfg.shockInner,
+      delay: cfg.shockDelay,
+      t: 0,
+      damage: cfg.shockDamage,
+      source: 'shock',
+      telegraph,
+      done: false,
     });
   }
 
@@ -605,7 +691,10 @@ export class Game {
     if (islet === 2) {
       const c = this.isletCenter(2);
       this.world.soak(c.x, c.z, 4.5);
-      this.vfx.burst('waterBurst', { x: c.x, y: this.world.heightAt(c.x, c.z) + 0.3, z: c.z } as never, { radius: 4.5, color: 0x3b9cf6 });
+      this.vfx.burst('waterBurst', { x: c.x, y: this.world.heightAt(c.x, c.z) + 0.3, z: c.z } as never, {
+        radius: 4.5,
+        color: 0x3b9cf6,
+      });
     }
   }
 
@@ -656,9 +745,18 @@ export class Game {
         if (this.crystals.some((c) => dist(c.x, c.z, x, z) < 2.2)) continue;
         const kind: CrystalState['kind'] = placed % 2 === 0 ? 'heal' : 'mote';
         this.crystals.push({
-          id: this.nextId++, islet: islIdx, x, z,
-          hp: TUNING.crystals.hp, maxHp: TUNING.crystals.hp, radius: TUNING.crystals.radius,
-          kind, alive: true, phase: this.rng() * Math.PI * 2, flashSeq: 0, noted: false,
+          id: this.nextId++,
+          islet: islIdx,
+          x,
+          z,
+          hp: TUNING.crystals.hp,
+          maxHp: TUNING.crystals.hp,
+          radius: TUNING.crystals.radius,
+          kind,
+          alive: true,
+          phase: this.rng() * Math.PI * 2,
+          flashSeq: 0,
+          noted: false,
         });
         placed++;
       }
@@ -689,12 +787,32 @@ export class Game {
   spawnProjectile(p: SpawnProjectileParams): ProjectileState {
     const state: ProjectileState = {
       id: this.nextId++,
-      kind: p.kind, element: p.element, owner: p.owner, source: p.source,
-      x: p.x, y: p.y, z: p.z, prevX: p.x, prevY: p.y, prevZ: p.z,
-      vx: p.dirX * p.speed, vz: p.dirZ * p.speed, speed: p.speed,
-      radius: p.radius, damage: p.damage, t: 0, maxT: p.maxT, homing: p.homing,
-      targetId: -1, hitIds: new Set(), hitRadius: p.radius + 0.2, view: null, dead: false, surfaceT: 0,
-      assistWild: p.assistWild ?? null, ignoreHero: !!p.ignoreHero,
+      kind: p.kind,
+      element: p.element,
+      owner: p.owner,
+      source: p.source,
+      x: p.x,
+      y: p.y,
+      z: p.z,
+      prevX: p.x,
+      prevY: p.y,
+      prevZ: p.z,
+      vx: p.dirX * p.speed,
+      vz: p.dirZ * p.speed,
+      speed: p.speed,
+      radius: p.radius,
+      damage: p.damage,
+      t: 0,
+      maxT: p.maxT,
+      homing: p.homing,
+      targetId: -1,
+      hitIds: new Set(),
+      hitRadius: p.radius + 0.2,
+      view: null,
+      dead: false,
+      surfaceT: 0,
+      assistWild: p.assistWild ?? null,
+      ignoreHero: !!p.ignoreHero,
     };
     const view: ProjectileView = this.vfx.projectile(p.element, p.radius);
     view.setPosition(p.x, p.y, p.z);
@@ -867,16 +985,26 @@ export class Game {
     if (this.mode !== 'playing') return;
     // capture previous transform for render interpolation
     for (const h of this.heroes) {
-      h.prevX = h.x; h.prevY = h.y; h.prevZ = h.z; h.prevYaw = h.yaw;
+      h.prevX = h.x;
+      h.prevY = h.y;
+      h.prevZ = h.z;
+      h.prevYaw = h.yaw;
     }
     for (const e of this.enemies) {
-      e.prevX = e.x; e.prevY = e.y; e.prevZ = e.z; e.prevYaw = e.yaw;
+      e.prevX = e.x;
+      e.prevY = e.y;
+      e.prevZ = e.z;
+      e.prevYaw = e.yaw;
     }
     for (const a of this.assists) {
-      a.prevX = a.x; a.prevZ = a.z; a.prevYaw = a.yaw;
+      a.prevX = a.x;
+      a.prevZ = a.z;
+      a.prevYaw = a.yaw;
     }
     for (const p of this.projectiles) {
-      p.prevX = p.x; p.prevY = p.y; p.prevZ = p.z;
+      p.prevX = p.x;
+      p.prevY = p.y;
+      p.prevZ = p.z;
     }
 
     this.time += dt;
@@ -1022,20 +1150,35 @@ export class Game {
           if (dist(e.x, e.z, p.x, p.z) <= p.radius + e.radius) {
             p.hitIds.add(e.id);
             const isAssist = p.source === 'assist';
-            if (isAssist && e.wavering && this.enemies.some((o) => o !== e && o.state !== 'dead' && o.state !== 'purified' && o.state !== 'spawn' && o.graceT <= 0 && !o.wavering)) continue;
+            if (
+              isAssist &&
+              e.wavering &&
+              this.enemies.some(
+                (o) =>
+                  o !== e &&
+                  o.state !== 'dead' &&
+                  o.state !== 'purified' &&
+                  o.state !== 'spawn' &&
+                  o.graceT <= 0 &&
+                  !o.wavering
+              )
+            )
+              continue;
             const dx = p.vx / (p.speed || 1);
             const dz = p.vz / (p.speed || 1);
             const dealt = damageEnemy(this, e, p.damage, isAssist ? null : p.element, p.source, {
               heroHit: !isAssist,
               knockback: isAssist ? 0.3 : 0.35,
-              dirX: dx, dirZ: dz,
+              dirX: dx,
+              dirZ: dz,
               silentNumber: isAssist,
               noImpact: isAssist,
               leaveAtOne: isAssist && e.wavering,
             });
             if (isAssist && dealt > 0) {
               const wild = p.assistWild ?? 'zephyrPip';
-              const style = wild === 'fernhop' ? 'allyFernhop' : wild === 'honeyguard' ? 'allyHoneyguard' : 'allyZephyrPip';
+              const style =
+                wild === 'fernhop' ? 'allyFernhop' : wild === 'honeyguard' ? 'allyHoneyguard' : 'allyZephyrPip';
               showDamageNumber(this, new Vector3(e.x, e.y + e.height + 0.35, e.z), `${Math.round(dealt)}`, style);
             }
             hit = true;
@@ -1043,8 +1186,11 @@ export class Game {
           }
         }
         if (hit) {
-          this.vfx.burst(p.kind === 'shard' ? 'lightBurst' : p.kind === 'assistBolt' ? 'windBurst' : 'waterBurst',
-            { x: p.x, y: p.y, z: p.z } as never, { scale: 0.55, color: this.elementColor(p.element) });
+          this.vfx.burst(
+            p.kind === 'shard' ? 'lightBurst' : p.kind === 'assistBolt' ? 'windBurst' : 'waterBurst',
+            { x: p.x, y: p.y, z: p.z } as never,
+            { scale: 0.55, color: this.elementColor(p.element) }
+          );
           this.removeProjectile(p, i, true);
         }
       } else {
@@ -1057,7 +1203,10 @@ export class Game {
             p.owner = 'hero';
             p.source = 'starGuard';
             p.element = 'light';
-            p.damage = p.kind === 'bossPetal' ? TUNING.abilities.starGuard.reflectDamage * 0.7 : TUNING.abilities.starGuard.reflectDamage;
+            p.damage =
+              p.kind === 'bossPetal'
+                ? TUNING.abilities.starGuard.reflectDamage * 0.7
+                : TUNING.abilities.starGuard.reflectDamage;
             p.homing = 2.5;
             p.maxT = p.t + 1.8;
             p.hitIds.clear();
@@ -1118,7 +1267,9 @@ export class Game {
       pool.tick -= dt;
       if (pool.tick <= 0) {
         pool.tick += 0.6;
-        this.vfx.burst('heal', { x: pool.x, y: this.world.heightAt(pool.x, pool.z) + 0.5, z: pool.z } as never, { radius: pool.r * 0.5 });
+        this.vfx.burst('heal', { x: pool.x, y: this.world.heightAt(pool.x, pool.z) + 0.5, z: pool.z } as never, {
+          radius: pool.r * 0.5,
+        });
         sfx(this, 'heal', pool.x, pool.z, 0.25, 1.2);
       }
     }
@@ -1142,8 +1293,10 @@ export class Game {
           c.noted = true;
           const py = this.world.heightAt(c.x, c.z);
           showDamageNumber(
-            this, new Vector3(c.x, py + 1.35, c.z),
-            c.kind === 'heal' ? 'Full health' : 'Abilities ready', 'note',
+            this,
+            new Vector3(c.x, py + 1.35, c.z),
+            c.kind === 'heal' ? 'Full health' : 'Abilities ready',
+            'note'
           );
         }
       } else if (c.noted) {
@@ -1173,7 +1326,10 @@ export class Game {
         } else {
           hero.cooldowns.q = Math.max(0, hero.cooldowns.q - TUNING.crystals.moteCooldown);
           hero.cooldowns.e = Math.max(0, hero.cooldowns.e - TUNING.crystals.moteCooldown);
-          this.vfx.burst('lightBurst', { x: hero.x, y: py + 0.8, z: hero.z } as never, { color: 0xfbbf24, radius: 1.2 });
+          this.vfx.burst('lightBurst', { x: hero.x, y: py + 0.8, z: hero.z } as never, {
+            color: 0xfbbf24,
+            radius: 1.2,
+          });
           sfx(this, 'uiPick', hero.x, hero.z, 0.5, 1.25);
         }
         this.drops.splice(i, 1);
@@ -1312,7 +1468,10 @@ export class Game {
       w.vfxT -= dt;
       if (w.vfxT <= 0) {
         w.vfxT = 0.07;
-        this.vfx.burst('waterBurst', { x: w.x, y: this.world.heightAt(w.x, w.z) + 0.3, z: w.z } as never, { scale: 0.5, color: 0x3b9cf6 });
+        this.vfx.burst('waterBurst', { x: w.x, y: this.world.heightAt(w.x, w.z) + 0.3, z: w.z } as never, {
+          scale: 0.5,
+          color: 0x3b9cf6,
+        });
       }
       if (w.phase === 'push') {
         w.puddleDist += step;
@@ -1335,7 +1494,11 @@ export class Game {
         if (dist(e.x, e.z, w.x, w.z) <= halfW + e.radius) {
           w.hitIds.add(e.id);
           damageEnemy(this, e, w.damage, 'water', 'ability', {
-            heroHit: true, heavy: true, knockback: w.push, dirX: w.dirX, dirZ: w.dirZ,
+            heroHit: true,
+            heavy: true,
+            knockback: w.push,
+            dirX: w.dirX,
+            dirZ: w.dirZ,
           });
         }
       }
@@ -1377,8 +1540,23 @@ export class Game {
       if (s.t < s.delay) continue;
       s.done = true;
       const py = this.world.heightAt(s.x, s.z);
-      this.vfx.burst(s.vfx ?? 'lightBurst', { x: s.x, y: py + 0.4, z: s.z } as never, { radius: s.radius, color: this.elementColor(s.element) });
-      sfx(this, s.element === 'light' ? 'lightBurst' : s.element === 'fire' ? 'fireBurst' : s.element === 'water' ? 'waterBurst' : 'earthSlam', s.x, s.z, 0.55);
+      this.vfx.burst(s.vfx ?? 'lightBurst', { x: s.x, y: py + 0.4, z: s.z } as never, {
+        radius: s.radius,
+        color: this.elementColor(s.element),
+      });
+      sfx(
+        this,
+        s.element === 'light'
+          ? 'lightBurst'
+          : s.element === 'fire'
+            ? 'fireBurst'
+            : s.element === 'water'
+              ? 'waterBurst'
+              : 'earthSlam',
+        s.x,
+        s.z,
+        0.55
+      );
       if (s.friendly) {
         this.damageCrystalsAt(s.x, s.z, s.radius, s.damage);
         for (const e of this.enemies.slice()) {
@@ -1388,7 +1566,11 @@ export class Game {
             const dz = e.z - s.z;
             const l = Math.hypot(dx, dz) || 1;
             damageEnemy(this, e, s.damage, s.element, s.source, {
-              heroHit: true, heavy: true, knockback: s.knockback, dirX: dx / l, dirZ: dz / l,
+              heroHit: true,
+              heavy: true,
+              knockback: s.knockback,
+              dirX: dx / l,
+              dirZ: dz / l,
             });
           }
         }
@@ -1405,8 +1587,17 @@ export class Game {
       this.decoys.splice(i, 1);
       const py = this.world.heightAt(d.x, d.z);
       const burst: VfxName = d.element === 'fire' ? 'fireBurst' : d.element === 'water' ? 'waterBurst' : 'lightBurst';
-      this.vfx.burst(burst, { x: d.x, y: py + 0.5, z: d.z } as never, { radius: d.radius, color: this.elementColor(d.element) });
-      sfx(this, d.element === 'fire' ? 'fireBurst' : d.element === 'water' ? 'waterBurst' : 'lightBurst', d.x, d.z, 0.7);
+      this.vfx.burst(burst, { x: d.x, y: py + 0.5, z: d.z } as never, {
+        radius: d.radius,
+        color: this.elementColor(d.element),
+      });
+      sfx(
+        this,
+        d.element === 'fire' ? 'fireBurst' : d.element === 'water' ? 'waterBurst' : 'lightBurst',
+        d.x,
+        d.z,
+        0.7
+      );
       this.shake(0.2);
       this.damageCrystalsAt(d.x, d.z, d.radius, d.damage);
       for (const e of this.enemies.slice()) {
@@ -1416,7 +1607,11 @@ export class Game {
           const dz = e.z - d.z;
           const l = Math.hypot(dx, dz) || 1;
           damageEnemy(this, e, d.damage, d.element, 'ability', {
-            heroHit: true, heavy: true, knockback: 1.2, dirX: dx / l, dirZ: dz / l,
+            heroHit: true,
+            heavy: true,
+            knockback: 1.2,
+            dirX: dx / l,
+            dirZ: dz / l,
           });
         }
       }
@@ -1432,12 +1627,20 @@ export class Game {
       if (z.tick >= z.tickInterval) {
         z.tick -= z.tickInterval;
         const py = this.world.heightAt(z.x, z.z);
-        this.vfx.burst('earthBurst', { x: z.x, y: py + 0.2, z: z.z } as never, { radius: z.radius * 0.55, color: 0x10b981 });
+        this.vfx.burst('earthBurst', { x: z.x, y: py + 0.2, z: z.z } as never, {
+          radius: z.radius * 0.55,
+          color: 0x10b981,
+        });
         for (const e of this.enemies.slice()) {
           if (e.state === 'dead' || e.graceT > 0 || e.state === 'purified') continue;
           if (dist(e.x, e.z, z.x, z.z) <= z.radius + e.radius) {
             damageEnemy(this, e, z.damage, z.element, 'ability', {
-              heroHit: true, knockback: 0, silentSound: true, noImpact: true, dirX: 0, dirZ: 1,
+              heroHit: true,
+              knockback: 0,
+              silentSound: true,
+              noImpact: true,
+              dirX: 0,
+              dirZ: 1,
             });
             if ((e.state as string) !== 'dead' && (e.state as string) !== 'purified') {
               e.slowT = Math.max(e.slowT, z.slowDur);
@@ -1463,7 +1666,11 @@ export class Game {
       if (t.viewT <= 0) {
         t.viewT = 0.28;
         t.view?.destroy();
-        const view = this.vfx.telegraph({ kind: 'ring', x: t.x, z: t.z, inner: t.radius * 0.35, outer: t.radius }, false, 0x22d3ee);
+        const view = this.vfx.telegraph(
+          { kind: 'ring', x: t.x, z: t.z, inner: t.radius * 0.35, outer: t.radius },
+          false,
+          0x22d3ee
+        );
         view.setProgress(1);
         t.view = view;
         const py = this.world.heightAt(t.x, t.z);
@@ -1484,7 +1691,13 @@ export class Game {
           }
           if (t.tick >= t.tickInterval) {
             damageEnemy(this, e, t.damage, 'wind', 'ability', {
-              heroHit: true, knockback: 0, silentNumber: true, silentSound: true, noImpact: true, dirX: dx, dirZ: dz,
+              heroHit: true,
+              knockback: 0,
+              silentNumber: true,
+              silentSound: true,
+              noImpact: true,
+              dirX: dx,
+              dirZ: dz,
             });
           }
         }
@@ -1535,8 +1748,14 @@ export class Game {
         fx.view?.setProgress(Math.max(0, 1 - p));
         if (!fx.burstDone && p >= 0.48) {
           fx.burstDone = true;
-          this.vfx.burst(elementBurst(fx.element), { x: fx.x, y: py + 0.5, z: fx.z } as never, { radius: fx.radius * 0.8, color: fx.color });
-          this.vfx.burst('windBurst', { x: fx.x, y: py + 0.4, z: fx.z } as never, { radius: fx.radius * 0.65, color: fx.color });
+          this.vfx.burst(elementBurst(fx.element), { x: fx.x, y: py + 0.5, z: fx.z } as never, {
+            radius: fx.radius * 0.8,
+            color: fx.color,
+          });
+          this.vfx.burst('windBurst', { x: fx.x, y: py + 0.4, z: fx.z } as never, {
+            radius: fx.radius * 0.65,
+            color: fx.color,
+          });
         }
       } else {
         fx.view?.setProgress(Math.max(0, 1 - p));
@@ -1551,11 +1770,18 @@ export class Game {
             this.vfx.beam(
               () => new Vector3(gx, gy, gz),
               () => new Vector3(gx + Math.sin(a) * 0.25, gy + 1.3 + (k % 2) * 0.35, gz + Math.cos(a) * 0.25),
-              0x10b981, 0.35,
+              0x10b981,
+              0.35
             );
           }
-          this.vfx.burst('petals', { x: fx.x, y: py + 0.7, z: fx.z } as never, { radius: fx.radius * 0.8, color: fx.color });
-          this.vfx.burst('earthBurst', { x: fx.x, y: py + 0.25, z: fx.z } as never, { radius: fx.radius * 0.55, color: 0x10b981 });
+          this.vfx.burst('petals', { x: fx.x, y: py + 0.7, z: fx.z } as never, {
+            radius: fx.radius * 0.8,
+            color: fx.color,
+          });
+          this.vfx.burst('earthBurst', { x: fx.x, y: py + 0.25, z: fx.z } as never, {
+            radius: fx.radius * 0.55,
+            color: 0x10b981,
+          });
         }
       }
       if (fx.t >= fx.dur) {
@@ -1592,10 +1818,17 @@ export class Game {
           delay: TUNING.boons.shootingStarsDelay,
           t: 0,
           damage: TUNING.boons.shootingStarsDamage,
-          element: 'light', source: 'ability', knockback: 0.8,
-          friendly: true, done: false, vfx: 'lightBurst',
+          element: 'light',
+          source: 'ability',
+          knockback: 0.8,
+          friendly: true,
+          done: false,
+          vfx: 'lightBurst',
         });
-        this.vfx.burst('lightBurst', { x: best.x, y: this.world.heightAt(best.x, best.z) + 3.5, z: best.z } as never, { scale: 0.35, color: 0xfff3c4 });
+        this.vfx.burst('lightBurst', { x: best.x, y: this.world.heightAt(best.x, best.z) + 3.5, z: best.z } as never, {
+          scale: 0.35,
+          color: 0xfff3c4,
+        });
       }
     }
   }
@@ -1616,4 +1849,3 @@ export class Game {
     this._startZ = h.z;
   }
 }
-

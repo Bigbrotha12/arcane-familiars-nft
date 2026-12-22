@@ -89,7 +89,12 @@ export type FocusDir = 'left' | 'right' | 'up' | 'down';
 
 /** Moves over the 3 x 2 card grid, with Back above it and Start to its right. Returns the same key at an edge. */
 export function nextFocus(
-  current: string, dir: FocusDir, grid: readonly string[], back: string, start: string, startEnabled: boolean,
+  current: string,
+  dir: FocusDir,
+  grid: readonly string[],
+  back: string,
+  start: string,
+  startEnabled: boolean
 ): string {
   const COLS = 3;
   if (current === back) {

@@ -38,14 +38,14 @@ export function createSky(quality: 'high' | 'low'): SkyView {
       uSunGlow: { value: col(0xffd9a0) },
       uTime: WORLD_UNIFORMS.uTime,
     },
-    vertexShader: /* glsl */`
+    vertexShader: /* glsl */ `
       varying vec3 vDir;
       void main() {
         vDir = normalize(position);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,
-    fragmentShader: /* glsl */`
+    fragmentShader: /* glsl */ `
       uniform vec3 uTop;
       uniform vec3 uHorizon;
       uniform vec3 uMid;
@@ -82,7 +82,10 @@ export function createSky(quality: 'high' | 'low'): SkyView {
       }
     `,
   });
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(240, quality === 'high' ? 96 : 48, quality === 'high' ? 48 : 24), domeMat);
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(240, quality === 'high' ? 96 : 48, quality === 'high' ? 48 : 24),
+    domeMat
+  );
   dome.frustumCulled = false;
   dome.renderOrder = -100;
   root.add(dome);
@@ -101,7 +104,7 @@ export function createSky(quality: 'high' | 'low'): SkyView {
       uPeach: { value: col(0xffd9c2) },
       uLow: { value: col(0xb9c4f5) },
     },
-    vertexShader: /* glsl */`
+    vertexShader: /* glsl */ `
       uniform float uTime;
       attribute vec3 aCenter;
       attribute vec3 aOffset;
@@ -127,7 +130,7 @@ export function createSky(quality: 'high' | 'low'): SkyView {
         gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
       }
     `,
-    fragmentShader: /* glsl */`
+    fragmentShader: /* glsl */ `
       uniform float uTime;
       uniform vec3 uLit;
       uniform vec3 uMid;
@@ -189,10 +192,8 @@ export function createSky(quality: 'high' | 'low'): SkyView {
   const birdCount = quality === 'high' ? 14 : 8;
   const birdGeo = new THREE.BufferGeometry();
   const bp = new Float32Array([
-    0, 0, 0.3, -0.68, 0.12, -0.34, -0.08, 0, -0.08,
-    0, 0, 0.3, 0.08, 0, -0.08, 0.68, 0.12, -0.34,
-    -0.08, 0, -0.08, -0.24, 0, -0.38, 0, 0, -0.05,
-    0.08, 0, -0.08, 0, 0, -0.05, 0.24, 0, -0.38,
+    0, 0, 0.3, -0.68, 0.12, -0.34, -0.08, 0, -0.08, 0, 0, 0.3, 0.08, 0, -0.08, 0.68, 0.12, -0.34, -0.08, 0, -0.08,
+    -0.24, 0, -0.38, 0, 0, -0.05, 0.08, 0, -0.08, 0, 0, -0.05, 0.24, 0, -0.38,
   ]);
   birdGeo.setAttribute('position', new THREE.BufferAttribute(bp, 3));
   const birdPhase = new Float32Array(birdCount);
@@ -242,7 +243,7 @@ export function createSky(quality: 'high' | 'low'): SkyView {
       uTime: WORLD_UNIFORMS.uTime,
       uColor: { value: col(0xffe7a8) },
     },
-    vertexShader: /* glsl */`
+    vertexShader: /* glsl */ `
       attribute vec3 aSeed;
       uniform float uTime;
       varying float vAlpha;
@@ -258,7 +259,7 @@ export function createSky(quality: 'high' | 'low'): SkyView {
         vAlpha = 0.25 + 0.38 * (0.5 + 0.5 * sin(t * 1.7 + aSeed.y * 12.0));
       }
     `,
-    fragmentShader: /* glsl */`
+    fragmentShader: /* glsl */ `
       uniform vec3 uColor;
       varying float vAlpha;
       void main() {
@@ -315,7 +316,7 @@ export function createSky(quality: 'high' | 'low'): SkyView {
       uSporeA: { value: col(0xff6fc4) },
       uSporeB: { value: col(0xd8b8ff) },
     },
-    vertexShader: /* glsl */`
+    vertexShader: /* glsl */ `
       ${bloomUniformDecl}
       attribute vec3 aSeed;
       attribute float aIslet;
@@ -339,7 +340,7 @@ export function createSky(quality: 'high' | 'low'): SkyView {
         vHue = aSeed.z;
       }
     `,
-    fragmentShader: /* glsl */`
+    fragmentShader: /* glsl */ `
       uniform vec3 uSporeA;
       uniform vec3 uSporeB;
       varying float vAlpha;
@@ -395,17 +396,18 @@ const _euler = new THREE.Euler();
 
 function buildCumulusClouds(quality: 'high' | 'low'): THREE.BufferGeometry {
   const rnd = mulberry32(5519);
-  const layerDefs = quality === 'high'
-    ? [
-        { y: -16.5, count: 18, minS: 6, maxS: 12, speed: 0 },
-        { y: -24.5, count: 18, minS: 10, maxS: 20, speed: 1 },
-        { y: -34, count: 18, minS: 16, maxS: 30, speed: 2 },
-      ]
-    : [
-        { y: -16.5, count: 12, minS: 6, maxS: 12, speed: 0 },
-        { y: -24.5, count: 12, minS: 10, maxS: 20, speed: 1 },
-        { y: -34, count: 12, minS: 16, maxS: 30, speed: 2 },
-      ];
+  const layerDefs =
+    quality === 'high'
+      ? [
+          { y: -16.5, count: 18, minS: 6, maxS: 12, speed: 0 },
+          { y: -24.5, count: 18, minS: 10, maxS: 20, speed: 1 },
+          { y: -34, count: 18, minS: 16, maxS: 30, speed: 2 },
+        ]
+      : [
+          { y: -16.5, count: 12, minS: 6, maxS: 12, speed: 0 },
+          { y: -24.5, count: 12, minS: 10, maxS: 20, speed: 1 },
+          { y: -34, count: 12, minS: 16, maxS: 30, speed: 2 },
+        ];
   const centers: number[] = [];
   const offsets: number[] = [];
   const radii: number[] = [];
@@ -423,11 +425,17 @@ function buildCumulusClouds(quality: 'high' | 'low'): THREE.BufferGeometry {
       const size = def.minS + rnd() * (def.maxS - def.minS);
       let ok = true;
       for (const d of ISLET_DEFS) {
-        if (Math.hypot(x - d.x, z - d.z) < d.radius + size * 0.28) { ok = false; break; }
+        if (Math.hypot(x - d.x, z - d.z) < d.radius + size * 0.28) {
+          ok = false;
+          break;
+        }
       }
       if (!ok) continue;
       for (const q of placed) {
-        if (Math.hypot(x - q.x, z - q.z) < (q.s + size) * 0.42) { ok = false; break; }
+        if (Math.hypot(x - q.x, z - q.z) < (q.s + size) * 0.42) {
+          ok = false;
+          break;
+        }
       }
       if (!ok) continue;
       placed.push({ x, z, s: size });
@@ -437,8 +445,8 @@ function buildCumulusClouds(quality: 'high' | 'low'): THREE.BufferGeometry {
       const R = size * 0.5;
       for (let k = 0; k < sprites; k++) {
         let ox = 0;
-        let oy = 0;
-        let rad = 0;
+        let oy: number;
+        let rad: number;
         if (k === 0) {
           rad = R * 0.52;
           oy = R * 0.06;
@@ -486,8 +494,6 @@ function buildHeroIslets(): { islandMesh: THREE.Mesh; waterfallMesh: THREE.Mesh 
   ];
   const rock = new THREE.Color(0x6f5fb0);
   const rockTop = new THREE.Color(0xa696de);
-  const grass = new THREE.Color(0x7bc950);
-  const grassEdge = new THREE.Color(0xc6ee6a);
   const tree = new THREE.Color(0x4fa95a);
   const pink = new THREE.Color(0xf472b6);
   for (const [x, z, y, s, wfAng] of defs) {
@@ -510,7 +516,9 @@ function buildHeroIslets(): { islandMesh: THREE.Mesh; waterfallMesh: THREE.Mesh 
     const dirtBand = new THREE.CylinderGeometry(topR * 1.015, topR * 0.98, 0.34, 13, 1);
     dirtBand.translate(0, 0.0, 0);
     dirtBand.translate(x, y, z);
-    parts.push(paintHeroGeo(dirtBand, new THREE.Color(0xb87a50), new THREE.Color(0xb87a50), new THREE.Color(0xb87a50), 2.0));
+    parts.push(
+      paintHeroGeo(dirtBand, new THREE.Color(0xb87a50), new THREE.Color(0xb87a50), new THREE.Color(0xb87a50), 2.0)
+    );
     // grass cap: light top edge, deeper green sides
     const cap = new THREE.CylinderGeometry(topR * 1.05, topR * 0.98, 0.62, 13, 1);
     cap.translate(0, 0.36, 0);
@@ -584,14 +592,14 @@ function buildHeroIslets(): { islandMesh: THREE.Mesh; waterfallMesh: THREE.Mesh 
       uLight: { value: col(0xb6f1f5) },
       uFoam: { value: col(0xfff8f0) },
     },
-    vertexShader: /* glsl */`
+    vertexShader: /* glsl */ `
       varying vec2 vUv;
       void main() {
         vUv = uv;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,
-    fragmentShader: /* glsl */`
+    fragmentShader: /* glsl */ `
       uniform float uTime;
       uniform vec3 uWater;
       uniform vec3 uLight;
@@ -626,7 +634,13 @@ function buildHeroIslets(): { islandMesh: THREE.Mesh; waterfallMesh: THREE.Mesh 
   return { islandMesh, waterfallMesh };
 }
 
-function paintHeroGeo(geo: THREE.BufferGeometry, a: THREE.Color, b: THREE.Color, c: THREE.Color, mode: number): THREE.BufferGeometry {
+function paintHeroGeo(
+  geo: THREE.BufferGeometry,
+  a: THREE.Color,
+  b: THREE.Color,
+  c: THREE.Color,
+  mode: number
+): THREE.BufferGeometry {
   let g = geo;
   if (g.index) {
     const non = g.toNonIndexed();
@@ -721,7 +735,13 @@ function buildFarIslands(): THREE.BufferGeometry {
   return merged;
 }
 
-function paintGeo(geo: THREE.BufferGeometry, a: THREE.Color, b: THREE.Color, c: THREE.Color, mode: number): THREE.BufferGeometry {
+function paintGeo(
+  geo: THREE.BufferGeometry,
+  a: THREE.Color,
+  b: THREE.Color,
+  c: THREE.Color,
+  mode: number
+): THREE.BufferGeometry {
   let g = geo;
   if (g.index) {
     const non = g.toNonIndexed();

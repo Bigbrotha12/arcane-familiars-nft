@@ -1,32 +1,94 @@
 import type { Game } from './sim.ts';
-import type { BossState, EnemyState, RootCircle } from './entities.ts';
+import type { BossState, RootCircle } from './entities.ts';
 import { makeAnim, setAnim } from './entities.ts';
 import { TUNING } from './tuning.ts';
 import { approachAngle, clamp, dist, randRange, wrapAngle, yawFromDir } from './util.ts';
-import {
-  cancelEnemyAttack, damageHero, releaseToken, sfx,
-} from './combat.ts';
+import { cancelEnemyAttack, damageHero, releaseToken, sfx } from './combat.ts';
 
 export function createBossState(game: Game, x: number, z: number): BossState {
   const cfg = TUNING.boss;
   const h = game.activeHero();
   const yaw = yawFromDir(h.x - x, h.z - z);
   return {
-    id: game.nextId++, wild: 'meadowGuardian', name: 'Meadow Guardian',
-    hp: cfg.hp, maxHp: cfg.hp, radius: cfg.radius * TUNING.visual.enemyScale, height: cfg.height * TUNING.visual.enemyScale, speed: cfg.speed,
-    x, y: 0, z, prevX: x, prevY: 0, prevZ: z, vx: 0, vz: 0, yaw, prevYaw: yaw,
-    mark: null, markT: 0, burnT: 0, burnDps: 0, burnTick: 0, slowT: 0, slowFactor: 1, missT: 0, stunT: 0,
-    wavering: false, waverUsed: true, waverT: 0, tameProgress: 0, graceT: cfg.introTime,
-    state: 'spawn', stateT: 0, attackKind: null, attackDir: yaw, attackX: x, attackZ: z, attackDone: false,
-    telegraph: null, attackT: 0, attackDur: 0, attackSeq: 0, tokenHeld: false,
-    aiT: 0, heroTauntT: 0, attackCd: 1.0, blinkCd: 0, hopPhase: 0, hopOffset: 0,
-    chargeDist: 0, chargeHit: false, chargeMax: 0, applyStaggerT: 0,
-    elite: false, pounceLeft: 0,
-    anim: makeAnim(), flashSeq: 0, flashColor: 0xffffff, hitSeq: 0, hitDirX: 0, hitDirZ: 0, hitStrength: 0, isBoss: true,
-    phase: 1, invulnT: cfg.introTime, phaseShockDone: false, doubleLeft: 0,
-    vineRadius: game.arenaRadius, vineTarget: TUNING.boss.vineTargetRadius,
-    stormT: 0, stormSpawnT: 0, stormAngle: 0, stormHitDone: false,
-    attackCount: 0, lastAttack: null, roots: [], stunnedFromWall: false, introT: 0,
+    id: game.nextId++,
+    wild: 'meadowGuardian',
+    name: 'Meadow Guardian',
+    hp: cfg.hp,
+    maxHp: cfg.hp,
+    radius: cfg.radius * TUNING.visual.enemyScale,
+    height: cfg.height * TUNING.visual.enemyScale,
+    speed: cfg.speed,
+    x,
+    y: 0,
+    z,
+    prevX: x,
+    prevY: 0,
+    prevZ: z,
+    vx: 0,
+    vz: 0,
+    yaw,
+    prevYaw: yaw,
+    mark: null,
+    markT: 0,
+    burnT: 0,
+    burnDps: 0,
+    burnTick: 0,
+    slowT: 0,
+    slowFactor: 1,
+    missT: 0,
+    stunT: 0,
+    wavering: false,
+    waverUsed: true,
+    waverT: 0,
+    tameProgress: 0,
+    graceT: cfg.introTime,
+    state: 'spawn',
+    stateT: 0,
+    attackKind: null,
+    attackDir: yaw,
+    attackX: x,
+    attackZ: z,
+    attackDone: false,
+    telegraph: null,
+    attackT: 0,
+    attackDur: 0,
+    attackSeq: 0,
+    tokenHeld: false,
+    aiT: 0,
+    heroTauntT: 0,
+    attackCd: 1.0,
+    blinkCd: 0,
+    hopPhase: 0,
+    hopOffset: 0,
+    chargeDist: 0,
+    chargeHit: false,
+    chargeMax: 0,
+    applyStaggerT: 0,
+    elite: false,
+    pounceLeft: 0,
+    anim: makeAnim(),
+    flashSeq: 0,
+    flashColor: 0xffffff,
+    hitSeq: 0,
+    hitDirX: 0,
+    hitDirZ: 0,
+    hitStrength: 0,
+    isBoss: true,
+    phase: 1,
+    invulnT: cfg.introTime,
+    phaseShockDone: false,
+    doubleLeft: 0,
+    vineRadius: game.arenaRadius,
+    vineTarget: TUNING.boss.vineTargetRadius,
+    stormT: 0,
+    stormSpawnT: 0,
+    stormAngle: 0,
+    stormHitDone: false,
+    attackCount: 0,
+    lastAttack: null,
+    roots: [],
+    stunnedFromWall: false,
+    introT: 0,
   };
 }
 
@@ -53,7 +115,8 @@ export function startBossPhase(game: Game, b: BossState, nextPhase: 2 | 3): void
   b.attackKind = 'phaseShock';
   b.attackSeq++;
   b.telegraph = game.vfx.telegraph(
-    { kind: 'ring', x: b.x, z: b.z, inner: 0.8, outer: cfg.transitionShockRadius }, true,
+    { kind: 'ring', x: b.x, z: b.z, inner: 0.8, outer: cfg.transitionShockRadius },
+    true
   );
   b.telegraph.setProgress(0);
   setAnim(b.anim, 'windup', 0.55);
@@ -65,7 +128,10 @@ export function startBossPhase(game: Game, b: BossState, nextPhase: 2 | 3): void
   b.flashSeq++;
   b.flashColor = 0xffffff;
   game.stage?.punchZoom(0.2);
-  game.vfx.burst('lightBurst', { x: b.x, y: game.world.heightAt(b.x, b.z) + 2.4, z: b.z } as never, { radius: 7, color: 0xffffff });
+  game.vfx.burst('lightBurst', { x: b.x, y: game.world.heightAt(b.x, b.z) + 2.4, z: b.z } as never, {
+    radius: 7,
+    color: 0xffffff,
+  });
   game.vfx.burst('windBurst', { x: b.x, y: game.world.heightAt(b.x, b.z) + 1.5, z: b.z } as never, { radius: 6 });
   game.vfx.burst('solarFlare', { x: b.x, y: game.world.heightAt(b.x, b.z) + 2.2, z: b.z } as never, { radius: 5 });
   if (nextPhase === 2) {
@@ -132,7 +198,9 @@ export function updateBoss(game: Game, b: BossState, dt: number): void {
           const l = Math.hypot(dx, dz) || 1;
           damageHero(game, h, cfg.transitionShockDamage, 'shockwave', { dirX: dx / l, dirZ: dz / l, knockback: 4 });
         }
-        game.vfx.burst('earthBurst', { x: b.x, y: game.world.heightAt(b.x, b.z) + 0.4, z: b.z } as never, { radius: cfg.transitionShockRadius });
+        game.vfx.burst('earthBurst', { x: b.x, y: game.world.heightAt(b.x, b.z) + 0.4, z: b.z } as never, {
+          radius: cfg.transitionShockRadius,
+        });
         sfx(game, 'earthSlam', b.x, b.z, 0.8);
         game.shake(0.45);
       }
@@ -305,7 +373,8 @@ function startBossAttack(game: Game, b: BossState, kind: string, secondCharge: b
     b.attackDur = Math.max(0.45, cfg.chargeTelegraph * t);
     b.state = 'telegraph';
     b.telegraph = game.vfx.telegraph(
-      { kind: 'line', x: b.x, z: b.z, dir: yaw, length: maxDist, width: cfg.chargeWidth }, true,
+      { kind: 'line', x: b.x, z: b.z, dir: yaw, length: maxDist, width: cfg.chargeWidth },
+      true
     );
     b.telegraph.setProgress(0);
     setAnim(b.anim, 'windup', b.attackDur);
@@ -313,9 +382,7 @@ function startBossAttack(game: Game, b: BossState, kind: string, secondCharge: b
   } else if (kind === 'stomp') {
     b.attackDur = Math.max(0.45, cfg.stompTelegraph * t);
     b.state = 'telegraph';
-    b.telegraph = game.vfx.telegraph(
-      { kind: 'ring', x: b.x, z: b.z, inner: 0.8, outer: cfg.stompRadius }, true,
-    );
+    b.telegraph = game.vfx.telegraph({ kind: 'ring', x: b.x, z: b.z, inner: 0.8, outer: cfg.stompRadius }, true);
     b.telegraph.setProgress(0);
     setAnim(b.anim, 'windup', b.attackDur);
     sfx(game, 'warn', b.x, b.z, 0.7);
@@ -330,8 +397,14 @@ function startBossAttack(game: Game, b: BossState, kind: string, secondCharge: b
       const rx = h.x + ox;
       const rz = h.z + oz;
       const root: RootCircle = {
-        x: rx, z: rz, radius: cfg.rootsRadius, offsetX: ox, offsetZ: oz,
-        telegraph: null, recreateT: 0.1, struck: false,
+        x: rx,
+        z: rz,
+        radius: cfg.rootsRadius,
+        offsetX: ox,
+        offsetZ: oz,
+        telegraph: null,
+        recreateT: 0.1,
+        struck: false,
       };
       root.telegraph = game.vfx.telegraph({ kind: 'circle', x: rx, z: rz, radius: cfg.rootsRadius }, true);
       root.telegraph.setProgress(0);
@@ -412,8 +485,12 @@ function resolveBossAttack(game: Game, b: BossState): void {
       const l = Math.hypot(dx, dz) || 1;
       damageHero(game, h, cfg.stompDamage, 'stomp', { dirX: dx / l, dirZ: dz / l, knockback: 4.2 });
     }
-    game.vfx.burst('earthBurst', { x: b.x, y: game.world.heightAt(b.x, b.z) + 0.3, z: b.z } as never, { radius: cfg.stompRadius });
-    game.vfx.burst('dust', { x: b.x, y: game.world.heightAt(b.x, b.z) + 0.2, z: b.z } as never, { radius: cfg.stompRadius });
+    game.vfx.burst('earthBurst', { x: b.x, y: game.world.heightAt(b.x, b.z) + 0.3, z: b.z } as never, {
+      radius: cfg.stompRadius,
+    });
+    game.vfx.burst('dust', { x: b.x, y: game.world.heightAt(b.x, b.z) + 0.2, z: b.z } as never, {
+      radius: cfg.stompRadius,
+    });
     sfx(game, 'earthSlam', b.x, b.z, 1);
     game.shake(0.5);
     b.state = 'recovery';
@@ -481,10 +558,20 @@ function updateStorm(game: Game, b: BossState, dt: number): void {
       const dx = Math.sin(ang);
       const dz = Math.cos(ang);
       game.spawnProjectile({
-        kind: 'bossPetal', element: 'wind', owner: 'enemy', source: 'storm',
-        x: b.x + dx * 1.3, y: game.world.heightAt(b.x, b.z) + 1.2, z: b.z + dz * 1.3,
-        dirX: dx, dirZ: dz, speed: cfg.stormSpeed, radius: 0.4, damage: cfg.stormDamage,
-        maxT: cfg.stormLife, homing: 0,
+        kind: 'bossPetal',
+        element: 'wind',
+        owner: 'enemy',
+        source: 'storm',
+        x: b.x + dx * 1.3,
+        y: game.world.heightAt(b.x, b.z) + 1.2,
+        z: b.z + dz * 1.3,
+        dirX: dx,
+        dirZ: dz,
+        speed: cfg.stormSpeed,
+        radius: 0.4,
+        damage: cfg.stormDamage,
+        maxT: cfg.stormLife,
+        homing: 0,
       });
     }
     b.stormAngle += cfg.stormSpin;
@@ -516,7 +603,10 @@ function updateBossCharge(game: Game, b: BossState, dt: number): void {
   b.z = game.moveResZ;
   b.chargeDist += moved;
   if (moved > 0.1) {
-    game.vfx.burst('dust', { x: b.x, y: game.world.heightAt(b.x, b.z) + 0.2, z: b.z } as never, { scale: 0.6, color: 0x8e86b5 });
+    game.vfx.burst('dust', { x: b.x, y: game.world.heightAt(b.x, b.z) + 0.2, z: b.z } as never, {
+      scale: 0.6,
+      color: 0x8e86b5,
+    });
   }
   const h = game.activeHero();
   if (!b.chargeHit && dist(h.x, h.z, b.x, b.z) <= b.radius + h.radius + 0.55) {
@@ -554,7 +644,10 @@ function updateBossCharge(game: Game, b: BossState, dt: number): void {
 
 function endBossCharge(game: Game, b: BossState, recovery: number): void {
   b.state = 'recovery';
-  b.stateT = (b.doubleLeft > 0 ? TUNING.boss.doubleChargeGap : recovery) * tf(b) * (b.phase === 3 ? TUNING.boss.recoveryPhase3 : 1);
+  b.stateT =
+    (b.doubleLeft > 0 ? TUNING.boss.doubleChargeGap : recovery) *
+    tf(b) *
+    (b.phase === 3 ? TUNING.boss.recoveryPhase3 : 1);
   b.attackKind = null;
   if (b.anim.name) {
     b.anim.name = null;
@@ -567,7 +660,7 @@ export function purifyBossState(b: BossState): void {
   b.attackKind = null;
 }
 
-export function bossTelegraphShapeInfo(e: EnemyState): void {
+export function bossTelegraphShapeInfo(): void {
   void clamp;
   void cancelEnemyAttack;
   void setAnim;

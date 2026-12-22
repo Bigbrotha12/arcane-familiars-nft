@@ -39,7 +39,9 @@ export function guideMarkup(mode: AimMode, team: PlayableId[] = STARTER_ORDER): 
 
   const lessons = LESSON_ORDER.map((id) => {
     const c = lessonContent(id, mode);
-    const keyRow = c.keyGroups.map((g) => `${caps(g.keys)}${g.label ? `<span class="guide-key-label">${g.label}</span>` : ''}`).join(' ');
+    const keyRow = c.keyGroups
+      .map((g) => `${caps(g.keys)}${g.label ? `<span class="guide-key-label">${g.label}</span>` : ''}`)
+      .join(' ');
     return `<li class="guide-lesson">
       <span class="guide-lesson-ico">${icon(c.icon)}</span>
       <div class="guide-lesson-text">
@@ -51,18 +53,19 @@ export function guideMarkup(mode: AimMode, team: PlayableId[] = STARTER_ORDER): 
 
   const reactions = REACTIONS.map((r) => reactionRowMarkup(r, teamReactionIds.has(r.id))).join('');
 
-  const heroes = teamIds.map((id) => {
-    const h = PLAYABLES[id];
-    const el = elementInfo(h.element);
-    const ability = (slot: 'q' | 'e', key: string) => {
-      const a = h[slot];
-      return `<div class="guide-ability" data-testid="guide-ability-${id}-${slot}">
+  const heroes = teamIds
+    .map((id) => {
+      const h = PLAYABLES[id];
+      const el = elementInfo(h.element);
+      const ability = (slot: 'q' | 'e', key: string) => {
+        const a = h[slot];
+        return `<div class="guide-ability" data-testid="guide-ability-${id}-${slot}">
         <kbd class="keycap small">${key}</kbd>
         <span class="guide-ability-ico" style="--el:${el.color}; --el-hi:${el.light}">${icon(a.icon)}</span>
         <div class="guide-ability-text"><strong>${a.name}</strong><span>${a.desc}</span></div>
       </div>`;
-    };
-    return `<article class="guide-hero" data-hero="${id}" style="--el:${el.color}; --el-hi:${el.light}; --el-pale:${el.pale}">
+      };
+      return `<article class="guide-hero" data-hero="${id}" style="--el:${el.color}; --el-hi:${el.light}; --el-pale:${el.pale}">
       <div class="guide-hero-head">
         <div class="guide-hero-portrait"><img src="${h.portrait}" alt="" draggable="false"></div>
         <div class="guide-hero-name">
@@ -75,11 +78,13 @@ export function guideMarkup(mode: AimMode, team: PlayableId[] = STARTER_ORDER): 
         ${ability('e', keys.abilities[1])}
       </div>
     </article>`;
-  }).join('');
+    })
+    .join('');
 
-  const aimLine = mode === 'auto'
-    ? 'Aim is set to Auto: your familiar faces where you move and attacks lock onto the nearest foe.'
-    : 'Aim is set to Mouse: your familiar attacks toward the cursor. J still attacks toward the cursor.';
+  const aimLine =
+    mode === 'auto'
+      ? 'Aim is set to Auto: your familiar faces where you move and attacks lock onto the nearest foe.'
+      : 'Aim is set to Mouse: your familiar attacks toward the cursor. J still attacks toward the cursor.';
 
   const teamLine = `Your team: ${teamIds.map((id) => PLAYABLES[id].name).join(', ')}.`;
 

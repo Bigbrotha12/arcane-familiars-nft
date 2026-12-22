@@ -28,7 +28,7 @@ export function keycapEl(label: string, cls = ''): HTMLElement {
 
 export function focusableIn(container: HTMLElement): HTMLElement[] {
   const nodes = container.querySelectorAll<HTMLElement>(
-    'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
   );
   return Array.from(nodes).filter((n) => {
     if (n.hasAttribute('hidden') || n.closest('[hidden]')) return false;

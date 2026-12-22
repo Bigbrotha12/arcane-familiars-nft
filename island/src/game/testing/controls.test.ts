@@ -6,10 +6,18 @@ import { RunFlow } from '../run.ts';
 import { damageEnemy } from '../combat.ts';
 import { createInputFrame } from '../entities.ts';
 import {
-  createFreshSave, createStubAudio, createStubStage, createStubUi, createStubVfx, createStubWorld,
+  createFreshSave,
+  createStubAudio,
+  createStubStage,
+  createStubUi,
+  createStubVfx,
+  createStubWorld,
 } from './stubs.ts';
 
-function press(h: ReturnType<typeof makeGame>, key: 'attackPressed' | 'dodgePressed' | 'swapPressed' | 'qPressed'): void {
+function press(
+  h: ReturnType<typeof makeGame>,
+  key: 'attackPressed' | 'dodgePressed' | 'swapPressed' | 'qPressed'
+): void {
   h.frame[key] = true;
   h.game.stepFixed(FIXED_DT);
   h.frame[key] = false;
@@ -52,7 +60,8 @@ describe('cancel rules', () => {
   it('dodge cancels an attack during windup', () => {
     const h = makeGame();
     const hero = h.game.activeHero();
-    h.frame.aimX = 1; h.frame.aimZ = 0;
+    h.frame.aimX = 1;
+    h.frame.aimZ = 0;
     press(h, 'attackPressed');
     expect(hero.attacking).toBe(true);
     expect(hero.attackPhase).toBe('windup');
@@ -98,13 +107,16 @@ describe('cancel rules', () => {
   it('a chained attack swings toward the current aim, not the first one', () => {
     const h = makeGame();
     const hero = h.game.activeHero();
-    h.frame.aimX = 1; h.frame.aimZ = 0;
-    h.frame.attackPressed = true; h.frame.attackHeld = true;
+    h.frame.aimX = 1;
+    h.frame.aimZ = 0;
+    h.frame.attackPressed = true;
+    h.frame.attackHeld = true;
     h.game.stepFixed(FIXED_DT);
     h.frame.attackPressed = false;
     expect(hero.attackDirX).toBeCloseTo(1, 3);
     // Turn the cursor while the button stays down.
-    h.frame.aimX = 0; h.frame.aimZ = 1;
+    h.frame.aimX = 0;
+    h.frame.aimZ = 1;
     const c = HEROES[hero.id].combo[0];
     step(h.game, c.windup + c.active + c.recovery + 0.1, h.frame);
     expect(hero.attacking).toBe(true);
@@ -143,7 +155,14 @@ describe('run flow input rules', () => {
     const ui = createStubUi();
     const save = createFreshSave();
     const run = new RunFlow({
-      stage: createStubStage(), world, vfx: createStubVfx(), audio: createStubAudio(), ui, save, seed: 7, delayScale: 0,
+      stage: createStubStage(),
+      world,
+      vfx: createStubVfx(),
+      audio: createStubAudio(),
+      ui,
+      save,
+      seed: 7,
+      delayScale: 0,
     });
     return { run, world, ui, save, frame: createInputFrame() };
   }
@@ -174,7 +193,8 @@ describe('run flow input rules', () => {
     const game = h.run.game!;
     const c = game.isletCenter(1);
     const hero = game.activeHero();
-    hero.x = c.x; hero.z = c.z;
+    hero.x = c.x;
+    hero.z = c.z;
     for (let i = 0; i < 600 && game.enemies.length === 0; i++) h.run.update(h.frame, FIXED_DT, FIXED_DT);
     expect(game.enemies.length).toBeGreaterThan(0);
     expect(h.world.bloom[1]).toBe(0);

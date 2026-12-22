@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  REGROW_SECONDS,
-  SURFACE_TICK,
-  WET_VISIBLE,
-  createSurfaceField,
-} from './surfaces.ts';
+import { REGROW_SECONDS, SURFACE_TICK, WET_VISIBLE, createSurfaceField } from './surfaces.ts';
 
 function run(field: ReturnType<typeof createSurfaceField>, seconds: number): void {
   const steps = Math.round(seconds / SURFACE_TICK);
@@ -53,7 +48,9 @@ describe('surface simulation', () => {
   it('does not spread into wet cells and emits steam at the boundary', () => {
     const field = createSurfaceField({ centerX: 0, centerZ: 0, radius: 10 });
     let steam = 0;
-    field.onSteam = () => { steam++; };
+    field.onSteam = () => {
+      steam++;
+    };
     field.ignite(0, 0, 1.5);
     field.soak(3.2, 0, 2.2);
     run(field, 3);
@@ -126,7 +123,9 @@ describe('surface simulation', () => {
       isGround: (x) => x > -10,
       isGrass: (x) => x < 0,
     });
-    field.onSteam = () => { steam++; };
+    field.onSteam = () => {
+      steam++;
+    };
     field.ignite(2, 0, 3);
     expect(field.sample(2, 0).burning).toBe(0);
     field.ignite(-2, 0, 2);

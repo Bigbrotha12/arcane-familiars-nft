@@ -9,11 +9,37 @@ export interface BoneDef {
   rest: Vec3;
 }
 
-export interface ShapeEllipsoid { kind: 'ellipsoid'; r: Vec3 }
-export interface ShapeRoundCone { kind: 'roundCone'; a: Vec3; b: Vec3; r1: number; r2: number }
-export interface ShapeCapsule { kind: 'capsule'; a: Vec3; b: Vec3; r: number }
-export interface ShapeTorus { kind: 'torus'; R: number; r: number }
-export interface ShapeBentCone { kind: 'bentCone'; p0: Vec3; p1: Vec3; p2: Vec3; r1: number; r2: number; steps?: number }
+export interface ShapeEllipsoid {
+  kind: 'ellipsoid';
+  r: Vec3;
+}
+export interface ShapeRoundCone {
+  kind: 'roundCone';
+  a: Vec3;
+  b: Vec3;
+  r1: number;
+  r2: number;
+}
+export interface ShapeCapsule {
+  kind: 'capsule';
+  a: Vec3;
+  b: Vec3;
+  r: number;
+}
+export interface ShapeTorus {
+  kind: 'torus';
+  R: number;
+  r: number;
+}
+export interface ShapeBentCone {
+  kind: 'bentCone';
+  p0: Vec3;
+  p1: Vec3;
+  p2: Vec3;
+  r1: number;
+  r2: number;
+  steps?: number;
+}
 export type Shape = ShapeEllipsoid | ShapeRoundCone | ShapeCapsule | ShapeTorus | ShapeBentCone;
 
 export interface PartDef {
@@ -107,7 +133,16 @@ function smin(a: number, b: number, k: number): number {
 
 // ---- compiled representation --------------------------------------------
 
-interface Seg { ax: number; ay: number; az: number; bx: number; by: number; bz: number; r1: number; r2: number }
+interface Seg {
+  ax: number;
+  ay: number;
+  az: number;
+  bx: number;
+  by: number;
+  bz: number;
+  r1: number;
+  r2: number;
+}
 
 interface CShape {
   kind: number; // 0 ell, 1 roundCone, 2 capsule, 3 torus, 4 bentCone
@@ -119,15 +154,27 @@ interface CShape {
 
 export interface CPart {
   shape: CShape;
-  px: number; py: number; pz: number;
+  px: number;
+  py: number;
+  pz: number;
   // columns of rotation matrix (local -> world)
-  c00: number; c10: number; c20: number;
-  c01: number; c11: number; c21: number;
-  c02: number; c12: number; c22: number;
-  sx: number; sy: number; sz: number;
+  c00: number;
+  c10: number;
+  c20: number;
+  c01: number;
+  c11: number;
+  c21: number;
+  c02: number;
+  c12: number;
+  c22: number;
+  sx: number;
+  sy: number;
+  sz: number;
   dscale: number;
   bone: number;
-  r: number; g: number; b: number;
+  r: number;
+  g: number;
+  b: number;
   k: number;
   // world aabb
   wmin: Vec3;
@@ -136,13 +183,25 @@ export interface CPart {
 
 export interface CPaint {
   shape: CShape;
-  px: number; py: number; pz: number;
-  c00: number; c10: number; c20: number;
-  c01: number; c11: number; c21: number;
-  c02: number; c12: number; c22: number;
-  sx: number; sy: number; sz: number;
+  px: number;
+  py: number;
+  pz: number;
+  c00: number;
+  c10: number;
+  c20: number;
+  c01: number;
+  c11: number;
+  c21: number;
+  c02: number;
+  c12: number;
+  c22: number;
+  sx: number;
+  sy: number;
+  sz: number;
   dscale: number;
-  r: number; g: number; b: number;
+  r: number;
+  g: number;
+  b: number;
   edge: number;
 }
 
@@ -150,7 +209,7 @@ function compileShape(shape: Shape): CShape {
   const p: number[] = [];
   let bmin: [number, number, number] = [0, 0, 0];
   let bmax: [number, number, number] = [0, 0, 0];
-  let kind = 0;
+  let kind: number;
   let segs: Seg[] | undefined;
   if (shape.kind === 'ellipsoid') {
     kind = 0;
@@ -178,10 +237,12 @@ function compileShape(shape: Shape): CShape {
     const steps = shape.steps ?? 8;
     p.push(Math.min(shape.r1, shape.r2) * 0.35);
     segs = [];
-    let px = shape.p0[0], py = shape.p0[1], pz = shape.p0[2];
+    let px = shape.p0[0],
+      py = shape.p0[1],
+      pz = shape.p0[2];
     let pr = shape.r1;
-    let lo: [number, number, number] = [Infinity, Infinity, Infinity];
-    let hi: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+    const lo: [number, number, number] = [Infinity, Infinity, Infinity];
+    const hi: [number, number, number] = [-Infinity, -Infinity, -Infinity];
     for (let i = 1; i <= steps; i++) {
       const t = i / steps;
       const u = 1 - t;
@@ -196,9 +257,13 @@ function compileShape(shape: Shape): CShape {
           hi[j] = Math.max(hi[j], pt[j] + pt[3]);
         }
       }
-      px = x; py = y; pz = z; pr = r;
+      px = x;
+      py = y;
+      pz = z;
+      pr = r;
     }
-    bmin = lo; bmax = hi;
+    bmin = lo;
+    bmax = hi;
   }
   return { kind, p, segs, bmin, bmax };
 }
@@ -206,23 +271,38 @@ function compileShape(shape: Shape): CShape {
 function shapeLocal(shape: CShape, x: number, y: number, z: number): number {
   switch (shape.kind) {
     case 0: {
-      const rx = shape.p[0], ry = shape.p[1], rz = shape.p[2];
-      const ax = x / rx, ay = y / ry, az = z / rz;
+      const rx = shape.p[0],
+        ry = shape.p[1],
+        rz = shape.p[2];
+      const ax = x / rx,
+        ay = y / ry,
+        az = z / rz;
       const k0 = Math.sqrt(ax * ax + ay * ay + az * az);
-      const bx = x / (rx * rx), by = y / (ry * ry), bz = z / (rz * rz);
+      const bx = x / (rx * rx),
+        by = y / (ry * ry),
+        bz = z / (rz * rz);
       const k1 = Math.sqrt(bx * bx + by * by + bz * bz);
       return k1 > 1e-9 ? (k0 * (k0 - 1)) / k1 : -Math.min(rx, Math.min(ry, rz));
     }
     case 1: {
-      const ax = shape.p[0], ay = shape.p[1], az = shape.p[2];
-      const bx = shape.p[3], by = shape.p[4], bz = shape.p[5];
-      const r1 = shape.p[6], r2 = shape.p[7];
-      const bax = bx - ax, bay = by - ay, baz = bz - az;
+      const ax = shape.p[0],
+        ay = shape.p[1],
+        az = shape.p[2];
+      const bx = shape.p[3],
+        by = shape.p[4],
+        bz = shape.p[5];
+      const r1 = shape.p[6],
+        r2 = shape.p[7];
+      const bax = bx - ax,
+        bay = by - ay,
+        baz = bz - az;
       const l2 = bax * bax + bay * bay + baz * baz;
       const rr = r1 - r2;
       const a2 = l2 - rr * rr;
       const il2 = 1 / l2;
-      const pax = x - ax, pay = y - ay, paz = z - az;
+      const pax = x - ax,
+        pay = y - ay,
+        paz = z - az;
       const yy = pax * bax + pay * bay + paz * baz;
       const zz = yy - l2;
       const xx = pax * l2 - bax * yy;
@@ -237,7 +317,8 @@ function shapeLocal(shape: CShape, x: number, y: number, z: number): number {
       return (Math.sqrt(x2 * a2 * il2) + yy * rr) * il2 - r1;
     }
     case 3: {
-      const R = shape.p[0], r = shape.p[1];
+      const R = shape.p[0],
+        r = shape.p[1];
       const qx = Math.sqrt(x * x + z * z) - R;
       return Math.sqrt(qx * qx + y * y) - r;
     }
@@ -247,12 +328,16 @@ function shapeLocal(shape: CShape, x: number, y: number, z: number): number {
       const ks = Math.min(0.04, shape.p[0] ?? 0);
       for (let i = 0; i < segs.length; i++) {
         const s = segs[i];
-        const bax = s.bx - s.ax, bay = s.by - s.ay, baz = s.bz - s.az;
+        const bax = s.bx - s.ax,
+          bay = s.by - s.ay,
+          baz = s.bz - s.az;
         const l2 = bax * bax + bay * bay + baz * baz;
         const rr = s.r1 - s.r2;
         const a2 = l2 - rr * rr;
         const il2 = 1 / l2;
-        const pax = x - s.ax, pay = y - s.ay, paz = z - s.az;
+        const pax = x - s.ax,
+          pay = y - s.ay,
+          paz = z - s.az;
         const yy = pax * bax + pay * bay + paz * baz;
         const zz = yy - l2;
         const xx = pax * l2 - bax * yy;
@@ -274,9 +359,13 @@ function shapeLocal(shape: CShape, x: number, y: number, z: number): number {
 }
 
 interface Placement {
-  px: number; py: number; pz: number;
+  px: number;
+  py: number;
+  pz: number;
   cols: number[];
-  sx: number; sy: number; sz: number;
+  sx: number;
+  sy: number;
+  sz: number;
   dscale: number;
 }
 
@@ -295,9 +384,13 @@ function placement(pos: Vec3, rot: Quat | undefined, scale: Vec3 | undefined): P
   const sy = scale ? scale[1] : 1;
   const sz = scale ? scale[2] : 1;
   return {
-    px: pos[0], py: pos[1], pz: pos[2],
+    px: pos[0],
+    py: pos[1],
+    pz: pos[2],
     cols: [c00, c10, c20, c01, c11, c21, c02, c12, c22],
-    sx, sy, sz,
+    sx,
+    sy,
+    sz,
     dscale: Math.min(sx, Math.min(sy, sz)),
   };
 }
@@ -322,18 +415,38 @@ function compileParts(defs: PartDef[], bones: BoneDef[]): CPart[] {
       const wx = pl.cols[0] * lx + pl.cols[3] * ly + pl.cols[6] * lz + pl.px;
       const wy = pl.cols[1] * lx + pl.cols[4] * ly + pl.cols[7] * lz + pl.py;
       const wz = pl.cols[2] * lx + pl.cols[5] * ly + pl.cols[8] * lz + pl.pz;
-      wmin[0] = Math.min(wmin[0], wx); wmax[0] = Math.max(wmax[0], wx);
-      wmin[1] = Math.min(wmin[1], wy); wmax[1] = Math.max(wmax[1], wy);
-      wmin[2] = Math.min(wmin[2], wz); wmax[2] = Math.max(wmax[2], wz);
+      wmin[0] = Math.min(wmin[0], wx);
+      wmax[0] = Math.max(wmax[0], wx);
+      wmin[1] = Math.min(wmin[1], wy);
+      wmax[1] = Math.max(wmax[1], wy);
+      wmin[2] = Math.min(wmin[2], wz);
+      wmax[2] = Math.max(wmax[2], wz);
     }
     out.push({
-      shape, px: pl.px, py: pl.py, pz: pl.pz,
-      c00: pl.cols[0], c10: pl.cols[1], c20: pl.cols[2],
-      c01: pl.cols[3], c11: pl.cols[4], c21: pl.cols[5],
-      c02: pl.cols[6], c12: pl.cols[7], c22: pl.cols[8],
-      sx: pl.sx, sy: pl.sy, sz: pl.sz, dscale: pl.dscale,
-      bone: b, r: c[0], g: c[1], b: c[2], k: d.k ?? 0,
-      wmin, wmax,
+      shape,
+      px: pl.px,
+      py: pl.py,
+      pz: pl.pz,
+      c00: pl.cols[0],
+      c10: pl.cols[1],
+      c20: pl.cols[2],
+      c01: pl.cols[3],
+      c11: pl.cols[4],
+      c21: pl.cols[5],
+      c02: pl.cols[6],
+      c12: pl.cols[7],
+      c22: pl.cols[8],
+      sx: pl.sx,
+      sy: pl.sy,
+      sz: pl.sz,
+      dscale: pl.dscale,
+      bone: b,
+      r: c[0],
+      g: c[1],
+      b: c[2],
+      k: d.k ?? 0,
+      wmin,
+      wmax,
     });
   };
   for (const d of defs) {
@@ -357,12 +470,27 @@ function compilePaints(defs: PaintDef[]): CPaint[] {
     const pl = placement(d.pos, d.rot, d.scale);
     const c = hexLinear(d.color);
     out.push({
-      shape, px: pl.px, py: pl.py, pz: pl.pz,
-      c00: pl.cols[0], c10: pl.cols[1], c20: pl.cols[2],
-      c01: pl.cols[3], c11: pl.cols[4], c21: pl.cols[5],
-      c02: pl.cols[6], c12: pl.cols[7], c22: pl.cols[8],
-      sx: pl.sx, sy: pl.sy, sz: pl.sz, dscale: pl.dscale,
-      r: c[0], g: c[1], b: c[2], edge: d.edge ?? 0.02,
+      shape,
+      px: pl.px,
+      py: pl.py,
+      pz: pl.pz,
+      c00: pl.cols[0],
+      c10: pl.cols[1],
+      c20: pl.cols[2],
+      c01: pl.cols[3],
+      c11: pl.cols[4],
+      c21: pl.cols[5],
+      c02: pl.cols[6],
+      c12: pl.cols[7],
+      c22: pl.cols[8],
+      sx: pl.sx,
+      sy: pl.sy,
+      sz: pl.sz,
+      dscale: pl.dscale,
+      r: c[0],
+      g: c[1],
+      b: c[2],
+      edge: d.edge ?? 0.02,
     });
   };
   for (const d of defs) {
@@ -389,12 +517,37 @@ function srgbToLinear(c: number): number {
   return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
 }
 
-function evalShape(shape: CShape, pl: { px: number; py: number; pz: number; c00: number; c10: number; c20: number; c01: number; c11: number; c21: number; c02: number; c12: number; c22: number; sx: number; sy: number; sz: number; dscale: number }, x: number, y: number, z: number): number {
-  const dx = x - pl.px, dy = y - pl.py, dz = z - pl.pz;
+function evalShape(
+  shape: CShape,
+  pl: {
+    px: number;
+    py: number;
+    pz: number;
+    c00: number;
+    c10: number;
+    c20: number;
+    c01: number;
+    c11: number;
+    c21: number;
+    c02: number;
+    c12: number;
+    c22: number;
+    sx: number;
+    sy: number;
+    sz: number;
+    dscale: number;
+  },
+  x: number,
+  y: number,
+  z: number
+): number {
+  const dx = x - pl.px,
+    dy = y - pl.py,
+    dz = z - pl.pz;
   // local = R^T * (p - pos); cols are columns of R so local.x = col0 dot d
-  const lx = ((pl.c00 * dx + pl.c10 * dy + pl.c20 * dz) / pl.sx);
-  const ly = ((pl.c01 * dx + pl.c11 * dy + pl.c21 * dz) / pl.sy);
-  const lz = ((pl.c02 * dx + pl.c12 * dy + pl.c22 * dz) / pl.sz);
+  const lx = (pl.c00 * dx + pl.c10 * dy + pl.c20 * dz) / pl.sx;
+  const ly = (pl.c01 * dx + pl.c11 * dy + pl.c21 * dz) / pl.sy;
+  const lz = (pl.c02 * dx + pl.c12 * dy + pl.c22 * dz) / pl.sz;
   return shapeLocal(shape, lx, ly, lz) * pl.dscale;
 }
 
@@ -435,13 +588,20 @@ export class Sculpt {
 
   /** Full smooth-union field + blended colour. */
   eval(x: number, y: number, z: number): { d: number; r: number; g: number; b: number } {
-    let d = 1e9, r = 1, g = 1, b = 1;
+    let d = 1e9,
+      r = 1,
+      g = 1,
+      b = 1;
     let first = true;
     const ce = this.colorEdge;
     for (const p of this.parts) {
       const di = this.partDist(p, x, y, z);
       if (first) {
-        d = di; r = p.r; g = p.g; b = p.b; first = false;
+        d = di;
+        r = p.r;
+        g = p.g;
+        b = p.b;
+        first = false;
       } else {
         const dBefore = d;
         // crisp colour boundary: nearest part wins with a narrow soft edge
@@ -478,8 +638,10 @@ export class Sculpt {
     let first = true;
     for (const p of this.parts) {
       const di = this.partDist(p, x, y, z);
-      if (first) { d = di; first = false; }
-      else d = smin(d, di, p.k);
+      if (first) {
+        d = di;
+        first = false;
+      } else d = smin(d, di, p.k);
     }
     return d;
   }
@@ -490,7 +652,9 @@ export class Sculpt {
     const gy = this.distance(x, y + eps, z) - this.distance(x, y - eps, z);
     const gz = this.distance(x, y, z + eps) - this.distance(x, y, z - eps);
     const l = Math.hypot(gx, gy, gz) || 1;
-    out[0] = gx / l; out[1] = gy / l; out[2] = gz / l;
+    out[0] = gx / l;
+    out[1] = gy / l;
+    out[2] = gz / l;
     return out;
   }
 
@@ -510,20 +674,34 @@ export class Sculpt {
     for (let i = 0; i < nb; i++) {
       if (best[i] > 1e8) continue;
       const wi = Math.exp(-(best[i] - dmin) / sigma);
-      if (wi > 0.002) { idx.push(i); w.push(wi); }
+      if (wi > 0.002) {
+        idx.push(i);
+        w.push(wi);
+      }
     }
     // keep top 4
-    const order = idx.map((_, i) => i).sort((a, b) => w[b] - w[a]).slice(0, 4);
+    const order = idx
+      .map((_, i) => i)
+      .sort((a, b) => w[b] - w[a])
+      .slice(0, 4);
     let sum = 0;
     for (let i = 0; i < 4; i++) {
       const o = order[i];
-      if (o === undefined) { outJ[i] = 0; outW[i] = 0; continue; }
+      if (o === undefined) {
+        outJ[i] = 0;
+        outW[i] = 0;
+        continue;
+      }
       outJ[i] = idx[o];
       const wi = w[o];
       outW[i] = wi;
       sum += wi;
     }
-    if (sum <= 0) { outW[0] = 1; outJ[0] = 0; sum = 1; }
+    if (sum <= 0) {
+      outW[0] = 1;
+      outJ[0] = 0;
+      sum = 1;
+    }
     for (let i = 0; i < 4; i++) outW[i] /= sum;
   }
 
@@ -535,15 +713,20 @@ export class Sculpt {
     const step = 0.004;
     while (z > this.bmin[2] - 0.2) {
       const d = this.distance(x, y, z);
-      if (d <= 0) { found = true; break; }
+      if (d <= 0) {
+        found = true;
+        break;
+      }
       prev = z;
       z -= step;
     }
     if (!found) return null;
-    let lo = prev, hi = z;
+    let lo = prev,
+      hi = z;
     for (let i = 0; i < 24; i++) {
       const mid = (lo + hi) * 0.5;
-      if (this.distance(x, y, mid) <= 0) hi = mid; else lo = mid;
+      if (this.distance(x, y, mid) <= 0) hi = mid;
+      else lo = mid;
     }
     const sz = (lo + hi) * 0.5;
     const n = this.gradient(x, y, sz);

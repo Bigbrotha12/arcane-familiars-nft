@@ -5,7 +5,12 @@ import { RunFlow } from '../run.ts';
 import { createInputFrame } from '../entities.ts';
 import type { RunSummary } from '../../core/contracts.ts';
 import {
-  createFreshSave, createStubAudio, createStubStage, createStubUi, createStubVfx, createStubWorld,
+  createFreshSave,
+  createStubAudio,
+  createStubStage,
+  createStubUi,
+  createStubVfx,
+  createStubWorld,
 } from './stubs.ts';
 
 const OVERRIDE = process.env.FULLRUN_SEEDS;
@@ -85,9 +90,22 @@ async function runOne(seed: number, autoAim: boolean): Promise<RunResult> {
   const allyPresentDamage = whileAlly.assist ?? 0;
   run.dispose();
   return {
-    seed, summary, stuck, frames, detail, events, damage, damageTaken, deathsByIslet,
-    arenaDurations, bossDuration, lostAtIslet, spawned: runSpawned, firstBoonAt,
-    allyPresentDamage, teamPresentDamage,
+    seed,
+    summary,
+    stuck,
+    frames,
+    detail,
+    events,
+    damage,
+    damageTaken,
+    deathsByIslet,
+    arenaDurations,
+    bossDuration,
+    lostAtIslet,
+    spawned: runSpawned,
+    firstBoonAt,
+    allyPresentDamage,
+    teamPresentDamage,
   };
 }
 
@@ -130,8 +148,8 @@ async function runSuite(label: string, autoAim: boolean, seedCount: number): Pro
     } else if (r.summary) {
       console.log(
         `seed ${r.seed}: ${r.summary.won ? 'WIN' : 'LOSS'} ${r.summary.seconds}s defeated=${r.summary.defeated} ` +
-        `tamed=${r.summary.tamed.length} reactions=${r.summary.reactions} boss=${r.bossDuration.toFixed(0)}s ` +
-        `arenas=${r.arenaDurations.map((x) => x.toFixed(0)).join('/')} lostAt=${r.lostAtIslet} spawned=${r.spawned}`,
+          `tamed=${r.summary.tamed.length} reactions=${r.summary.reactions} boss=${r.bossDuration.toFixed(0)}s ` +
+          `arenas=${r.arenaDurations.map((x) => x.toFixed(0)).join('/')} lostAt=${r.lostAtIslet} spawned=${r.spawned}`
       );
     }
   }
@@ -179,17 +197,32 @@ async function runSuite(label: string, autoAim: boolean, seedCount: number): Pro
     `stuck runs: ${stuckCount}`,
     `per-arena median duration: A1=${median2(reachedArena[0]).toFixed(0)}s A2=${median2(reachedArena[1]).toFixed(0)}s A3=${median2(reachedArena[2]).toFixed(0)}s boss=${median2(bossWins).toFixed(0)}s`,
     `deaths per arena (avg): A1=${(arenaDeaths[0].reduce((a, b) => a + b, 0) / Math.max(1, finished.length)).toFixed(2)} A2=${(arenaDeaths[1].reduce((a, b) => a + b, 0) / Math.max(1, finished.length)).toFixed(2)} A3=${(arenaDeaths[2].reduce((a, b) => a + b, 0) / Math.max(1, finished.length)).toFixed(2)} boss=${(bossDeaths / Math.max(1, finished.length)).toFixed(2)}`,
-    `damage dealt by source: ${Object.entries(damageTotals).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}=${Math.round(v)}`).join(', ')}`,
+    `damage dealt by source: ${Object.entries(damageTotals)
+      .sort((a, b) => b[1] - a[1])
+      .map(([k, v]) => `${k}=${Math.round(v)}`)
+      .join(', ')}`,
     `ally damage share while present: ${teamPresentDamage > 0 ? ((allyPresentDamage / teamPresentDamage) * 100).toFixed(1) : '0.0'}% (ally=${Math.round(allyPresentDamage)} team=${Math.round(teamPresentDamage)})`,
-    `damage taken by source: ${Object.entries(damageTakenTotals).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}=${Math.round(v)}`).join(', ')}`,
-    `boon win rates: ${Array.from(boonPicks.entries()).sort((a, b) => b[1].picks - a[1].picks).map(([id, v]) => `${id}=${v.wins}/${v.picks} (${((v.wins / v.picks) * 100).toFixed(0)}%)`).join(', ')}`,
+    `damage taken by source: ${Object.entries(damageTakenTotals)
+      .sort((a, b) => b[1] - a[1])
+      .map(([k, v]) => `${k}=${Math.round(v)}`)
+      .join(', ')}`,
+    `boon win rates: ${Array.from(boonPicks.entries())
+      .sort((a, b) => b[1].picks - a[1].picks)
+      .map(([id, v]) => `${id}=${v.wins}/${v.picks} (${((v.wins / v.picks) * 100).toFixed(0)}%)`)
+      .join(', ')}`,
     '',
   ];
   writeSync(1, lines.join('\n'));
   return {
-    winRate, stuck: stuckCount, finished: finished.length, total: seedCount,
-    medWin: median2(winTimes), medBoss: median2(bossWins),
-    arena1Losses, tamesAvg, medFirstBoon: median2(firstBoons),
+    winRate,
+    stuck: stuckCount,
+    finished: finished.length,
+    total: seedCount,
+    medWin: median2(winTimes),
+    medBoss: median2(bossWins),
+    arena1Losses,
+    tamesAvg,
+    medFirstBoon: median2(firstBoons),
     allyShare: teamPresentDamage > 0 ? allyPresentDamage / teamPresentDamage : 0,
   };
 }

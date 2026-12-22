@@ -51,7 +51,10 @@ describe('Meadow Guardian boss', () => {
     h.game.god = true;
     const b = h.boss;
     // get to phase 2 first
-    b.state = 'idle'; b.invulnT = 0; b.graceT = 0; b.hp = b.maxHp * TUNING.boss.phase2At + 10;
+    b.state = 'idle';
+    b.invulnT = 0;
+    b.graceT = 0;
+    b.hp = b.maxHp * TUNING.boss.phase2At + 10;
     damageEnemy(h.game, b, 20, null, 'test');
     expect(b.phase).toBe(2);
     step(h.game, 2.0);

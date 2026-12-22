@@ -84,7 +84,15 @@ export interface CreatureProfile {
   starMarks?: { pos: Vec3; normal: Vec3; size: number; bone: string }[];
   runes?: { pos: Vec3; size: number; bone?: string }[];
   honeycomb?: HoneycombArmor[];
-  collarMesh?: { center: Vec3; radius: number; tube: number; color: number; gemColor: number; gemPos: Vec3; gemScale: number };
+  collarMesh?: {
+    center: Vec3;
+    radius: number;
+    tube: number;
+    color: number;
+    gemColor: number;
+    gemPos: Vec3;
+    gemScale: number;
+  };
   thorns?: ThornSpec[];
   blossoms?: BlossomSpec[];
   vines?: VineSpec[];
@@ -205,7 +213,7 @@ export const PROFILES: Record<CreatureId, CreatureProfile> = {
       },
     },
     muzzle: [0, 0.85, 0.53],
-    mouthInterior: { center: [0, 0.80, 0.43], radii: [0.085, 0.05, 0.05], color: 0x8f2f52 },
+    mouthInterior: { center: [0, 0.8, 0.43], radii: [0.085, 0.05, 0.05], color: 0x8f2f52 },
     crescent: { anchor: [0.35, 1.37, 0.03], scale: 0.95 },
     chestStar: { anchor: [0, 0.67, 0.375], scale: 0.15, color: 0x4fd2ff },
     starMarks: [
@@ -381,7 +389,15 @@ export const PROFILES: Record<CreatureId, CreatureProfile> = {
     },
     muzzle: [0, 0.71, 0.31],
     mouthInterior: { center: [0, 0.68, 0.23], radii: [0.05, 0.032, 0.035], color: 0x8f2f52 },
-    collarMesh: { center: [0, 0.6, 0.03], radius: 0.19, tube: 0.042, color: 0x1565c0, gemColor: 0x63f0ff, gemPos: [0, 0.593, 0.245], gemScale: 0.062 },
+    collarMesh: {
+      center: [0, 0.6, 0.03],
+      radius: 0.19,
+      tube: 0.042,
+      color: 0x1565c0,
+      gemColor: 0x63f0ff,
+      gemPos: [0, 0.593, 0.245],
+      gemScale: 0.062,
+    },
     smearColor: 0xd6f6ff,
   },
 
@@ -442,8 +458,12 @@ export const PROFILES: Record<CreatureId, CreatureProfile> = {
         center: [0.47, 1.46, 0.02],
         radii: [0.27, 0.23, 0.26],
         cells: [
-          HEX(0.85, 0.1, 0.5), HEX(0.55, 0.55, 0.6), HEX(0.92, 0.45, 0.0),
-          HEX(0.25, 0.1, 0.95), HEX(0.6, -0.25, 0.75), HEX(0.3, 0.85, 0.35),
+          HEX(0.85, 0.1, 0.5),
+          HEX(0.55, 0.55, 0.6),
+          HEX(0.92, 0.45, 0.0),
+          HEX(0.25, 0.1, 0.95),
+          HEX(0.6, -0.25, 0.75),
+          HEX(0.3, 0.85, 0.35),
         ],
         cellRadius: 0.07,
         color: 0xc9790a,
@@ -453,8 +473,12 @@ export const PROFILES: Record<CreatureId, CreatureProfile> = {
         center: [-0.47, 1.46, 0.02],
         radii: [0.27, 0.23, 0.26],
         cells: [
-          HEX(-0.85, 0.1, 0.5), HEX(-0.55, 0.55, 0.6), HEX(-0.92, 0.45, 0.0),
-          HEX(-0.25, 0.1, 0.95), HEX(-0.6, -0.25, 0.75), HEX(-0.3, 0.85, 0.35),
+          HEX(-0.85, 0.1, 0.5),
+          HEX(-0.55, 0.55, 0.6),
+          HEX(-0.92, 0.45, 0.0),
+          HEX(-0.25, 0.1, 0.95),
+          HEX(-0.6, -0.25, 0.75),
+          HEX(-0.3, 0.85, 0.35),
         ],
         cellRadius: 0.07,
         color: 0xc9790a,
@@ -560,7 +584,12 @@ export const PROFILES: Record<CreatureId, CreatureProfile> = {
         ];
         for (const [x, y, z, size] of tips) {
           const len = Math.hypot(x, 1.6, z - 1.2) || 1;
-          list.push({ pos: [x, y, z], dir: [x / len * 1.2, 0.75 + (y - 5) * 0.1, (z - 1.2) / len + 0.15], size, bone });
+          list.push({
+            pos: [x, y, z],
+            dir: [(x / len) * 1.2, 0.75 + (y - 5) * 0.1, (z - 1.2) / len + 0.15],
+            size,
+            bone,
+          });
         }
       }
       return list;
@@ -583,9 +612,14 @@ export const PROFILES: Record<CreatureId, CreatureProfile> = {
         }
       }
       const saddle: [number, number, number, number][] = [
-        [0.16, 3.53, 0.18, 0.18], [-0.15, 3.51, -0.1, 0.17], [0.08, 3.45, -0.48, 0.18],
-        [-0.18, 3.44, 0.12, 0.16], [0.0, 3.37, -0.78, 0.17], [0.3, 3.44, -0.2, 0.15],
-        [-0.28, 3.42, -0.42, 0.15], [0.02, 3.52, 0.05, 0.14],
+        [0.16, 3.53, 0.18, 0.18],
+        [-0.15, 3.51, -0.1, 0.17],
+        [0.08, 3.45, -0.48, 0.18],
+        [-0.18, 3.44, 0.12, 0.16],
+        [0.0, 3.37, -0.78, 0.17],
+        [0.3, 3.44, -0.2, 0.15],
+        [-0.28, 3.42, -0.42, 0.15],
+        [0.02, 3.52, 0.05, 0.14],
       ];
       for (const [x, y, z, size] of saddle) {
         list.push({ pos: [x, y, z], normal: [0.05 * x, 1, 0.18], size, bone: 'spine' });
@@ -597,29 +631,63 @@ export const PROFILES: Record<CreatureId, CreatureProfile> = {
       for (const s of [1, -1]) {
         const bone = s > 0 ? 'antlerL' : 'antlerR';
         list.push({
-          bone, radius: 0.032,
-          points: [[0.74 * s, 4.98, 1.44], [0.79 * s, 4.68, 1.49], [0.73 * s, 4.38, 1.53], [0.78 * s, 4.16, 1.51]],
+          bone,
+          radius: 0.032,
+          points: [
+            [0.74 * s, 4.98, 1.44],
+            [0.79 * s, 4.68, 1.49],
+            [0.73 * s, 4.38, 1.53],
+            [0.78 * s, 4.16, 1.51],
+          ],
         });
         list.push({
-          bone, radius: 0.03,
-          points: [[1.05 * s, 5.3, 1.3], [1.12 * s, 4.98, 1.35], [1.07 * s, 4.66, 1.39], [1.13 * s, 4.4, 1.42]],
+          bone,
+          radius: 0.03,
+          points: [
+            [1.05 * s, 5.3, 1.3],
+            [1.12 * s, 4.98, 1.35],
+            [1.07 * s, 4.66, 1.39],
+            [1.13 * s, 4.4, 1.42],
+          ],
         });
         list.push({
-          bone, radius: 0.028,
-          points: [[1.42 * s, 5.82, 1.15], [1.5 * s, 5.5, 1.19], [1.46 * s, 5.18, 1.23], [1.5 * s, 4.94, 1.24]],
+          bone,
+          radius: 0.028,
+          points: [
+            [1.42 * s, 5.82, 1.15],
+            [1.5 * s, 5.5, 1.19],
+            [1.46 * s, 5.18, 1.23],
+            [1.5 * s, 4.94, 1.24],
+          ],
         });
         list.push({
-          bone, radius: 0.027,
-          points: [[1.72 * s, 6.2, 1.03], [1.8 * s, 5.92, 1.07], [1.77 * s, 5.62, 1.1], [1.8 * s, 5.4, 1.12]],
+          bone,
+          radius: 0.027,
+          points: [
+            [1.72 * s, 6.2, 1.03],
+            [1.8 * s, 5.92, 1.07],
+            [1.77 * s, 5.62, 1.1],
+            [1.8 * s, 5.4, 1.12],
+          ],
         });
       }
       list.push({
-        bone: 'spine', radius: 0.03,
-        points: [[0.54, 3.22, 0.02], [0.6, 2.96, 0.06], [0.57, 2.7, 0.08]],
+        bone: 'spine',
+        radius: 0.03,
+        points: [
+          [0.54, 3.22, 0.02],
+          [0.6, 2.96, 0.06],
+          [0.57, 2.7, 0.08],
+        ],
       });
       list.push({
-        bone: 'spine', radius: 0.03,
-        points: [[-0.53, 3.24, -0.34], [-0.6, 2.98, -0.36], [-0.56, 2.72, -0.36]],
+        bone: 'spine',
+        radius: 0.03,
+        points: [
+          [-0.53, 3.24, -0.34],
+          [-0.6, 2.98, -0.36],
+          [-0.56, 2.72, -0.36],
+        ],
       });
       return list;
     })(),

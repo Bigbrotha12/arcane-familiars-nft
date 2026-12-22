@@ -3,10 +3,8 @@ import type { Game } from './sim.ts';
 import type { EnemyState } from './entities.ts';
 import { makeAnim, setAnim } from './entities.ts';
 import { TUNING } from './tuning.ts';
-import { angleDiff, approachAngle, damp, dist, randRange, wrapAngle, yawFromDir } from './util.ts';
-import {
-  cancelEnemyAttack, damageEnemy, damageHero, releaseToken, sfx, staggerEnemy, startWaver,
-} from './combat.ts';
+import { angleDiff, damp, dist, randRange, wrapAngle, yawFromDir } from './util.ts';
+import { cancelEnemyAttack, damageEnemy, damageHero, releaseToken, sfx, staggerEnemy } from './combat.ts';
 import { updateBoss } from './boss.ts';
 
 export const ENEMY_COLORS: Record<WildId, number> = {
@@ -21,16 +19,70 @@ export function createEnemyState(id: number, wild: WildId, x: number, z: number,
   const scale = TUNING.visual.enemyScale * (elite ? TUNING.visual.eliteScale : 1);
   const hp = cfg.hp * (elite ? TUNING.visual.eliteHpMul : 1);
   return {
-    id, wild, name: elite ? `Elite ${names[wild]}` : names[wild], hp, maxHp: hp, radius: cfg.radius * scale, height: cfg.height * scale, speed: cfg.speed,
-    x, y: 0, z, prevX: x, prevY: 0, prevZ: z, vx: 0, vz: 0, yaw: 0, prevYaw: 0,
-    mark: null, markT: 0, burnT: 0, burnDps: 0, burnTick: 0, slowT: 0, slowFactor: 1, missT: 0, stunT: 0,
-    wavering: false, waverUsed: false, waverT: 0, tameProgress: 0, graceT: TUNING.enemies.spawnGrace,
-    state: 'spawn', stateT: 0, attackKind: null, attackDir: 0, attackX: 0, attackZ: 0, attackDone: false,
-    telegraph: null, attackT: 0, attackDur: 0, attackSeq: 0, tokenHeld: false,
-    aiT: 0, heroTauntT: 0, attackCd: 0.8, blinkCd: 0, hopPhase: 0, hopOffset: 0,
-    chargeDist: 0, chargeHit: false, chargeMax: 0, applyStaggerT: 0,
-    elite, pounceLeft: 0,
-    anim: makeAnim(), flashSeq: 0, flashColor: 0xffffff, hitSeq: 0, hitDirX: 0, hitDirZ: 0, hitStrength: 0, isBoss: false,
+    id,
+    wild,
+    name: elite ? `Elite ${names[wild]}` : names[wild],
+    hp,
+    maxHp: hp,
+    radius: cfg.radius * scale,
+    height: cfg.height * scale,
+    speed: cfg.speed,
+    x,
+    y: 0,
+    z,
+    prevX: x,
+    prevY: 0,
+    prevZ: z,
+    vx: 0,
+    vz: 0,
+    yaw: 0,
+    prevYaw: 0,
+    mark: null,
+    markT: 0,
+    burnT: 0,
+    burnDps: 0,
+    burnTick: 0,
+    slowT: 0,
+    slowFactor: 1,
+    missT: 0,
+    stunT: 0,
+    wavering: false,
+    waverUsed: false,
+    waverT: 0,
+    tameProgress: 0,
+    graceT: TUNING.enemies.spawnGrace,
+    state: 'spawn',
+    stateT: 0,
+    attackKind: null,
+    attackDir: 0,
+    attackX: 0,
+    attackZ: 0,
+    attackDone: false,
+    telegraph: null,
+    attackT: 0,
+    attackDur: 0,
+    attackSeq: 0,
+    tokenHeld: false,
+    aiT: 0,
+    heroTauntT: 0,
+    attackCd: 0.8,
+    blinkCd: 0,
+    hopPhase: 0,
+    hopOffset: 0,
+    chargeDist: 0,
+    chargeHit: false,
+    chargeMax: 0,
+    applyStaggerT: 0,
+    elite,
+    pounceLeft: 0,
+    anim: makeAnim(),
+    flashSeq: 0,
+    flashColor: 0xffffff,
+    hitSeq: 0,
+    hitDirX: 0,
+    hitDirZ: 0,
+    hitStrength: 0,
+    isBoss: false,
   };
 }
 
@@ -43,7 +95,10 @@ export function spawnEnemy(game: Game, wild: WildId, x: number, z: number, elite
   e.prevY = e.y;
   game.enemies.push(e);
   const py = game.world.heightAt(x, z);
-  game.vfx.burst('summon', { x, y: py + cfg.height * 0.5, z } as never, { color: 0x7a4fb0, radius: Math.max(1.2, cfg.radius * 2.4) });
+  game.vfx.burst('summon', { x, y: py + cfg.height * 0.5, z } as never, {
+    color: 0x7a4fb0,
+    radius: Math.max(1.2, cfg.radius * 2.4),
+  });
   sfx(game, 'warn', x, z, 0.25, 0.7);
   return e;
 }
@@ -100,7 +155,10 @@ function targetPos(game: Game, e: EnemyState): { x: number; z: number; isHero: b
     let best = dist(e.x, e.z, assist.x, assist.z);
     for (const a of game.assists) {
       const d = dist(e.x, e.z, a.x, a.z);
-      if (d < best) { best = d; assist = a; }
+      if (d < best) {
+        best = d;
+        assist = a;
+      }
     }
     return { x: assist.x, z: assist.z, isHero: false };
   }
@@ -219,12 +277,21 @@ function updateWild(game: Game, e: EnemyState, dt: number): void {
   else updateHoneyIdle(game, e, tgt.x, tgt.z, dT, speed, dt, dxT, dzT);
 }
 
-function updateFernhopIdle(game: Game, e: EnemyState, tx: number, tz: number, dT: number, speed: number, dt: number, dxT: number, dzT: number): void {
-  const F = TUNING.enemies.fernhop;
+function updateFernhopIdle(
+  game: Game,
+  e: EnemyState,
+  tx: number,
+  tz: number,
+  dT: number,
+  speed: number,
+  dt: number,
+  dxT: number,
+  dzT: number
+): void {
   e.hopPhase += dt * 7.5;
   faceTarget(e, tx, tz, dt, 9);
-  let mx = 0;
-  let mz = 0;
+  let mx: number;
+  let mz: number;
   if (dT > 3.4) {
     mx = dxT / dT;
     mz = dzT / dT;
@@ -249,11 +316,10 @@ function startFernhopPounce(game: Game, e: EnemyState, tx: number, tz: number): 
   const F = TUNING.enemies.fernhop;
   let dx = tx - e.x;
   let dz = tz - e.z;
-  let d = Math.hypot(dx, dz);
+  const d = Math.hypot(dx, dz);
   if (d > 5.5) {
     dx = (dx / d) * 5.5;
     dz = (dz / d) * 5.5;
-    d = 5.5;
   }
   let ax = e.x + dx;
   let az = e.z + dz;
@@ -328,10 +394,21 @@ function resolveWildAttack(game: Game, e: EnemyState, tgt: { x: number; z: numbe
       const dx = Math.sin(yaw);
       const dz = Math.cos(yaw);
       game.spawnProjectile({
-        kind: 'enemyDart', element: 'wind', owner: 'enemy', source: 'dart',
-        x: e.x + dx * 0.6, y: game.world.heightAt(e.x, e.z) + 0.9, z: e.z + dz * 0.6,
-        dirX: dx, dirZ: dz, speed: Z.dartSpeed, radius: 0.34, damage: Z.dartDamage,
-        maxT: Z.dartLife, homing: 0, ignoreHero: !tgt.isHero,
+        kind: 'enemyDart',
+        element: 'wind',
+        owner: 'enemy',
+        source: 'dart',
+        x: e.x + dx * 0.6,
+        y: game.world.heightAt(e.x, e.z) + 0.9,
+        z: e.z + dz * 0.6,
+        dirX: dx,
+        dirZ: dz,
+        speed: Z.dartSpeed,
+        radius: 0.34,
+        damage: Z.dartDamage,
+        maxT: Z.dartLife,
+        homing: 0,
+        ignoreHero: !tgt.isHero,
       });
     }
     // gusts fan nearby flames
@@ -465,7 +542,17 @@ function updateHoneyCharge(game: Game, e: EnemyState, dt: number): void {
   }
 }
 
-function updateZephyrIdle(game: Game, e: EnemyState, tx: number, tz: number, dT: number, speed: number, dt: number, dxT: number, dzT: number): void {
+function updateZephyrIdle(
+  game: Game,
+  e: EnemyState,
+  tx: number,
+  tz: number,
+  dT: number,
+  speed: number,
+  dt: number,
+  dxT: number,
+  dzT: number
+): void {
   const Z = TUNING.enemies.zephyrPip;
   faceTarget(e, tx, tz, dt, 10);
   e.y = 0.35 + Math.sin(game.time * 4 + e.id) * 0.07;
@@ -478,11 +565,15 @@ function updateZephyrIdle(game: Game, e: EnemyState, tx: number, tz: number, dT:
       const bx = tx + Math.sin(a) * (Z.keepDistance + 0.6);
       const bz = tz + Math.cos(a) * (Z.keepDistance + 0.6);
       if (game.world.isWalkable(bx, bz) && game.withinArena(bx, bz, e.radius)) {
-        game.vfx.burst('windBurst', { x: e.x, y: game.world.heightAt(e.x, e.z) + 0.7, z: e.z } as never, { radius: 1.2 });
+        game.vfx.burst('windBurst', { x: e.x, y: game.world.heightAt(e.x, e.z) + 0.7, z: e.z } as never, {
+          radius: 1.2,
+        });
         e.x = bx;
         e.z = bz;
         e.y = 0.35;
-        game.vfx.burst('swapIn', { x: e.x, y: game.world.heightAt(e.x, e.z) + 0.7, z: e.z } as never, { color: 0x9fd8ff });
+        game.vfx.burst('swapIn', { x: e.x, y: game.world.heightAt(e.x, e.z) + 0.7, z: e.z } as never, {
+          color: 0x9fd8ff,
+        });
         sfx(game, 'dodge', e.x, e.z, 0.5, 1.3);
         e.blinkCd = Z.blinkCooldown;
         placed = true;
@@ -506,8 +597,8 @@ function updateZephyrIdle(game: Game, e: EnemyState, tx: number, tz: number, dT:
     setAnim(e.anim, 'windup', Z.dartTelegraph);
     return;
   }
-  let mx = 0;
-  let mz = 0;
+  let mx: number;
+  let mz: number;
   if (dT < Z.keepDistance - 1.8) {
     mx = -dxT / dT;
     mz = -dzT / dT;
@@ -522,7 +613,17 @@ function updateZephyrIdle(game: Game, e: EnemyState, tx: number, tz: number, dT:
   moveEnemy(game, e, mx * speed * dt, mz * speed * dt, dt);
 }
 
-function updateHoneyIdle(game: Game, e: EnemyState, tx: number, tz: number, dT: number, speed: number, dt: number, dxT: number, dzT: number): void {
+function updateHoneyIdle(
+  game: Game,
+  e: EnemyState,
+  tx: number,
+  tz: number,
+  dT: number,
+  speed: number,
+  dt: number,
+  dxT: number,
+  dzT: number
+): void {
   const H = TUNING.enemies.honeyguard;
   faceTarget(e, tx, tz, dt, 4.5);
   e.y = 0;
@@ -536,7 +637,10 @@ function updateHoneyIdle(game: Game, e: EnemyState, tx: number, tz: number, dT: 
       e.attackKind = 'charge';
       e.attackDir = yaw;
       if (e.telegraph) e.telegraph.destroy();
-      e.telegraph = game.vfx.telegraph({ kind: 'line', x: e.x, z: e.z, dir: yaw, length: H.chargeRange, width: H.chargeWidth }, true);
+      e.telegraph = game.vfx.telegraph(
+        { kind: 'line', x: e.x, z: e.z, dir: yaw, length: H.chargeRange, width: H.chargeWidth },
+        true
+      );
       e.telegraph.setProgress(0);
       setAnim(e.anim, 'windup', H.chargeTelegraph);
       return;
@@ -549,7 +653,10 @@ function updateHoneyIdle(game: Game, e: EnemyState, tx: number, tz: number, dT: 
       e.attackKind = 'slam';
       e.attackDir = yaw;
       if (e.telegraph) e.telegraph.destroy();
-      e.telegraph = game.vfx.telegraph({ kind: 'cone', x: e.x, z: e.z, dir: yaw, radius: H.slamRange, angle: H.slamAngle }, true);
+      e.telegraph = game.vfx.telegraph(
+        { kind: 'cone', x: e.x, z: e.z, dir: yaw, radius: H.slamRange, angle: H.slamAngle },
+        true
+      );
       e.telegraph.setProgress(0);
       setAnim(e.anim, 'windup', H.slamTelegraph);
       return;
@@ -579,9 +686,11 @@ function separateEnemies(game: Game): void {
         const nx = dx / d;
         const nz = dz / d;
         game.moveEntity(a.x, a.z, -nx * push, -nz * push, a.radius);
-        a.x = game.moveResX; a.z = game.moveResZ;
+        a.x = game.moveResX;
+        a.z = game.moveResZ;
         game.moveEntity(b.x, b.z, nx * push, nz * push, b.radius);
-        b.x = game.moveResX; b.z = game.moveResZ;
+        b.x = game.moveResX;
+        b.z = game.moveResZ;
       }
     }
   }

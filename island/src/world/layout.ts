@@ -15,11 +15,66 @@ export interface IsletDef {
 }
 
 export const ISLET_DEFS: readonly IsletDef[] = [
-  { index: 0, x: 0, z: 0, radius: 12, depth: 10.5, phase: 0.4, arenaRadius: 3.4, clearRadius: 4.6, waterfall: false, waterfallAngle: 0 },
-  { index: 1, x: 0, z: -38, radius: 16, depth: 14, phase: 1.7, arenaRadius: 5.4, clearRadius: 6.8, waterfall: true, waterfallAngle: -1.75 },
-  { index: 2, x: 34, z: -66, radius: 17, depth: 15, phase: 3.1, arenaRadius: 5.4, clearRadius: 6.8, waterfall: false, waterfallAngle: 0 },
-  { index: 3, x: 6, z: -100, radius: 18, depth: 16, phase: 4.6, arenaRadius: 5.4, clearRadius: 6.8, waterfall: true, waterfallAngle: -1.30 },
-  { index: 4, x: -34, z: -134, radius: 23, depth: 20, phase: 5.9, arenaRadius: 11.0, clearRadius: 12.4, waterfall: false, waterfallAngle: 0 },
+  {
+    index: 0,
+    x: 0,
+    z: 0,
+    radius: 12,
+    depth: 10.5,
+    phase: 0.4,
+    arenaRadius: 3.4,
+    clearRadius: 4.6,
+    waterfall: false,
+    waterfallAngle: 0,
+  },
+  {
+    index: 1,
+    x: 0,
+    z: -38,
+    radius: 16,
+    depth: 14,
+    phase: 1.7,
+    arenaRadius: 5.4,
+    clearRadius: 6.8,
+    waterfall: true,
+    waterfallAngle: -1.75,
+  },
+  {
+    index: 2,
+    x: 34,
+    z: -66,
+    radius: 17,
+    depth: 15,
+    phase: 3.1,
+    arenaRadius: 5.4,
+    clearRadius: 6.8,
+    waterfall: false,
+    waterfallAngle: 0,
+  },
+  {
+    index: 3,
+    x: 6,
+    z: -100,
+    radius: 18,
+    depth: 16,
+    phase: 4.6,
+    arenaRadius: 5.4,
+    clearRadius: 6.8,
+    waterfall: true,
+    waterfallAngle: -1.3,
+  },
+  {
+    index: 4,
+    x: -34,
+    z: -134,
+    radius: 23,
+    depth: 20,
+    phase: 5.9,
+    arenaRadius: 11.0,
+    clearRadius: 12.4,
+    waterfall: false,
+    waterfallAngle: 0,
+  },
 ];
 
 export const ISLETS: readonly Islet[] = ISLET_DEFS.map((d) => ({ x: d.x, z: d.z, radius: d.radius }));
@@ -63,11 +118,12 @@ export function boundaryRadius(isletIndex: number, angle: number): number {
   const d = ISLET_DEFS[isletIndex];
   const a = angle;
   const p = d.phase;
-  const n = 1
-    + 0.058 * Math.sin(3 * a + p * 1.3)
-    + 0.038 * Math.sin(5 * a - p * 0.9 + 1.1)
-    + 0.024 * Math.sin(8 * a + p * 2.1 + 0.7)
-    + 0.014 * Math.sin(11 * a - p * 1.7);
+  const n =
+    1 +
+    0.058 * Math.sin(3 * a + p * 1.3) +
+    0.038 * Math.sin(5 * a - p * 0.9 + 1.1) +
+    0.024 * Math.sin(8 * a + p * 2.1 + 0.7) +
+    0.014 * Math.sin(11 * a - p * 1.7);
   return d.radius * n;
 }
 
@@ -96,9 +152,10 @@ export function isletAt(x: number, z: number): number {
 function rollingHeight(i: number, x: number, z: number): number {
   const d = ISLET_DEFS[i];
   const p = d.phase;
-  const n = 0.55 * Math.sin(x * 0.21 + p) * Math.cos(z * 0.18 - p * 0.7)
-    + 0.3 * Math.sin((x + z) * 0.27 + p * 1.9)
-    + 0.15 * Math.sin(x * 0.49 - z * 0.43 + p * 0.6);
+  const n =
+    0.55 * Math.sin(x * 0.21 + p) * Math.cos(z * 0.18 - p * 0.7) +
+    0.3 * Math.sin((x + z) * 0.27 + p * 1.9) +
+    0.15 * Math.sin(x * 0.49 - z * 0.43 + p * 0.6);
   const dx = x - d.x;
   const dz = z - d.z;
   const dist = Math.hypot(dx, dz);

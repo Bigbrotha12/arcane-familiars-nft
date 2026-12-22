@@ -167,12 +167,17 @@ export class BoonScreen {
           </span>
         </span>`;
       (button.querySelector('.rarity-text') as HTMLElement).textContent = RARITY_LABEL[rarity];
-      (button.querySelector('.tag-label') as HTMLElement).textContent = boon.element ? `${info.label} boon` : 'Arcane boon';
+      (button.querySelector('.tag-label') as HTMLElement).textContent = boon.element
+        ? `${info.label} boon`
+        : 'Arcane boon';
       (button.querySelector('.tag-gem') as HTMLElement).style.background = info.color;
       (button.querySelector('.boon-name') as HTMLElement).textContent = boon.name;
       (button.querySelector('.boon-desc') as HTMLElement).textContent = boon.description;
       const desc = boon.description.trim().endsWith('.') ? boon.description.trim() : `${boon.description.trim()}.`;
-      button.setAttribute('aria-label', `${boon.name}. ${RARITY_LABEL[rarity]} ${boon.element ? info.label : 'arcane'} boon. ${desc} Press ${i + 1} to choose.`);
+      button.setAttribute(
+        'aria-label',
+        `${boon.name}. ${RARITY_LABEL[rarity]} ${boon.element ? info.label : 'arcane'} boon. ${desc} Press ${i + 1} to choose.`
+      );
 
       button.addEventListener('click', () => this.pickIndex(i));
       if (!prefersReducedMotion()) {

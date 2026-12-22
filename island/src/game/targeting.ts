@@ -43,9 +43,7 @@ function scoreTarget(e: Targetable, o: SoftLockOptions): number {
   return d + angleWeight * ang - bonus;
 }
 
-export function pickSoftLockTarget<T extends Targetable>(
-  enemies: readonly T[], o: SoftLockOptions,
-): T | null {
+export function pickSoftLockTarget<T extends Targetable>(enemies: readonly T[], o: SoftLockOptions): T | null {
   const inRange = (e: T): boolean => isTargetable(e) && Math.hypot(e.x - o.heroX, e.z - o.heroZ) <= o.range + e.radius;
   let best: T | null = null;
   let bestScore = Infinity;
@@ -91,11 +89,16 @@ export function pickAutoAimTarget<T extends Targetable>(
   moveX: number,
   moveZ: number,
   range: number,
-  currentId = -1,
+  currentId = -1
 ): { target: T | null; preferredYaw: number; moving: boolean } {
   const pref = preferredYawOf(heroYaw, moveX, moveZ);
   const target = pickSoftLockTarget(enemies, {
-    heroX, heroZ, preferredYaw: pref.yaw, moving: pref.moving, range, currentId,
+    heroX,
+    heroZ,
+    preferredYaw: pref.yaw,
+    moving: pref.moving,
+    range,
+    currentId,
   });
   return { target, preferredYaw: pref.yaw, moving: pref.moving };
 }
@@ -106,7 +109,10 @@ export interface Dir2 {
 }
 
 export function dirTowardTarget<T extends Targetable>(
-  heroX: number, heroZ: number, target: T | null, preferredYaw: number,
+  heroX: number,
+  heroZ: number,
+  target: T | null,
+  preferredYaw: number
 ): Dir2 {
   if (target) {
     const dx = target.x - heroX;
@@ -118,12 +124,16 @@ export function dirTowardTarget<T extends Targetable>(
 }
 
 export function leapLanding(
-  heroX: number, heroZ: number, maxRange: number,
-  target: Targetable | null, preferredYaw: number, ahead = 4.5,
+  heroX: number,
+  heroZ: number,
+  maxRange: number,
+  target: Targetable | null,
+  preferredYaw: number,
+  ahead = 4.5
 ): Dir2 {
   if (target) {
-    let dx = target.x - heroX;
-    let dz = target.z - heroZ;
+    const dx = target.x - heroX;
+    const dz = target.z - heroZ;
     const d = Math.hypot(dx, dz);
     if (d > 1e-4) {
       const step = Math.min(maxRange, d);
@@ -135,8 +145,12 @@ export function leapLanding(
 }
 
 export function autoDodgeDirection(
-  heroX: number, heroZ: number, target: { x: number; z: number } | null,
-  facingYaw: number, moveX: number, moveZ: number,
+  heroX: number,
+  heroZ: number,
+  target: { x: number; z: number } | null,
+  facingYaw: number,
+  moveX: number,
+  moveZ: number
 ): Dir2 {
   const l = Math.hypot(moveX, moveZ);
   if (l > 1e-4) return { x: moveX / l, z: moveZ / l };

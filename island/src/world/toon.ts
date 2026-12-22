@@ -52,7 +52,7 @@ export const WORLD_PUSHERS = {
   countUniform: { value: 0 } as THREE.IUniform<number>,
 };
 
-export const quadVertex = /* glsl */`
+export const quadVertex = /* glsl */ `
 varying vec2 vUv;
 void main() {
   vUv = uv;
@@ -60,14 +60,14 @@ void main() {
 }
 `;
 
-export const bloomUniformDecl = /* glsl */`
+export const bloomUniformDecl = /* glsl */ `
 uniform float uTime;
 uniform vec2 uCenter[5];
 uniform float uIsletRadius[5];
 uniform float uBloom[5];
 `;
 
-export const bloomFunctions = /* glsl */`
+export const bloomFunctions = /* glsl */ `
 float localBloomAt(vec2 p, int idx) {
   if (idx < 0) return 1.0;
   float d = distance(p, uCenter[idx]);
@@ -100,12 +100,7 @@ let gradientTex: THREE.DataTexture | null = null;
 
 export function getGradientMap(): THREE.DataTexture {
   if (gradientTex) return gradientTex;
-  const data = new Uint8Array([
-    150, 0, 0, 255,
-    190, 0, 0, 255,
-    238, 0, 0, 255,
-    255, 0, 0, 255,
-  ]);
+  const data = new Uint8Array([150, 0, 0, 255, 190, 0, 0, 255, 238, 0, 0, 255, 255, 0, 0, 255]);
   const tex = new THREE.DataTexture(data, 4, 1, THREE.RGBAFormat);
   tex.minFilter = THREE.NearestFilter;
   tex.magFilter = THREE.NearestFilter;
@@ -134,7 +129,7 @@ export interface ToonOptions {
   shadowFloor?: boolean;
 }
 
-export const focusFadeGLSL = /* glsl */`
+export const focusFadeGLSL = /* glsl */ `
 float bayer2v(vec2 a) {
   a = floor(a);
   return fract(dot(a, vec2(0.5, a.y * 0.75)));
@@ -185,7 +180,7 @@ uniform float uWindAmp;
 uniform vec3 uFocus;
 varying vec3 vWPos;
 varying vec4 vClipPos;
-varying vec4 vFocusClipPos;`,
+varying vec4 vFocusClipPos;`
       )
       .replace(
         '#include <begin_vertex>',
@@ -196,7 +191,7 @@ if (uWindAmp > 0.0) {
   transformed.x += wob * uWindAmp;
   transformed.z += wob * uWindAmp * 0.55;
   transformed.y += cos(uTime * 2.4 + position.x * 1.3) * uWindAmp * 0.25;
-}`,
+}`
       )
       .replace(
         '#include <project_vertex>',
@@ -210,7 +205,7 @@ if (uWindAmp > 0.0) {
   vWPos = wp.xyz;
   vClipPos = projectionMatrix * viewMatrix * wp;
   vFocusClipPos = projectionMatrix * viewMatrix * vec4(uFocus + vec3(0.0, 0.4, 0.0), 1.0);
-}`,
+}`
       );
 
     shader.fragmentShader = shader.fragmentShader
@@ -225,13 +220,15 @@ varying vec3 vWPos;
 varying vec4 vClipPos;
 varying vec4 vFocusClipPos;
 ${bloomFunctions}
-${focusFadeGLSL}`,
+${focusFadeGLSL}`
       )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
 ${bloomAffect ? 'diffuseColor.rgb = blightTint(diffuseColor.rgb, localBloomAt(vWPos.xz, uIsletIndex), vWPos.xz);' : ''}
-${fade ? `{
+${
+  fade
+    ? `{
   vec2 ndc = vClipPos.xy / max(vClipPos.w, 0.0001);
   vec2 fndc = vFocusClipPos.xy / max(vFocusClipPos.w, 0.0001);
   vec2 dv = ndc - fndc;
@@ -239,7 +236,9 @@ ${fade ? `{
   float cd = length(dv);
   float cut = 1.0 - smoothstep(uCutRadius * 0.62, uCutRadius, cd);
   if (vClipPos.w < vFocusClipPos.w - 0.2 && cut > bayer4v(gl_FragCoord.xy)) discard;
-}` : ''}`,
+}`
+    : ''
+}`
       )
       .replace(
         'vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;',
@@ -249,10 +248,11 @@ ${fade ? `{
   float rimF = 1.0 - clamp(dot(normalize(normal), vd), 0.0, 1.0);
   outgoingLight += vec3(1.0, 0.86, 0.68) * pow(rimF, 3.2) * uRimStrength * (0.35 + diffuseColor.rgb);
   ${shadowFloor ? 'outgoingLight = max(outgoingLight, diffuseColor.rgb * vec3(0.64, 0.63, 0.88) * 0.86);' : ''}
-}`,
+}`
       );
   };
-  mat.customProgramCacheKey = () => `toon_${islet}_${bloomAffect ? 1 : 0}_${windAmp > 0 ? 1 : 0}_${fade ? 1 : 0}_${shadowFloor ? 1 : 0}`;
+  mat.customProgramCacheKey = () =>
+    `toon_${islet}_${bloomAffect ? 1 : 0}_${windAmp > 0 ? 1 : 0}_${fade ? 1 : 0}_${shadowFloor ? 1 : 0}`;
   return mat;
 }
 
@@ -279,7 +279,7 @@ uniform int uIsletIndex;
 attribute vec3 aCenter;
 attribute float aThresh;
 varying vec3 vWPos;
-${bloomFunctions}`,
+${bloomFunctions}`
       )
       .replace(
         '#include <begin_vertex>',
@@ -289,7 +289,7 @@ ${bloomFunctions}`,
   float pop = smoothstep(0.2 + aThresh, 0.5 + aThresh, lb);
   ${mode === 'blight' ? 'pop = 1.0 - pop;' : ''}
   transformed = aCenter + (transformed - aCenter) * pop;
-}`,
+}`
       )
       .replace(
         '#include <project_vertex>',
@@ -298,7 +298,7 @@ ${bloomFunctions}`,
   vec4 wp = vec4(transformed, 1.0);
   wp = modelMatrix * wp;
   vWPos = wp.xyz;
-}`,
+}`
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -308,12 +308,12 @@ ${bloomUniformDecl}
 uniform int uIsletIndex;
 uniform float uRimStrength;
 varying vec3 vWPos;
-${bloomFunctions}`,
+${bloomFunctions}`
       )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-${mode === 'blight' ? '' : 'diffuseColor.rgb = blightTint(diffuseColor.rgb, localBloomAt(vWPos.xz, uIsletIndex), vWPos.xz);'}`,
+${mode === 'blight' ? '' : 'diffuseColor.rgb = blightTint(diffuseColor.rgb, localBloomAt(vWPos.xz, uIsletIndex), vWPos.xz);'}`
       )
       .replace(
         'vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;',
@@ -323,7 +323,7 @@ ${mode === 'blight' ? '' : 'diffuseColor.rgb = blightTint(diffuseColor.rgb, loca
   float rimF = 1.0 - clamp(dot(normalize(normal), vd), 0.0, 1.0);
   outgoingLight += vec3(1.0, 0.86, 0.68) * pow(rimF, 3.2) * uRimStrength * (0.35 + diffuseColor.rgb);
   outgoingLight = max(outgoingLight, diffuseColor.rgb * vec3(0.64, 0.63, 0.88) * 0.86);
-}`,
+}`
       );
   };
   mat.customProgramCacheKey = () => `reveal_${islet}_${mode}`;
@@ -331,7 +331,7 @@ ${mode === 'blight' ? '' : 'diffuseColor.rgb = blightTint(diffuseColor.rgb, loca
 }
 
 /** Shared GLSL noise helpers for world shaders. */
-export const glslNoise = /* glsl */`
+export const glslNoise = /* glsl */ `
 float hash21(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
   p += dot(p, p + 45.32);
@@ -365,7 +365,7 @@ float fbm(vec2 p) {
 `;
 
 /** Palette uniforms + base ground colour shared by the ground mesh and grass roots. */
-export const groundPaletteUniformDecl = /* glsl */`
+export const groundPaletteUniformDecl = /* glsl */ `
 uniform vec3 uGrassLit;
 uniform vec3 uGrassShade;
 uniform vec3 uGrassTip;
@@ -375,7 +375,7 @@ uniform vec3 uBlightTip;
 uniform vec3 uCrack;
 `;
 
-export const groundBaseFunctions = /* glsl */`
+export const groundBaseFunctions = /* glsl */ `
 vec2 rot2(vec2 p) {
   return vec2(0.8 * p.x - 0.6 * p.y, 0.6 * p.x + 0.8 * p.y);
 }

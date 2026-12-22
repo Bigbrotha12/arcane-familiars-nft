@@ -153,7 +153,10 @@ export class SummaryScreen {
         const eased = 1 - Math.pow(1 - p, 3);
         render(eased);
         if (p < 1) this.raf = requestAnimationFrame(tick);
-        else { this.raf = 0; render(1); }
+        else {
+          this.raf = 0;
+          render(1);
+        }
       };
       this.raf = requestAnimationFrame(tick);
     }

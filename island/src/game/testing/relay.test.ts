@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { makeGame, addDummyEnemy, spawnDummyAt, step } from './helpers.ts';
+import { makeGame, spawnDummyAt, step } from './helpers.ts';
 import { damageHero } from '../combat.ts';
 
 describe('hero relay, regen and defeat', () => {
@@ -25,11 +25,15 @@ describe('hero relay, regen and defeat', () => {
   it('collects entry strike marks and reactions on swap', () => {
     const h = makeGame();
     const hero = h.game.activeHero();
-    hero.x = 0; hero.z = 0;
+    hero.x = 0;
+    hero.z = 0;
     const e = spawnDummyAt(h, 'honeyguard', 1.5, 0);
-    e.hp = 300; e.maxHp = 320; e.waverUsed = true;
+    e.hp = 300;
+    e.maxHp = 320;
+    e.waverUsed = true;
     // mark fire first
-    h.frame.aimX = 1; h.frame.aimZ = 0;
+    h.frame.aimX = 1;
+    h.frame.aimZ = 0;
     h.frame.attackPressed = true;
     h.game.stepFixed(1 / 60);
     h.frame.attackPressed = false;

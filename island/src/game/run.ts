@@ -1,14 +1,31 @@
 import { Vector3 } from 'three';
 import type {
-  AudioSystem, Boon, HudState, RunSummary, Settings, Stage, UiSystem, WildId, WorldView, VfxSystem,
+  AudioSystem,
+  Boon,
+  HudState,
+  RunSummary,
+  Settings,
+  Stage,
+  UiSystem,
+  WildId,
+  WorldView,
+  VfxSystem,
 } from '../core/contracts.ts';
-import { BOON_BY_ID, HERO_ORDER, ISLET_NAMES, PLAYABLES, TITLE_ORBIT_SPEED, TUNING, ARENAS, WILD_NAMES } from './tuning.ts';
+import { BOON_BY_ID, ISLET_NAMES, PLAYABLES, TITLE_ORBIT_SPEED, TUNING, ARENAS, WILD_NAMES } from './tuning.ts';
 import { Game } from './sim.ts';
 import type { InputFrame } from './entities.ts';
 import { createInputFrame } from './entities.ts';
 import { createBot, botThink, pickBotBoon } from './bot.ts';
 import type { BotState } from './bot.ts';
-import { addTamed, isPlayableTeam, recordBest, starterTeam, unlockedWilds, validTeamForUnlocked, writeSave } from './save.ts';
+import {
+  addTamed,
+  isPlayableTeam,
+  recordBest,
+  starterTeam,
+  unlockedWilds,
+  validTeamForUnlocked,
+  writeSave,
+} from './save.ts';
 import type { SaveData } from './save.ts';
 import type { PlayableId } from '../core/contracts.ts';
 import { ABILITY_DEFS } from './abilities.ts';
@@ -45,7 +62,6 @@ interface HudHeroObj {
   cooldowns: { q: number; e: number; swap: number };
   cooldownSeconds: { q: number; e: number; swap: number };
 }
-
 
 export class RunFlow {
   mode: RunMode = 'title';
@@ -123,15 +139,28 @@ export class RunFlow {
     this.delayScale = deps.delayScale ?? 1;
     this.bootSeed = deps.seed >>> 0;
     this.hudHeroes = starterTeam().map((id) => ({
-      id, name: '', element: 'fire', hp: 0, maxHp: 1, active: false, down: false,
+      id,
+      name: '',
+      element: 'fire',
+      hp: 0,
+      maxHp: 1,
+      active: false,
+      down: false,
       cooldowns: { q: 0, e: 0, swap: 0 },
       cooldownSeconds: { q: 0, e: 0, swap: 0 },
     }));
     this.hud = {
       heroes: this.hudHeroes as unknown as HudState['heroes'],
-      dodge: 0, dodgeSeconds: 0, denied: this.hudDenied,
-      combo: 0, arena: null, boss: null, tamePrompt: null,
-      enemies: this.hudEnemies, assist: null, objective: '',
+      dodge: 0,
+      dodgeSeconds: 0,
+      denied: this.hudDenied,
+      combo: 0,
+      arena: null,
+      boss: null,
+      tamePrompt: null,
+      enemies: this.hudEnemies,
+      assist: null,
+      objective: '',
     };
   }
 
@@ -145,14 +174,16 @@ export class RunFlow {
     this.startRun(opts);
   }
 
-  async boot(opts: { skipGate?: boolean; autoplay?: boolean; skipTo?: number | null; team?: PlayableId[] } = {}): Promise<void> {
+  async boot(
+    opts: { skipGate?: boolean; autoplay?: boolean; skipTo?: number | null; team?: PlayableId[] } = {}
+  ): Promise<void> {
     this.cancelToken();
     this.wireSettings();
     if (!opts.skipGate) {
       const gate = await this.guard(this.deps.ui.showGate());
       if (!gate.ok) return;
     }
-    if (opts.autoplay || opts.skipTo !== null && opts.skipTo !== undefined) {
+    if (opts.autoplay || (opts.skipTo !== null && opts.skipTo !== undefined)) {
       this.startRun({ islet: opts.skipTo ?? 0, autopilot: !!opts.autoplay, team: opts.team });
     } else {
       this.enterTitle();
@@ -235,16 +266,15 @@ export class RunFlow {
     for (const t of this.timers) clearTimeout(t);
     this.timers.clear();
     this.unpauseWaiters.length = 0;
-    this.cancelP = new Promise<void>((r) => { this.cancelRes = r; });
+    this.cancelP = new Promise<void>((r) => {
+      this.cancelRes = r;
+    });
     return this.gen;
   }
 
   private async guard<T>(p: Promise<T>): Promise<{ ok: true; value: T } | { ok: false }> {
     const cp = this.cancelP;
-    return Promise.race([
-      p.then((value) => ({ ok: true as const, value })),
-      cp.then(() => ({ ok: false as const })),
-    ]);
+    return Promise.race([p.then((value) => ({ ok: true as const, value })), cp.then(() => ({ ok: false as const }))]);
   }
 
   private delay(seconds: number): Promise<void> {
@@ -287,9 +317,13 @@ export class RunFlow {
     ui.tutorial(null);
     ui.damageVignette(0);
     const gen = this.gen;
-    void this.guard(ui.showTitle({
-      tamed: save.tamed.slice(), bestSeconds: save.bestSeconds, tutorialDone: save.tutorialDone,
-    })).then(async (res) => {
+    void this.guard(
+      ui.showTitle({
+        tamed: save.tamed.slice(),
+        bestSeconds: save.bestSeconds,
+        tutorialDone: save.tutorialDone,
+      })
+    ).then(async (res) => {
       if (!res.ok || this.gen !== gen || this.mode !== 'title') return;
       if (res.value === 'tutorial' || !save.tutorialDone) {
         this.startRun({ islet: 0, tutorial: true });
@@ -564,7 +598,7 @@ export class RunFlow {
 
   private beginEnding(game: Game, won: boolean): void {
     if (this.mode === 'ending' || this.mode === 'summary') return;
-    const { world, audio, stage, ui } = this.deps;
+    const { world, audio, ui } = this.deps;
     this.mode = 'ending';
     this.transitioning = false;
     this.outcomeWon = won;
@@ -661,7 +695,9 @@ export class RunFlow {
 
   private whenUnpaused(): Promise<void> {
     if (this.mode !== 'paused') return Promise.resolve();
-    return new Promise<void>((resolve) => { this.unpauseWaiters.push(resolve); });
+    return new Promise<void>((resolve) => {
+      this.unpauseWaiters.push(resolve);
+    });
   }
 
   /** Input is live while playing and during transitions, except under the boon overlay. */
@@ -747,13 +783,13 @@ export class RunFlow {
 
   /** Raises the islet bloom as enemies are beaten or tamed; the clear sends the full wave. */
   private updateBloomProgress(game: Game): void {
-    let target = 0;
+    let target: number;
     if (game.director.state === 'combat' && game.islet >= 1 && game.islet <= 3 && this.arenaTotal > 0) {
       const removed = game.stats.defeated + game.stats.tamed.length - this.arenaRemovedBase;
       target = TUNING.bloomPerArena * Math.min(1, removed / this.arenaTotal);
     } else if (game.director.state === 'boss' && game.boss && game.boss.state !== 'purified') {
       const lost = 1 - Math.max(0, game.boss.hp) / game.boss.maxHp;
-      target = TUNING.bloomPerArena * 0.75 * Math.floor(lost * 12) / 12;
+      target = (TUNING.bloomPerArena * 0.75 * Math.floor(lost * 12)) / 12;
     } else {
       return;
     }
@@ -927,9 +963,10 @@ export class RunFlow {
     }
     const hero = game.activeHero();
     const charges = hero.dodgeCharges;
-    this.hud.dodge = charges >= TUNING.dodge.charges
-      ? TUNING.dodge.charges
-      : charges + (hero.dodgeCd > 0 ? 1 - Math.min(1, hero.dodgeCd / TUNING.dodge.cooldown) : 1);
+    this.hud.dodge =
+      charges >= TUNING.dodge.charges
+        ? TUNING.dodge.charges
+        : charges + (hero.dodgeCd > 0 ? 1 - Math.min(1, hero.dodgeCd / TUNING.dodge.cooldown) : 1);
     this.hudDodgeSeconds = charges >= TUNING.dodge.charges ? 0 : Math.max(0, hero.dodgeCd);
     this.hud.dodgeSeconds = this.hudDodgeSeconds;
     this.hudDenied.q = game.denied.q;

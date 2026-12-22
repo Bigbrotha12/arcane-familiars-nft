@@ -1,4 +1,14 @@
-import type { AimMode, Boon, HudState, PlayableId, RunSummary, Settings, TutorialView, UiSystem, WildId } from '../core/contracts.ts';
+import type {
+  AimMode,
+  Boon,
+  HudState,
+  PlayableId,
+  RunSummary,
+  Settings,
+  TutorialView,
+  UiSystem,
+  WildId,
+} from '../core/contracts.ts';
 import './base.css';
 import './title.css';
 import './hud.css';
@@ -44,7 +54,7 @@ export function createUi(root: HTMLElement): UiSystem {
     pause.layer,
     summary.layer,
     teamSelect.layer,
-    gate.layer,
+    gate.layer
   );
 
   let currentAim: AimMode = 'auto';
@@ -67,7 +77,11 @@ export function createUi(root: HTMLElement): UiSystem {
       tutorial.update(null);
       return gate.show();
     },
-    showTitle(options: { tamed: WildId[]; bestSeconds: number | null; tutorialDone: boolean }): Promise<'play' | 'tutorial'> {
+    showTitle(options: {
+      tamed: WildId[];
+      bestSeconds: number | null;
+      tutorialDone: boolean;
+    }): Promise<'play' | 'tutorial'> {
       hud.show(false);
       hint.show(null);
       tutorial.update(null);
@@ -107,7 +121,10 @@ export function createUi(root: HTMLElement): UiSystem {
       tutorial.update(null);
       return teamSelect.show(options);
     },
-    showPause(settings: Settings, team: PlayableId[]): Promise<{ action: 'resume' | 'restart' | 'title'; settings: Settings }> {
+    showPause(
+      settings: Settings,
+      team: PlayableId[]
+    ): Promise<{ action: 'resume' | 'restart' | 'title'; settings: Settings }> {
       if (settings.aim !== currentAim) applyAim(settings.aim);
       return pause.show(settings, team);
     },

@@ -2,12 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { makeGame, step } from './helpers.ts';
 import { Tutorial } from '../tutorial.ts';
 import type { TutorialView } from '../../core/contracts.ts';
-import { TUNING } from '../tuning.ts';
 import { FIXED_DT } from '../tuning.ts';
 import { RunFlow } from '../run.ts';
 import { createInputFrame } from '../entities.ts';
 import {
-  createFreshSave, createStubAudio, createStubStage, createStubUi, createStubVfx, createStubWorld,
+  createFreshSave,
+  createStubAudio,
+  createStubStage,
+  createStubUi,
+  createStubVfx,
+  createStubWorld,
 } from './stubs.ts';
 
 interface Harness {
@@ -23,9 +27,18 @@ function makeTutorial(seed = 21): Harness {
   let finished: { skipped: boolean } | null = null;
   const tut = new Tutorial(h.game, {
     onView: (v) => views.push(v),
-    onFinished: (skipped) => { finished = { skipped }; },
+    onFinished: (skipped) => {
+      finished = { skipped };
+    },
   });
-  return { h, tut, views, get finished() { return finished; } } as Harness;
+  return {
+    h,
+    tut,
+    views,
+    get finished() {
+      return finished;
+    },
+  } as Harness;
 }
 
 function tick(h: ReturnType<typeof makeGame>, seconds: number): void {
@@ -39,12 +52,17 @@ function moveToward(h: ReturnType<typeof makeGame>, x: number, z: number, maxSec
     const dx = x - hero.x;
     const dz = z - hero.z;
     const d = Math.hypot(dx, dz);
-    if (d < 0.25) { h.frame.moveX = 0; h.frame.moveZ = 0; return true; }
+    if (d < 0.25) {
+      h.frame.moveX = 0;
+      h.frame.moveZ = 0;
+      return true;
+    }
     h.frame.moveX = dx / d;
     h.frame.moveZ = dz / d;
     h.game.stepFixed(FIXED_DT);
   }
-  h.frame.moveX = 0; h.frame.moveZ = 0;
+  h.frame.moveX = 0;
+  h.frame.moveZ = 0;
   return false;
 }
 
@@ -56,7 +74,7 @@ function waitDone(h: ReturnType<typeof makeGame>, tut: Tutorial): void {
   h.frame.dodgePressed = false;
   h.frame.pickHero = -1;
   const target = tut.stepIndex + 1;
-  for (let i = 0; i < 90 && (tut.stepIndex < target && !(tut.stepIndex === target - 1 && tut.done)); i++) {
+  for (let i = 0; i < 90 && tut.stepIndex < target && !(tut.stepIndex === target - 1 && tut.done); i++) {
     h.game.stepFixed(FIXED_DT);
   }
   for (let i = 0; i < 70 && tut.stepIndex < target; i++) h.game.stepFixed(FIXED_DT);
@@ -264,7 +282,14 @@ function makeRun(seed = 31) {
   const save = createFreshSave();
   const applied: string[] = [];
   const run = new RunFlow({
-    stage, world, vfx, audio, ui, save, seed, delayScale: 0,
+    stage,
+    world,
+    vfx,
+    audio,
+    ui,
+    save,
+    seed,
+    delayScale: 0,
     onSettingsApplied: (s) => applied.push(s.aim),
   });
   return { run, world, vfx, audio, stage, ui, save, applied, frame: createInputFrame() };
@@ -283,7 +308,9 @@ describe('boot, title tutorial and pause flows', () => {
     expect(h.ui.aimModes.length).toBeGreaterThan(0);
     const h2 = makeRun(33);
     let resolved = false;
-    const booting = h2.run.boot().then(() => { resolved = true; });
+    const booting = h2.run.boot().then(() => {
+      resolved = true;
+    });
     expect(h2.ui.gateCalls).toBe(1);
     expect(h2.ui.titleCalls).toBe(0);
     await flush(5);

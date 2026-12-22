@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { makeGame, step } from './helpers.ts';
-import { FIXED_DT, TUNING } from '../tuning.ts';
+import { FIXED_DT } from '../tuning.ts';
 import { spawnDummyAt } from './helpers.ts';
 import { RunFlow } from '../run.ts';
 import { createInputFrame } from '../entities.ts';
 import {
-  createFreshSave, createStubAudio, createStubStage, createStubUi, createStubVfx, createStubWorld,
+  createFreshSave,
+  createStubAudio,
+  createStubStage,
+  createStubUi,
+  createStubVfx,
+  createStubWorld,
 } from './stubs.ts';
 
 describe('denied press counters', () => {
@@ -146,10 +151,26 @@ describe('HUD cooldown data and targeted flag', () => {
     hero.cooldowns.e = 4;
     hero.dodgeCharges = 0;
     hero.dodgeCd = 0.5;
-    for (const e of g.enemies) { e.graceT = 999; }
-    const enemy = spawnDummyAt({ game: g, world: (h.run as unknown as { deps: { world: ReturnType<typeof createStubWorld> } }).deps.world } as never, 'fernhop', hero.x, hero.z - 3);
-    enemy.graceT = 0; enemy.state = 'stunned'; enemy.stunT = 999; enemy.hp = 90; enemy.maxHp = 90; enemy.waverUsed = true;
-    g.denied.q = 2; g.denied.swap = 1;
+    for (const e of g.enemies) {
+      e.graceT = 999;
+    }
+    const enemy = spawnDummyAt(
+      {
+        game: g,
+        world: (h.run as unknown as { deps: { world: ReturnType<typeof createStubWorld> } }).deps.world,
+      } as never,
+      'fernhop',
+      hero.x,
+      hero.z - 3
+    );
+    enemy.graceT = 0;
+    enemy.state = 'stunned';
+    enemy.stunT = 999;
+    enemy.hp = 90;
+    enemy.maxHp = 90;
+    enemy.waverUsed = true;
+    g.denied.q = 2;
+    g.denied.swap = 1;
     h.frame.autoAim = true;
     h.frame.attackPressed = true;
     g.stepFixed(FIXED_DT);
@@ -173,7 +194,8 @@ describe('HUD cooldown data and targeted flag', () => {
     const g = h.run.game!;
     const hero = g.activeHero();
     h.frame.autoAim = false;
-    h.frame.aimX = 0; h.frame.aimZ = -1;
+    h.frame.aimX = 0;
+    h.frame.aimZ = -1;
     h.run.update(h.frame, FIXED_DT, FIXED_DT);
     const hud = h.ui.lastHud!;
     expect(hud.dodgeSeconds).toBe(0);

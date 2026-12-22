@@ -1,39 +1,84 @@
-import type { Element, HeroId, PlayableId, VfxName } from '../core/contracts.ts';
+import type { PlayableId } from '../core/contracts.ts';
 import type { Game } from './sim.ts';
 import type { EnemyState, HeroState, InputFrame } from './entities.ts';
 import { makeAnim, setAnim } from './entities.ts';
-import { HEROES, PLAYABLES, TUNING, HERO_ORDER } from './tuning.ts';
-import {
-  angleDiff, clamp, damp, dirFromYaw, dist, elementBurst, elementCast, lerp, wrapAngle, yawFromDir,
-} from './util.ts';
-import {
-  damageEnemy, healHero, healTeam, reviveLongestDown, sfx, startWaver,
-} from './combat.ts';
+import { PLAYABLES, TUNING, HERO_ORDER } from './tuning.ts';
+import { angleDiff, damp, dist, elementBurst, yawFromDir } from './util.ts';
+import { damageEnemy, healHero, healTeam, reviveLongestDown, sfx, startWaver } from './combat.ts';
 import { ABILITY_DEFS } from './abilities.ts';
-import type { AbilityBotCtx, AbilityCastCtx } from './abilities.ts';
-import {
-  abilityUsefulRange, attackUsefulRange, autoDodgeDirection, dirTowardTarget, isTargetable, leapLanding,
-  pickSoftLockTarget,
-} from './targeting.ts';
+import type { AbilityCastCtx } from './abilities.ts';
+import { attackUsefulRange, autoDodgeDirection, dirTowardTarget, pickSoftLockTarget } from './targeting.ts';
 
 export function createHeroState(index: number, id: PlayableId): HeroState {
   const def = PLAYABLES[id];
   return {
-    index, id, name: def.name, element: def.element,
-    hp: def.hp, maxHp: def.hp, speed: def.speed, radius: def.radius * TUNING.visual.heroScale, height: def.height,
-    x: 0, y: 0, z: 0, prevX: 0, prevY: 0, prevZ: 0, vx: 0, vz: 0, yaw: 0, prevYaw: 0,
-    active: index === 0, down: false, downAt: 0,
+    index,
+    id,
+    name: def.name,
+    element: def.element,
+    hp: def.hp,
+    maxHp: def.hp,
+    speed: def.speed,
+    radius: def.radius * TUNING.visual.heroScale,
+    height: def.height,
+    x: 0,
+    y: 0,
+    z: 0,
+    prevX: 0,
+    prevY: 0,
+    prevZ: 0,
+    vx: 0,
+    vz: 0,
+    yaw: 0,
+    prevYaw: 0,
+    active: index === 0,
+    down: false,
+    downAt: 0,
     cooldowns: { q: 0, e: 0, swap: 0 },
-    invuln: 0, hurtTimer: 0, shieldTimer: 0, burnFlash: 0,
-    dodgeCharges: TUNING.dodge.charges, dodgeCd: 0, dodgeActive: false, dodgeT: 0,
-    dodgeDirX: 0, dodgeDirZ: -1, dodgePerfectDone: false, dodgeTrailT: 0,
-    attacking: false, attackStep: 0, attackPhase: 'windup', attackTimer: 0,
-    attackDirX: 0, attackDirZ: -1, attackHitDone: false, attackHits: 0,
-    dashKind: null, dashT: 0, dashDirX: 0, dashDirZ: -1, dashIgniteT: 0, dashHits: new Set(),
-    carryIds: new Set(), guardT: 0,
-    castKind: null, castT: 0,
-    leapKind: null, leapT: 0, leapDur: 0, leapStartX: 0, leapStartZ: 0, leapTargetX: 0, leapTargetZ: 0,
-    anim: makeAnim(), flashSeq: 0, flashColor: 0xffffff, flashDur: 0.16, hitAnimT: 0, stepDist: 0, targetId: -1,
+    invuln: 0,
+    hurtTimer: 0,
+    shieldTimer: 0,
+    burnFlash: 0,
+    dodgeCharges: TUNING.dodge.charges,
+    dodgeCd: 0,
+    dodgeActive: false,
+    dodgeT: 0,
+    dodgeDirX: 0,
+    dodgeDirZ: -1,
+    dodgePerfectDone: false,
+    dodgeTrailT: 0,
+    attacking: false,
+    attackStep: 0,
+    attackPhase: 'windup',
+    attackTimer: 0,
+    attackDirX: 0,
+    attackDirZ: -1,
+    attackHitDone: false,
+    attackHits: 0,
+    dashKind: null,
+    dashT: 0,
+    dashDirX: 0,
+    dashDirZ: -1,
+    dashIgniteT: 0,
+    dashHits: new Set(),
+    carryIds: new Set(),
+    guardT: 0,
+    castKind: null,
+    castT: 0,
+    leapKind: null,
+    leapT: 0,
+    leapDur: 0,
+    leapStartX: 0,
+    leapStartZ: 0,
+    leapTargetX: 0,
+    leapTargetZ: 0,
+    anim: makeAnim(),
+    flashSeq: 0,
+    flashColor: 0xffffff,
+    flashDur: 0.16,
+    hitAnimT: 0,
+    stepDist: 0,
+    targetId: -1,
   };
 }
 
@@ -47,9 +92,14 @@ export function placeHeroes(game: Game, x: number, z: number, yaw: number): void
     const a = yaw + i * 2.1;
     h.x = x + Math.sin(a) * 0.9;
     h.z = z + Math.cos(a) * 0.9;
-    h.prevX = h.x; h.prevZ = h.z; h.prevY = 0; h.y = 0;
-    h.vx = 0; h.vz = 0;
-    h.yaw = yaw; h.prevYaw = yaw;
+    h.prevX = h.x;
+    h.prevZ = h.z;
+    h.prevY = 0;
+    h.y = 0;
+    h.vx = 0;
+    h.vz = 0;
+    h.yaw = yaw;
+    h.prevYaw = yaw;
   }
   game.setActiveHero(0, true, true);
 }
@@ -91,14 +141,26 @@ export interface Buffers {
 }
 
 /** One-shot presses waiting for the next fixed step. */
-export interface PressLatch { attack: boolean; dodge: boolean; q: boolean; e: boolean; swap: boolean; pick: number }
+export interface PressLatch {
+  attack: boolean;
+  dodge: boolean;
+  q: boolean;
+  e: boolean;
+  swap: boolean;
+  pick: number;
+}
 
 export function createLatch(): PressLatch {
   return { attack: false, dodge: false, q: false, e: false, swap: false, pick: -1 };
 }
 
 export function clearLatch(l: PressLatch): void {
-  l.attack = false; l.dodge = false; l.q = false; l.e = false; l.swap = false; l.pick = -1;
+  l.attack = false;
+  l.dodge = false;
+  l.q = false;
+  l.e = false;
+  l.swap = false;
+  l.pick = -1;
 }
 
 export function latchFrame(l: PressLatch, frame: InputFrame): void {
@@ -172,8 +234,12 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
     aimX = Math.sin(prefYaw);
     aimZ = Math.cos(prefYaw);
     const lock = pickSoftLockTarget(game.enemies, {
-      heroX: hero.x, heroZ: hero.z, preferredYaw: prefYaw, moving,
-      range: attackUsefulRange(hero.id, hero.attackStep), currentId: hero.targetId,
+      heroX: hero.x,
+      heroZ: hero.z,
+      preferredYaw: prefYaw,
+      moving,
+      range: attackUsefulRange(hero.id, hero.attackStep),
+      currentId: hero.targetId,
     });
     hero.targetId = lock ? lock.id : -1;
   } else {
@@ -241,7 +307,12 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
   // 4. abilities: each definition owns its cast, update and useful range
   const pdef = PLAYABLES[hero.id];
   const castCtx: AbilityCastCtx = {
-    frame, aimX, aimZ, target: null, auto, prefYaw,
+    frame,
+    aimX,
+    aimZ,
+    target: null,
+    auto,
+    prefYaw,
   };
   if (buf.q > 0 && canCast && hero.cooldowns.q <= 0) {
     const qDef = ABILITY_DEFS[pdef.qId];
@@ -250,16 +321,24 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
     let qTarget: EnemyState | null = null;
     if (auto && qDef.usefulRange > 0) {
       qTarget = pickSoftLockTarget(game.enemies, {
-        heroX: hero.x, heroZ: hero.z, preferredYaw: prefYaw, moving,
-        range: qDef.usefulRange, currentId: hero.targetId,
+        heroX: hero.x,
+        heroZ: hero.z,
+        preferredYaw: prefYaw,
+        moving,
+        range: qDef.usefulRange,
+        currentId: hero.targetId,
       });
       if (qTarget) hero.targetId = qTarget.id;
       const d = dirTowardTarget(hero.x, hero.z, qTarget, prefYaw);
-      qx = d.x; qz = d.z;
+      qx = d.x;
+      qz = d.z;
     } else if (!auto) {
-      qx = aimX; qz = aimZ;
+      qx = aimX;
+      qz = aimZ;
     }
-    castCtx.aimX = qx; castCtx.aimZ = qz; castCtx.target = auto ? qTarget : null;
+    castCtx.aimX = qx;
+    castCtx.aimZ = qz;
+    castCtx.target = auto ? qTarget : null;
     if (qDef.cast(game, hero, castCtx)) {
       buf.q = 0;
       game.denyPending.q = false;
@@ -276,17 +355,25 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
     if (auto) {
       if (eDef.usefulRange > 0) {
         eTarget = pickSoftLockTarget(game.enemies, {
-          heroX: hero.x, heroZ: hero.z, preferredYaw: prefYaw, moving, range: eDef.usefulRange, currentId: hero.targetId,
+          heroX: hero.x,
+          heroZ: hero.z,
+          preferredYaw: prefYaw,
+          moving,
+          range: eDef.usefulRange,
+          currentId: hero.targetId,
         });
         if (eTarget) hero.targetId = eTarget.id;
         const d = dirTowardTarget(hero.x, hero.z, eTarget, prefYaw);
-        ex = d.x; ez = d.z;
+        ex = d.x;
+        ez = d.z;
       } else {
         ex = Math.sin(prefYaw);
         ez = Math.cos(prefYaw);
       }
     }
-    castCtx.aimX = ex; castCtx.aimZ = ez; castCtx.target = auto ? eTarget : null;
+    castCtx.aimX = ex;
+    castCtx.aimZ = ez;
+    castCtx.target = auto ? eTarget : null;
     if (eDef.cast(game, hero, frame ? castCtx : castCtx)) {
       buf.e = 0;
       game.denyPending.e = false;
@@ -304,7 +391,8 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
     let dz = aimZ;
     if (auto) {
       const d = autoAttackDir(game, hero, hero.attackStep, prefYaw, moving);
-      dx = d.x; dz = d.z;
+      dx = d.x;
+      dz = d.z;
     }
     startAttack(game, hero, dx, dz);
     buf.attack = 0;
@@ -333,11 +421,19 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
 }
 
 function autoAttackDir(
-  game: Game, hero: HeroState, stepIdx: number, prefYaw: number, moving: boolean,
+  game: Game,
+  hero: HeroState,
+  stepIdx: number,
+  prefYaw: number,
+  moving: boolean
 ): { x: number; z: number } {
   const target = pickSoftLockTarget(game.enemies, {
-    heroX: hero.x, heroZ: hero.z, preferredYaw: prefYaw, moving,
-    range: attackUsefulRange(hero.id, stepIdx), currentId: hero.targetId,
+    heroX: hero.x,
+    heroZ: hero.z,
+    preferredYaw: prefYaw,
+    moving,
+    range: attackUsefulRange(hero.id, stepIdx),
+    currentId: hero.targetId,
   });
   if (target) {
     hero.targetId = target.id;
@@ -383,7 +479,14 @@ function startAttack(game: Game, hero: HeroState, aimX: number, aimZ: number): v
   startAttackWithDir(game, hero, aimX, aimZ);
 }
 
-function findLungeTarget(game: Game, x: number, z: number, yaw: number, cone: number, range: number): EnemyState | null {
+function findLungeTarget(
+  game: Game,
+  x: number,
+  z: number,
+  yaw: number,
+  cone: number,
+  range: number
+): EnemyState | null {
   let best: EnemyState | null = null;
   let bestD = Infinity;
   for (const e of game.enemies) {
@@ -402,8 +505,15 @@ function findLungeTarget(game: Game, x: number, z: number, yaw: number, cone: nu
 }
 
 function updateAttack(
-  game: Game, hero: HeroState, dt: number, wantAttack: boolean, auto: boolean,
-  prefYaw: number, moving: boolean, aimX: number, aimZ: number,
+  game: Game,
+  hero: HeroState,
+  dt: number,
+  wantAttack: boolean,
+  auto: boolean,
+  prefYaw: number,
+  moving: boolean,
+  aimX: number,
+  aimZ: number
 ): void {
   const def = PLAYABLES[hero.id];
   const stepIdx = hero.attackStep % def.combo.length;
@@ -431,7 +541,8 @@ function updateAttack(
       let dz = aimZ;
       if (auto) {
         const d = autoAttackDir(game, hero, hero.attackStep, prefYaw, moving);
-        dx = d.x; dz = d.z;
+        dx = d.x;
+        dz = d.z;
       }
       startAttackWithDir(game, hero, dx, dz);
       return;
@@ -461,7 +572,11 @@ function startAttackWithDir(game: Game, hero: HeroState, dirX: number, dirZ: num
   hero.attackHits = 0;
   hero.yaw = yawFromDir(dirX, dirZ);
   if (def.melee) {
-    setAnim(hero.anim, `attack${Math.min(3, stepIdx + 1)}` as 'attack1' | 'attack2' | 'attack3', cfg.windup / TUNING.attackAnimImpact);
+    setAnim(
+      hero.anim,
+      `attack${Math.min(3, stepIdx + 1)}` as 'attack1' | 'attack2' | 'attack3',
+      cfg.windup / TUNING.attackAnimImpact
+    );
   } else {
     setAnim(hero.anim, 'cast', cfg.windup / TUNING.castAnimRelease);
   }
@@ -482,17 +597,42 @@ function startAttackWithDir(game: Game, hero: HeroState, dirX: number, dirZ: num
     const swing = stepIdx === 0 ? 'swing1' : stepIdx === 1 ? 'swing2' : 'swing3';
     sfx(game, swing, hero.x, hero.z, 0.55);
   } else {
-    sfx(game, def.element === 'wind' ? 'windCast' : def.element === 'light' ? 'lightCast' : def.element === 'fire' ? 'fireCast' : def.element === 'earth' ? 'earthSlam' : 'waterCast', hero.x, hero.z, 0.35, 1.15);
+    sfx(
+      game,
+      def.element === 'wind'
+        ? 'windCast'
+        : def.element === 'light'
+          ? 'lightCast'
+          : def.element === 'fire'
+            ? 'fireCast'
+            : def.element === 'earth'
+              ? 'earthSlam'
+              : 'waterCast',
+      hero.x,
+      hero.z,
+      0.35,
+      1.15
+    );
   }
 }
 
-function doAttackHit(game: Game, hero: HeroState, melee: boolean, stepIdx: number, cfg: { damage: number; range: number; arc: number }): void {
+function doAttackHit(
+  game: Game,
+  hero: HeroState,
+  melee: boolean,
+  stepIdx: number,
+  cfg: { damage: number; range: number; arc: number }
+): void {
   if (hero.attackHitDone) return;
   hero.attackHitDone = true;
   const def = PLAYABLES[hero.id];
   if (melee) {
     const yaw = Math.atan2(hero.attackDirX, hero.attackDirZ);
-    const hitPos = new Vector3Like(hero.x + hero.attackDirX * 1.1, game.world.heightAt(hero.x, hero.z) + 0.9, hero.z + hero.attackDirZ * 1.1);
+    const hitPos = new Vector3Like(
+      hero.x + hero.attackDirX * 1.1,
+      game.world.heightAt(hero.x, hero.z) + 0.9,
+      hero.z + hero.attackDirZ * 1.1
+    );
     game.vfx.burst('slash', hitPos as never, { dir: yaw, radius: cfg.range, color: game.elementColor(hero.element) });
     game.vfx.burst(elementBurst(hero.element), hitPos as never, { scale: 0.35, color: undefined });
     const list = game.enemies.slice();
@@ -510,7 +650,8 @@ function doAttackHit(game: Game, hero: HeroState, melee: boolean, stepIdx: numbe
         heroHit: true,
         heavy: stepIdx === def.combo.length - 1,
         knockback: stepIdx === def.combo.length - 1 ? TUNING.impact.knockbackFinisher : TUNING.impact.knockbackLight,
-        dirX: nx, dirZ: nz,
+        dirX: nx,
+        dirZ: nz,
       });
       hero.attackHits++;
       if (e.isBoss) break;
@@ -522,7 +663,7 @@ function doAttackHit(game: Game, hero: HeroState, melee: boolean, stepIdx: numbe
       hero.x + hero.attackDirX * cfg.range * 0.5,
       hero.z + hero.attackDirZ * cfg.range * 0.5,
       cfg.range * 0.65 + 0.45,
-      cfg.damage,
+      cfg.damage
     );
   } else if (def.bolt) {
     const mods = game.boons.has('riptide') && def.element === 'water';
@@ -534,10 +675,20 @@ function doAttackHit(game: Game, hero: HeroState, melee: boolean, stepIdx: numbe
       const dx = Math.sin(ang);
       const dz = Math.cos(ang);
       game.spawnProjectile({
-        kind: 'heroBolt', element: def.element, owner: 'hero', source: 'bolt',
-        x: hero.x + dx * 0.7, y: game.world.heightAt(hero.x, hero.z) + 0.95, z: hero.z + dz * 0.7,
-        dirX: dx, dirZ: dz, speed: def.bolt.speed, radius: def.bolt.radius, damage: dmg,
-        maxT: def.bolt.range / def.bolt.speed, homing: def.bolt.homing,
+        kind: 'heroBolt',
+        element: def.element,
+        owner: 'hero',
+        source: 'bolt',
+        x: hero.x + dx * 0.7,
+        y: game.world.heightAt(hero.x, hero.z) + 0.95,
+        z: hero.z + dz * 0.7,
+        dirX: dx,
+        dirZ: dz,
+        speed: def.bolt.speed,
+        radius: def.bolt.radius,
+        damage: dmg,
+        maxT: def.bolt.range / def.bolt.speed,
+        homing: def.bolt.homing,
       });
     }
   } else if (def.darts) {
@@ -548,18 +699,34 @@ function doAttackHit(game: Game, hero: HeroState, melee: boolean, stepIdx: numbe
       const dx = Math.sin(ang);
       const dz = Math.cos(ang);
       game.spawnProjectile({
-        kind: 'heroBolt', element: def.element, owner: 'hero', source: 'bolt',
-        x: hero.x + dx * 0.6, y: game.world.heightAt(hero.x, hero.z) + 0.9, z: hero.z + dz * 0.6,
-        dirX: dx, dirZ: dz, speed: cfgD.speed, radius: cfgD.radius, damage: cfgD.damage,
-        maxT: cfgD.range / cfgD.speed, homing: cfgD.homing,
+        kind: 'heroBolt',
+        element: def.element,
+        owner: 'hero',
+        source: 'bolt',
+        x: hero.x + dx * 0.6,
+        y: game.world.heightAt(hero.x, hero.z) + 0.9,
+        z: hero.z + dz * 0.6,
+        dirX: dx,
+        dirZ: dz,
+        speed: cfgD.speed,
+        radius: cfgD.radius,
+        damage: cfgD.damage,
+        maxT: cfgD.range / cfgD.speed,
+        homing: cfgD.homing,
       });
     }
   }
 }
 
 class Vector3Like {
-  x: number; y: number; z: number;
-  constructor(x: number, y: number, z: number) { this.x = x; this.y = y; this.z = z; }
+  x: number;
+  y: number;
+  z: number;
+  constructor(x: number, y: number, z: number) {
+    this.x = x;
+    this.y = y;
+    this.z = z;
+  }
 }
 
 function spawnHeroShard(game: Game, hero: HeroState, cfg: { range: number }): void {
@@ -569,10 +736,20 @@ function spawnHeroShard(game: Game, hero: HeroState, cfg: { range: number }): vo
   const dx = hero.attackDirX;
   const dz = hero.attackDirZ;
   game.spawnProjectile({
-    kind: 'shard', element: 'light', owner: 'hero', source: 'shard',
-    x: hero.x + dx * 0.8, y: game.world.heightAt(hero.x, hero.z) + 0.85, z: hero.z + dz * 0.8,
-    dirX: dx, dirZ: dz, speed: shard.speed, radius: shard.radius, damage: shard.damage,
-    maxT: shard.range / shard.speed, homing: 0,
+    kind: 'shard',
+    element: 'light',
+    owner: 'hero',
+    source: 'shard',
+    x: hero.x + dx * 0.8,
+    y: game.world.heightAt(hero.x, hero.z) + 0.85,
+    z: hero.z + dz * 0.8,
+    dirX: dx,
+    dirZ: dz,
+    speed: shard.speed,
+    radius: shard.radius,
+    damage: shard.damage,
+    maxT: shard.range / shard.speed,
+    homing: 0,
   });
   void cfg;
 }
@@ -585,12 +762,17 @@ function startDodge(game: Game, hero: HeroState, frame: InputFrame, auto = false
     let target: EnemyState | null = null;
     if (l <= 1e-4) {
       target = pickSoftLockTarget(game.enemies, {
-        heroX: hero.x, heroZ: hero.z, preferredYaw: hero.yaw, moving: false,
-        range: attackUsefulRange(hero.id, hero.attackStep), currentId: hero.targetId,
+        heroX: hero.x,
+        heroZ: hero.z,
+        preferredYaw: hero.yaw,
+        moving: false,
+        range: attackUsefulRange(hero.id, hero.attackStep),
+        currentId: hero.targetId,
       });
     }
     const dir = autoDodgeDirection(hero.x, hero.z, target, hero.yaw, frame.moveX, frame.moveZ);
-    dx = dir.x; dz = dir.z;
+    dx = dir.x;
+    dz = dir.z;
   } else if (l > 1e-3) {
     dx /= l;
     dz /= l;
@@ -619,7 +801,10 @@ function startDodge(game: Game, hero: HeroState, frame: InputFrame, auto = false
   sfx(game, 'dodge', hero.x, hero.z, 0.55);
   const groundY = game.world.heightAt(hero.x, hero.z);
   const tint = game.elementColor(hero.element);
-  game.vfx.burst('dashTrail', { x: hero.x, y: groundY + 0.3, z: hero.z } as never, { color: tint, dir: yawFromDir(dx, dz) });
+  game.vfx.burst('dashTrail', { x: hero.x, y: groundY + 0.3, z: hero.z } as never, {
+    color: tint,
+    dir: yawFromDir(dx, dz),
+  });
   game.vfx.burst('dust', { x: hero.x, y: groundY + 0.15, z: hero.z } as never, { radius: 1.1 });
   game.vfx.burst('swapIn', { x: hero.x, y: groundY + 0.7, z: hero.z } as never, { color: tint, scale: 0.6 });
   hero.flashSeq++;
@@ -628,10 +813,18 @@ function startDodge(game: Game, hero: HeroState, frame: InputFrame, auto = false
   game.stage?.punchZoom(TUNING.dodge.punch);
   if (game.boons.has('afterimage')) {
     game.decoys.push({
-      x: hero.x, z: hero.z, t: 0, delay: TUNING.boons.afterimageDelay, element: hero.element,
-      radius: TUNING.boons.afterimageRadius, damage: TUNING.boons.afterimageDamage, done: false,
+      x: hero.x,
+      z: hero.z,
+      t: 0,
+      delay: TUNING.boons.afterimageDelay,
+      element: hero.element,
+      radius: TUNING.boons.afterimageRadius,
+      damage: TUNING.boons.afterimageDamage,
+      done: false,
     });
-    game.vfx.burst('swapIn', { x: hero.x, y: game.world.heightAt(hero.x, hero.z) + 0.7, z: hero.z } as never, { color: game.elementColor(hero.element) });
+    game.vfx.burst('swapIn', { x: hero.x, y: game.world.heightAt(hero.x, hero.z) + 0.7, z: hero.z } as never, {
+      color: game.elementColor(hero.element),
+    });
   }
 }
 
@@ -646,7 +839,8 @@ function updateDodge(game: Game, hero: HeroState, dt: number): void {
   if (hero.dodgeTrailT <= 0) {
     hero.dodgeTrailT += TUNING.dodge.trailInterval;
     game.vfx.burst('dashTrail', { x: hero.x, y: game.world.heightAt(hero.x, hero.z) + 0.35, z: hero.z } as never, {
-      color: game.elementColor(hero.element), dir: yawFromDir(hero.dodgeDirX, hero.dodgeDirZ),
+      color: game.elementColor(hero.element),
+      dir: yawFromDir(hero.dodgeDirX, hero.dodgeDirZ),
     });
   }
   if (hero.dodgeT >= TUNING.dodge.duration) {
@@ -716,7 +910,11 @@ export function trySwap(game: Game, hero: HeroState, pick: number, swapEdge: boo
   game.tutorialFlags.swapped = true;
   const cheb = { x: target.x, y: game.world.heightAt(target.x, target.z) + 0.8, z: target.z };
   game.vfx.burst('swapIn', cheb as never, { color: game.elementColor(target.element) });
-  game.vfx.burst(elementBurst(target.element), { x: target.x, y: game.world.heightAt(target.x, target.z) + 0.4, z: target.z } as never, { radius: TUNING.swap.radius, color: game.elementColor(target.element) });
+  game.vfx.burst(
+    elementBurst(target.element),
+    { x: target.x, y: game.world.heightAt(target.x, target.z) + 0.4, z: target.z } as never,
+    { radius: TUNING.swap.radius, color: game.elementColor(target.element) }
+  );
   sfx(game, 'swap', target.x, target.z, 0.75);
   game.shake(0.15);
   const list = game.enemies.slice();
@@ -727,7 +925,10 @@ export function trySwap(game: Game, hero: HeroState, pick: number, swapEdge: boo
       const dz = e.z - target.z;
       const l = Math.hypot(dx, dz) || 1;
       damageEnemy(game, e, TUNING.swap.damage, target.element, 'swap', {
-        heroHit: true, knockback: TUNING.swap.knockback, dirX: dx / l, dirZ: dz / l,
+        heroHit: true,
+        knockback: TUNING.swap.knockback,
+        dirX: dx / l,
+        dirZ: dz / l,
       });
     }
   }

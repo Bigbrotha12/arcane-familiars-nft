@@ -108,12 +108,7 @@ export class Animator {
   private readonly tmpV = new THREE.Vector3();
   eyeOpen = 1;
 
-  constructor(
-    style: CreatureStyle,
-    height: number,
-    bones: THREE.Bone[],
-    boneIndices: Map<string, number>,
-  ) {
+  constructor(style: CreatureStyle, height: number, bones: THREE.Bone[], boneIndices: Map<string, number>) {
     this.style = style;
     this.height = height;
     this.bones = bones;
@@ -158,16 +153,26 @@ export class Animator {
       if (pi === undefined) continue;
       let cur: THREE.Bone | null = bones[pi];
       let restWorldY = 0;
-      while (cur) { restWorldY += cur.position.y; cur = cur.parent as THREE.Bone | null; }
+      while (cur) {
+        restWorldY += cur.position.y;
+        cur = cur.parent as THREE.Bone | null;
+      }
       this.soleBones.push({ bone: pi, localY: -restWorldY - 0.004 });
     }
     for (let i = 0; i < bones.length; i++) {
       const chain: THREE.Bone[] = [];
       let cur: THREE.Bone | null = bones[i];
-      while (cur) { chain.push(cur); cur = cur.parent as THREE.Bone | null; }
-      let x = 0, y = 0, z = 0;
+      while (cur) {
+        chain.push(cur);
+        cur = cur.parent as THREE.Bone | null;
+      }
+      let x = 0,
+        y = 0,
+        z = 0;
       for (let j = chain.length - 1; j >= 0; j--) {
-        x += chain[j].position.x; y += chain[j].position.y; z += chain[j].position.z;
+        x += chain[j].position.x;
+        y += chain[j].position.y;
+        z += chain[j].position.z;
       }
       this.restWorld.push([x, y, z]);
     }
@@ -183,7 +188,7 @@ export class Animator {
     pos: Float32Array<ArrayBufferLike>,
     joints: Uint16Array<ArrayBufferLike>,
     weights: Float32Array<ArrayBufferLike>,
-    footCount: number,
+    footCount: number
   ): void {
     this.samplePos = pos;
     this.sampleJoints = joints;
@@ -274,7 +279,9 @@ export class Animator {
     this.actionU = this.action ? clamp01(this.action.time / this.action.duration) : 0;
 
     for (let i = 0; i < this.nb; i++) {
-      this.px[i] = 0; this.py[i] = 0; this.pz[i] = 0;
+      this.px[i] = 0;
+      this.py[i] = 0;
+      this.pz[i] = 0;
     }
     this.rigPos.set(0, 0, 0);
     this.rigEuler.set(0, 0, 0);
@@ -292,10 +299,10 @@ export class Animator {
   }
 
   private computeBasePose(dt: number): void {
+    const hScale = this.height / 1.5;
     const t = this.time;
     const sp = this.speed;
     const style = this.style;
-    const hScale = this.height / 1.5;
     const turn = this.turn;
     if (style === 'float') this.plantMode = 'none';
 
@@ -427,7 +434,12 @@ export class Animator {
         this.rot('hips', 0, 0.1 * sp * s, 0.06 * sp * s);
         this.rot('spine', 0.03 * sp, -0.06 * sp * s, -0.03 * sp * s);
         this.rot('chest', 0.02 * sp * Math.sin(2 * phi), -0.1 * sp * s, 0);
-        this.rot('head', -0.03 * sp + 0.025 * sp * Math.sin(2 * phi), 0.08 * sp * s + clamp(turn * 0.12, -0.3, 0.3), -0.03 * sp * s);
+        this.rot(
+          'head',
+          -0.03 * sp + 0.025 * sp * Math.sin(2 * phi),
+          0.08 * sp * s + clamp(turn * 0.12, -0.3, 0.3),
+          -0.03 * sp * s
+        );
         // squash on footfalls
         const sq = 0.025 * sp * Math.cos(2 * phi);
         this.rigScale.y *= 1 - sq;
@@ -441,12 +453,11 @@ export class Animator {
   private computeHopBase(sp: number): void {
     const hScale = this.height / 1.3;
     const p = this.hopPhase;
-    const air = p > 0.14 && p < 0.9 ? Math.sin(Math.PI * (p - 0.14) / 0.76) : 0;
+    const air = p > 0.14 && p < 0.9 ? Math.sin((Math.PI * (p - 0.14)) / 0.76) : 0;
     const crouch = Math.max(0, 1 - Math.abs(p - 0.06) / 0.1);
     const land = Math.max(0, 1 - Math.abs(p - 0.93) / 0.1);
     const sq = clamp(crouch * 0.9 + land * 0.85, 0, 1) * sp;
     const hopH = (0.13 + 0.13 * sp) * hScale;
-    const arc = Math.sin(Math.PI * clamp01((p - 0.14) / 0.76));
     this.rigPos.y += air * hopH * sp;
     this.plantLift = this.rigPos.y;
     const sy = 1 + 0.065 * air * sp - 0.11 * sq;
@@ -474,7 +485,12 @@ export class Animator {
     this.rot('spine', 0.04 * air * sp, 0, 0);
     // leaf tail flutters
     const tw = sp * air;
-    this.rot('tail1', -0.25 * tw + 0.05 * Math.sin(this.time * 4.2), 0.15 * tw * Math.sin(this.hopPhase * Math.PI * 2), 0);
+    this.rot(
+      'tail1',
+      -0.25 * tw + 0.05 * Math.sin(this.time * 4.2),
+      0.15 * tw * Math.sin(this.hopPhase * Math.PI * 2),
+      0
+    );
     this.rot('tail2', -0.12 * tw + 0.04 * Math.sin(this.time * 4.2 - 0.5), 0, 0);
     this.rigEuler.z += -clamp(this.turn * 0.07, -0.25, 0.25) * sp;
     this.rot('head', 0, clamp(this.turn * 0.15, -0.3, 0.3), 0);
@@ -531,15 +547,33 @@ export class Animator {
     }
     const u = clamp01(a.time / a.duration);
     switch (name) {
-      case 'attack1': this.attackPose(u, 1, false); break;
-      case 'attack2': this.attackPose(u, -1, false); break;
-      case 'attack3': this.attackPose(u, 1, true); break;
-      case 'cast': this.castPose(u); break;
-      case 'leap': this.leapPose(u); break;
-      case 'dodge': this.dodgePose(u); break;
-      case 'hurt': this.hurtPose(u); break;
-      case 'happy': this.happyPose(u); break;
-      case 'faint': this.faintPose(u); break;
+      case 'attack1':
+        this.attackPose(u, 1, false);
+        break;
+      case 'attack2':
+        this.attackPose(u, -1, false);
+        break;
+      case 'attack3':
+        this.attackPose(u, 1, true);
+        break;
+      case 'cast':
+        this.castPose(u);
+        break;
+      case 'leap':
+        this.leapPose(u);
+        break;
+      case 'dodge':
+        this.dodgePose(u);
+        break;
+      case 'hurt':
+        this.hurtPose(u);
+        break;
+      case 'happy':
+        this.happyPose(u);
+        break;
+      case 'faint':
+        this.faintPose(u);
+        break;
     }
   }
 
@@ -590,7 +624,8 @@ export class Animator {
   private guardianRear(angle: number, air: number): void {
     const zp = -0.78;
     this.rigEuler.x += angle;
-    const sn = Math.sin(angle), cs = Math.cos(angle);
+    const sn = Math.sin(angle),
+      cs = Math.cos(angle);
     this.rigPos.y += zp * sn;
     this.rigPos.z += zp - zp * cs;
     this.rot('hindLUpper', 0.18 * air, 0, 0);
@@ -707,7 +742,8 @@ export class Animator {
       this.rot('antlerR', 0.34, 0, 0);
       this.rot('jaw', 0.12, 0, 0);
       const n = this.tailBones.length;
-      for (let k = 0; k < n; k++) this.rotIdx(this.tailBones[k], -0.08 - 0.05 * Math.sin(phi - k * 0.4), 0.1 * Math.sin(phi - k * 0.5), 0);
+      for (let k = 0; k < n; k++)
+        this.rotIdx(this.tailBones[k], -0.08 - 0.05 * Math.sin(phi - k * 0.4), 0.1 * Math.sin(phi - k * 0.5), 0);
       this.eyeOpen = 0.82;
     } else {
       this.rot('neck', 0.3, 0, 0);
@@ -715,7 +751,8 @@ export class Animator {
       this.rot('spine', 0.06 + 0.03 * Math.sin(2 * phi), 0.08 * s, 0);
       this.rot('chest', 0.05, -0.08 * s, 0);
       const n = this.tailBones.length;
-      for (let k = 0; k < n; k++) this.rotIdx(this.tailBones[k], -0.06 - 0.04 * Math.sin(phi - k * 0.4), 0.1 * Math.sin(phi - k * 0.5), 0);
+      for (let k = 0; k < n; k++)
+        this.rotIdx(this.tailBones[k], -0.06 - 0.04 * Math.sin(phi - k * 0.4), 0.1 * Math.sin(phi - k * 0.5), 0);
     }
     if (style !== 'stag') this.eyeOpen = 0.75;
   }
@@ -967,7 +1004,7 @@ export class Animator {
       this.rigEuler.x += 0.12 * sp;
       this.rigScale.y *= 1 - 0.05 * e;
       for (let si = 0; si < 2; si++) {
-      const s = si === 0 ? 'L' : 'R';
+        const s = si === 0 ? 'L' : 'R';
         this.rot(`fore${s}Upper`, -0.25 * sp, 0, 0);
         this.rot(`hind${s}Upper`, 0.2 * sp, 0, 0);
       }
@@ -1004,7 +1041,6 @@ export class Animator {
 
   private hurtPose(u: number): void {
     const hit = u < 0.12 ? ss(0, 0.1, u) : 1 - ss(0.12, 0.85, u);
-    const hScale = this.height / 1.5;
     this.rigPos.z -= 0.14 * hit;
     const sy = 1 - 0.1 * hit;
     this.rigScale.y *= sy;
@@ -1035,11 +1071,11 @@ export class Animator {
   }
 
   private happyPose(u: number): void {
+    const hScale = this.height / 1.5;
     const hops = 2;
     const hp = (u * hops) % 1;
     const air = Math.sin(Math.PI * clamp01((hp - 0.05) / 0.85));
     const land = bump(hp, 0.82, 0.94, 1.0);
-    const hScale = this.height / 1.5;
     const spin = Math.PI * 2 * ss(0.04, 0.92, u);
     const env = ss(0, 0.12, u) * (1 - ss(0.88, 1, u));
     this.rigPos.y += 0.18 * air * hScale;
@@ -1056,7 +1092,7 @@ export class Animator {
     this.rot('head', -0.15 * env, 0.15 * Math.sin(u * Math.PI * 12) * env, 0);
     this.rot('jaw', 0.3 * env, 0, 0);
     const wave = Math.sin(u * Math.PI * 12);
-    const raise = (0.9 * air + 0.3 * env);
+    const raise = 0.9 * air + 0.3 * env;
     this.rot('foreLUpper', -raise, 0, -0.35 * env);
     this.rot('foreRUpper', -raise, 0, 0.35 * env);
     this.rot('foreLLower', 0.25 * env + 0.1 * wave, 0, 0);
@@ -1123,10 +1159,10 @@ export class Animator {
   // ---- springs -----------------------------------------------------------
 
   private updateSprings(dt: number): void {
+    const hScale = this.height / 1.5;
     const t = this.time;
     const sp = this.speed;
     const style = this.style;
-    const hScale = this.height / 1.5;
     // vertical velocity of the rig (m/s), clamp for stability
     const rawVel = (this.rigPos.y - this.prevRigY) / Math.max(dt, 0.001);
     this.velY += (clamp(rawVel, -4, 4) - this.velY) * (1 - Math.exp(-dt * 22));
@@ -1144,7 +1180,11 @@ export class Animator {
       const wy = tailAmpY * Math.sin(t * freq * 1.15 - k * 0.62 + 0.5) * (0.65 + 0.7 * sp);
       this.tailWave[k] = wx;
       this.tailWaveY[k] = wy;
-      const targetX = wx - clamp(velY * 0.5, -0.4, 0.4) * frac * 0.8 + clamp(this.rigEuler.x, -0.5, 0.5) * 0.25 * frac + (style === 'stag' ? this.blight * 0.2 : 0);
+      const targetX =
+        wx -
+        clamp(velY * 0.5, -0.4, 0.4) * frac * 0.8 +
+        clamp(this.rigEuler.x, -0.5, 0.5) * 0.25 * frac +
+        (style === 'stag' ? this.blight * 0.2 : 0);
       const targetY = wy + clamp(turn * 0.28, -0.6, 0.6) * frac + sp * 0.12 * Math.sin(this.gaitPhase - k * 0.5) * frac;
       const stiff = (style === 'stag' ? 95 : 130) * (1 - 0.38 * frac);
       const damp = 2 * 0.32 * Math.sqrt(stiff);
@@ -1176,7 +1216,10 @@ export class Animator {
       const flop = style === 'hop' ? 1.5 : style === 'float' ? 0.3 : 1.0;
       const blightDroop = style === 'stag' ? this.blight * 0.62 : 0;
       const baseX = (style === 'float' ? 0 : -0.2 * sp) - clamp(velY * 0.45, -0.5, 0.5) * 0.8 * flop + blightDroop;
-      const baseZ = (style === 'float' ? 0.06 : -0.05 - 0.06 * sp) * side + clamp(turn * 0.12, -0.35, 0.35) * side + blightDroop * 0.5 * side;
+      const baseZ =
+        (style === 'float' ? 0.06 : -0.05 - 0.06 * sp) * side +
+        clamp(turn * 0.12, -0.35, 0.35) * side +
+        blightDroop * 0.5 * side;
       for (let b = 0; b < 2; b++) {
         const i = e * 2 + b;
         let targetX = b === 0 ? baseX : baseX * 0.6 + this.earX[i - 1] * 0.65;
@@ -1237,7 +1280,10 @@ export class Animator {
     }
 
     // Ground contact: plant the paws, then refine with sampled skinned vertices.
-    if ((this.plantMode === 'soles' || this.plantMode === 'mesh') && (this.soleBones.length > 0 || this.sampleCount > 0)) {
+    if (
+      (this.plantMode === 'soles' || this.plantMode === 'mesh') &&
+      (this.soleBones.length > 0 || this.sampleCount > 0)
+    ) {
       const q = this.tmpRigQ.copy(rigRoot.quaternion);
       const p = this.tmpRigP.copy(rigRoot.position);
       const s = this.tmpRigS.copy(rigRoot.scale);
@@ -1267,9 +1313,13 @@ export class Animator {
       const limit = this.plantMode === 'mesh' ? this.sampleCount : Math.min(this.sampleCount, this.sampleFootCount);
       if (limit > 0) {
         let minY = Infinity;
-        const sp = this.samplePos, sj = this.sampleJoints, sw = this.sampleWeights;
+        const sp = this.samplePos,
+          sj = this.sampleJoints,
+          sw = this.sampleWeights;
         for (let i = 0; i < limit; i++) {
-          let lx = 0, ly = 0, lz = 0;
+          let lx = 0,
+            ly = 0,
+            lz = 0;
           const o = i * 4;
           for (let k = 0; k < 4; k++) {
             const w = sw[o + k];

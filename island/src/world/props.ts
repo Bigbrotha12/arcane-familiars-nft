@@ -23,7 +23,6 @@ import {
   createRevealMaterial,
   createToonMaterial,
   focusFadeGLSL,
-  glslNoise,
 } from './toon.ts';
 import { clamp, mulberry32, smoothstep } from './noise.ts';
 
@@ -56,7 +55,10 @@ function c(hex: number): Color {
 function bake(
   geo: THREE.BufferGeometry,
   color: Color,
-  opts?: { flat?: boolean; colorFn?: (x: number, y: number, z: number, nx: number, ny: number, nz: number, out: Color) => void },
+  opts?: {
+    flat?: boolean;
+    colorFn?: (x: number, y: number, z: number, nx: number, ny: number, nz: number, out: Color) => void;
+  }
 ): THREE.BufferGeometry {
   let g = geo;
   if (g.index) {
@@ -88,9 +90,15 @@ function bake(
 
 function placeGeo(
   geo: THREE.BufferGeometry,
-  x: number, y: number, z: number,
-  rx = 0, ry = 0, rz = 0,
-  sx = 1, sy = sx, sz = sx,
+  x: number,
+  y: number,
+  z: number,
+  rx = 0,
+  ry = 0,
+  rz = 0,
+  sx = 1,
+  sy = sx,
+  sz = sx
 ): THREE.BufferGeometry {
   _e.set(rx, ry, rz, 'YXZ');
   _q.setFromEuler(_e);
@@ -118,7 +126,10 @@ function bakeAttr(
   color: Color,
   center: { x: number; y: number; z: number },
   thresh: number,
-  opts?: { flat?: boolean; colorFn?: (x: number, y: number, z: number, nx: number, ny: number, nz: number, out: Color) => void },
+  opts?: {
+    flat?: boolean;
+    colorFn?: (x: number, y: number, z: number, nx: number, ny: number, nz: number, out: Color) => void;
+  }
 ): THREE.BufferGeometry {
   const g = bake(geo, color, opts);
   const count = g.attributes.position.count;
@@ -270,7 +281,7 @@ function makePlan(def: IsletDef): IsletPlan {
     sMin: number,
     sMax: number,
     minGap: number,
-    fixed?: (x: number, z: number, rnd: () => number) => boolean,
+    fixed?: (x: number, z: number, rnd: () => number) => boolean
   ): void => {
     let placed = 0;
     for (let attempt = 0; attempt < 400 && placed < count; attempt++) {
@@ -282,10 +293,16 @@ function makePlan(def: IsletDef): IsletPlan {
       if (fixed && !fixed(x, z, rnd)) continue;
       let tooClose = false;
       for (const p of target) {
-        if (Math.hypot(x - p.x, z - p.z) < minGap + (p.s + 1) * 0.5) { tooClose = true; break; }
+        if (Math.hypot(x - p.x, z - p.z) < minGap + (p.s + 1) * 0.5) {
+          tooClose = true;
+          break;
+        }
       }
       for (const p of plan.trees) {
-        if (Math.hypot(x - p.x, z - p.z) < minGap + p.s * 0.7) { tooClose = true; break; }
+        if (Math.hypot(x - p.x, z - p.z) < minGap + p.s * 0.7) {
+          tooClose = true;
+          break;
+        }
       }
       if (tooClose) continue;
       const s = sMin + rnd() * (sMax - sMin);
@@ -322,7 +339,8 @@ function makePlan(def: IsletDef): IsletPlan {
 
   // Trees live only behind the far (-Z) rim and the outer sides, so canopies never cover the playable circle.
   const treeCount = i === 0 ? 4 : i === 4 ? 3 : 5;
-  const speciesCycle: TreeSpecies[] = i === 0 ? ['oak', 'blossom', 'poplar', 'oak'] : ['oak', 'blossom', 'poplar', 'oak', 'oak'];
+  const speciesCycle: TreeSpecies[] =
+    i === 0 ? ['oak', 'blossom', 'poplar', 'oak'] : ['oak', 'blossom', 'poplar', 'oak', 'oak'];
   for (let attempt = 0; attempt < 600 && plan.trees.length < treeCount; attempt++) {
     const a = rnd() * Math.PI * 2;
     const rr = def.radius * (0.68 + rnd() * 0.26);
@@ -347,7 +365,16 @@ function makePlan(def: IsletDef): IsletPlan {
     plan.trees.push({ x, z, s, rot: rnd() * Math.PI * 2, seed: Math.floor(rnd() * 1e9), species });
   }
   const mushroomCount = i === 0 ? 2 : i === 4 ? 4 : 4;
-  tryPlace(plan.mushrooms, mushroomCount, 0.55, true, 0.62, 0.92, 1.8, (x, z) => Math.hypot(x - def.x, z - def.z) > def.radius * 0.66 && z - def.z < def.radius * 0.3);
+  tryPlace(
+    plan.mushrooms,
+    mushroomCount,
+    0.55,
+    true,
+    0.62,
+    0.92,
+    1.8,
+    (x, z) => Math.hypot(x - def.x, z - def.z) > def.radius * 0.66 && z - def.z < def.radius * 0.3
+  );
   const rockCount = i === 0 ? 5 : i === 4 ? 10 : 8;
   tryPlace(plan.rocks, rockCount, 0.85, false, 0.55, 1.35, 1.5);
   const bedCount = i === 0 ? 4 : i === 4 ? 7 : 6;
@@ -458,7 +485,7 @@ function getLeafTexture(): THREE.Texture {
         }
       }
       const o = (py * size + px) * 4;
-      const gray = cov > 0 ? Math.round(215 + ((toneSum / Math.max(cov, 0.001)) - 0.7) * 120 - (veinAny ? 42 : 0)) : 0;
+      const gray = cov > 0 ? Math.round(215 + (toneSum / Math.max(cov, 0.001) - 0.7) * 120 - (veinAny ? 42 : 0)) : 0;
       const g = Math.max(90, Math.min(255, gray));
       data[o] = g;
       data[o + 1] = g;
@@ -483,7 +510,7 @@ function createLeafMaterial(islet: number): THREE.ShaderMaterial {
     fog: true,
     side: THREE.DoubleSide,
     uniforms,
-    vertexShader: /* glsl */`
+    vertexShader: /* glsl */ `
       ${bloomUniformDecl}
       uniform int uIsletIndex;
       uniform vec3 uFocus;
@@ -529,7 +556,7 @@ function createLeafMaterial(islet: number): THREE.ShaderMaterial {
         gl_Position = vClipPos;
       }
     `,
-    fragmentShader: /* glsl */`
+    fragmentShader: /* glsl */ `
       uniform int uIsletIndex;
       uniform sampler2D uLeafTex;
       uniform vec3 uSunDir;
@@ -655,7 +682,7 @@ function addLeafPuffs(
   species: TreeSpecies,
   rnd: () => number,
   scaleMul = 1,
-  cardBoost = 0,
+  cardBoost = 0
 ): { puffCenters: [number, number, number, number][] } {
   const s = p.s;
   const tint = species === 'blossom' ? 1 : 0;
@@ -665,19 +692,19 @@ function addLeafPuffs(
       [0, 2.75, 0, 1.55, 0.95, 1.48, 112],
       [-1.12, 2.35, 0.25, 1.1, 0.78, 1.02, 92],
       [1.12, 2.4, -0.15, 1.08, 0.78, 1.0, 92],
-      [0.1, 2.45, -1.02, 1.05, 0.76, 0.96, 86],
+      [0.1, 2.45, -1.02, 1.05, 0.76, 0.96, 86]
     );
   } else if (species === 'poplar') {
     puffs.push(
       [0, 2.3, 0, 0.86, 0.88, 0.86, 96],
       [0.05, 2.92, 0.04, 0.68, 0.72, 0.68, 80],
-      [0.02, 3.42, 0.03, 0.46, 0.5, 0.46, 64],
+      [0.02, 3.42, 0.03, 0.46, 0.5, 0.46, 64]
     );
   } else {
     puffs.push(
       [0, 2.58, 0, 1.36, 0.88, 1.28, 100],
       [-1.0, 2.3, 0.18, 0.96, 0.7, 0.9, 80],
-      [0.96, 2.34, -0.12, 0.94, 0.68, 0.88, 80],
+      [0.96, 2.34, -0.12, 0.94, 0.68, 0.88, 80]
     );
   }
   const centers: [number, number, number, number][] = [];
@@ -726,7 +753,7 @@ function tubePart(
   sides: number,
   colA: Color,
   colB: Color,
-  tubeOutlet?: { verts: number[]; cols: number[]; indices: number[] },
+  tubeOutlet?: { verts: number[]; cols: number[]; indices: number[] }
 ): THREE.BufferGeometry {
   const verts: number[] = [];
   const cols: number[] = [];
@@ -743,12 +770,7 @@ function tubePart(
   return non;
 }
 
-function buildTree(
-  p: Placement,
-  y: number,
-  occluders: THREE.BufferGeometry[],
-  bucket: LeafBucket,
-): void {
+function buildTree(p: Placement, y: number, occluders: THREE.BufferGeometry[], bucket: LeafBucket): void {
   const s = p.s;
   const rnd = mulberry32(p.seed);
   const species: TreeSpecies = p.species ?? 'oak';
@@ -764,11 +786,9 @@ function buildTree(
     const t = k / steps;
     const curve = Math.pow(t, 1.7) * lean;
     const flare = t < 0.15 ? 1.55 - t * 3.0 : 1.0;
-    pts.push(new THREE.Vector3(
-      p.x + Math.cos(leanAng) * curve,
-      y - 0.12 + t * trunkH * s,
-      p.z + Math.sin(leanAng) * curve,
-    ));
+    pts.push(
+      new THREE.Vector3(p.x + Math.cos(leanAng) * curve, y - 0.12 + t * trunkH * s, p.z + Math.sin(leanAng) * curve)
+    );
     void flare;
   }
   // curved tapered trunk with root flare via extra base ring points
@@ -816,45 +836,73 @@ function buildRock(p: Placement, y: number, solid: THREE.BufferGeometry[]): void
   const rockGlint = c(0xc5b9ef);
   const mossA = c(0x5f9e66);
   const mossB = c(0x8cc85f);
-  solid.push(bake(geo, rockTop, {
-    flat: true,
-    colorFn: (x, yy, z, nx, ny, nz, out) => {
-      const facetH = Math.sin(x * 2.3 + z * 1.9 + yy * 1.7 + p.seed);
-      if (ny > 0.34) {
-        out.copy(rockTop).lerp(rockGlint, clamp(facetH * 0.3 + 0.2, 0, 0.55));
-        if (Math.sin(x * 1.8 + z * 1.4 + p.seed) > -0.05) {
-          const m = 0.5 + 0.5 * Math.sin(x * 2.9 - z * 2.1 + p.seed);
-          out.lerp(mossA.clone().lerp(mossB, m), 0.68);
+  solid.push(
+    bake(geo, rockTop, {
+      flat: true,
+      colorFn: (x, yy, z, nx, ny, nz, out) => {
+        const facetH = Math.sin(x * 2.3 + z * 1.9 + yy * 1.7 + p.seed);
+        if (ny > 0.34) {
+          out.copy(rockTop).lerp(rockGlint, clamp(facetH * 0.3 + 0.2, 0, 0.55));
+          if (Math.sin(x * 1.8 + z * 1.4 + p.seed) > -0.05) {
+            const m = 0.5 + 0.5 * Math.sin(x * 2.9 - z * 2.1 + p.seed);
+            out.lerp(mossA.clone().lerp(mossB, m), 0.68);
+          }
+        } else if (ny > -0.22) {
+          out.copy(rockMid).multiplyScalar(0.9 + 0.16 * facetH);
+          if (ny > 0.08 && Math.sin(x * 2.0 + z * 1.3) > 0.25) out.lerp(mossA, 0.45);
+        } else {
+          out.copy(rockUnder).multiplyScalar(0.9 + 0.12 * facetH);
         }
-      } else if (ny > -0.22) {
-        out.copy(rockMid).multiplyScalar(0.9 + 0.16 * facetH);
-        if (ny > 0.08 && Math.sin(x * 2.0 + z * 1.3) > 0.25) out.lerp(mossA, 0.45);
-      } else {
-        out.copy(rockUnder).multiplyScalar(0.9 + 0.12 * facetH);
-      }
-    },
-  }));
+      },
+    })
+  );
   // raised moss cap patches
   if (rnd() > 0.3) {
     const mossPatch = new THREE.IcosahedronGeometry(0.42 * s, 1);
-    placeGeo(mossPatch, p.x + (rnd() - 0.5) * 0.75 * s, y + sy * 1.13, p.z + (rnd() - 0.5) * 0.75 * s, 0, rnd() * 6, 0, 1.25, 0.3, 1.05);
-    solid.push(bake(mossPatch, mossB, {
-      colorFn: (x, yy, z, nx, ny, nz, out) => {
-        out.copy(mossA).lerp(mossB, clamp(ny * 0.5 + 0.5 + 0.18 * Math.sin(x * 4 + z * 3), 0, 1));
-      },
-    }));
+    placeGeo(
+      mossPatch,
+      p.x + (rnd() - 0.5) * 0.75 * s,
+      y + sy * 1.13,
+      p.z + (rnd() - 0.5) * 0.75 * s,
+      0,
+      rnd() * 6,
+      0,
+      1.25,
+      0.3,
+      1.05
+    );
+    solid.push(
+      bake(mossPatch, mossB, {
+        colorFn: (x, yy, z, nx, ny, nz, out) => {
+          out.copy(mossA).lerp(mossB, clamp(ny * 0.5 + 0.5 + 0.18 * Math.sin(x * 4 + z * 3), 0, 1));
+        },
+      })
+    );
   }
   if (rnd() > 0.4) {
     const small = new THREE.IcosahedronGeometry(0.42 * s, 1);
-    placeGeo(small, p.x + (rnd() - 0.5) * 1.8 * s, y + 0.22 * s, p.z + (rnd() - 0.5) * 1.8 * s, 0, rnd() * 6, 0, 1, 0.75, 1);
-    solid.push(bake(small, rockTop, {
-      flat: true,
-      colorFn: (x, yy, z, nx, ny, nz, out) => {
-        if (ny > 0.25) out.copy(rockTop).lerp(rockGlint, 0.2);
-        else if (ny > -0.2) out.copy(rockMid);
-        else out.copy(rockUnder);
-      },
-    }));
+    placeGeo(
+      small,
+      p.x + (rnd() - 0.5) * 1.8 * s,
+      y + 0.22 * s,
+      p.z + (rnd() - 0.5) * 1.8 * s,
+      0,
+      rnd() * 6,
+      0,
+      1,
+      0.75,
+      1
+    );
+    solid.push(
+      bake(small, rockTop, {
+        flat: true,
+        colorFn: (x, yy, z, nx, ny, nz, out) => {
+          if (ny > 0.25) out.copy(rockTop).lerp(rockGlint, 0.2);
+          else if (ny > -0.2) out.copy(rockMid);
+          else out.copy(rockUnder);
+        },
+      })
+    );
   }
 }
 
@@ -867,13 +915,15 @@ function buildMushroom(p: Placement, y: number, solid: THREE.BufferGeometry[]): 
   placeGeo(stem, p.x, y + stemH * 0.5 - 0.12, p.z, 0, p.rot, lean, 1, 1, 1);
   const stemTop = c(0xfff1dc);
   const stemBot = c(0xe4cdb8);
-  solid.push(bake(stem, stemBot, {
-    colorFn: (x, yy, z, nx, ny, nz, out) => {
-      const t = clamp((yy - y) / stemH, 0, 1);
-      out.copy(stemBot).lerp(stemTop, t);
-      out.multiplyScalar(0.92 + 0.1 * Math.sin(yy * 7.0 + p.seed));
-    },
-  }));
+  solid.push(
+    bake(stem, stemBot, {
+      colorFn: (x, yy, z, nx, ny, nz, out) => {
+        const t = clamp((yy - y) / stemH, 0, 1);
+        out.copy(stemBot).lerp(stemTop, t);
+        out.multiplyScalar(0.92 + 0.1 * Math.sin(yy * 7.0 + p.seed));
+      },
+    })
+  );
   const topX = p.x + Math.sin(lean) * stemH * 0.5;
   const topZ = p.z;
   const topY = y + stemH - 0.14;
@@ -883,25 +933,29 @@ function buildMushroom(p: Placement, y: number, solid: THREE.BufferGeometry[]): 
   const capTop = c(0xf25b52);
   const capRim = c(0x9c2a40);
   const capGlow = c(0xffc29a);
-  solid.push(bake(cap, capTop, {
-    colorFn: (x, yy, z, nx, ny, nz, out) => {
-      const t = clamp(ny * 0.85 + 0.12, 0, 1);
-      out.copy(capRim).lerp(capTop, t);
-      // soft warm rim light on the sunlit side of the cap
-      const rimBand = 1.0 - smoothstep(0.12, 0.34, ny);
-      const sunSide = clamp(0.5 + 0.5 * (nx * -0.52 + nz * -0.65), 0, 1);
-      out.lerp(capGlow, rimBand * sunSide * 0.55);
-      out.multiplyScalar(0.95 + 0.09 * Math.sin(x * 3.1 + z * 2.7));
-    },
-  }));
+  solid.push(
+    bake(cap, capTop, {
+      colorFn: (x, yy, z, nx, ny, nz, out) => {
+        const t = clamp(ny * 0.85 + 0.12, 0, 1);
+        out.copy(capRim).lerp(capTop, t);
+        // soft warm rim light on the sunlit side of the cap
+        const rimBand = 1.0 - smoothstep(0.12, 0.34, ny);
+        const sunSide = clamp(0.5 + 0.5 * (nx * -0.52 + nz * -0.65), 0, 1);
+        out.lerp(capGlow, rimBand * sunSide * 0.55);
+        out.multiplyScalar(0.95 + 0.09 * Math.sin(x * 3.1 + z * 2.7));
+      },
+    })
+  );
   // dark gill shadow skirt under the cap
   const gill = new THREE.CylinderGeometry(capR * 0.98, capR * 0.6, 0.24 * s, 14, 1);
   placeGeo(gill, topX, topY - 0.1 * s, topZ);
-  solid.push(bake(gill, c(0x6b3348), {
-    colorFn: (x, yy, z, nx, ny, nz, out) => {
-      out.copy(c(0x5b2d45)).lerp(c(0x9a4a58), clamp((yy - (topY - 0.2 * s)) / (0.22 * s), 0, 1));
-    },
-  }));
+  solid.push(
+    bake(gill, c(0x6b3348), {
+      colorFn: (x, yy, z, nx, ny, nz, out) => {
+        out.copy(c(0x5b2d45)).lerp(c(0x9a4a58), clamp((yy - (topY - 0.2 * s)) / (0.22 * s), 0, 1));
+      },
+    })
+  );
   const gillBand = new THREE.CylinderGeometry(capR * 0.82, capR * 0.68, 0.08 * s, 14, 1);
   placeGeo(gillBand, topX, topY - 0.02 * s, topZ);
   solid.push(bake(gillBand, c(0xe9c6b0)));
@@ -924,7 +978,18 @@ function buildMushroom(p: Placement, y: number, solid: THREE.BufferGeometry[]): 
     placeGeo(base, topX + dx * capR * 0.9, topY + dy * capR * 0.7 * 0.9, topZ + dz * capR * 0.9, 0, 0, 0, 1, 0.3, 1);
     solid.push(bake(base, c(0x8f344c)));
     const sg = new THREE.IcosahedronGeometry(sr, 1);
-    placeGeo(sg, topX + dx * capR * 0.915, topY + dy * capR * 0.7 * 0.925 + 0.012, topZ + dz * capR * 0.915, 0, 0, 0, 1, 0.32, 1);
+    placeGeo(
+      sg,
+      topX + dx * capR * 0.915,
+      topY + dy * capR * 0.7 * 0.925 + 0.012,
+      topZ + dz * capR * 0.915,
+      0,
+      0,
+      0,
+      1,
+      0.32,
+      1
+    );
     solid.push(bake(sg, c(0xfff4e8)));
   }
 }
@@ -944,14 +1009,16 @@ function buildArch(a: ArchPlacement, solid: THREE.BufferGeometry[]): void {
       const blk = new THREE.CylinderGeometry(rad * 0.92, rad, h, 6, 1);
       placeGeo(blk, px, yy + h * 0.5, pz, 0.03 * Math.sin(k * 3.1 + a.cx), k * 0.35, 0.03 * Math.cos(k * 2.3 + a.cz));
       const tone = k % 2 === 0 ? stoneA : stoneB;
-      solid.push(bake(blk, tone, {
-        flat: true,
-        colorFn: (x, y2, z, nx, ny, nz, out) => {
-          out.copy(tone);
-          if (ny > 0.5 && Math.sin(x * 2.1 + z * 1.7) > 0.2) out.lerp(mossA, 0.55);
-          else out.multiplyScalar(0.9 + 0.14 * Math.sin(y2 * 4.0 + x));
-        },
-      }));
+      solid.push(
+        bake(blk, tone, {
+          flat: true,
+          colorFn: (x, y2, z, nx, ny, nz, out) => {
+            out.copy(tone);
+            if (ny > 0.5 && Math.sin(x * 2.1 + z * 1.7) > 0.2) out.lerp(mossA, 0.55);
+            else out.multiplyScalar(0.9 + 0.14 * Math.sin(y2 * 4.0 + x));
+          },
+        })
+      );
       yy += h;
     }
   };
@@ -966,13 +1033,15 @@ function buildArch(a: ArchPlacement, solid: THREE.BufferGeometry[]): void {
   const basis = new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis);
   basis.setPosition(a.cx, a.baseY + 1.86, a.cz);
   torus.applyMatrix4(basis);
-  solid.push(bake(torus, stoneB, {
-    flat: true,
-    colorFn: (x, y2, z, nx, ny, nz, out) => {
-      out.copy(stoneB).lerp(stoneA, 0.35 + 0.35 * Math.sin(x * 1.9 + z * 1.4));
-      if (ny > 0.35 && Math.sin(x * 3.0 + z * 2.2) > -0.1) out.lerp(mossB, 0.55);
-    },
-  }));
+  solid.push(
+    bake(torus, stoneB, {
+      flat: true,
+      colorFn: (x, y2, z, nx, ny, nz, out) => {
+        out.copy(stoneB).lerp(stoneA, 0.35 + 0.35 * Math.sin(x * 1.9 + z * 1.4));
+        if (ny > 0.35 && Math.sin(x * 3.0 + z * 2.2) > -0.1) out.lerp(mossB, 0.55);
+      },
+    })
+  );
   // mossy tufts
   const rnd = mulberry32(Math.floor((a.cx * 31 + a.cz * 17) * 100));
   for (let k = 0; k < 5; k++) {
@@ -983,11 +1052,13 @@ function buildArch(a: ArchPlacement, solid: THREE.BufferGeometry[]): void {
     const wz = a.cz + xAxis.z * lx;
     const moc = new THREE.IcosahedronGeometry(0.32 + rnd() * 0.16, 1);
     placeGeo(moc, wx, a.baseY + 1.86 + ly + 0.2, wz, 0, rnd() * 6, 0, 1.15, 0.55, 1.0);
-    solid.push(bake(moc, mossB, {
-      colorFn: (x, y2, z, nx, ny, nz, out) => {
-        out.copy(mossA).lerp(mossB, clamp(ny * 0.6 + 0.5 + 0.2 * Math.sin(x * 3 + z * 2), 0, 1));
-      },
-    }));
+    solid.push(
+      bake(moc, mossB, {
+        colorFn: (x, y2, z, nx, ny, nz, out) => {
+          out.copy(mossA).lerp(mossB, clamp(ny * 0.6 + 0.5 + 0.2 * Math.sin(x * 3 + z * 2), 0, 1));
+        },
+      })
+    );
   }
   // side stones at pillar bases
   const sideStone = new THREE.IcosahedronGeometry(0.42, 1);
@@ -995,7 +1066,13 @@ function buildArch(a: ArchPlacement, solid: THREE.BufferGeometry[]): void {
   solid.push(bake(sideStone, stoneC, { flat: true }));
 }
 
-function buildShrine(def: IsletDef, sx: number, sz: number, solid: THREE.BufferGeometry[], foliage: THREE.BufferGeometry[]): THREE.Group {
+function buildShrine(
+  def: IsletDef,
+  sx: number,
+  sz: number,
+  solid: THREE.BufferGeometry[],
+  foliage: THREE.BufferGeometry[]
+): THREE.Group {
   const x = sx;
   const z = sz;
   const y = heightAtIslet(def.index, x, z);
@@ -1012,13 +1089,15 @@ function buildShrine(def: IsletDef, sx: number, sz: number, solid: THREE.BufferG
     const [rt, rb, h, yo] = steps[k]!;
     const g = new THREE.CylinderGeometry(rt, rb, h, 10, 1);
     placeGeo(g, x, y + yo, z, 0, k * 0.31, 0);
-    solid.push(bake(g, k % 2 === 0 ? stoneA : stoneB, {
-      flat: true,
-      colorFn: (px, py, pz, nx, ny, nz, out) => {
-        out.copy(k % 2 === 0 ? stoneA : stoneB).multiplyScalar(0.9 + 0.16 * Math.sin(px * 2.3 + pz * 1.9));
-        if (ny > 0.6) out.lerp(stoneC, 0.2);
-      },
-    }));
+    solid.push(
+      bake(g, k % 2 === 0 ? stoneA : stoneB, {
+        flat: true,
+        colorFn: (px, py, pz, nx, ny, nz, out) => {
+          out.copy(k % 2 === 0 ? stoneA : stoneB).multiplyScalar(0.9 + 0.16 * Math.sin(px * 2.3 + pz * 1.9));
+          if (ny > 0.6) out.lerp(stoneC, 0.2);
+        },
+      })
+    );
   }
   for (let k = 0; k < 4; k++) {
     const a = Math.PI * 0.25 + k * Math.PI * 0.5;
@@ -1026,13 +1105,15 @@ function buildShrine(def: IsletDef, sx: number, sz: number, solid: THREE.BufferG
     const pz = z + Math.sin(a) * 1.12;
     const col = new THREE.CylinderGeometry(0.14, 0.18, 1.45, 6, 1);
     placeGeo(col, px, y + 1.38, pz, 0, a, 0.04 * Math.sin(k));
-    solid.push(bake(col, stoneA, {
-      flat: true,
-      colorFn: (vx, vy, vz, nx, ny, nz, out) => {
-        out.copy(stoneB).lerp(stoneA, clamp((vy - y) / 1.5, 0, 1));
-        if (Math.abs(vy - (y + 1.55)) < 0.12) out.lerp(teal, 0.55);
-      },
-    }));
+    solid.push(
+      bake(col, stoneA, {
+        flat: true,
+        colorFn: (vx, vy, vz, nx, ny, nz, out) => {
+          out.copy(stoneB).lerp(stoneA, clamp((vy - y) / 1.5, 0, 1));
+          if (Math.abs(vy - (y + 1.55)) < 0.12) out.lerp(teal, 0.55);
+        },
+      })
+    );
     const cap = new THREE.IcosahedronGeometry(0.22, 0);
     placeGeo(cap, px, y + 2.16, pz, 0, a, 0, 1.0, 0.75, 1.0);
     solid.push(bake(cap, stoneC, { flat: true }));
@@ -1093,13 +1174,15 @@ function buildRuin(p: Placement, y: number, solid: THREE.BufferGeometry[]): void
   const rune = c(0x4fe3d2);
   const base = new THREE.CylinderGeometry(0.66 * s, 0.78 * s, 0.34 * s, 8);
   placeGeo(base, p.x, y + 0.15 * s, p.z, 0, p.rot, 0);
-  solid.push(bake(base, stoneB, {
-    flat: true,
-    colorFn: (x, yy, z, nx, ny, nz, out) => {
-      out.copy(stoneB).multiplyScalar(0.9 + 0.15 * Math.sin(x * 2.5 + z * 2.1));
-      if (ny > 0.5 && Math.sin(x * 3 + z * 2) > 0.1) out.lerp(moss, 0.5);
-    },
-  }));
+  solid.push(
+    bake(base, stoneB, {
+      flat: true,
+      colorFn: (x, yy, z, nx, ny, nz, out) => {
+        out.copy(stoneB).multiplyScalar(0.9 + 0.15 * Math.sin(x * 2.5 + z * 2.1));
+        if (ny > 0.5 && Math.sin(x * 3 + z * 2) > 0.1) out.lerp(moss, 0.5);
+      },
+    })
+  );
   const segCount = 2 + Math.floor(rnd() * 2);
   let cy = y + 0.3 * s;
   const leanX = (rnd() - 0.5) * 0.16;
@@ -1108,20 +1191,38 @@ function buildRuin(p: Placement, y: number, solid: THREE.BufferGeometry[]): void
     const h = (0.75 + rnd() * 0.28) * s;
     const rad = (0.4 - k * 0.035) * s;
     const col = new THREE.CylinderGeometry(rad * 0.9, rad, h, 7, 1);
-    placeGeo(col, p.x + leanX * (k + 1) * 0.8, cy + h * 0.5, p.z + leanZ * (k + 1) * 0.8, leanZ * k, p.rot + k * 0.4, leanX * k);
-    solid.push(bake(col, stoneA, {
-      flat: true,
-      colorFn: (x, yy, z, nx, ny, nz, out) => {
-        out.copy(stoneB).lerp(stoneA, clamp((yy - y) / (2.8 * s), 0, 1));
-        if (k === 0 && Math.abs(yy - (cy + h * 0.35)) < 0.09) out.lerp(rune, 0.75);
-        if (ny > 0.4 && Math.sin(x * 2.7 + z * 2.2 + rnd() * 2) > 0.3) out.lerp(moss, 0.45);
-      },
-    }));
+    placeGeo(
+      col,
+      p.x + leanX * (k + 1) * 0.8,
+      cy + h * 0.5,
+      p.z + leanZ * (k + 1) * 0.8,
+      leanZ * k,
+      p.rot + k * 0.4,
+      leanX * k
+    );
+    solid.push(
+      bake(col, stoneA, {
+        flat: true,
+        colorFn: (x, yy, z, nx, ny, nz, out) => {
+          out.copy(stoneB).lerp(stoneA, clamp((yy - y) / (2.8 * s), 0, 1));
+          if (k === 0 && Math.abs(yy - (cy + h * 0.35)) < 0.09) out.lerp(rune, 0.75);
+          if (ny > 0.4 && Math.sin(x * 2.7 + z * 2.2 + rnd() * 2) > 0.3) out.lerp(moss, 0.45);
+        },
+      })
+    );
     cy += h * 0.94;
   }
   if (rnd() > 0.35) {
     const chunk = new THREE.CylinderGeometry(0.26 * s, 0.34 * s, 0.55 * s, 6);
-    placeGeo(chunk, p.x + leanX * 3 + (rnd() - 0.5) * 0.3, cy + 0.12 * s, p.z + leanZ * 3 + (rnd() - 0.5) * 0.3, 0.7 + rnd() * 0.5, rnd() * 6, 0.5);
+    placeGeo(
+      chunk,
+      p.x + leanX * 3 + (rnd() - 0.5) * 0.3,
+      cy + 0.12 * s,
+      p.z + leanZ * 3 + (rnd() - 0.5) * 0.3,
+      0.7 + rnd() * 0.5,
+      rnd() * 6,
+      0.5
+    );
     solid.push(bake(chunk, stoneC, { flat: true }));
   }
   const fallen = 1 + Math.floor(rnd() * 2);
@@ -1135,23 +1236,27 @@ function buildRuin(p: Placement, y: number, solid: THREE.BufferGeometry[]): void
       p.z + Math.sin(a) * (0.95 + rnd() * 0.55) * s,
       Math.PI * 0.5,
       rnd() * 6,
-      rnd() * 0.3,
+      rnd() * 0.3
     );
-    solid.push(bake(drum, stoneA, {
-      flat: true,
-      colorFn: (x, yy, z, nx, ny, nz, out) => {
-        out.copy(stoneB).lerp(stoneA, 0.45 + 0.35 * Math.sin(x * 2 + z * 2));
-        if (ny > 0.35 && Math.sin(x * 3.1 + z * 2.2) > 0.2) out.lerp(moss, 0.55);
-      },
-    }));
+    solid.push(
+      bake(drum, stoneA, {
+        flat: true,
+        colorFn: (x, yy, z, nx, ny, nz, out) => {
+          out.copy(stoneB).lerp(stoneA, 0.45 + 0.35 * Math.sin(x * 2 + z * 2));
+          if (ny > 0.35 && Math.sin(x * 3.1 + z * 2.2) > 0.2) out.lerp(moss, 0.55);
+        },
+      })
+    );
   }
   const mossBlob = new THREE.IcosahedronGeometry(0.34 * s, 1);
   placeGeo(mossBlob, p.x + 0.25, y + 0.42 * s, p.z + 0.2, 0, rnd() * 6, 0, 1.25, 0.45, 1);
-  solid.push(bake(mossBlob, moss, {
-    colorFn: (x, yy, z, nx, ny, nz, out) => {
-      out.copy(moss).lerp(c(0x86c263), clamp(ny * 0.5 + 0.5, 0, 1));
-    },
-  }));
+  solid.push(
+    bake(mossBlob, moss, {
+      colorFn: (x, yy, z, nx, ny, nz, out) => {
+        out.copy(moss).lerp(c(0x86c263), clamp(ny * 0.5 + 0.5, 0, 1));
+      },
+    })
+  );
 }
 
 function buildReeds(p: Placement, y: number, foliage: THREE.BufferGeometry[]): void {
@@ -1168,21 +1273,44 @@ function buildReeds(p: Placement, y: number, foliage: THREE.BufferGeometry[]): v
     const bz = p.z + Math.sin(a) * rr;
     const h = (0.95 + rnd() * 0.8) * s;
     const stem = new THREE.CylinderGeometry(0.025, 0.045, h, 4, 2);
-    placeGeo(stem, bx + Math.sin(a) * 0.12, y + h * 0.5, bz + Math.cos(a) * 0.1, Math.cos(a) * 0.12, rnd() * 6, Math.sin(a) * 0.12);
-    foliage.push(bake(stem, greenA, {
-      colorFn: (x, yy, z, nx, ny, nz, out) => {
-        out.copy(greenA).lerp(greenB, clamp((yy - y) / (1.8 * s), 0, 1));
-      },
-    }));
+    placeGeo(
+      stem,
+      bx + Math.sin(a) * 0.12,
+      y + h * 0.5,
+      bz + Math.cos(a) * 0.1,
+      Math.cos(a) * 0.12,
+      rnd() * 6,
+      Math.sin(a) * 0.12
+    );
+    foliage.push(
+      bake(stem, greenA, {
+        colorFn: (x, yy, z, nx, ny, nz, out) => {
+          out.copy(greenA).lerp(greenB, clamp((yy - y) / (1.8 * s), 0, 1));
+        },
+      })
+    );
     if (rnd() > 0.45) {
       const head = new THREE.CylinderGeometry(0.075, 0.085, 0.3, 6, 1);
-      placeGeo(head, bx + Math.sin(a) * 0.24, y + h - 0.1, bz + Math.cos(a) * 0.2, Math.cos(a) * 0.12, 0, Math.sin(a) * 0.12);
+      placeGeo(
+        head,
+        bx + Math.sin(a) * 0.24,
+        y + h - 0.1,
+        bz + Math.cos(a) * 0.2,
+        Math.cos(a) * 0.12,
+        0,
+        Math.sin(a) * 0.12
+      );
       foliage.push(bake(head, brown));
     }
   }
 }
 
-function buildFlowerBed(p: Placement, y: number, foliage: THREE.BufferGeometry[], flowers: THREE.BufferGeometry[]): void {
+function buildFlowerBed(
+  p: Placement,
+  y: number,
+  foliage: THREE.BufferGeometry[],
+  flowers: THREE.BufferGeometry[]
+): void {
   const rnd = mulberry32(p.seed);
   const s = p.s;
   const leafCols = [c(0x4f9e5c), c(0x6ab957), c(0x3d8a5e)];
@@ -1221,7 +1349,9 @@ function buildFlowerBed(p: Placement, y: number, foliage: THREE.BufferGeometry[]
         -0.35,
         -ang,
         0,
-        1.0, 0.38, 1.45,
+        1.0,
+        0.38,
+        1.45
       );
       flowers.push(bakeAttr(petal, petalCol, center, thresh));
     }
@@ -1231,7 +1361,12 @@ function buildFlowerBed(p: Placement, y: number, foliage: THREE.BufferGeometry[]
   }
 }
 
-function buildScatteredFlowers(def: IsletDef, plan: IsletPlan, foliage: THREE.BufferGeometry[], flowers: THREE.BufferGeometry[]): void {
+function buildScatteredFlowers(
+  def: IsletDef,
+  plan: IsletPlan,
+  foliage: THREE.BufferGeometry[],
+  flowers: THREE.BufferGeometry[]
+): void {
   const rnd = mulberry32(6611 + def.index * 71);
   const petalCols = [c(PALETTE.pink), c(0xfff3e4), c(PALETTE.gold), c(0xf7b2d9)];
   const count = def.index === 4 ? 46 : 34;
@@ -1245,7 +1380,11 @@ function buildScatteredFlowers(def: IsletDef, plan: IsletPlan, foliage: THREE.Bu
     if (Math.hypot(x - def.x, z - def.z) < def.clearRadius * 0.75) continue;
     if (pathDistanceAt(def.index, x, z) < PATH_WIDTH * 0.5 + 0.5) continue;
     let collides = false;
-    for (const col of plan.colliders) if (Math.hypot(x - col.x, z - col.z) < col.r + 0.2) { collides = true; break; }
+    for (const col of plan.colliders)
+      if (Math.hypot(x - col.x, z - col.z) < col.r + 0.2) {
+        collides = true;
+        break;
+      }
     if (collides) continue;
     const y = heightAtIslet(def.index, x, z);
     const s = 0.75 + rnd() * 0.35;
@@ -1271,7 +1410,18 @@ function buildScatteredFlowers(def: IsletDef, plan: IsletPlan, foliage: THREE.Bu
   // extra climbing leaves near beds
   for (const bed of plan.beds) {
     const leaf = new THREE.IcosahedronGeometry(0.2, 0);
-    placeGeo(leaf, bed.x + 0.5, heightAtIslet(def.index, bed.x + 0.5, bed.z + 0.2) + 0.08, bed.z + 0.2, 0, 1, 0, 1.2, 0.5, 1);
+    placeGeo(
+      leaf,
+      bed.x + 0.5,
+      heightAtIslet(def.index, bed.x + 0.5, bed.z + 0.2) + 0.08,
+      bed.z + 0.2,
+      0,
+      1,
+      0,
+      1.2,
+      0.5,
+      1
+    );
     foliage.push(bake(leaf, c(0x5fae5a)));
   }
 }
@@ -1282,7 +1432,7 @@ function buildAncientTree(
   occluders: THREE.BufferGeometry[],
   foliage: THREE.BufferGeometry[],
   flowers: THREE.BufferGeometry[],
-  bucket: LeafBucket,
+  bucket: LeafBucket
 ): void {
   const rnd = mulberry32(p.seed);
   const s = p.s;
@@ -1296,15 +1446,11 @@ function buildAncientTree(
   const trunkSteps = 6;
   for (let k = 0; k <= trunkSteps; k++) {
     const t = k / trunkSteps;
-    spine.push(new THREE.Vector3(
-      p.x + leanX * t * t,
-      y - 0.25 + t * 2.35 * s,
-      p.z + leanZ * t * t,
-    ));
+    spine.push(new THREE.Vector3(p.x + leanX * t * t, y - 0.25 + t * 2.35 * s, p.z + leanZ * t * t));
   }
   occluders.push(tubePart(spine, 1.35 * s, 0.55 * s, 10, barkA, barkB));
   for (let k = 0; k < 7; k++) {
-    const a = p.rot + k * (Math.PI * 2 / 7) + rnd() * 0.25;
+    const a = p.rot + k * ((Math.PI * 2) / 7) + rnd() * 0.25;
     const rp: THREE.Vector3[] = [
       new THREE.Vector3(p.x + Math.cos(a) * 0.7 * s, y + 0.35 * s, p.z + Math.sin(a) * 0.7 * s),
       new THREE.Vector3(p.x + Math.cos(a) * 1.9 * s, y + 0.18 * s, p.z + Math.sin(a) * 1.9 * s),
@@ -1409,7 +1555,7 @@ function addTubeGeometry(
   r1: number,
   sides: number,
   colorA: Color,
-  colorB: Color,
+  colorB: Color
 ): void {
   const base = verts.length / 3;
   for (let k = 0; k < pts.length; k++) {
@@ -1464,11 +1610,13 @@ function buildBrambles(def: IsletDef, plan: IsletPlan): THREE.BufferGeometry {
         const t = q / 4;
         const ang = a + curl * t * t;
         const rr = len * t;
-        pts.push(new THREE.Vector3(
-          p.x + Math.cos(ang) * rr,
-          y + 0.04 + Math.sin(t * Math.PI) * hMax + t * 0.15,
-          p.z + Math.sin(ang) * rr,
-        ));
+        pts.push(
+          new THREE.Vector3(
+            p.x + Math.cos(ang) * rr,
+            y + 0.04 + Math.sin(t * Math.PI) * hMax + t * 0.15,
+            p.z + Math.sin(ang) * rr
+          )
+        );
       }
       const verts: number[] = [];
       const cols: number[] = [];
@@ -1479,7 +1627,15 @@ function buildBrambles(def: IsletDef, plan: IsletPlan): THREE.BufferGeometry {
         const pt = pts[q]!;
         const th = new THREE.ConeGeometry(0.04, 0.22, 4);
         const ta = rnd() * Math.PI * 2;
-        placeGeo(th, pt.x + Math.cos(ta) * 0.05, pt.y + 0.08, pt.z + Math.sin(ta) * 0.05, Math.cos(ta) * 0.9, rnd() * 6, Math.sin(ta) * 0.9);
+        placeGeo(
+          th,
+          pt.x + Math.cos(ta) * 0.05,
+          pt.y + 0.08,
+          pt.z + Math.sin(ta) * 0.05,
+          Math.cos(ta) * 0.9,
+          rnd() * 6,
+          Math.sin(ta) * 0.9
+        );
         const baked = bake(th, vB);
         const tp = baked.attributes.position;
         const tc = baked.attributes.color;
@@ -1530,7 +1686,10 @@ interface Floater {
   rotSpeed: number;
 }
 
-function createFloaters(defs: readonly IsletDef[], quality: 'high' | 'low'): { mesh: THREE.InstancedMesh; update(time: number): void } {
+function createFloaters(
+  defs: readonly IsletDef[],
+  quality: 'high' | 'low'
+): { mesh: THREE.InstancedMesh; update(time: number): void } {
   const rnd = mulberry32(2025);
   const geo = new THREE.IcosahedronGeometry(1, 0);
   const pos = geo.attributes.position;
@@ -1578,7 +1737,12 @@ function createFloaters(defs: readonly IsletDef[], quality: 'high' | 'low'): { m
     for (let i = 0; i < floaters.length; i++) {
       const f = floaters[i]!;
       const bob = Math.sin(time * f.speed + f.phase) * 0.55;
-      _e.set(time * f.rotSpeed * 0.6 + f.phase, time * f.rotSpeed + f.phase, 0.2 * Math.sin(time * 0.4 + f.phase), 'YXZ');
+      _e.set(
+        time * f.rotSpeed * 0.6 + f.phase,
+        time * f.rotSpeed + f.phase,
+        0.2 * Math.sin(time * 0.4 + f.phase),
+        'YXZ'
+      );
       _q.setFromEuler(_e);
       _m4.compose(_v.set(f.bx, f.by + bob, f.bz), _q, _s.set(f.s, f.s * 0.85, f.s));
       mesh.setMatrixAt(i, _m4);
@@ -1615,12 +1779,14 @@ function addSteppingStones(def: IsletDef, solid: THREE.BufferGeometry[]): void {
       const y = heightAtIslet(def.index, x, z);
       const geo = new THREE.CylinderGeometry(1, 1.07, 0.085, 9, 1);
       placeGeo(geo, x, y + 0.02, z, 0, rnd() * Math.PI, 0, 0.36 + rnd() * 0.12, 1, 0.27 + rnd() * 0.09);
-      solid.push(bake(geo, stoneA, {
-        colorFn: (px, py, pz, nxx, ny, nz2, out) => {
-          out.copy(stoneB).lerp(stoneA, 0.45 + 0.3 * Math.sin(px * 2.1 + pz * 1.7));
-          if (ny > 0.5) out.lerp(stoneTop, 0.55);
-        },
-      }));
+      solid.push(
+        bake(geo, stoneA, {
+          colorFn: (px, py, pz, nxx, ny, nz2, out) => {
+            out.copy(stoneB).lerp(stoneA, 0.45 + 0.3 * Math.sin(px * 2.1 + pz * 1.7));
+            if (ny > 0.5) out.lerp(stoneTop, 0.55);
+          },
+        })
+      );
     }
   }
 }

@@ -90,10 +90,24 @@ export class Tutorial {
   }
 
   debugInfo(): {
-    stepIndex: number; step: TutorialStepId; goal: number; progress: number; done: boolean;
+    stepIndex: number;
+    step: TutorialStepId;
+    goal: number;
+    progress: number;
+    done: boolean;
     markers: { x: number; z: number; reached: boolean }[];
-    spanPhase: string; spanT: number; spanDur: number;
-    training: { x: number; z: number; wavering: boolean; hp: number; mark: string | null; markT: number; tameProgress: number } | null;
+    spanPhase: string;
+    spanT: number;
+    spanDur: number;
+    training: {
+      x: number;
+      z: number;
+      wavering: boolean;
+      hp: number;
+      mark: string | null;
+      markT: number;
+      tameProgress: number;
+    } | null;
     tamedTraining: boolean;
   } {
     return {
@@ -106,11 +120,17 @@ export class Tutorial {
       spanPhase: this.spanPhase,
       spanT: this.spanT,
       spanDur: this.spanDur,
-      training: this.training ? {
-        x: this.training.x, z: this.training.z, wavering: this.training.wavering,
-        hp: this.training.hp, mark: this.training.mark, markT: this.training.markT,
-        tameProgress: this.training.tameProgress,
-      } : null,
+      training: this.training
+        ? {
+            x: this.training.x,
+            z: this.training.z,
+            wavering: this.training.wavering,
+            hp: this.training.hp,
+            mark: this.training.mark,
+            markT: this.training.markT,
+            tameProgress: this.training.tameProgress,
+          }
+        : null,
       tamedTraining: this.tamedTraining,
     };
   }
@@ -147,7 +167,9 @@ export class Tutorial {
     this.markers = spots.map((s) => {
       const p = this.game.findSpawnPos(s.x, s.z, 0.4);
       const view = this.game.vfx.telegraph(
-        { kind: 'circle', x: p.x, z: p.z, radius: TUNING.tutorial.markerRadius }, false, 0x7c5cfc,
+        { kind: 'circle', x: p.x, z: p.z, radius: TUNING.tutorial.markerRadius },
+        false,
+        0x7c5cfc
       );
       view.setProgress(0.65);
       return { x: p.x, z: p.z, reached: false, view };
@@ -324,7 +346,8 @@ export class Tutorial {
             m.view = null;
           }
           game.vfx.burst('lightBurst', { x: m.x, y: game.world.heightAt(m.x, m.z) + 0.4, z: m.z } as never, {
-            radius: TUNING.tutorial.markerRadius, color: 0x7c5cfc,
+            radius: TUNING.tutorial.markerRadius,
+            color: 0x7c5cfc,
           });
           game.audio.play('uiPick', { x: m.x, z: m.z, gain: 0.5, pitch: 1.15 });
           this.progress++;
@@ -339,9 +362,7 @@ export class Tutorial {
       const e = this.training;
       if (this.spanPhase === 'idle') {
         const center = game.findSpawnPos(hero.x, hero.z, 0.2);
-        this.span = game.vfx.telegraph(
-          { kind: 'circle', x: center.x, z: center.z, radius: 2.0 }, true,
-        );
+        this.span = game.vfx.telegraph({ kind: 'circle', x: center.x, z: center.z, radius: 2.0 }, true);
         this.span.setProgress(0);
         this.spanT = 0;
         this.spanDur = TUNING.tutorial.dodgeTelegraph;

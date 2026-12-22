@@ -386,7 +386,6 @@ function createDemo(name: string): Demo {
   };
 }
 
-let currentName = '';
 let currentDemo: Demo | null = null;
 
 function renderFrozen(name: string, t: number): void {
@@ -415,7 +414,11 @@ const grid = document.getElementById('grid') as HTMLDivElement;
 const buttons = new Map<string, HTMLButtonElement>();
 
 function labelFor(name: string): string {
-  return name.replace(/([A-Z])/g, ' $1').replace(/-/g, ' ').toLowerCase().trim();
+  return name
+    .replace(/([A-Z])/g, ' $1')
+    .replace(/-/g, ' ')
+    .toLowerCase()
+    .trim();
 }
 
 function setStatus(name: string): void {
@@ -425,7 +428,6 @@ function setStatus(name: string): void {
 }
 
 function startDemo(name: string): void {
-  currentName = name;
   for (const [n, b] of buttons) b.classList.toggle('active', n === name);
   setStatus(name);
   const freeze = params.get('t');
@@ -466,9 +468,18 @@ function addGroup(title: string, names: string[]): void {
   }
 }
 addGroup('Bursts', BURST_NAMES);
-addGroup('Telegraphs', EXTRA_DEMOS.filter((n) => n.startsWith('telegraph-')));
-addGroup('Projectiles', EXTRA_DEMOS.filter((n) => n.startsWith('projectile-')));
-addGroup('Other', EXTRA_DEMOS.filter((n) => n === 'beam' || n === 'damage'));
+addGroup(
+  'Telegraphs',
+  EXTRA_DEMOS.filter((n) => n.startsWith('telegraph-'))
+);
+addGroup(
+  'Projectiles',
+  EXTRA_DEMOS.filter((n) => n.startsWith('projectile-'))
+);
+addGroup(
+  'Other',
+  EXTRA_DEMOS.filter((n) => n === 'beam' || n === 'damage')
+);
 const initialName = params.get('name') ?? '';
 if (initialName) startDemo(initialName);
 
@@ -479,7 +490,6 @@ if (initialName) startDemo(initialName);
     if (t !== undefined) {
       params.set('t', String(t));
       renderFrozen(name, t);
-      currentName = name;
       setStatus(name);
     } else {
       params.delete('t');

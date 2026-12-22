@@ -2,14 +2,26 @@ import { describe, expect, it } from 'vitest';
 import { RunFlow } from '../run.ts';
 import { createInputFrame } from '../entities.ts';
 import {
-  createStubAudio, createStubStage, createStubUi, createStubVfx, createStubWorld, createFreshSave,
+  createStubAudio,
+  createStubStage,
+  createStubUi,
+  createStubVfx,
+  createStubWorld,
+  createFreshSave,
 } from './stubs.ts';
 
 function makeRun(seed = 101) {
   const save = createFreshSave();
   const ui = createStubUi();
   const run = new RunFlow({
-    stage: createStubStage(), world: createStubWorld(), vfx: createStubVfx(), audio: createStubAudio(), ui, save, seed, delayScale: 0,
+    stage: createStubStage(),
+    world: createStubWorld(),
+    vfx: createStubVfx(),
+    audio: createStubAudio(),
+    ui,
+    save,
+    seed,
+    delayScale: 0,
   });
   const frame = createInputFrame();
   return { run, ui, save, frame };

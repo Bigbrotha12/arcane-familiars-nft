@@ -50,7 +50,8 @@ describe('director waves and attack tokens', () => {
     expect(h.game.enemies.length).toBe(2);
     const a = h.game.enemies[0];
     const b = h.game.enemies[1];
-    a.graceT = 0; b.graceT = 0;
+    a.graceT = 0;
+    b.graceT = 0;
     damageEnemy(h.game, a, 999, null, 'test', { silentNumber: true, silentSound: true });
     expect(h.game.enemies.length).toBe(1);
     for (let i = 0; i < Math.ceil((TUNING.waveAdvanceDelay + 0.5) * 60); i++) {
@@ -150,7 +151,8 @@ describe('director waves and attack tokens', () => {
     h.game.prepareIsletCombat(1);
     h.game.god = true;
     const hero = h.game.activeHero();
-    hero.x = 0; hero.z = -38;
+    hero.x = 0;
+    hero.z = -38;
     const e = h.game.spawnEnemy('honeyguard', 0, -34);
     e.graceT = 0;
     e.state = 'circle';
@@ -176,7 +178,8 @@ describe('director waves and attack tokens', () => {
     h.game.prepareIsletCombat(1);
     h.game.god = false;
     const hero = h.game.activeHero();
-    hero.x = 0; hero.z = -38;
+    hero.x = 0;
+    hero.z = -38;
     const normal = h.game.spawnEnemy('fernhop', 0, -33);
     const elite = h.game.spawnEnemy('fernhop', 2, -33, true);
     expect(elite.elite).toBe(true);
@@ -185,7 +188,8 @@ describe('director waves and attack tokens', () => {
     // gust zone pushes the hero outward
     h.game.spawnGustZone(hero.x, hero.z);
     expect(h.game.gustZones.length).toBe(1);
-    const x0 = hero.x, z0 = hero.z;
+    const x0 = hero.x,
+      z0 = hero.z;
     step(h.game, 0.25);
     expect(Math.hypot(hero.x - x0, hero.z - z0)).toBeGreaterThan(0.3);
     // elite Fernhop chains exactly three pounces, not forever
@@ -193,9 +197,12 @@ describe('director waves and attack tokens', () => {
     h2.game.prepareIsletCombat(1);
     h2.game.god = true;
     const hero2 = h2.game.activeHero();
-    hero2.x = 0; hero2.z = -38;
+    hero2.x = 0;
+    hero2.z = -38;
     const ef = h2.game.spawnEnemy('fernhop', 0, -35, true);
-    ef.graceT = 0; ef.state = 'circle'; ef.attackCd = 0;
+    ef.graceT = 0;
+    ef.state = 'circle';
+    ef.attackCd = 0;
     h2.game.tokenHolders.clear();
     let pounces = 0;
     let lastSeq = ef.attackSeq;
@@ -212,7 +219,8 @@ describe('director waves and attack tokens', () => {
     expect(h.game.ringAttacks.length).toBe(1);
     const hpBefore = hero.hp;
     // move hero to the ring radius
-    hero.x = 0; hero.z = -38 + TUNING.elite.shockRadius - 0.3;
+    hero.x = 0;
+    hero.z = -38 + TUNING.elite.shockRadius - 0.3;
     hero.invuln = 0;
     step(h.game, TUNING.elite.shockDelay + 0.05);
     expect(hero.hp).toBeLessThan(hpBefore);

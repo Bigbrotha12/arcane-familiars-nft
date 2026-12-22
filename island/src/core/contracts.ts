@@ -16,13 +16,16 @@ export type PlayableId = HeroId | WildId;
 export type CreatureId = PlayableId | 'meadowGuardian';
 
 export type AnimName =
-  | 'attack1' | 'attack2' | 'attack3' // quick melee swipes, impact at 40% of duration
+  | 'attack1'
+  | 'attack2'
+  | 'attack3' // quick melee swipes, impact at 40% of duration
   | 'cast' // rear up / inhale, release at 45%
   | 'leap' // crouch, airborne tuck, land; the game moves root.y itself
   | 'dodge' // full-body tuck roll or quick side dash
   | 'windup' // anticipation pose, HELD until another anim plays
   | 'charge' // head down gallop, loops until stopAnim
-  | 'hurt' | 'stun' // stun loops until stopAnim
+  | 'hurt'
+  | 'stun' // stun loops until stopAnim
   | 'happy' // joyful hop + spin, used for taming and victory
   | 'faint';
 
@@ -48,9 +51,17 @@ export interface CreatureView {
   dispose(): void;
 }
 
-export interface Islet { readonly x: number; readonly z: number; readonly radius: number }
+export interface Islet {
+  readonly x: number;
+  readonly z: number;
+  readonly radius: number;
+}
 
-export interface SurfaceSample { burning: number; wet: number; charged: number }
+export interface SurfaceSample {
+  burning: number;
+  wet: number;
+  charged: number;
+}
 
 export interface WorldView {
   readonly root: Object3D;
@@ -85,16 +96,44 @@ export interface WorldView {
 
 export type VfxName =
   | 'slash' // crescent arc in front of the attacker
-  | 'hit' | 'critHit' // spiky star burst with sparks
-  | 'dust' | 'dashTrail' | 'landing'
-  | 'fireBurst' | 'waterBurst' | 'lightBurst' | 'windBurst' | 'earthBurst'
-  | 'steam' | 'prism' | 'solarFlare' // elemental reactions, big
-  | 'heal' | 'tameHearts' | 'tameBurst' | 'purify' | 'swapIn' | 'petals' | 'levelUp' | 'summon';
+  | 'hit'
+  | 'critHit' // spiky star burst with sparks
+  | 'dust'
+  | 'dashTrail'
+  | 'landing'
+  | 'fireBurst'
+  | 'waterBurst'
+  | 'lightBurst'
+  | 'windBurst'
+  | 'earthBurst'
+  | 'steam'
+  | 'prism'
+  | 'solarFlare' // elemental reactions, big
+  | 'heal'
+  | 'tameHearts'
+  | 'tameBurst'
+  | 'purify'
+  | 'swapIn'
+  | 'petals'
+  | 'levelUp'
+  | 'summon';
 
-export interface VfxOptions { dir?: number; radius?: number; color?: number; scale?: number; duration?: number }
+export interface VfxOptions {
+  dir?: number;
+  radius?: number;
+  color?: number;
+  scale?: number;
+  duration?: number;
+}
 
-export interface ProjectileView { setPosition(x: number, y: number, z: number): void; destroy(burst: boolean): void }
-export interface TelegraphView { setProgress(t: number): void; destroy(): void }
+export interface ProjectileView {
+  setPosition(x: number, y: number, z: number): void;
+  destroy(burst: boolean): void;
+}
+export interface TelegraphView {
+  setProgress(t: number): void;
+  destroy(): void;
+}
 export type TelegraphShape =
   | { kind: 'circle'; x: number; z: number; radius: number }
   | { kind: 'ring'; x: number; z: number; inner: number; outer: number }
@@ -135,14 +174,49 @@ export interface Stage {
 }
 
 export type SfxName =
-  | 'uiHover' | 'uiClick' | 'uiPick' | 'swing1' | 'swing2' | 'swing3' | 'hit' | 'critHit' | 'hurt' | 'dodge' | 'swap'
-  | 'fireCast' | 'fireBurst' | 'waterCast' | 'waterBurst' | 'lightCast' | 'lightBurst' | 'windCast' | 'earthSlam'
-  | 'steam' | 'prism' | 'solarFlare' | 'heal' | 'warn' | 'tameLoop' | 'tameSuccess' | 'enemyFaint' | 'heroFaint'
-  | 'bridge' | 'barrier' | 'arenaClear' | 'bossRoar' | 'bossCharge' | 'bossPhase' | 'victory' | 'defeat' | 'footstep'
+  | 'uiHover'
+  | 'uiClick'
+  | 'uiPick'
+  | 'swing1'
+  | 'swing2'
+  | 'swing3'
+  | 'hit'
+  | 'critHit'
+  | 'hurt'
+  | 'dodge'
+  | 'swap'
+  | 'fireCast'
+  | 'fireBurst'
+  | 'waterCast'
+  | 'waterBurst'
+  | 'lightCast'
+  | 'lightBurst'
+  | 'windCast'
+  | 'earthSlam'
+  | 'steam'
+  | 'prism'
+  | 'solarFlare'
+  | 'heal'
+  | 'warn'
+  | 'tameLoop'
+  | 'tameSuccess'
+  | 'enemyFaint'
+  | 'heroFaint'
+  | 'bridge'
+  | 'barrier'
+  | 'arenaClear'
+  | 'bossRoar'
+  | 'bossCharge'
+  | 'bossPhase'
+  | 'victory'
+  | 'defeat'
+  | 'footstep'
   | 'hitHeavy' // finisher and heavy blow, deep thump
-  | 'abilityReady' | 'denied' // cooldown finished; pressed too early
+  | 'abilityReady'
+  | 'denied' // cooldown finished; pressed too early
   | 'tutorialStep' // step completed
-  | 'gale' | 'bloom'; // wind and earth reactions
+  | 'gale'
+  | 'bloom'; // wind and earth reactions
 export type MusicState = 'title' | 'explore' | 'battle' | 'boss' | 'victory' | 'defeat' | 'none';
 
 export interface AudioSystem {
@@ -159,14 +233,25 @@ export interface AudioSystem {
 }
 
 export interface HeroHud {
-  id: PlayableId; name: string; element: Element; hp: number; maxHp: number; active: boolean; down: boolean;
+  id: PlayableId;
+  name: string;
+  element: Element;
+  hp: number;
+  maxHp: number;
+  active: boolean;
+  down: boolean;
   /** 0..1 remaining cooldown; swap is the tag-in cooldown. */
   cooldowns: { q: number; e: number; swap: number };
   /** Same cooldowns in seconds left, for the countdown numbers. */
   cooldownSeconds: { q: number; e: number; swap: number };
 }
 /** Counters that go up by one each time the player presses something that is not ready. */
-export interface DeniedCounts { q: number; e: number; dodge: number; swap: number }
+export interface DeniedCounts {
+  q: number;
+  e: number;
+  dodge: number;
+  swap: number;
+}
 export interface HudState {
   /** Always three, in team order (keys 1, 2, 3). */
   heroes: HeroHud[];
@@ -178,26 +263,66 @@ export interface HudState {
   arena: { index: number; total: number; label: string; enemiesLeft: number } | null;
   boss: { name: string; hp: number; maxHp: number; phase: number } | null;
   tamePrompt: { name: string; progress: number; screenX: number; screenY: number } | null;
-  enemies: { screenX: number; screenY: number; hp: number; mark: Element | null; wavering: boolean; targeted: boolean }[];
+  enemies: {
+    screenX: number;
+    screenY: number;
+    hp: number;
+    mark: Element | null;
+    wavering: boolean;
+    targeted: boolean;
+  }[];
   assist: { id: WildId; name: string } | null;
   objective: string;
 }
 
 export type Rarity = 'common' | 'rare' | 'epic';
-export interface Boon { id: string; name: string; description: string; element: Element | null; rarity: Rarity }
-export interface RunSummary { won: boolean; seconds: number; defeated: number; tamed: WildId[]; bestCombo: number; reactions: number; boons: Boon[]; team: PlayableId[]; /** Tamed for the first time ever in this run. */ unlocked: WildId[] }
+export interface Boon {
+  id: string;
+  name: string;
+  description: string;
+  element: Element | null;
+  rarity: Rarity;
+}
+export interface RunSummary {
+  won: boolean;
+  seconds: number;
+  defeated: number;
+  tamed: WildId[];
+  bestCombo: number;
+  reactions: number;
+  boons: Boon[];
+  team: PlayableId[];
+  /** Tamed for the first time ever in this run. */ unlocked: WildId[];
+}
 /** auto: keyboard only, the familiar faces where it moves and attacks lock on. mouse: the cursor aims. */
 export type AimMode = 'auto' | 'mouse';
-export interface Settings { music: number; sfx: number; shake: boolean; quality: 'high' | 'low'; aim: AimMode }
+export interface Settings {
+  music: number;
+  sfx: number;
+  shake: boolean;
+  quality: 'high' | 'low';
+  aim: AimMode;
+}
 
 export type TutorialStepId = 'move' | 'attack' | 'abilities' | 'dodge' | 'react' | 'tame';
-export interface TutorialView { step: TutorialStepId; index: number; total: number; progress: number; goal: number; done: boolean }
+export interface TutorialView {
+  step: TutorialStepId;
+  index: number;
+  total: number;
+  progress: number;
+  goal: number;
+  done: boolean;
+}
 
 export interface UiSystem {
   /** "Press any key" screen, so the browser lets sound start before the title. Resolves on the first key, click or pad button. */
   showGate(): Promise<void>;
   /** tutorialDone = false makes Play lead into the tutorial and says so. */
-  showTitle(options: { tamed: WildId[]; bestSeconds: number | null; tutorialDone: boolean }): Promise<'play' | 'tutorial'>;
+  showTitle(options: {
+    tamed: WildId[];
+    bestSeconds: number | null;
+    tutorialDone: boolean;
+  }): Promise<'play' | 'tutorial'>;
   /** Pick three different familiars. Shown only when something is unlocked. Resolves null when the player goes back to the title. */
   showTeamSelect(options: { unlocked: WildId[]; team: PlayableId[] }): Promise<PlayableId[] | null>;
   /** Tutorial panel for the current step, or null to hide it. onTutorialSkip fires from its skip button. */
@@ -213,7 +338,10 @@ export interface UiSystem {
   hint(text: string | null): void;
   showSummary(summary: RunSummary): Promise<'retry' | 'title'>;
   /** Toggles the pause and settings menu; resolves when it closes. */
-  showPause(settings: Settings, team: PlayableId[]): Promise<{ action: 'resume' | 'restart' | 'title'; settings: Settings }>;
+  showPause(
+    settings: Settings,
+    team: PlayableId[]
+  ): Promise<{ action: 'resume' | 'restart' | 'title'; settings: Settings }>;
   damageVignette(strength: number): void;
   onSettingsChanged: ((settings: Settings) => void) | null;
 }

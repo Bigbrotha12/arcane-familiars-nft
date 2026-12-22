@@ -13,9 +13,27 @@ function cast(h: ReturnType<typeof makeGame>, key: 'qPressed' | 'ePressed'): voi
 
 describe('playable teams and definitions', () => {
   it('defines all six playable familiars and builds the chosen team order', () => {
-    expect(PLAYABLES.fernhop).toMatchObject({ element: 'earth', hp: 94, speed: 7.6, q: 'Clover Leap', e: 'Thorn Garden' });
-    expect(PLAYABLES.zephyrPip).toMatchObject({ element: 'wind', hp: 98, speed: 7.8, q: 'Feather Blink', e: 'Whirlwind' });
-    expect(PLAYABLES.honeyguard).toMatchObject({ element: 'earth', hp: 130, speed: 6.0, q: 'Honey Charge', e: 'Royal Guard' });
+    expect(PLAYABLES.fernhop).toMatchObject({
+      element: 'earth',
+      hp: 94,
+      speed: 7.6,
+      q: 'Clover Leap',
+      e: 'Thorn Garden',
+    });
+    expect(PLAYABLES.zephyrPip).toMatchObject({
+      element: 'wind',
+      hp: 98,
+      speed: 7.8,
+      q: 'Feather Blink',
+      e: 'Whirlwind',
+    });
+    expect(PLAYABLES.honeyguard).toMatchObject({
+      element: 'earth',
+      hp: 130,
+      speed: 6.0,
+      q: 'Honey Charge',
+      e: 'Royal Guard',
+    });
     expect(ABILITY_DEFS[PLAYABLES.zephyrPip.qId].name).toBe('Feather Blink');
     expect(ABILITY_DEFS[PLAYABLES.honeyguard.eId].name).toBe('Royal Guard');
     for (const id of ['cinderKit', 'cometPup', 'rippleDrake', 'fernhop', 'zephyrPip', 'honeyguard'] as const) {
@@ -36,12 +54,26 @@ describe('new playable abilities', () => {
   it('Clover Leap hops to the target, slams, and roots small enemies but not heavy ones', () => {
     const h = makeGame(11, 0, ['fernhop', 'zephyrPip', 'honeyguard']);
     const hero = h.game.activeHero();
-    hero.x = 0; hero.z = 0;
+    hero.x = 0;
+    hero.z = 0;
     const small = spawnDummyAt(h, 'fernhop', 3.0, 0);
-    small.hp = 200; small.maxHp = 200; small.waverUsed = true; small.state = 'circle'; small.stunT = 0; small.attackCd = 999;
+    small.hp = 200;
+    small.maxHp = 200;
+    small.waverUsed = true;
+    small.state = 'circle';
+    small.stunT = 0;
+    small.attackCd = 999;
     const heavy = spawnDummyAt(h, 'honeyguard', 3.2, 0.8);
-    heavy.hp = 400; heavy.maxHp = 400; heavy.waverUsed = true; heavy.state = 'circle'; heavy.stunT = 0; heavy.attackCd = 999;
-    h.frame.aimX = 1; h.frame.aimZ = 0; h.frame.cursorX = 3; h.frame.cursorZ = 0;
+    heavy.hp = 400;
+    heavy.maxHp = 400;
+    heavy.waverUsed = true;
+    heavy.state = 'circle';
+    heavy.stunT = 0;
+    heavy.attackCd = 999;
+    h.frame.aimX = 1;
+    h.frame.aimZ = 0;
+    h.frame.cursorX = 3;
+    h.frame.cursorZ = 0;
     cast(h, 'qPressed');
     expect(hero.cooldowns.q).toBeCloseTo(TUNING.abilities.cloverLeap.cooldown, 3);
     expect(hero.leapDur).toBeGreaterThan(0);
@@ -60,10 +92,18 @@ describe('new playable abilities', () => {
   it('Thorn Garden damages and slows enemies inside it, then expires', () => {
     const h = makeGame(12, 0, ['fernhop', 'zephyrPip', 'honeyguard']);
     const hero = h.game.activeHero();
-    hero.x = 0; hero.z = 0;
+    hero.x = 0;
+    hero.z = 0;
     const e = spawnDummyAt(h, 'honeyguard', 3.0, 0);
-    e.hp = 400; e.maxHp = 400; e.waverUsed = true; e.state = 'stunned'; e.stunT = 999;
-    h.frame.aimX = 1; h.frame.aimZ = 0; h.frame.cursorX = 3; h.frame.cursorZ = 0;
+    e.hp = 400;
+    e.maxHp = 400;
+    e.waverUsed = true;
+    e.state = 'stunned';
+    e.stunT = 999;
+    h.frame.aimX = 1;
+    h.frame.aimZ = 0;
+    h.frame.cursorX = 3;
+    h.frame.cursorZ = 0;
     cast(h, 'ePressed');
     expect(hero.cooldowns.e).toBeCloseTo(TUNING.abilities.thornGarden.cooldown, 3);
     expect(h.game.thorns.length).toBe(1);
@@ -79,9 +119,14 @@ describe('new playable abilities', () => {
   it('Feather Blink escapes away from danger and leaves a gust that shoves enemies', () => {
     const h = makeGame(13, 0, ['zephyrPip', 'fernhop', 'honeyguard']);
     const hero = h.game.activeHero();
-    hero.x = 0; hero.z = 0;
+    hero.x = 0;
+    hero.z = 0;
     const e = spawnDummyAt(h, 'honeyguard', 2.0, 0);
-    e.hp = 400; e.maxHp = 400; e.waverUsed = true; e.state = 'stunned'; e.stunT = 999;
+    e.hp = 400;
+    e.maxHp = 400;
+    e.waverUsed = true;
+    e.state = 'stunned';
+    e.stunT = 999;
     cast(h, 'qPressed');
     expect(hero.cooldowns.q).toBeCloseTo(TUNING.abilities.featherBlink.cooldown, 3);
     expect(hero.x).toBeLessThan(-3);
@@ -97,13 +142,21 @@ describe('new playable abilities', () => {
   it('Whirlwind moves slowly, pulls enemies toward its eye and ticks damage', () => {
     const h = makeGame(14, 0, ['zephyrPip', 'fernhop', 'honeyguard']);
     const hero = h.game.activeHero();
-    hero.x = 0; hero.z = 0;
+    hero.x = 0;
+    hero.z = 0;
     const a = spawnDummyAt(h, 'honeyguard', 3.0, 2.4);
     const b = spawnDummyAt(h, 'honeyguard', 3.0, -2.4);
     for (const e of [a, b]) {
-      e.hp = 400; e.maxHp = 400; e.waverUsed = true; e.state = 'stunned'; e.stunT = 999;
+      e.hp = 400;
+      e.maxHp = 400;
+      e.waverUsed = true;
+      e.state = 'stunned';
+      e.stunT = 999;
     }
-    h.frame.aimX = 1; h.frame.aimZ = 0; h.frame.cursorX = 3; h.frame.cursorZ = 0;
+    h.frame.aimX = 1;
+    h.frame.aimZ = 0;
+    h.frame.cursorX = 3;
+    h.frame.cursorZ = 0;
     cast(h, 'ePressed');
     expect(hero.cooldowns.e).toBeCloseTo(TUNING.abilities.whirlwind.cooldown, 3);
     expect(h.game.tornadoes.length).toBe(1);
@@ -123,12 +176,24 @@ describe('new playable abilities', () => {
   it('Honey Charge carries small enemies along and releases them stunned', () => {
     const h = makeGame(15, 0, ['honeyguard', 'fernhop', 'zephyrPip']);
     const hero = h.game.activeHero();
-    hero.x = -3; hero.z = 0;
+    hero.x = -3;
+    hero.z = 0;
     const small = spawnDummyAt(h, 'fernhop', -1, 0);
-    small.hp = 200; small.maxHp = 200; small.waverUsed = true; small.state = 'circle'; small.stunT = 0; small.attackCd = 999;
+    small.hp = 200;
+    small.maxHp = 200;
+    small.waverUsed = true;
+    small.state = 'circle';
+    small.stunT = 0;
+    small.attackCd = 999;
     const heavy = spawnDummyAt(h, 'honeyguard', 1, 0);
-    heavy.hp = 500; heavy.maxHp = 500; heavy.waverUsed = true; heavy.state = 'circle'; heavy.stunT = 0; heavy.attackCd = 999;
-    h.frame.aimX = 1; h.frame.aimZ = 0;
+    heavy.hp = 500;
+    heavy.maxHp = 500;
+    heavy.waverUsed = true;
+    heavy.state = 'circle';
+    heavy.stunT = 0;
+    heavy.attackCd = 999;
+    h.frame.aimX = 1;
+    h.frame.aimZ = 0;
     cast(h, 'qPressed');
     expect(hero.cooldowns.q).toBeCloseTo(TUNING.abilities.honeyCharge.cooldown, 3);
     expect(hero.dashT).toBeGreaterThan(0);
@@ -151,11 +216,20 @@ describe('new playable abilities', () => {
   it('Royal Guard taunts nearby enemies and halves damage taken for 3 seconds', () => {
     const h = makeGame(16, 0, ['honeyguard', 'fernhop', 'zephyrPip']);
     const hero = h.game.activeHero();
-    hero.x = 0; hero.z = 0;
+    hero.x = 0;
+    hero.z = 0;
     const near = spawnDummyAt(h, 'fernhop', 2.0, 0);
-    near.hp = 200; near.maxHp = 200; near.waverUsed = true; near.state = 'stunned'; near.stunT = 999;
+    near.hp = 200;
+    near.maxHp = 200;
+    near.waverUsed = true;
+    near.state = 'stunned';
+    near.stunT = 999;
     const far = spawnDummyAt(h, 'fernhop', 8.0, 0);
-    far.hp = 200; far.maxHp = 200; far.waverUsed = true; far.state = 'stunned'; far.stunT = 999;
+    far.hp = 200;
+    far.maxHp = 200;
+    far.waverUsed = true;
+    far.state = 'stunned';
+    far.stunT = 999;
     near.aiT = 2;
     cast(h, 'ePressed');
     expect(hero.cooldowns.e).toBeCloseTo(TUNING.abilities.royalGuard.cooldown, 3);

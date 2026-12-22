@@ -2,12 +2,21 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AudioSystem, MusicState, SfxName } from '../core/contracts.ts';
 import { createAudio } from './index.ts';
 import type { AudioSystemExt } from './system.ts';
-import { fallbackManifest, musicSliderGain, sfxSliderGain, MUSIC_TRIM_DB, SFX_NAMES, VOLUME_CURVE_EXP } from './config.ts';
+import {
+  fallbackManifest,
+  musicSliderGain,
+  sfxSliderGain,
+  MUSIC_TRIM_DB,
+  SFX_NAMES,
+  VOLUME_CURVE_EXP,
+} from './config.ts';
 
 class FakeParam {
   value: number;
   events: Array<{ type: string; value?: number; time?: number; tau?: number }> = [];
-  constructor(value = 1) { this.value = value; }
+  constructor(value = 1) {
+    this.value = value;
+  }
   private rec(type: string, value?: number, time?: number, tau?: number): FakeParam {
     this.events.push({ type, value, time, tau });
     return this;
@@ -38,7 +47,9 @@ class FakeNode {
     this.connections.push(dest);
     return dest;
   }
-  disconnect(): void { this.connections = []; }
+  disconnect(): void {
+    this.connections = [];
+  }
 }
 
 class FakeGainNode extends FakeNode {
@@ -77,8 +88,12 @@ class FakeBufferSource extends FakeNode {
   onended: (() => void) | null = null;
   startedAt: number | null = null;
   stoppedAt: number[] = [];
-  start(when = 0): void { this.startedAt = when; }
-  stop(when = 0): void { this.stoppedAt.push(when); }
+  start(when = 0): void {
+    this.startedAt = when;
+  }
+  stop(when = 0): void {
+    this.stoppedAt.push(when);
+  }
 }
 
 class FakeAudioContext {
@@ -144,11 +159,22 @@ const MANIFEST = {
     explore: { files: ['music/explore.ogg'], bpm: 96, beatsPerBar: 3, bars: 32, loop: true, duration: 60 },
     battle: {
       files: ['music/battle_base.ogg', 'music/battle_intensity.ogg'],
-      bpm: 138, beatsPerBar: 4, bars: 32, loop: true, stems: true, duration: 55.652224,
+      bpm: 138,
+      beatsPerBar: 4,
+      bars: 32,
+      loop: true,
+      stems: true,
+      duration: 55.652224,
     },
     victory: {
-      files: ['music/victory_loop.ogg'], fanfare: 'music/victory_fanfare.ogg',
-      bpm: 72, beatsPerBar: 3, bars: 8, loop: true, fanfareDuration: 8, duration: 20,
+      files: ['music/victory_loop.ogg'],
+      fanfare: 'music/victory_fanfare.ogg',
+      bpm: 72,
+      beatsPerBar: 3,
+      bars: 8,
+      loop: true,
+      fanfareDuration: 8,
+      duration: 20,
     },
     defeat: { files: ['music/defeat.ogg'], bpm: 60, beatsPerBar: 3, bars: 2, loop: false, duration: 6 },
   },
@@ -245,8 +271,15 @@ describe('audio routing and volume curve', () => {
     const musicGain = trackGain.connections[0] as FakeGainNode;
     const musicDuck = musicGain.connections[0] as FakeGainNode;
     const master = musicDuck.connections[0] as FakeGainNode;
-    const sfxGain = ctx.gains.find((g) => g.connections.includes(master) && g !== musicDuck && g !== master && g !== musicGain
-      && g !== trackGain && ctx.gains.indexOf(g) === 3)!;
+    const sfxGain = ctx.gains.find(
+      (g) =>
+        g.connections.includes(master) &&
+        g !== musicDuck &&
+        g !== master &&
+        g !== musicGain &&
+        g !== trackGain &&
+        ctx.gains.indexOf(g) === 3
+    )!;
     expect(sfxGain).toBeTruthy();
 
     ctx.state = 'suspended';
@@ -294,7 +327,8 @@ describe('audio routing and volume curve', () => {
 
     await waitFor(() => audio.debugState().loadedBuffers >= 20);
     audio.play('hit' as SfxName);
-    const hitSrc = findSource(ctx, 'sfx/hit_1.ogg') ?? findSource(ctx, 'sfx/hit_2.ogg') ?? findSource(ctx, 'sfx/hit_3.ogg');
+    const hitSrc =
+      findSource(ctx, 'sfx/hit_1.ogg') ?? findSource(ctx, 'sfx/hit_2.ogg') ?? findSource(ctx, 'sfx/hit_3.ogg');
     expect(hitSrc).toBeTruthy();
     const voiceGain = hitSrc!.connections[0] as FakeGainNode;
     const panner = voiceGain.connections[0] as FakePannerNode;

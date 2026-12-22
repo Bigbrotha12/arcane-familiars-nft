@@ -61,7 +61,7 @@ export const MOODS: Record<Mood, MoodParams> = {
   },
 };
 
-export interface MutableMood extends MoodParams {}
+export type MutableMood = MoodParams;
 
 function copyInto(dst: MutableMood, src: MoodParams): void {
   dst.exposure = src.exposure;

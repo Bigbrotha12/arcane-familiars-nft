@@ -4,10 +4,28 @@ import { createVfx } from './index.ts';
 import type { VfxName } from '../core/contracts.ts';
 
 const NAMES: VfxName[] = [
-  'slash', 'hit', 'critHit', 'dust', 'dashTrail', 'landing',
-  'fireBurst', 'waterBurst', 'lightBurst', 'windBurst', 'earthBurst',
-  'steam', 'prism', 'solarFlare', 'heal', 'tameHearts', 'tameBurst',
-  'purify', 'swapIn', 'petals', 'levelUp', 'summon',
+  'slash',
+  'hit',
+  'critHit',
+  'dust',
+  'dashTrail',
+  'landing',
+  'fireBurst',
+  'waterBurst',
+  'lightBurst',
+  'windBurst',
+  'earthBurst',
+  'steam',
+  'prism',
+  'solarFlare',
+  'heal',
+  'tameHearts',
+  'tameBurst',
+  'purify',
+  'swapIn',
+  'petals',
+  'levelUp',
+  'summon',
 ];
 
 function camera(): THREE.PerspectiveCamera {
@@ -34,7 +52,12 @@ describe('VFX system', () => {
     p.setPosition(1, 1, 1);
     const t = vfx.telegraph({ kind: 'circle', x: 0, z: 0, radius: 2 }, true);
     t.setProgress(0.5);
-    vfx.beam(() => new THREE.Vector3(0, 1, 0), () => new THREE.Vector3(2, 1, 0), 0x2dd4bf, 1);
+    vfx.beam(
+      () => new THREE.Vector3(0, 1, 0),
+      () => new THREE.Vector3(2, 1, 0),
+      0x2dd4bf,
+      1
+    );
     vfx.damageNumber(new THREE.Vector3(0, 1, 0), '123', 'normal');
     step(vfx, cam, 0.2);
     expect(vfx.stats().particles).toBeGreaterThan(0);
@@ -76,7 +99,12 @@ describe('VFX system', () => {
     const cam = camera();
     vfx.burst('tameHearts', new THREE.Vector3(0, 0, 0));
     vfx.damageNumber(new THREE.Vector3(0, 0, 0), 'STEAM BURST!', 'reaction');
-    vfx.beam(() => new THREE.Vector3(0, 1, 0), () => new THREE.Vector3(2, 1, 0), 0x2dd4bf, 0.4);
+    vfx.beam(
+      () => new THREE.Vector3(0, 1, 0),
+      () => new THREE.Vector3(2, 1, 0),
+      0x2dd4bf,
+      0.4
+    );
     vfx.update(1 / 60, cam);
     expect(vfx.stats().glyphs).toBeGreaterThan(0);
     step(vfx, cam, 3.5);

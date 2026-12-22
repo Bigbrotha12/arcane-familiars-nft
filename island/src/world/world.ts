@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Islet, SurfaceSample, WorldView } from '../core/contracts.ts';
+import type { SurfaceSample, WorldView } from '../core/contracts.ts';
 import {
   BRIDGES,
   BRIDGE_WIDTH,
@@ -7,11 +7,9 @@ import {
   ISLETS,
   boundaryRadius,
   heightAtIslet,
-  heightAtPoint,
   insideIslet,
   isGrassAt,
 } from './layout.ts';
-import type { IsletDef } from './layout.ts';
 import { SurfaceField, SURFACE_TICK, createSurfaceField } from './surfaces.ts';
 import { PALETTE, WORLD_UNIFORMS } from './toon.ts';
 import { createSky } from './sky.ts';
@@ -183,7 +181,8 @@ export function createWorld(quality: 'high' | 'low'): WorldView {
     const pu = focus.dot(sunUp);
     const sr = Math.round(pr / texelWorld) * texelWorld;
     const su = Math.round(pu / texelWorld) * texelWorld;
-    snappedFocus.copy(focus)
+    snappedFocus
+      .copy(focus)
       .addScaledVector(sunRight, sr - pr)
       .addScaledVector(sunUp, su - pu);
     sun.position.copy(snappedFocus).addScaledVector(sunDir, 55);
@@ -255,7 +254,11 @@ export function createWorld(quality: 'high' | 'low'): WorldView {
       let dx = x - d.x;
       let dz = z - d.z;
       let dist = Math.hypot(dx, dz);
-      if (dist < 1e-5) { dx = 1; dz = 0; dist = 1; }
+      if (dist < 1e-5) {
+        dx = 1;
+        dz = 0;
+        dist = 1;
+      }
       const ang = Math.atan2(dz, dx);
       const lim = boundaryRadius(i, ang) - erode;
       if (lim <= 0.05) continue;
@@ -352,7 +355,10 @@ export function createWorld(quality: 'high' | 'low'): WorldView {
       for (let i = 0; i < ISLET_DEFS.length; i++) {
         const d = ISLET_DEFS[i]!;
         if (Math.abs(x - d.x) > d.radius * 1.35 || Math.abs(z - d.z) > d.radius * 1.35) continue;
-        if (insideIslet(i, x, z, 0.04)) { onGround = true; break; }
+        if (insideIslet(i, x, z, 0.04)) {
+          onGround = true;
+          break;
+        }
       }
       if (!onGround) {
         let onBridge = false;

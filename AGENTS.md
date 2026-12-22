@@ -41,7 +41,8 @@ Single-integration-branch flow. All work merges into **`staging`** first, and
 ├── backend/         # Cloudflare Worker
 ├── docs/            # Plans, decisions, reference
 ├── frontend/        # React SPA
-├── game/            # web-based 2d game
+├── game/            # web-based 2d game (classic 2D game)
+├── island/          # Three.js 3D game (Skybound Meadow), own lockfile, built by scripts/build-island.sh into the site at /skybound/
 ├── packages/        # game-logic, shared by backend and game
 ├── scripts/         # Sprite and audio asset helpers
 └── AGENTS.md        # This file — agent conventions

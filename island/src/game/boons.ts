@@ -15,7 +15,10 @@ export function publicBoon(def: BoonDef): Boon {
 }
 
 export function rollBoonChoices(
-  owned: readonly string[], rng: Rng, count = TUNING.boons.offerCount, team: readonly PlayableId[] = HERO_ORDER,
+  owned: readonly string[],
+  rng: Rng,
+  count = TUNING.boons.offerCount,
+  team: readonly PlayableId[] = HERO_ORDER
 ): Boon[] {
   const taken = new Set(owned);
   const result: Boon[] = [];
@@ -23,9 +26,7 @@ export function rollBoonChoices(
   while (result.length < count) {
     const pool = BOON_DEFS.filter((b) => !taken.has(b.id) && boonUsefulForTeam(b.id, team));
     if (pool.length === 0) break;
-    const byRarity = rarities
-      .map((r) => pool.filter((b) => b.rarity === r))
-      .filter((list) => list.length > 0);
+    const byRarity = rarities.map((r) => pool.filter((b) => b.rarity === r)).filter((list) => list.length > 0);
     if (byRarity.length === 0) break;
     const weights = byRarity.map((list) => TUNING.boons.rarityWeight[list[0].rarity]);
     const chosenRarity = pickWeighted(byRarity, weights, rng);
@@ -37,9 +38,22 @@ export function rollBoonChoices(
 }
 
 export type BoonFlag =
-  | 'wildfire' | 'undertow' | 'afterimage' | 'relayRunner' | 'supercell' | 'kindred'
-  | 'steamEngine' | 'shootingStars' | 'hearth' | 'cometTail' | 'riptide' | 'galeStep'
-  | 'stoneheart' | 'bramblePact' | 'prismHeart' | 'chainSpark';
+  | 'wildfire'
+  | 'undertow'
+  | 'afterimage'
+  | 'relayRunner'
+  | 'supercell'
+  | 'kindred'
+  | 'steamEngine'
+  | 'shootingStars'
+  | 'hearth'
+  | 'cometTail'
+  | 'riptide'
+  | 'galeStep'
+  | 'stoneheart'
+  | 'bramblePact'
+  | 'prismHeart'
+  | 'chainSpark';
 
 export function hasBoon(boons: ReadonlySet<string>, id: BoonFlag): boolean {
   return boons.has(id);
@@ -47,11 +61,17 @@ export function hasBoon(boons: ReadonlySet<string>, id: BoonFlag): boolean {
 
 export function boonElementColor(element: Element | null): number {
   switch (element) {
-    case 'fire': return 0xf97316;
-    case 'water': return 0x3b9cf6;
-    case 'light': return 0xffd15c;
-    case 'wind': return 0x22d3ee;
-    case 'earth': return 0x10b981;
-    default: return 0x7c5cfc;
+    case 'fire':
+      return 0xf97316;
+    case 'water':
+      return 0x3b9cf6;
+    case 'light':
+      return 0xffd15c;
+    case 'wind':
+      return 0x22d3ee;
+    case 'earth':
+      return 0x10b981;
+    default:
+      return 0x7c5cfc;
   }
 }

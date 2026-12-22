@@ -71,13 +71,39 @@ export class InputManager {
 
   private onKeyDown(e: KeyboardEvent): void {
     const code = e.code;
-    if (typeof HTMLElement !== 'undefined' && e.target instanceof HTMLElement && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if (
+      typeof HTMLElement !== 'undefined' &&
+      e.target instanceof HTMLElement &&
+      (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')
+    )
+      return;
     // Held keys are tracked even while a menu has the input, so a key held through a boon pick still moves afterwards.
     if (!this.enabled) {
       if (!e.repeat) this.keys.add(code);
       return;
     }
-    const handled = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab', 'KeyQ', 'KeyE', 'KeyF', 'KeyB', 'Escape', 'KeyJ', 'KeyK', 'KeyL', 'KeyI', 'KeyT'];
+    const handled = [
+      'KeyW',
+      'KeyA',
+      'KeyS',
+      'KeyD',
+      'ArrowUp',
+      'ArrowDown',
+      'ArrowLeft',
+      'ArrowRight',
+      'Space',
+      'Tab',
+      'KeyQ',
+      'KeyE',
+      'KeyF',
+      'KeyB',
+      'Escape',
+      'KeyJ',
+      'KeyK',
+      'KeyL',
+      'KeyI',
+      'KeyT',
+    ];
     if (handled.includes(code)) e.preventDefault();
     if (e.repeat) return;
     this.usingGamepad = false;
@@ -154,8 +180,8 @@ export class InputManager {
     if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) mz += 1;
     let tamed = this.keys.has('KeyF');
     let attackHeld = this.mouseDown || this.keys.has('KeyJ');
-    let aimX = this.lastAimX;
-    let aimZ = this.lastAimZ;
+    let aimX: number;
+    let aimZ: number;
 
     // gamepad
     const pad = this.readGamepad();

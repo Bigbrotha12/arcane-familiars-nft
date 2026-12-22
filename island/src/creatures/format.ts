@@ -1,7 +1,10 @@
 import type { CreatureId } from '../core/contracts.ts';
 import type { Vec3 } from './sdf.ts';
 
-export interface Anchor { pos: Vec3; normal: Vec3 }
+export interface Anchor {
+  pos: Vec3;
+  normal: Vec3;
+}
 
 export interface CreatureAsset {
   id: CreatureId;
@@ -40,11 +43,16 @@ export interface DecodedMesh {
 export function decodeMesh(buf: ArrayBuffer, asset: CreatureAsset): DecodedMesh {
   const v = asset.vertexCount;
   let off = 0;
-  const positions = new Float32Array(buf, off, v * 3); off += v * 12;
-  const normals = new Float32Array(buf, off, v * 3); off += v * 12;
-  const colors = new Uint8Array(buf, off, v * 4); off += v * 4;
-  const joints = new Uint8Array(buf, off, v * 4); off += v * 4;
-  const weights = new Uint8Array(buf, off, v * 4); off += v * 4;
+  const positions = new Float32Array(buf, off, v * 3);
+  off += v * 12;
+  const normals = new Float32Array(buf, off, v * 3);
+  off += v * 12;
+  const colors = new Uint8Array(buf, off, v * 4);
+  off += v * 4;
+  const joints = new Uint8Array(buf, off, v * 4);
+  off += v * 4;
+  const weights = new Uint8Array(buf, off, v * 4);
+  off += v * 4;
   let indices: Uint16Array | Uint32Array;
   if (asset.indexType === 'u16') {
     indices = new Uint16Array(buf, off, asset.indexCount);

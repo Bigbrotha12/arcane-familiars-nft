@@ -56,7 +56,7 @@ export function createLife(quality: 'high' | 'low'): LifeView {
       uIsletRadius: WORLD_UNIFORMS.uIsletRadius,
       uBloom: WORLD_UNIFORMS.uBloom,
     },
-    vertexShader: /* glsl */`
+    vertexShader: /* glsl */ `
       ${bloomUniformDecl}
       attribute vec3 aBase;
       attribute vec3 aSeed;
@@ -91,7 +91,7 @@ export function createLife(quality: 'high' | 'low'): LifeView {
         gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
       }
     `,
-    fragmentShader: /* glsl */`
+    fragmentShader: /* glsl */ `
       varying vec2 vLocal;
       varying float vHue;
       varying float vFlap;
@@ -161,7 +161,7 @@ export function createLife(quality: 'high' | 'low'): LifeView {
       uIsletRadius: WORLD_UNIFORMS.uIsletRadius,
       uBloom: WORLD_UNIFORMS.uBloom,
     },
-    vertexShader: /* glsl */`
+    vertexShader: /* glsl */ `
       ${bloomUniformDecl}
       attribute vec3 aBase;
       attribute vec3 aSeed;
@@ -196,7 +196,7 @@ export function createLife(quality: 'high' | 'low'): LifeView {
         gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
       }
     `,
-    fragmentShader: /* glsl */`
+    fragmentShader: /* glsl */ `
       varying vec2 vLocal;
       varying float vHue;
       varying float vVis;
@@ -259,7 +259,7 @@ export function createLife(quality: 'high' | 'low'): LifeView {
       uFlyA: { value: new THREE.Color(0xfff08a) },
       uFlyB: { value: new THREE.Color(0xffb7e6) },
     },
-    vertexShader: /* glsl */`
+    vertexShader: /* glsl */ `
       ${bloomUniformDecl}
       attribute vec3 aSeed;
       attribute float aIslet;
@@ -282,7 +282,7 @@ export function createLife(quality: 'high' | 'low'): LifeView {
         gl_PointSize = (2.8 + aSeed.x * 3.4) * (58.0 / max(1.0, -mv.z)) * (0.7 + 0.5 * blink);
       }
     `,
-    fragmentShader: /* glsl */`
+    fragmentShader: /* glsl */ `
       uniform vec3 uFlyA;
       uniform vec3 uFlyB;
       varying float vAlpha;

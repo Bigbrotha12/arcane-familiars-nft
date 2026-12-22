@@ -31,13 +31,7 @@ export interface GrassView {
 function makeBladeGeometry(): THREE.BufferGeometry {
   const geo = new THREE.BufferGeometry();
   // 5 vertices, 3 triangles, gently curved toward +Z
-  const pos = new Float32Array([
-    -0.5, 0, 0,
-    0.5, 0, 0,
-    0.34, 0.52, 0.07,
-    -0.34, 0.52, 0.12,
-    0, 1, 0.34,
-  ]);
+  const pos = new Float32Array([-0.5, 0, 0, 0.5, 0, 0, 0.34, 0.52, 0.07, -0.34, 0.52, 0.12, 0, 1, 0.34]);
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setIndex([0, 1, 2, 0, 2, 3, 3, 2, 4]);
   return geo;
@@ -50,7 +44,7 @@ function createGrassMaterial(def: IsletDef, field: SurfaceField, texture: THREE.
     fog: true,
     side: THREE.DoubleSide,
     uniforms,
-    vertexShader: /* glsl */`
+    vertexShader: /* glsl */ `
       ${bloomUniformDecl}
       uniform int uIsletIndex;
       uniform int uPusherCount;
@@ -144,7 +138,7 @@ function createGrassMaterial(def: IsletDef, field: SurfaceField, texture: THREE.
         gl_Position = projectionMatrix * mv;
       }
     `,
-    fragmentShader: /* glsl */`
+    fragmentShader: /* glsl */ `
       uniform vec3 fogColor;
       uniform float fogNear;
       uniform float fogFar;
@@ -184,7 +178,7 @@ export function createGrass(
   fields: readonly SurfaceField[],
   surfaceTextures: readonly THREE.DataTexture[],
   colliders: readonly { x: number; z: number; r: number }[],
-  quality: 'high' | 'low',
+  quality: 'high' | 'low'
 ): GrassView {
   const root = new THREE.Group();
   root.name = 'grass';
@@ -217,7 +211,7 @@ export function createGrass(
       for (let c = 0; c < cols; c++) {
         pts.push(
           def.x - half + (c + 0.5) * spacing + (rnd() - 0.5) * spacing * 0.95,
-          def.z - half + (r + 0.5) * spacing + (rnd() - 0.5) * spacing * 0.95,
+          def.z - half + (r + 0.5) * spacing + (rnd() - 0.5) * spacing * 0.95
         );
       }
     }
@@ -244,7 +238,10 @@ export function createGrass(
         const dx = cx - cl.x;
         const dz = cz - cl.z;
         const lim = cl.r * 0.95;
-        if (dx * dx + dz * dz < lim * lim) { blocked = true; break; }
+        if (dx * dx + dz * dz < lim * lim) {
+          blocked = true;
+          break;
+        }
       }
       if (blocked) continue;
       const wob = (fbm2(cx * 0.35, cz * 0.35, 77) - 0.5) * 1.7 + (fbm2(cx * 0.8, cz * 0.8, 19) - 0.5) * 0.5;
@@ -269,7 +266,8 @@ export function createGrass(
         const bz = cz + Math.sin(a) * rr;
         if (!isGrassAt(i, bx, bz)) continue;
         const by = heightAtIslet(i, bx, bz) - 0.02;
-        const height = (0.35 + rnd() * 0.15) * (inArena ? 0.72 : 1.0) * (1 - 0.18 * Math.min(1, Math.max(0, 1 - pathD / 1.6)));
+        const height =
+          (0.35 + rnd() * 0.15) * (inArena ? 0.72 : 1.0) * (1 - 0.18 * Math.min(1, Math.max(0, 1 - pathD / 1.6)));
         const width = 0.05 + rnd() * 0.015;
         dummy.position.set(bx, by, bz);
         dummy.rotation.set((rnd() - 0.5) * 0.16, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.14);

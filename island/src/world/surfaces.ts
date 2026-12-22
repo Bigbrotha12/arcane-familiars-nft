@@ -121,9 +121,13 @@ export class SurfaceField {
   }
 
   containsCircle(x: number, z: number, r: number): boolean {
-    const extent = this.size * this.cell / 2;
-    return x + r >= this.centerX - extent && x - r <= this.centerX + extent
-      && z + r >= this.centerZ - extent && z - r <= this.centerZ + extent;
+    const extent = (this.size * this.cell) / 2;
+    return (
+      x + r >= this.centerX - extent &&
+      x - r <= this.centerX + extent &&
+      z + r >= this.centerZ - extent &&
+      z - r <= this.centerZ + extent
+    );
   }
 
   ignite(x: number, z: number, radius: number): void {
@@ -218,11 +222,22 @@ export class SurfaceField {
       const i = idx % this.size;
       const j = (idx - i) / this.size;
       for (let k = 0; k < 4; k++) {
-        let nb = -1;
-        if (k === 0) nb = i > 0 ? idx - 1 : -1;
-        else if (k === 1) nb = i < this.size - 1 ? idx + 1 : -1;
-        else if (k === 2) nb = j > 0 ? idx - this.size : -1;
-        else nb = j < this.size - 1 ? idx + this.size : -1;
+        const nb =
+          k === 0
+            ? i > 0
+              ? idx - 1
+              : -1
+            : k === 1
+              ? i < this.size - 1
+                ? idx + 1
+                : -1
+              : k === 2
+                ? j > 0
+                  ? idx - this.size
+                  : -1
+                : j < this.size - 1
+                  ? idx + this.size
+                  : -1;
         if (nb < 0) continue;
         if (this.wet[nb] < WET_VISIBLE) continue;
         if (this.charged[nb] >= 0.99) continue;
@@ -288,7 +303,10 @@ export class SurfaceField {
             for (let dIdx = 0; dIdx < 12; dIdx += 2) {
               const ni = i + dirs[dIdx]!;
               const nj = j + dirs[dIdx + 1]!;
-              if (ni < 0 || nj < 0 || ni >= size || nj >= size) { minN = 0; break; }
+              if (ni < 0 || nj < 0 || ni >= size || nj >= size) {
+                minN = 0;
+                break;
+              }
               const nb = nj * size + ni;
               const nc = char[nb]!;
               if (nc < minN) minN = nc;

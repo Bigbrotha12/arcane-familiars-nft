@@ -33,9 +33,15 @@ export function addAssist(game: Game, wild: WildId): AssistState {
     if (existing.level < TUNING.assist.maxLevel) {
       existing.level++;
       existing.attackCd = Math.min(existing.attackCd, 0.35);
-      game.vfx.burst('levelUp', {
-        x: existing.x, y: game.world.heightAt(existing.x, existing.z) + 0.8, z: existing.z,
-      } as never, { radius: 1.6 });
+      game.vfx.burst(
+        'levelUp',
+        {
+          x: existing.x,
+          y: game.world.heightAt(existing.x, existing.z) + 0.8,
+          z: existing.z,
+        } as never,
+        { radius: 1.6 }
+      );
       sfx(game, 'tameSuccess', existing.x, existing.z, 0.5, 1.15);
     }
     return existing;
@@ -43,16 +49,33 @@ export function addAssist(game: Game, wild: WildId): AssistState {
   const h = game.activeHero();
   const slot = game.assists.length;
   const a: AssistState = {
-    id: game.nextId++, wild: wild as AssistState['wild'], name: ASSIST_NAMES[wild],
-    x: h.x + (slot === 0 ? -1.6 : 1.6), z: h.z + 1.2, prevX: h.x, prevZ: h.z,
-    yaw: h.yaw, prevYaw: h.yaw,
+    id: game.nextId++,
+    wild: wild as AssistState['wild'],
+    name: ASSIST_NAMES[wild],
+    x: h.x + (slot === 0 ? -1.6 : 1.6),
+    z: h.z + 1.2,
+    prevX: h.x,
+    prevZ: h.z,
+    yaw: h.yaw,
+    prevYaw: h.yaw,
     level: 1,
-    attackCd: 0.6, orbit: slot === 0 ? 2.4 : -2.4,
-    anim: makeAnim(), flashSeq: 0, flashColor: 0xffffff,
+    attackCd: 0.6,
+    orbit: slot === 0 ? 2.4 : -2.4,
+    anim: makeAnim(),
+    flashSeq: 0,
+    flashColor: 0xffffff,
     attackSeq: 0,
-    lungeT: 0, lungeDur: TUNING.assist.lungeTime, lungeDirX: 0, lungeDirZ: 1,
-    lungeStartX: 0, lungeStartZ: 0, lungeEndX: 0, lungeEndZ: 0,
-    lungeHit: true, lungeKind: null, slamT: 0,
+    lungeT: 0,
+    lungeDur: TUNING.assist.lungeTime,
+    lungeDirX: 0,
+    lungeDirZ: 1,
+    lungeStartX: 0,
+    lungeStartZ: 0,
+    lungeEndX: 0,
+    lungeEndZ: 0,
+    lungeHit: true,
+    lungeKind: null,
+    slamT: 0,
   };
   a.prevX = a.x;
   a.prevZ = a.z;
@@ -100,10 +123,24 @@ function spawnAllyNumber(game: Game, wild: WildId, e: EnemyState, amount: number
   showDamageNumber(game, pos, `${Math.round(amount)}`, allyStyle(wild));
 }
 
-function strike(game: Game, a: AssistState, e: EnemyState, amount: number, knockback: number, dirX: number, dirZ: number): void {
+function strike(
+  game: Game,
+  a: AssistState,
+  e: EnemyState,
+  amount: number,
+  knockback: number,
+  dirX: number,
+  dirZ: number
+): void {
   if (e.wavering && game.enemies.some((o) => o !== e && isAliveTarget(o) && !o.wavering)) return;
   const dealt = damageEnemy(game, e, amount, null, 'assist', {
-    knockback, dirX, dirZ, silentNumber: true, silentSound: true, noImpact: true, leaveAtOne: e.wavering,
+    knockback,
+    dirX,
+    dirZ,
+    silentNumber: true,
+    silentSound: true,
+    noImpact: true,
+    leaveAtOne: e.wavering,
   });
   spawnAllyNumber(game, a.wild, e, dealt);
 }
@@ -151,7 +188,10 @@ function contactLunge(game: Game, a: AssistState): void {
   } else if (a.lungeKind === 'slam') {
     const C = TUNING.assist.honeyguard;
     const py = game.world.heightAt(a.x, a.z);
-    game.vfx.burst('earthBurst', { x: a.x, y: py + 0.2, z: a.z } as never, { radius: C.radius, color: ASSIST_COLORS.honeyguard });
+    game.vfx.burst('earthBurst', { x: a.x, y: py + 0.2, z: a.z } as never, {
+      radius: C.radius,
+      color: ASSIST_COLORS.honeyguard,
+    });
     game.vfx.burst('dust', { x: a.x, y: py + 0.2, z: a.z } as never, { radius: C.radius });
     sfx(game, 'earthSlam', a.x, a.z, 0.35, 1.1);
     for (const e of game.enemies.slice()) {
@@ -247,13 +287,23 @@ export function updateAssists(game: Game, dt: number): void {
       setAnim(a.anim, 'cast', 0.3);
       sfx(game, 'windCast', a.x, a.z, 0.35);
       game.spawnProjectile({
-        kind: 'assistBolt', element: 'wind', owner: 'hero', source: 'assist',
-        x: a.x + (dx / l) * 0.5, y: game.world.heightAt(a.x, a.z) + 0.9, z: a.z + (dz / l) * 0.5,
-        dirX: dx / l, dirZ: dz / l, speed: C.speed, radius: 0.32, damage: C.damage * lvlMul,
-        maxT: C.range / C.speed, homing: 2.0, assistWild: 'zephyrPip',
+        kind: 'assistBolt',
+        element: 'wind',
+        owner: 'hero',
+        source: 'assist',
+        x: a.x + (dx / l) * 0.5,
+        y: game.world.heightAt(a.x, a.z) + 0.9,
+        z: a.z + (dz / l) * 0.5,
+        dirX: dx / l,
+        dirZ: dz / l,
+        speed: C.speed,
+        radius: 0.32,
+        damage: C.damage * lvlMul,
+        maxT: C.range / C.speed,
+        homing: 2.0,
+        assistWild: 'zephyrPip',
       });
     } else {
-      const C = TUNING.assist.honeyguard;
       const travel = Math.min(3.0, Math.max(0, d - 1.2));
       beginLunge(game, a, target, travel, 'slam');
       setAnim(a.anim, 'attack1', 0.42);

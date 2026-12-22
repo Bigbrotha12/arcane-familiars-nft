@@ -399,11 +399,19 @@ export class HudView {
     }
     this.vignette.style.opacity = '0';
     this.vignetteAnim = this.vignette.animate(
-      [{ opacity: opacity, offset: 0 }, { opacity: opacity * 0.75, offset: 0.25 }, { opacity: 0, offset: 1 }],
-      { duration: 560, easing: 'ease-out' },
+      [
+        { opacity: opacity, offset: 0 },
+        { opacity: opacity * 0.75, offset: 0.25 },
+        { opacity: 0, offset: 1 },
+      ],
+      { duration: 560, easing: 'ease-out' }
     );
-    this.vignetteAnim.onfinish = () => { this.vignetteAnim = null; };
-    this.vignetteAnim.oncancel = () => { this.vignetteAnim = null; };
+    this.vignetteAnim.onfinish = () => {
+      this.vignetteAnim = null;
+    };
+    this.vignetteAnim.oncancel = () => {
+      this.vignetteAnim = null;
+    };
   }
 
   update(state: HudState): void {
@@ -508,7 +516,8 @@ export class HudView {
         refs.abPips[1].classList.toggle('is-ready', eReady);
       }
       // every pair of different elements reacts, so any foreign mark in view is a swap opportunity
-      const react = !active && !down && swap <= 0.005 && enemies.some((e) => e.hp > 0 && e.mark !== null && e.mark !== element);
+      const react =
+        !active && !down && swap <= 0.005 && enemies.some((e) => e.hp > 0 && e.mark !== null && e.mark !== element);
       if (react !== refs.lastReact) {
         refs.root.classList.toggle('can-react', react);
         refs.lastReact = react;
@@ -552,13 +561,40 @@ export class HudView {
     const qSec = active.cooldownSeconds?.q ?? 0;
     const eSec = active.cooldownSeconds?.e ?? 0;
     const denied = state.denied ?? { q: 0, e: 0, dodge: 0, swap: 0 };
-    this.applyAbility(this.abilityQ, info.q.icon, info.q.name, active.cooldowns.q, qSec, active.id, element.color, element.light, denied.q);
-    this.applyAbility(this.abilityE, info.e.icon, info.e.name, active.cooldowns.e, eSec, active.id, element.color, element.light, denied.e);
+    this.applyAbility(
+      this.abilityQ,
+      info.q.icon,
+      info.q.name,
+      active.cooldowns.q,
+      qSec,
+      active.id,
+      element.color,
+      element.light,
+      denied.q
+    );
+    this.applyAbility(
+      this.abilityE,
+      info.e.icon,
+      info.e.name,
+      active.cooldowns.e,
+      eSec,
+      active.id,
+      element.color,
+      element.light,
+      denied.e
+    );
   }
 
   private applyAbility(
-    refs: AbilityRefs, iconName: Parameters<typeof icon>[0], name: string,
-    cooldown: number, seconds: number, heroId: PlayableId, color: string, lightColor: string, deniedCount: number,
+    refs: AbilityRefs,
+    iconName: Parameters<typeof icon>[0],
+    name: string,
+    cooldown: number,
+    seconds: number,
+    heroId: PlayableId,
+    color: string,
+    lightColor: string,
+    deniedCount: number
   ): void {
     const cd = Math.round(clamp(cooldown, 0, 1) * 1000) / 1000;
     const cooling = cd > 0.001;
@@ -622,7 +658,7 @@ export class HudView {
         { transform: 'scale(0.94) rotate(1.5deg)', offset: 0.64 },
         { transform: 'scale(1) rotate(0deg)' },
       ],
-      { duration: 480, easing: 'cubic-bezier(.34,1.56,.64,1)' },
+      { duration: 480, easing: 'cubic-bezier(.34,1.56,.64,1)' }
     );
     refs.flash.animate(
       [
@@ -630,7 +666,7 @@ export class HudView {
         { opacity: 1, transform: 'scale(1.06)', offset: 0.32 },
         { opacity: 0, transform: 'scale(1.45)' },
       ],
-      { duration: 520, easing: 'cubic-bezier(.2,.9,.3,1)' },
+      { duration: 520, easing: 'cubic-bezier(.2,.9,.3,1)' }
     );
     refs.readyMark.animate(
       [
@@ -638,7 +674,7 @@ export class HudView {
         { transform: 'scale(1.25) rotate(8deg)', offset: 0.6 },
         { transform: 'scale(1) rotate(0deg)' },
       ],
-      { duration: 420, easing: 'cubic-bezier(.34,1.56,.64,1)' },
+      { duration: 420, easing: 'cubic-bezier(.34,1.56,.64,1)' }
     );
   }
 
@@ -678,7 +714,7 @@ export class HudView {
         { transform: 'translateX(-2px)', offset: 0.86 },
         { transform: 'translateX(0)' },
       ],
-      { duration: 320, easing: 'ease-out' },
+      { duration: 320, easing: 'ease-out' }
     );
     this.deniedAnims[kind] = anim;
     anim.onfinish = () => {
@@ -712,8 +748,12 @@ export class HudView {
         this.dodgeEls[i].classList.toggle('is-partial', !full && rounded > 0.001);
         if (full && prev !== null && prev < 0.999 && !this.reduced) {
           this.dodgeEls[i].animate(
-            [{ transform: 'scale(1) rotate(0deg)' }, { transform: 'scale(1.35) rotate(-8deg)', offset: 0.4 }, { transform: 'scale(1) rotate(0deg)' }],
-            { duration: 380, easing: 'cubic-bezier(.34,1.56,.64,1)' },
+            [
+              { transform: 'scale(1) rotate(0deg)' },
+              { transform: 'scale(1.35) rotate(-8deg)', offset: 0.4 },
+              { transform: 'scale(1) rotate(0deg)' },
+            ],
+            { duration: 380, easing: 'cubic-bezier(.34,1.56,.64,1)' }
           );
         }
       }
@@ -834,7 +874,7 @@ export class HudView {
           { transform: `scale(${(scale * 0.94).toFixed(2)}) rotate(2deg)`, offset: 0.55 },
           { transform: `scale(${scale.toFixed(2)}) rotate(0deg)` },
         ],
-        { duration: 360, easing: 'cubic-bezier(.34,1.56,.64,1)' },
+        { duration: 360, easing: 'cubic-bezier(.34,1.56,.64,1)' }
       );
       if (c >= 4) {
         this.comboEl.animate(
@@ -845,7 +885,7 @@ export class HudView {
             { transform: 'translateX(-4px) rotate(-.6deg)', offset: 0.7 },
             { transform: 'translateX(0) rotate(0deg)' },
           ],
-          { duration: 300, easing: 'ease-out' },
+          { duration: 300, easing: 'ease-out' }
         );
       }
     }
@@ -869,8 +909,11 @@ export class HudView {
     this.assistEl.hidden = false;
     if (hadAssist && !this.reduced) {
       this.assistEl.animate(
-        [{ transform: 'scale(.62) translateY(12px)', opacity: 0 }, { transform: 'scale(1) translateY(0)', opacity: 1 }],
-        { duration: 380, easing: 'cubic-bezier(.34,1.56,.64,1)' },
+        [
+          { transform: 'scale(.62) translateY(12px)', opacity: 0 },
+          { transform: 'scale(1) translateY(0)', opacity: 1 },
+        ],
+        { duration: 380, easing: 'cubic-bezier(.34,1.56,.64,1)' }
       );
     }
     this.assistImg.src = wild.portrait;

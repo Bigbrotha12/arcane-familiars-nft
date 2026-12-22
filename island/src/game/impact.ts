@@ -71,7 +71,11 @@ export class ImpactAccumulator {
   take(): QueuedImpact | null {
     if (!this.active) return null;
     const out: QueuedImpact = {
-      dirX: this.dirX, dirZ: this.dirZ, kick: this.kick, shake: this.shake, hitStop: this.hitStop,
+      dirX: this.dirX,
+      dirZ: this.dirZ,
+      kick: this.kick,
+      shake: this.shake,
+      hitStop: this.hitStop,
     };
     this.active = false;
     this.kick = 0;

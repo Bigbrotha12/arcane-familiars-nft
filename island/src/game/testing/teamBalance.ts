@@ -4,7 +4,12 @@ import { createInputFrame } from '../entities.ts';
 import type { PlayableId, RunSummary, WildId } from '../../core/contracts.ts';
 import { PLAYABLES } from '../tuning.ts';
 import {
-  createFreshSave, createStubAudio, createStubStage, createStubUi, createStubVfx, createStubWorld,
+  createFreshSave,
+  createStubAudio,
+  createStubStage,
+  createStubUi,
+  createStubVfx,
+  createStubWorld,
 } from './stubs.ts';
 
 const WILD_IDS: readonly WildId[] = ['fernhop', 'zephyrPip', 'honeyguard'];
@@ -31,8 +36,17 @@ function median(values: number[]): number {
   return a.length % 2 === 1 ? a[m]! : (a[m - 1]! + a[m]!) / 2;
 }
 
-async function runOne(seed: number, autoAim: boolean, team: readonly PlayableId[], durationScale = 1): Promise<{
-  summary: RunSummary | null; stuck: boolean; error: string | null; bossDuration: number; lostAt: number;
+async function runOne(
+  seed: number,
+  autoAim: boolean,
+  team: readonly PlayableId[],
+  durationScale = 1
+): Promise<{
+  summary: RunSummary | null;
+  stuck: boolean;
+  error: string | null;
+  bossDuration: number;
+  lostAt: number;
 }> {
   const world = createStubWorld();
   const vfx = createStubVfx();
@@ -51,7 +65,7 @@ async function runOne(seed: number, autoAim: boolean, team: readonly PlayableId[
   let error: string | null = null;
   try {
     run.initForRun({ islet: 0, autopilot: true, team: [...team] });
-    const maxFrames = Math.round(60 * 60 * 20 / durationScale);
+    const maxFrames = Math.round((60 * 60 * 20) / durationScale);
     while (frames < maxFrames) {
       frames++;
       run.update(frame, 1 / 60, 1 / 60);
@@ -79,7 +93,10 @@ async function runOne(seed: number, autoAim: boolean, team: readonly PlayableId[
 }
 
 export async function runTeamBalance(
-  team: readonly PlayableId[], autoAim: boolean, seedCount = 40, startSeed = 3000,
+  team: readonly PlayableId[],
+  autoAim: boolean,
+  seedCount = 40,
+  startSeed = 3000
 ): Promise<TeamBalanceResult> {
   let finished = 0;
   let wins = 0;
@@ -112,11 +129,23 @@ export async function runTeamBalance(
   const winRate = finished > 0 ? wins / finished : 0;
   const label = team.map((id) => PLAYABLES[id].name).join(' + ');
   const res: TeamBalanceResult = {
-    team: [...team], label, mode: autoAim ? 'auto' : 'explicit', seeds: seedCount,
-    finished, wins, winRate, stuck, runErrors,
-    medWin: median(winTimes), medBoss: median(bossTimes), lostAt,
+    team: [...team],
+    label,
+    mode: autoAim ? 'auto' : 'explicit',
+    seeds: seedCount,
+    finished,
+    wins,
+    winRate,
+    stuck,
+    runErrors,
+    medWin: median(winTimes),
+    medBoss: median(bossTimes),
+    lostAt,
   };
-  writeSync(1, `TEAM ${label.padEnd(34)} ${res.mode.padEnd(8)} ${(winRate * 100).toFixed(1).padStart(5)}% ` +
-    `(${wins}/${finished}) medWin=${res.medWin.toFixed(0)}s boss=${res.medBoss.toFixed(0)}s lost=${JSON.stringify(lostAt)} stuck=${stuck} errors=${runErrors}\n`);
+  writeSync(
+    1,
+    `TEAM ${label.padEnd(34)} ${res.mode.padEnd(8)} ${(winRate * 100).toFixed(1).padStart(5)}% ` +
+      `(${wins}/${finished}) medWin=${res.medWin.toFixed(0)}s boss=${res.medBoss.toFixed(0)}s lost=${JSON.stringify(lostAt)} stuck=${stuck} errors=${runErrors}\n`
+  );
   return res;
 }

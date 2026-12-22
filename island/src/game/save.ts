@@ -68,9 +68,10 @@ export function loadSave(): SaveData {
     const tamed = Array.isArray(parsed.tamed)
       ? parsed.tamed.filter((v): v is WildId => v === 'fernhop' || v === 'zephyrPip' || v === 'honeyguard')
       : [];
-    const best = typeof parsed.bestSeconds === 'number' && Number.isFinite(parsed.bestSeconds) && parsed.bestSeconds > 0
-      ? parsed.bestSeconds
-      : null;
+    const best =
+      typeof parsed.bestSeconds === 'number' && Number.isFinite(parsed.bestSeconds) && parsed.bestSeconds > 0
+        ? parsed.bestSeconds
+        : null;
     const s = (parsed.settings ?? {}) as Partial<Settings>;
     const settings: Settings = {
       music: typeof s.music === 'number' ? Math.min(1, Math.max(0, s.music)) : base.settings.music,
@@ -84,7 +85,8 @@ export function loadSave(): SaveData {
       tamed: cleanTamed,
       team: validTeamForUnlocked(parsed.team, cleanTamed),
       bestSeconds: best,
-      tutorialDone: parsed.tutorialDone === true, settings,
+      tutorialDone: parsed.tutorialDone === true,
+      settings,
     };
   } catch {
     return base;

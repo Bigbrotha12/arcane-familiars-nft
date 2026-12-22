@@ -9,6 +9,35 @@ interface Credit {
 
 const CC_BY_4 = 'https://creativecommons.org/licenses/by/4.0/';
 const CC0 = 'https://creativecommons.org/publicdomain/zero/1.0/';
+const MIT = 'https://opensource.org/license/mit';
+const OFL = 'https://openfontlicense.org/';
+
+const SKYBOUND_THIRD_PARTY: Credit[] = [
+  {
+    work: 'three.js',
+    author: 'three.js authors',
+    source: 'https://threejs.org',
+    license: 'MIT',
+    licenseUrl: MIT,
+    usedFor: '3D rendering in Skybound Meadow',
+  },
+  {
+    work: 'FluidR3 GM soundfont',
+    author: 'Frank Wen',
+    source: 'https://github.com/pianobooster/fluid-soundfont',
+    license: 'MIT',
+    licenseUrl: MIT,
+    usedFor: 'Rendering the Skybound Meadow music',
+  },
+  {
+    work: 'Fredoka, DM Sans and JetBrains Mono',
+    author: 'their respective authors',
+    source: 'https://fonts.google.com/',
+    license: 'SIL Open Font License 1.1',
+    licenseUrl: OFL,
+    usedFor: 'Game and site typefaces',
+  },
+];
 
 // Keep in sync with docs/assets/CREDITS.md (the per-file record).
 const ART: Credit[] = [
@@ -97,7 +126,7 @@ const AUDIO: Credit[] = [
   },
 ];
 
-const linkClass = 'text-accent underline-offset-2 hover:underline';
+const linkClass = 'text-accent-hover underline-offset-2 hover:underline';
 
 function CreditList({ items }: { items: Credit[] }) {
   return (
@@ -111,7 +140,7 @@ function CreditList({ items }: { items: Credit[] }) {
           <a href={c.licenseUrl} target="_blank" rel="noopener noreferrer" className={linkClass}>
             {c.license}
           </a>
-          <span className="block text-sm text-text-muted">{c.usedFor}</span>
+          <span className="block text-sm text-text-secondary">{c.usedFor}</span>
         </li>
       ))}
     </ul>
@@ -122,19 +151,35 @@ export default function Credits() {
   return (
     <div className="max-w-content mx-auto px-lg py-xl">
       <h1 className="text-3xl font-display font-semibold text-text-primary mb-6">Credits</h1>
-      <p className="text-text-muted font-body text-sm mb-8">
-        Arcane Familiars uses art and audio shared by these creators. Images were cropped, resized and colour-graded to
-        fit the game.
+      <p className="text-text-secondary font-body text-sm mb-8">
+        Arcane Familiars: Skybound Meadow is the main 3D game. The classic 2D game and its art and audio are still here
+        too.
       </p>
 
-      <div className="space-y-8 font-body text-text-secondary leading-relaxed">
+      <div className="space-y-10 font-body text-text-secondary leading-relaxed">
         <section>
-          <h2 className="text-xl font-display font-semibold text-text-primary mb-3">Art</h2>
-          <CreditList items={ART} />
+          <h2 className="text-2xl font-display font-semibold text-text-primary mb-3">
+            Arcane Familiars: Skybound Meadow
+          </h2>
+          <p className="mb-4">
+            Code, 3D models, world, effects, music composition and sound effects were made for this game. Portraits come
+            from the original Arcane Familiars 2D game.
+          </p>
+          <h3 className="text-lg font-display font-semibold text-text-primary mb-2">Third-party material</h3>
+          <CreditList items={SKYBOUND_THIRD_PARTY} />
         </section>
 
         <section>
-          <h2 className="text-xl font-display font-semibold text-text-primary mb-3">Music &amp; Sound</h2>
+          <h2 className="text-2xl font-display font-semibold text-text-primary mb-3">Classic 2D game</h2>
+          <p className="mb-6">
+            The classic 2D game uses art and audio shared by these creators. Images were cropped, resized and
+            colour-graded to fit the game.
+          </p>
+
+          <h3 className="text-lg font-display font-semibold text-text-primary mb-2">Art</h3>
+          <CreditList items={ART} />
+
+          <h3 className="text-lg font-display font-semibold text-text-primary mb-2 mt-8">Music &amp; Sound</h3>
           <CreditList items={AUDIO} />
         </section>
       </div>

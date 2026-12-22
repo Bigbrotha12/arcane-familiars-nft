@@ -29,7 +29,6 @@ export interface VfxSystemFull extends VfxSystem {
 export function createVfx(): VfxSystemFull {
   const root = new THREE.Group();
   root.name = 'vfx';
-  let groundFn: (x: number, z: number) => number = () => 0;
 
   const particles = new Particles(root);
   const slashes = new SlashPool(root);
@@ -65,7 +64,11 @@ export function createVfx(): VfxSystemFull {
       ribbons.spawnBeam(from, to, rgb(color), seconds, 0.32);
     },
 
-    damageNumber(position: THREE.Vector3, textValue: string, style: 'normal' | 'crit' | 'reaction' | 'heal' | 'hurt'): void {
+    damageNumber(
+      position: THREE.Vector3,
+      textValue: string,
+      style: 'normal' | 'crit' | 'reaction' | 'heal' | 'hurt'
+    ): void {
       if (disposed) return;
       text.spawn(position, textValue, style);
     },
@@ -83,7 +86,6 @@ export function createVfx(): VfxSystemFull {
     },
 
     setGround(fn: (x: number, z: number) => number): void {
-      groundFn = fn;
       decals.setGround(fn);
     },
 

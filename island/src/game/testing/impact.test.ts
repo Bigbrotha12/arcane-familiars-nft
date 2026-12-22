@@ -4,8 +4,8 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { HitStopBudget, ImpactAccumulator } from '../impact.ts';
 import { Kick, KICK_Z_SCALE } from '../../stage/kick.ts';
 import { TUNING } from '../tuning.ts';
-import { makeGame, addDummyEnemy, spawnDummyAt, step } from './helpers.ts';
-import { damageEnemy, triggerReaction } from '../combat.ts';
+import { makeGame, addDummyEnemy, spawnDummyAt } from './helpers.ts';
+import { damageEnemy } from '../combat.ts';
 
 function peakPixels(strength: number, dirX: number, dirZ: number, duration = 0.6): number {
   const cam = new PerspectiveCamera(34, 16 / 9, 0.3, 600);
@@ -52,12 +52,18 @@ describe('camera kick measurement', () => {
     rows.push(`heavy: dirX=${heavyX.toFixed(1)}px dirZ=${heavyZ.toFixed(1)}px`);
     rows.push(`reaction: dirX=${reactX.toFixed(1)}px dirZ=${reactZ.toFixed(1)}px`);
     writeSync(1, `\nKICK PEAK ${rows.join(' | ')}\n`);
-    expect(lightX).toBeGreaterThanOrEqual(6); expect(lightX).toBeLessThanOrEqual(9);
-    expect(lightZ).toBeGreaterThanOrEqual(6); expect(lightZ).toBeLessThanOrEqual(9);
-    expect(heavyX).toBeGreaterThanOrEqual(14); expect(heavyX).toBeLessThanOrEqual(20);
-    expect(heavyZ).toBeGreaterThanOrEqual(14); expect(heavyZ).toBeLessThanOrEqual(20);
-    expect(reactX).toBeGreaterThanOrEqual(20); expect(reactX).toBeLessThanOrEqual(28);
-    expect(reactZ).toBeGreaterThanOrEqual(20); expect(reactZ).toBeLessThanOrEqual(28);
+    expect(lightX).toBeGreaterThanOrEqual(6);
+    expect(lightX).toBeLessThanOrEqual(9);
+    expect(lightZ).toBeGreaterThanOrEqual(6);
+    expect(lightZ).toBeLessThanOrEqual(9);
+    expect(heavyX).toBeGreaterThanOrEqual(14);
+    expect(heavyX).toBeLessThanOrEqual(20);
+    expect(heavyZ).toBeGreaterThanOrEqual(14);
+    expect(heavyZ).toBeLessThanOrEqual(20);
+    expect(reactX).toBeGreaterThanOrEqual(20);
+    expect(reactX).toBeLessThanOrEqual(28);
+    expect(reactZ).toBeGreaterThanOrEqual(20);
+    expect(reactZ).toBeLessThanOrEqual(28);
   });
 
   it('kick settles within about 0.2 s and stacks to a cap', () => {
@@ -104,11 +110,18 @@ describe('hit-stop budget and single impact per step', () => {
   it('Game fires one camera kick and hit-stop for a multi-target hit, respecting shake setting', () => {
     const h = makeGame();
     const hero = h.game.activeHero();
-    hero.x = 0; hero.z = 0;
+    hero.x = 0;
+    hero.z = 0;
     const a = spawnDummyAt(h, 'fernhop', 0, -2.0);
     const b = spawnDummyAt(h, 'fernhop', 0.8, -1.8);
-    for (const e of [a, b]) { e.hp = 90; e.maxHp = 90; e.waverUsed = true; }
-    h.frame.aimX = 0; h.frame.aimZ = -1; h.frame.attackPressed = true;
+    for (const e of [a, b]) {
+      e.hp = 90;
+      e.maxHp = 90;
+      e.waverUsed = true;
+    }
+    h.frame.aimX = 0;
+    h.frame.aimZ = -1;
+    h.frame.attackPressed = true;
     const kicksBefore = h.stage.kicks.length;
     const stopsBefore = h.stage.hitStops.length;
     for (let i = 0; i < 30; i++) {
@@ -124,7 +137,9 @@ describe('hit-stop budget and single impact per step', () => {
     const h2 = makeGame();
     h2.game.shakeEnabled = false;
     const e2 = addDummyEnemy(h2, 'fernhop');
-    e2.hp = 90; e2.maxHp = 90; e2.waverUsed = true;
+    e2.hp = 90;
+    e2.maxHp = 90;
+    e2.waverUsed = true;
     damageEnemy(h2.game, e2, 10, 'fire', 'melee', { heroHit: true, knockback: 0.65, dirX: 1, dirZ: 0 });
     h2.game.stepFixed(1 / 60);
     expect(h2.stage.kicks.length).toBe(0);
@@ -135,21 +150,27 @@ describe('hit-stop budget and single impact per step', () => {
   it('uses 55 ms light, 110 ms finisher/heavy and 120 ms reaction hit-stop plus matching sounds', () => {
     const light = makeGame();
     const e1 = addDummyEnemy(light, 'fernhop');
-    e1.hp = 90; e1.maxHp = 90; e1.waverUsed = true;
+    e1.hp = 90;
+    e1.maxHp = 90;
+    e1.waverUsed = true;
     damageEnemy(light.game, e1, 10, 'fire', 'melee', { heroHit: true, knockback: 0.65, dirX: 1, dirZ: 0 });
     light.game.stepFixed(1 / 60);
     expect(light.stage.hitStops.at(-1)).toBe(55);
     expect(light.audio.count('hit')).toBeGreaterThan(0);
     const heavy = makeGame();
     const e2 = addDummyEnemy(heavy, 'honeyguard');
-    e2.hp = 320; e2.maxHp = 320; e2.waverUsed = true;
+    e2.hp = 320;
+    e2.maxHp = 320;
+    e2.waverUsed = true;
     damageEnemy(heavy.game, e2, 20, 'fire', 'melee', { heroHit: true, heavy: true, knockback: 1.7, dirX: 1, dirZ: 0 });
     heavy.game.stepFixed(1 / 60);
     expect(heavy.stage.hitStops.at(-1)).toBe(110);
     expect(heavy.audio.count('hitHeavy')).toBeGreaterThan(0);
     const react = makeGame();
     const e3 = addDummyEnemy(react, 'honeyguard');
-    e3.hp = 320; e3.maxHp = 320; e3.waverUsed = true;
+    e3.hp = 320;
+    e3.maxHp = 320;
+    e3.waverUsed = true;
     damageEnemy(react.game, e3, 5, 'fire', 'melee', { heroHit: true });
     damageEnemy(react.game, e3, 5, 'water', 'melee', { heroHit: true });
     react.game.stepFixed(1 / 60);
@@ -161,13 +182,18 @@ describe('hit-stop budget and single impact per step', () => {
     const measure = (wild: 'fernhop' | 'honeyguard', kb: number, dirZ: number, front?: boolean) => {
       const h = makeGame();
       const e = spawnDummyAt(h, wild, 0, -30);
-      e.hp = 500; e.maxHp = 500; e.state = 'stunned'; e.stunT = 999; e.waverUsed = true;
+      e.hp = 500;
+      e.maxHp = 500;
+      e.state = 'stunned';
+      e.stunT = 999;
+      e.waverUsed = true;
       e.yaw = 0;
       const hero = h.game.activeHero();
       hero.x = 0;
       hero.z = front === undefined ? -30 + 3 : -30 + (front ? 3 : -3);
       if (front === false) e.z = -30; // hero behind (negative z)
-      const x0 = e.x; const z0 = e.z;
+      const x0 = e.x;
+      const z0 = e.z;
       damageEnemy(h.game, e, 10, null, 'test', { heroHit: true, knockback: kb, dirX: 0, dirZ });
       for (let i = 0; i < 60; i++) h.game.stepFixed(1 / 60);
       return Math.hypot(e.x - x0, e.z - z0);
@@ -186,8 +212,13 @@ describe('hit-stop budget and single impact per step', () => {
     hb.game.prepareIsletCombat(4);
     hb.game.director.startBoss(hb.game);
     const b = hb.game.boss!;
-    b.graceT = 0; b.invulnT = 0; b.state = 'stunned'; b.stunT = 999; b.yaw = 0;
-    const bx = b.x; const bz = b.z;
+    b.graceT = 0;
+    b.invulnT = 0;
+    b.state = 'stunned';
+    b.stunT = 999;
+    b.yaw = 0;
+    const bx = b.x;
+    const bz = b.z;
     damageEnemy(hb.game, b, 10, null, 'test', { heroHit: true, knockback: 1.7, dirX: 1, dirZ: 0 });
     for (let i = 0; i < 60; i++) hb.game.stepFixed(1 / 60);
     expect(Math.hypot(b.x - bx, b.z - bz)).toBeLessThan(0.35);
@@ -197,7 +228,9 @@ describe('hit-stop budget and single impact per step', () => {
   it('sets squash fields on hit, with heavy hits stronger and kills popping', () => {
     const h = makeGame();
     const e = addDummyEnemy(h, 'fernhop');
-    e.hp = 90; e.maxHp = 90; e.waverUsed = true;
+    e.hp = 90;
+    e.maxHp = 90;
+    e.waverUsed = true;
     damageEnemy(h.game, e, 10, 'fire', 'melee', { heroHit: true });
     expect(e.hitSeq).toBe(1);
     expect(e.hitStrength).toBeCloseTo(0.55, 2);

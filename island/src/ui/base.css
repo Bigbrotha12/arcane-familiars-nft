@@ -22,18 +22,18 @@
 }
 
 .af-ui {
-  --ink: #1E1B4B;
-  --ink-soft: #35315F;
-  --violet: #7C5CFC;
-  --violet-hover: #6A4AE8;
-  --cream: #FFF8F0;
-  --cream-deep: #FFF1E0;
-  --paper: #FFFDF8;
-  --teal: #2DD4BF;
-  --pink: #F472B6;
-  --gold: #FBBF24;
-  --text-muted: #6366A1;
-  --line-soft: #E8E4F0;
+  --ink: #1e1b4b;
+  --ink-soft: #35315f;
+  --violet: #7c5cfc;
+  --violet-hover: #6a4ae8;
+  --cream: #fff8f0;
+  --cream-deep: #fff1e0;
+  --paper: #fffdf8;
+  --teal: #2dd4bf;
+  --pink: #f472b6;
+  --gold: #fbbf24;
+  --text-muted: #6366a1;
+  --line-soft: #e8e4f0;
   position: fixed;
   inset: 0;
   z-index: 50;
@@ -57,11 +57,17 @@
 .sr-only[hidden] {
   display: none !important;
 }
-.af-ui h1, .af-ui h2, .af-ui h3, .af-ui p, .af-ui ul {
+.af-ui h1,
+.af-ui h2,
+.af-ui h3,
+.af-ui p,
+.af-ui ul {
   margin: 0;
   padding: 0;
 }
-.af-ui ul { list-style: none; }
+.af-ui ul {
+  list-style: none;
+}
 .af-ui button {
   font: inherit;
   color: inherit;
@@ -101,8 +107,17 @@
   vertical-align: middle;
   flex: none;
 }
-.af-gem { display: inline-block; width: 1em; height: 1em; flex: none; }
-.af-emblem { display: block; width: 100%; height: 100%; }
+.af-gem {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  flex: none;
+}
+.af-emblem {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 
 /* chunky cards & buttons */
 .af-ui .card {
@@ -110,12 +125,16 @@
   color: var(--ink);
   background-color: var(--paper);
   background-image:
-    radial-gradient(rgba(30, 27, 75, 0.045) 1px, transparent 1.2px),
-    linear-gradient(180deg, #FFFDF8 0%, #FFF4E4 100%);
-  background-size: 14px 14px, 100% 100%;
+    radial-gradient(rgba(30, 27, 75, 0.045) 1px, transparent 1.2px), linear-gradient(180deg, #fffdf8 0%, #fff4e4 100%);
+  background-size:
+    14px 14px,
+    100% 100%;
   border: 3px solid var(--ink);
   border-radius: 26px 24px 28px 22px;
-  box-shadow: 0 3px 0 rgba(30, 27, 75, 0.22), 0 14px 24px -8px rgba(30, 27, 75, 0.34), inset 0 2px 0 rgba(255, 255, 255, 0.85);
+  box-shadow:
+    0 3px 0 rgba(30, 27, 75, 0.22),
+    0 14px 24px -8px rgba(30, 27, 75, 0.34),
+    inset 0 2px 0 rgba(255, 255, 255, 0.85);
 }
 .af-ui .btn {
   position: relative;
@@ -132,32 +151,43 @@
   line-height: 1.1;
   letter-spacing: 0.015em;
   color: var(--ink);
-  background: #FFFDF8;
-  box-shadow: 0 4px 0 var(--ink), 0 11px 18px -4px rgba(30, 27, 75, 0.28), inset 0 2px 0 rgba(255, 255, 255, 0.7);
-  transition: transform 0.16s cubic-bezier(0.2, 1.2, 0.4, 1), box-shadow 0.16s ease, background-color 0.16s ease;
+  background: #fffdf8;
+  box-shadow:
+    0 4px 0 var(--ink),
+    0 11px 18px -4px rgba(30, 27, 75, 0.28),
+    inset 0 2px 0 rgba(255, 255, 255, 0.7);
+  transition:
+    transform 0.16s cubic-bezier(0.2, 1.2, 0.4, 1),
+    box-shadow 0.16s ease,
+    background-color 0.16s ease;
   -webkit-appearance: none;
   appearance: none;
 }
 .af-ui .btn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 0 var(--ink), 0 16px 22px -6px rgba(30, 27, 75, 0.32), inset 0 2px 0 rgba(255, 255, 255, 0.75);
+  box-shadow:
+    0 6px 0 var(--ink),
+    0 16px 22px -6px rgba(30, 27, 75, 0.32),
+    inset 0 2px 0 rgba(255, 255, 255, 0.75);
 }
 .af-ui .btn:active {
   transform: translateY(2px);
-  box-shadow: 0 2px 0 var(--ink), 0 6px 10px -4px rgba(30, 27, 75, 0.28);
+  box-shadow:
+    0 2px 0 var(--ink),
+    0 6px 10px -4px rgba(30, 27, 75, 0.28);
 }
 .af-ui .btn-primary {
-  background: linear-gradient(180deg, #FFE47C 0%, #FBBF24 55%, #F5A623 100%);
+  background: linear-gradient(180deg, #ffe47c 0%, #fbbf24 55%, #f5a623 100%);
   color: var(--ink);
 }
 .af-ui .btn-primary:hover {
-  background: linear-gradient(180deg, #FFEB94 0%, #FCC93A 55%, #F7AF2E 100%);
+  background: linear-gradient(180deg, #ffeb94 0%, #fcc93a 55%, #f7af2e 100%);
 }
 .af-ui .btn-soft {
-  background: linear-gradient(180deg, #FFFDF8 0%, #FFF2E0 100%);
+  background: linear-gradient(180deg, #fffdf8 0%, #fff2e0 100%);
 }
 .af-ui .btn-soft:hover {
-  background: linear-gradient(180deg, #FFFFFF 0%, #FFE9CE 100%);
+  background: linear-gradient(180deg, #ffffff 0%, #ffe9ce 100%);
 }
 .af-ui .btn .btn-ico {
   display: inline-flex;
@@ -173,7 +203,9 @@
 .af-ui .keycap:focus-visible {
   outline: 3px solid var(--ink);
   outline-offset: 4px;
-  box-shadow: 0 0 0 8px #FBBF24, 0 4px 0 var(--ink);
+  box-shadow:
+    0 0 0 8px #fbbf24,
+    0 4px 0 var(--ink);
 }
 
 .af-ui .keycap {
@@ -183,7 +215,7 @@
   min-width: clamp(24px, 1.3vw, 29px);
   height: clamp(24px, 1.3vw, 29px);
   padding: 0 clamp(6px, 0.45vw, 8px);
-  background: linear-gradient(180deg, #FFFDF8, #FFF0DC);
+  background: linear-gradient(180deg, #fffdf8, #fff0dc);
   color: var(--ink);
   border: 2px solid var(--ink);
   border-radius: 7px;
@@ -229,5 +261,7 @@
     transition-delay: 0ms !important;
     scroll-behavior: auto !important;
   }
-  .sr-only { transition: none !important; }
+  .sr-only {
+    transition: none !important;
+  }
 }

@@ -28,10 +28,7 @@ export function ensureCreature(id: CreatureId): Promise<void> {
   const inFlight = pending.get(id);
   if (inFlight) return inFlight;
   const p = (async () => {
-    const [jsonRes, binRes] = await Promise.all([
-      fetch(assetUrl(`${id}.json`)),
-      fetch(assetUrl(`${id}.bin`)),
-    ]);
+    const [jsonRes, binRes] = await Promise.all([fetch(assetUrl(`${id}.json`)), fetch(assetUrl(`${id}.bin`))]);
     if (!jsonRes.ok || !binRes.ok) throw new Error(`Failed to load creature asset ${id}`);
     const asset = (await jsonRes.json()) as CreatureAsset;
     const buf = await binRes.arrayBuffer();

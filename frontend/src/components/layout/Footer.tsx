@@ -3,13 +3,14 @@ import LogoMark from '@/components/layout/LogoMark';
 
 function Footer(): JSX.Element {
   const routeLinks = [
+    { label: 'Classic 2D game', to: '/classic' },
     { label: 'Privacy Policy', to: '/privacy' },
     { label: 'Terms of Service', to: '/terms' },
     { label: 'Credits', to: '/credits' },
   ];
 
   const linkClass =
-    'rounded-sm text-sm font-body text-text-muted transition-colors hover:text-text-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-alt';
+    'rounded-sm text-sm font-body text-text-secondary transition-colors hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-alt';
 
   return (
     <footer className="mt-auto border-t border-border bg-surface-alt">
@@ -32,7 +33,7 @@ function Footer(): JSX.Element {
           </div>
         </div>
 
-        <div className="mt-lg border-t border-border pt-md text-left font-body text-xs text-text-muted">
+        <div className="mt-lg border-t border-border pt-md text-left font-body text-xs text-text-secondary">
           &copy; {new Date().getFullYear()} Arcane Familiars. All rights reserved.
         </div>
       </div>

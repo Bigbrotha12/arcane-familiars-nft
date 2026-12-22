@@ -9,9 +9,8 @@ import { placeLogoGems, logoMarkup } from './logo.ts';
 
 function controlsMarkup(mode: AimMode): string {
   const k = keysFor(mode);
-  const caps = (labels: string[]) => labels
-    .map((l) => `<kbd class="keycap${l.length > 2 ? ' wide' : ''}">${l}</kbd>`)
-    .join('');
+  const caps = (labels: string[]) =>
+    labels.map((l) => `<kbd class="keycap${l.length > 2 ? ' wide' : ''}">${l}</kbd>`).join('');
   if (mode === 'auto') {
     return `
       <div class="ctrl-item"><span class="keys">${caps(k.move)}</span><span class="ctrl-label">Move</span></div>
@@ -49,7 +48,10 @@ export class TitleScreen {
   private countEl: HTMLElement;
   private controlsGrid: HTMLElement;
   private controlsNoteEl: HTMLElement;
-  private slots = new Map<WildId, { li: HTMLElement; img: HTMLImageElement; name: HTMLElement; badge: HTMLElement; status: HTMLElement }>();
+  private slots = new Map<
+    WildId,
+    { li: HTMLElement; img: HTMLImageElement; name: HTMLElement; badge: HTMLElement; status: HTMLElement }
+  >();
   private resolve: ((action: 'play' | 'tutorial') => void) | null = null;
   private stopPad: (() => void) | null = null;
   private keyHandler: ((e: KeyboardEvent) => void) | null = null;
@@ -220,8 +222,16 @@ export class TitleScreen {
       }
       const key = e.key;
       const lower = key.toLowerCase();
-      if (lower === 'arrowleft' || lower === 'arrowright' || lower === 'arrowup' || lower === 'arrowdown'
-        || lower === 'a' || lower === 'd' || lower === 'w' || lower === 's') {
+      if (
+        lower === 'arrowleft' ||
+        lower === 'arrowright' ||
+        lower === 'arrowup' ||
+        lower === 'arrowdown' ||
+        lower === 'a' ||
+        lower === 'd' ||
+        lower === 'w' ||
+        lower === 's'
+      ) {
         e.preventDefault();
         e.stopPropagation();
         if (lower === 'arrowleft' || lower === 'arrowup' || lower === 'a' || lower === 'w') {
