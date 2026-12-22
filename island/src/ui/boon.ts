@@ -7,6 +7,9 @@ import { prefersReducedMotion } from './format.ts';
 import { boonBurstMarkup, emblemMarkup } from './icons.ts';
 import { boonPickAria, type KeyMode } from './keys.ts';
 
+/** Presses this soon after the cards appear were meant for the fight, not for a card. */
+const PICK_GUARD_MS = 400;
+
 const RARITY_LABEL: Record<Rarity, string> = {
   common: 'Common',
   rare: 'Rare',
@@ -31,6 +34,7 @@ export class BoonScreen {
   private keyHandler: ((e: KeyboardEvent) => void) | null = null;
   private selected = -1;
   private hideTimer = 0;
+  private openedAt = 0;
 
   constructor() {
     this.layer = document.createElement('section');
@@ -92,6 +96,7 @@ export class BoonScreen {
     this.layer.hidden = false;
     void this.layer.offsetWidth;
     this.layer.classList.add('is-open');
+    this.openedAt = performance.now();
     this.subEl.textContent = 'Pick one gift from the meadow';
     this.selected = this.cards.length > 0 ? 0 : -1;
     if (this.cards[0]) {
@@ -130,7 +135,7 @@ export class BoonScreen {
       if (lower === 'j' || e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         e.stopPropagation();
-        if (!e.repeat) this.pickIndex(this.selected >= 0 ? this.selected : 0);
+        if (!e.repeat && this.settled()) this.pickIndex(this.selected >= 0 ? this.selected : 0);
       }
     };
     document.addEventListener('keydown', this.keyHandler, true);
@@ -212,6 +217,9 @@ export class BoonScreen {
         });
         button.addEventListener('pointerenter', () => button.classList.add('is-hover'));
       }
+      button.addEventListener('click', () => {
+        if (this.settled()) this.pickIndex(i);
+      });
       this.cardsEl.appendChild(button);
       this.cards.push({ button, boon });
     });
@@ -223,6 +231,10 @@ export class BoonScreen {
     this.selected = next;
     this.cards.forEach((c, i) => c.button.classList.toggle('is-selected', i === next));
     this.cards[next].button.focus({ preventScroll: true });
+  }
+
+  private settled(): boolean {
+    return performance.now() - this.openedAt >= PICK_GUARD_MS;
   }
 
   private pickIndex(index: number): void {
