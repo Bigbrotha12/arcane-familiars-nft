@@ -1,7 +1,8 @@
-import type { Element, HeroHud, HudState, PlayableId, WildId } from '../core/contracts.ts';
+import type { Element, HeroHud, HudBoon, HudState, PlayableId } from '../core/contracts.ts';
 import { PLAYABLES, STARTER_ORDER, WILDS, elementInfo } from './data.ts';
 import { clamp, dodgePipFills, formatCooldown, prefersReducedMotion } from './format.ts';
 import { gemMarkup, icon } from './icons.ts';
+import { boonIconName, RARITY_LABEL } from './boonMeta.ts';
 import { keysFor, type KeyMode } from './keys.ts';
 import type { ControlName, UiControlEvent } from './controls.ts';
 
@@ -83,6 +84,21 @@ interface TameRefs {
   key: HTMLElement;
 }
 
+interface AllyRefs {
+  root: HTMLElement;
+  img: HTMLImageElement | null;
+  name: HTMLElement;
+  med: HTMLElement;
+  lastAttackSeq: number;
+  pulseTimer: number;
+}
+
+interface BoonRefs {
+  button: HTMLButtonElement;
+  lastProcs: number;
+  pulseTimer: number;
+}
+
 export class HudView {
   readonly layer: HTMLElement;
   readonly vignette: HTMLElement;
@@ -103,12 +119,22 @@ export class HudView {
   private comboNum: HTMLElement;
   private comboWord: HTMLElement;
   private lastCombo: number | null = null;
-  private assistEl: HTMLElement;
-  private assistImg: HTMLImageElement;
-  private assistName: HTMLElement;
-  private assistBadge: HTMLElement;
-  private lastAssist: WildId | null | undefined = undefined;
-  private lastAssistName = '';
+  private alliesEl: HTMLElement;
+  private allyRefs = new Map<number, AllyRefs>();
+  private allyOrder: number[] = [];
+  private lastAllyKey = '';
+  private boonsEl: HTMLElement;
+  private boonRefs = new Map<string, BoonRefs>();
+  private boonOrder: string[] = [];
+  private lastBoonKey = '';
+  private boonTooltip: HTMLElement;
+  private boonTipIco: HTMLElement;
+  private boonTipName: HTMLElement;
+  private boonTipMeta: HTMLElement;
+  private boonTipDesc: HTMLElement;
+  private boonTipId: string | null = null;
+  private boonTipTimer = 0;
+  private boonSnapshot = new Map<string, HudBoon>();
   private objectiveEl: HTMLElement;
   private objectiveArenaEl: HTMLElement;
   private objectiveLabelEl: HTMLElement;
@@ -247,13 +273,14 @@ export class HudView {
           <span class="combo-word">Combo</span>
         </div>
       </div>
-      <div class="hud-assist" data-testid="hud-assist" hidden>
-        <span class="assist-tag">Ally</span>
-        <div class="assist-med">
-          <img alt="" draggable="false">
-          <span class="assist-star">${icon('star')}</span>
+      <div class="hud-allies" data-testid="hud-allies" hidden></div>
+      <div class="hud-boons" data-testid="hud-boons" hidden></div>
+      <div class="hud-boon-tooltip" data-testid="boon-tooltip" role="tooltip" hidden>
+        <span class="boon-tip-ico" aria-hidden="true"></span>
+        <div class="boon-tip-text">
+          <span class="boon-tip-head"><strong class="boon-tip-name"></strong><span class="boon-tip-meta"></span></span>
+          <p class="boon-tip-desc"></p>
         </div>
-        <span class="assist-name"></span>
       </div>
       <div class="hud-tame" data-testid="hud-tame-prompt" hidden>
         <div class="tame-ring-wrap">
@@ -265,12 +292,12 @@ export class HudView {
         </div>
         <div class="tame-label"><span>Hold F to tame</span><strong></strong></div>
       </div>
+      <button type="button" class="hud-pause touch-pause" data-testid="touch-pause" aria-label="Pause">${icon('pause')}</button>
       <div class="touch-controls">
         <div class="touch-stick-zone" data-testid="touch-stick" aria-hidden="true">
           <div class="touch-stick-base"><div class="touch-stick-knob"></div></div>
           <span class="touch-stick-hint">Move</span>
         </div>
-        <button type="button" class="touch-pause" data-testid="touch-pause" aria-label="Pause">${icon('pause')}</button>
         <button type="button" class="touch-attack" data-testid="touch-attack" aria-label="Attack">${icon('sword')}<span>Attack</span></button>
         <button type="button" class="touch-tame-btn" data-testid="touch-tame" aria-label="Hold to tame" hidden>${icon('heart')}<span>Hold to tame</span></button>
       </div>
@@ -323,10 +350,13 @@ export class HudView {
     this.comboInner = this.layer.querySelector('.combo-inner') as HTMLElement;
     this.comboNum = this.layer.querySelector('.combo-num') as HTMLElement;
     this.comboWord = this.layer.querySelector('.combo-word') as HTMLElement;
-    this.assistEl = this.layer.querySelector('.hud-assist') as HTMLElement;
-    this.assistImg = this.assistEl.querySelector('img') as HTMLImageElement;
-    this.assistName = this.assistEl.querySelector('.assist-name') as HTMLElement;
-    this.assistBadge = this.assistEl.querySelector('.assist-med') as HTMLElement;
+    this.alliesEl = this.layer.querySelector('.hud-allies') as HTMLElement;
+    this.boonsEl = this.layer.querySelector('.hud-boons') as HTMLElement;
+    this.boonTooltip = this.layer.querySelector('.hud-boon-tooltip') as HTMLElement;
+    this.boonTipIco = this.layer.querySelector('.boon-tip-ico') as HTMLElement;
+    this.boonTipName = this.layer.querySelector('.boon-tip-name') as HTMLElement;
+    this.boonTipMeta = this.layer.querySelector('.boon-tip-meta') as HTMLElement;
+    this.boonTipDesc = this.layer.querySelector('.boon-tip-desc') as HTMLElement;
     this.objectiveEl = this.layer.querySelector('.objective-card') as HTMLElement;
     this.objectiveArenaEl = this.objectiveEl.querySelector('.objective-arena') as HTMLElement;
     this.objectiveLabelEl = this.objectiveEl.querySelector('.objective-label') as HTMLElement;
@@ -549,7 +579,10 @@ export class HudView {
   show(visible: boolean): void {
     this.visible = visible;
     this.layer.hidden = !visible;
-    if (!visible) this.vignette.style.opacity = '0';
+    if (!visible) {
+      this.vignette.style.opacity = '0';
+      this.hideBoonTooltip();
+    }
   }
 
   damageVignette(strength: number): void {
@@ -591,7 +624,8 @@ export class HudView {
     this.updateDodge(state);
     this.updateTop(state);
     this.updateCombo(state.combo);
-    this.updateAssist(state.assist);
+    this.updateAllies(state.allies ?? [], !!state.kindred, state.assist);
+    this.updateBoons(state.boons ?? []);
     this.updateEnemies(state.enemies);
     this.updateTame(state.tamePrompt);
   }
@@ -1060,45 +1094,197 @@ export class HudView {
     }
   }
 
-  private updateAssist(assist: HudState['assist']): void {
-    const id = assist ? assist.id : null;
-    if (id === this.lastAssist && (assist?.name ?? '') === this.lastAssistName) return;
-    this.lastAssist = id;
-    this.lastAssistName = assist?.name ?? '';
-    if (!assist || !id) {
-      this.assistEl.hidden = true;
-      return;
-    }
-    const wild = WILDS[id];
-    if (!wild) {
-      this.assistEl.hidden = true;
-      return;
-    }
-    const hadAssist = this.assistEl.hidden === false;
-    this.assistEl.hidden = false;
-    if (hadAssist && !this.reduced) {
-      this.assistEl.animate(
-        [
-          { transform: 'scale(.62) translateY(12px)', opacity: 0 },
-          { transform: 'scale(1) translateY(0)', opacity: 1 },
-        ],
-        { duration: 380, easing: 'cubic-bezier(.34,1.56,.64,1)' }
-      );
-    }
-    this.assistImg.src = wild.portrait;
-    this.assistImg.alt = '';
-    this.assistName.textContent = assist.name || wild.name;
-    this.assistBadge.style.setProperty('--el', wild.color);
-    this.assistEl.setAttribute('aria-label', `Assist: ${assist.name || wild.name}`);
+  private setPulseClass(el: HTMLElement, cls: string, ref: { pulseTimer: number }): void {
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.classList.add(cls);
+    window.clearTimeout(ref.pulseTimer);
+    ref.pulseTimer = window.setTimeout(() => el.classList.remove(cls), 520);
   }
 
-  /** A short pulse on the ally medallion whenever the ally lands an attack. */
-  pulseAssist(): void {
-    if (this.assistEl.hidden) return;
-    this.assistEl.classList.remove('is-attacking');
-    void this.assistEl.offsetWidth;
-    this.assistEl.classList.add('is-attacking');
-    window.setTimeout(() => this.assistEl.classList.remove('is-attacking'), 280);
+  private updateAllies(
+    allies: NonNullable<HudState['allies']>,
+    kindred: boolean,
+    fallbackAssist: HudState['assist']
+  ): void {
+    const list =
+      allies.length > 0
+        ? allies
+        : fallbackAssist
+          ? [{ id: 0, wild: fallbackAssist.id, name: fallbackAssist.name, level: 1, attackSeq: 0 }]
+          : [];
+    const showEmpty = kindred && list.length === 1;
+    const key = `${list.map((a) => `${a.id}:${a.wild}:${a.name}:${a.level}`).join('|')}|${showEmpty ? '+' : ''}`;
+    if (key !== this.lastAllyKey) {
+      this.lastAllyKey = key;
+      for (const ref of this.allyRefs.values()) window.clearTimeout(ref.pulseTimer);
+      this.allyRefs.clear();
+      this.allyOrder = [];
+      this.alliesEl.innerHTML = '';
+      for (const ally of list) {
+        const root = document.createElement('div');
+        root.className = 'hud-assist';
+        root.dataset.testid = `hud-ally-${ally.id}`;
+        root.dataset.wild = ally.wild;
+        root.innerHTML = `<span class="assist-tag">Ally</span>
+          <div class="assist-med">
+            <img alt="" draggable="false">
+            <span class="assist-star">${icon('star')}</span>
+          </div>
+          <span class="assist-name"></span>`;
+        const img = root.querySelector('img') as HTMLImageElement;
+        const nameEl = root.querySelector('.assist-name') as HTMLElement;
+        const med = root.querySelector('.assist-med') as HTMLElement;
+        const wild = WILDS[ally.wild];
+        if (wild) {
+          img.src = wild.portrait;
+          img.alt = '';
+          med.style.setProperty('--el', wild.color);
+        }
+        const label = `${ally.name} · Lv ${ally.level}`;
+        nameEl.textContent = label;
+        root.setAttribute('aria-label', `Ally: ${label}`);
+        this.alliesEl.appendChild(root);
+        this.allyOrder.push(ally.id);
+        this.allyRefs.set(ally.id, {
+          root,
+          img,
+          name: nameEl,
+          med,
+          lastAttackSeq: ally.attackSeq,
+          pulseTimer: 0,
+        });
+      }
+      if (showEmpty) {
+        const empty = document.createElement('div');
+        empty.className = 'hud-assist is-empty';
+        empty.dataset.testid = 'hud-ally-empty';
+        empty.setAttribute('aria-label', 'Kindred: second ally slot open');
+        empty.innerHTML = `<span class="assist-tag">Kindred</span>
+          <div class="assist-med"><span class="assist-empty-plus">+1</span></div>
+          <span class="assist-name">Open slot</span>`;
+        this.alliesEl.appendChild(empty);
+      }
+      this.alliesEl.hidden = list.length === 0 && !showEmpty;
+    }
+    for (const ally of list) {
+      const ref = this.allyRefs.get(ally.id);
+      if (!ref) continue;
+      if (ally.attackSeq !== ref.lastAttackSeq) {
+        ref.lastAttackSeq = ally.attackSeq;
+        this.setPulseClass(ref.root, 'is-attacking', ref);
+      }
+    }
+  }
+
+  /** Pulses the newest ally when the UI is driven through the legacy single-ally callback. */
+  pulseAssist(allyId?: number): void {
+    const id = allyId ?? this.allyOrder[this.allyOrder.length - 1];
+    if (id === undefined) return;
+    const ref = this.allyRefs.get(id);
+    if (!ref) return;
+    this.setPulseClass(ref.root, 'is-attacking', ref);
+  }
+
+  private positionBoonTooltip(anchor: HTMLElement): void {
+    this.boonTooltip.hidden = false;
+    const rect = anchor.getBoundingClientRect();
+    const tip = this.boonTooltip.getBoundingClientRect();
+    let x = rect.left + rect.width / 2 - tip.width / 2;
+    let y = rect.top - tip.height - 8;
+    if (y < 8) y = rect.bottom + 8;
+    x = Math.max(8, Math.min(window.innerWidth - tip.width - 8, x));
+    y = Math.max(8, Math.min(window.innerHeight - tip.height - 8, y));
+    this.boonTooltip.style.left = `${Math.round(x)}px`;
+    this.boonTooltip.style.top = `${Math.round(y)}px`;
+  }
+
+  private showBoonTooltip(boon: HudBoon, anchor: HTMLElement, pinned: boolean): void {
+    window.clearTimeout(this.boonTipTimer);
+    const info = elementInfo(boon.element);
+    this.boonTipId = boon.id;
+    this.boonTipIco.innerHTML = icon(boonIconName(boon.id));
+    this.boonTipIco.style.setProperty('--el', info.color);
+    this.boonTipIco.style.setProperty('--el-hi', info.light);
+    this.boonTipName.textContent = boon.name;
+    this.boonTipMeta.textContent = `${RARITY_LABEL[boon.rarity] ?? 'Common'} · ${info.label}`;
+    this.boonTipDesc.textContent = boon.description;
+    this.boonTooltip.style.setProperty('--el', info.color);
+    this.boonTooltip.style.setProperty('--el-hi', info.light);
+    this.positionBoonTooltip(anchor);
+    if (pinned) {
+      this.boonTipTimer = window.setTimeout(() => this.hideBoonTooltip(), 4200);
+    }
+  }
+
+  private hideBoonTooltip(): void {
+    window.clearTimeout(this.boonTipTimer);
+    this.boonTipTimer = 0;
+    this.boonTipId = null;
+    if (!this.boonTooltip.hidden) this.boonTooltip.hidden = true;
+  }
+
+  private updateBoons(boons: HudBoon[]): void {
+    const key = boons.map((b) => b.id).join('|');
+    this.boonSnapshot.clear();
+    for (const b of boons) this.boonSnapshot.set(b.id, b);
+    if (key !== this.lastBoonKey) {
+      this.lastBoonKey = key;
+      for (const ref of this.boonRefs.values()) window.clearTimeout(ref.pulseTimer);
+      this.boonRefs.clear();
+      this.boonOrder = [];
+      this.boonsEl.innerHTML = '';
+      if (this.boonTipId && !boons.some((b) => b.id === this.boonTipId)) this.hideBoonTooltip();
+      for (const boon of boons) {
+        const info = elementInfo(boon.element);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'hud-boon';
+        button.dataset.boonId = boon.id;
+        button.dataset.testid = `hud-boon-${boon.id}`;
+        button.setAttribute('aria-label', `${boon.name}: ${boon.description}`);
+        button.style.setProperty('--el', info.color);
+        button.style.setProperty('--el-hi', info.light);
+        button.innerHTML = `<span class="hud-boon-ico">${icon(boonIconName(boon.id))}</span>`;
+        const getBoon = (): HudBoon | undefined => this.boonSnapshot.get(boon.id);
+        button.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const b = getBoon();
+          if (b) {
+            const same = this.boonTipId === b.id && !this.boonTooltip.hidden;
+            this.showBoonTooltip(b, button, true);
+            if (same) this.boonTipTimer = window.setTimeout(() => this.hideBoonTooltip(), 4200);
+          }
+        });
+        button.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const b = getBoon();
+          if (b && this.boonTipId !== b.id) this.showBoonTooltip(b, button, true);
+        });
+        button.addEventListener('pointerenter', (e) => {
+          if (e.pointerType !== 'mouse') return;
+          const b = getBoon();
+          if (b) this.showBoonTooltip(b, button, false);
+        });
+        button.addEventListener('pointerleave', (e) => {
+          if (e.pointerType !== 'mouse') return;
+          if (this.boonTipTimer === 0) this.hideBoonTooltip();
+        });
+        this.boonsEl.appendChild(button);
+        this.boonOrder.push(boon.id);
+        this.boonRefs.set(boon.id, { button, lastProcs: boon.procs, pulseTimer: 0 });
+      }
+      this.lastBoonKey = key;
+      this.boonsEl.hidden = boons.length === 0;
+    }
+    for (const boon of boons) {
+      const ref = this.boonRefs.get(boon.id);
+      if (!ref) continue;
+      if (boon.procs > ref.lastProcs) this.setPulseClass(ref.button, 'is-proccing', ref);
+      ref.lastProcs = boon.procs;
+    }
   }
 
   private updateEnemies(enemies: HudState['enemies']): void {

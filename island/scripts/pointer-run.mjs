@@ -70,6 +70,21 @@ async function run(kind) {
     if (!have.includes(want)) return;
     await page.evaluate(() => window.__game.autopilot(true));
   }
+  await press('touch-pause');
+  await page.locator('[data-testid="pause-boons"]').waitFor({ state: 'visible', timeout: 5000 });
+  await page.waitForTimeout(350);
+  const pauseBoonIds = await page.evaluate(() =>
+    Array.from(document.querySelectorAll('.pause-boon')).map((el) => el.getAttribute('data-boon-id'))
+  );
+  const owned = await boons();
+  ok(
+    'pause lists all three owned boons',
+    pauseBoonIds.length === 3 && owned.every((id) => pauseBoonIds.includes(id)),
+    `[${pauseBoonIds}]`
+  );
+  await page.screenshot({ path: `${prefix}-${kind}-pause-boons.png` });
+  await press('pause-resume');
+  await page.waitForTimeout(400);
   await page.waitForFunction(
     () => {
       if (window.__game.state().director === 'boss') window.__game.killAll();

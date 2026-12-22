@@ -27,32 +27,14 @@ function allyStyle(wild: WildId): string {
   return 'allyHoneyguard';
 }
 
-export function addAssist(game: Game, wild: WildId): AssistState {
-  const existing = game.assists.find((x) => x.wild === wild);
-  if (existing) {
-    if (existing.level < TUNING.assist.maxLevel) {
-      existing.level++;
-      existing.attackCd = Math.min(existing.attackCd, 0.35);
-      game.vfx.burst(
-        'levelUp',
-        {
-          x: existing.x,
-          y: game.world.heightAt(existing.x, existing.z) + 0.8,
-          z: existing.z,
-        } as never,
-        { radius: 1.6 }
-      );
-      sfx(game, 'tameSuccess', existing.x, existing.z, 0.5, 1.15);
-    }
-    return existing;
-  }
+function spawnAssist(game: Game, wild: WildId, orbit: number): AssistState {
   const h = game.activeHero();
-  const slot = game.assists.length;
+  const onLeft = orbit >= 0;
   const a: AssistState = {
     id: game.nextId++,
     wild: wild as AssistState['wild'],
     name: ASSIST_NAMES[wild],
-    x: h.x + (slot === 0 ? -1.6 : 1.6),
+    x: h.x + (onLeft ? -1.6 : 1.6),
     z: h.z + 1.2,
     prevX: h.x,
     prevZ: h.z,
@@ -60,7 +42,7 @@ export function addAssist(game: Game, wild: WildId): AssistState {
     prevYaw: h.yaw,
     level: 1,
     attackCd: 0.6,
-    orbit: slot === 0 ? 2.4 : -2.4,
+    orbit,
     anim: makeAnim(),
     flashSeq: 0,
     flashColor: 0xffffff,
@@ -79,9 +61,67 @@ export function addAssist(game: Game, wild: WildId): AssistState {
   };
   a.prevX = a.x;
   a.prevZ = a.z;
+  return a;
+}
+
+function levelAssist(game: Game, a: AssistState): boolean {
+  if (a.level >= TUNING.assist.maxLevel) return false;
+  a.level++;
+  a.attackCd = Math.min(a.attackCd, 0.35);
+  game.vfx.burst(
+    'levelUp',
+    {
+      x: a.x,
+      y: game.world.heightAt(a.x, a.z) + 0.8,
+      z: a.z,
+    } as never,
+    { radius: 1.6 }
+  );
+  sfx(game, 'tameSuccess', a.x, a.z, 0.5, 1.15);
+  return true;
+}
+
+export function addAssist(game: Game, wild: WildId): AssistState {
+  const same = game.assists.filter((a) => a.wild === wild);
+  if (!game.boons.has('kindred')) {
+    const existing = same[0];
+    if (existing) {
+      levelAssist(game, existing);
+      return existing;
+    }
+    const orbit = game.assists.length === 0 ? 2.4 : -2.4;
+    const a = spawnAssist(game, wild, orbit);
+    game.assists.push(a);
+    while (game.assists.length > 1) game.assists.shift();
+    return a;
+  }
+
+  if (game.assists.length < 2) {
+    const prior = game.assists.length;
+    const orbit = prior === 0 ? 2.4 : game.assists[0]!.orbit >= 0 ? -2.4 : 2.4;
+    const a = spawnAssist(game, wild, orbit);
+    game.assists.push(a);
+    if (prior === 1) game.boonProc('kindred');
+    return a;
+  }
+
+  if (same.length > 0) {
+    let lowest = same[0]!;
+    for (const a of same) if (a.level < lowest.level) lowest = a;
+    levelAssist(game, lowest);
+    return lowest;
+  }
+
+  const oldest = game.assists[0]!;
+  const remaining = game.assists.slice(1);
+  let orbit = oldest.orbit;
+  if (remaining.some((a) => Math.sign(a.orbit) === Math.sign(orbit))) {
+    orbit = remaining[0] && remaining[0].orbit >= 0 ? -2.4 : 2.4;
+  }
+  const a = spawnAssist(game, wild, orbit);
   game.assists.push(a);
-  const maxSlots = game.boons.has('kindred') ? 2 : 1;
-  while (game.assists.length > maxSlots) game.assists.shift();
+  while (game.assists.length > 2) game.assists.shift();
+  game.boonProc('kindred');
   return a;
 }
 
@@ -235,6 +275,35 @@ function updateLunge(game: Game, a: AssistState, dt: number): boolean {
   return true;
 }
 
+function separateAllies(game: Game): void {
+  const list = game.assists;
+  for (let i = 0; i < list.length; i++) {
+    for (let j = i + 1; j < list.length; j++) {
+      const a = list[i]!;
+      const b = list[j]!;
+      const minDist = 1.2;
+      let dx = b.x - a.x;
+      let dz = b.z - a.z;
+      const d = Math.hypot(dx, dz);
+      if (d >= minDist) continue;
+      if (d < 1e-4) {
+        dx = a.orbit >= 0 ? 1 : -1;
+        dz = 0;
+      } else {
+        dx /= d;
+        dz /= d;
+      }
+      const push = (minDist - d) / 2;
+      game.moveEntity(a.x, a.z, -dx * push, -dz * push, 0.4);
+      a.x = game.moveResX;
+      a.z = game.moveResZ;
+      game.moveEntity(b.x, b.z, dx * push, dz * push, 0.4);
+      b.x = game.moveResX;
+      b.z = game.moveResZ;
+    }
+  }
+}
+
 export function updateAssists(game: Game, dt: number): void {
   if (game.assists.length === 0) return;
   const h = game.activeHero();
@@ -270,6 +339,7 @@ export function updateAssists(game: Game, dt: number): void {
     const target = chooseAllyTarget(game, a);
     if (!target) continue;
     a.attackCd = assistCooldown(a.wild) * assistCooldownMul(game);
+    if (game.boons.has('bramblePact')) game.boonProc('bramblePact');
     a.attackSeq++;
     const d = dist(a.x, a.z, target.x, target.z);
     a.yaw = yawFromDir(target.x - a.x, target.z - a.z);
@@ -309,6 +379,7 @@ export function updateAssists(game: Game, dt: number): void {
       setAnim(a.anim, 'attack1', 0.42);
     }
   }
+  separateAllies(game);
 }
 
 function assistCooldown(wild: WildId): number {

@@ -262,6 +262,7 @@ export function triggerReaction(
     }
     if (game.boons.has('steamEngine')) {
       healTeam(game, TUNING.boons.steamEngineHeal);
+      game.boonProc('steamEngine');
     }
   } else if (kind === 'prism') {
     game.vfx.burst('prism', center);
@@ -322,6 +323,7 @@ export function triggerReaction(
     if (game.boons.has('supercell')) {
       let fx = prevX;
       let fz = prevZ;
+      let supercellChained = false;
       for (let c = 0; c < r.prism.supercellExtraChains; c++) {
         const extra: EnemyState[] = [];
         for (let n = 0; n < r.prism.supercellPerChain; n++) {
@@ -346,6 +348,7 @@ export function triggerReaction(
           fz = best.z;
         }
         if (extra.length === 0) break;
+        supercellChained = true;
         for (const t of extra) {
           game.vfx.beam(
             () => new Vector3(prevX, game.world.heightAt(prevX, prevZ) + 0.8, prevZ),
@@ -363,6 +366,7 @@ export function triggerReaction(
           });
         }
       }
+      if (supercellChained) game.boonProc('supercell');
     }
   } else if (kind === 'solar') {
     game.vfx.burst('solarFlare', center);
@@ -509,6 +513,7 @@ export function triggerReaction(
     const chainRange = TUNING.react.prism.chainRange;
     let fx = target.x;
     let fz = target.z;
+    let prismProcced = false;
     for (let i = 0; i < TUNING.boons.prismHeartChains; i++) {
       let best: EnemyState | null = null;
       let bestD = Infinity;
@@ -521,6 +526,7 @@ export function triggerReaction(
         }
       }
       if (!best) break;
+      prismProcced = true;
       exclude.add(best.id);
       game.vfx.beam(
         () => new Vector3(fx, game.world.heightAt(fx, fz) + 0.8, fz),
@@ -537,11 +543,13 @@ export function triggerReaction(
         elementForNumber: true,
       });
     }
+    if (prismProcced) game.boonProc('prismHeart');
   }
   if (game.boons.has('chainSpark')) {
     const h = game.activeHero();
     h.cooldowns.q *= 1 - TUNING.boons.chainSparkRefund;
     h.cooldowns.e *= 1 - TUNING.boons.chainSparkRefund;
+    game.boonProc('chainSpark');
   }
 }
 
@@ -578,7 +586,10 @@ export function triggerSteamAt(game: Game, x: number, z: number, radius: number,
       }
     }
   }
-  if (game.boons.has('steamEngine')) healTeam(game, TUNING.boons.steamEngineHeal);
+  if (game.boons.has('steamEngine')) {
+    healTeam(game, TUNING.boons.steamEngineHeal);
+    game.boonProc('steamEngine');
+  }
 }
 
 export function staggerEnemy(game: Game, e: EnemyState, seconds: number): void {
@@ -659,6 +670,7 @@ export function handleEnemyDeath(game: Game, e: EnemyState, source: string): voi
         other.burnDps = Math.max(other.burnDps, 7);
       }
     }
+    game.boonProc('wildfire');
   }
 }
 
@@ -716,6 +728,7 @@ export function damageHero(
     game.vfx.burst('earthBurst', new Vector3(hero.x, hero.y + 0.5, hero.z), { radius: TUNING.boons.stoneheartRadius });
     sfx(game, 'earthSlam', hero.x, hero.z, 0.9);
     game.shake(0.5);
+    game.boonProc('stoneheart');
     for (const e of game.enemies.slice()) {
       if (e.state === 'dead' || e.graceT > 0) continue;
       if (dist(e.x, e.z, hero.x, hero.z) <= TUNING.boons.stoneheartRadius + e.radius) {
@@ -781,6 +794,7 @@ export function perfectDodge(game: Game, hero: import('./entities.ts').HeroState
   sfx(game, 'swap', hero.x, hero.z, 0.55, 1.35);
   game.stage?.punchZoom(TUNING.dodge.perfectPunch);
   if (game.boons.has('galeStep')) {
+    game.boonProc('galeStep');
     game.vfx.burst('windBurst', new Vector3(hero.x, hero.y + 0.4, hero.z), { radius: TUNING.boons.galeRadius });
     sfx(game, 'windCast', hero.x, hero.z, 0.8);
     for (const e of game.enemies.slice()) {

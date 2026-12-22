@@ -527,11 +527,32 @@
   margin-top: 4px;
   padding: 2px 8px;
 }
-.af-ui.is-touch .hud-assist {
+.af-ui.is-touch .hud-boons {
+  left: calc(env(safe-area-inset-left, 0px) + 10px);
+  right: auto;
+  top: calc(env(safe-area-inset-top, 0px) + 76px);
+  bottom: auto;
+  padding: 3px 5px;
+  gap: 5px;
+}
+.af-ui.is-touch .hud-boon {
+  width: 30px;
+  height: 30px;
+  border-width: 2px;
+}
+.af-ui.is-touch .hud-allies {
   left: calc(env(safe-area-inset-left, 0px) + 10px);
   right: auto;
   bottom: auto;
-  top: calc(env(safe-area-inset-top, 0px) + 76px);
+  top: calc(env(safe-area-inset-top, 0px) + 116px);
+  align-items: flex-start;
+  gap: 8px;
+}
+.af-ui.is-touch .hud-assist {
+  left: auto;
+  right: auto;
+  top: auto;
+  bottom: auto;
 }
 .af-ui.is-touch .assist-med {
   width: 44px;
@@ -543,8 +564,11 @@
   margin-bottom: -7px;
 }
 .af-ui.is-touch .assist-name {
-  font-size: 11px;
-  padding: 0 6px;
+  font-size: 10px;
+  padding: 0 5px;
+  max-width: 82px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .af-ui.is-touch .assist-star {
   width: 16px;
@@ -1758,5 +1782,154 @@
 @media (max-height: 520px) {
   .af-ui.is-touch .tut-diagram {
     display: none;
+  }
+}
+
+/* Pause power-ups on touch */
+.af-ui.is-touch .pause-boons {
+  padding: 8px 9px 9px;
+  border-radius: 14px;
+  max-height: calc(100vh - 120px);
+}
+.af-ui.is-touch .pause-boons-title {
+  font-size: 14px;
+  margin-bottom: 5px !important;
+}
+.af-ui.is-touch .pause-boon-list {
+  gap: 5px;
+}
+.af-ui.is-touch .pause-boon {
+  padding: 5px 6px;
+  gap: 6px;
+  border-width: 1.5px;
+  border-radius: 10px;
+}
+.af-ui.is-touch .pause-boon-ico {
+  width: 28px;
+  height: 28px;
+  border-width: 1.5px;
+}
+.af-ui.is-touch .pause-boon-name {
+  font-size: 13px;
+}
+.af-ui.is-touch .pause-boon-rarity {
+  font-size: 8.5px;
+  padding: 0 5px;
+}
+.af-ui.is-touch .pause-boon-desc {
+  font-size: 12px;
+  line-height: 1.28;
+}
+.af-ui.is-touch .pause-boon-empty {
+  font-size: 12px;
+  padding: 8px 6px;
+}
+@media (max-width: 1000px) and (max-height: 520px) {
+  .af-ui.is-touch .pause-main-grid {
+    grid-template-columns: minmax(0, 1.03fr) minmax(0, 0.97fr);
+    gap: 8px;
+    align-items: start;
+  }
+  .af-ui.is-touch .pause-boons {
+    padding: 4px 6px 6px;
+    border-radius: 11px;
+    max-height: calc(100vh - 90px);
+    overflow-y: auto;
+  }
+  .af-ui.is-touch .pause-boons-title {
+    font-size: 12px;
+    margin-bottom: 3px !important;
+    gap: 4px;
+  }
+  .af-ui.is-touch .pause-boon-list {
+    gap: 3px;
+  }
+  .af-ui.is-touch .pause-boon {
+    padding: 3px 4px;
+    gap: 4px;
+    border-width: 1.5px;
+    border-radius: 8px;
+  }
+  .af-ui.is-touch .pause-boon-ico {
+    width: 22px;
+    height: 22px;
+    border-width: 1.5px;
+  }
+  .af-ui.is-touch .pause-boon-name {
+    font-size: 12px;
+  }
+  .af-ui.is-touch .pause-boon-rarity {
+    font-size: 8px;
+    padding: 0 4px;
+    border-width: 1px;
+  }
+  .af-ui.is-touch .pause-boon-desc {
+    font-size: 12px;
+    line-height: 1.22;
+    margin-top: 1px !important;
+  }
+  .af-ui.is-touch .pause-boon-empty {
+    font-size: 12px;
+    padding: 6px 4px;
+  }
+}
+
+/* Phone pause settings stay in one column so controls never collide with power-ups. */
+@media (max-width: 1000px) and (max-height: 520px) {
+  .af-ui.is-touch .settings-block {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .af-ui.is-touch .setting-row {
+    min-height: 44px;
+    width: 100%;
+    min-width: 0;
+    gap: 6px;
+  }
+  .af-ui.is-touch .setting-label {
+    min-width: 108px;
+  }
+  .af-ui.is-touch .slider-wrap {
+    flex: 1;
+    min-width: 0;
+    max-width: none;
+    gap: 5px;
+  }
+  .af-ui.is-touch .slider {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 50px;
+    height: 44px;
+  }
+  .af-ui.is-touch .fullscreen-btn {
+    width: 100%;
+  }
+  .af-ui.is-touch .pause-heading {
+    font-size: 22px;
+    line-height: 1;
+  }
+  .af-ui.is-touch .pause-actions {
+    gap: 4px;
+  }
+  .af-ui.is-touch .pause-resume {
+    min-height: 44px;
+    padding: 6px 14px;
+    font-size: 18px;
+  }
+  .af-ui.is-touch .pause-secondary .btn {
+    min-height: 44px;
+    padding: 5px 4px;
+    font-size: 13px;
+  }
+}
+@media (max-height: 520px) {
+  /* Still read out by screen readers; Resume needs the room. */
+  .af-ui.is-touch #pause-heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }

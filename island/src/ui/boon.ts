@@ -4,17 +4,12 @@ import { elementInfo } from './data.ts';
 import { icon } from './icons.ts';
 import { createPadListener } from './gamepad.ts';
 import { prefersReducedMotion } from './format.ts';
-import { boonBurstMarkup, emblemMarkup } from './icons.ts';
+import { boonBurstMarkup } from './icons.ts';
+import { boonIconName, RARITY_LABEL } from './boonMeta.ts';
 import { boonPickAria, type KeyMode } from './keys.ts';
 
 /** Presses this soon after the cards appear were meant for the fight, not for a card. */
 const PICK_GUARD_MS = 400;
-
-const RARITY_LABEL: Record<Rarity, string> = {
-  common: 'Common',
-  rare: 'Rare',
-  epic: 'Epic',
-};
 
 interface CardRef {
   button: HTMLButtonElement;
@@ -179,7 +174,7 @@ export class BoonScreen {
         <span class="boon-card-inner">
           <span class="boon-art">
             ${boonBurstMarkup(boon.element)}
-            <span class="boon-emblem">${emblemMarkup(boon.element)}</span>
+            <span class="boon-emblem">${icon(boonIconName(boon.id))}</span>
             <span class="rarity-ribbon rarity-${rarity}"><span class="rarity-text"></span></span>
           </span>
           <span class="boon-content">

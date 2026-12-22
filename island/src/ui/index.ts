@@ -31,7 +31,10 @@ import { TouchModeManager } from './touch-mode.ts';
 import type { UiControlEvent, UiControls } from './controls.ts';
 import { icon } from './icons.ts';
 
-export type UiWithControls = UiSystem & { assistAttack(): void; controls: UiControls };
+export type UiWithControls = UiSystem & {
+  assistAttack(info?: { wild: WildId; id: number }): void;
+  controls: UiControls;
+};
 
 export function createUi(root: HTMLElement): UiWithControls {
   const container = document.createElement('div');
@@ -150,8 +153,8 @@ export function createUi(root: HTMLElement): UiWithControls {
     updateHud(state: HudState): void {
       hud.update(state);
     },
-    assistAttack(): void {
-      hud.pulseAssist();
+    assistAttack(info?: { wild: WildId; id: number }): void {
+      hud.pulseAssist(info?.id);
     },
     chooseBoon(choices: Boon[]): Promise<string> {
       return boon.choose(choices);
@@ -173,10 +176,11 @@ export function createUi(root: HTMLElement): UiWithControls {
     },
     showPause(
       settings: Settings,
-      team: PlayableId[]
+      team: PlayableId[],
+      boons: Boon[] = []
     ): Promise<{ action: 'resume' | 'restart' | 'title'; settings: Settings }> {
       if (settings.aim !== currentAim) applyAim(settings.aim);
-      return pause.show(settings, team);
+      return pause.show(settings, team, boons);
     },
     damageVignette(strength: number): void {
       hud.damageVignette(strength);

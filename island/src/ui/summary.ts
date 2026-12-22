@@ -4,6 +4,7 @@ import { clearChildren } from './dom.ts';
 import { createPadListener } from './gamepad.ts';
 import { formatTime, prefersReducedMotion } from './format.ts';
 import { emblemMarkup, icon } from './icons.ts';
+import { boonIconName } from './boonMeta.ts';
 
 export class SummaryScreen {
   readonly layer: HTMLElement;
@@ -287,7 +288,7 @@ export class SummaryScreen {
       chip.className = 'boon-chip';
       chip.dataset.rarity = boon.rarity;
       chip.style.setProperty('--el', info.color);
-      chip.innerHTML = `<span class="chip-emblem">${emblemMarkup(boon.element)}</span><span class="chip-name"></span>`;
+      chip.innerHTML = `<span class="chip-emblem">${icon(boonIconName(boon.id))}</span><span class="chip-name"></span>`;
       (chip.querySelector('.chip-name') as HTMLElement).textContent = boon.name;
       chip.setAttribute('title', `${boon.name}: ${boon.description}`);
       this.boonsList.appendChild(chip);
