@@ -3,6 +3,7 @@ import { PLAYABLES, PLAYABLE_ORDER, elementInfo } from './data.ts';
 import { createPadListener } from './gamepad.ts';
 import { emblemMarkup, gemMarkup, icon } from './icons.ts';
 import { reactionFormula, reactionsForTeam } from './lessons.ts';
+import { keysFor, type KeyMode } from './keys.ts';
 import {
   assignSlot,
   canStart,
@@ -42,6 +43,7 @@ export class TeamSelectScreen {
   private selection: TeamSelection = makeSelection([], []);
   private unlocked: WildId[] = [];
   private focusKey: string = FOCUS_BACK;
+  private keyMode: KeyMode = 'auto';
   private resolve: ((team: PlayableId[] | null) => void) | null = null;
   private stopPad: (() => void) | null = null;
   private keyHandler: ((e: KeyboardEvent) => void) | null = null;
@@ -128,7 +130,7 @@ export class TeamSelectScreen {
             <button type="button" tabindex="-1" class="btn btn-primary team-start" data-testid="team-start" disabled>
               <span class="btn-ico">${icon('play')}</span><span>Start Run</span>
             </button>
-            <p class="team-help"><strong>Keys:</strong> arrows move · Enter / Space / J pick · 1 2 3 set slot · Esc back</p>
+            <p class="team-help team-help-keys"></p>
             <p class="team-help">A fourth familiar replaces the slot that was filled longest ago.</p>
           </aside>
         </div>
@@ -136,6 +138,7 @@ export class TeamSelectScreen {
       </div>`;
 
     this.slotsEl = this.layer.querySelector('.team-slots') as HTMLElement;
+    this.applyMode();
     this.reactionsEl = this.layer.querySelector('.team-reactions') as HTMLElement;
     this.startBtn = this.layer.querySelector('[data-testid="team-start"]') as HTMLButtonElement;
     this.backBtn = this.layer.querySelector('[data-testid="team-back"]') as HTMLButtonElement;
@@ -304,6 +307,21 @@ export class TeamSelectScreen {
     this.focusKeyEl(id);
   }
 
+  setAimMode(mode: KeyMode): void {
+    if (mode !== 'auto' && mode !== 'mouse' && mode !== 'touch') return;
+    this.keyMode = mode;
+    this.applyMode();
+    this.applySelection(false);
+  }
+
+  private applyMode(): void {
+    const help = this.layer.querySelector('.team-help-keys') as HTMLElement | null;
+    if (!help) return;
+    if (this.keyMode === 'touch') help.innerHTML = keysFor('touch').texts.teamHelp;
+    else help.innerHTML = '<strong>Keys:</strong> arrows move · Enter / Space / J pick · 1 2 3 set slot · Esc back';
+    this.layer.dataset.mode = this.keyMode;
+  }
+
   private applySelection(announce: boolean): void {
     const ids = teamIds(this.selection);
     for (const id of PLAYABLE_ORDER) {
@@ -320,8 +338,8 @@ export class TeamSelectScreen {
       const label = !unlocked
         ? `${h.name}, locked. Tame a ${h.name} to unlock.`
         : slot >= 0
-          ? `${h.name}, in team slot ${slot + 1}. ${elementInfo(h.element).label} ${h.role}, ${h.hp} HP. Attack: ${h.attack} Abilities: ${h.q.name}, ${h.e.name}. Press Enter to remove.`
-          : `${h.name}, ${elementInfo(h.element).label} ${h.role}, ${h.hp} HP, speed ${h.speed.toFixed(1)}. Attack: ${h.attack} Abilities: ${h.q.name}: ${h.q.desc} ${h.e.name}: ${h.e.desc}. Press Enter to add to team.`;
+          ? `${h.name}, in team slot ${slot + 1}. ${elementInfo(h.element).label} ${h.role}, ${h.hp} HP. Attack: ${h.attack} Abilities: ${h.q.name}, ${h.e.name}. ${this.keyMode === 'touch' ? 'Tap again to remove.' : 'Press Enter to remove.'}`
+          : `${h.name}, ${elementInfo(h.element).label} ${h.role}, ${h.hp} HP, speed ${h.speed.toFixed(1)}. Attack: ${h.attack} Abilities: ${h.q.name}: ${h.q.desc} ${h.e.name}: ${h.e.desc}. ${this.keyMode === 'touch' ? 'Tap to add to team.' : 'Press Enter to add to team.'}`;
       btn.setAttribute('aria-label', label);
 
       btn.dataset.slot = unlocked && slot >= 0 ? String(slot + 1) : '';

@@ -132,6 +132,7 @@ export class AudioEngine implements AudioSystemExt {
 
   private unlocked = false;
   private unlockPromise: Promise<void> | null = null;
+  private touchMode = false;
   private manifestLoaded = false;
   private manifest: AudioManifest = fallbackManifest();
   private desiredMusic: MusicState = 'title';
@@ -167,6 +168,14 @@ export class AudioEngine implements AudioSystemExt {
     if (!this.base.endsWith('/')) this.base += '/';
   }
 
+  isRunning(): boolean {
+    return !!this.ctx && (this.ctx.state as string) === 'running';
+  }
+
+  setTouchMode(on: boolean): void {
+    this.touchMode = on;
+  }
+
   // -------------------------------------------------------------------------
   // Unlock / graph
   // -------------------------------------------------------------------------
@@ -177,7 +186,7 @@ export class AudioEngine implements AudioSystemExt {
     }
     return this.unlockPromise.then(async () => {
       try {
-        if (this.ctx && this.ctx.state === 'suspended') await this.ctx.resume();
+        if (this.ctx && (this.ctx.state as string) !== 'running') await this.ctx.resume();
       } catch {
         /* ignore */
       }
@@ -198,12 +207,21 @@ export class AudioEngine implements AudioSystemExt {
         this.unlocked = true;
         return;
       }
-      const ctx = new Ctor({ latencyHint: 'interactive' });
+      let ctx: AudioContext;
+      if (this.touchMode) {
+        try {
+          ctx = new Ctor({ latencyHint: 'interactive', sampleRate: 32000 });
+        } catch {
+          ctx = new Ctor({ latencyHint: 'interactive' });
+        }
+      } else {
+        ctx = new Ctor({ latencyHint: 'interactive' });
+      }
       this.ctx = ctx;
       this.setupGraph(ctx);
       this.unlocked = true;
       try {
-        if (ctx.state === 'suspended') await ctx.resume();
+        if ((ctx.state as string) !== 'running') await ctx.resume();
       } catch {
         /* ignore */
       }

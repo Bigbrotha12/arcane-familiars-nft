@@ -1,16 +1,26 @@
-import type { AimMode, WildId } from '../core/contracts.ts';
+import type { WildId } from '../core/contracts.ts';
 import { WILDS, WILD_ORDER } from './data.ts';
 import { formatTime } from './format.ts';
 import { createPadListener } from './gamepad.ts';
 import { isGateKeyEvent } from './gate.ts';
 import { icon, gemMarkup } from './icons.ts';
-import { keysFor } from './keys.ts';
+import { keysFor, type KeyMode } from './keys.ts';
 import { placeLogoGems, logoMarkup } from './logo.ts';
 
-function controlsMarkup(mode: AimMode): string {
+function controlsMarkup(mode: KeyMode): string {
   const k = keysFor(mode);
   const caps = (labels: string[]) =>
     labels.map((l) => `<kbd class="keycap${l.length > 2 ? ' wide' : ''}">${l}</kbd>`).join('');
+  if (mode === 'touch') {
+    return `
+      <div class="ctrl-item"><span class="keys">${caps(k.move)}</span><span class="ctrl-label">Move</span></div>
+      <div class="ctrl-item"><span class="keys">${caps(k.attack)}</span><span class="ctrl-label">Attack · hold</span></div>
+      <div class="ctrl-item"><span class="keys">${caps(k.abilities)}</span><span class="ctrl-label">Abilities</span></div>
+      <div class="ctrl-item"><span class="keys">${caps(k.dodge)}</span><span class="ctrl-label">Dodge</span></div>
+      <div class="ctrl-item"><span class="keys">${caps(k.swapNext)}</span><span class="ctrl-label">Swap familiar</span></div>
+      <div class="ctrl-item"><span class="keys">${caps(k.tame)}</span><span class="ctrl-label">Hold to tame</span></div>
+      <div class="ctrl-item"><span class="keys">${caps(k.pause)}</span><span class="ctrl-label">Pause</span></div>`;
+  }
   if (mode === 'auto') {
     return `
       <div class="ctrl-item"><span class="keys">${caps(k.move)}</span><span class="ctrl-label">Move</span></div>
@@ -33,10 +43,8 @@ function controlsMarkup(mode: AimMode): string {
     <div class="ctrl-item"><span class="keys">${caps(k.pause)}</span><span class="ctrl-label">Pause</span></div>`;
 }
 
-function controlsNote(mode: AimMode): string {
-  return mode === 'auto'
-    ? 'Auto-aim: your familiar faces where you move — no mouse needed.'
-    : 'Mouse aim: attacks follow the cursor. J still works.';
+function controlsNote(mode: KeyMode): string {
+  return keysFor(mode).texts.controlsNote;
 }
 
 export class TitleScreen {
@@ -56,8 +64,10 @@ export class TitleScreen {
   private stopPad: (() => void) | null = null;
   private keyHandler: ((e: KeyboardEvent) => void) | null = null;
   private logo: HTMLElement;
-  private aimMode: AimMode = 'auto';
+  private aimMode: KeyMode = 'auto';
   private mouseClickGuardUntil = 0;
+  private touchMode = false;
+  onPlayTouch: (() => void) | null = null;
 
   constructor() {
     const wilds = WILD_ORDER.map((id) => {
@@ -151,6 +161,7 @@ export class TitleScreen {
 
     this.playBtn.addEventListener('click', (e) => {
       if (e.detail > 0 && performance.now() < this.mouseClickGuardUntil) return;
+      if (this.touchMode) this.onPlayTouch?.();
       this.finish('play');
     });
     this.tutorialBtn.addEventListener('click', (e) => {
@@ -164,8 +175,12 @@ export class TitleScreen {
     requestAnimationFrame(warmGems);
   }
 
-  setAimMode(mode: AimMode): void {
-    if (mode !== 'auto' && mode !== 'mouse') return;
+  setTouchMode(touch: boolean): void {
+    this.touchMode = touch;
+  }
+
+  setAimMode(mode: KeyMode): void {
+    if (mode !== 'auto' && mode !== 'mouse' && mode !== 'touch') return;
     if (this.aimMode === mode) return;
     this.aimMode = mode;
     this.applyControls();

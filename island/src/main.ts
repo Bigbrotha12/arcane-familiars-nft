@@ -10,14 +10,14 @@ import {
   DoubleSide,
   AdditiveBlending,
 } from 'three';
-import type { CreatureId, CreatureView, WorldView, AudioSystem, UiSystem, PlayableId } from './core/contracts.ts';
+import type { CreatureId, CreatureView, WorldView, AudioSystem, PlayableId } from './core/contracts.ts';
 import { ELEMENT_COLOR } from './core/contracts.ts';
 import { loadCreatures, createCreature } from './creatures/index.ts';
 import { createWorld } from './world/index.ts';
 import { createStage } from './stage/index.ts';
 import { createVfx } from './vfx/index.ts';
 import { createAudio } from './audio/index.ts';
-import { createUi } from './ui/index.ts';
+import { createUi, type UiWithControls } from './ui/index.ts';
 import { RunFlow } from './game/run.ts';
 import { InputManager } from './game/input.ts';
 import { createInputFrame } from './game/entities.ts';
@@ -59,13 +59,75 @@ const quality = save.settings.quality;
 const stage = createStage(canvas, quality);
 const world: WorldView = createWorld(quality);
 const vfx = createVfx();
-const audio: AudioSystem = createAudio();
-const ui: UiSystem = createUi(uiRoot);
+const audio = createAudio();
+const audioEngine = audio as unknown as AudioSystem & { isRunning(): boolean; setTouchMode(on: boolean): void };
+const ui: UiWithControls = createUi(uiRoot);
 vfx.setGround((x, z) => world.heightAt(x, z));
 stage.scene.add(world.root);
 stage.scene.add(vfx.root);
 
 const input = new InputManager(document, window);
+input.setTouchMode(ui.controls.isTouchMode());
+audioEngine.setTouchMode(ui.controls.isTouchMode());
+let suppressPauseUntil = 0;
+ui.controls.onTouchModeChange = (touch) => {
+  input.setTouchMode(touch);
+  audioEngine.setTouchMode(touch);
+};
+ui.controls.onControl = (event) => {
+  switch (event.control) {
+    case 'stick':
+      input.setStick(
+        event.phase === 'up' || event.phase === 'cancel' ? 0 : (event.x ?? 0),
+        event.phase === 'up' || event.phase === 'cancel' ? 0 : (event.z ?? 0)
+      );
+      break;
+    case 'attack':
+      if (event.phase === 'down') input.touchDown('attack');
+      else input.touchUp('attack');
+      break;
+    case 'tame':
+      input.setTameHeld(event.phase === 'down' || event.phase === 'move');
+      break;
+    case 'dodge':
+      if (event.phase === 'down') input.touchDown('dodge');
+      break;
+    case 'q':
+      if (event.phase === 'down') input.touchDown('q');
+      break;
+    case 'e':
+      if (event.phase === 'down') input.touchDown('e');
+      break;
+    case 'swap':
+      if (event.phase === 'down') input.touchDown('swap');
+      break;
+    case 'pause':
+      if (event.phase === 'down') input.touchDown('pause');
+      break;
+    case 'pickHero':
+      if (event.phase === 'down' && typeof event.slot === 'number') input.pickSlot(event.slot);
+      break;
+  }
+};
+ui.controls.onPortraitPause = () => {
+  run?.requestPause();
+};
+ui.controls.onAttemptFullscreen = () => {
+  suppressPauseUntil = performance.now() + 1400;
+  void (async () => {
+    try {
+      if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+    } catch {
+      /* refused by browser policy */
+    }
+    try {
+      const orientation = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
+      if (orientation?.lock) await orientation.lock('landscape');
+    } catch {
+      /* unsupported on iOS */
+    }
+  })();
+};
 const frame = createInputFrame();
 let run: RunFlow | null = null;
 
@@ -681,15 +743,23 @@ async function boot(): Promise<void> {
   input.enabled = false;
   input.onSkip = () => run?.skipTutorial();
 
-  const unlockAudio = () => {
-    void audio.unlock();
-    window.removeEventListener('pointerdown', unlockAudio);
-    window.removeEventListener('keydown', unlockAudio);
-    window.removeEventListener('touchstart', unlockAudio);
+  const unlockEvents = ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click', 'keydown'] as const;
+  const removePermissionListeners = () => {
+    for (const type of unlockEvents) window.removeEventListener(type, unlockAudio, true);
   };
-  window.addEventListener('pointerdown', unlockAudio);
-  window.addEventListener('keydown', unlockAudio);
-  window.addEventListener('touchstart', unlockAudio);
+  const checkAudioRunning = () => {
+    if (audioEngine.isRunning()) removePermissionListeners();
+  };
+  const unlockAudio = () => {
+    void Promise.resolve(audio.unlock()).then(checkAudioRunning, () => {});
+    checkAudioRunning();
+  };
+  for (const type of unlockEvents) window.addEventListener(type, unlockAudio, true);
+  const resumeAudio = () => {
+    void Promise.resolve(audio.unlock()).then(checkAudioRunning, () => {});
+  };
+  window.addEventListener('pointerdown', resumeAudio, true);
+  window.addEventListener('touchend', resumeAudio, true);
   let gatePadRaf = 0;
   const gatePadPoll = () => {
     if (typeof navigator !== 'undefined' && navigator.getGamepads) {
@@ -709,11 +779,16 @@ async function boot(): Promise<void> {
 
   // Losing focus mid-fight pauses instead of letting the meadow run on unattended.
   const pauseOnLeave = () => {
+    if (performance.now() < suppressPauseUntil) return;
     run?.requestPause();
   };
   window.addEventListener('blur', pauseOnLeave);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) pauseOnLeave();
+    if (document.hidden) {
+      pauseOnLeave();
+    } else {
+      resumeAudio();
+    }
   });
 
   // --- debug API (dev builds only) ---
@@ -925,6 +1000,24 @@ async function boot(): Promise<void> {
           noImpact: true,
         });
         return `${best.id}:${element}:${best.mark ?? ''}`;
+      },
+      debugWaver(wild: 'fernhop' | 'zephyrPip' | 'honeyguard'): string {
+        const g = run?.game;
+        if (!g) return 'no-game';
+        const h = g.activeHero();
+        const e = g.spawnEnemy(wild, h.x + 1.8, h.z);
+        e.graceT = 0;
+        e.state = 'waver';
+        e.wavering = true;
+        e.waverUsed = true;
+        e.waverT = 10;
+        e.tameProgress = 0.35;
+        e.hp = 18;
+        e.maxHp = 320;
+        e.attackCd = 999;
+        e.speed = 0;
+        g.tameTarget = e;
+        return wild;
       },
       debugTame(wild: 'fernhop' | 'zephyrPip' | 'honeyguard'): string {
         const g = run?.game;

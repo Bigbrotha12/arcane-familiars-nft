@@ -14,10 +14,16 @@ function Controls(): JSX.Element {
       <div className="mx-auto max-w-content px-md sm:px-lg">
         <div className="grid gap-2xl lg:grid-cols-12 lg:gap-xl">
           <div className="lg:col-span-5">
-            <h2 className="font-display text-[2rem] font-semibold leading-tight text-white">Easy on a keyboard.</h2>
+            <h2 className="font-display text-[2rem] font-semibold leading-tight text-white">
+              Easy on a keyboard or a phone.
+            </h2>
             <p className="mt-sm max-w-[46ch] font-body text-base leading-relaxed text-[#D9D6F5]">
               No mouse needed. The game aims for you, and a short tutorial on the first islet walks you through every
               move before the fights begin.
+            </p>
+            <p className="mt-md max-w-[46ch] font-body text-sm leading-relaxed text-[#C9C5EE]">
+              On a phone, turn it sideways: a thumb stick on the left, skills on the right, and you tap a familiar to
+              swap.
             </p>
             <p className="mt-md max-w-[46ch] font-body text-sm leading-relaxed text-[#C9C5EE]">
               A gamepad works too: left stick to move, X to attack, A to dodge, LB and RB for abilities, Y to swap, B to

@@ -88,10 +88,10 @@ function Hero(): JSX.Element {
               strokeLinecap="round"
               strokeLinejoin="round"
             >
-              <rect x="2" y="5" width="16" height="10" rx="1.5" />
-              <path d="M5 8h.01M8 8h.01M11 8h.01M14 8h.01M6 12h8" />
+              <rect x="6" y="2.5" width="8" height="15" rx="1.6" />
+              <path d="M9 15h2" />
             </svg>
-            <span>You&rsquo;ll need a keyboard, so open this on a computer.</span>
+            <span>Turn your phone sideways to play.</span>
           </p>
 
           <div
@@ -99,7 +99,7 @@ function Hero(): JSX.Element {
             style={{ animationDelay: '220ms' }}
           >
             <p>Free. No download, no sign-up.</p>
-            <p>Plays best on a computer with a keyboard.</p>
+            <p>Plays on a computer or a phone.</p>
           </div>
         </div>
       </div>

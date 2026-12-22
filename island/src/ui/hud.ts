@@ -1,8 +1,9 @@
-import type { AimMode, Element, HeroHud, HudState, PlayableId, WildId } from '../core/contracts.ts';
+import type { Element, HeroHud, HudState, PlayableId, WildId } from '../core/contracts.ts';
 import { PLAYABLES, STARTER_ORDER, WILDS, elementInfo } from './data.ts';
 import { clamp, dodgePipFills, formatCooldown, prefersReducedMotion } from './format.ts';
 import { gemMarkup, icon } from './icons.ts';
-import { keysFor } from './keys.ts';
+import { keysFor, type KeyMode } from './keys.ts';
+import type { ControlName, UiControlEvent } from './controls.ts';
 
 const HP_RING_R = 43;
 const HP_RING_C = 2 * Math.PI * HP_RING_R;
@@ -138,8 +139,20 @@ export class HudView {
   private vignetteTimer = 0;
   private reduced = prefersReducedMotion();
   private visible = false;
-  private aimMode: AimMode = 'auto';
+  private aimMode: KeyMode = 'auto';
+  private touchMode = false;
   private activeHeroId: PlayableId | null = null;
+  private stickZone: HTMLElement;
+  private stickBase: HTMLElement;
+  private stickKnob: HTMLElement;
+  private stickPointer: number | null = null;
+  private stickOriginX = 0;
+  private stickOriginY = 0;
+  private touchPause: HTMLElement;
+  private touchAttack: HTMLElement;
+  private touchTameBtn: HTMLButtonElement;
+  private controlPointers = new Map<number, { el: HTMLElement; control: ControlName; slot?: number }>();
+  onControl: ((event: UiControlEvent) => void) | null = null;
   private lastSwapDenied: number | null = null;
   private deniedTimers: Partial<Record<DeniedKind, number>> = {};
   private deniedAnims: Partial<Record<DeniedKind, Animation | null>> = {};
@@ -252,6 +265,15 @@ export class HudView {
         </div>
         <div class="tame-label"><span>Hold F to tame</span><strong></strong></div>
       </div>
+      <div class="touch-controls">
+        <div class="touch-stick-zone" data-testid="touch-stick" aria-hidden="true">
+          <div class="touch-stick-base"><div class="touch-stick-knob"></div></div>
+          <span class="touch-stick-hint">Move</span>
+        </div>
+        <button type="button" class="touch-pause" data-testid="touch-pause" aria-label="Pause">${icon('pause')}</button>
+        <button type="button" class="touch-attack" data-testid="touch-attack" aria-label="Attack">${icon('sword')}<span>Attack</span></button>
+        <button type="button" class="touch-tame-btn" data-testid="touch-tame" aria-label="Hold to tame" hidden>${icon('heart')}<span>Hold to tame</span></button>
+      </div>
     `;
 
     for (let slot = 0; slot < STARTER_ORDER.length; slot++) {
@@ -330,6 +352,21 @@ export class HudView {
       key: tameEl.querySelector('.tame-key') as HTMLElement,
     };
 
+    this.stickZone = this.layer.querySelector('.touch-stick-zone') as HTMLElement;
+    this.stickBase = this.layer.querySelector('.touch-stick-base') as HTMLElement;
+    this.stickKnob = this.layer.querySelector('.touch-stick-knob') as HTMLElement;
+    this.touchPause = this.layer.querySelector('.touch-pause') as HTMLElement;
+    this.touchAttack = this.layer.querySelector('.touch-attack') as HTMLElement;
+    this.touchTameBtn = this.layer.querySelector('.touch-tame-btn') as HTMLButtonElement;
+    this.bindStick();
+    this.bindPress(this.touchPause, 'pause');
+    this.bindPress(this.touchAttack, 'attack');
+    this.bindPress(this.touchTameBtn, 'tame');
+    for (const slot of this.heroSlots) this.bindPress(slot.root, 'pickHero', Number(slot.root.dataset.slot));
+    this.bindPress(this.abilityQ.root, 'q');
+    this.bindPress(this.abilityE.root, 'e');
+    this.bindPress(this.dodgeBlock, 'dodge');
+
     this.vignette = document.createElement('div');
     this.vignette.className = 'hud-vignette';
     this.vignette.dataset.testid = 'hud-vignette';
@@ -364,10 +401,18 @@ export class HudView {
     };
   }
 
-  setAimMode(mode: AimMode): void {
-    if (mode !== 'auto' && mode !== 'mouse') return;
-    if (this.aimMode === mode) return;
+  setAimMode(mode: KeyMode): void {
+    if (mode !== 'auto' && mode !== 'mouse' && mode !== 'touch') return;
     this.aimMode = mode;
+    this.applyKeyLabels(this.touchMode ? 'touch' : mode);
+  }
+
+  setTouchMode(touch: boolean): void {
+    this.touchMode = touch;
+    this.applyKeyLabels(touch ? 'touch' : this.aimMode);
+  }
+
+  private applyKeyLabels(mode: KeyMode): void {
     const keys = keysFor(mode).abilities;
     this.abilityQ.key.textContent = keys[0];
     this.abilityE.key.textContent = keys[1];
@@ -375,6 +420,130 @@ export class HudView {
     this.abilityE.lastAria = '';
     this.updateAbilityAria(this.abilityQ);
     this.updateAbilityAria(this.abilityE);
+  }
+
+  private emit(
+    control: ControlName,
+    phase: UiControlEvent['phase'],
+    source: UiControlEvent['source'],
+    slot?: number,
+    x?: number,
+    z?: number
+  ): void {
+    const ev: UiControlEvent = { control, phase, source, slot, x, z };
+    this.onControl?.(ev);
+  }
+
+  private bindPress(el: HTMLElement, control: ControlName, slot?: number): void {
+    el.classList.add('is-control');
+    const release = (e: PointerEvent): void => {
+      const cur = this.controlPointers.get(e.pointerId);
+      if (!cur || cur.control !== control || cur.el !== el) return;
+      this.controlPointers.delete(e.pointerId);
+      el.classList.remove('is-pressed');
+      try {
+        if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+      } catch {
+        /* capture may already be gone */
+      }
+      this.emit(
+        control,
+        e.type === 'pointercancel' ? 'cancel' : 'up',
+        e.pointerType === 'touch' ? 'touch' : 'mouse',
+        slot
+      );
+    };
+    el.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (this.controlPointers.has(e.pointerId)) return;
+      this.controlPointers.set(e.pointerId, { el, control, slot });
+      try {
+        el.setPointerCapture(e.pointerId);
+      } catch {
+        /* capture can fail on detached or synthetic pointers */
+      }
+      el.classList.add('is-pressed');
+      this.emit(control, 'down', e.pointerType === 'touch' ? 'touch' : 'mouse', slot);
+    });
+    el.addEventListener('pointerup', release);
+    el.addEventListener('pointercancel', release);
+    el.addEventListener('lostpointercapture', (e) => {
+      const cur = this.controlPointers.get((e as PointerEvent).pointerId);
+      if (cur && cur.el === el) {
+        this.controlPointers.delete((e as PointerEvent).pointerId);
+        el.classList.remove('is-pressed');
+        this.emit(control, 'cancel', 'touch', slot);
+      }
+    });
+    el.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    });
+  }
+
+  private bindStick(): void {
+    const zone = this.stickZone;
+    const radius = 46;
+    const update = (clientX: number, clientY: number): void => {
+      let dx = clientX - this.stickOriginX;
+      let dy = clientY - this.stickOriginY;
+      const l = Math.hypot(dx, dy);
+      if (l > radius) {
+        dx = (dx / l) * radius;
+        dy = (dy / l) * radius;
+      }
+      this.stickKnob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+      this.emit('stick', 'move', 'touch', undefined, dx / radius, dy / radius);
+    };
+    const end = (e: PointerEvent): void => {
+      if (this.stickPointer !== e.pointerId) return;
+      this.stickPointer = null;
+      zone.classList.remove('is-active');
+      this.stickBase.style.transform = '';
+      this.stickKnob.style.transform = '';
+      try {
+        if (zone.hasPointerCapture(e.pointerId)) zone.releasePointerCapture(e.pointerId);
+      } catch {
+        /* ignore */
+      }
+      this.emit('stick', e.type === 'pointercancel' ? 'cancel' : 'up', 'touch', undefined, 0, 0);
+    };
+    zone.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (this.stickPointer !== null) return;
+      this.stickPointer = e.pointerId;
+      try {
+        zone.setPointerCapture(e.pointerId);
+      } catch {
+        /* ignore */
+      }
+      const rect = zone.getBoundingClientRect();
+      this.stickOriginX = e.clientX;
+      this.stickOriginY = e.clientY;
+      zone.classList.add('is-active');
+      this.stickBase.style.transform = `translate(${(e.clientX - rect.left).toFixed(0)}px, ${(e.clientY - rect.top).toFixed(0)}px)`;
+      this.stickKnob.style.transform = 'translate(0px, 0px)';
+      this.emit('stick', 'down', 'touch', undefined, 0, 0);
+    });
+    zone.addEventListener('pointermove', (e) => {
+      if (this.stickPointer !== e.pointerId) return;
+      e.preventDefault();
+      e.stopPropagation();
+      update(e.clientX, e.clientY);
+    });
+    zone.addEventListener('pointerup', end);
+    zone.addEventListener('pointercancel', end);
+    zone.addEventListener('lostpointercapture', (e) => {
+      if (this.stickPointer === e.pointerId) end(e as PointerEvent);
+    });
+    zone.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    });
   }
 
   show(visible: boolean): void {
@@ -540,7 +709,7 @@ export class HudView {
 
   private updateAbilityAria(refs: AbilityRefs): void {
     if (!refs.lastHero) return;
-    const keys = keysFor(this.aimMode).abilities;
+    const keys = keysFor(this.touchMode ? 'touch' : this.aimMode).abilities;
     const key = refs.slot === 'q' ? keys[0] : keys[1];
     const cooling = refs.lastCooling === true;
     const cdText = refs.lastCdText ?? '';
@@ -1011,13 +1180,21 @@ export class HudView {
   }
 
   private updateTame(tame: HudState['tamePrompt']): void {
+    const labelSpan = this.tame.el.querySelector('.tame-label span') as HTMLElement | null;
+    if (labelSpan) {
+      const text = this.touchMode ? keysFor('touch').texts.tamePrompt : 'Hold F to tame';
+      if (labelSpan.textContent !== text) labelSpan.textContent = text;
+    }
     if (!tame) {
+      this.touchTameBtn.hidden = true;
+      this.touchTameBtn.classList.remove('is-pressed');
       if (this.lastTameActive) {
         this.tame.el.hidden = true;
         this.lastTameActive = false;
       }
       return;
     }
+    this.touchTameBtn.hidden = false;
     if (!this.lastTameActive) {
       this.tame.el.hidden = false;
       this.lastTameActive = true;

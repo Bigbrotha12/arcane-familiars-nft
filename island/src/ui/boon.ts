@@ -5,6 +5,7 @@ import { icon } from './icons.ts';
 import { createPadListener } from './gamepad.ts';
 import { prefersReducedMotion } from './format.ts';
 import { boonBurstMarkup, emblemMarkup } from './icons.ts';
+import { boonPickAria, type KeyMode } from './keys.ts';
 
 const RARITY_LABEL: Record<Rarity, string> = {
   common: 'Common',
@@ -22,6 +23,9 @@ export class BoonScreen {
   private cardsEl: HTMLElement;
   private subEl: HTMLElement;
   private cards: CardRef[] = [];
+  private padHintEl: HTMLElement;
+  private padHintMarkup = '';
+  private keyMode: KeyMode = 'auto';
   private resolve: ((id: string) => void) | null = null;
   private stopPad: (() => void) | null = null;
   private keyHandler: ((e: KeyboardEvent) => void) | null = null;
@@ -56,6 +60,23 @@ export class BoonScreen {
       </div>`;
     this.cardsEl = this.layer.querySelector('.boon-cards') as HTMLElement;
     this.subEl = this.layer.querySelector('.boon-sub') as HTMLElement;
+    this.padHintEl = this.layer.querySelector('.boon-pad-hint') as HTMLElement;
+    this.padHintMarkup = this.padHintEl.innerHTML;
+  }
+
+  setAimMode(mode: KeyMode): void {
+    if (mode !== 'auto' && mode !== 'mouse' && mode !== 'touch') return;
+    if (this.keyMode === mode) return;
+    this.keyMode = mode;
+    this.padHintEl.innerHTML = mode === 'touch' ? 'Tap a card to choose' : this.padHintMarkup;
+    this.cards.forEach((card, i) => card.button.setAttribute('aria-label', this.cardAria(card.boon, i)));
+  }
+
+  private cardAria(boon: Boon, index: number): string {
+    const info = elementInfo(boon.element);
+    const rarity: Rarity = boon.rarity in RARITY_LABEL ? boon.rarity : 'common';
+    const desc = boon.description.trim().endsWith('.') ? boon.description.trim() : `${boon.description.trim()}.`;
+    return `${boon.name}. ${RARITY_LABEL[rarity]} ${boon.element ? info.label : 'arcane'} boon. ${desc} ${boonPickAria(this.keyMode, index + 1)}`;
   }
 
   choose(choices: Boon[]): Promise<string> {
@@ -173,15 +194,10 @@ export class BoonScreen {
       (button.querySelector('.tag-gem') as HTMLElement).style.background = info.color;
       (button.querySelector('.boon-name') as HTMLElement).textContent = boon.name;
       (button.querySelector('.boon-desc') as HTMLElement).textContent = boon.description;
-      const desc = boon.description.trim().endsWith('.') ? boon.description.trim() : `${boon.description.trim()}.`;
-      button.setAttribute(
-        'aria-label',
-        `${boon.name}. ${RARITY_LABEL[rarity]} ${boon.element ? info.label : 'arcane'} boon. ${desc} Press ${i + 1} to choose.`
-      );
-
-      button.addEventListener('click', () => this.pickIndex(i));
+      button.setAttribute('aria-label', this.cardAria(boon, i));
       if (!prefersReducedMotion()) {
         button.addEventListener('pointermove', (ev) => {
+          if (ev.pointerType === 'touch') return;
           const rect = button.getBoundingClientRect();
           const nx = (ev.clientX - rect.left) / rect.width - 0.5;
           const ny = (ev.clientY - rect.top) / rect.height - 0.5;

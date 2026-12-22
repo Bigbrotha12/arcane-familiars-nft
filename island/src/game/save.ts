@@ -11,8 +11,20 @@ export interface SaveData {
 
 export const SAVE_KEY = 'arcane-familiars-island-save-v1';
 
+function touchDevice(): boolean {
+  try {
+    return (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(pointer: coarse)').matches
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function defaultSettings(): Settings {
-  return { music: 0.7, sfx: 0.85, shake: true, quality: 'high', aim: 'auto' };
+  return { music: 0.7, sfx: 0.85, shake: true, quality: touchDevice() ? 'low' : 'high', aim: 'auto' };
 }
 
 export function starterTeam(): PlayableId[] {
@@ -77,7 +89,7 @@ export function loadSave(): SaveData {
       music: typeof s.music === 'number' ? Math.min(1, Math.max(0, s.music)) : base.settings.music,
       sfx: typeof s.sfx === 'number' ? Math.min(1, Math.max(0, s.sfx)) : base.settings.sfx,
       shake: typeof s.shake === 'boolean' ? s.shake : base.settings.shake,
-      quality: s.quality === 'low' ? 'low' : 'high',
+      quality: s.quality === 'low' || s.quality === 'high' ? s.quality : base.settings.quality,
       aim: s.aim === 'mouse' ? 'mouse' : 'auto',
     };
     const cleanTamed = Array.from(new Set(tamed));
