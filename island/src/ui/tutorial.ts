@@ -4,7 +4,7 @@ import { clearChildren, keycapEl } from './dom.ts';
 import { clamp, progressRatio } from './format.ts';
 import { gemMarkup, icon } from './icons.ts';
 import { elementInfo } from './data.ts';
-import { BASE_REACTIONS, LESSON_ORDER, lessonContent } from './lessons.ts';
+import { BASE_REACTIONS, LESSON_ORDER, TOUCH_LESSONS, lessonContent } from './lessons.ts';
 
 export class TutorialPanel {
   readonly layer: HTMLElement;
@@ -88,6 +88,7 @@ export class TutorialPanel {
       if (this.current) {
         this.current = null;
         this.layer.hidden = true;
+        this.point(null);
         this.card.classList.remove('is-done');
         this.lastDone = false;
       }
@@ -132,6 +133,7 @@ export class TutorialPanel {
       this.lastDone = view.done;
       this.card.classList.toggle('is-done', view.done);
     }
+    this.point(view.done ? null : step);
     const content = lessonContent(step, this.aimMode);
     const announce = view.done
       ? `${content.title} — done!`
@@ -140,6 +142,14 @@ export class TutorialPanel {
       this.lastAnnounce = announce;
       this.announceEl.textContent = announce;
     }
+  }
+
+  /** Names the running lesson on the UI root, so the control it is about can pulse on touch screens. */
+  private point(step: TutorialStepId | null): void {
+    const root = this.layer.parentElement;
+    if (!root || (root.dataset.lesson ?? null) === step) return;
+    if (step) root.dataset.lesson = step;
+    else delete root.dataset.lesson;
   }
 
   private normalizedStep(view: TutorialView): TutorialStepId {
@@ -151,9 +161,7 @@ export class TutorialPanel {
     this.card.dataset.step = step;
     this.iconEl.innerHTML = icon(content.icon);
     this.titleEl.textContent = content.title;
-    // The phone strip has room for the action only; the Field Guide keeps the full text.
-    this.bodyEl.textContent =
-      mode === 'touch' && step === 'tame' ? keysFor('touch').texts.lessonTameShort : content.body;
+    this.bodyEl.textContent = mode === 'touch' ? TOUCH_LESSONS[step] : content.body;
     clearChildren(this.keysEl);
     for (const group of content.keyGroups) {
       const row = document.createElement('span');

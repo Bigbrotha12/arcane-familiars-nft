@@ -38,7 +38,6 @@ export interface KeyLayout {
     lessonDodge: string;
     lessonReact: string;
     lessonTame: string;
-    lessonTameShort: string;
   };
 }
 
@@ -86,7 +85,6 @@ const AUTO: KeyLayout = {
       'Hits leave an element on the enemy. Swap to a different familiar to set it off. The gem over the bar shows the element left.',
     lessonTame:
       'Weakened familiars waver, with a golden bar. Stay close and hold F. They join you as allies that fight for you, and taming brings back a fallen familiar. Clearing an islet also revives the fallen. Walk near crystals to collect them.',
-    lessonTameShort: 'Weakened familiars waver, with a golden bar. Stay close and hold Tame to make a friend.',
   },
 };
 
@@ -127,7 +125,6 @@ const MOUSE: KeyLayout = {
       'Hits leave an element on the enemy. Swap to a different familiar to set it off. The gem over the bar shows the element left.',
     lessonTame:
       'Weakened familiars waver, with a golden bar. Stay close and hold F. They join you as allies that fight for you, and taming brings back a fallen familiar. Clearing an islet also revives the fallen. Walk near crystals to collect them.',
-    lessonTameShort: 'Weakened familiars waver, with a golden bar. Stay close and hold Tame to make a friend.',
   },
 };
 
@@ -171,7 +168,6 @@ const TOUCH: KeyLayout = {
       'Hits leave an element on the enemy. Tap a different familiar to set it off. The gem over the bar shows the element left.',
     lessonTame:
       'Weakened familiars waver, with a golden bar. Stay close and hold Tame. They join you as allies that fight for you, and taming brings back a fallen familiar. Clearing an islet also revives the fallen. Walk near crystals to collect them.',
-    lessonTameShort: 'Weakened familiars waver, with a golden bar. Stay close and hold Tame to make a friend.',
   },
 };
 
