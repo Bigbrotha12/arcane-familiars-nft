@@ -88,11 +88,11 @@ own name and an extra on top:
 
 | Pair | Combo | Extra |
 | --- | --- | --- |
-| fire + wind | Firestorm | Gale, and sets the ground alight, radius 2.5 |
+| fire + wind | Firestorm | Gale, and burns every enemy it catches |
 | water + wind | Maelstrom | Gale, and leaves water, radius 3 |
 | light + wind | Aurora | Gale, and abilities recharge 30% faster for 3 s |
-| fire + earth | Magma Burst | Bloom, and fire under the rooted enemies, radius 2.2 |
-| light + earth | Crystal Bloom | Bloom, and five shards of 8 damage that also light crystals |
+| fire + earth | Magma Burst | Bloom, and the rooted enemies burn |
+| light + earth | Crystal Bloom | Bloom, and five shards that hit other enemies and light crystals |
 
 **Combo book** in the pause menu: ten slots, name and effect hidden until found, saved. A first discovery shows a banner.
 

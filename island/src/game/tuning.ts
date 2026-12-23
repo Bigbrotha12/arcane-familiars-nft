@@ -824,12 +824,37 @@ export function tokensForIslet(islet: number): number {
 
 export type ReactionKind = 'steam' | 'prism' | 'solar' | 'gale' | 'bloom';
 
+export type ComboId =
+  'steam' | 'prism' | 'solar' | 'gale' | 'bloom' | 'firestorm' | 'maelstrom' | 'aurora' | 'magma' | 'crystalBloom';
+
 export const REACTION_NAMES: Record<ReactionKind, string> = {
   steam: 'Steam Burst!',
   prism: 'Prism Arc!',
   solar: 'Solar Flare!',
   gale: 'Gale!',
   bloom: 'Bloom!',
+};
+
+/** What the five named wind and earth combos add on top of Gale and Bloom. */
+export const COMBO_EXTRAS = {
+  burnSeconds: 3,
+  burnDps: 5,
+  firestormRadius: 2.5,
+  auroraSeconds: 3,
+  shardDamage: 6,
+} as const;
+
+export const COMBO_NAMES: Record<ComboId, string> = {
+  steam: 'Steam Burst!',
+  prism: 'Prism Arc!',
+  solar: 'Solar Flare!',
+  gale: 'Gale!',
+  bloom: 'Bloom!',
+  firestorm: 'Firestorm!',
+  maelstrom: 'Maelstrom!',
+  aurora: 'Aurora!',
+  magma: 'Magma Burst!',
+  crystalBloom: 'Crystal Bloom!',
 };
 
 export function reactionKind(a: Element, b: Element): ReactionKind | null {
@@ -840,6 +865,27 @@ export function reactionKind(a: Element, b: Element): ReactionKind | null {
     (b === 'earth' && (a === 'fire' || a === 'water' || a === 'light'))
   )
     return 'bloom';
+  if ((a === 'fire' && b === 'water') || (a === 'water' && b === 'fire')) return 'steam';
+  if ((a === 'water' && b === 'light') || (a === 'light' && b === 'water')) return 'prism';
+  if ((a === 'fire' && b === 'light') || (a === 'light' && b === 'fire')) return 'solar';
+  return null;
+}
+
+export function comboId(a: Element, b: Element): ComboId | null {
+  if (a === b) return null;
+  if (a === 'wind' || b === 'wind') {
+    const other = a === 'wind' ? b : a;
+    if (other === 'fire') return 'firestorm';
+    if (other === 'water') return 'maelstrom';
+    if (other === 'light') return 'aurora';
+    return 'gale';
+  }
+  if (a === 'earth' || b === 'earth') {
+    const other = a === 'earth' ? b : a;
+    if (other === 'fire') return 'magma';
+    if (other === 'light') return 'crystalBloom';
+    return 'bloom';
+  }
   if ((a === 'fire' && b === 'water') || (a === 'water' && b === 'fire')) return 'steam';
   if ((a === 'water' && b === 'light') || (a === 'light' && b === 'water')) return 'prism';
   if ((a === 'fire' && b === 'light') || (a === 'light' && b === 'fire')) return 'solar';
@@ -1075,6 +1121,38 @@ export const BOON_DEFS: BoonDef[] = [
     rarity: 'common',
     description: 'Triggering a reaction refunds half of your remaining ability cooldowns.',
   },
+  {
+    id: 'longEcho',
+    name: 'Long Echo',
+    element: 'light',
+    rarity: 'common',
+    stage: 'caves',
+    description: 'Resonance crystals stay lit twice as long.',
+  },
+  {
+    id: 'echoChamber',
+    name: 'Echo Chamber',
+    element: 'light',
+    rarity: 'rare',
+    stage: 'caves',
+    description: 'Echo beams strike four nearby enemies instead of two.',
+  },
+  {
+    id: 'caveIn',
+    name: 'Cave-In',
+    element: 'earth',
+    rarity: 'rare',
+    stage: 'caves',
+    description: 'A perfect dodge drops a stalactite on the attacker.',
+  },
+  {
+    id: 'lanternHeart',
+    name: 'Lantern Heart',
+    element: 'light',
+    rarity: 'epic',
+    stage: 'caves',
+    description: 'You count as a lit crystal: combos near you echo through the dark.',
+  },
 ];
 
 export const BOON_BY_ID: Record<string, BoonDef> = Object.fromEntries(BOON_DEFS.map((b) => [b.id, b]));
@@ -1096,6 +1174,11 @@ export function boonUsefulForTeam(id: string, team: readonly PlayableId[]): bool
       return has('cinderKit') && has('rippleDrake');
     case 'supercell':
       return has('rippleDrake') && has('cometPup');
+    case 'longEcho':
+    case 'echoChamber':
+    case 'caveIn':
+    case 'lanternHeart':
+      return true;
     default:
       return true;
   }
@@ -1118,4 +1201,8 @@ export const BOON_PREFS = [
   'prismHeart',
   'chainSpark',
   'stoneheart',
+  'longEcho',
+  'echoChamber',
+  'caveIn',
+  'lanternHeart',
 ];

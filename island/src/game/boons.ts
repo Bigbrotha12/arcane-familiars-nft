@@ -56,7 +56,11 @@ export type BoonFlag =
   | 'stoneheart'
   | 'bramblePact'
   | 'prismHeart'
-  | 'chainSpark';
+  | 'chainSpark'
+  | 'longEcho'
+  | 'echoChamber'
+  | 'caveIn'
+  | 'lanternHeart';
 
 export function hasBoon(boons: ReadonlySet<string>, id: BoonFlag): boolean {
   return boons.has(id);

@@ -537,7 +537,21 @@ export interface GoneRecord {
 }
 
 export interface GameEvent {
-  type: 'tamed' | 'arenaCleared' | 'bossPurified' | 'defeat' | 'arenaStarted' | 'bossStarted' | 'heroDown' | 'revived';
+  type:
+    | 'tamed'
+    | 'arenaCleared'
+    | 'bossPurified'
+    | 'defeat'
+    | 'arenaStarted'
+    | 'bossStarted'
+    | 'heroDown'
+    | 'revived'
+    | 'combo'
+    | 'curioBoon';
+  /** Combo id for 'combo'. */
+  id?: string;
+  /** How many power-ups to choose from, for 'curioBoon'. */
+  choices?: number;
   wild?: WildId;
   name?: string;
   islet?: number;

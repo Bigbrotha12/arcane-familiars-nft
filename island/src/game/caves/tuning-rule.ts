@@ -1,0 +1,46 @@
+export const RULE_TUNING = {
+  crystal: {
+    lightRange: 2,
+    hitRadius: 0.6,
+    lightDuration: 16,
+    longEchoMul: 2,
+    lightRadius: 9,
+    heroLightRadius: 7,
+    maxLights: 8,
+    echoComboRange: 6,
+    echoDelay: 0.35,
+    echoTargets: 2,
+    echoChamberTargets: 4,
+    echoCrystalRange: 7,
+    echoDamage: 14,
+    echoCooldown: 1.5,
+    resonanceDamage: 26,
+    resonanceStagger: 1,
+    resonanceLockout: 20,
+  },
+  stalactite: {
+    radius: 2.2,
+    warnTime: 1.1,
+    heroDamage: 14,
+    enemyDamage: 60,
+    enemyStagger: 1,
+    arena2Interval: 7,
+    arena3Interval: 5,
+    slamCooldown: 4,
+    aimRange: 8,
+    lingerTime: 0.9,
+  },
+  curio: {
+    range: 2.2,
+    holdTime: 1.1,
+    poolHp: 20,
+    minHp: 1,
+    poolChoices: 2,
+    offset: 0,
+  },
+} as const;
+
+export const CURIO_PROMPTS = {
+  pool: 'Hold the tame button: every familiar gives 20 HP, never below 1, and you choose one of two power-ups.',
+  nest: 'Hold the tame button: a small familiar joins you for this run.',
+} as const;

@@ -135,6 +135,7 @@ export class Game {
   gustZones: GustZone[] = [];
   ringAttacks: RingAttack[] = [];
   bondedT = 0;
+  auroraT = 0;
   paused = false;
   surfaceTick = 0;
   impact = new ImpactAccumulator();
@@ -283,6 +284,7 @@ export class Game {
     this.gustZones = [];
     this.ringAttacks = [];
     this.bondedT = 0;
+    this.auroraT = 0;
     this.paused = false;
     this.surfaceTick = 0;
     this.impact = new ImpactAccumulator();
@@ -786,6 +788,19 @@ export class Game {
       c.flashSeq++;
       if (c.hp <= 0) this.breakCrystal(c);
     }
+    this.crystalRuleHit(x, z, r, damage);
+  }
+
+  private crystalRuleHit(x: number, z: number, r: number, damage: number): void {
+    const rule = this.rule as
+      (StageRule & { damageCrystalsAt?: (game: Game, x: number, z: number, r: number, damage: number) => void }) | null;
+    rule?.damageCrystalsAt?.(this, x, z, r, damage);
+  }
+
+  updateCurio(hero: HeroState, held: boolean, dt: number): void {
+    const rule = this.rule as
+      (StageRule & { curioInteraction?: (game: Game, hero: HeroState, held: boolean, dt: number) => void }) | null;
+    rule?.curioInteraction?.(this, hero, held, dt);
   }
 
   private breakCrystal(c: CrystalState): void {
@@ -1053,6 +1068,14 @@ export class Game {
     const prevQ = prevActive.cooldowns.q;
     const prevE = prevActive.cooldowns.e;
     tickHeroTimers(this, dt);
+    if (this.auroraT > 0) {
+      this.auroraT = Math.max(0, this.auroraT - dt);
+      const bonus = dt * 0.3;
+      for (const h of this.heroes) {
+        if (h.cooldowns.q > 0) h.cooldowns.q = Math.max(0, h.cooldowns.q - bonus);
+        if (h.cooldowns.e > 0) h.cooldowns.e = Math.max(0, h.cooldowns.e - bonus);
+      }
+    }
     if (prevQ > 0 && prevActive.cooldowns.q <= 0) this.abilityReady(prevActive, 'q');
     if (prevE > 0 && prevActive.cooldowns.e <= 0) this.abilityReady(prevActive, 'e');
     this.tameTarget = null;
@@ -1169,12 +1192,15 @@ export class Game {
           this.removeProjectile(p, i, true);
           continue;
         }
+        this.crystalRuleHit(p.x, p.z, p.radius + 0.15, p.damage);
         for (const e of this.enemies) {
           if (e.state === 'dead' || e.graceT > 0 || e.state === 'purified') continue;
           if (p.hitIds.has(e.id)) continue;
           if (dist(e.x, e.z, p.x, p.z) <= p.radius + e.radius) {
             p.hitIds.add(e.id);
             const isAssist = p.source === 'assist';
+            // Shards are the result of a combo; marking would let one combo set off the next.
+            const isComboShard = p.source === 'crystalBloom';
             if (
               isAssist &&
               e.wavering &&
@@ -1191,8 +1217,8 @@ export class Game {
               continue;
             const dx = p.vx / (p.speed || 1);
             const dz = p.vz / (p.speed || 1);
-            const dealt = damageEnemy(this, e, p.damage, isAssist ? null : p.element, p.source, {
-              heroHit: !isAssist,
+            const dealt = damageEnemy(this, e, p.damage, isAssist || isComboShard ? null : p.element, p.source, {
+              heroHit: !isAssist && !isComboShard,
               knockback: isAssist ? 0.3 : 0.35,
               dirX: dx,
               dirZ: dz,
