@@ -3,14 +3,20 @@ import type { WebGLRenderer } from 'three';
 import type {
   AudioSystem,
   Boon,
+  ComboEntry,
   Element,
   HudState,
+  Mood,
+  MusicSet,
   MusicState,
   ProjectileView,
   RunSummary,
   Settings,
   SfxName,
   Stage,
+  StageCard,
+  StageId,
+  StoryCard,
   SurfaceSample,
   TelegraphShape,
   TelegraphView,
@@ -29,9 +35,9 @@ import type { Islet } from '../../core/contracts.ts';
 
 const BRIDGE_RIM = 1.6;
 
-function bridgeInfo(i: number): { ax: number; az: number; bx: number; bz: number } | null {
-  const a = DEFAULT_ISLETS[i];
-  const b = DEFAULT_ISLETS[i + 1];
+function bridgeInfo(i: number, islets: readonly Islet[]): { ax: number; az: number; bx: number; bz: number } | null {
+  const a = islets[i];
+  const b = islets[i + 1];
   if (!a || !b) return null;
   const dx = b.x - a.x;
   const dz = b.z - a.z;
@@ -74,16 +80,24 @@ interface StubWetPatch {
   chargeT: number;
 }
 
-export function createStubWorld(opts: { instantBridges?: boolean } = {}): StubWorld {
+export function createStubWorld(opts?: { instantBridges?: boolean; layout?: readonly Islet[] }): StubWorld;
+export function createStubWorld(layout: readonly Islet[]): StubWorld;
+export function createStubWorld(
+  optsOrLayout: { instantBridges?: boolean; layout?: readonly Islet[] } | readonly Islet[] = {}
+): StubWorld {
+  const opts =
+    optsOrLayout && (Array.isArray(optsOrLayout) || typeof optsOrLayout !== 'object')
+      ? { layout: optsOrLayout as readonly Islet[] }
+      : (optsOrLayout as { instantBridges?: boolean; layout?: readonly Islet[] });
   const instant = opts.instantBridges ?? true;
   const bridgeOpen = [false, false, false, false];
   const bloom = [1, 0, 0, 0, 0];
-  const islets: readonly Islet[] = DEFAULT_ISLETS;
+  const islets: readonly Islet[] = opts.layout ?? DEFAULT_ISLETS;
   const burns: StubBurnPatch[] = [];
   const wets: StubWetPatch[] = [];
   let steamCd = 0;
   const pointOnBridge = (x: number, z: number, i: number): boolean => {
-    const b = bridgeInfo(i);
+    const b = bridgeInfo(i, islets);
     if (!b) return false;
     const dx = b.bx - b.ax;
     const dz = b.bz - b.az;
@@ -105,7 +119,10 @@ export function createStubWorld(opts: { instantBridges?: boolean } = {}): StubWo
     return false;
   };
   const api: StubWorld = {
+    stage: 'meadow',
     root: new Group(),
+    dispose(): void {},
+    setLights(): void {},
     islets,
     openCount: 0,
     bridgeOpen,
@@ -290,8 +307,13 @@ export interface VfxStats {
   lastNumber: string | null;
   lastNumberStyle: string | null;
   lastNumberY: number;
+  numberTexts: string[];
   destroyedProjectiles: number;
   destroyedTelegraphs: number;
+  activeTelegraphs: number;
+  telegraphHostile: boolean[];
+  beamWidths: (number | undefined)[];
+  beamCalls: { from: () => Vector3; to: () => Vector3; color: number; seconds: number; width?: number }[];
   burstNames: Map<string, number>;
 }
 
@@ -310,8 +332,13 @@ export function createStubVfx(): StubVfx {
     lastNumber: null,
     lastNumberStyle: null,
     lastNumberY: 0,
+    numberTexts: [],
     destroyedProjectiles: 0,
     destroyedTelegraphs: 0,
+    activeTelegraphs: 0,
+    telegraphHostile: [],
+    beamWidths: [],
+    beamCalls: [],
     burstNames: new Map(),
   };
   return {
@@ -331,21 +358,31 @@ export function createStubVfx(): StubVfx {
         },
       };
     },
-    telegraph(shape: TelegraphShape, _hostile: boolean, _color?: number): TelegraphView {
+    telegraph(shape: TelegraphShape, hostile: boolean, color?: number): TelegraphView {
       stats.telegraphs++;
+      stats.activeTelegraphs++;
+      stats.telegraphHostile.push(hostile);
       void shape;
+      void color;
+      let destroyed = false;
       return {
         setProgress(_t: number): void {},
         destroy(): void {
+          if (destroyed) return;
+          destroyed = true;
           stats.destroyedTelegraphs++;
+          stats.activeTelegraphs--;
         },
       };
     },
-    beam(_from: () => Vector3, _to: () => Vector3, _color: number, _seconds: number): void {
+    beam(from: () => Vector3, to: () => Vector3, color: number, seconds: number, width?: number): void {
       stats.beams++;
+      stats.beamWidths.push(width);
+      stats.beamCalls.push({ from, to, color, seconds, width });
     },
     damageNumber(position: Vector3, text: string, style: string): void {
       stats.numbers++;
+      stats.numberTexts.push(text);
       stats.lastNumber = text;
       stats.lastNumberStyle = style;
       stats.lastNumberY = position.y;
@@ -358,6 +395,7 @@ export interface StubAudio extends AudioSystem {
   played: { name: SfxName; gain: number }[];
   loops: Set<string>;
   music: MusicState;
+  musicSet: MusicSet;
   volumes: { music: number; sfx: number };
   muted: boolean;
   count(name: SfxName): number;
@@ -370,6 +408,7 @@ export function createStubAudio(): StubAudio {
     played,
     loops,
     music: 'none',
+    musicSet: 'meadow',
     volumes: { music: 0.7, sfx: 0.85 },
     muted: false,
     async unlock(): Promise<void> {},
@@ -381,6 +420,10 @@ export function createStubAudio(): StubAudio {
     },
     setMusic(state: MusicState): void {
       this.music = state;
+    },
+    setMusicSet(set: MusicSet): Promise<void> {
+      this.musicSet = set;
+      return Promise.resolve();
     },
     setListener(_x: number, _z: number): void {},
     setVolumes(volumes: { music: number; sfx: number }): void {
@@ -449,7 +492,7 @@ export function createStubStage(): StubStage {
     punchZoom(amount: number): void {
       punches.push(amount);
     },
-    setMood(mood: 'title' | 'meadow' | 'boss' | 'victory'): void {
+    setMood(mood: Mood): void {
       stub.mood = mood;
     },
     cursorToGround(ndcX: number, ndcY: number, y: number, out: Vector3): Vector3 {
@@ -488,11 +531,16 @@ export interface StubUi extends UiSystem {
   pauseTeams: import('../../core/contracts.ts').PlayableId[][];
   assistAttacks: number;
   gateResolve: (() => void) | null;
-  summaryResult: 'retry' | 'title' | 'pending';
+  summaryResult: 'retry' | 'title' | 'next' | 'pending';
   titleResolve: ((r?: 'play' | 'tutorial') => void) | null;
-  summaryResolve: ((v: 'retry' | 'title') => void) | null;
+  summaryResolve: ((v: 'retry' | 'title' | 'next') => void) | null;
   pauseQueue: { action: 'resume' | 'restart' | 'title'; settings: Settings }[];
   boonPick: ((choices: Boon[]) => string) | null;
+  storyCards: StoryCard[];
+  fadeCalls: boolean[];
+  mapCalls: { stages: StageCard[]; current: StageId }[];
+  mapResult: StageId | null | undefined;
+  pauseCombos: (ComboEntry[] | undefined)[];
 }
 
 export function createStubUi(): StubUi {
@@ -525,6 +573,11 @@ export function createStubUi(): StubUi {
     summaryResolve: null,
     pauseQueue: [],
     boonPick: null,
+    storyCards: [],
+    fadeCalls: [],
+    mapCalls: [],
+    mapResult: undefined,
+    pauseCombos: [],
     onTutorialSkip: null,
     showGate(): Promise<void> {
       ui.gateCalls++;
@@ -571,18 +624,36 @@ export function createStubUi(): StubUi {
     hint(text: string | null): void {
       ui.hints.push(text);
     },
-    showSummary(summary: RunSummary): Promise<'retry' | 'title'> {
+    showSummary(summary: RunSummary): Promise<'retry' | 'title' | 'next'> {
       ui.summaries.push(summary);
-      return new Promise<'retry' | 'title'>((resolve) => {
+      return new Promise<'retry' | 'title' | 'next'>((resolve) => {
         ui.summaryResolve = resolve;
       });
     },
+    fade(covered: boolean): Promise<void> {
+      ui.fadeCalls.push(covered);
+      return Promise.resolve();
+    },
+    showStory(card: StoryCard): Promise<void> {
+      ui.storyCards.push(card);
+      return Promise.resolve();
+    },
+    showStageMap(stages: StageCard[], current: StageId): Promise<StageId | null> {
+      ui.mapCalls.push({
+        stages: stages.map((c) => ({ ...c, found: c.found.slice(), wilds: c.wilds.slice() })),
+        current,
+      });
+      return Promise.resolve(ui.mapResult === undefined ? current : ui.mapResult);
+    },
     showPause(
       settings: Settings,
-      team: import('../../core/contracts.ts').PlayableId[]
+      team: import('../../core/contracts.ts').PlayableId[],
+      _boons: Boon[] = [],
+      combos?: ComboEntry[]
     ): Promise<{ action: 'resume' | 'restart' | 'title'; settings: Settings }> {
       ui.pauseShown.push(settings);
       ui.pauseTeams.push([...team]);
+      ui.pauseCombos.push(combos);
       const next = ui.pauseQueue.shift();
       return Promise.resolve(next ?? { action: 'resume', settings });
     },
@@ -603,6 +674,10 @@ export function createFreshSave(): SaveData {
     bestSeconds: null,
     tutorialDone: false,
     settings: defaultSettings(),
+    stages: {},
+    combos: [],
+    storySeen: [],
+    lastStage: 'meadow',
   };
 }
 

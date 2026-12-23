@@ -1,15 +1,21 @@
-import type { AudioSystem, MusicState, SfxName } from '../core/contracts.ts';
+import type { AudioSystem, MusicSet, MusicState, SfxName } from '../core/contracts.ts';
 import {
   BIG_HITS,
+  CAVES_FOOTSTEP_ECHO,
   DEFAULT_LISTENER_REF,
   MAX_VOICES_PER_SOUND,
   MAX_VOICES_TOTAL,
+  MUSIC_SET_CROSSFADE,
   PITCH_JITTER,
   SFX_GAIN,
   SFX_NAMES,
+  SFX_VOICE_LIMITS,
+  ambientEntryFor,
   mergeManifest,
   fallbackManifest,
+  musicEntryFor,
   musicSliderGain,
+  setFileList,
   sfxSliderGain,
 } from './config.ts';
 import type { AudioManifest, MusicEntry, SfxEntry } from './config.ts';
@@ -19,6 +25,7 @@ export interface AudioDebugState {
   contextState: string;
   manifestLoaded: boolean;
   musicState: MusicState;
+  musicSet: MusicSet;
   currentState: MusicState;
   currentFiles: string[];
   loadedBuffers: number;
@@ -66,6 +73,7 @@ interface Voice {
   name: SfxName;
   source: AudioBufferSourceNode;
   gain: GainNode;
+  baseGain: number;
   panner: StereoPannerNode | null;
   loop: boolean;
   startedAt: number;
@@ -74,6 +82,7 @@ interface Voice {
 
 interface ActiveTrack {
   state: MusicState;
+  set: MusicSet;
   entry: MusicEntry;
   trackGain: GainNode;
   intensityGain: GainNode | null;
@@ -92,6 +101,16 @@ interface DuckEnvelope {
   amount: number;
   hold: number;
   release: number;
+}
+
+interface AmbienceVoice {
+  source: AudioBufferSourceNode;
+  gain: GainNode;
+  set: MusicSet;
+}
+
+function isSetState(state: MusicState): boolean {
+  return state === 'explore' || state === 'battle' || state === 'boss';
 }
 
 const AMBIENT_BASE: Record<MusicState, number> = {
@@ -134,15 +153,22 @@ export class AudioEngine implements AudioSystemExt {
   private unlockPromise: Promise<void> | null = null;
   private touchMode = false;
   private manifestLoaded = false;
+  private ready = false;
+  private pendingSetLoad: MusicSet | null = null;
   private manifest: AudioManifest = fallbackManifest();
   private desiredMusic: MusicState = 'title';
+  private musicSet: MusicSet = 'meadow';
+  private appliedSet: MusicSet = 'meadow';
   private currentState: MusicState = 'none';
   private current: ActiveTrack | null = null;
   private switchToken = 0;
+  private setToken = 0;
   private lastCrossfadeDelay = 0;
 
-  private buffers = new Map<string, AudioBuffer | null>();
+  private buffers = new Map<string, AudioBuffer>();
+  private failed = new Set<string>();
   private loading = new Map<string, Promise<AudioBuffer | null>>();
+  private releaseTimers = new Map<MusicSet, ReturnType<typeof setTimeout>>();
   private voices: Voice[] = [];
   private nextVoiceId = 1;
 
@@ -158,6 +184,9 @@ export class AudioEngine implements AudioSystemExt {
   private ambienceLevel = 1;
   private ambienceStarted = false;
   private ambienceSource: AudioBufferSourceNode | null = null;
+  private ambienceSet: MusicSet | null = null;
+  private ambienceVoices: AmbienceVoice[] = [];
+  private ambienceToken = 0;
 
   private prefetchStarted = false;
   private errors: string[] = [];
@@ -205,6 +234,7 @@ export class AudioEngine implements AudioSystemExt {
       const Ctor = w?.AudioContext ?? w?.webkitAudioContext;
       if (!Ctor) {
         this.unlocked = true;
+        this.ready = true;
         return;
       }
       let ctx: AudioContext;
@@ -227,17 +257,23 @@ export class AudioEngine implements AudioSystemExt {
       }
       await this.loadManifest();
       this.manifestLoaded = true;
-      // Title music is decoded and started before anything else is fetched.
+      // Title music is decoded before anything else is fetched.
       const state = this.desiredMusic;
       if (state !== 'none') {
         const titleEntry = this.manifest.music.title;
         if (titleEntry) await this.preloadMusicEntry(titleEntry);
-        await this.performSwitch(state);
       }
+      const pendingSet = this.pendingSetLoad;
+      this.pendingSetLoad = null;
+      if (pendingSet && pendingSet === this.musicSet) await this.loadSet(pendingSet);
+      if (state !== 'none') await this.performSwitch(state);
+      this.appliedSet = this.musicSet;
+      this.ready = true;
       this.updateAmbienceTarget();
       void this.ensureAmbience();
       this.schedulePrefetch();
     } catch (err) {
+      this.ready = true;
       this.unlocked = true;
       this.recordError('unlock', err);
     }
@@ -299,7 +335,8 @@ export class AudioEngine implements AudioSystemExt {
   }
 
   private loadBuffer(relPath: string): Promise<AudioBuffer | null> {
-    if (this.buffers.has(relPath)) return Promise.resolve(this.buffers.get(relPath) ?? null);
+    const cached = this.buffers.get(relPath);
+    if (cached) return Promise.resolve(cached);
     const pending = this.loading.get(relPath);
     if (pending) return pending;
     const ctx = this.ctx;
@@ -311,10 +348,13 @@ export class AudioEngine implements AudioSystemExt {
         const data = await res.arrayBuffer();
         const buffer = await ctx.decodeAudioData(data);
         this.buffers.set(relPath, buffer);
+        this.failed.delete(relPath);
         return buffer;
       } catch (err) {
-        this.buffers.set(relPath, null);
-        this.recordError(`load ${relPath}`, err);
+        if (!this.failed.has(relPath)) {
+          this.failed.add(relPath);
+          this.recordError(`load ${relPath}`, err);
+        }
         return null;
       } finally {
         this.loading.delete(relPath);
@@ -328,7 +368,12 @@ export class AudioEngine implements AudioSystemExt {
     const paths = [...entry.files];
     if (entry.fanfare) paths.push(entry.fanfare);
     await Promise.all(paths.map((p) => this.loadBuffer(p)));
-    return entry.files.some((f) => this.buffers.get(f) != null);
+    return entry.files.every((f) => this.buffers.has(f));
+  }
+
+  private async loadSet(set: MusicSet): Promise<void> {
+    const paths = setFileList(this.manifest, set);
+    await Promise.all(paths.map((path) => this.loadBuffer(path)));
   }
 
   private schedulePrefetch(): void {
@@ -347,15 +392,21 @@ export class AudioEngine implements AudioSystemExt {
     for (const ambient of Object.values(this.manifest.ambient)) {
       for (const file of ambient.files) queue.push(file);
     }
+    const meadowFiles = new Set(setFileList(this.manifest, 'meadow'));
     const step = (index: number): void => {
       if (index >= queue.length || !this.ctx) return;
       const path = queue[index];
+      if (meadowFiles.has(path) && this.musicSet !== 'meadow') {
+        step(index + 1);
+        return;
+      }
       if (this.buffers.has(path)) {
         step(index + 1);
         return;
       }
       void this.loadBuffer(path).then(() => {
         if (!this.ctx) return;
+        if (meadowFiles.has(path) && this.musicSet !== 'meadow') this.buffers.delete(path);
         const wait = path.startsWith('sfx/') ? 12 : 35;
         setTimeout(() => step(index + 1), wait);
       });
@@ -371,18 +422,116 @@ export class AudioEngine implements AudioSystemExt {
       if (!state || !['title', 'explore', 'battle', 'boss', 'victory', 'defeat', 'none'].includes(state)) return;
       if (this.desiredMusic === state && this.currentState === state) {
         const cur = this.current;
-        if (cur && !cur.ended) return;
+        if (cur && !cur.ended && (!isSetState(state) || cur.set === this.musicSet)) return;
         if (state === 'none') return;
       }
       this.desiredMusic = state;
-      if (!this.unlocked || !this.ctx || !this.manifestLoaded) return;
+      if (!this.ready || !this.ctx || !this.manifestLoaded) return;
       void this.performSwitch(state);
     } catch (err) {
       this.recordError('setMusic', err);
     }
   }
 
-  private async performSwitch(state: MusicState): Promise<void> {
+  setMusicSet(set: MusicSet): Promise<void> {
+    try {
+      if (set !== 'meadow' && set !== 'caves') return Promise.resolve();
+      this.musicSet = set;
+      this.cancelRelease(set);
+      if (!this.ready || !this.ctx || !this.manifestLoaded) {
+        this.pendingSetLoad = set;
+        return Promise.resolve();
+      }
+      const token = ++this.setToken;
+      return this.applyMusicSet(set, token);
+    } catch (err) {
+      this.recordError('setMusicSet', err);
+      return Promise.resolve();
+    }
+  }
+
+  private async applyMusicSet(set: MusicSet, token: number): Promise<void> {
+    try {
+      await this.loadSet(set);
+      if (token !== this.setToken || this.musicSet !== set) {
+        if (this.musicSet !== set && this.appliedSet !== set && !this.releaseTimers.has(set)) {
+          this.releaseSetBuffers(set, true);
+        }
+        return;
+      }
+      const state = this.desiredMusic;
+      const setSpecific = isSetState(state);
+      const previousSet = this.appliedSet;
+      const changed = previousSet !== set;
+      if (changed) {
+        const cur = this.current;
+        const inSync =
+          state === 'none' || (!!cur && !cur.ended && this.currentState === state && (!setSpecific || cur.set === set));
+        if (!inSync) {
+          await this.performSwitch(state, { crossfade: MUSIC_SET_CROSSFADE, fromSetLoad: true });
+          if (token !== this.setToken || this.musicSet !== set) return;
+        }
+        void this.startAmbienceForSet(set, MUSIC_SET_CROSSFADE);
+        this.scheduleRelease(previousSet, MUSIC_SET_CROSSFADE + 0.05);
+        this.appliedSet = set;
+      } else {
+        if (state !== 'none') {
+          const cur = this.current;
+          const needsSwitch = !cur || cur.ended || this.currentState !== state || (setSpecific && cur.set !== set);
+          if (needsSwitch) {
+            await this.performSwitch(state, {
+              crossfade: cur ? MUSIC_SET_CROSSFADE : undefined,
+              fromSetLoad: true,
+            });
+            if (token !== this.setToken || this.musicSet !== set) return;
+          }
+        }
+        void this.ensureAmbience();
+      }
+    } catch (err) {
+      this.recordError('setMusicSet', err);
+    }
+  }
+
+  private cancelRelease(set: MusicSet): void {
+    const timer = this.releaseTimers.get(set);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      this.releaseTimers.delete(set);
+    }
+  }
+
+  private scheduleRelease(set: MusicSet, delaySeconds: number): void {
+    if (set === this.musicSet && set === this.appliedSet) return;
+    this.cancelRelease(set);
+    const timer = setTimeout(
+      () => {
+        this.releaseTimers.delete(set);
+        if (this.musicSet === set || this.appliedSet === set) return;
+        if (this.current && !this.current.ended && isSetState(this.current.state) && this.current.set === set) return;
+        this.releaseSetBuffers(set, false);
+      },
+      Math.max(0, delaySeconds * 1000)
+    );
+    this.releaseTimers.set(set, timer);
+  }
+
+  private releaseSetBuffers(set: MusicSet, force: boolean): void {
+    if (!force && (this.musicSet === set || this.appliedSet === set)) return;
+    const active = new Set([
+      ...setFileList(this.manifest, this.musicSet),
+      ...setFileList(this.manifest, this.appliedSet),
+    ]);
+    for (const file of setFileList(this.manifest, set)) {
+      if (active.has(file)) continue;
+      this.buffers.delete(file);
+    }
+  }
+
+  private async performSwitch(
+    state: MusicState,
+    options: { crossfade?: number; fromSetLoad?: boolean } = {}
+  ): Promise<void> {
     const token = ++this.switchToken;
     if (state === 'none') {
       const cur = this.current;
@@ -392,12 +541,32 @@ export class AudioEngine implements AudioSystemExt {
       this.updateAmbienceTarget();
       return;
     }
-    const entry = this.manifest.music[state];
-    if (!entry) return;
-    const available = await this.preloadMusicEntry(entry);
+    const entry = musicEntryFor(this.manifest, this.musicSet, state);
+    if (!entry) {
+      const cur = this.current;
+      this.current = null;
+      this.currentState = state;
+      if (cur && this.ctx) this.fadeOutTrack(cur, this.ctx.currentTime, options.crossfade ?? 0.35);
+      this.updateAmbienceTarget();
+      return;
+    }
+    let available: boolean;
+    if (options.fromSetLoad && isSetState(state)) {
+      available = entry.files.every((file) => this.buffers.has(file));
+    } else {
+      available = await this.preloadMusicEntry(entry);
+      if (token !== this.switchToken || this.desiredMusic !== state || !this.ctx) return;
+    }
     if (token !== this.switchToken || this.desiredMusic !== state || !this.ctx) return;
-    if (!available) return;
-    this.startTrack(state, entry, token);
+    if (!available) {
+      const cur = this.current;
+      this.current = null;
+      this.currentState = state;
+      if (cur) this.fadeOutTrack(cur, this.ctx.currentTime, options.crossfade ?? 0.35);
+      this.updateAmbienceTarget();
+      return;
+    }
+    this.startTrack(state, entry, token, options.crossfade);
     this.updateAmbienceTarget();
   }
 
@@ -407,21 +576,26 @@ export class AudioEngine implements AudioSystemExt {
     return total / entry.bars;
   }
 
-  private startTrack(state: MusicState, entry: MusicEntry, token: number): void {
+  private startTrack(state: MusicState, entry: MusicEntry, token: number, crossfade?: number): void {
     const ctx = this.ctx;
     if (!ctx || !this.musicGain) return;
     const now = ctx.currentTime;
     const old = this.current;
 
-    // Crossfade lands on the old track's next bar line.
+    // Crossfade lands on the old track's next bar line unless a set switch overrides it.
     let delay = 0;
-    if (old && old.loop && old.barDur > 0 && now >= old.startTime) {
+    if (crossfade === undefined && old && old.loop && old.barDur > 0 && now >= old.startTime) {
       const phase = (now - old.startTime) % old.barDur;
       delay = phase < old.barDur * 0.1 ? 0 : old.barDur - phase;
     }
     const startAt = now + delay + 0.03;
     const barDur = this.barDuration(entry);
-    const fade = old ? Math.min(1.0, Math.max(0.3, barDur > 0 ? barDur * 0.35 : 0.5)) : 0.2;
+    const fade =
+      crossfade !== undefined && old
+        ? crossfade
+        : old
+          ? Math.min(1.0, Math.max(0.3, barDur > 0 ? barDur * 0.35 : 0.5))
+          : 0.2;
     this.lastCrossfadeDelay = delay;
 
     const trackGain = ctx.createGain();
@@ -430,6 +604,7 @@ export class AudioEngine implements AudioSystemExt {
 
     const track: ActiveTrack = {
       state,
+      set: this.musicSet,
       entry,
       trackGain,
       intensityGain: null,
@@ -645,7 +820,8 @@ export class AudioEngine implements AudioSystemExt {
 
       const active = this.voices.filter((v) => !v.dead);
       const same = active.filter((v) => v.name === name);
-      if (same.length >= MAX_VOICES_PER_SOUND) {
+      const perSound = SFX_VOICE_LIMITS[name] ?? MAX_VOICES_PER_SOUND;
+      if (same.length >= perSound) {
         this.stopVoice(same[0], 0.025);
       }
       if (active.length >= MAX_VOICES_TOTAL) {
@@ -677,6 +853,22 @@ export class AudioEngine implements AudioSystemExt {
       }
       gain = clamp(gain, 0, 4);
       if (gain <= 0.001) return;
+      const baseGain = gain;
+
+      const now = ctx.currentTime;
+      if (name === 'crystalChime') {
+        const alive = this.voices.filter((v) => !v.dead && v.name === name);
+        const total = alive.length + 1;
+        const scale = 1 / total;
+        for (const v of alive) {
+          try {
+            v.gain.gain.setTargetAtTime(v.baseGain * scale, now, 0.015);
+          } catch {
+            /* ignore */
+          }
+        }
+        gain = clamp(baseGain * scale, 0, 4);
+      }
 
       const basePitch = options.pitch !== undefined && Number.isFinite(options.pitch) ? options.pitch : 1;
       const jitter = 1 + (Math.random() * 2 - 1) * PITCH_JITTER;
@@ -689,67 +881,76 @@ export class AudioEngine implements AudioSystemExt {
         positioned: hasPos,
       };
 
-      const source = ctx.createBufferSource();
-      source.buffer = pick.buffer;
-      source.playbackRate.value = rate;
-      source.loop = entry.loop;
+      const spawn = (startAt: number, playRate: number, voiceGain: number, base: number): void => {
+        const source = ctx.createBufferSource();
+        source.buffer = pick.buffer;
+        source.playbackRate.value = playRate;
+        source.loop = entry.loop;
 
-      const gainNode = ctx.createGain();
-      let panner: StereoPannerNode | null = null;
-      if (typeof ctx.createStereoPanner === 'function') {
-        panner = ctx.createStereoPanner();
-        panner.pan.value = pan;
-      }
-      source.connect(gainNode);
-      if (panner) {
-        gainNode.connect(panner);
-        panner.connect(this.sfxGain);
-      } else {
-        gainNode.connect(this.sfxGain);
-      }
-
-      const now = ctx.currentTime;
-      if (entry.loop) {
-        gainNode.gain.setValueAtTime(0, now);
-        gainNode.gain.linearRampToValueAtTime(gain, now + 0.05);
-      } else {
-        gainNode.gain.value = gain;
-      }
-
-      const voice: Voice = {
-        id: this.nextVoiceId++,
-        name,
-        source,
-        gain: gainNode,
-        panner,
-        loop: entry.loop,
-        startedAt: now,
-        dead: false,
-      };
-      this.voices.push(voice);
-      source.onended = () => {
-        voice.dead = true;
-        try {
-          source.disconnect();
-        } catch {
-          /* ignore */
+        const gainNode = ctx.createGain();
+        let panner: StereoPannerNode | null = null;
+        if (typeof ctx.createStereoPanner === 'function') {
+          panner = ctx.createStereoPanner();
+          panner.pan.value = pan;
         }
-        try {
-          gainNode.disconnect();
-        } catch {
-          /* ignore */
-        }
+        source.connect(gainNode);
         if (panner) {
+          gainNode.connect(panner);
+          panner.connect(this.sfxGain!);
+        } else {
+          gainNode.connect(this.sfxGain!);
+        }
+
+        if (entry.loop) {
+          gainNode.gain.setValueAtTime(0, startAt);
+          gainNode.gain.linearRampToValueAtTime(voiceGain, startAt + 0.05);
+        } else {
+          gainNode.gain.value = voiceGain;
+        }
+
+        const voice: Voice = {
+          id: this.nextVoiceId++,
+          name,
+          source,
+          gain: gainNode,
+          baseGain: base,
+          panner,
+          loop: entry.loop,
+          startedAt: startAt,
+          dead: false,
+        };
+        this.voices.push(voice);
+        source.onended = () => {
+          voice.dead = true;
           try {
-            panner.disconnect();
+            source.disconnect();
           } catch {
             /* ignore */
           }
-        }
-        const idx = this.voices.indexOf(voice);
-        if (idx >= 0) this.voices.splice(idx, 1);
+          try {
+            gainNode.disconnect();
+          } catch {
+            /* ignore */
+          }
+          if (panner) {
+            try {
+              panner.disconnect();
+            } catch {
+              /* ignore */
+            }
+          }
+          const idx = this.voices.indexOf(voice);
+          if (idx >= 0) this.voices.splice(idx, 1);
+        };
+        source.start(startAt);
       };
-      source.start(now);
+
+      spawn(now, rate, gain, baseGain);
+      if (name === 'footstep' && this.musicSet === 'caves' && !entry.loop) {
+        const echoGain = clamp(baseGain * CAVES_FOOTSTEP_ECHO.gain, 0, 4);
+        const echoRate = clamp(rate * CAVES_FOOTSTEP_ECHO.pitch, 0.5, 2.5);
+        spawn(now + CAVES_FOOTSTEP_ECHO.delay, echoRate, echoGain, echoGain);
+      }
     } catch (err) {
       this.recordError(`play ${name}`, err);
     }
@@ -833,25 +1034,94 @@ export class AudioEngine implements AudioSystemExt {
   // -------------------------------------------------------------------------
   // Ambience
   // -------------------------------------------------------------------------
-  private async ensureAmbience(): Promise<void> {
+  private ensureAmbience(): Promise<void> {
+    if (this.ambienceSet === this.musicSet && this.ambienceSource) return Promise.resolve();
+    return this.startAmbienceForSet(this.musicSet, 0);
+  }
+
+  private async startAmbienceForSet(set: MusicSet, crossfade: number): Promise<void> {
+    const token = ++this.ambienceToken;
     try {
       const ctx = this.ctx;
-      if (!ctx || this.ambienceStarted || !this.ambienceBus) return;
-      const ambient = this.manifest.ambient.meadow;
-      if (!ambient || ambient.files.length === 0) return;
+      if (!ctx || !this.ambienceBus) return;
+      const ambient = ambientEntryFor(this.manifest, set);
+      if (!ambient || ambient.files.length === 0) {
+        if (this.ambienceSet !== set) this.silenceAmbience(crossfade);
+        return;
+      }
       const buffer = await this.loadBuffer(ambient.files[0]);
-      if (!buffer || !this.ctx || !this.ambienceBus || this.ambienceStarted) return;
+      if (token !== this.ambienceToken || this.musicSet !== set || !this.ctx || !this.ambienceBus) return;
+      if (this.ambienceSet === set && this.ambienceSource) return;
+      if (!buffer) {
+        this.silenceAmbience(crossfade);
+        return;
+      }
+      const now = ctx.currentTime;
+      const fade = crossfade > 0 ? crossfade : 0;
+      const gain = ctx.createGain();
+      gain.gain.value = fade > 0 ? 0 : 1;
       const src = ctx.createBufferSource();
       src.buffer = buffer;
       src.loop = ambient.loop;
-      src.connect(this.ambienceBus);
-      src.start(ctx.currentTime);
+      src.connect(gain);
+      gain.connect(this.ambienceBus);
+      if (fade > 0) {
+        gain.gain.setValueAtTime(0, now);
+        gain.gain.linearRampToValueAtTime(1, now + fade);
+      }
+      const oldVoices = this.ambienceVoices;
+      this.ambienceVoices = [];
+      this.fadeOutAmbienceVoices(oldVoices, now, crossfade > 0 ? crossfade : 0.05);
+      const voice: AmbienceVoice = { source: src, gain, set };
+      src.onended = () => {
+        try {
+          gain.disconnect();
+        } catch {
+          /* ignore */
+        }
+        const idx = this.ambienceVoices.indexOf(voice);
+        if (idx >= 0) this.ambienceVoices.splice(idx, 1);
+      };
+      src.start(now);
+      this.ambienceVoices.push(voice);
       this.ambienceSource = src;
+      this.ambienceSet = set;
       this.ambienceStarted = true;
       this.updateAmbienceTarget();
     } catch (err) {
       this.recordError('ambience', err);
     }
+  }
+
+  private fadeOutAmbienceVoices(voices: AmbienceVoice[], now: number, fade: number): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    for (const voice of voices) {
+      try {
+        this.holdParam(voice.gain.gain, now);
+        voice.gain.gain.linearRampToValueAtTime(0, now + fade);
+        this.safeStop(voice.source, now + fade + 0.05);
+        voice.source.onended = () => {
+          try {
+            voice.gain.disconnect();
+          } catch {
+            /* ignore */
+          }
+        };
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+
+  private silenceAmbience(fade: number): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    this.fadeOutAmbienceVoices(this.ambienceVoices, ctx.currentTime, fade > 0 ? fade : 0.05);
+    this.ambienceVoices = [];
+    this.ambienceSource = null;
+    this.ambienceSet = null;
+    this.ambienceStarted = false;
   }
 
   private ambienceGainTarget(): number {
@@ -965,12 +1235,8 @@ export class AudioEngine implements AudioSystemExt {
       active++;
       voicesByName[v.name] = (voicesByName[v.name] ?? 0) + 1;
     }
-    let loaded = 0;
-    let failed = 0;
-    for (const value of this.buffers.values()) {
-      if (value) loaded++;
-      else failed++;
-    }
+    const loaded = this.buffers.size;
+    const failed = this.failed.size;
     const ctx = this.ctx;
     const now = ctx ? ctx.currentTime : 0;
     return {
@@ -978,6 +1244,7 @@ export class AudioEngine implements AudioSystemExt {
       contextState: ctx ? ctx.state : 'none',
       manifestLoaded: this.manifestLoaded,
       musicState: this.desiredMusic,
+      musicSet: this.musicSet,
       currentState: this.currentState,
       currentFiles: this.current ? [...this.current.entry.files] : [],
       loadedBuffers: loaded,

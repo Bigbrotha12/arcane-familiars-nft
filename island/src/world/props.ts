@@ -417,10 +417,7 @@ function createLeafBucket(): LeafBucket {
   return { centers: [], puffs: [], sizes: [], rots: [], seeds: [], tints: [], shadowParts: [] };
 }
 
-let cachedLeafTexture: THREE.Texture | null = null;
-
-function getLeafTexture(): THREE.Texture {
-  if (cachedLeafTexture) return cachedLeafTexture;
+function createLeafTexture(): THREE.DataTexture {
   const size = 128;
   const data = new Uint8Array(size * size * 4);
   const leafCount = 8;
@@ -500,11 +497,10 @@ function getLeafTexture(): THREE.Texture {
   tex.generateMipmaps = true;
   tex.flipY = false;
   tex.needsUpdate = true;
-  cachedLeafTexture = tex;
   return tex;
 }
 
-function createLeafMaterial(islet: number): THREE.ShaderMaterial {
+function createLeafMaterial(islet: number, leafTexture: THREE.Texture): THREE.ShaderMaterial {
   const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog]);
   const mat = new THREE.ShaderMaterial({
     fog: true,
@@ -637,7 +633,7 @@ function createLeafMaterial(islet: number): THREE.ShaderMaterial {
   mat.uniforms.uFocus = WORLD_UNIFORMS.uFocus;
   mat.uniforms.uSunDir = WORLD_UNIFORMS.uSunDir;
   mat.uniforms.uIsletIndex = { value: islet };
-  mat.uniforms.uLeafTex = { value: getLeafTexture() };
+  mat.uniforms.uLeafTex = { value: leafTexture };
   mat.uniforms.uCutRadius = { value: 0.55 };
   mat.uniforms.uLitGreen = { value: new THREE.Color(PALETTE.treeLit) };
   mat.uniforms.uMidGreen = { value: new THREE.Color(PALETTE.treeMid) };
@@ -651,7 +647,7 @@ function createLeafMaterial(islet: number): THREE.ShaderMaterial {
   return mat;
 }
 
-function createLeafMesh(bucket: LeafBucket, islet: number): THREE.Mesh | null {
+function createLeafMesh(bucket: LeafBucket, islet: number, leafTexture: THREE.Texture): THREE.Mesh | null {
   const count = bucket.centers.length / 3;
   if (count === 0) return null;
   const base = new THREE.PlaneGeometry(1, 1, 1, 1);
@@ -659,6 +655,7 @@ function createLeafMesh(bucket: LeafBucket, islet: number): THREE.Mesh | null {
   geo.index = base.index;
   geo.setAttribute('position', base.attributes.position!);
   geo.setAttribute('uv', base.attributes.uv!);
+  base.dispose();
   geo.setAttribute('aCenter', new THREE.InstancedBufferAttribute(new Float32Array(bucket.centers), 3));
   geo.setAttribute('aPuff', new THREE.InstancedBufferAttribute(new Float32Array(bucket.puffs), 3));
   geo.setAttribute('aSize', new THREE.InstancedBufferAttribute(new Float32Array(bucket.sizes), 2));
@@ -667,7 +664,7 @@ function createLeafMesh(bucket: LeafBucket, islet: number): THREE.Mesh | null {
   geo.setAttribute('aTint', new THREE.InstancedBufferAttribute(new Float32Array(bucket.tints), 1));
   geo.instanceCount = count;
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 1000);
-  const mesh = new THREE.Mesh(geo, createLeafMaterial(islet));
+  const mesh = new THREE.Mesh(geo, createLeafMaterial(islet, leafTexture));
   mesh.frustumCulled = false;
   mesh.castShadow = false;
   mesh.receiveShadow = false;
@@ -1799,6 +1796,7 @@ export function createProps(defs: readonly IsletDef[], quality: 'high' | 'low'):
   let crystalGroup: THREE.Group | null = null;
   let crystalBaseY = 0;
   const crystalShards: THREE.Mesh[] = [];
+  let leafTexture: THREE.Texture | null = null;
 
   for (const def of defs) {
     const plan = makePlan(def);
@@ -1846,8 +1844,11 @@ export function createProps(defs: readonly IsletDef[], quality: 'high' | 'low'):
     occMesh.name = `props_occluders_${def.index}`;
     root.add(occMesh);
 
-    const leafMesh = createLeafMesh(bucket, def.index);
-    if (leafMesh) root.add(leafMesh);
+    if (bucket.centers.length > 0) {
+      if (!leafTexture) leafTexture = createLeafTexture();
+      const leafMesh = createLeafMesh(bucket, def.index, leafTexture);
+      if (leafMesh) root.add(leafMesh);
+    }
 
     if (bucket.shadowParts.length > 0) {
       const shadowGeo = mergeOrThrow(bucket.shadowParts, `leafshadow_${def.index}`);

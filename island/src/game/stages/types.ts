@@ -1,0 +1,111 @@
+import type { BossId, Element, Mood, MusicSet, StageId, WildId, WorldView } from '../../core/contracts.ts';
+import type { ArenaDef } from '../tuning.ts';
+import type { Game } from '../sim.ts';
+import type { AssistState, BossState, EnemyState } from '../entities.ts';
+
+export interface StageIslet {
+  readonly x: number;
+  readonly z: number;
+  readonly radius: number;
+}
+
+/** What makes one wild familiar fight the way it does. Looked up by WildId; an unknown id throws. */
+export interface WildBehaviour {
+  color: number;
+  hoverY: number;
+  /** Runs while the enemy is free to move: positioning and starting attacks. */
+  updateIdle(game: Game, e: EnemyState, dt: number): void;
+  /** Runs when the telegraph of e.attackKind is full. */
+  resolveAttack(game: Game, e: EnemyState): void;
+  /** Runs while e.state is 'charge'. */
+  updateCharge?(game: Game, e: EnemyState, dt: number): void;
+}
+
+/** How a tamed familiar helps. */
+export interface AllyBehaviour {
+  color: number;
+  role: string;
+  hoverY: number;
+  update(game: Game, a: AssistState, dt: number): void;
+}
+
+export interface BossDef {
+  id: BossId;
+  name: string;
+  subtitle: string;
+  portrait: string;
+  create(game: Game, x: number, z: number): BossState;
+  update(game: Game, boss: BossState, dt: number): void;
+  /** Multiplies incoming damage; 1 when absent. */
+  damageFactor?(game: Game, boss: BossState): number;
+  plates?(boss: BossState): { left: number; total: number };
+  /** Called instead of the default phase dispatch when the boss reaches phase 2 or 3. */
+  startPhase?(game: Game, boss: BossState, phase: 2 | 3): void;
+  /** A reaction combo landed on this boss. */
+  onReaction?(game: Game, boss: BossState): void;
+  /** The boss was just freed; its own warnings and leftovers go here. */
+  onFreed?(game: Game, boss: BossState): void;
+  /** Destroys any warning views the boss still owns. */
+  dispose?(game: Game): void;
+}
+
+/** Systems only one stage has. Everything random in here uses its own stream, never game.rng. */
+export interface StageRule {
+  reset(game: Game): void;
+  update(game: Game, dt: number): void;
+  /** A combo went off. `element` is the mark it was triggered with. */
+  onReaction?(game: Game, x: number, z: number, element: Element): void;
+  /** A hero, enemy or boss slammed the ground hard. Hits from the heroes' side never hurt heroes. */
+  onHeavySlam?(game: Game, x: number, z: number, friendly?: boolean): void;
+  onPerfectDodge?(game: Game, attackerId: number | null): void;
+  onArenaCleared?(game: Game, islet: number): void;
+  onBossFreed?(game: Game): void;
+  /** Destroys any warning views and leftovers the rule still owns. */
+  dispose?(game: Game): void;
+}
+
+export interface StageText {
+  arenaClear(isletName: string): string;
+  /** Objective line while the islet comes back to life. */
+  clearing: string;
+  guardianAwaits: string;
+  bossObjective: string;
+  victoryTitle: string;
+  victorySub: string;
+  defeatTitle: string;
+  defeatSub: string;
+}
+
+export interface StageStory {
+  opening: readonly string[];
+  freed: readonly string[];
+  echo: string | null;
+}
+
+export interface StageDef {
+  id: StageId;
+  name: string;
+  next: StageId | null;
+  isletNames: readonly [string, string, string, string, string];
+  /** Plain data, so the headless tests can use it without building a world. */
+  layout: readonly [StageIslet, StageIslet, StageIslet, StageIslet, StageIslet];
+  arenas: Readonly<Record<1 | 2 | 3, ArenaDef>>;
+  /** Enemies that may commit to an attack at once, per arena 1..3. */
+  tokens: readonly [number, number, number];
+  wilds: readonly WildId[];
+  enemyHpMul: number;
+  boss: BossDef;
+  crystals: { kind: 'pickup' | 'resonance'; perIslet: readonly number[] };
+  /** The start islet is awake from the beginning. */
+  startLit: boolean;
+  /** Puddles that are there from the start of an arena. */
+  startPuddles: boolean;
+  /** Power-ups that can only be offered here. */
+  boons: readonly string[];
+  createRule: (() => StageRule) | null;
+  moods: { explore: Mood; boss: Mood };
+  music: MusicSet;
+  story: StageStory;
+  text: StageText;
+  loadWorld(): Promise<(quality: 'high' | 'low') => WorldView>;
+}

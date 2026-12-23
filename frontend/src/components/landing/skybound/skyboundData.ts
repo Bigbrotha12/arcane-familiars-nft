@@ -194,11 +194,11 @@ export const JOURNEY_STEPS = [
   },
   {
     title: 'Three blighted islets',
-    body: 'Fernhop Hollow, Puddle Terrace and Vine Causeway are overgrown with blight. Clear one and its colour comes back, fallen friends wake up, and you choose a boon.',
+    body: 'Fernhop Hollow, Puddle Terrace and Vine Causeway are overgrown with blight. Clear one and its colour comes back, fallen friends wake up, and you choose a power-up.',
   },
   {
     title: "Guardian's Crown",
-    body: 'At the top waits the Meadow Guardian, a blighted stag. Free it and the whole meadow blooms.',
+    body: 'At the top waits the Meadow Guardian, a blighted stag. Free it, the whole meadow blooms, and a stair opens to the caves below.',
   },
 ] as const;
 

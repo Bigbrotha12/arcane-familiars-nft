@@ -7,6 +7,7 @@ import { prefersReducedMotion } from './format.ts';
 import { boonBurstMarkup } from './icons.ts';
 import { boonIconName, RARITY_LABEL } from './boonMeta.ts';
 import { boonPickAria, type KeyMode } from './keys.ts';
+import { BoonQueue } from './boon-queue.ts';
 
 /** Presses this soon after the cards appear were meant for the fight, not for a card. */
 const PICK_GUARD_MS = 400;
@@ -24,7 +25,7 @@ export class BoonScreen {
   private padHintEl: HTMLElement;
   private padHintMarkup = '';
   private keyMode: KeyMode = 'auto';
-  private resolve: ((id: string) => void) | null = null;
+  private queue = new BoonQueue<Boon[]>();
   private stopPad: (() => void) | null = null;
   private keyHandler: ((e: KeyboardEvent) => void) | null = null;
   private selected = -1;
@@ -46,16 +47,16 @@ export class BoonScreen {
         <header class="boon-head">
           <div class="boon-orn top-left" aria-hidden="true">${icon('leaf')}</div>
           <div class="boon-orn top-right" aria-hidden="true">${icon('sparkle')}</div>
-          <h1 class="boon-heading" id="boon-heading">Choose a Boon</h1>
-          <p class="boon-sub">Pick one gift from the meadow</p>
+          <h1 class="boon-heading" id="boon-heading">Choose a power-up</h1>
+          <p class="boon-sub">Pick one power-up for this run</p>
           <div class="boon-pad-hint" aria-hidden="true">
             <span class="keycap tiny">1</span><span class="keycap tiny">2</span><span class="keycap tiny">3</span>
             <span class="hint-or">or</span>
-            <span class="mini-pad">${icon('gamepad')}</span>
-            <span class="hint-or">pick</span>
+            <span class="mini-pad">${icon('gamepad')}</span><span class="keycap tiny">A</span>
+            <span class="hint-or">to choose</span>
           </div>
         </header>
-        <div class="boon-cards" role="group" aria-label="Boon choices"></div>
+        <div class="boon-cards" role="group" aria-label="Power-up choices"></div>
       </div>`;
     this.cardsEl = this.layer.querySelector('.boon-cards') as HTMLElement;
     this.subEl = this.layer.querySelector('.boon-sub') as HTMLElement;
@@ -75,16 +76,25 @@ export class BoonScreen {
     const info = elementInfo(boon.element);
     const rarity: Rarity = boon.rarity in RARITY_LABEL ? boon.rarity : 'common';
     const desc = boon.description.trim().endsWith('.') ? boon.description.trim() : `${boon.description.trim()}.`;
-    return `${boon.name}. ${RARITY_LABEL[rarity]} ${boon.element ? info.label : 'arcane'} boon. ${desc} ${boonPickAria(this.keyMode, index + 1)}`;
+    return `${boon.name}. ${RARITY_LABEL[rarity]} ${boon.element ? info.label : 'arcane'} power-up. ${desc} ${boonPickAria(this.keyMode, index + 1)}`;
   }
 
   choose(choices: Boon[]): Promise<string> {
-    if (this.resolve) {
-      const prev = this.resolve;
-      this.resolve = null;
-      this.cancel();
-      prev(this.cards[0]?.boon.id ?? choices[0]?.id ?? '');
-    }
+    return new Promise<string>((resolve) => {
+      if (this.queue.add(choices, resolve)) this.present(choices);
+    });
+  }
+
+  /** Drops an open choice and every waiting one, resolving them with an empty id. */
+  clear(): void {
+    window.clearTimeout(this.hideTimer);
+    this.cancel();
+    this.queue.clear('');
+    this.layer.classList.remove('is-open', 'is-leaving');
+    this.layer.hidden = true;
+  }
+
+  private present(choices: Boon[]): void {
     window.clearTimeout(this.hideTimer);
     this.layer.classList.remove('is-leaving');
     this.buildCards(choices);
@@ -92,7 +102,7 @@ export class BoonScreen {
     void this.layer.offsetWidth;
     this.layer.classList.add('is-open');
     this.openedAt = performance.now();
-    this.subEl.textContent = 'Pick one gift from the meadow';
+    this.subEl.textContent = 'Pick one power-up for this run';
     this.selected = this.cards.length > 0 ? 0 : -1;
     if (this.cards[0]) {
       this.cards[0].button.classList.add('is-selected');
@@ -139,14 +149,10 @@ export class BoonScreen {
       else if (a === 'right' || a === 'down') this.moveSelection(1);
       else if (a === 'lb') this.moveSelection(-1);
       else if (a === 'rb') this.moveSelection(1);
-      else if (a === 'select' || a === 'start') {
+      else if (this.settled()) {
         const idx = this.selected >= 0 ? this.selected : 0;
         this.pickIndex(idx);
       }
-    });
-
-    return new Promise<string>((resolve) => {
-      this.resolve = resolve;
     });
   }
 
@@ -189,8 +195,8 @@ export class BoonScreen {
         </span>`;
       (button.querySelector('.rarity-text') as HTMLElement).textContent = RARITY_LABEL[rarity];
       (button.querySelector('.tag-label') as HTMLElement).textContent = boon.element
-        ? `${info.label} boon`
-        : 'Arcane boon';
+        ? `${info.label} power-up`
+        : 'Arcane power-up';
       (button.querySelector('.tag-gem') as HTMLElement).style.background = info.color;
       (button.querySelector('.boon-name') as HTMLElement).textContent = boon.name;
       (button.querySelector('.boon-desc') as HTMLElement).textContent = boon.description;
@@ -234,22 +240,22 @@ export class BoonScreen {
 
   private pickIndex(index: number): void {
     const card = this.cards[index];
-    if (!card || !this.resolve) return;
+    if (!card || !this.queue.active) return;
     const id = card.boon.id;
-    const resolve = this.resolve;
-    this.resolve = null;
     this.cancel();
+    const next = this.queue.complete(id);
     this.cards.forEach((c, i) => {
       c.button.disabled = true;
       c.button.classList.toggle('is-picked', i === index);
       c.button.classList.toggle('is-dimmed', i !== index);
     });
     this.layer.classList.add('is-leaving');
+    window.clearTimeout(this.hideTimer);
     this.hideTimer = window.setTimeout(() => {
       this.layer.hidden = true;
       this.layer.classList.remove('is-open', 'is-leaving');
+      if (next) this.present(next.choices);
     }, 200);
-    resolve(id);
   }
 
   private cancel(): void {

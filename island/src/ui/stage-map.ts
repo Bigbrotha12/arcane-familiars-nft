@@ -1,0 +1,658 @@
+import type { StageCard, StageId } from '../core/contracts.ts';
+import type { KeyMode } from './keys.ts';
+import { WILDS } from './data.ts';
+import { formatTime } from './format.ts';
+import { createPadListener } from './gamepad.ts';
+import { icon } from './icons.ts';
+import { buildMapSlots, initialMapFocus, mapTravelStop, moveMapFocus, type MapSlot } from './map-logic.ts';
+
+const SCENE_ART: readonly string[] = [
+  `<svg class="map-art-svg" viewBox="0 0 240 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="mapArt0Sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#3f83f1"/><stop offset=".58" stop-color="#8ec2ff"/><stop offset="1" stop-color="#dff3ff"/>
+      </linearGradient>
+      <radialGradient id="mapArt0Sun" cx=".5" cy=".5" r=".5">
+        <stop offset="0" stop-color="#fffbe8"/><stop offset=".5" stop-color="#fde68a"/><stop offset="1" stop-color="#fde68a" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="mapArt0Rock" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#8a78d8"/><stop offset="1" stop-color="#45368f"/>
+      </linearGradient>
+      <linearGradient id="mapArt0Water" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#f0fbff"/><stop offset=".45" stop-color="#8bdcff"/><stop offset="1" stop-color="#38bdf8"/>
+      </linearGradient>
+    </defs>
+    <rect width="240" height="120" fill="url(#mapArt0Sky)"/>
+    <circle cx="198" cy="22" r="34" fill="url(#mapArt0Sun)"/>
+    <circle cx="198" cy="22" r="11" fill="#fff3bf"/>
+    <g fill="#fffdf8">
+      <ellipse cx="48" cy="26" rx="26" ry="8" opacity=".92"/>
+      <ellipse cx="62" cy="21" rx="16" ry="10" opacity=".92"/>
+      <ellipse cx="35" cy="23" rx="13" ry="7" opacity=".88"/>
+      <ellipse cx="196" cy="66" rx="34" ry="9" opacity=".6"/>
+      <ellipse cx="213" cy="61" rx="17" ry="9" opacity=".55"/>
+      <ellipse cx="22" cy="86" rx="30" ry="8" opacity=".5"/>
+    </g>
+    <ellipse cx="114" cy="58" rx="58" ry="11" fill="#c7f9dc" opacity=".4"/>
+    <path d="M52 58c4 15 16 23 33 28 10 3 17 11 25 20 9-9 18-16 33-20 17-5 30-14 33-28-15 7-39 10-62 10s-47-3-62-10z" fill="url(#mapArt0Rock)" stroke="#1e1b4b" stroke-width="2.4" stroke-linejoin="round"/>
+    <ellipse cx="113" cy="57" rx="62" ry="12" fill="#5fd06a" stroke="#1e1b4b" stroke-width="2.4"/>
+    <path d="M66 55c14-8 80-8 94 0-14 5-80 5-94 0z" fill="#a7f3a0" opacity=".55"/>
+    <path d="M92 55V31" stroke="#1e1b4b" stroke-width="6" stroke-linecap="round"/>
+    <path d="M92 55V31" stroke="#9a6b45" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="80" cy="30" r="9" fill="#46bf60" stroke="#1e1b4b" stroke-width="2.2"/>
+    <circle cx="104" cy="30" r="9" fill="#46bf60" stroke="#1e1b4b" stroke-width="2.2"/>
+    <circle cx="92" cy="24" r="13" fill="#34a853" stroke="#1e1b4b" stroke-width="2.4"/>
+    <circle cx="88" cy="20" r="6" fill="#8be28a" opacity=".8"/>
+    <path d="M146 58c4 17 2 34 5 48 1 6 6 6 7 0 3-14 1-31 4-48z" fill="url(#mapArt0Water)" stroke="#1e1b4b" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M150 64c1 14 0 26 1 38" fill="none" stroke="#fff" stroke-width="1.8" opacity=".8" stroke-linecap="round"/>
+    <ellipse cx="154" cy="107" rx="13" ry="4.5" fill="#e0f7ff" stroke="#1e1b4b" stroke-width="1.8"/>
+    <circle cx="108" cy="57" r="2.2" fill="#f9a8d4"/>
+    <circle cx="126" cy="60" r="2.2" fill="#fff"/>
+    <circle cx="76" cy="60" r="2" fill="#fde68a"/>
+  </svg>`,
+  `<svg class="map-art-svg" viewBox="0 0 240 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="mapArt1Bg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#2a2168"/><stop offset="1" stop-color="#120e3a"/>
+      </linearGradient>
+      <linearGradient id="mapArt1Wall" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#5a4bb4"/><stop offset="1" stop-color="#2c236d"/>
+      </linearGradient>
+      <radialGradient id="mapArt1Lake" cx=".5" cy=".5" r=".5">
+        <stop offset="0" stop-color="#e0fbff"/><stop offset=".4" stop-color="#5ee0ff" stop-opacity=".9"/><stop offset="1" stop-color="#2563eb" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <rect width="240" height="120" fill="url(#mapArt1Bg)"/>
+    <g fill="#3c318c" opacity=".7">
+      <path d="M22 0l6 18 5-18z"/><path d="M62 0l8 26 7-26z"/><path d="M104 0l6 20 6-20z"/><path d="M160 0l7 24 7-24z"/><path d="M206 0l5 16 6-16z"/>
+    </g>
+    <path d="M0 0h62c3 26-11 38-11 62 0 24 16 32 16 46H0z" fill="url(#mapArt1Wall)" stroke="#1e1b4b" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M240 0h-58c-3 26 11 36 11 60 0 24-14 32-14 48h61z" fill="url(#mapArt1Wall)" stroke="#1e1b4b" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M60 0h120c-5 24-28 34-60 34S65 24 60 0z" fill="url(#mapArt1Wall)" stroke="#1e1b4b" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M0 120V98c30-9 62-13 120-13s90 4 120 13v22z" fill="#19134a" stroke="#1e1b4b" stroke-width="2.4"/>
+    <ellipse cx="120" cy="101" rx="72" ry="17" fill="url(#mapArt1Lake)"/>
+    <ellipse cx="120" cy="101" rx="49" ry="11" fill="#38bdf8" opacity=".7"/>
+    <ellipse cx="120" cy="101" rx="36" ry="6.5" fill="#a5f3fc" opacity=".55"/>
+    <g stroke="#fff" stroke-width="1.8" opacity=".65" stroke-linecap="round">
+      <path d="M94 99h10"/><path d="M130 98h17"/><path d="M112 104h14"/>
+    </g>
+    <g fill="#c4f8ff" opacity=".32">
+      <circle cx="69" cy="45" r="14"/><circle cx="155" cy="48" r="15"/><circle cx="120" cy="98" r="22"/>
+    </g>
+    <g stroke="#1e1b4b" stroke-width="2.2" stroke-linejoin="round">
+      <path d="M70 89l-5-30 9-12 10 12-5 30z" fill="#67e8f9"/>
+      <path d="M65 52l9 8 7-8-7-5z" fill="#e0f7ff" stroke="none"/>
+      <path d="M86 93l-3-20 6-8 6 8-3 20z" fill="#f9a8d4"/>
+      <path d="M94 93l-2-14 5-7 5 7-3 14z" fill="#c4b5fd"/>
+      <path d="M158 90l-4-26 8-10 8 10-4 26z" fill="#a78bfa"/>
+      <path d="M153 58l9 8 7-8-7-5z" fill="#ede9fe" stroke="none"/>
+      <path d="M142 94l-3-18 6-8 6 8-3 18z" fill="#67e8f9"/>
+      <path d="M170 94l-2-14 5-6 5 6-3 14z" fill="#f9a8d4"/>
+    </g>
+  </svg>`,
+  `<svg class="map-art-svg" viewBox="0 0 240 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="mapArt2Sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#4b1e56"/><stop offset=".55" stop-color="#b53c2a"/><stop offset="1" stop-color="#fdba74"/>
+      </linearGradient>
+      <linearGradient id="mapArt2Cone" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#4c1d3f"/><stop offset="1" stop-color="#1f102e"/>
+      </linearGradient>
+      <linearGradient id="mapArt2Lava" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fef08a"/><stop offset=".5" stop-color="#fb923c"/><stop offset="1" stop-color="#dc2626"/>
+      </linearGradient>
+    </defs>
+    <rect width="240" height="120" fill="url(#mapArt2Sky)"/>
+    <circle cx="54" cy="30" r="16" fill="#fda4af" opacity=".55"/>
+    <g fill="#3b1745" opacity=".8">
+      <ellipse cx="132" cy="18" rx="18" ry="9"/><ellipse cx="150" cy="12" rx="13" ry="7"/><ellipse cx="116" cy="26" rx="12" ry="6"/>
+    </g>
+    <path d="M0 120l52-34 28 12 20-40 20 40 30-13 42 35z" fill="#2b123c" opacity=".55"/>
+    <path d="M36 120L98 38c3-4 7-6 12-6h20c5 0 9 2 12 6l62 82z" fill="url(#mapArt2Cone)" stroke="#1e1b4b" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M98 38l10-6h24l10 6c-6 6-14 8-22 8s-16-2-22-8z" fill="#1a0d28" stroke="#1e1b4b" stroke-width="2"/>
+    <ellipse cx="120" cy="37" rx="20" ry="5.5" fill="#fdba74" opacity=".75"/>
+    <ellipse cx="120" cy="37" rx="11" ry="3" fill="#fef9c3"/>
+    <g fill="none" stroke="url(#mapArt2Lava)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M112 42c-7 12-10 20-24 30"/><path d="M128 42c8 14 13 22 30 34"/><path d="M120 43c-1 12 4 20 4 30"/>
+    </g>
+    <path d="M115 43c0 12 5 20 5 32" fill="none" stroke="#fef08a" stroke-width="1.8" stroke-linecap="round" opacity=".8"/>
+    <g fill="#fde68a">
+      <circle cx="158" cy="46" r="2"/><circle cx="176" cy="60" r="1.6"/><circle cx="84" cy="54" r="1.8"/><circle cx="66" cy="70" r="1.4"/><circle cx="140" cy="30" r="1.6"/>
+    </g>
+    <path d="M0 120V106c26-8 52-10 78-6 28 4 56 2 84-2s52-2 78 6v16z" fill="#1f102e" stroke="#1e1b4b" stroke-width="2.4"/>
+  </svg>`,
+  `<svg class="map-art-svg" viewBox="0 0 240 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="mapArt3Sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#3867c9"/><stop offset=".55" stop-color="#9cc9ff"/><stop offset="1" stop-color="#eef8ff"/>
+      </linearGradient>
+      <linearGradient id="mapArt3Peak" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#e8f6ff"/><stop offset=".45" stop-color="#7cc4f5"/><stop offset="1" stop-color="#3a6fc4"/>
+      </linearGradient>
+      <linearGradient id="mapArt3Back" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#8fb9f2"/><stop offset="1" stop-color="#5577c9"/>
+      </linearGradient>
+    </defs>
+    <rect width="240" height="120" fill="url(#mapArt3Sky)"/>
+    <circle cx="46" cy="24" r="13" fill="#fff8e1" opacity=".8"/>
+    <g fill="#fff" opacity=".75">
+      <ellipse cx="74" cy="38" rx="34" ry="8"/><ellipse cx="94" cy="32" rx="18" ry="8"/><ellipse cx="196" cy="50" rx="28" ry="7"/>
+    </g>
+    <path d="M0 120l58-58 22 22 20-26 24 32 30-12 86 42z" fill="url(#mapArt3Back)" opacity=".75"/>
+    <path d="M20 120l44-40 16 14 34-58 30 44 18-18 58 58z" fill="url(#mapArt3Peak)" stroke="#1e1b4b" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M114 36l-20 32 12-8 7 10 9-12 9 12 7-10 10 8-18-32z" fill="#fff" opacity=".92"/>
+    <path d="M114 36l-2 30 9-12 9 12 7-10 10 8-18-32z" fill="#dff3ff" opacity=".55"/>
+    <g fill="#dff3ff" opacity=".85"><path d="M40 120l8-16 8 16z"/><path d="M186 120l10-20 10 20z"/></g>
+    <g fill="#fff" opacity=".85">
+      <circle cx="42" cy="56" r="1.8"/><circle cx="70" cy="44" r="1.5"/><circle cx="164" cy="34" r="1.7"/><circle cx="202" cy="68" r="1.6"/><circle cx="208" cy="24" r="1.4"/>
+    </g>
+  </svg>`,
+  `<svg class="map-art-svg" viewBox="0 0 240 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="mapArt4Sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#211a4f"/><stop offset=".55" stop-color="#3b2d7a"/><stop offset="1" stop-color="#16112f"/>
+      </linearGradient>
+      <linearGradient id="mapArt4Tower" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#43398c"/><stop offset="1" stop-color="#211a52"/>
+      </linearGradient>
+    </defs>
+    <rect width="240" height="120" fill="url(#mapArt4Sky)"/>
+    <circle cx="190" cy="28" r="16" fill="#c4b5fd" opacity=".45"/>
+    <g fill="#2a2164" opacity=".8">
+      <path d="M20 96l16-34 6 12 8-18 14 40z"/><path d="M174 96l14-30 6 10 9-16 17 36z"/>
+    </g>
+    <path d="M0 120V102c32-10 68-8 100-2 34 6 76 2 140-10v30z" fill="#1c1747"/>
+    <g transform="rotate(-9 154 78)">
+      <path d="M138 36h34v68h-34z" fill="url(#mapArt4Tower)" stroke="#1e1b4b" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M135 36h40v-9h-8v5h-8v-5h-8v5h-8v-5h-8z" fill="#4a3f99" stroke="#1e1b4b" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M150 52c4-3 8 0 8 6v10h-8z" fill="#fde68a"/>
+      <rect x="144" y="74" width="5" height="8" rx="2" fill="#1a1540"/>
+      <rect x="160" y="74" width="5" height="8" rx="2" fill="#1a1540"/>
+    </g>
+    <g fill="#120e33">
+      <path d="M52 108l18-46 18 46z"/><path d="M44 104l26-36 26 36z"/>
+      <path d="M24 112l16-36 16 36z"/>
+      <path d="M98 116l18-44 18 44z"/>
+      <path d="M190 116l17-38 17 38z"/>
+    </g>
+    <path d="M0 120V108c30-8 66-8 104-2 36 6 80 4 136-6v20z" fill="#0f0c28" stroke="#1e1b4b" stroke-width="2.4"/>
+    <ellipse cx="130" cy="108" rx="84" ry="6" fill="#a78bfa" opacity=".16"/>
+  </svg>`,
+];
+
+const SLEEP_ART: Record<number, string> = {
+  2: `<svg class="map-sleep-svg" viewBox="0 0 240 120" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+    <path d="M38 108L92 52c4-4 8-6 13-6h30c5 0 9 2 13 6l54 56z" fill="#130d2f"/>
+    <path d="M98 46c5-5 12-8 22-8s17 3 22 8c-5 4-12 6-22 6s-17-2-22-6z" fill="#130d2f"/>
+    <path d="M112 36c-2-10 4-15 4-24 9 5 11 12 8 19 5-3 9-8 10-14 5 9 2 17-5 22z" fill="#130d2f" opacity=".9"/>
+    <path d="M92 64l-12 26M148 64l12 26" stroke="#a78bfa" stroke-width="2.4" stroke-linecap="round" opacity=".3"/>
+    <path d="M104 46c5 2 10 3 16 3s11-1 16-3" fill="none" stroke="#fb923c" stroke-width="2.4" stroke-linecap="round" opacity=".55"/>
+  </svg>`,
+  3: `<svg class="map-sleep-svg" viewBox="0 0 240 120" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+    <path d="M8 112L62 56l18 16 34-52 24 36 16-18 68 74z" fill="#0d1638"/>
+    <path d="M114 20l11 27-8 5 7 8-10 5" fill="none" stroke="#7dd3fc" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity=".4"/>
+    <path d="M62 56l12 16-7 6" fill="none" stroke="#7dd3fc" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity=".32"/>
+    <path d="M132 108l-10-22-8 22M40 112l10-18 9 18" fill="#0d1638" stroke="#0d1638" stroke-width="2" stroke-linejoin="round"/>
+  </svg>`,
+  4: `<svg class="map-sleep-svg" viewBox="0 0 240 120" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+    <g transform="rotate(-9 154 78)">
+      <path d="M138 30h34v70h-34z" fill="#0d0a26"/>
+      <path d="M135 30h40v-9h-8v5h-8v-5h-8v5h-8v-5h-8z" fill="#0d0a26"/>
+      <path d="M150 50c4-3 8 0 8 6v10h-8z" fill="#fbbf24" opacity=".5"/>
+    </g>
+    <g fill="#090720">
+      <path d="M34 112l20-50 20 50z"/><path d="M28 106l26-36 26 36z"/>
+      <path d="M84 114l18-44 18 44z"/>
+      <path d="M190 114l17-38 17 38z"/>
+    </g>
+    <path d="M0 120V107c32-8 72-6 114 0 36 5 82 3 126-7v20z" fill="#08061d"/>
+    <path d="M146 32v58" stroke="#8f86e8" stroke-width="2" opacity=".18"/>
+  </svg>`,
+};
+
+const MISSING_SHAPE =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6c1.3 2.2 2.8 2.7 4.4 2.1 2 .8 3.4 2.7 3.4 5.1 0 1.6-.6 2.9-1.5 4-.2 2.3-1.8 4.5-4.2 5.1-1 .3-2 .3-3 0-2.4-.6-4-2.8-4.2-5.1-.9-1.1-1.5-2.4-1.5-4 0-2.4 1.4-4.3 3.4-5.1 1.6.6 3.1.1 4.4-2.1z" fill="currentColor"/></svg>';
+
+function round1(n: number): number {
+  return Math.round(n * 10) / 10;
+}
+
+/** Smooth curve through the card centres; each segment is a cubic with Catmull-Rom tangents. */
+export function smoothTrail(points: readonly { x: number; y: number }[]): string {
+  if (points.length === 0) return '';
+  if (points.length === 1) return `M ${round1(points[0].x)} ${round1(points[0].y)}`;
+  let d = `M ${round1(points[0].x)} ${round1(points[0].y)}`;
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[i - 1] ?? points[i];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[i + 2] ?? p2;
+    const c1x = p1.x + (p2.x - p0.x) / 6;
+    const c1y = p1.y + (p2.y - p0.y) / 6;
+    const c2x = p2.x - (p3.x - p1.x) / 6;
+    const c2y = p2.y - (p3.y - p1.y) / 6;
+    d += ` C ${round1(c1x)} ${round1(c1y)}, ${round1(c2x)} ${round1(c2y)}, ${round1(p2.x)} ${round1(p2.y)}`;
+  }
+  return d;
+}
+
+function isPhoneLayout(): boolean {
+  return window.matchMedia('(max-width: 1000px) and (max-height: 520px)').matches;
+}
+
+export class StageMapScreen {
+  readonly layer: HTMLElement;
+  private board: HTMLElement;
+  private nodesEl: HTMLElement;
+  private trailSvg: SVGSVGElement;
+  private marker: HTMLElement;
+  private helpEl: HTMLElement;
+  private backBtn: HTMLButtonElement;
+  private nodes: HTMLButtonElement[] = [];
+  private slots: MapSlot[] = [];
+  private focusIndex = 0;
+  private keyHandler: ((e: KeyboardEvent) => void) | null = null;
+  private stopPad: (() => void) | null = null;
+  private resizeHandler: (() => void) | null = null;
+  private resizeObserver: ResizeObserver | null = null;
+  private resolve: ((stage: StageId | null) => void) | null = null;
+  private mode: KeyMode = 'auto';
+
+  constructor() {
+    this.layer = document.createElement('section');
+    this.layer.className = 'layer stage-map-layer';
+    this.layer.dataset.testid = 'stage-map';
+    this.layer.setAttribute('role', 'dialog');
+    this.layer.setAttribute('aria-modal', 'true');
+    this.layer.setAttribute('aria-labelledby', 'stage-map-heading');
+    this.layer.tabIndex = -1;
+    this.layer.hidden = true;
+    this.layer.innerHTML = `
+      <div class="map-sky" aria-hidden="true">
+        <div class="map-sky-sun"></div>
+        <svg class="map-bg map-bg-clouds-far" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+          <path d="M96 196c-14-38 22-68 58-56 10-46 76-58 104-18 38-20 86 6 80 50 36 4 56 30 46 56H132c-24-6-42-18-36-32z" fill="#fffdf8" opacity=".92"/>
+          <path d="M150 176c16-30 52-38 78-22 20-24 60-22 72 4 24-6 48 8 52 30H170c-18-2-28-6-20-12z" fill="#dbe7ff" opacity=".5"/>
+          <path d="M760 278c-12-34 20-60 54-50 10-42 70-52 96-14 34-16 80 8 74 46 32 4 50 26 42 50H792c-20-4-36-16-32-32z" fill="#fff" opacity=".82"/>
+          <path d="M1250 218c-12-38 24-64 60-54 10-44 74-54 100-16 36-16 80 8 74 50 32 4 52 28 42 54h-250c-22-6-34-18-26-34z" fill="#fffdf8" opacity=".9"/>
+          <path d="M1298 194c16-28 50-36 74-22 18-22 54-20 68 4 22-6 44 8 48 28h-206c-16-2-24-4-18-10z" fill="#dbe7ff" opacity=".45"/>
+          <g fill="#c9b6f2" opacity=".32">
+            <ellipse cx="360" cy="250" rx="150" ry="18"/><ellipse cx="1340" cy="268" rx="170" ry="20"/>
+          </g>
+        </svg>
+        <div class="map-bg-haze"></div>
+        <svg class="map-bg map-bg-clouds-near" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+          <g fill="#fff" opacity=".82">
+            <path d="M-40 360c20-40 70-58 118-44 16-46 88-58 122-20 38-22 92 0 96 44 36 0 64 18 72 48H-40z"/>
+            <path d="M1100 368c18-36 62-52 104-40 18-42 84-52 116-16 36-20 86 0 92 40 32 2 58 18 66 44h-400z" opacity=".9"/>
+            <path d="M520 398c16-32 56-46 94-36 16-38 76-46 104-14 32-18 76 0 82 36 28 2 50 16 58 38H560c-24-4-46-12-40-24z" opacity=".72"/>
+          </g>
+          <g fill="#e2d4ff" opacity=".5">
+            <path d="M300 354c40-28 100-26 138 6 36-20 88-12 104 22H280c6-10 10-18 20-28z"/>
+            <path d="M1280 394c40-26 96-24 132 6 34-18 82-10 98 22h-250c6-10 10-18 20-28z"/>
+          </g>
+        </svg>
+        <svg class="map-bg map-bg-cliffs" viewBox="0 0 1600 900" preserveAspectRatio="none">
+          <path d="M0 640V520l120-64 96 70 110-98 128 110 96-56 142 96 128-74 104 82 140-116 138 98 118-86 180 116v42H0z" fill="#41358a" opacity=".6"/>
+          <path d="M0 660l170-98 120 72 150-96 170 112 180-80 170 98 190-124 170 104 180-96 150 108v40H0z" fill="#2c2370" opacity=".75"/>
+          <g fill="#7dd3fc" opacity=".45">
+            <path d="M236 584l10-34 10 34-10 12z"/>
+            <path d="M1188 520l12-40 12 40-12 14z"/>
+          </g>
+          <g fill="#f9a8d4" opacity=".4">
+            <path d="M966 598l9-30 9 30-9 11z"/>
+            <path d="M1484 562l11-36 11 36-11 13z"/>
+          </g>
+        </svg>
+        <div class="map-glow map-glow-cyan"></div>
+        <div class="map-glow map-glow-violet"></div>
+        <svg class="map-bg map-bg-stars" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+          <g fill="#fff8f0">
+            <circle cx="180" cy="640" r="2.2" opacity=".5"/><circle cx="420" cy="710" r="1.8" opacity=".45"/>
+            <circle cx="700" cy="650" r="2.4" opacity=".40"/><circle cx="1010" cy="700" r="1.8" opacity=".45"/>
+            <circle cx="1260" cy="640" r="2.2" opacity=".45"/><circle cx="1480" cy="730" r="1.6" opacity=".4"/>
+            <circle cx="300" cy="820" r="1.8" opacity=".5"/><circle cx="880" cy="800" r="2" opacity=".35"/>
+            <circle cx="1160" cy="846" r="1.8" opacity=".45"/><circle cx="620" cy="870" r="1.5" opacity=".4"/>
+          </g>
+          <g fill="#fde68a">
+            <path d="M560 660l2.4 6.4 6.4 2.4-6.4 2.4-2.4 6.4-2.4-6.4-6.4-2.4 6.4-2.4z" opacity=".55"/>
+            <path d="M1374 680l2 5.2 5.2 2-5.2 2-2 5.2-2-5.2-5.2-2 5.2-2z" opacity=".5"/>
+          </g>
+        </svg>
+        <svg class="map-bg map-bg-deep" viewBox="0 0 1600 900" preserveAspectRatio="none">
+          <path d="M0 900V770c150-60 330-70 500-30 170 40 380 40 600-10 190-44 360-30 500 30v140z" fill="#16123f" opacity=".8"/>
+          <path d="M0 900V830c170-40 360-40 540-6 180 34 420 32 620-20 150-38 300-28 440 16v80z" fill="#0b0924"/>
+          <g fill="#7dd3fc" opacity=".55">
+            <path d="M1230 820l14-44 14 44-14 18z"/>
+            <path d="M1272 838l10-30 10 30-10 12z" fill="#f9a8d4"/>
+            <path d="M180 842l12-36 12 36-12 15z" fill="#c4b5fd"/>
+            <path d="M1440 790l16-48 16 48-16 20z"/>
+            <path d="M70 860l10-30 10 30-10 12z"/>
+          </g>
+        </svg>
+        <div class="map-bg-vignette"></div>
+      </div>
+      <div class="map-inner">
+        <header class="map-head">
+          <button type="button" class="btn btn-soft map-back" data-testid="map-back" aria-label="Back">
+            <span class="btn-ico map-back-ico">${icon('arrowRight')}</span><span>Back</span>
+          </button>
+          <div class="map-title-wrap">
+            <span class="map-kicker">Choose a stage</span>
+            <h1 class="map-heading" id="stage-map-heading">The Journey Down</h1>
+          </div>
+          <span class="map-head-orn" aria-hidden="true">${icon('sparkle')}</span>
+        </header>
+        <div class="map-board">
+          <svg class="map-trail" aria-hidden="true"></svg>
+          <div class="map-marker" data-testid="map-marker" aria-hidden="true" hidden>
+            <img src="./ui/cinderKit.webp" alt="" draggable="false">
+          </div>
+          <div class="map-nodes" role="group" aria-label="Stages"></div>
+        </div>
+        <p class="map-help" data-testid="map-help"></p>
+      </div>`;
+    this.board = this.layer.querySelector('.map-board') as HTMLElement;
+    this.nodesEl = this.layer.querySelector('.map-nodes') as HTMLElement;
+    this.trailSvg = this.layer.querySelector('.map-trail') as SVGSVGElement;
+    this.marker = this.layer.querySelector('.map-marker') as HTMLElement;
+    this.helpEl = this.layer.querySelector('.map-help') as HTMLElement;
+    this.backBtn = this.layer.querySelector('.map-back') as HTMLButtonElement;
+    this.backBtn.addEventListener('click', () => this.finish(null));
+    this.applyMode();
+  }
+
+  setAimMode(mode: KeyMode): void {
+    if (mode !== 'auto' && mode !== 'mouse' && mode !== 'touch') return;
+    this.mode = mode;
+    this.applyMode();
+  }
+
+  private applyMode(): void {
+    const touch = this.mode === 'touch';
+    this.helpEl.textContent = touch
+      ? 'Tap a stage to travel · Tap Back to return'
+      : 'Arrows or WASD move · Enter, J or Space choose · Esc back';
+  }
+
+  show(stages: StageCard[], current: StageId): Promise<StageId | null> {
+    if (this.resolve) this.finish(null);
+    this.slots = buildMapSlots(Array.isArray(stages) ? stages : [], current);
+    this.focusIndex = initialMapFocus(this.slots, current);
+    this.renderNodes();
+    this.layer.hidden = false;
+    this.layer.classList.remove('is-open');
+    void this.layer.offsetWidth;
+    this.layer.classList.add('is-open');
+    this.updateFocus(true);
+    this.scheduleLayout();
+
+    this.resizeHandler = () => this.scheduleLayout();
+    window.addEventListener('resize', this.resizeHandler);
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() => this.scheduleLayout());
+      this.resizeObserver.observe(this.board);
+    }
+
+    this.keyHandler = (e: KeyboardEvent) => {
+      if (!this.resolve) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === 'Escape') {
+        if (!e.repeat) this.finish(null);
+        return;
+      }
+      if (e.key === 'Tab') {
+        if (!e.repeat) this.move(e.shiftKey ? -1 : 1);
+        return;
+      }
+      const lower = e.key.toLowerCase();
+      if (lower === 'arrowleft' || lower === 'arrowup' || lower === 'a' || lower === 'w') {
+        this.move(-1);
+        return;
+      }
+      if (lower === 'arrowright' || lower === 'arrowdown' || lower === 'd' || lower === 's') {
+        this.move(1);
+        return;
+      }
+      if (lower === 'j' || e.key === 'Enter' || e.key === ' ') {
+        if (!e.repeat) this.chooseFocused();
+      }
+    };
+    window.addEventListener('keydown', this.keyHandler, true);
+    this.stopPad = createPadListener((action) => {
+      if (!this.resolve) return;
+      if (action === 'back') this.finish(null);
+      else if (action === 'left' || action === 'up' || action === 'lb') this.move(-1);
+      else if (action === 'right' || action === 'down' || action === 'rb') this.move(1);
+      else if (action === 'select' || action === 'start') this.chooseFocused();
+    });
+
+    return new Promise<StageId | null>((resolve) => {
+      this.resolve = resolve;
+    });
+  }
+
+  cancel(): void {
+    if (this.resolve) this.finish(null);
+  }
+
+  private renderNodes(): void {
+    this.nodesEl.innerHTML = '';
+    this.nodes = [];
+    this.slots.forEach((slot, index) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'map-node';
+      btn.dataset.index = String(index);
+      btn.dataset.kind = slot.kind;
+      btn.dataset.testid = slot.kind === 'stage' && slot.id ? `map-node-${slot.id}` : `map-node-silhouette-${index}`;
+      btn.style.setProperty('--i', String(index));
+      btn.classList.toggle('is-locked', slot.kind === 'stage' && !slot.unlocked);
+      btn.classList.toggle('is-silhouette', slot.kind === 'silhouette');
+      btn.classList.toggle('is-current', slot.current);
+      if (slot.kind === 'silhouette') {
+        const art = SLEEP_ART[index] ?? SLEEP_ART[4];
+        const lockText = slot.lockText ?? 'Not yet awake';
+        btn.innerHTML = `
+          <span class="map-node-art map-silhouette-art" aria-hidden="true">${art}</span>
+          <span class="map-node-body">
+            ${slot.name ? '<span class="map-name-row"><strong class="map-name"></strong></span>' : ''}
+            <span class="map-lock"><span class="map-lock-ico">${icon('lock')}</span><span class="map-lock-text"></span></span>
+          </span>`;
+        const nameEl = btn.querySelector('.map-name') as HTMLElement | null;
+        if (nameEl) nameEl.textContent = slot.name;
+        (btn.querySelector('.map-lock-text') as HTMLElement).textContent = lockText;
+        btn.setAttribute(
+          'aria-label',
+          slot.name ? `${slot.name}. ${lockText} Not selectable.` : `${lockText}. Unnamed stage, not selectable.`
+        );
+      } else {
+        const wilds = slot.wilds;
+        const found = slot.found;
+        const foundCount = wilds.filter((w) => found.includes(w)).length;
+        const bestText = slot.bestSeconds != null ? formatTime(slot.bestSeconds) : '--:--';
+        const art = SCENE_ART[index % SCENE_ART.length];
+        btn.innerHTML = `
+          <span class="map-node-art" aria-hidden="true">
+            ${art}
+            ${slot.current ? '<span class="map-current">Current</span>' : ''}
+          </span>
+          <span class="map-node-body">
+            <span class="map-name-row"><strong class="map-name"></strong></span>
+            <span class="map-best">${icon('clock')}<span class="map-best-text"></span></span>
+            <span class="map-wilds"></span>
+            ${
+              slot.lockText
+                ? `<span class="map-lock"><span class="map-lock-ico">${icon('lock')}</span><span class="map-lock-text"></span></span>`
+                : ''
+            }
+          </span>`;
+        (btn.querySelector('.map-name') as HTMLElement).textContent = slot.name;
+        (btn.querySelector('.map-best-text') as HTMLElement).textContent = `Best ${bestText}`;
+        const lockText = btn.querySelector('.map-lock-text') as HTMLElement | null;
+        if (lockText) lockText.textContent = slot.lockText ?? '';
+        const wildsEl = btn.querySelector('.map-wilds') as HTMLElement;
+        for (const id of wilds) {
+          const w = WILDS[id];
+          if (!w) continue;
+          const isFound = found.includes(id);
+          const chip = document.createElement('span');
+          chip.className = `map-wild ${isFound ? 'is-found' : 'is-missing'}`;
+          chip.dataset.wild = id;
+          chip.title = isFound ? `${w.name}, found` : 'Not found yet';
+          if (isFound) {
+            const img = document.createElement('img');
+            img.src = w.portrait;
+            img.alt = '';
+            img.draggable = false;
+            chip.appendChild(img);
+          } else {
+            chip.innerHTML = MISSING_SHAPE;
+          }
+          wildsEl.appendChild(chip);
+        }
+        const aria = `${slot.name}${slot.current ? ', current stage' : ''}. Best time ${bestText}. ${foundCount} of ${wilds.length} familiars found. ${slot.lockText ?? 'Available.'}`;
+        btn.setAttribute('aria-label', aria);
+      }
+      btn.addEventListener('click', () => {
+        this.focusIndex = index;
+        this.updateFocus(true);
+        if (slot.canChoose && slot.id) this.finish(slot.id);
+        else this.shakeNode(index);
+      });
+      btn.addEventListener('focus', () => {
+        if (this.focusIndex !== index) {
+          this.focusIndex = index;
+          this.updateFocus(false);
+        }
+      });
+      this.nodesEl.appendChild(btn);
+      this.nodes.push(btn);
+    });
+  }
+
+  private scheduleLayout(): void {
+    window.requestAnimationFrame(() => this.layoutArt());
+  }
+
+  private layoutArt(): void {
+    if (this.layer.hidden || this.nodes.length === 0) return;
+    const width = this.board.clientWidth;
+    const height = this.board.clientHeight;
+    if (width <= 0 || height <= 0) return;
+    const points = this.nodes.map((node) => ({
+      x: node.offsetLeft + node.offsetWidth / 2,
+      y: node.offsetTop + node.offsetHeight / 2,
+    }));
+    const stop = mapTravelStop(this.slots);
+    const allD = smoothTrail(points);
+    const travelD = stop >= 1 ? smoothTrail(points.slice(0, Math.min(stop + 1, points.length))) : '';
+    const restD = stop < 0 ? allD : stop < points.length - 1 ? smoothTrail(points.slice(stop)) : '';
+    const topY = round1(points[0]?.y ?? 0);
+    const botY = round1(points[points.length - 1]?.y ?? height);
+    this.trailSvg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    this.trailSvg.innerHTML = `
+      <defs>
+        <linearGradient id="mapTrailGrad" gradientUnits="userSpaceOnUse" x1="0" y1="${topY}" x2="0" y2="${botY}">
+          <stop offset="0" stop-color="#fff7c2"/><stop offset=".45" stop-color="#fbbf24"/><stop offset="1" stop-color="#7dd3fc"/>
+        </linearGradient>
+        <filter id="mapTrailBlur" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="5"/>
+        </filter>
+      </defs>
+      <path d="${allD}" fill="none" stroke="#1e1b4b" stroke-width="9" stroke-linecap="round" opacity=".24"/>
+      ${restD ? `<path d="${restD}" fill="none" stroke="#fff8f0" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="0.1 13" opacity=".72"/>` : ''}
+      ${
+        travelD
+          ? `<path d="${travelD}" fill="none" stroke="url(#mapTrailGrad)" stroke-width="11" stroke-linecap="round" opacity=".5" filter="url(#mapTrailBlur)"/>
+             <path d="${travelD}" fill="none" stroke="url(#mapTrailGrad)" stroke-width="4.2" stroke-linecap="round"/>
+             <path d="${travelD}" fill="none" stroke="#fffef5" stroke-width="1.5" stroke-linecap="round" opacity=".85"/>`
+          : ''
+      }`;
+    this.layoutMarker();
+  }
+
+  private layoutMarker(): void {
+    const node = this.nodes[this.focusIndex];
+    if (!node) {
+      this.marker.hidden = true;
+      return;
+    }
+    this.marker.hidden = false;
+    const phone = isPhoneLayout();
+    const mw = this.marker.offsetWidth || (phone ? 24 : 64);
+    const mh = this.marker.offsetHeight || (phone ? 34 : 72);
+    const bw = this.board.clientWidth;
+    const bh = this.board.clientHeight;
+    const gap = phone ? 3 : 7;
+    const nx = node.offsetLeft;
+    const ny = node.offsetTop;
+    const nw = node.offsetWidth;
+    const nh = node.offsetHeight;
+    let x: number;
+    if (nx + nw + gap + mw <= bw - 2) x = nx + nw + gap;
+    else if (nx - gap - mw >= 2) x = nx - gap - mw;
+    else x = Math.max(0, Math.min(bw - mw, nx + nw - mw / 2));
+    const y = Math.max(0, Math.min(bh - mh, ny + nh - mh + (phone ? 1 : 6)));
+    this.marker.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
+  }
+
+  private updateFocus(focusNode: boolean): void {
+    this.nodes.forEach((node, i) => {
+      const active = i === this.focusIndex;
+      node.classList.toggle('is-focused', active);
+      node.tabIndex = active ? 0 : -1;
+    });
+    if (focusNode) {
+      const node = this.nodes[this.focusIndex];
+      if (node) {
+        try {
+          node.focus({ preventScroll: true });
+        } catch {
+          node.focus();
+        }
+      }
+    }
+    this.layoutMarker();
+  }
+
+  private move(delta: number): void {
+    if (this.slots.length === 0) return;
+    this.focusIndex = moveMapFocus(this.focusIndex, delta > 0 ? 'next' : 'prev', this.slots.length);
+    this.updateFocus(true);
+  }
+
+  private chooseFocused(): void {
+    const slot = this.slots[this.focusIndex];
+    if (!slot) return;
+    if (slot.canChoose && slot.id) this.finish(slot.id);
+    else this.shakeNode(this.focusIndex);
+  }
+
+  private shakeNode(index: number): void {
+    const node = this.nodes[index];
+    if (!node) return;
+    node.classList.remove('is-denied');
+    void node.offsetWidth;
+    node.classList.add('is-denied');
+    window.setTimeout(() => node.classList.remove('is-denied'), 380);
+  }
+
+  private finish(stage: StageId | null): void {
+    const resolve = this.resolve;
+    if (!resolve) return;
+    this.resolve = null;
+    if (this.keyHandler) window.removeEventListener('keydown', this.keyHandler, true);
+    this.keyHandler = null;
+    if (this.stopPad) this.stopPad();
+    this.stopPad = null;
+    if (this.resizeHandler) window.removeEventListener('resize', this.resizeHandler);
+    this.resizeHandler = null;
+    if (this.resizeObserver) this.resizeObserver.disconnect();
+    this.resizeObserver = null;
+    this.layer.classList.remove('is-open');
+    this.layer.hidden = true;
+    resolve(stage);
+  }
+}

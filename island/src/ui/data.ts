@@ -84,7 +84,13 @@ export type AbilityIcon =
   | 'blink'
   | 'whirlwind'
   | 'charge'
-  | 'guard';
+  | 'guard'
+  | 'shellSpin'
+  | 'tidalShell'
+  | 'burrow'
+  | 'geode'
+  | 'swoop'
+  | 'sonar';
 
 export interface AbilityInfo {
   name: string;
@@ -108,7 +114,8 @@ export interface PlayableInfo {
 }
 
 export const STARTER_ORDER: HeroId[] = ['cinderKit', 'cometPup', 'rippleDrake'];
-export const WILD_ORDER: WildId[] = ['fernhop', 'zephyrPip', 'honeyguard'];
+export const MEADOW_WILD_ORDER: WildId[] = ['fernhop', 'zephyrPip', 'honeyguard'];
+export const WILD_ORDER: WildId[] = [...MEADOW_WILD_ORDER, 'driftshell', 'geodig', 'pingwing'];
 export const PLAYABLE_ORDER: PlayableId[] = [...STARTER_ORDER, ...WILD_ORDER];
 
 export const PLAYABLES: Record<PlayableId, PlayableInfo> = {
@@ -196,6 +203,60 @@ export const PLAYABLES: Record<PlayableId, PlayableInfo> = {
     q: { name: 'Honey Charge', icon: 'charge', desc: 'A long charge that carries small foes along.' },
     e: { name: 'Royal Guard', icon: 'guard', desc: 'Draw nearby foes to you and take half damage for a moment.' },
   },
+  driftshell: {
+    id: 'driftshell',
+    name: 'Driftshell',
+    shortName: 'Drift',
+    element: 'water',
+    portrait: './ui/driftshell.webp',
+    color: '#3B9CF6',
+    role: 'Rolling tank',
+    hp: STATS.driftshell.hp,
+    speed: STATS.driftshell.speed,
+    attack: 'Two heavy shell slams with a wide arc.',
+    q: {
+      name: 'Shell Spin',
+      icon: 'shellSpin',
+      desc: 'Curl up and spin through foes, bouncing off walls and taking half damage.',
+    },
+    e: {
+      name: 'Tidal Shell',
+      icon: 'tidalShell',
+      desc: 'Bubble the team to absorb damage, then burst into puddles and shove foes back.',
+    },
+  },
+  geodig: {
+    id: 'geodig',
+    name: 'Geodig',
+    shortName: 'Geodig',
+    element: 'light',
+    portrait: './ui/geodig.webp',
+    color: '#FFD15C',
+    role: 'Ambusher',
+    hp: STATS.geodig.hp,
+    speed: STATS.geodig.speed,
+    attack: 'Three claw swipes; the last one lunges hard.',
+    q: { name: 'Burrow', icon: 'burrow', desc: 'Dive underground untouchable, then erupt in a ring of light.' },
+    e: {
+      name: 'Geode',
+      icon: 'geode',
+      desc: 'Plant a crystal that throws light shards when foes are struck nearby, then shatters.',
+    },
+  },
+  pingwing: {
+    id: 'pingwing',
+    name: 'Pingwing',
+    shortName: 'Pingwing',
+    element: 'wind',
+    portrait: './ui/pingwing.webp',
+    color: '#22D3EE',
+    role: 'Swift scout',
+    hp: STATS.pingwing.hp,
+    speed: STATS.pingwing.speed,
+    attack: 'A short-range pair of wind darts.',
+    q: { name: 'Swoop', icon: 'swoop', desc: 'Swoop in a line, striking every foe in your path.' },
+    e: { name: 'Sonar', icon: 'sonar', desc: 'Send out a sound ring that slows and marks everything it touches.' },
+  },
 };
 
 /** Compatibility views over PLAYABLES for starter and wild subsets. */
@@ -236,6 +297,35 @@ export const WILDS: Record<WildId, WildInfo> = {
     portrait: PLAYABLES.honeyguard.portrait,
     color: PLAYABLES.honeyguard.color,
   },
+  driftshell: {
+    id: 'driftshell',
+    name: PLAYABLES.driftshell.name,
+    element: PLAYABLES.driftshell.element,
+    portrait: PLAYABLES.driftshell.portrait,
+    color: PLAYABLES.driftshell.color,
+  },
+  geodig: {
+    id: 'geodig',
+    name: PLAYABLES.geodig.name,
+    element: PLAYABLES.geodig.element,
+    portrait: PLAYABLES.geodig.portrait,
+    color: PLAYABLES.geodig.color,
+  },
+  pingwing: {
+    id: 'pingwing',
+    name: PLAYABLES.pingwing.name,
+    element: PLAYABLES.pingwing.element,
+    portrait: PLAYABLES.pingwing.portrait,
+    color: PLAYABLES.pingwing.color,
+  },
 };
 
 export const elementColorVar = (el: Element | null | undefined): string => elementInfo(el).color;
+
+export function visiblePlayableOrder(unlocked: readonly WildId[]): PlayableId[] {
+  const caveUnlocked = unlocked.some((id) => !(MEADOW_WILD_ORDER as readonly WildId[]).includes(id));
+  return PLAYABLE_ORDER.filter(
+    (id) =>
+      (MEADOW_WILD_ORDER as PlayableId[]).includes(id) || !(WILD_ORDER as PlayableId[]).includes(id) || caveUnlocked
+  );
+}

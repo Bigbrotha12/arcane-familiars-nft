@@ -4,6 +4,7 @@ import { clamp, dodgePipFills, formatCooldown, prefersReducedMotion } from './fo
 import { gemMarkup, icon } from './icons.ts';
 import { boonIconName, RARITY_LABEL } from './boonMeta.ts';
 import { keysFor, type KeyMode } from './keys.ts';
+import { curioPromptSentence } from './curio-logic.ts';
 import type { ControlName, UiControlEvent } from './controls.ts';
 
 const HP_RING_R = 43;
@@ -14,6 +15,16 @@ const TAME_R = 34;
 const TAME_C = 2 * Math.PI * TAME_R;
 
 type DeniedKind = 'q' | 'e' | 'dodge' | 'swap';
+
+interface HudCrystals {
+  lit: number;
+  total: number;
+}
+
+type HudStateWithCrystals = HudState & { crystals?: HudCrystals | null };
+
+const CRYSTAL_PIP_MARKUP =
+  '<i class="crystal-pip"><svg viewBox="0 0 12 16" aria-hidden="true"><path class="crystal-body" d="M6 0.8 10.8 4.4 9.2 15.2H2.8L1.2 4.4Z"/><path class="crystal-facet" d="M6 1.4v13.2M1.7 4.7h8.6"/></svg></i>';
 
 interface AbilityRefs {
   slot: 'q' | 'e';
@@ -147,6 +158,18 @@ export class HudView {
   private bossPhaseEl: HTMLElement;
   private bossHpEl: HTMLElement;
   private bossNameEl: HTMLElement;
+  private bossBadgeImg: HTMLImageElement;
+  private bossPlatesEl: HTMLElement;
+  private objectiveCrystals: HTMLElement;
+  private bossCrystals: HTMLElement;
+  private lastCrystalKey = '';
+  private lastCrystalLit = -1;
+  private lastCrystalTotal = -1;
+  private plateEls: HTMLElement[] = [];
+  private plateTimers: number[] = [];
+  private lastPlateTotal = -1;
+  private lastPlateLeft = -1;
+  private lastBossPortrait = '';
   private lastObjectiveKey = '';
   private lastBossPct = -1;
   private bossTrack: HTMLElement;
@@ -161,6 +184,19 @@ export class HudView {
   private lastTameY = NaN;
   private lastTamePct = -1;
   private lastTameName = '';
+  private curio: {
+    el: HTMLElement;
+    ring: SVGCircleElement;
+    name: HTMLElement;
+    text: HTMLElement;
+    active: boolean;
+    lastX: number;
+    lastY: number;
+    lastPct: number;
+    lastRawName: string;
+    lastRawText: string;
+    lastAria: string;
+  };
   private vignetteAnim: Animation | null = null;
   private vignetteTimer = 0;
   private reduced = prefersReducedMotion();
@@ -177,6 +213,7 @@ export class HudView {
   private touchPause: HTMLElement;
   private touchAttack: HTMLElement;
   private touchTameBtn: HTMLButtonElement;
+  private touchTameKind: 'tame' | 'curio' | null = 'tame';
   private controlPointers = new Map<number, { el: HTMLElement; control: ControlName; slot?: number }>();
   onControl: ((event: UiControlEvent) => void) | null = null;
   private lastSwapDenied: number | null = null;
@@ -234,6 +271,7 @@ export class HudView {
             <span class="objective-arena"></span>
             <span class="objective-label"></span>
             <span class="objective-enemies"></span>
+            <span class="crystal-pips objective-crystals" data-testid="hud-crystals" hidden></span>
           </div>
           <div class="objective-sub"><span class="objective-text"></span></div>
         </div>
@@ -244,6 +282,8 @@ export class HudView {
               <span class="boss-name">Meadow Guardian</span>
               <span class="boss-phase">Phase 1</span>
             </div>
+            <div class="boss-plates" data-testid="hud-boss-plates" aria-hidden="true" hidden></div>
+            <span class="crystal-pips boss-crystals" data-testid="hud-boss-crystals" hidden></span>
             <span class="boss-hp-text">0</span>
           </div>
           <div class="boss-track" role="progressbar" aria-label="Meadow Guardian health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
@@ -291,6 +331,17 @@ export class HudView {
           <kbd class="tame-key">F</kbd>
         </div>
         <div class="tame-label"><span>Hold F to tame</span><strong></strong></div>
+      </div>
+      <div class="hud-curio" data-testid="hud-curio-prompt" hidden>
+        <div class="tame-ring-wrap curio-ring-wrap">
+          <svg class="tame-ring" viewBox="0 0 80 80" aria-hidden="true">
+            <circle class="tame-track" cx="40" cy="40" r="${TAME_R}"/>
+            <circle class="curio-progress" cx="40" cy="40" r="${TAME_R}" stroke-dasharray="${TAME_C.toFixed(2)}"/>
+          </svg>
+          <kbd class="tame-key curio-key">F</kbd>
+          <span class="curio-gem" aria-hidden="true">${icon('sparkle')}</span>
+        </div>
+        <div class="curio-label curio-text"><strong class="curio-name"></strong><span class="curio-line"></span></div>
       </div>
       <button type="button" class="hud-pause touch-pause" data-testid="touch-pause" aria-label="Pause">${icon('pause')}</button>
       <div class="touch-controls">
@@ -370,6 +421,10 @@ export class HudView {
     this.bossPhaseEl = this.bossEl.querySelector('.boss-phase') as HTMLElement;
     this.bossHpEl = this.bossEl.querySelector('.boss-hp-text') as HTMLElement;
     this.bossNameEl = this.bossEl.querySelector('.boss-name') as HTMLElement;
+    this.bossBadgeImg = this.bossEl.querySelector('.boss-badge img') as HTMLImageElement;
+    this.bossPlatesEl = this.bossEl.querySelector('.boss-plates') as HTMLElement;
+    this.objectiveCrystals = this.layer.querySelector('.objective-crystals') as HTMLElement;
+    this.bossCrystals = this.layer.querySelector('.boss-crystals') as HTMLElement;
     this.enemyLayer = this.layer.querySelector('.hud-enemy-layer') as HTMLElement;
     const tameEl = this.layer.querySelector('.hud-tame') as HTMLElement;
     const tameRing = tameEl.querySelector('.tame-progress') as SVGCircleElement;
@@ -380,6 +435,23 @@ export class HudView {
       name: tameEl.querySelector('.tame-label strong') as HTMLElement,
       ringWrap: tameEl.querySelector('.tame-ring-wrap') as HTMLElement,
       key: tameEl.querySelector('.tame-key') as HTMLElement,
+    };
+
+    const curioEl = this.layer.querySelector('.hud-curio') as HTMLElement;
+    const curioRing = curioEl.querySelector('.curio-progress') as SVGCircleElement;
+    curioRing.style.strokeDashoffset = TAME_C.toFixed(2);
+    this.curio = {
+      el: curioEl,
+      ring: curioRing,
+      name: curioEl.querySelector('.curio-name') as HTMLElement,
+      text: curioEl.querySelector('.curio-line') as HTMLElement,
+      active: false,
+      lastX: NaN,
+      lastY: NaN,
+      lastPct: -1,
+      lastRawName: '',
+      lastRawText: '',
+      lastAria: '',
     };
 
     this.stickZone = this.layer.querySelector('.touch-stick-zone') as HTMLElement;
@@ -440,6 +512,7 @@ export class HudView {
   setTouchMode(touch: boolean): void {
     this.touchMode = touch;
     this.applyKeyLabels(touch ? 'touch' : this.aimMode);
+    this.syncTouchTameButton();
   }
 
   private applyKeyLabels(mode: KeyMode): void {
@@ -450,6 +523,7 @@ export class HudView {
     this.abilityE.lastAria = '';
     this.updateAbilityAria(this.abilityQ);
     this.updateAbilityAria(this.abilityE);
+    if (this.curio?.active) this.refreshCurioText();
   }
 
   private emit(
@@ -623,11 +697,13 @@ export class HudView {
     this.updateAbilities(state);
     this.updateDodge(state);
     this.updateTop(state);
+    this.updateCrystals(state as HudStateWithCrystals);
     this.updateCombo(state.combo);
     this.updateAllies(state.allies ?? [], !!state.kindred, state.assist);
     this.updateBoons(state.boons ?? []);
     this.updateEnemies(state.enemies);
     this.updateTame(state.tamePrompt);
+    this.updateCurio(state.tamePrompt ? null : (state.curioPrompt ?? null));
   }
 
   private updateHeroes(heroes: HeroHud[], enemies: HudState['enemies']): void {
@@ -994,12 +1070,18 @@ export class HudView {
     if (boss) {
       this.bossEl.hidden = false;
       this.objectiveEl.hidden = true;
-      const name = boss.name || 'Meadow Guardian';
+      const name = boss.name || 'Guardian';
       if (name !== this.lastBossName) {
         this.bossNameEl.textContent = name;
         this.bossEl.setAttribute('aria-label', `${name} boss`);
         this.lastBossName = name;
       }
+      const portrait = boss.portrait || './ui/meadowGuardian.webp';
+      if (portrait !== this.lastBossPortrait) {
+        this.lastBossPortrait = portrait;
+        this.bossBadgeImg.src = portrait;
+      }
+      this.updateBossPlates(boss.plates);
       const pct = boss.maxHp > 0 ? clamp(boss.hp / boss.maxHp, 0, 1) : 0;
       const pctRounded = Math.round(pct * 10000) / 100;
       if (pctRounded !== this.lastBossPct) {
@@ -1033,6 +1115,7 @@ export class HudView {
     }
 
     if (!this.bossEl.hidden) this.bossEl.hidden = true;
+    this.updateBossPlates(undefined);
     const arena = state.arena;
     const objective = state.objective || '';
     const hasContent = !!arena || objective.length > 0;
@@ -1054,6 +1137,55 @@ export class HudView {
     }
     this.objectiveTextEl.textContent = objective;
     this.objectiveSubEl.hidden = !objective;
+  }
+
+  private updateCrystals(state: HudStateWithCrystals): void {
+    const crystals = state.crystals;
+    const total =
+      crystals && Number.isFinite(crystals.total) ? Math.max(0, Math.min(8, Math.floor(crystals.total))) : 0;
+    const lit =
+      crystals && total > 0 && Number.isFinite(crystals.lit)
+        ? Math.max(0, Math.min(total, Math.floor(crystals.lit)))
+        : 0;
+    const key = total > 0 ? `${lit}/${total}` : '';
+    if (key === this.lastCrystalKey) return;
+    const prevLit = this.lastCrystalLit;
+    const prevTotal = this.lastCrystalTotal;
+    this.lastCrystalKey = key;
+    this.lastCrystalLit = total > 0 ? lit : -1;
+    this.lastCrystalTotal = total;
+    for (const el of [this.objectiveCrystals, this.bossCrystals]) {
+      if (total <= 0) {
+        el.hidden = true;
+        el.innerHTML = '';
+        el.classList.remove('is-full');
+        continue;
+      }
+      el.hidden = false;
+      if (el.children.length !== total) {
+        el.innerHTML = Array.from({ length: total }, () => CRYSTAL_PIP_MARKUP).join('');
+      }
+      for (let i = 0; i < total; i++) el.children[i].classList.toggle('is-lit', i < lit);
+      el.classList.toggle('is-full', lit === total);
+      el.dataset.lit = String(lit);
+      el.dataset.total = String(total);
+    }
+    if (total > 0 && lit === total && (prevTotal !== total || prevLit < total)) this.celebrateCrystals();
+  }
+
+  private celebrateCrystals(): void {
+    if (this.reduced) return;
+    const pips = [...Array.from(this.objectiveCrystals.children), ...Array.from(this.bossCrystals.children)];
+    for (const pip of pips) {
+      (pip as HTMLElement).animate(
+        [
+          { transform: 'scale(1)', filter: 'brightness(1)' },
+          { transform: 'scale(1.45)', filter: 'brightness(1.9)', offset: 0.4 },
+          { transform: 'scale(1)', filter: 'brightness(1)' },
+        ],
+        { duration: 720, easing: 'ease-out' }
+      );
+    }
   }
 
   private updateCombo(combo: number): void {
@@ -1365,6 +1497,123 @@ export class HudView {
     }
   }
 
+  private buildPlatePip(): HTMLElement {
+    const pip = document.createElement('span');
+    pip.className = 'plate-pip';
+    pip.innerHTML = `<svg viewBox="0 0 18 26" aria-hidden="true">
+      <path class="plate-glow" d="M9 1.6l6.4 5.4-1.9 12.8L9 24.4l-4.5-4.6-1.9-12.8z"/>
+      <path class="plate-body" d="M9 1.4l6.3 5.3-1.9 12.7L9 24.1l-4.4-4.7L2.7 6.7z" stroke-linejoin="round"/>
+      <path class="plate-facet" d="M9 1.4v22.7M2.7 6.7L9 10l6.3-3.3" fill="none" stroke-linejoin="round"/>
+      <path class="plate-crack" d="M9 4.5L7.2 9l2.6 2.5-1.9 4.3 2.1 2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`;
+    return pip;
+  }
+
+  private updateBossPlates(plates: { left: number; total: number } | undefined): void {
+    if (!plates) {
+      if (!this.bossPlatesEl.hidden) this.bossPlatesEl.hidden = true;
+      this.bossTrack.setAttribute('aria-label', 'Boss health');
+      if (this.lastPlateTotal !== -1) {
+        for (const t of this.plateTimers) window.clearTimeout(t);
+        this.plateTimers = [];
+        this.plateEls = [];
+        this.bossPlatesEl.innerHTML = '';
+        this.lastPlateTotal = -1;
+        this.lastPlateLeft = -1;
+      }
+      return;
+    }
+    const total = Math.max(1, Math.round(plates.total));
+    const left = Math.max(0, Math.min(total, Math.round(plates.left)));
+    if (total !== this.lastPlateTotal) {
+      for (const t of this.plateTimers) window.clearTimeout(t);
+      this.plateTimers = [];
+      this.bossPlatesEl.innerHTML = '';
+      this.plateEls = [];
+      for (let i = 0; i < total; i++) {
+        const pip = this.buildPlatePip();
+        this.bossPlatesEl.appendChild(pip);
+        this.plateEls.push(pip);
+      }
+      this.lastPlateTotal = total;
+      this.lastPlateLeft = -1;
+    }
+    this.bossPlatesEl.hidden = false;
+    const prevLeft = this.lastPlateLeft;
+    for (let i = 0; i < this.plateEls.length; i++) {
+      const pip = this.plateEls[i];
+      const broken = i >= left;
+      pip.classList.toggle('is-broken', broken);
+      pip.dataset.state = broken ? 'broken' : 'whole';
+    }
+    if (prevLeft >= 0 && left < prevLeft) {
+      for (let i = left; i < Math.min(prevLeft, this.plateEls.length); i++) {
+        const pip = this.plateEls[i];
+        pip.classList.remove('is-cracking', 'is-refilled');
+        void pip.offsetWidth;
+        pip.classList.add('is-cracking');
+        if (!this.reduced) {
+          pip.animate(
+            [
+              { transform: 'translate(0,0) rotate(0deg) scale(1)' },
+              { transform: 'translate(-2px,1px) rotate(-11deg) scale(1.16)', offset: 0.22 },
+              { transform: 'translate(2px,0) rotate(8deg) scale(0.94)', offset: 0.48 },
+              { transform: 'translate(0,0) rotate(0deg) scale(1)' },
+            ],
+            { duration: 380, easing: 'ease-out' }
+          );
+        }
+        const timer = window.setTimeout(() => pip.classList.remove('is-cracking'), 460);
+        this.plateTimers.push(timer);
+      }
+    } else if (prevLeft >= 0 && left > prevLeft) {
+      for (let i = prevLeft; i < Math.min(left, this.plateEls.length); i++) {
+        const pip = this.plateEls[i];
+        pip.classList.remove('is-refilled', 'is-cracking');
+        void pip.offsetWidth;
+        pip.classList.add('is-refilled');
+        if (!this.reduced) {
+          pip.animate(
+            [
+              { transform: 'scale(0.7)', opacity: 0.4 },
+              { transform: 'scale(1.22)', opacity: 1, offset: 0.55 },
+              { transform: 'scale(1)', opacity: 1 },
+            ],
+            { duration: 340, easing: 'cubic-bezier(.34,1.56,.64,1)' }
+          );
+        }
+        const timer = window.setTimeout(() => pip.classList.remove('is-refilled'), 420);
+        this.plateTimers.push(timer);
+      }
+    }
+    this.lastPlateLeft = left;
+    const plateLabel = `${left} of ${total} crystal plates`;
+    const bossName = this.bossNameEl.textContent || 'Boss';
+    this.bossTrack.setAttribute('aria-label', `${bossName} health, ${plateLabel}`);
+    this.bossPlatesEl.setAttribute('aria-label', `Armour: ${plateLabel}`);
+  }
+
+  private syncTouchTameButton(): void {
+    const active = this.lastTameActive || this.curio.active;
+    this.touchTameBtn.hidden = !(this.touchMode && active);
+    const kind: 'tame' | 'curio' | null = active
+      ? this.curio.active && !this.lastTameActive
+        ? 'curio'
+        : 'tame'
+      : null;
+    if (kind === this.touchTameKind) return;
+    this.touchTameKind = kind;
+    if (kind === 'curio') {
+      this.touchTameBtn.innerHTML = `${icon('sparkle')}<span>Hold</span>`;
+      this.touchTameBtn.setAttribute('aria-label', 'Hold');
+      this.touchTameBtn.classList.add('is-curio');
+    } else {
+      this.touchTameBtn.innerHTML = `${icon('heart')}<span>Hold to tame</span>`;
+      this.touchTameBtn.setAttribute('aria-label', 'Hold to tame');
+      this.touchTameBtn.classList.remove('is-curio');
+    }
+  }
+
   private updateTame(tame: HudState['tamePrompt']): void {
     const labelSpan = this.tame.el.querySelector('.tame-label span') as HTMLElement | null;
     if (labelSpan) {
@@ -1372,21 +1621,21 @@ export class HudView {
       if (labelSpan.textContent !== text) labelSpan.textContent = text;
     }
     if (!tame) {
-      this.touchTameBtn.hidden = true;
       this.touchTameBtn.classList.remove('is-pressed');
       if (this.lastTameActive) {
         this.tame.el.hidden = true;
         this.lastTameActive = false;
       }
+      this.syncTouchTameButton();
       return;
     }
-    this.touchTameBtn.hidden = false;
     if (!this.lastTameActive) {
       this.tame.el.hidden = false;
       this.lastTameActive = true;
       this.lastTameX = NaN;
       this.lastTameY = NaN;
     }
+    this.syncTouchTameButton();
     const x = Math.round(tame.screenX);
     const y = Math.round(tame.screenY);
     if (x !== this.lastTameX || y !== this.lastTameY) {
@@ -1406,5 +1655,69 @@ export class HudView {
       this.tame.name.textContent = tame.name;
       this.lastTameName = tame.name;
     }
+  }
+
+  private curioMode(): KeyMode {
+    return this.touchMode ? 'touch' : this.aimMode;
+  }
+
+  private refreshCurioText(): void {
+    const c = this.curio;
+    const sentence = curioPromptSentence(c.lastRawText, this.curioMode());
+    if (c.text.textContent !== sentence) c.text.textContent = sentence;
+    const label = `${c.lastRawName}: ${sentence}`;
+    if (label !== c.lastAria) {
+      c.lastAria = label;
+      c.el.setAttribute('aria-label', label);
+      c.el.setAttribute('role', 'progressbar');
+      c.el.setAttribute('aria-valuemin', '0');
+      c.el.setAttribute('aria-valuemax', '100');
+    }
+  }
+
+  private updateCurio(curio: NonNullable<HudState['curioPrompt']> | null): void {
+    const c = this.curio;
+    if (!curio) {
+      if (c.active) {
+        c.el.hidden = true;
+        c.active = false;
+      }
+      this.syncTouchTameButton();
+      return;
+    }
+    if (!c.active) {
+      c.el.hidden = false;
+      c.active = true;
+      c.lastX = NaN;
+      c.lastY = NaN;
+      c.lastPct = -1;
+    }
+    this.syncTouchTameButton();
+    const x = Math.round(curio.screenX);
+    const y = Math.round(curio.screenY);
+    if (x !== c.lastX || y !== c.lastY) {
+      c.el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, calc(-100% - 48px))`;
+      c.lastX = x;
+      c.lastY = y;
+    }
+    const p = Math.round(clamp(curio.progress, 0, 1) * 1000) / 1000;
+    if (p !== c.lastPct) {
+      c.ring.style.strokeDashoffset = (TAME_C * (1 - p)).toFixed(2);
+      c.el.classList.toggle('is-holding', p > 0.01);
+      c.el.setAttribute('aria-valuenow', String(Math.round(p * 100)));
+      c.lastPct = p;
+    }
+    const rawName = curio.name ?? '';
+    const rawText = curio.text ?? '';
+    const changed = rawName !== c.lastRawName || rawText !== c.lastRawText;
+    if (changed) {
+      c.lastRawName = rawName;
+      c.lastRawText = rawText;
+      c.name.textContent = rawName;
+      c.lastAria = '';
+    }
+    if (changed || c.lastAria === '') this.refreshCurioText();
+    const valueText = `${Math.round(p * 100)} percent`;
+    if (c.el.getAttribute('aria-valuetext') !== valueText) c.el.setAttribute('aria-valuetext', valueText);
   }
 }

@@ -4,8 +4,10 @@ import type { CreatureAsset } from './format.ts';
 import { PROFILES } from './profiles.ts';
 import { buildGeometry, CreatureViewImpl } from './creature.ts';
 import type { LoadedCreature } from './creature.ts';
+import { setCreatureLighting } from './material.ts';
 
-export const CREATURE_IDS: readonly CreatureId[] = [
+/** Everything the meadow needs; loaded by default. */
+export const STARTER_CREATURES: readonly CreatureId[] = [
   'cinderKit',
   'cometPup',
   'rippleDrake',
@@ -13,6 +15,15 @@ export const CREATURE_IDS: readonly CreatureId[] = [
   'zephyrPip',
   'honeyguard',
   'meadowGuardian',
+];
+
+/** Every creature in the game, including the Crystal Caves cast. */
+export const CREATURE_IDS: readonly CreatureId[] = [
+  ...STARTER_CREATURES,
+  'driftshell',
+  'geodig',
+  'pingwing',
+  'caveWarden',
 ];
 
 const loaded = new Map<CreatureId, LoadedCreature>();
@@ -41,8 +52,12 @@ export function ensureCreature(id: CreatureId): Promise<void> {
   return p;
 }
 
+export function ensureCreatures(ids: readonly CreatureId[]): Promise<void> {
+  return Promise.all(ids.map((id) => ensureCreature(id))).then(() => undefined);
+}
+
 export function loadCreatures(): Promise<void> {
-  return Promise.all(CREATURE_IDS.map((id) => ensureCreature(id))).then(() => undefined);
+  return ensureCreatures(STARTER_CREATURES);
 }
 
 export function createCreature(id: CreatureId): CreatureView {
@@ -51,4 +66,14 @@ export function createCreature(id: CreatureId): CreatureView {
   return new CreatureViewImpl(id, src);
 }
 
+type PlateView = CreatureView & { setPlates?: (lit01: number) => void };
+
+/** Dims the Cave Warden's crystal armour (1 = lit, 0 = dim). No-op for other creatures. */
+export function setCreaturePlates(view: CreatureView, lit01: number): void {
+  const p = (view as PlateView).setPlates;
+  if (p) p.call(view, lit01);
+}
+
+export const setPlates = setCreaturePlates;
+export { setCreatureLighting };
 export type { CreatureView };

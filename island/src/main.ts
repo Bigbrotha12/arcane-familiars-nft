@@ -10,10 +10,13 @@ import {
   DoubleSide,
   AdditiveBlending,
 } from 'three';
-import type { CreatureId, CreatureView, WorldView, AudioSystem, PlayableId } from './core/contracts.ts';
+import type { CreatureId, CreatureView, AudioSystem, PlayableId, StageId, WildId } from './core/contracts.ts';
 import { ELEMENT_COLOR } from './core/contracts.ts';
-import { loadCreatures, createCreature } from './creatures/index.ts';
-import { createWorld } from './world/index.ts';
+import { loadCreatures, ensureCreatures, createCreature, setCreatureLighting } from './creatures/index.ts';
+import { createWorld, createWorldHost } from './world/index.ts';
+import type { StageDef } from './game/stages/types.ts';
+import type { StageViews } from './view/common.ts';
+import type { CrystalStair } from './view/stair.ts';
 import { createStage } from './stage/index.ts';
 import { createVfx } from './vfx/index.ts';
 import { createAudio } from './audio/index.ts';
@@ -22,10 +25,10 @@ import { RunFlow } from './game/run.ts';
 import { InputManager } from './game/input.ts';
 import { createInputFrame } from './game/entities.ts';
 import type { InputFrame } from './game/entities.ts';
-import { FIXED_DT, HERO_ORDER, PLAYABLES, TITLE_ORBIT_SPEED, TUNING } from './game/tuning.ts';
+import { FIXED_DT, HERO_ORDER, PLAYABLE_ORDER, PLAYABLES, TITLE_ORBIT_SPEED, TUNING } from './game/tuning.ts';
 import { isPlayableTeam, loadSave } from './game/save.ts';
 import { wrapAngle } from './game/util.ts';
-import { ASSIST_COLORS } from './game/assist.ts';
+import { allyColor, allyHoverY } from './game/assist.ts';
 import { damageEnemy, damageHero, downHero, reviveLongestDown } from './game/combat.ts';
 import { purifyEnemy } from './game/heroes.ts';
 import { TitleScene, selectTitleArea } from './game/title-scene.ts';
@@ -43,6 +46,9 @@ const skipTo =
   skipParam !== null && skipParam !== '' && Number.isFinite(Number(skipParam))
     ? Math.max(0, Math.min(4, Math.floor(Number(skipParam))))
     : null;
+const stageParam = params.get('stage');
+const bootStage: StageId = stageParam === 'caves' ? 'caves' : 'meadow';
+const forceStory = params.get('story') === '1';
 const teamParam = params.get('team');
 const urlTeamRaw = teamParam
   ? teamParam
@@ -59,13 +65,12 @@ const loadingEl = document.getElementById('loading');
 const save = loadSave();
 const quality = save.settings.quality;
 const stage = createStage(canvas, quality);
-const world: WorldView = createWorld(quality);
+const world = createWorldHost(stage.scene, createWorld(quality));
 const vfx = createVfx();
 const audio = createAudio();
 const audioEngine = audio as unknown as AudioSystem & { isRunning(): boolean; setTouchMode(on: boolean): void };
 const ui: UiWithControls = createUi(uiRoot);
 vfx.setGround((x, z) => world.heightAt(x, z));
-stage.scene.add(world.root);
 stage.scene.add(vfx.root);
 
 const input = new InputManager(document, window);
@@ -699,7 +704,7 @@ function syncGameViews(game: RunFlow['game'], realDt: number, alpha: number): vo
       const ring = new Mesh(
         assistRingGeo,
         new MeshBasicMaterial({
-          color: ASSIST_COLORS[a.wild],
+          color: allyColor(a.wild),
           transparent: true,
           opacity: 0.85,
           side: DoubleSide,
@@ -715,7 +720,7 @@ function syncGameViews(game: RunFlow['game'], realDt: number, alpha: number): vo
     const view = entry.view;
     const x = a.prevX + (a.x - a.prevX) * alpha;
     const z = a.prevZ + (a.z - a.prevZ) * alpha;
-    const floatY = a.wild === 'zephyrPip' ? 0.35 : 0;
+    const floatY = allyHoverY(a.wild);
     const ringScale = Math.max(0.55, TUNING.enemies[a.wild].radius * 1.65);
     const ringPulse = 1 + Math.sin(game.time * 4 + a.id) * 0.05;
     entry.ring.visible = true;
@@ -788,10 +793,87 @@ function updateWorldAndAudio(realDt: number, frameIn: InputFrame): void {
   void frameIn;
 }
 
+// --- stage swapping ---
+let cavesViews: StageViews | null = null;
+let kitViews: StageViews | null = null;
+let stair: CrystalStair | null = null;
+let stairShown = false;
+let prepareToken = 0;
+
+function disposeStageViews(): void {
+  cavesViews?.dispose();
+  cavesViews = null;
+  kitViews?.dispose();
+  kitViews = null;
+  stair?.dispose();
+  stair = null;
+  stairShown = false;
+}
+
+async function warmShaders(): Promise<void> {
+  const renderer = stage.renderer as unknown as {
+    compileAsync?: (scene: unknown, camera: unknown) => Promise<unknown>;
+  };
+  if (typeof renderer.compileAsync !== 'function') return;
+  try {
+    stage.scene.updateMatrixWorld(true);
+    stage.camera.updateMatrixWorld(true);
+    await renderer.compileAsync(stage.scene, stage.camera);
+  } catch (err) {
+    console.warn('shader warm-up skipped', err);
+  }
+}
+
+/** What familiars make, in every stage, and the way down in the meadow. */
+async function createSharedViews(id: StageId, token: number): Promise<void> {
+  const [kitsMod, stairMod] = await Promise.all([
+    import('./view/kits.ts'),
+    id === 'meadow' ? import('./view/stair.ts') : null,
+  ]);
+  if (token !== prepareToken) return;
+  const viewDeps = { scene: stage.scene, world, quality };
+  kitViews = kitsMod.createKitViews(viewDeps);
+  if (stairMod) stair = stairMod.createCrystalStair(viewDeps);
+}
+
+async function prepareStage(def: StageDef, signal?: AbortSignal): Promise<void> {
+  const token = ++prepareToken;
+  const stale = (): boolean => token !== prepareToken || !!signal?.aborted;
+  const ids = new Set<CreatureId>();
+  for (const w of def.wilds) ids.add(w);
+  ids.add('fernhop');
+  ids.add(def.boss.id);
+  for (const id of PLAYABLE_ORDER) ids.add(id);
+  for (const w of save.tamed) ids.add(w);
+  for (const id of save.team) ids.add(id);
+  await ensureCreatures(Array.from(ids));
+  if (stale()) return;
+  const factory = await def.loadWorld();
+  if (stale()) return;
+  const next = factory(quality);
+  if (stale()) {
+    next.dispose();
+    return;
+  }
+  disposeStageViews();
+  world.swap(next);
+  setCreatureLighting(def.id === 'caves' ? 'cave' : 'day');
+  if (def.id === 'caves') {
+    const viewDeps = { scene: stage.scene, world, quality };
+    const cavesMod = await import('./view/caves.ts');
+    if (stale()) return;
+    cavesViews = cavesMod.createCavesViews(viewDeps);
+  }
+  await createSharedViews(def.id, token);
+  if (stale()) return;
+  void audio.setMusicSet(def.music);
+  await warmShaders();
+}
+
 // loading
 async function boot(): Promise<void> {
   try {
-    await loadCreatures();
+    await Promise.all([loadCreatures(), ensureCreatures([...save.tamed, ...save.team, ...(urlTeam ?? [])])]);
   } catch (err) {
     console.error('creature load failed', err);
   }
@@ -810,6 +892,8 @@ async function boot(): Promise<void> {
   stage.scene.add(heroRing);
   if (loadingEl) loadingEl.classList.add('is-gone');
 
+  void createSharedViews('meadow', prepareToken).catch((err) => console.warn('extra views skipped', err));
+
   // Quality is baked into the scene at load, so a change waits for the title screen instead of ending the run.
   let wantedQuality = quality;
   let reloading = false;
@@ -821,6 +905,8 @@ async function boot(): Promise<void> {
     ui,
     save,
     seed,
+    prepareStage,
+    forceStory,
     onSettingsApplied: (s) => {
       input.aimMode = s.aim;
       wantedQuality = s.quality;
@@ -884,9 +970,16 @@ async function boot(): Promise<void> {
     w.__game = {
       state(): unknown {
         const g = run?.game ?? null;
-        if (!g) return { mode: run?.mode ?? 'none' };
+        if (!g) return { mode: run?.mode ?? 'none', stage: run?.stageId ?? 'meadow' };
+        const rule = g.rule as unknown as {
+          crystals?: readonly { x: number; z: number; islet: number; lit: number }[];
+          curio?: unknown;
+          stalactites?: readonly unknown[];
+        } | null;
+        const plates = g.boss ? (g.stageDef.boss.plates?.(g.boss) ?? null) : null;
         return {
           mode: run?.mode,
+          stage: g.stageDef.id,
           gameMode: g.mode,
           islet: g.islet,
           team: g.team.slice(),
@@ -948,6 +1041,20 @@ async function boot(): Promise<void> {
           waveTotal: g.director.waveTotal,
           maxTokens: g.maxTokens,
           crystalsAlive: g.crystals.filter((c) => c.alive).length,
+          crystalsLit: rule?.crystals
+            ? rule.crystals.filter((c) => c.lit > 0).length
+            : g.crystals.filter((c) => c.alive).length,
+          crystals: rule?.crystals
+            ? rule.crystals.map((c) => ({
+                islet: c.islet,
+                x: Number(c.x.toFixed(1)),
+                z: Number(c.z.toFixed(1)),
+                lit: Number(c.lit.toFixed(2)),
+              }))
+            : null,
+          plates,
+          curio: rule?.curio ?? null,
+          stalactites: rule?.stalactites ? rule.stalactites.length : 0,
           drops: g.drops.length,
           gusts: g.gustZones.length,
           rings: g.ringAttacks.length,
@@ -1011,7 +1118,7 @@ async function boot(): Promise<void> {
         h.anim.seq++;
         return damageHero(g, h, 5, 'debug') === 'perfect';
       },
-      debugAssist(wild: 'fernhop' | 'zephyrPip' | 'honeyguard', dx = 2.6, dz = 0, hp = 140): string {
+      debugAssist(wild: WildId, dx = 2.6, dz = 0, hp = 140): string {
         const g = run?.game;
         if (!g) return 'no-game';
         const h = g.activeHero();
@@ -1059,7 +1166,7 @@ async function boot(): Promise<void> {
         const back = reviveLongestDown(g, TUNING.reviveOnTame, 'tame');
         return back?.name ?? 'none';
       },
-      debugSpawnEnemy(wild: 'fernhop' | 'zephyrPip' | 'honeyguard', dx = 2.4, dz = 0, hp = 320): number {
+      debugSpawnEnemy(wild: WildId, dx = 2.4, dz = 0, hp = 320): number {
         const g = run?.game;
         if (!g) return -1;
         const h = g.activeHero();
@@ -1097,7 +1204,7 @@ async function boot(): Promise<void> {
         });
         return `${best.id}:${element}:${best.mark ?? ''}`;
       },
-      debugWaver(wild: 'fernhop' | 'zephyrPip' | 'honeyguard'): string {
+      debugWaver(wild: WildId): string {
         const g = run?.game;
         if (!g) return 'no-game';
         const h = g.activeHero();
@@ -1115,7 +1222,7 @@ async function boot(): Promise<void> {
         g.tameTarget = e;
         return wild;
       },
-      debugTame(wild: 'fernhop' | 'zephyrPip' | 'honeyguard'): string {
+      debugTame(wild: WildId): string {
         const g = run?.game;
         if (!g) return 'no-game';
         const h = g.activeHero();
@@ -1135,14 +1242,19 @@ async function boot(): Promise<void> {
     cancelAnimationFrame(gatePadRaf);
   }
   // Not awaited: the meadow must already be moving behind the "press any key" screen.
-  void run.boot({ skipGate, autoplay, skipTo, team: urlTeam }).then(() => {
+  void run.boot({ skipGate, autoplay, skipTo, team: urlTeam, stage: bootStage }).then(() => {
     input.reset();
     void audio.unlock();
   });
 
   let last = performance.now();
+  let wasTitle = false;
   const loop = (now: number): void => {
     requestAnimationFrame(loop);
+    if (typeof document !== 'undefined' && document.hidden) {
+      last = now;
+      return;
+    }
     const rawDt = Math.min(0.05, Math.max(0, (now - last) / 1000));
     last = now;
     const simDt = stage.begin(rawDt);
@@ -1159,6 +1271,7 @@ async function boot(): Promise<void> {
       const h = run.game.activeHero();
       input.poll(rawDt, h.x, world.heightAt(h.x, h.z), h.z, stage, frame);
     } else {
+      input.trackPad();
       // clear one-shot fields without stomping bot output
       frame.autoAim = false;
       frame.attackPressed = false;
@@ -1184,6 +1297,8 @@ async function boot(): Promise<void> {
       if (run.game) {
         for (const g of run.game.gone) goneById.set(g.id, { kind: g.kind, x: g.x, z: g.z, yaw: g.yaw });
       }
+      cavesViews?.clear();
+      kitViews?.clear();
       stage.snap();
     }
     if (run.game) {
@@ -1193,7 +1308,16 @@ async function boot(): Promise<void> {
       }
     }
 
-    if (run.mode === 'title') {
+    const titleNow = run.mode === 'title';
+    if (titleNow) {
+      if (!wasTitle) {
+        cavesViews?.clear();
+        kitViews?.clear();
+        if (stair) {
+          stair.hide();
+          stairShown = false;
+        }
+      }
       if (heroRing) heroRing.visible = false;
       // hide game entities while on title
       for (const entry of enemyViews.values()) entry.view.root.visible = false;
@@ -1204,12 +1328,33 @@ async function boot(): Promise<void> {
       updateTitleHeroes(rawDt);
     } else {
       leaveTitleScene();
+      const nowSec = performance.now() / 1000;
       if (run.game) {
         const alpha = run.game.alpha;
         syncGameViews(run.game, rawDt, alpha);
-        syncPickupViews(run.game, rawDt, performance.now() / 1000);
+        syncPickupViews(run.game, rawDt, nowSec);
+        cavesViews?.sync(run.game, rawDt, nowSec);
+        kitViews?.sync(run.game, rawDt, nowSec);
+      } else {
+        cavesViews?.clear();
+        kitViews?.clear();
+      }
+      if (stair) {
+        const showStair = !!run.game && run.stageId === 'meadow' && run.game.mode === 'victory';
+        if (showStair) {
+          if (!stairShown && run.game) {
+            const at = run.stairPoint(run.game);
+            stair.open(at.x, at.z);
+            stairShown = true;
+          }
+          stair.update(rawDt);
+        } else if (stairShown) {
+          stair.hide();
+          stairShown = false;
+        }
       }
     }
+    wasTitle = titleNow;
 
     updateWorldAndAudio(rawDt, frame);
     const camera = stage.camera;

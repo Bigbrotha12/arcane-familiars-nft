@@ -1,5 +1,10 @@
-import type { PlayableId, Settings, WildId } from '../core/contracts.ts';
-import { HERO_ORDER, PLAYABLE_ORDER } from './tuning.ts';
+import type { PlayableId, Settings, StageId, WildId } from '../core/contracts.ts';
+import { HERO_ORDER, PLAYABLE_ORDER, WILD_PLAYABLE_ORDER } from './tuning.ts';
+
+export interface StageProgress {
+  cleared: boolean;
+  bestSeconds: number | null;
+}
 
 export interface SaveData {
   tamed: WildId[];
@@ -7,9 +12,33 @@ export interface SaveData {
   bestSeconds: number | null;
   tutorialDone: boolean;
   settings: Settings;
+  stages: Partial<Record<StageId, StageProgress>>;
+  combos: string[];
+  storySeen: string[];
+  lastStage: StageId;
+}
+
+interface LegacySave {
+  tamed: WildId[];
+  team: PlayableId[];
+  bestSeconds: number | null;
+  tutorialDone: boolean;
+  settings: Settings;
+}
+
+interface StagesSave {
+  stages: Partial<Record<StageId, StageProgress>>;
+  tamed: WildId[];
+  combos: string[];
+  storySeen: string[];
+  lastStage: StageId;
+  team?: PlayableId[];
 }
 
 export const SAVE_KEY = 'arcane-familiars-island-save-v1';
+export const STAGES_KEY = 'arcane-familiars-island-stages-v1';
+
+const STAGE_IDS: readonly StageId[] = ['meadow', 'caves'];
 
 function touchDevice(): boolean {
   try {
@@ -31,6 +60,22 @@ export function starterTeam(): PlayableId[] {
   return [...HERO_ORDER];
 }
 
+function isWildId(value: unknown): value is WildId {
+  return typeof value === 'string' && (WILD_PLAYABLE_ORDER as readonly string[]).includes(value);
+}
+
+function isCaveWildId(value: unknown): value is WildId {
+  return value === 'driftshell' || value === 'geodig' || value === 'pingwing';
+}
+
+function isMeadowWildId(value: unknown): value is WildId {
+  return value === 'fernhop' || value === 'zephyrPip' || value === 'honeyguard';
+}
+
+function isCavePlayable(id: PlayableId): boolean {
+  return isCaveWildId(id);
+}
+
 export function isPlayableId(value: unknown): value is PlayableId {
   return typeof value === 'string' && (PLAYABLE_ORDER as readonly string[]).includes(value);
 }
@@ -42,22 +87,36 @@ export function isPlayableTeam(value: unknown): value is PlayableId[] {
   return new Set(value).size === 3;
 }
 
-/** Saved/selected team check: three different familiars that are starters or unlocked in `tamed`. */
-export function validTeamForUnlocked(value: unknown, tamed: readonly WildId[]): PlayableId[] {
-  if (!isPlayableTeam(value)) return starterTeam();
+function teamForUnlocked(value: unknown, tamed: readonly WildId[]): PlayableId[] | null {
+  if (!isPlayableTeam(value)) return null;
   for (const id of value) {
     if ((HERO_ORDER as readonly string[]).includes(id)) continue;
-    if (!(tamed as readonly string[]).includes(id)) return starterTeam();
+    if (!(tamed as readonly string[]).includes(id)) return null;
   }
   return [...value];
 }
 
+/** Saved/selected team check: three different familiars that are starters or unlocked in `tamed`. */
+export function validTeamForUnlocked(value: unknown, tamed: readonly WildId[]): PlayableId[] {
+  return teamForUnlocked(value, tamed) ?? starterTeam();
+}
+
 export function unlockedWilds(save: Pick<SaveData, 'tamed'>): WildId[] {
-  return save.tamed.filter((id): id is WildId => id === 'fernhop' || id === 'zephyrPip' || id === 'honeyguard');
+  return save.tamed.filter((id): id is WildId => isWildId(id));
 }
 
 export function defaultSave(): SaveData {
-  return { tamed: [], team: starterTeam(), bestSeconds: null, tutorialDone: false, settings: defaultSettings() };
+  return {
+    tamed: [],
+    team: starterTeam(),
+    bestSeconds: null,
+    tutorialDone: false,
+    settings: defaultSettings(),
+    stages: {},
+    combos: [],
+    storySeen: [],
+    lastStage: 'meadow',
+  };
 }
 
 function storage(): Storage | null {
@@ -69,47 +128,180 @@ function storage(): Storage | null {
   }
 }
 
-export function loadSave(): SaveData {
-  const base = defaultSave();
-  const st = storage();
-  if (!st) return base;
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function uniqueStrings(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  for (const item of value) {
+    if (typeof item === 'string' && !out.includes(item)) out.push(item);
+  }
+  return out;
+}
+
+function parseStages(raw: unknown): Partial<Record<StageId, StageProgress>> {
+  const out: Partial<Record<StageId, StageProgress>> = {};
+  if (!isObject(raw)) return out;
+  for (const id of STAGE_IDS) {
+    const entry = raw[id];
+    if (!isObject(entry)) continue;
+    const best =
+      typeof entry.bestSeconds === 'number' && Number.isFinite(entry.bestSeconds) && entry.bestSeconds > 0
+        ? entry.bestSeconds
+        : null;
+    out[id] = { cleared: entry.cleared === true, bestSeconds: best };
+  }
+  return out;
+}
+
+function loadLegacy(st: Storage, fallback: SaveData): { save: LegacySave; valid: boolean } {
+  const defaults: LegacySave = {
+    tamed: [],
+    team: starterTeam(),
+    bestSeconds: null,
+    tutorialDone: false,
+    settings: fallback.settings,
+  };
   try {
     const raw = st.getItem(SAVE_KEY);
-    if (!raw) return base;
-    const parsed = JSON.parse(raw) as Partial<SaveData>;
-    const tamed = Array.isArray(parsed.tamed)
-      ? parsed.tamed.filter((v): v is WildId => v === 'fernhop' || v === 'zephyrPip' || v === 'honeyguard')
-      : [];
+    if (!raw) return { save: defaults, valid: true };
+    const parsed: unknown = JSON.parse(raw);
+    if (!isObject(parsed)) return { save: defaults, valid: false };
+    const tamed = Array.isArray(parsed.tamed) ? parsed.tamed.filter((v): v is WildId => isMeadowWildId(v)) : [];
+    const cleanTamed = Array.from(new Set(tamed));
     const best =
       typeof parsed.bestSeconds === 'number' && Number.isFinite(parsed.bestSeconds) && parsed.bestSeconds > 0
         ? parsed.bestSeconds
         : null;
-    const s = (parsed.settings ?? {}) as Partial<Settings>;
+    const s = isObject(parsed.settings) ? (parsed.settings as Partial<Settings>) : {};
     const settings: Settings = {
-      music: typeof s.music === 'number' ? Math.min(1, Math.max(0, s.music)) : base.settings.music,
-      sfx: typeof s.sfx === 'number' ? Math.min(1, Math.max(0, s.sfx)) : base.settings.sfx,
-      shake: typeof s.shake === 'boolean' ? s.shake : base.settings.shake,
-      quality: s.quality === 'low' || s.quality === 'high' ? s.quality : base.settings.quality,
+      music: typeof s.music === 'number' ? Math.min(1, Math.max(0, s.music)) : fallback.settings.music,
+      sfx: typeof s.sfx === 'number' ? Math.min(1, Math.max(0, s.sfx)) : fallback.settings.sfx,
+      shake: typeof s.shake === 'boolean' ? s.shake : fallback.settings.shake,
+      quality: s.quality === 'low' || s.quality === 'high' ? s.quality : fallback.settings.quality,
       aim: s.aim === 'mouse' ? 'mouse' : 'auto',
     };
-    const cleanTamed = Array.from(new Set(tamed));
     return {
-      tamed: cleanTamed,
-      team: validTeamForUnlocked(parsed.team, cleanTamed),
-      bestSeconds: best,
-      tutorialDone: parsed.tutorialDone === true,
-      settings,
+      save: {
+        tamed: cleanTamed,
+        team: validTeamForUnlocked(parsed.team, cleanTamed),
+        bestSeconds: best,
+        tutorialDone: parsed.tutorialDone === true,
+        settings,
+      },
+      valid: true,
     };
   } catch {
-    return base;
+    return { save: defaults, valid: false };
   }
+}
+
+function loadStages(st: Storage): { save: StagesSave; teamRaw: unknown } {
+  const defaults: StagesSave = {
+    stages: {},
+    tamed: [],
+    combos: [],
+    storySeen: [],
+    lastStage: 'meadow',
+  };
+  try {
+    const raw = st.getItem(STAGES_KEY);
+    if (!raw) return { save: defaults, teamRaw: undefined };
+    const parsed: unknown = JSON.parse(raw);
+    if (!isObject(parsed)) return { save: defaults, teamRaw: undefined };
+    const tamed = Array.isArray(parsed.tamed)
+      ? Array.from(new Set(parsed.tamed.filter((v): v is WildId => isCaveWildId(v))))
+      : [];
+    return {
+      save: {
+        stages: parseStages(parsed.stages),
+        tamed,
+        combos: uniqueStrings(parsed.combos),
+        storySeen: uniqueStrings(parsed.storySeen),
+        lastStage: parsed.lastStage === 'caves' ? 'caves' : 'meadow',
+      },
+      teamRaw: parsed.team,
+    };
+  } catch {
+    return { save: defaults, teamRaw: undefined };
+  }
+}
+
+export function loadSave(): SaveData {
+  const base = defaultSave();
+  const st = storage();
+  if (!st) return base;
+  const legacy = loadLegacy(st, base);
+  const stages = loadStages(st);
+  const mergedTamed = [...legacy.save.tamed];
+  for (const id of stages.save.tamed) {
+    if (!mergedTamed.includes(id)) mergedTamed.push(id);
+  }
+  const storedTeam = teamForUnlocked(stages.teamRaw, mergedTamed);
+  const team = storedTeam ?? legacy.save.team;
+  return {
+    tamed: mergedTamed,
+    team,
+    bestSeconds: legacy.save.bestSeconds,
+    tutorialDone: legacy.save.tutorialDone,
+    settings: legacy.save.settings,
+    stages: stages.save.stages,
+    combos: stages.save.combos,
+    storySeen: stages.save.storySeen,
+    lastStage: stages.save.lastStage,
+  };
+}
+
+function writeLegacy(st: Storage, data: SaveData): void {
+  const tamed = Array.from(new Set(data.tamed.filter((id) => isMeadowWildId(id))));
+  let team: PlayableId[];
+  if (data.team.some((id) => isCavePlayable(id))) {
+    team = starterTeam();
+    try {
+      const raw = st.getItem(SAVE_KEY);
+      if (raw) {
+        const parsed: unknown = JSON.parse(raw);
+        if (isObject(parsed)) {
+          const previous = teamForUnlocked(parsed.team, tamed);
+          if (previous && !previous.some((id) => isCavePlayable(id))) team = previous;
+        }
+      }
+    } catch {
+      /* keep the starter team when the old key is unreadable */
+    }
+  } else {
+    team = [...data.team];
+  }
+  const legacy: LegacySave = {
+    tamed,
+    team,
+    bestSeconds: data.bestSeconds,
+    tutorialDone: data.tutorialDone,
+    settings: data.settings,
+  };
+  st.setItem(SAVE_KEY, JSON.stringify(legacy));
+}
+
+function writeStages(st: Storage, data: SaveData): void {
+  const payload: StagesSave = {
+    stages: parseStages(data.stages),
+    tamed: Array.from(new Set(data.tamed.filter((id) => isCaveWildId(id)))),
+    combos: uniqueStrings(data.combos),
+    storySeen: uniqueStrings(data.storySeen),
+    lastStage: data.lastStage === 'caves' ? 'caves' : 'meadow',
+  };
+  if (data.team.some((id) => isCavePlayable(id))) payload.team = [...data.team];
+  st.setItem(STAGES_KEY, JSON.stringify(payload));
 }
 
 export function writeSave(data: SaveData): void {
   const st = storage();
   if (!st) return;
   try {
-    st.setItem(SAVE_KEY, JSON.stringify(data));
+    writeLegacy(st, data);
+    writeStages(st, data);
   } catch {
     // Storage can be unavailable in private contexts; saving is best effort.
   }
@@ -124,11 +316,43 @@ export function addTamed(data: SaveData, id: WildId): boolean {
   return false;
 }
 
-export function recordBest(data: SaveData, seconds: number): boolean {
-  if (data.bestSeconds === null || seconds < data.bestSeconds) {
-    data.bestSeconds = seconds;
-    writeSave(data);
-    return true;
+export function recordBest(data: SaveData, seconds: number, stage: StageId = 'meadow'): boolean {
+  const current = data.stages[stage];
+  const previousBest =
+    stage === 'meadow' ? (data.bestSeconds ?? current?.bestSeconds ?? null) : (current?.bestSeconds ?? null);
+  const valid = Number.isFinite(seconds) && seconds > 0;
+  const improved = valid && (previousBest === null || seconds < previousBest);
+  const bestSeconds = improved ? seconds : previousBest;
+  const changed =
+    improved ||
+    !current ||
+    !current.cleared ||
+    current.bestSeconds !== bestSeconds ||
+    (stage === 'meadow' && (data.bestSeconds === null || (improved && data.bestSeconds !== seconds)));
+  if (!changed) return false;
+  data.stages = { ...data.stages, [stage]: { cleared: true, bestSeconds } };
+  if (stage === 'meadow' && (improved || data.bestSeconds === null)) {
+    data.bestSeconds = bestSeconds;
   }
-  return false;
+  writeSave(data);
+  return improved;
+}
+
+export function isStageUnlocked(save: Pick<SaveData, 'stages' | 'bestSeconds'>, id: StageId): boolean {
+  if (id === 'meadow') return true;
+  return save.stages.meadow?.cleared === true || save.stages.caves?.cleared === true || save.bestSeconds !== null;
+}
+
+export function discoverCombo(data: SaveData, id: string): boolean {
+  if (data.combos.includes(id)) return false;
+  data.combos = [...data.combos, id];
+  writeSave(data);
+  return true;
+}
+
+export function markStorySeen(data: SaveData, id: string): boolean {
+  if (data.storySeen.includes(id)) return false;
+  data.storySeen = [...data.storySeen, id];
+  writeSave(data);
+  return true;
 }

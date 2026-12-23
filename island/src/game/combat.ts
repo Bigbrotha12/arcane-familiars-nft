@@ -2,8 +2,8 @@ import { Vector3 } from 'three';
 import type { Element, SfxName, WildId } from '../core/contracts.ts';
 import type { Game } from './sim.ts';
 import type { EnemyState } from './entities.ts';
-import { TUNING, reactionKind } from './tuning.ts';
-import type { ReactionKind } from './tuning.ts';
+import { COMBO_NAMES, TUNING, comboId, reactionKind, COMBO_EXTRAS } from './tuning.ts';
+import type { ComboId, ReactionKind } from './tuning.ts';
 import { angleDiff, clamp, dist, dist2, yawFromDir } from './util.ts';
 
 export interface DamageOpts {
@@ -20,6 +20,8 @@ export interface DamageOpts {
   heavy?: boolean;
   noImpact?: boolean;
   leaveAtOne?: boolean;
+  silentDeath?: boolean;
+  suppressBoon?: boolean;
 }
 
 export function sfx(game: Game, name: SfxName, x?: number, z?: number, gain = 1, pitch?: number): void {
@@ -47,6 +49,80 @@ export function flashEnemy(e: EnemyState, color: number): void {
 export function enemyHitPos(game: Game, e: EnemyState, out?: Vector3): Vector3 {
   const v = out ?? new Vector3();
   return v.set(e.x, e.y + e.height * 0.65, e.z);
+}
+
+const comboLabelT = new WeakMap<Game, Partial<Record<ComboId, number>>>();
+
+function comboLabel(game: Game, combo: ComboId, kind: ReactionKind, position: Vector3): void {
+  if (combo === kind) {
+    game.reactionLabel(kind, position);
+    return;
+  }
+  let map = comboLabelT.get(game);
+  if (!map) {
+    map = {};
+    comboLabelT.set(game, map);
+  }
+  if (game.realTime - (map[combo] ?? -99) < TUNING.reactionLabelGap) return;
+  map[combo] = game.realTime;
+  game.vfx.damageNumber(position, COMBO_NAMES[combo], 'reaction');
+}
+
+function emitCombo(game: Game, id: ComboId): void {
+  game.events.push({ type: 'combo', id });
+}
+
+function beamFixed(
+  game: Game,
+  ax: number,
+  az: number,
+  ay: number,
+  bx: number,
+  bz: number,
+  by: number,
+  color: number,
+  seconds: number
+): void {
+  const from = new Vector3(ax, game.world.heightAt(ax, az) + ay, az);
+  const to = new Vector3(bx, game.world.heightAt(bx, bz) + by, bz);
+  game.vfx.beam(
+    () => from,
+    () => to,
+    color,
+    seconds
+  );
+}
+
+/** Burns enemies themselves; lighting the grass here would mostly hurt the player standing in it. */
+function burnEnemy(e: EnemyState): void {
+  e.burnT = Math.max(e.burnT, COMBO_EXTRAS.burnSeconds);
+  e.burnDps = Math.max(e.burnDps, COMBO_EXTRAS.burnDps);
+}
+
+function spawnCrystalBloomShards(game: Game, target: EnemyState): void {
+  const { x, z } = target;
+  game.damageCrystalsAt(x, z, 0.9, 8);
+  const y = game.world.heightAt(x, z) + 0.9;
+  for (let i = 0; i < 5; i++) {
+    const ang = (i / 5) * Math.PI * 2 + 0.3;
+    const shard = game.spawnProjectile({
+      kind: 'shard',
+      element: 'light',
+      owner: 'hero',
+      source: 'crystalBloom',
+      x,
+      y,
+      z,
+      dirX: Math.sin(ang),
+      dirZ: Math.cos(ang),
+      speed: 14,
+      radius: 0.34,
+      damage: COMBO_EXTRAS.shardDamage,
+      maxT: 6 / 14,
+      homing: 0,
+    });
+    shard.hitIds.add(target.id);
+  }
 }
 
 export function damageEnemy(
@@ -78,9 +154,13 @@ export function damageEnemy(
   if (game.bondedT > 0 && (heroHit || opts.reaction)) {
     dmg *= TUNING.enemies.bondedDamageMul;
   }
+  if (e.isBoss) {
+    const factor = game.stageDef.boss.damageFactor?.(game, e as import('./entities.ts').BossState) ?? 1;
+    if (factor !== 1) dmg *= factor;
+  }
 
   let frontArmored = false;
-  if (!e.isBoss && e.wild === 'honeyguard' && (heroHit || opts.dirX !== undefined || opts.dirZ !== undefined)) {
+  if (!e.isBoss && e.armorFactor < 1 && (heroHit || opts.dirX !== undefined || opts.dirZ !== undefined)) {
     const h = game.activeHero();
     let ax = h.x;
     let az = h.z;
@@ -95,8 +175,8 @@ export function damageEnemy(
       const fx = Math.sin(e.yaw);
       const fz = Math.cos(e.yaw);
       const dot = (tx / len) * fx + (tz / len) * fz;
-      if (dot >= TUNING.enemies.honeyguard.frontalDot) {
-        dmg *= TUNING.enemies.honeyguard.armorFactor;
+      if (dot >= e.frontalDot) {
+        dmg *= e.armorFactor;
         frontArmored = true;
       }
     }
@@ -206,7 +286,7 @@ export function damageEnemy(
   if (e.isBoss && e.hp > 0) damageBossCheck(game, e);
   if ((e.state as string) === 'dead' || (e.state as string) === 'purified') return actual;
   if (e.hp <= 0 && !training) {
-    handleEnemyDeath(game, e, source);
+    handleEnemyDeath(game, e, source, !!opts.silentDeath, !!opts.suppressBoon);
   } else if (
     !e.isBoss &&
     !training &&
@@ -230,12 +310,17 @@ export function triggerReaction(
   game.stats.reactions++;
   game.tutorialFlags.reacted = true;
   game.onReaction?.(target);
+  if (target.isBoss) game.stageDef.boss.onReaction?.(game, target as import('./entities.ts').BossState);
+  const comboElement = nextElement ?? prevElement;
+  const combo: ComboId = prevElement && nextElement ? (comboId(prevElement, nextElement) ?? kind) : kind;
+  emitCombo(game, combo);
+  if (comboElement) game.rule?.onReaction?.(game, target.x, target.z, comboElement);
   const center = enemyHitPos(game, target, new Vector3());
   const r = TUNING.react;
   if (kind === 'steam') {
     game.vfx.burst('steam', center, { radius: r.steam.radius });
     sfx(game, 'steam', target.x, target.z, 0.9);
-    game.reactionLabel('steam', center);
+    comboLabel(game, combo, kind, center);
     const list = game.enemies.slice();
     for (const other of list) {
       if (other.state === 'dead' || other.graceT > 0) continue;
@@ -267,7 +352,7 @@ export function triggerReaction(
   } else if (kind === 'prism') {
     game.vfx.burst('prism', center);
     sfx(game, 'prism', target.x, target.z, 0.95);
-    game.reactionLabel('prism', center);
+    comboLabel(game, combo, kind, center);
     game.electrifyAt(target.x, target.z, 4.2, 3);
     const hit = new Set<number>([target.id]);
     let prevX = target.x;
@@ -305,12 +390,7 @@ export function triggerReaction(
     };
     const baseTargets = chainFrom(prevX, prevZ, r.prism.chains - 1, hit);
     for (const t of baseTargets) {
-      game.vfx.beam(
-        () => new Vector3(prevX, game.world.heightAt(prevX, prevZ) + 0.8, prevZ),
-        () => new Vector3(t.x, game.world.heightAt(t.x, t.z) + 0.8, t.z),
-        0xfff0a8,
-        0.35
-      );
+      beamFixed(game, prevX, prevZ, 0.8, t.x, t.z, 0.8, 0xfff0a8, 0.35);
       prevX = t.x;
       prevZ = t.z;
       damageEnemy(game, t, r.prism.damage, null, 'reaction', {
@@ -350,12 +430,7 @@ export function triggerReaction(
         if (extra.length === 0) break;
         supercellChained = true;
         for (const t of extra) {
-          game.vfx.beam(
-            () => new Vector3(prevX, game.world.heightAt(prevX, prevZ) + 0.8, prevZ),
-            () => new Vector3(t.x, game.world.heightAt(t.x, t.z) + 0.8, t.z),
-            0xffe066,
-            0.3
-          );
+          beamFixed(game, prevX, prevZ, 0.8, t.x, t.z, 0.8, 0xffe066, 0.3);
           prevX = t.x;
           prevZ = t.z;
           damageEnemy(game, t, r.prism.supercellDamage, null, 'reaction', {
@@ -371,7 +446,7 @@ export function triggerReaction(
   } else if (kind === 'solar') {
     game.vfx.burst('solarFlare', center);
     sfx(game, 'solarFlare', target.x, target.z, 1);
-    game.reactionLabel('solar', center);
+    comboLabel(game, combo, kind, center);
     const list = game.enemies.slice();
     // primary heavy hit + stagger
     damageEnemy(game, target, r.solar.damage, null, 'reaction', {
@@ -411,7 +486,7 @@ export function triggerReaction(
     const color = game.elementColor(spread);
     game.vfx.burst('windBurst', center, { radius: g.radius * 0.65, color });
     sfx(game, 'gale', target.x, target.z, 0.95);
-    game.reactionLabel('gale', center);
+    comboLabel(game, combo, kind, center);
     const view = game.vfx.telegraph(
       { kind: 'ring', x: target.x, z: target.z, inner: g.radius * 0.25, outer: g.radius },
       false,
@@ -438,9 +513,11 @@ export function triggerReaction(
       const odz = target.z - other.z;
       const ol = Math.hypot(odx, odz) || 1;
       if (other !== target) {
+        const src = other;
+        const dst = target;
         game.vfx.beam(
-          () => new Vector3(other.x, game.world.heightAt(other.x, other.z) + 0.7, other.z),
-          () => new Vector3(target.x, game.world.heightAt(target.x, target.z) + 0.9, target.z),
+          () => new Vector3(src.x, game.world.heightAt(src.x, src.z) + 0.7, src.z),
+          () => new Vector3(dst.x, game.world.heightAt(dst.x, dst.z) + 0.9, dst.z),
           color,
           0.3
         );
@@ -467,13 +544,26 @@ export function triggerReaction(
         other.markT = TUNING.markDuration;
       }
     }
+    if (combo === 'firestorm') {
+      for (const other of game.enemies) {
+        if (other.state === 'dead' || other.state === 'purified' || other.graceT > 0) continue;
+        if (dist(other.x, other.z, target.x, target.z) <= COMBO_EXTRAS.firestormRadius + other.radius) burnEnemy(other);
+      }
+      game.vfx.burst('fireBurst', center, { radius: 2.5 });
+    } else if (combo === 'maelstrom') {
+      game.addPuddle(target.x, target.z, 3);
+      game.vfx.burst('waterBurst', center, { radius: 3 });
+    } else if (combo === 'aurora') {
+      game.auroraT = Math.max(game.auroraT, COMBO_EXTRAS.auroraSeconds);
+      game.vfx.burst('lightBurst', center, { radius: 4, color: 0x22d3ee });
+    }
   } else if (kind === 'bloom') {
     const b = r.bloom;
     const color = 0x10b981;
     game.vfx.burst('earthBurst', center, { radius: b.radius * 0.65, color });
     game.vfx.burst('petals', center, { radius: b.radius * 0.85, color: 0x34d399 });
     sfx(game, 'bloom', target.x, target.z, 0.95);
-    game.reactionLabel('bloom', center);
+    comboLabel(game, combo, kind, center);
     const view = game.vfx.telegraph(
       { kind: 'ring', x: target.x, z: target.z, inner: b.radius * 0.28, outer: b.radius },
       false,
@@ -493,6 +583,7 @@ export function triggerReaction(
       burstDone: false,
     });
     const nearby = game.enemies.slice();
+    const rooted: EnemyState[] = [];
     for (const other of nearby) {
       if (other.state === 'dead' || other.graceT > 0 || other.state === 'purified') continue;
       if (dist(other.x, other.z, target.x, target.z) > b.radius + other.radius) continue;
@@ -503,6 +594,20 @@ export function triggerReaction(
         elementForNumber: true,
         stagger: b.hold,
       });
+      if (
+        !other.wavering &&
+        (other.state as string) !== 'dead' &&
+        (other.state as string) !== 'purified' &&
+        other.graceT <= 0
+      ) {
+        rooted.push(other);
+      }
+    }
+    if (combo === 'magma') {
+      for (const other of rooted) burnEnemy(other);
+      game.vfx.burst('fireBurst', center, { radius: b.radius * 0.7 });
+    } else if (combo === 'crystalBloom') {
+      spawnCrystalBloomShards(game, target);
     }
     const active = game.activeHero();
     if (!active.down) healHero(active, b.heal);
@@ -528,12 +633,7 @@ export function triggerReaction(
       if (!best) break;
       prismProcced = true;
       exclude.add(best.id);
-      game.vfx.beam(
-        () => new Vector3(fx, game.world.heightAt(fx, fz) + 0.8, fz),
-        () => new Vector3(best!.x, game.world.heightAt(best!.x, best!.z) + 0.8, best!.z),
-        0xfff0a8,
-        0.3
-      );
+      beamFixed(game, fx, fz, 0.8, best.x, best.z, 0.8, 0xfff0a8, 0.3);
       fx = best.x;
       fz = best.z;
       damageEnemy(game, best, TUNING.boons.prismHeartDamage, null, 'reaction', {
@@ -561,6 +661,7 @@ export function triggerSteamAt(game: Game, x: number, z: number, radius: number,
   }
   game.stats.reactions++;
   game.tutorialFlags.reacted = true;
+  emitCombo(game, 'steam');
   const r = TUNING.react.steam;
   game.reactionLabel('steam', center);
   const list = game.enemies.slice();
@@ -635,7 +736,13 @@ export function releaseToken(game: Game, e: EnemyState): void {
   game.tokenHolders.delete(e.id);
 }
 
-export function handleEnemyDeath(game: Game, e: EnemyState, source: string): void {
+export function handleEnemyDeath(
+  game: Game,
+  e: EnemyState,
+  source: string,
+  silentDeath = false,
+  suppressBoon = false
+): void {
   if (e.isBoss) {
     purifyBoss(game, e as import('./entities.ts').BossState);
     return;
@@ -659,9 +766,9 @@ export function handleEnemyDeath(game: Game, e: EnemyState, source: string): voi
     0
   );
   game.vfx.burst('hit', pos, { scale: 1.35, color: game.elementColor(game.activeHero().element) });
-  sfx(game, 'enemyFaint', e.x, e.z, 0.7);
+  if (!silentDeath) sfx(game, 'enemyFaint', e.x, e.z, 0.7);
   void source;
-  if (game.boons.has('wildfire') && e.burnT > 0) {
+  if (!suppressBoon && game.boons.has('wildfire') && e.burnT > 0) {
     game.addFire(e.x, e.z, TUNING.boons.wildfireRadius, TUNING.boons.wildfireDuration, 8, 'burn');
     for (const other of game.enemies) {
       if (other.state === 'dead' || other.graceT > 0) continue;
@@ -694,6 +801,8 @@ export interface HeroDamageOpts {
   dirX?: number;
   dirZ?: number;
   knockback?: number;
+  attackerId?: number | null;
+  silentSound?: boolean;
 }
 
 export type HeroDamageResult = 'hit' | 'dodged' | 'perfect' | 'immune' | 'stoneheart' | 'down';
@@ -710,7 +819,7 @@ export function damageHero(
   if (hero.invuln > 0) return 'immune';
   if (hero.dodgeActive && hero.dodgeT < TUNING.dodge.invuln) {
     if (hero.dodgeT <= TUNING.dodge.perfectWindow && !hero.dodgePerfectDone) {
-      perfectDodge(game, hero);
+      perfectDodge(game, hero, opts.attackerId ?? null);
       return 'perfect';
     }
     return 'dodged';
@@ -720,8 +829,11 @@ export function damageHero(
   if (alive <= 1 && hero.hp < hero.maxHp * TUNING.lastStandingThreshold) {
     amount *= TUNING.lastStandingDamageMul;
   }
+  const absorbed = game.kits ? game.kits.absorb(game, amount) : 0;
+  const taken = amount - absorbed;
   game.stats.damageTakenBySource[source] = (game.stats.damageTakenBySource[source] ?? 0) + amount;
-  if (hero.hp - amount <= 0 && game.boons.has('stoneheart') && !game.stoneheartUsed) {
+  if (absorbed > 0 && taken <= 0) return 'hit';
+  if (hero.hp - taken <= 0 && game.boons.has('stoneheart') && !game.stoneheartUsed) {
     game.stoneheartUsed = true;
     hero.hp = 1;
     hero.invuln = TUNING.boons.stoneheartInvuln;
@@ -747,7 +859,7 @@ export function damageHero(
     }
     return 'stoneheart';
   }
-  hero.hp -= amount;
+  hero.hp -= taken;
   game.stats.hurtCount++;
   hero.invuln = TUNING.mercyInvuln;
   hero.hurtTimer = TUNING.hurtStagger;
@@ -757,14 +869,14 @@ export function damageHero(
   hero.anim.name = 'hurt';
   hero.anim.duration = 0.28;
   hero.anim.seq++;
-  game.vignette = Math.max(game.vignette, clamp(0.45 + amount / 45, 0.45, 1));
+  game.vignette = Math.max(game.vignette, clamp(0.45 + taken / 45, 0.45, 1));
   if (opts.knockback) {
     const dx = opts.dirX ?? 0;
     const dz = opts.dirZ ?? 0;
     hero.vx += dx * opts.knockback * 4;
     hero.vz += dz * opts.knockback * 4;
   }
-  sfx(game, 'hurt', hero.x, hero.z, 0.8);
+  if (!opts.silentSound) sfx(game, 'hurt', hero.x, hero.z, 0.8);
   game.shake(0.3);
   if (hero.hp <= 0) {
     if (game.noHeroDown) {
@@ -778,7 +890,11 @@ export function damageHero(
   return 'hit';
 }
 
-export function perfectDodge(game: Game, hero: import('./entities.ts').HeroState): void {
+export function perfectDodge(
+  game: Game,
+  hero: import('./entities.ts').HeroState,
+  attackerId: number | null = null
+): void {
   hero.dodgePerfectDone = true;
   hero.flashSeq++;
   hero.flashColor = 0xfff3c4;
@@ -788,6 +904,7 @@ export function perfectDodge(game: Game, hero: import('./entities.ts').HeroState
   game.slowmoReturn = 0;
   game.nextCrit = true;
   game.perfectDodges++;
+  game.rule?.onPerfectDodge?.(game, attackerId);
   const py = game.world.heightAt(hero.x, hero.z);
   game.addFxRing(hero.x, hero.z, game.elementColor(hero.element), 0.55, 1.5, 0.32);
   showDamageNumber(game, new Vector3(hero.x, py + 2.2, hero.z), 'PERFECT', 'perfect');
@@ -1008,6 +1125,8 @@ export function purifyBoss(game: Game, b: import('./entities.ts').BossState): vo
   game.shake(0.6);
   game.stage?.hitStop(200);
   reviveAllDown(game, TUNING.reviveOnClear, 'clear');
+  game.stageDef.boss.onFreed?.(game, b);
+  game.rule?.onBossFreed?.(game);
   game.events.push({ type: 'bossPurified' });
   game.mode = 'victory';
   game.finishT = 0;

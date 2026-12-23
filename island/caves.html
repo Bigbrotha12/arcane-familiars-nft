@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Crystal Caves — World</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #100d2e;
+      }
+      canvas {
+        display: block;
+        width: 100vw;
+        height: 100vh;
+      }
+      #hud {
+        display: none;
+        position: fixed;
+        left: 10px;
+        top: 10px;
+        padding: 6px 10px;
+        font: 12px/1.4 monospace;
+        color: #e8fbff;
+        background: rgba(18, 15, 46, 0.78);
+        border-radius: 6px;
+        pointer-events: none;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <div id="hud"></div>
+    <script type="module" src="/src/dev/caves.ts"></script>
+  </body>
+</html>

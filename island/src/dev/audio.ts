@@ -1,4 +1,4 @@
-import type { MusicState, SfxName } from '../core/contracts.ts';
+import type { MusicSet, MusicState, SfxName } from '../core/contracts.ts';
 import { createAudio } from '../audio/index.ts';
 import type { AudioSystemExt } from '../audio/index.ts';
 import { SFX_VARIANTS, musicSliderDb, sfxSliderDb } from '../audio/config.ts';
@@ -42,6 +42,7 @@ const SFX_GROUPS: Array<{ title: string; names: SfxName[] }> = [
       'arenaClear',
     ],
   },
+  { title: 'Crystal Caves', names: ['crystalChime', 'resonance', 'rockfall'] },
   { title: 'Boss & stings', names: ['bossRoar', 'bossCharge', 'bossPhase', 'victory', 'defeat'] },
 ];
 
@@ -65,7 +66,7 @@ titleWrap.append(
   el(
     'p',
     'subtitle',
-    'Original score, two-stem battles, ambient bed and 43 synthesised SFX. Every control below is live.'
+    'Original score for two stages, two-stem battles, ambient beds and 46 synthesised SFX. Every control below is live.'
   )
 );
 brand.append(titleWrap);
@@ -113,6 +114,28 @@ for (const item of MUSIC_ITEMS) {
   musicGrid.append(btn);
 }
 musicCard.append(musicGrid);
+const setRow = el('div', 'inline-btns');
+setRow.style.marginTop = '10px';
+const setButtons = new Map<MusicSet, HTMLButtonElement>();
+const SET_ITEMS: Array<{ id: MusicSet; label: string }> = [
+  { id: 'meadow', label: 'Meadow set' },
+  { id: 'caves', label: 'Caves set' },
+];
+for (const item of SET_ITEMS) {
+  const btn = el('button', 'mini-btn', item.label);
+  btn.dataset.set = item.id;
+  btn.addEventListener('click', () => {
+    void ensureUnlocked().then(() => {
+      void audio.setMusicSet(item.id).then(() => {
+        appendLog(`music set → ${item.id}`, 'ok');
+        refresh();
+      });
+    });
+  });
+  setButtons.set(item.id, btn);
+  setRow.append(btn);
+}
+musicCard.append(setRow);
 const nowPanel = el('div', 'now-panel');
 const nowTop = el('div', 'now-top');
 const nowTitle = el('div', 'now-title', 'Now playing: —');
@@ -131,6 +154,7 @@ for (const text of [
   'linked stem limiter',
   'title-first lazy decode',
   'perceptual volume curve',
+  'meadow + caves sets',
   '−16 LUFS · OGG q5',
 ]) {
   featureRow.append(el('span', 'chip', text));
@@ -325,6 +349,7 @@ statusCard.append(
 const stats = el('div', 'stats');
 const statValues: Record<string, HTMLSpanElement> = {};
 const statKeys: Array<[string, string]> = [
+  ['set', 'Music set'],
   ['state', 'Music state'],
   ['context', 'Context'],
   ['buffers', 'Buffers loaded'],
@@ -356,7 +381,7 @@ sfxCard.append(
   el(
     'p',
     'hint',
-    'Every SfxName in the contract. Common sounds have 2–3 variants; playback adds ±4% pitch jitter, at most 6 voices per sound and 28 total.'
+    'Every SfxName in the contract. Common sounds have 2–3 variants; playback adds ±4% pitch jitter, bounded voices per sound (crystals chime quietly together) and 28 total.'
   )
 );
 const sfxGroups = el('div', 'sfx-groups');
@@ -448,7 +473,12 @@ function refresh(): void {
   const d = audio.debugState();
   const on = d.unlocked && d.contextState === 'running';
   statusDot.classList.toggle('on', on);
-  statusText.textContent = on ? `Audio running · ${d.currentState}` : d.unlocked ? 'Audio starting…' : 'Audio locked';
+  statusText.textContent = on
+    ? `Audio running · ${d.currentState} · ${d.musicSet}`
+    : d.unlocked
+      ? 'Audio starting…'
+      : 'Audio locked';
+  statValues.set.textContent = d.musicSet;
   statValues.state.textContent = `${d.currentState} (want ${d.musicState})`;
   statValues.context.textContent = d.contextState;
   statValues.buffers.textContent = `${d.loadedBuffers} loaded${d.failedBuffers ? ` · ${d.failedBuffers} failed` : ''}${d.pendingLoads ? ` · ${d.pendingLoads}…` : ''}`;
@@ -469,8 +499,9 @@ function refresh(): void {
   for (const [state, btn] of musicButtons) {
     btn.classList.toggle('active', state === d.musicState || (state === d.currentState && d.currentState !== 'none'));
   }
+  for (const [set, btn] of setButtons) btn.classList.toggle('on', set === d.musicSet);
   const meta = MUSIC_ITEMS.find((m) => m.state === d.currentState);
-  nowTitle.textContent = `Now playing: ${meta ? meta.label : d.currentState}`;
+  nowTitle.textContent = `Now playing: ${meta ? meta.label : d.currentState} · ${d.musicSet}`;
   nowMeta.textContent = meta ? meta.meta : '—';
   let progress = 0;
   if (d.barDur > 0 && d.currentState !== 'none') {

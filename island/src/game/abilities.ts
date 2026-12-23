@@ -8,6 +8,20 @@ import type { AbilityId } from './tuning.ts';
 import { cancelEnemyAttack, damageEnemy, sfx } from './combat.ts';
 import { dirTowardTarget, leapLanding } from './targeting.ts';
 import { clamp, dist, elementBurst, lerp, yawFromDir } from './util.ts';
+import {
+  CAVE_KITS,
+  castBurrow,
+  castShellSpin,
+  castSonar,
+  castSwoop,
+  castTidalShell,
+  isBurrowLocked,
+  plantGeode,
+  updateBurrow,
+  updateShellSpin,
+  updateSwoop,
+} from './caves/kits.ts';
+import { caveKitBotUse } from './caves/bot-kits.ts';
 
 export interface AbilityCastCtx {
   frame: InputFrame;
@@ -36,7 +50,7 @@ export interface AbilityDef {
   usefulRange: number;
   icon: string;
   cast: (game: Game, hero: HeroState, ctx: AbilityCastCtx) => boolean;
-  update?: (game: Game, hero: HeroState, dt: number) => void;
+  update?: (game: Game, hero: HeroState, dt: number, frame?: InputFrame) => void;
   botUse?: (ctx: AbilityBotCtx) => boolean;
 }
 
@@ -349,6 +363,7 @@ function updateCometDive(game: Game, hero: HeroState, dt: number): void {
     sfx(game, 'lightBurst', hero.x, hero.z, 0.9);
     sfx(game, 'earthSlam', hero.x, hero.z, 0.55);
     game.shake(0.3);
+    game.rule?.onHeavySlam?.(game, hero.x, hero.z, true);
     const list = game.enemies.slice();
     for (const e of list) {
       if (e.state === 'dead' || e.graceT > 0) continue;
@@ -436,6 +451,7 @@ function updateCloverLeap(game: Game, hero: HeroState, dt: number): void {
     });
     sfx(game, 'earthSlam', hero.x, hero.z, 0.8);
     game.shake(0.25);
+    game.rule?.onHeavySlam?.(game, hero.x, hero.z, true);
     const list = game.enemies.slice();
     for (const e of list) {
       if (e.state === 'dead' || e.graceT > 0) continue;
@@ -451,7 +467,7 @@ function updateCloverLeap(game: Game, hero: HeroState, dt: number): void {
           dirZ: dz / l,
           stagger: undefined,
         });
-        if ((e.state as string) !== 'dead' && !e.isBoss && e.wild !== 'honeyguard' && e.hp > 0) {
+        if ((e.state as string) !== 'dead' && !e.isBoss && !e.rootImmune && e.hp > 0) {
           cancelEnemyAttack(game, e);
           e.state = 'stunned';
           e.stunT = Math.max(e.stunT, cfg.rootTime);
@@ -473,6 +489,7 @@ const starGuard: AbilityDef = {
   usefulRange: 0,
   icon: 'shield',
   cast(game, hero) {
+    if (isBurrowLocked(game, hero)) return false;
     const ab = TUNING.abilities.starGuard;
     hero.cooldowns.e = ab.cooldown;
     game.starGuardT = ab.duration;
@@ -756,7 +773,7 @@ const honeyCharge: AbilityDef = {
 };
 
 function isSmallEnemy(e: EnemyState): boolean {
-  return !e.isBoss && e.wild !== 'honeyguard';
+  return !e.isBoss && !e.carryImmune;
 }
 
 function updateHoneyCharge(game: Game, hero: HeroState, dt: number): void {
@@ -885,10 +902,96 @@ const royalGuard: AbilityDef = {
     });
     sfx(game, 'earthSlam', hero.x, hero.z, 0.55, 1.15);
     if (taunted > 0) sfx(game, 'warn', hero.x, hero.z, 0.35, 1.3);
+    game.rule?.onHeavySlam?.(game, hero.x, hero.z, true);
     return true;
   },
   botUse: ({ hero, d, many }) =>
     d <= TUNING.abilities.royalGuard.radius - 0.4 && (many || hero.hp < hero.maxHp * 0.75 || d <= 3.2),
+};
+
+const shellSpin: AbilityDef = {
+  id: 'shellSpin',
+  name: 'Shell Spin',
+  slot: 'q',
+  cooldown: CAVE_KITS.shellSpin.cooldown,
+  usefulRange: CAVE_KITS.shellSpin.usefulRange,
+  icon: 'shellSpin',
+  cast(game, hero, ctx) {
+    return castShellSpin(game, hero, ctx.aimX, ctx.aimZ);
+  },
+  update: updateShellSpin,
+  botUse: (ctx) => caveKitBotUse('shellSpin', ctx),
+};
+
+const tidalShell: AbilityDef = {
+  id: 'tidalShell',
+  name: 'Tidal Shell',
+  slot: 'e',
+  cooldown: CAVE_KITS.tidalShell.cooldown,
+  usefulRange: CAVE_KITS.tidalShell.usefulRange,
+  icon: 'tidalShell',
+  cast(game, hero) {
+    return castTidalShell(game, hero);
+  },
+  botUse: (ctx) => caveKitBotUse('tidalShell', ctx),
+};
+
+const burrow: AbilityDef = {
+  id: 'burrow',
+  name: 'Burrow',
+  slot: 'q',
+  cooldown: CAVE_KITS.burrow.cooldown,
+  usefulRange: CAVE_KITS.burrow.usefulRange,
+  icon: 'burrow',
+  cast(game, hero) {
+    return castBurrow(game, hero);
+  },
+  update(game, hero, dt, frame) {
+    updateBurrow(game, hero, dt, frame);
+  },
+  botUse: (ctx) => caveKitBotUse('burrow', ctx),
+};
+
+const geode: AbilityDef = {
+  id: 'geode',
+  name: 'Geode',
+  slot: 'e',
+  cooldown: CAVE_KITS.geode.cooldown,
+  usefulRange: CAVE_KITS.geode.usefulRange,
+  icon: 'geode',
+  cast(game, hero, ctx) {
+    const cfg = CAVE_KITS.geode;
+    const p = castPoint(game, hero, ctx, cfg.range, cfg.castAhead);
+    return plantGeode(game, hero, p.x, p.z);
+  },
+  botUse: (ctx) => caveKitBotUse('geode', ctx),
+};
+
+const swoop: AbilityDef = {
+  id: 'swoop',
+  name: 'Swoop',
+  slot: 'q',
+  cooldown: CAVE_KITS.swoop.cooldown,
+  usefulRange: CAVE_KITS.swoop.usefulRange,
+  icon: 'swoop',
+  cast(game, hero, ctx) {
+    return castSwoop(game, hero, ctx.aimX, ctx.aimZ);
+  },
+  update: updateSwoop,
+  botUse: (ctx) => caveKitBotUse('swoop', ctx),
+};
+
+const sonar: AbilityDef = {
+  id: 'sonar',
+  name: 'Sonar',
+  slot: 'e',
+  cooldown: CAVE_KITS.sonar.cooldown,
+  usefulRange: CAVE_KITS.sonar.usefulRange,
+  icon: 'sonar',
+  cast(game, hero) {
+    return castSonar(game, hero);
+  },
+  botUse: (ctx) => caveKitBotUse('sonar', ctx),
 };
 
 export const ABILITY_DEFS: Record<AbilityId, AbilityDef> = {
@@ -904,6 +1007,12 @@ export const ABILITY_DEFS: Record<AbilityId, AbilityDef> = {
   whirlwind,
   honeyCharge,
   royalGuard,
+  shellSpin,
+  tidalShell,
+  burrow,
+  geode,
+  swoop,
+  sonar,
 };
 
 export function abilityDef(id: AbilityId): AbilityDef {

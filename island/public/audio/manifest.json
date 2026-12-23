@@ -357,6 +357,26 @@
         "sfx/bloom_2.ogg"
       ],
       "loop": false
+    },
+    "crystalChime": {
+      "files": [
+        "sfx/crystalChime_1.ogg",
+        "sfx/crystalChime_2.ogg"
+      ],
+      "loop": false
+    },
+    "resonance": {
+      "files": [
+        "sfx/resonance_1.ogg"
+      ],
+      "loop": false
+    },
+    "rockfall": {
+      "files": [
+        "sfx/rockfall_1.ogg",
+        "sfx/rockfall_2.ogg"
+      ],
+      "loop": false
     }
   },
   "ambient": {
@@ -366,6 +386,51 @@
       ],
       "loop": true,
       "duration": 24.0
+    }
+  },
+  "sets": {
+    "caves": {
+      "explore": {
+        "files": [
+          "music/caves_explore.ogg"
+        ],
+        "bpm": 60,
+        "beatsPerBar": 3,
+        "bars": 20,
+        "loop": true,
+        "duration": 60.0
+      },
+      "battle": {
+        "files": [
+          "music/caves_battle_base.ogg",
+          "music/caves_battle_intensity.ogg"
+        ],
+        "bpm": 126,
+        "beatsPerBar": 4,
+        "bars": 32,
+        "loop": true,
+        "stems": true,
+        "duration": 60.9523
+      },
+      "boss": {
+        "files": [
+          "music/caves_boss_base.ogg",
+          "music/caves_boss_intensity.ogg"
+        ],
+        "bpm": 132,
+        "beatsPerBar": 4,
+        "bars": 40,
+        "loop": true,
+        "stems": true,
+        "duration": 72.7272
+      },
+      "ambient": {
+        "files": [
+          "ambient/caves.ogg"
+        ],
+        "loop": true,
+        "duration": 24.0
+      }
     }
   },
   "version": 1

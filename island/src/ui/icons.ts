@@ -43,6 +43,12 @@ export type IconName =
   | 'whirlwind'
   | 'charge'
   | 'guard'
+  | 'shellSpin'
+  | 'tidalShell'
+  | 'burrow'
+  | 'geode'
+  | 'swoop'
+  | 'sonar'
   | 'boonWildfire'
   | 'boonUndertow'
   | 'boonAfterimage'
@@ -129,6 +135,18 @@ const PATHS: Record<IconName, string> = {
     '<path d="M3.4 12h9.2M9.8 7.2L14.6 12l-4.8 4.8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.4 5.2l3.2 3.6-3.2 3.6M17.4 11.6l3.2 3.6-3.2 3.6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/><path d="M2.8 8.4v7.2M5.6 9.6v4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/>',
   guard:
     '<path d="M12 2.6l8 2.8v6.1c0 4.8-3.2 8.2-8 9.9-4.8-1.7-8-5.1-8-9.9V5.4l8-2.8z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M7.6 9.4l1.5 3 2.9-2.8 2.9 2.8 1.5-3-.8 5.2H8.4l-.8-5.2z" fill="#FFF8F0" opacity=".92"/><circle cx="12" cy="16.4" r="1.3" fill="currentColor"/><path d="M6.2 9.4h11.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".7"/>',
+  shellSpin:
+    '<path d="M3.2 8.2a9.4 9.4 0 0 1 4.6-4.6M20.8 15.8a9.4 9.4 0 0 1-4.6 4.6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" opacity=".7"/><path d="M3.4 13.8c-.3-4.2 2.6-8 6.8-9 4.4-1.1 8.7 1.5 9.8 5.8 1.1 4.3-1.5 8.6-5.8 9.7-3.7 1-7.4-.9-8.9-4.2-1.3-2.7-.4-5.8 2.2-7.3 2.2-1.3 5-.8 6.5 1.2 1.3 1.7 1 3.9-.7 5.1-1.4 1-3.3.8-4.4-.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+  tidalShell:
+    '<circle cx="12" cy="12" r="8.2" fill="currentColor" opacity=".28"/><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M5.4 12.4c1.8 0 2.4-1.5 3.7-2.7 1.1-1 2.5-1.4 4.1-1.1 1.3.2 2 1.1 1.8 2-.1.8-.8 1.2-1.6 1.1-.7-.1-1.1-.6-1.1-1.2M8 15.4c2.4 1.5 5.5 1.4 8.4-.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="16.8" cy="7.8" r="1.2" fill="currentColor"/>',
+  burrow:
+    '<path d="M3.2 19.6c1.2-4.4 4.4-7.1 8.8-7.1s7.6 2.7 8.8 7.1z" fill="currentColor"/><path d="M12 3.2v5.6M9.1 6.2L12 9.1l2.9-2.9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.2 21h9.6M12 15.6v2.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".7"/>',
+  geode:
+    '<path d="M12 2.4l5.6 5.2-1.8 11-3.8 3-3.8-3-1.8-11z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M6.4 7.6h11.2M12 2.4v19.2M6.6 7.6l5.4 4 5.4-4M12 11.6v10" fill="none" stroke="#FFF8F0" stroke-width="1.5" stroke-linejoin="round" opacity=".85"/><path d="M4.2 10.2L2 12.4M19.8 10.2l2.2 2.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".65"/>',
+  swoop:
+    '<path d="M3.2 6.8c4.7-.3 8.8 1.2 11.8 4.7 1.6 1.9 3.6 3 6 3.4-1.8 1.4-4 2.1-6.6 2.1-3.6 0-6.6-1.5-8.8-4.4L3.2 9.6l3 .6 1.4-2.2z" fill="currentColor" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M2.8 18.8c3.6-.6 7.2-.2 10.8 1M5 15l-2.2 1.6M9.4 16.8l-1.6 2.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".75"/>',
+  sonar:
+    '<circle cx="5" cy="12" r="2" fill="currentColor"/><path d="M9.2 8.4a5 5 0 0 1 0 7.2M12.4 5.6a8.8 8.8 0 0 1 0 12.8M15.8 3.2a12.2 12.2 0 0 1 0 17.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
   boonWildfire:
     '<path d="M12.5 2.6c.7 3.1 4 4.6 5 7.9 1.4 4.8-1.1 8.8-5.4 8.8-4 0-7-3-5.9-7 .6-2.3 2.5-3.4 3.4-5.8.7 1.9 1.5 2.5 2.2 2.5 0-2.2.2-4.2.7-6.4z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 13.2c.4 1.7 2 2.6 1.9 4.3-.2 1.4-1.3 2.2-2.4 2.2-1.4 0-2.5-1.1-2.1-2.6.2-1.2 1.3-1.6 1.5-2.9.4.5.7.8 1.1 1 0-.7 0-1.4 0-2z" fill="#FFF8F0" opacity=".78"/><path d="M3.2 20.6c1.2-1.4 2.4-1.4 3.6 0 1.2-1.4 2.4-1.4 3.6 0M13.6 20.6c1.2-1.4 2.4-1.4 3.6 0 1.2-1.4 2.4-1.4 3.6 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".65"/>',
   boonUndertow:

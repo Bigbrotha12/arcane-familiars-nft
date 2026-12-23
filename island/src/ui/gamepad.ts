@@ -1,8 +1,11 @@
-export type PadAction = 'select' | 'back' | 'left' | 'right' | 'up' | 'down' | 'start' | 'lb' | 'rb';
+export type PadAction = 'select' | 'back' | 'left' | 'right' | 'up' | 'down' | 'start' | 'lb' | 'rb' | 'other';
 
-const BUTTON_ACTIONS: Record<number, PadAction> = {
+/** X confirms like A: it is the attack button in play, and the A of pads that report another layout. */
+export const BUTTON_ACTIONS: Record<number, PadAction> = {
   0: 'select',
   1: 'back',
+  2: 'select',
+  3: 'other',
   4: 'lb',
   5: 'rb',
   9: 'start',
@@ -32,6 +35,21 @@ function axisDir(v: number): number {
   return Math.abs(v) > 0.55 ? Math.sign(v) : 0;
 }
 
+const HAT_STEP = 2 / 7;
+
+/** Menu direction from the left stick, or from a D-pad reported as axes by pads without the standard mapping. */
+export function padDirection(pad: { mapping: string; axes: readonly number[] }): { x: number; y: number } {
+  const x = axisDir(pad.axes[0] ?? 0);
+  const y = axisDir(pad.axes[1] ?? 0);
+  if (x !== 0 || y !== 0 || pad.mapping === 'standard') return { x, y };
+  if (pad.axes.length === 8) return { x: axisDir(pad.axes[6]), y: axisDir(pad.axes[7]) };
+  const hat = pad.axes[9];
+  // A hat runs clockwise from -1 (up) to 1 (up-left) and rests outside that range; an unread one is exactly 0.
+  if (hat === undefined || hat === 0 || Math.abs(hat) > 1.05) return { x: 0, y: 0 };
+  const angle = (Math.round((hat + 1) / HAT_STEP) * Math.PI) / 4;
+  return { x: axisDir(Math.sin(angle)), y: axisDir(-Math.cos(angle)) };
+}
+
 /** Seed memory from buttons/sticks already held, so a press that opened one screen cannot activate the next. */
 function seedMemories(pads: (Gamepad | null)[]): Map<number, PadMemory> {
   const memories = new Map<number, PadMemory>();
@@ -42,8 +60,8 @@ function seedMemories(pads: (Gamepad | null)[]): Map<number, PadMemory> {
     for (let b = 0; b < pad.buttons.length; b++) buttons[b] = !!pad.buttons[b]?.pressed;
     memories.set(i, {
       buttons,
-      axisX: axisDir(pad.axes[0] ?? 0),
-      axisY: axisDir(pad.axes[1] ?? 0),
+      axisX: padDirection(pad).x,
+      axisY: padDirection(pad).y,
       nextRepeat: 0,
     });
   }
@@ -75,10 +93,7 @@ export function createPadListener(onAction: (action: PadAction) => void): () => 
         mem.buttons[idx] = pressed;
         if (pressed && !was) onAction(BUTTON_ACTIONS[idx]);
       }
-      const x = pad.axes[0] ?? 0;
-      const y = pad.axes[1] ?? 0;
-      const dirX = axisDir(x);
-      const dirY = axisDir(y);
+      const { x: dirX, y: dirY } = padDirection(pad);
       if (dirX !== mem.axisX) {
         mem.axisX = dirX;
         if (dirX !== 0) {

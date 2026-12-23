@@ -30,8 +30,8 @@ import type {
   SimDeps,
   WaveEffect,
 } from './entities.ts';
-import { DEFAULT_ISLETS, clearInputFrame, createInputFrame } from './entities.ts';
-import { BOON_BY_ID, FIXED_DT, TUNING, tokensForIslet } from './tuning.ts';
+import { clearInputFrame, createInputFrame } from './entities.ts';
+import { BOON_BY_ID, FIXED_DT, TUNING, tokensForStage } from './tuning.ts';
 import { clamp, dist, elementBurst, mulberry32, wrapAngle, yawFromDir } from './util.ts';
 import type { Rng } from './util.ts';
 import {
@@ -57,8 +57,12 @@ import {
   healHeroById,
 } from './heroes.ts';
 import { spawnEnemy, updateEnemies } from './enemies.ts';
-import { createBossState, startBossPhase } from './boss.ts';
-import { addAssist, updateAssists } from './assist.ts';
+import { addAssist, updateAssists, allyDamageStyle } from './assist.ts';
+import { disposeCaveAllies } from './caves/allies.ts';
+import { absorbHeroDamage, clearKitState, createKitState, kitStepPost, kitStepPre } from './caves/kits.ts';
+import type { KitState } from './caves/kits.ts';
+import { MEADOW } from './stages/meadow.ts';
+import type { StageDef, StageRule } from './stages/types.ts';
 import { Director } from './director.ts';
 import { HitStopBudget, ImpactAccumulator } from './impact.ts';
 import type { Tutorial } from './tutorial.ts';
@@ -83,6 +87,7 @@ export interface SpawnProjectileParams {
   homing: number;
   assistWild?: import('../core/contracts.ts').WildId;
   ignoreHero?: boolean;
+  ownerId?: number | null;
 }
 
 export class Game {
@@ -92,6 +97,8 @@ export class Game {
   vfx: SimDeps['vfx'];
   audio: SimDeps['audio'];
   stage: SimDeps['stage'];
+  stageDef: StageDef;
+  rule: StageRule | null;
 
   mode: 'playing' | 'victory' | 'defeat' = 'playing';
   time = 0;
@@ -130,6 +137,7 @@ export class Game {
   gustZones: GustZone[] = [];
   ringAttacks: RingAttack[] = [];
   bondedT = 0;
+  auroraT = 0;
   paused = false;
   surfaceTick = 0;
   impact = new ImpactAccumulator();
@@ -206,18 +214,23 @@ export class Game {
   private pocketDirX = 0;
   private pocketDirZ = 0;
   private movedInit = false;
+  private disposed = false;
 
   team: import('../core/contracts.ts').PlayableId[] = ['cinderKit', 'cometPup', 'rippleDrake'];
+  kits: KitState;
 
   constructor(
     deps: SimDeps,
     seed: number,
-    team: readonly import('../core/contracts.ts').PlayableId[] = ['cinderKit', 'cometPup', 'rippleDrake']
+    team: readonly import('../core/contracts.ts').PlayableId[] = ['cinderKit', 'cometPup', 'rippleDrake'],
+    stageDef: StageDef = MEADOW
   ) {
     this.world = deps.world;
     this.vfx = deps.vfx;
     this.audio = deps.audio;
     this.stage = deps.stage;
+    this.stageDef = stageDef;
+    this.rule = stageDef.createRule ? stageDef.createRule() : null;
     this.seed = seed;
     this.rng = mulberry32(seed);
     this.team = team.slice(0, 3);
@@ -225,6 +238,7 @@ export class Game {
     this.heroes = createHeroStates(this.team);
     this.steamHandler = (x: number, z: number) => this.onWorldSteam(x, z);
     this.world.onSteam = this.steamHandler;
+    this.kits = createKitState();
     this.resetRun(seed);
   }
 
@@ -253,6 +267,7 @@ export class Game {
     this.islet = 0;
     this.arenaLocked = false;
     this.heroes = createHeroStates(this.team);
+    clearKitState(this);
     this.activeIndex = 0;
     this.assists = [];
     this.enemies = [];
@@ -275,6 +290,7 @@ export class Game {
     this.gustZones = [];
     this.ringAttacks = [];
     this.bondedT = 0;
+    this.auroraT = 0;
     this.paused = false;
     this.surfaceTick = 0;
     this.impact = new ImpactAccumulator();
@@ -335,10 +351,14 @@ export class Game {
     this.abilityTelegraph = null;
     this.setIsletGeometry(0);
     this.initCrystals();
+    this.rule?.reset(this);
   }
 
   /*** deps dispose ***/
   dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    clearKitState(this);
     if (this.abilityTelegraph) {
       this.abilityTelegraph.destroy();
       this.abilityTelegraph = null;
@@ -369,6 +389,9 @@ export class Game {
     for (const e of this.enemies) {
       cancelEnemyAttack(this, e);
     }
+    this.stageDef.boss.dispose?.(this);
+    this.rule?.dispose?.(this);
+    disposeCaveAllies(this);
     for (const p of this.projectiles) {
       p.view?.destroy(false);
       p.view = null;
@@ -414,7 +437,7 @@ export class Game {
   }
 
   islets(): readonly Islet[] {
-    return this.world.islets.length >= 5 ? this.world.islets : DEFAULT_ISLETS;
+    return this.world.islets.length >= 5 ? this.world.islets : this.stageDef.layout;
   }
 
   isletCenter(i: number): Islet {
@@ -589,7 +612,9 @@ export class Game {
     this.moveEntity(isl.x, isl.z, bx - isl.x, bz - isl.z, TUNING.boss.radius * TUNING.visual.enemyScale);
     bx = this.moveResX;
     bz = this.moveResZ;
-    const b = createBossState(this, bx, bz);
+    const b = this.stageDef.boss.create(this, bx, bz);
+    b.name = this.stageDef.boss.name;
+    b.wild = this.stageDef.boss.id;
     this.boss = b;
     this.enemies.push(b);
     this.arenaLocked = true;
@@ -600,16 +625,8 @@ export class Game {
   }
 
   startBossPhase(b: BossState, phase: 2 | 3): void {
-    startBossPhase(this, b, phase);
-    if (phase === 2 && !this.vineTelegraph) {
-      const r = TUNING.boss.vineTargetRadius;
-      this.vineTelegraph = this.vfx.telegraph(
-        { kind: 'ring', x: this.arenaCenterX, z: this.arenaCenterZ, inner: r - 0.4, outer: r + 0.4 },
-        false,
-        0x10b981
-      );
-      this.vineTelegraph.setProgress(1);
-    }
+    if (!b.isBoss) return;
+    this.stageDef.boss.startPhase?.(this, b, phase);
   }
 
   clearVineTelegraph(): void {
@@ -690,7 +707,7 @@ export class Game {
   }
 
   onWaveStarted(islet: number, _waveIndex: number): void {
-    if (islet === 2) {
+    if (this.stageDef.startPuddles && islet === 2) {
       const c = this.isletCenter(2);
       this.world.soak(c.x, c.z, 4.5);
       this.vfx.burst('waterBurst', { x: c.x, y: this.world.heightAt(c.x, c.z) + 0.3, z: c.z } as never, {
@@ -732,7 +749,8 @@ export class Game {
   }
 
   initCrystals(): void {
-    const counts = TUNING.crystals.perIslet;
+    if (this.stageDef.crystals.kind !== 'pickup') return;
+    const counts = this.stageDef.crystals.perIslet;
     for (let islIdx = 0; islIdx < 5; islIdx++) {
       const count = counts[islIdx] ?? 4;
       const isl = this.isletCenter(islIdx);
@@ -773,6 +791,19 @@ export class Game {
       c.flashSeq++;
       if (c.hp <= 0) this.breakCrystal(c);
     }
+    this.crystalRuleHit(x, z, r, damage);
+  }
+
+  private crystalRuleHit(x: number, z: number, r: number, damage: number): void {
+    const rule = this.rule as
+      (StageRule & { damageCrystalsAt?: (game: Game, x: number, z: number, r: number, damage: number) => void }) | null;
+    rule?.damageCrystalsAt?.(this, x, z, r, damage);
+  }
+
+  updateCurio(hero: HeroState, held: boolean, dt: number): void {
+    const rule = this.rule as
+      (StageRule & { curioInteraction?: (game: Game, hero: HeroState, held: boolean, dt: number) => void }) | null;
+    rule?.curioInteraction?.(this, hero, held, dt);
   }
 
   private breakCrystal(c: CrystalState): void {
@@ -815,6 +846,7 @@ export class Game {
       surfaceT: 0,
       assistWild: p.assistWild ?? null,
       ignoreHero: !!p.ignoreHero,
+      ownerId: p.ownerId ?? null,
     };
     const view: ProjectileView = this.vfx.projectile(p.element, p.radius);
     view.setPosition(p.x, p.y, p.z);
@@ -992,7 +1024,11 @@ export class Game {
   }
 
   stepFixed(dt: number): void {
-    if (this.mode !== 'playing') return;
+    if (this.mode !== 'playing') {
+      clearKitState(this);
+      return;
+    }
+    kitStepPre(this, dt);
     // capture previous transform for render interpolation
     for (const h of this.heroes) {
       h.prevX = h.x;
@@ -1039,6 +1075,14 @@ export class Game {
     const prevQ = prevActive.cooldowns.q;
     const prevE = prevActive.cooldowns.e;
     tickHeroTimers(this, dt);
+    if (this.auroraT > 0) {
+      this.auroraT = Math.max(0, this.auroraT - dt);
+      const bonus = dt * 0.3;
+      for (const h of this.heroes) {
+        if (h.cooldowns.q > 0) h.cooldowns.q = Math.max(0, h.cooldowns.q - bonus);
+        if (h.cooldowns.e > 0) h.cooldowns.e = Math.max(0, h.cooldowns.e - bonus);
+      }
+    }
     if (prevQ > 0 && prevActive.cooldowns.q <= 0) this.abilityReady(prevActive, 'q');
     if (prevE > 0 && prevActive.cooldowns.e <= 0) this.abilityReady(prevActive, 'e');
     this.tameTarget = null;
@@ -1056,6 +1100,7 @@ export class Game {
     this.updateHeroAbilityZones(dt);
     this.updateReactionFx(dt);
     this.updateStarGuard(dt);
+    this.rule?.update(this, dt);
 
     // tutorial flags feed the arena hints
     if (!this.tutorialFlags.moved) {
@@ -1065,6 +1110,11 @@ export class Game {
     if (!this.tutorialFlags.attacked && this.activeHero().attacking) this.tutorialFlags.attacked = true;
     this.tutorial?.afterStep(dt);
     this.flushImpact();
+    if (this.mode !== 'playing') {
+      clearKitState(this);
+      return;
+    }
+    kitStepPost(this, dt);
   }
 
   private _startX = 0;
@@ -1154,12 +1204,15 @@ export class Game {
           this.removeProjectile(p, i, true);
           continue;
         }
+        this.crystalRuleHit(p.x, p.z, p.radius + 0.15, p.damage);
         for (const e of this.enemies) {
           if (e.state === 'dead' || e.graceT > 0 || e.state === 'purified') continue;
           if (p.hitIds.has(e.id)) continue;
           if (dist(e.x, e.z, p.x, p.z) <= p.radius + e.radius) {
             p.hitIds.add(e.id);
             const isAssist = p.source === 'assist';
+            // Shards are the result of a combo; marking would let one combo set off the next.
+            const isComboShard = p.source === 'crystalBloom';
             if (
               isAssist &&
               e.wavering &&
@@ -1176,8 +1229,8 @@ export class Game {
               continue;
             const dx = p.vx / (p.speed || 1);
             const dz = p.vz / (p.speed || 1);
-            const dealt = damageEnemy(this, e, p.damage, isAssist ? null : p.element, p.source, {
-              heroHit: !isAssist,
+            const dealt = damageEnemy(this, e, p.damage, isAssist || isComboShard ? null : p.element, p.source, {
+              heroHit: !isAssist && !isComboShard,
               knockback: isAssist ? 0.3 : 0.35,
               dirX: dx,
               dirZ: dz,
@@ -1187,8 +1240,7 @@ export class Game {
             });
             if (isAssist && dealt > 0) {
               const wild = p.assistWild ?? 'zephyrPip';
-              const style =
-                wild === 'fernhop' ? 'allyFernhop' : wild === 'honeyguard' ? 'allyHoneyguard' : 'allyZephyrPip';
+              const style = allyDamageStyle(wild);
               showDamageNumber(this, new Vector3(e.x, e.y + e.height + 0.35, e.z), `${Math.round(dealt)}`, style);
             }
             hit = true;
@@ -1243,7 +1295,12 @@ export class Game {
             sfx(this, 'lightCast', p.x, p.z, 0.55);
           } else {
             const l = Math.hypot(p.vx, p.vz) || 1;
-            damageHero(this, h, p.damage, 'projectile', { dirX: p.vx / l, dirZ: p.vz / l, knockback: 1.4 });
+            damageHero(this, h, p.damage, 'projectile', {
+              dirX: p.vx / l,
+              dirZ: p.vz / l,
+              knockback: 1.4,
+              attackerId: p.ownerId,
+            });
             this.removeProjectile(p, i, true);
           }
         }
@@ -1449,9 +1506,11 @@ export class Game {
       const surf = this.world.sampleSurface(h.x, h.z);
       if (surf.burning > TUNING.surface.burningThreshold) {
         const dmg = fireHit / 3;
-        h.hp -= dmg;
+        const absorbed = absorbHeroDamage(this, h, dmg);
+        const taken = dmg - absorbed;
+        h.hp -= taken;
         this.stats.damageTakenBySource.fire = (this.stats.damageTakenBySource.fire ?? 0) + dmg;
-        this.vignette = Math.max(this.vignette, 0.12);
+        if (taken > 0) this.vignette = Math.max(this.vignette, 0.12);
         if (h.hp <= 0) {
           if (this.noHeroDown) {
             h.hp = 1;
@@ -1850,7 +1909,7 @@ export class Game {
     this.arenaLocked = true;
     this.arenaRadius = this.arenaBaseRadius;
     this.stoneheartUsed = false;
-    this.maxTokens = tokensForIslet(islet);
+    this.maxTokens = tokensForStage(this.stageDef, islet);
     this.tokenHolders.clear();
   }
 

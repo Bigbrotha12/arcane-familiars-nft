@@ -59,9 +59,9 @@ export function createVfx(): VfxSystemFull {
       return decals.telegraph(shape, hostile, color);
     },
 
-    beam(from: () => THREE.Vector3, to: () => THREE.Vector3, color: number, seconds: number): void {
+    beam(from: () => THREE.Vector3, to: () => THREE.Vector3, color: number, seconds: number, width?: number): void {
       if (disposed) return;
-      ribbons.spawnBeam(from, to, rgb(color), seconds, 0.32);
+      ribbons.spawnBeam(from, to, rgb(color), seconds, width ?? 0.32);
     },
 
     damageNumber(

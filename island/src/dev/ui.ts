@@ -1,17 +1,22 @@
 import type {
   AimMode,
   Boon,
+  ComboEntry,
   HudState,
   PlayableId,
   RunSummary,
   Settings,
+  StageCard,
+  StageId,
+  StoryCard,
   TutorialStepId,
   TutorialView,
   WildId,
 } from '../core/contracts.ts';
 import { createUi } from '../ui/index.ts';
 import { LESSON_ORDER } from '../ui/lessons.ts';
-import { PLAYABLES, PLAYABLE_ORDER, STARTER_ORDER, WILD_ORDER } from '../ui/data.ts';
+import { CANONICAL_COMBOS } from '../ui/combo-logic.ts';
+import { MEADOW_WILD_ORDER, PLAYABLES, PLAYABLE_ORDER, STARTER_ORDER, WILD_ORDER } from '../ui/data.ts';
 
 const root = document.getElementById('ui-root');
 if (!root) throw new Error('missing #ui-root');
@@ -30,6 +35,7 @@ function parseIds(value: string | null): PlayableId[] {
   if (!value) return [];
   if (value === 'wild') return [...WILD_ORDER];
   if (value === 'starters') return [...STARTER_ORDER];
+  if (value === 'all' || value === 'every') return [...PLAYABLE_ORDER];
   return value
     .split(',')
     .map((s) => s.trim())
@@ -48,13 +54,23 @@ function ensureTeam(ids: PlayableId[]): PlayableId[] {
   return out;
 }
 
-function parseUnlocked(value: string | null): WildId[] {
-  if (value === null) return ['fernhop', 'zephyrPip'];
-  if (value === 'none' || value.trim() === '') return [];
-  return value
+const CAVE_WILD_ORDER = WILD_ORDER.filter((id) => !(MEADOW_WILD_ORDER as readonly WildId[]).includes(id));
+
+function parseWildList(value: string): WildId[] {
+  const raw = value.trim();
+  if (raw === 'none' || raw === '') return [];
+  if (raw === 'all' || raw === 'every') return [...WILD_ORDER];
+  if (raw === 'meadow') return [...MEADOW_WILD_ORDER];
+  if (raw === 'caves') return [...CAVE_WILD_ORDER];
+  return raw
     .split(',')
     .map((s) => s.trim())
     .filter((id): id is WildId => (WILD_ORDER as string[]).includes(id));
+}
+
+function parseUnlocked(value: string | null): WildId[] {
+  if (value === null) return ['fernhop', 'zephyrPip'];
+  return parseWildList(value);
 }
 
 const teamParam = ensureTeam(parseIds(params.get('team')));
@@ -149,20 +165,38 @@ function makeHudState(teamIds: PlayableId[]): HudState {
   };
 }
 
+type HudStateDev = HudState & { crystals?: { lit: number; total: number } | null };
+
+function withCrystals(state: HudState, value: string | null): HudStateDev {
+  if (value === null) return state;
+  const [litRaw, totalRaw] = value.split('/');
+  const total = Math.max(1, Math.min(8, Number(totalRaw ?? 4) || 4));
+  const lit = Math.max(0, Math.min(total, Number(litRaw) || 0));
+  return { ...state, crystals: { lit, total } };
+}
+
 const hudState = makeHudState(teamParam);
 const tutorialState = makeHudState(STARTER_ORDER);
 
-function makeBossState(base: HudState): HudState {
+function makeBossState(base: HudState, caves = false): HudState {
   return {
     ...base,
     arena: null,
     combo: 23,
     tamePrompt: null,
+    curioPrompt: null,
     enemies: [
       { screenX: 880, screenY: 620, hp: 0.72, mark: 'wind', wavering: false, targeted: false },
       { screenX: 1050, screenY: 480, hp: 0.55, mark: 'fire', wavering: false, targeted: true },
     ],
-    boss: { name: 'Meadow Guardian', hp: 930, maxHp: 1500, phase: 2 },
+    boss: {
+      name: caves ? 'Cave Warden' : 'Meadow Guardian',
+      hp: caves ? 2860 : 930,
+      maxHp: caves ? 4600 : 1500,
+      phase: 2,
+      portrait: caves ? './ui/caveWarden.webp' : './ui/meadowGuardian.webp',
+      plates: { left: 3, total: 3 },
+    },
     objective: 'Turn its charge into the barrier to stun it',
   };
 }
@@ -171,6 +205,8 @@ const bossState = makeBossState(hudState);
 w.__states = { hud: hudState, boss: bossState };
 
 const summary: RunSummary = {
+  stage: 'meadow',
+  nextStage: null,
   won: true,
   seconds: 522,
   defeated: 23,
@@ -183,6 +219,8 @@ const summary: RunSummary = {
 };
 
 const lostSummary: RunSummary = {
+  stage: 'meadow',
+  nextStage: null,
   won: false,
   seconds: 388,
   defeated: 12,
@@ -213,7 +251,24 @@ function fitState(state: HudState): HudState {
           screenY: Math.round(state.tamePrompt.screenY * sy),
         }
       : null,
+    curioPrompt: state.curioPrompt
+      ? {
+          ...state.curioPrompt,
+          screenX: Math.round(state.curioPrompt.screenX * sx),
+          screenY: Math.round(state.curioPrompt.screenY * sy),
+        }
+      : state.curioPrompt,
   };
+}
+
+function makeCombos(): ComboEntry[] {
+  const foundParam = params.get('found') ?? '';
+  const found = new Set(
+    (foundParam === 'all' ? CANONICAL_COMBOS.map((c) => c.id) : foundParam.split(',').map((x) => x.trim())).filter(
+      Boolean
+    )
+  );
+  return CANONICAL_COMBOS.map((c) => ({ ...c, found: found.has(c.id) }));
 }
 
 function showHudDemo(rawState: HudState, hint = true): void {
@@ -248,12 +303,7 @@ if (screen === 'gate') {
   });
 } else if (screen === 'title') {
   const tamedParam = params.get('tamed');
-  const tamed =
-    tamedParam === 'all'
-      ? (['fernhop', 'zephyrPip', 'honeyguard'] as const)
-      : tamedParam === 'none'
-        ? []
-        : (['fernhop'] as const);
+  const tamed: WildId[] = tamedParam === null ? ['fernhop'] : parseWildList(tamedParam);
   w.__tutorialDone = params.get('tutorialDone') === '1';
   ui.showTitle({
     tamed: [...tamed],
@@ -270,7 +320,32 @@ if (screen === 'gate') {
     w.__teamResult = result;
   });
 } else if (screen === 'hud') {
-  showHudDemo(params.get('boss') ? bossState : hudState, params.get('hint') !== '0');
+  const isBoss = Boolean(params.get('boss'));
+  let state = isBoss ? makeBossState(hudState, params.get('boss') === 'cave') : hudState;
+  if (isBoss) {
+    const platesParam = params.get('plates');
+    const left = platesParam === null ? 3 : Math.max(0, Math.min(3, Number(platesParam)));
+    state = {
+      ...state,
+      boss: state.boss ? { ...state.boss, plates: { left: Number.isFinite(left) ? left : 3, total: 3 } } : null,
+    };
+  }
+  if (params.get('curio')) {
+    state = {
+      ...state,
+      tamePrompt: null,
+      curioPrompt: {
+        name: params.get('curioName') ?? 'Familiar Nest',
+        text: 'Hold the tame button: a small familiar joins you for this run.',
+        progress: 0.45,
+        screenX: 840,
+        screenY: 480,
+      },
+    };
+  }
+  state = withCrystals(state, params.get('crystals'));
+  w.__hudState = state;
+  showHudDemo(state, params.get('hint') !== '0');
 } else if (screen === 'tutorial') {
   const step = (params.get('step') ?? 'move') as TutorialStepId;
   const id = LESSON_ORDER.includes(step) ? step : 'move';
@@ -301,18 +376,22 @@ if (screen === 'gate') {
     settings = next;
     w.__lastSettings = next;
   };
-  ui.showPause(settings, teamParam).then((result) => {
+  const combos = params.has('combos') ? makeCombos() : undefined;
+  const pauseStage: StageId = params.get('stage') === 'caves' ? 'caves' : 'meadow';
+  ui.showPause(settings, teamParam, [], combos, pauseStage).then((result) => {
     w.__lastPause = result;
   });
   w.__pauseInitial = settings;
   w.__pauseTeam = teamParam;
+  w.__pauseCombos = combos;
 } else if (screen === 'guide') {
   let settings = { ...defaultSettings };
   ui.onSettingsChanged = (next) => {
     settings = next;
     w.__lastSettings = next;
   };
-  ui.showPause(settings, teamParam).then((result) => {
+  const guideCombos = params.has('combos') ? makeCombos() : undefined;
+  ui.showPause(settings, teamParam, [], guideCombos).then((result) => {
     w.__lastPause = result;
   });
   w.__pauseInitial = settings;
@@ -321,23 +400,105 @@ if (screen === 'gate') {
     (document.querySelector('[data-testid="pause-guide"]') as HTMLButtonElement | null)?.click();
   }, 40);
 } else if (screen === 'summary') {
-  const s = params.get('lost') ? lostSummary : summary;
+  const lost = Boolean(params.get('lost'));
+  const stage: StageId = params.get('stage') === 'caves' ? 'caves' : 'meadow';
+  const nextParam = params.get('next');
+  const nextStage: StageId | null = lost
+    ? null
+    : nextParam === 'caves' || nextParam === '1'
+      ? 'caves'
+      : nextParam === 'meadow'
+        ? 'meadow'
+        : null;
+  const summaryTamed = params.has('tamed') ? parseWildList(params.get('tamed') ?? '') : undefined;
+  const s: RunSummary = {
+    ...(lost ? lostSummary : summary),
+    stage,
+    nextStage,
+    ...(summaryTamed ? { tamed: summaryTamed } : {}),
+  };
+  w.__summary = s;
   ui.showSummary(s).then((a) => {
     w.__lastSummary = a;
   });
 } else if (screen === 'banner') {
   showHudDemo(hudState, false);
-  const tone = (params.get('tone') as 'arena' | 'clear' | 'boss' | 'tame' | null) ?? 'arena';
+  const tone = (params.get('tone') as 'arena' | 'clear' | 'boss' | 'tame' | 'combo' | null) ?? 'arena';
   const banners: Record<string, [string, string]> = {
     arena: ['Arena 2', 'Thornwick Hollow'],
     clear: ['Arena Cleared', 'The islet blooms'],
     boss: ['Meadow Guardian', 'The blight stirs'],
     tame: ['Fernhop Tamed', 'A new friend joins'],
+    combo: ['Firestorm', 'Gale, and burns every enemy it catches'],
   };
   const [t2, s2] = banners[tone] ?? banners.arena;
   const fire = () => ui.banner(t2, s2, tone);
   fire();
-  w.__bannerLoop = setInterval(fire, 1900);
+  w.__bannerLoop = setInterval(fire, tone === 'combo' ? 2800 : 1900);
+} else if (screen === 'fade') {
+  w.__fadeState = 'fading-in';
+  ui.fade(true).then(() => {
+    w.__fadeState = 'covered';
+  });
+  const hold = Number(params.get('hold') ?? '0');
+  if (hold > 0) {
+    window.setTimeout(() => {
+      w.__fadeState = 'fading-out';
+      ui.fade(false).then(() => {
+        w.__fadeState = 'clear';
+      });
+    }, hold);
+  }
+} else if (screen === 'story') {
+  const narration = params.get('narration') === '1';
+  const card: StoryCard = narration
+    ? {
+        speaker: '',
+        portrait: null,
+        lines: [
+          'The stair ends. The daylight stays behind.',
+          'These caves used to glow like a night sky. Someone turned the stars off.',
+          'Wake a crystal, and see who is hiding.',
+        ],
+      }
+    : {
+        speaker: params.get('speaker') ?? 'Meadow Guardian',
+        portrait: params.get('portrait') ?? 'meadowGuardian',
+        lines: [
+          'Oh. The grass is green again. Was I asleep long?',
+          'It climbed up from below, little ones. From the caves under my roots.',
+          'The Warden kept lights down there. I watched them go out, one by one. Will you go and see if he is all right?',
+        ],
+      };
+  w.__storyCard = card;
+  ui.showStory(card).then(() => {
+    w.__storyResolved = true;
+  });
+} else if (screen === 'map') {
+  const lockedCaves = params.get('locked') === '1';
+  const cards: StageCard[] = [
+    {
+      id: 'meadow',
+      name: 'Skybound Meadow',
+      unlocked: true,
+      bestSeconds: 521,
+      found: ['fernhop', 'zephyrPip'],
+      wilds: [...MEADOW_WILD_ORDER],
+    },
+    {
+      id: 'caves',
+      name: 'Crystal Caves',
+      unlocked: !lockedCaves,
+      bestSeconds: lockedCaves || params.get('noBest') === '1' ? null : 612,
+      found: ['driftshell'],
+      wilds: [...CAVE_WILD_ORDER],
+    },
+  ];
+  const cur: StageId = params.get('current') === 'caves' ? 'caves' : 'meadow';
+  w.__mapCards = cards;
+  ui.showStageMap(cards, cur).then((res) => {
+    w.__mapResult = res;
+  });
 }
 
 export {};

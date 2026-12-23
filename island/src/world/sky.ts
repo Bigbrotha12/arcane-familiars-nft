@@ -471,6 +471,7 @@ function buildCumulusClouds(quality: 'high' | 'low'): THREE.BufferGeometry {
   geo.index = base.index;
   geo.setAttribute('position', base.attributes.position!);
   geo.setAttribute('uv', base.attributes.uv!);
+  base.dispose();
   geo.setAttribute('aCenter', new THREE.InstancedBufferAttribute(new Float32Array(centers), 3));
   geo.setAttribute('aOffset', new THREE.InstancedBufferAttribute(new Float32Array(offsets), 3));
   geo.setAttribute('aRadius', new THREE.InstancedBufferAttribute(new Float32Array(radii), 1));

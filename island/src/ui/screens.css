@@ -991,6 +991,17 @@
   color: #4a4675;
   max-width: 42ch;
 }
+.summary-more {
+  margin: 0 0 10px !important;
+  font-family: 'DM Sans', sans-serif;
+  font-weight: 700;
+  font-size: clamp(12px, 0.98vw, 15px);
+  line-height: 1.4;
+  color: #7a3f0a;
+}
+.summary-more[hidden] {
+  display: none !important;
+}
 .section-label {
   font-family: 'Fredoka', 'Trebuchet MS', sans-serif;
   font-weight: 600;

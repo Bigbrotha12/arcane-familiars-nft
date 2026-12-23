@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeGame, addDummyEnemy, spawnDummyAt, hitEnemy, step } from './helpers.ts';
-import { TUNING, reactionKind } from '../tuning.ts';
+import { COMBO_NAMES, TUNING, comboId, reactionKind } from '../tuning.ts';
 import { damageHero } from '../combat.ts';
 
 describe('element marks and reactions', () => {
@@ -142,6 +142,32 @@ describe('element marks and reactions', () => {
     step(h.game, 0.25);
     expect(Math.hypot(near.x - target.x, near.z - target.z)).toBeLessThan(d0);
     expect(h.game.stats.reactions).toBe(1);
+  });
+
+  it('Gale pull beams follow the dragged enemies as they move', () => {
+    const h = makeGame();
+    const target = addDummyEnemy(h, 'honeyguard', 3, 0);
+    target.hp = 300;
+    target.maxHp = 320;
+    target.waverUsed = true;
+    const near = addDummyEnemy(h, 'fernhop', 5.0, 0);
+    near.hp = 200;
+    near.maxHp = 200;
+    near.waverUsed = true;
+    hitEnemy(h, target, 'wind', 5);
+    hitEnemy(h, target, 'fire', 5);
+    expect(h.vfx.stats.beamCalls.length).toBe(1);
+    const beam = h.vfx.stats.beamCalls[0]!;
+    expect(beam.to().x).toBeCloseTo(target.x, 5);
+    expect(beam.from().x).toBeCloseTo(near.x, 5);
+    near.x += 2.5;
+    near.z -= 1.2;
+    target.x -= 0.7;
+    target.z += 1.4;
+    expect(beam.from().x).toBeCloseTo(near.x, 5);
+    expect(beam.from().z).toBeCloseTo(near.z, 5);
+    expect(beam.to().x).toBeCloseTo(target.x, 5);
+    expect(beam.to().z).toBeCloseTo(target.z, 5);
   });
 
   it('earth + fire/water/light triggers Bloom: area damage, ~1.2 s hold, and a small active-hero heal', () => {
@@ -395,5 +421,141 @@ describe('hero combat feel', () => {
       if (hero.attacking) maxStepSeen = Math.max(maxStepSeen, hero.attackStep);
     }
     expect(maxStepSeen).toBeGreaterThanOrEqual(2);
+  });
+});
+
+function sturdyEnemy(h: ReturnType<typeof makeGame>, x = 3, z = 0, hp = 1000) {
+  const e = addDummyEnemy(h, 'honeyguard', x, z);
+  e.hp = hp;
+  e.maxHp = hp;
+  e.waverUsed = true;
+  return e;
+}
+
+describe('combo ids, names and extras', () => {
+  it('keeps reactionKind for wind and earth and maps ten combos with names', () => {
+    expect(reactionKind('wind', 'earth')).toBe('gale');
+    expect(reactionKind('earth', 'fire')).toBe('bloom');
+    const pairs: [Parameters<typeof comboId>[0], Parameters<typeof comboId>[1], string][] = [
+      ['fire', 'water', 'steam'],
+      ['water', 'light', 'prism'],
+      ['fire', 'light', 'solar'],
+      ['wind', 'earth', 'gale'],
+      ['earth', 'water', 'bloom'],
+      ['fire', 'wind', 'firestorm'],
+      ['water', 'wind', 'maelstrom'],
+      ['light', 'wind', 'aurora'],
+      ['fire', 'earth', 'magma'],
+      ['light', 'earth', 'crystalBloom'],
+    ];
+    for (const [a, b, id] of pairs) {
+      expect(comboId(a, b)).toBe(id);
+      expect(comboId(b, a)).toBe(id);
+      expect(COMBO_NAMES[id as keyof typeof COMBO_NAMES].length).toBeGreaterThan(3);
+    }
+    expect(comboId('fire', 'fire')).toBeNull();
+    expect(Object.keys(COMBO_NAMES)).toHaveLength(10);
+  });
+
+  it('pushes a combo event for every combo', () => {
+    const pairs: [Parameters<typeof comboId>[0], Parameters<typeof comboId>[1], string][] = [
+      ['fire', 'water', 'steam'],
+      ['water', 'light', 'prism'],
+      ['fire', 'light', 'solar'],
+      ['wind', 'earth', 'gale'],
+      ['earth', 'water', 'bloom'],
+      ['fire', 'wind', 'firestorm'],
+      ['water', 'wind', 'maelstrom'],
+      ['light', 'wind', 'aurora'],
+      ['fire', 'earth', 'magma'],
+      ['light', 'earth', 'crystalBloom'],
+    ];
+    for (const [a, b, id] of pairs) {
+      const h = makeGame();
+      const e = sturdyEnemy(h);
+      hitEnemy(h, e, a, 5);
+      hitEnemy(h, e, b, 5);
+      expect(
+        h.game.events.some(
+          (ev) => (ev as { type: string; id?: string }).type === 'combo' && (ev as { id?: string }).id === id
+        )
+      ).toBe(true);
+      expect(h.game.stats.reactions).toBe(1);
+    }
+  });
+
+  it('fire + wind is Gale plus Firestorm: burns enemies, never the ground the player stands on', () => {
+    const h = makeGame();
+    const e = sturdyEnemy(h);
+    const before = h.world.igniteCount;
+    hitEnemy(h, e, 'fire', 5);
+    hitEnemy(h, e, 'wind', 5);
+    expect(h.game.reactionFx.some((fx) => fx.kind === 'gale')).toBe(true);
+    expect(h.world.igniteCount).toBe(before);
+    expect(e.burnT).toBeCloseTo(3, 5);
+    expect(h.vfx.stats.lastNumberStyle).toBe('reaction');
+  });
+
+  it('water + wind is Gale plus Maelstrom water radius 3', () => {
+    const h = makeGame();
+    const e = sturdyEnemy(h);
+    const before = h.world.soakCount;
+    hitEnemy(h, e, 'water', 5);
+    hitEnemy(h, e, 'wind', 5);
+    expect(h.game.reactionFx.some((fx) => fx.kind === 'gale')).toBe(true);
+    expect(h.world.soakCount).toBeGreaterThan(before);
+  });
+
+  it('light + wind is Gale plus Aurora: abilities recharge 30% faster for 3 s', () => {
+    const control = makeGame();
+    const h = makeGame();
+    const e = sturdyEnemy(h);
+    hitEnemy(h, e, 'light', 5);
+    hitEnemy(h, e, 'wind', 5);
+    expect(h.game.auroraT).toBeCloseTo(3, 5);
+    const ch = control.game.activeHero();
+    const hero = h.game.activeHero();
+    for (const x of [ch, hero]) {
+      x.cooldowns.q = 10;
+      x.cooldowns.e = 10;
+    }
+    step(control.game, 3);
+    step(h.game, 3);
+    expect(ch.cooldowns.q - hero.cooldowns.q).toBeCloseTo(0.9, 1);
+    expect(ch.cooldowns.e - hero.cooldowns.e).toBeCloseTo(0.9, 1);
+  });
+
+  it('fire + earth is Bloom plus Magma Burst: rooted enemies burn', () => {
+    const h = makeGame();
+    const e = sturdyEnemy(h, 3, 0);
+    const near = spawnDummyAt(h, 'fernhop', e.x + 1.2, e.z);
+    near.hp = 200;
+    near.maxHp = 200;
+    near.waverUsed = true;
+    const before = h.world.igniteCount;
+    hitEnemy(h, e, 'earth', 5);
+    hitEnemy(h, e, 'fire', 5);
+    expect(h.game.reactionFx.some((fx) => fx.kind === 'bloom')).toBe(true);
+    expect(h.world.igniteCount).toBe(before);
+    expect(near.burnT).toBeCloseTo(3, 5);
+    expect(near.state).toBe('stunned');
+    expect(near.stunT).toBeGreaterThanOrEqual(1);
+  });
+
+  it('light + earth is Bloom plus Crystal Bloom: five shards that hit others and never mark', () => {
+    const h = makeGame();
+    const e = sturdyEnemy(h);
+    hitEnemy(h, e, 'light', 5);
+    hitEnemy(h, e, 'earth', 5);
+    expect(h.game.reactionFx.some((fx) => fx.kind === 'bloom')).toBe(true);
+    const shards = h.game.projectiles.filter((p) => p.source === 'crystalBloom');
+    expect(shards).toHaveLength(5);
+    const other = spawnDummyAt(h, 'honeyguard', e.x + Math.sin(0.3) * 2.6, e.z + Math.cos(0.3) * 2.6);
+    const [hpTarget, hpOther] = [e.hp, other.hp];
+    step(h.game, 0.4);
+    expect(e.hp).toBe(hpTarget);
+    expect(other.hp).toBeLessThan(hpOther);
+    expect(other.mark).toBeNull();
+    expect(h.game.stats.reactions).toBe(1);
   });
 });

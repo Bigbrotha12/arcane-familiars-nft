@@ -1,5 +1,13 @@
 import type { CreatureId } from '../core/contracts.ts';
-import type { Vec3 } from './sdf.ts';
+import type { Quat, Vec3 } from './sdf.ts';
+import { qFromAxis, qMul } from './sdf.ts';
+import {
+  WARDEN_BALL_CENTER_Y,
+  WARDEN_BALL_RADIUS,
+  WARDEN_BAND_THICK,
+  WARDEN_BANDS,
+  wardenArch,
+} from './wardenShape.ts';
 
 export interface EyePalette {
   sclera: number;
@@ -32,7 +40,8 @@ export interface FaceSpec {
   brows: { points: [number, number][]; radius: number; color: number; lift: number };
 }
 
-export type CreatureStyle = 'quad' | 'drake' | 'hop' | 'float' | 'biped' | 'stag';
+export type CreatureStyle =
+  'quad' | 'drake' | 'hop' | 'float' | 'biped' | 'stag' | 'turtle' | 'mole' | 'bat' | 'warden';
 
 export interface HoneycombArmor {
   bone: string;
@@ -69,6 +78,46 @@ export interface MouthInterior {
   color: number;
 }
 
+export interface ArmorPlateSpec {
+  bone: string;
+  pos: Vec3;
+  dir: Vec3;
+  radius: number;
+  thickness: number;
+  color: number;
+  sides?: number;
+  stretch?: number;
+  twist?: number;
+}
+
+export interface CrystalSpec {
+  bone: string;
+  pos: Vec3;
+  dir: Vec3;
+  length: number;
+  radius: number;
+  color: number;
+  sides?: number;
+}
+
+export interface SonarRingSpec {
+  bone: string;
+  center: Vec3;
+  normal: Vec3;
+  rot?: Quat;
+  rx: number;
+  ry: number;
+  rings: { r: number; w: number; color: number }[];
+}
+
+export interface RollBallSpec {
+  radius: number;
+  centerY: number;
+  bands: number;
+  bandColors: number[];
+  crystalColors: number[];
+}
+
 export interface CreatureProfile {
   id: CreatureId;
   height: number;
@@ -100,6 +149,18 @@ export interface CreatureProfile {
   blightPose?: boolean;
   blightEye?: Vec3;
   smearColor?: number;
+  /** Skinned plate tiles (shell hexes, crystal armour). */
+  armorPlates?: ArmorPlateSpec[];
+  /** Skinned pointed crystals (crystal armour for the Warden). */
+  armorCrystals?: CrystalSpec[];
+  /** Crystal armour dims with setPlates. */
+  armorDim?: boolean;
+  /** Softly glowing crystal ridge (Geodig). */
+  crystals?: CrystalSpec[];
+  /** Glowing concentric rings inside the ears (Pingwing). */
+  sonarRings?: SonarRingSpec[];
+  /** Round shell-and-crystal ball shown during the Warden's charge. */
+  rollBall?: RollBallSpec;
 }
 
 const HEX = (x: number, y: number, z: number): Vec3 => {
@@ -107,7 +168,24 @@ const HEX = (x: number, y: number, z: number): Vec3 => {
   return [x / l, y / l, z / l];
 };
 
-export const PROFILES: Record<CreatureId, CreatureProfile> = {
+function qEA(x: number, y: number, z: number): Quat {
+  return qMul(qMul(qFromAxis('z', z), qFromAxis('y', y)), qFromAxis('x', x));
+}
+
+function rotVecP(q: Quat, v: Vec3): Vec3 {
+  const [x, y, z, w] = q;
+  const ix = w * v[0] + y * v[2] - z * v[1];
+  const iy = w * v[1] + z * v[0] - x * v[2];
+  const iz = w * v[2] + x * v[1] - y * v[0];
+  const iw = -x * v[0] - y * v[1] - z * v[2];
+  return [
+    ix * w + iw * -x + iy * -z - iz * -y,
+    iy * w + iw * -y + iz * -x - ix * -z,
+    iz * w + iw * -z + ix * -y - iy * -x,
+  ];
+}
+
+const BASE_PROFILES: Record<CreatureId, CreatureProfile> = {
   cinderKit: {
     id: 'cinderKit',
     height: 1.5,
@@ -696,4 +774,633 @@ export const PROFILES: Record<CreatureId, CreatureProfile> = {
     blightEye: [0.95, 0.04, 0.58],
     smearColor: 0x9ff5ff,
   },
+
+  driftshell: {
+    id: 'driftshell',
+    height: 1.15,
+    radius: 0.56,
+    style: 'turtle',
+    eyes: {
+      x: 0.165,
+      y: 0.79,
+      rx: 0.098,
+      ry: 0.112,
+      depth: 0.05,
+      forwardBlend: 0.5,
+      yawOut: 0.14,
+      pitch: 0.02,
+      colors: {
+        sclera: 0xfff8ee,
+        irisDark: 0x0b2f6b,
+        irisMid: 0x1c63c8,
+        irisLight: 0x66c8ff,
+        pupil: 0x0a1230,
+        rim: 0x1b2348,
+        highlight: 0xffffff,
+      },
+    },
+    face: {
+      nose: { x: 0, y: 0.735, r: [0.026, 0.018, 0.022], color: 0x1f7f8f, lift: 0.008 },
+      mouth: {
+        points: [
+          [-0.105, 0.685],
+          [-0.055, 0.662],
+          [0, 0.655],
+          [0.055, 0.662],
+          [0.105, 0.685],
+        ],
+        radius: 0.0085,
+        color: 0x1b5f6d,
+        lift: 0.01,
+      },
+      brows: {
+        points: [
+          [0.09, 0.905],
+          [0.16, 0.925],
+          [0.23, 0.905],
+        ],
+        radius: 0.009,
+        color: 0x2aa6b0,
+        lift: 0.01,
+      },
+    },
+    muzzle: [0, 0.69, 0.6],
+    mouthInterior: { center: [0, 0.662, 0.47], radii: [0.09, 0.045, 0.05], color: 0x7a2440 },
+    armorPlates: [
+      {
+        bone: 'spine',
+        pos: [0.008, 1.128, -0.16],
+        dir: [0.015, 1, 0],
+        radius: 0.12,
+        thickness: 0.035,
+        color: 0x9a6238,
+        sides: 6,
+      },
+      {
+        bone: 'spine',
+        pos: [0.24, 1.071, -0.124],
+        dir: [0.445, 0.894, 0.054],
+        radius: 0.14,
+        thickness: 0.035,
+        color: 0xa86f42,
+        sides: 6,
+      },
+      {
+        bone: 'spine',
+        pos: [-0.24, 1.071, -0.197],
+        dir: [-0.442, 0.891, -0.107],
+        radius: 0.14,
+        thickness: 0.035,
+        color: 0x8e5a34,
+        sides: 6,
+      },
+      {
+        bone: 'hips',
+        pos: [-0.087, 1.066, -0.382],
+        dir: [-0.16, 0.924, -0.347],
+        radius: 0.14,
+        thickness: 0.035,
+        color: 0xa06a3e,
+        sides: 6,
+      },
+      {
+        bone: 'hips',
+        pos: [0.148, 1.065, -0.346],
+        dir: [0.274, 0.908, -0.318],
+        radius: 0.14,
+        thickness: 0.035,
+        color: 0x9a6238,
+        sides: 6,
+      },
+      {
+        bone: 'spine',
+        pos: [0.38, 0.949, -0.023],
+        dir: [0.761, 0.635, 0.13],
+        radius: 0.13,
+        thickness: 0.035,
+        color: 0xa86f42,
+        sides: 6,
+      },
+      {
+        bone: 'spine',
+        pos: [-0.386, 0.948, -0.05],
+        dir: [-0.768, 0.629, 0.123],
+        radius: 0.13,
+        thickness: 0.035,
+        color: 0xa06a3e,
+        sides: 6,
+      },
+      {
+        bone: 'spine',
+        pos: [-0.37, 0.943, -0.295],
+        dir: [-0.725, 0.636, -0.264],
+        radius: 0.13,
+        thickness: 0.035,
+        color: 0x9a6238,
+        sides: 6,
+      },
+      {
+        bone: 'hips',
+        pos: [-0.229, 0.955, -0.5],
+        dir: [-0.432, 0.716, -0.549],
+        radius: 0.13,
+        thickness: 0.035,
+        color: 0xa86f42,
+        sides: 6,
+      },
+      {
+        bone: 'hips',
+        pos: [0.015, 0.956, -0.574],
+        dir: [0.026, 0.687, -0.726],
+        radius: 0.13,
+        thickness: 0.035,
+        color: 0x8a5732,
+        sides: 6,
+      },
+      {
+        bone: 'hips',
+        pos: [0.253, 0.954, -0.482],
+        dir: [0.481, 0.718, -0.504],
+        radius: 0.13,
+        thickness: 0.035,
+        color: 0xb17a4a,
+        sides: 6,
+      },
+      {
+        bone: 'spine',
+        pos: [0.379, 0.944, -0.269],
+        dir: [0.739, 0.625, -0.252],
+        radius: 0.13,
+        thickness: 0.035,
+        color: 0x8e5a34,
+        sides: 6,
+      },
+      {
+        bone: 'spine',
+        pos: [0.475, 0.754, -0.064],
+        dir: [0.98, 0.143, 0.141],
+        radius: 0.118,
+        thickness: 0.035,
+        color: 0xa06a3e,
+        sides: 6,
+      },
+      {
+        bone: 'chest',
+        pos: [0.404, 0.76, 0.195],
+        dir: [0.875, 0.159, 0.458],
+        radius: 0.118,
+        thickness: 0.035,
+        color: 0x9a6238,
+        sides: 6,
+      },
+      {
+        bone: 'chest',
+        pos: [-0.376, 0.764, 0.258],
+        dir: [-0.938, 0.191, 0.289],
+        radius: 0.118,
+        thickness: 0.035,
+        color: 0xb17a4a,
+        sides: 6,
+      },
+      {
+        bone: 'spine',
+        pos: [-0.466, 0.755, -0.005],
+        dir: [-0.978, 0.146, 0.151],
+        radius: 0.118,
+        thickness: 0.035,
+        color: 0x8e5a34,
+        sides: 6,
+      },
+      {
+        bone: 'spine',
+        pos: [-0.471, 0.754, -0.256],
+        dir: [-0.966, 0.152, -0.209],
+        radius: 0.118,
+        thickness: 0.035,
+        color: 0xa06a3e,
+        sides: 6,
+      },
+      {
+        bone: 'hips',
+        pos: [-0.386, 0.758, -0.5],
+        dir: [-0.796, 0.225, -0.561],
+        radius: 0.118,
+        thickness: 0.035,
+        color: 0x9a6238,
+        sides: 6,
+      },
+      {
+        bone: 'hips',
+        pos: [-0.163, 0.757, -0.649],
+        dir: [-0.274, 0.185, -0.944],
+        radius: 0.118,
+        thickness: 0.035,
+        color: 0xa86f42,
+        sides: 6,
+      },
+      {
+        bone: 'hips',
+        pos: [0.101, 0.757, -0.663],
+        dir: [0.166, 0.18, -0.97],
+        radius: 0.118,
+        thickness: 0.035,
+        color: 0x8a5732,
+        sides: 6,
+      },
+      {
+        bone: 'hips',
+        pos: [0.344, 0.759, -0.549],
+        dir: [0.673, 0.218, -0.707],
+        radius: 0.118,
+        thickness: 0.035,
+        color: 0xb17a4a,
+        sides: 6,
+      },
+      {
+        bone: 'hips',
+        pos: [0.458, 0.754, -0.313],
+        dir: [0.961, 0.173, -0.217],
+        radius: 0.118,
+        thickness: 0.035,
+        color: 0x8e5a34,
+        sides: 6,
+      },
+    ],
+    smearColor: 0xbff4ff,
+  },
+
+  geodig: {
+    id: 'geodig',
+    height: 1.86,
+    radius: 0.68,
+    style: 'mole',
+    eyes: {
+      x: 0.155,
+      y: 1.42,
+      rx: 0.094,
+      ry: 0.104,
+      depth: 0.052,
+      forwardBlend: 0.52,
+      yawOut: 0.06,
+      pitch: 0.02,
+      colors: {
+        sclera: 0xf4fbff,
+        irisDark: 0x141b3a,
+        irisMid: 0x2f4d9e,
+        irisLight: 0x6fc9ff,
+        pupil: 0x080d20,
+        rim: 0x1a1f3d,
+        highlight: 0xffffff,
+      },
+    },
+    face: {
+      nose: { x: 0, y: 1.31, r: [0.014, 0.013, 0.012], color: 0xffd0de, lift: 0.006 },
+      mouth: {
+        points: [
+          [-0.085, 1.235],
+          [-0.042, 1.214],
+          [0, 1.208],
+          [0.042, 1.214],
+          [0.085, 1.235],
+        ],
+        radius: 0.0085,
+        color: 0x24344c,
+        lift: 0.01,
+      },
+      brows: {
+        points: [
+          [0.065, 1.5],
+          [0.135, 1.55],
+          [0.205, 1.59],
+        ],
+        radius: 0.017,
+        color: 0x2c3a52,
+        lift: 0.013,
+      },
+    },
+    muzzle: [0, 1.29, 0.47],
+    mouthInterior: { center: [0, 1.235, 0.34], radii: [0.075, 0.04, 0.05], color: 0x7a2440 },
+    crystals: [
+      { bone: 'head', pos: [0, 1.6, -0.12], dir: [0, 0.95, -0.3], length: 0.44, radius: 0.085, color: 0x18b8a8 },
+      {
+        bone: 'head',
+        pos: [0.19, 1.56, -0.02],
+        dir: [0.45, 0.88, -0.15],
+        length: 0.32,
+        radius: 0.065,
+        color: 0x7352e8,
+      },
+      {
+        bone: 'head',
+        pos: [-0.19, 1.56, -0.02],
+        dir: [-0.45, 0.88, -0.15],
+        length: 0.3,
+        radius: 0.06,
+        color: 0x3b82e8,
+      },
+      { bone: 'chest', pos: [0.36, 1.38, -0.1], dir: [0.72, 0.66, -0.22], length: 0.62, radius: 0.09, color: 0x3b82e8 },
+      {
+        bone: 'chest',
+        pos: [-0.36, 1.38, -0.1],
+        dir: [-0.72, 0.66, -0.22],
+        length: 0.58,
+        radius: 0.085,
+        color: 0x18b8a8,
+      },
+      { bone: 'chest', pos: [0.22, 1.42, -0.26], dir: [0.35, 0.9, -0.25], length: 0.52, radius: 0.08, color: 0x7352e8 },
+      {
+        bone: 'chest',
+        pos: [-0.24, 1.34, -0.28],
+        dir: [-0.4, 0.86, -0.3],
+        length: 0.48,
+        radius: 0.078,
+        color: 0x3b82e8,
+      },
+      { bone: 'spine', pos: [0.38, 1.06, -0.2], dir: [0.7, 0.6, -0.4], length: 0.5, radius: 0.075, color: 0x18b8a8 },
+      {
+        bone: 'spine',
+        pos: [-0.38, 1.0, -0.22],
+        dir: [-0.7, 0.58, -0.42],
+        length: 0.46,
+        radius: 0.07,
+        color: 0x7352e8,
+      },
+      { bone: 'spine', pos: [0.02, 1.1, -0.38], dir: [0.05, 0.82, -0.56], length: 0.4, radius: 0.07, color: 0x3b82e8 },
+      { bone: 'hips', pos: [0.3, 0.76, -0.26], dir: [0.62, 0.5, -0.6], length: 0.38, radius: 0.065, color: 0x18b8a8 },
+      { bone: 'hips', pos: [-0.3, 0.7, -0.28], dir: [-0.6, 0.46, -0.65], length: 0.34, radius: 0.06, color: 0x7352e8 },
+      { bone: 'tail2', pos: [0, 0.44, -0.48], dir: [0, 0.4, -0.92], length: 0.26, radius: 0.055, color: 0x3b82e8 },
+      { bone: 'spine', pos: [0.42, 1.0, 0.04], dir: [0.85, 0.25, 0.45], length: 0.14, radius: 0.038, color: 0x18b8a8 },
+      { bone: 'hips', pos: [-0.37, 0.64, 0.06], dir: [-0.8, 0.2, 0.55], length: 0.12, radius: 0.032, color: 0x3b82e8 },
+    ],
+    smearColor: 0xd6fff8,
+  },
+
+  pingwing: {
+    id: 'pingwing',
+    height: 1.36,
+    radius: 0.5,
+    style: 'bat',
+    eyes: {
+      x: 0.135,
+      y: 0.86,
+      rx: 0.088,
+      ry: 0.1,
+      depth: 0.05,
+      forwardBlend: 0.55,
+      yawOut: 0.06,
+      pitch: 0.02,
+      colors: {
+        sclera: 0xfff8e0,
+        irisDark: 0x7a3e00,
+        irisMid: 0xf59e0b,
+        irisLight: 0xffe066,
+        pupil: 0x1a1020,
+        rim: 0x261d2b,
+        highlight: 0xffffff,
+      },
+    },
+    face: {
+      nose: { x: 0, y: 0.797, r: [0.026, 0.02, 0.022], color: 0xf2789a, lift: 0.012 },
+      mouth: {
+        points: [
+          [-0.075, 0.748],
+          [-0.04, 0.718],
+          [0, 0.708],
+          [0.04, 0.718],
+          [0.075, 0.748],
+        ],
+        radius: 0.007,
+        color: 0x1a1730,
+        lift: 0.01,
+      },
+      brows: {
+        points: [
+          [0.075, 0.985],
+          [0.135, 0.995],
+          [0.195, 0.985],
+        ],
+        radius: 0.008,
+        color: 0x1c2547,
+        lift: 0.01,
+      },
+    },
+    muzzle: [0, 0.75, 0.3],
+    mouthInterior: { center: [0, 0.728, 0.185], radii: [0.065, 0.04, 0.04], color: 0x8f2f52 },
+    sonarRings: ([1, -1] as const).map((sg) => {
+      const rot = qEA(-0.05, 0.28 * sg, -0.3 * sg);
+      const normal = rotVecP(rot, [0, 0, 1]);
+      const base: Vec3 = [0.245 * sg, 1.01, 0];
+      const off = 0.062 + 0.008;
+      const center: Vec3 = [base[0] + normal[0] * off, base[1] + normal[1] * off, base[2] + normal[2] * off];
+      return {
+        bone: sg > 0 ? 'earL1' : 'earR1',
+        center,
+        normal,
+        rot,
+        rx: 0.097,
+        ry: 0.17,
+        rings: [
+          { r: 0.3, w: 0.13, color: 0x9ffff2 },
+          { r: 0.58, w: 0.125, color: 0x5ff2e4 },
+          { r: 0.85, w: 0.11, color: 0x3ad8d0 },
+        ],
+      };
+    }),
+    smearColor: 0xd6f6ff,
+  },
+
+  caveWarden: {
+    id: 'caveWarden',
+    height: 4.2,
+    radius: 2.1,
+    style: 'warden',
+    eyes: {
+      x: 0.32,
+      y: 2.36,
+      rx: 0.085,
+      ry: 0.07,
+      depth: 0.055,
+      forwardBlend: 0.5,
+      yawOut: 0.12,
+      pitch: 0,
+      heavyLid: true,
+      glow: 0.55,
+      colors: {
+        sclera: 0xd9f6ff,
+        irisDark: 0x0b5f8a,
+        irisMid: 0x35c8f0,
+        irisLight: 0xc8fbff,
+        pupil: 0x04121f,
+        rim: 0x0f2233,
+        highlight: 0xffffff,
+        lid: 0x2f4358,
+      },
+    },
+    face: {
+      nose: { x: 0, y: 2.05, r: [0.055, 0.042, 0.04], color: 0x162333, lift: 0.014 },
+      mouth: {
+        points: [
+          [-0.24, 1.98],
+          [-0.12, 1.95],
+          [0, 1.94],
+          [0.12, 1.95],
+          [0.24, 1.98],
+        ],
+        radius: 0.018,
+        color: 0x121c2a,
+        lift: 0.014,
+      },
+      brows: {
+        points: [
+          [0.14, 2.46],
+          [0.3, 2.51],
+          [0.46, 2.45],
+        ],
+        radius: 0.028,
+        color: 0x111b28,
+        lift: 0.016,
+      },
+    },
+    muzzle: [0, 2.05, 3.22],
+    mouthInterior: { center: [0, 1.97, 2.9], radii: [0.22, 0.065, 0.2], color: 0x5a2444 },
+    armorDim: true,
+    armorCrystals: (() => {
+      const list: CrystalSpec[] = [];
+      const spineLen = [0.56, 0.74, 0.87, 0.91, 0.84, 0.72, 0.6];
+      const spineCol = [0x8fe8ff, 0x6fd8ff, 0x4fc8ff, 0x39aef5];
+      const nearCol = [0x5ccfff, 0x42b8f8, 0x7fe0ff];
+      const midCol = [0x42b8f8, 0x2fa6f5, 0x5ccfff];
+      const outCol = [0x2a8ee6, 0x3a9ef5, 0x257fda];
+      const lowCol = [0x2066d8, 0x2a7fe6];
+      const add = (
+        bone: string,
+        bandIdx: number,
+        theta: number,
+        zOff: number,
+        lenK: number,
+        radius: number,
+        dirX: number,
+        dirY: number,
+        dirZ: number,
+        color: number
+      ) => {
+        const band = WARDEN_BANDS[bandIdx];
+        const p = wardenArch(band, theta);
+        const off = WARDEN_BAND_THICK * 0.78;
+        list.push({
+          bone,
+          pos: [p.x + p.nx * off, p.y + p.ny * off, band.z + zOff],
+          dir: [dirX, dirY, dirZ],
+          length: spineLen[bandIdx] * lenK,
+          radius,
+          color,
+          sides: 6,
+        });
+      };
+      for (let i = 0; i < WARDEN_BANDS.length; i++) {
+        const z = WARDEN_BANDS[i].z;
+        const bone = z > 0.5 ? 'chest' : z > -0.5 ? 'spine' : 'hips';
+        add(bone, i, 0, 0.03, 1, 0.215, 0, 0.96, -0.28, spineCol[i % spineCol.length]);
+        for (const s of [1, -1]) {
+          add(
+            bone,
+            i,
+            0.17 * s,
+            -0.09,
+            0.48,
+            0.105,
+            0.22 * s,
+            0.93,
+            -0.28,
+            nearCol[(i + (s > 0 ? 0 : 1)) % nearCol.length]
+          );
+          const p2 = wardenArch(WARDEN_BANDS[i], 0.46 * s);
+          add(
+            bone,
+            i,
+            0.46 * s,
+            0.03,
+            0.62,
+            0.145,
+            p2.nx * 0.82,
+            p2.ny * 0.95,
+            -0.22,
+            midCol[(i + (s > 0 ? 0 : 2)) % midCol.length]
+          );
+          const p3 = wardenArch(WARDEN_BANDS[i], 0.86 * s);
+          add(
+            bone,
+            i,
+            0.86 * s,
+            -0.02,
+            0.42,
+            0.11,
+            p3.nx * 0.46,
+            p3.ny * 0.56,
+            -0.72,
+            outCol[(i + (s > 0 ? 0 : 1)) % outCol.length]
+          );
+          const p4 = wardenArch(WARDEN_BANDS[i], 1.12 * s);
+          add(
+            bone,
+            i,
+            1.12 * s,
+            0.02,
+            0.28,
+            0.085,
+            p4.nx * 0.52,
+            p4.ny * 0.45,
+            -0.62,
+            lowCol[(i + (s > 0 ? 0 : 1)) % lowCol.length]
+          );
+        }
+      }
+      // Tall glowing crystal on the forehead shield and two smaller shards
+      list.push({
+        bone: 'head',
+        pos: [0, 2.78, 2.36],
+        dir: [0, 0.94, 0.34],
+        length: 1.36,
+        radius: 0.2,
+        color: 0x8fe8ff,
+      });
+      for (const s of [1, -1]) {
+        list.push({
+          bone: 'head',
+          pos: [0.13 * s, 2.74, 2.4],
+          dir: [0.24 * s, 0.92, 0.32],
+          length: 0.56,
+          radius: 0.1,
+          color: 0x5cc8ff,
+        });
+      }
+      // Spiked crystal club at the tail tip
+      const tailCrystals: [Vec3, Vec3, number, number, number][] = [
+        [[0, 1.22, -3.35], [0, 0.28, -0.96], 1.05, 0.34, 0x7fe0ff],
+        [[0, 1.45, -3.25], [0, 0.85, -0.45], 0.72, 0.25, 0x5cc8ff],
+        [[0, 0.95, -3.25], [0, -0.62, -0.65], 0.5, 0.18, 0x35a6f5],
+        [[0.36, 1.2, -3.2], [0.85, 0.2, -0.48], 0.62, 0.21, 0x4fbfff],
+        [[-0.36, 1.2, -3.2], [-0.85, 0.2, -0.48], 0.62, 0.21, 0x4fbfff],
+        [[0.28, 1.36, -3.15], [0.55, 0.62, -0.45], 0.55, 0.18, 0x8fe8ff],
+        [[-0.28, 1.36, -3.15], [-0.55, 0.62, -0.45], 0.55, 0.18, 0x8fe8ff],
+      ];
+      for (const [pos, dir, length, radius, color] of tailCrystals) {
+        list.push({ bone: 'tail5', pos, dir, length, radius, color });
+      }
+      return list;
+    })(),
+    rollBall: {
+      radius: WARDEN_BALL_RADIUS,
+      centerY: WARDEN_BALL_CENTER_Y,
+      bands: 7,
+      bandColors: [0x6b809a, 0x3e4e64],
+      crystalColors: [0x39b8ff, 0x1fa0f0, 0x62d0ff, 0x1688de, 0x80dcff],
+    },
+    blightCracks: true,
+    blightPose: true,
+    blightEye: [0.95, 0.04, 0.58],
+    smearColor: 0xb8ecff,
+  },
 };
+
+export const PROFILES: Record<CreatureId, CreatureProfile> = BASE_PROFILES;

@@ -3,6 +3,23 @@ import type { EnemyState, HeroState, InputFrame } from './entities.ts';
 import { PLAYABLES, TUNING } from './tuning.ts';
 import { ABILITY_DEFS } from './abilities.ts';
 import { angleDiff, dist, mulberry32, randRange, yawFromDir } from './util.ts';
+import { caveCrystalTarget, caveThreatForEnemy } from './caves/bot-caves.ts';
+import type { CaveThreatOut, CrystalTargetOut } from './caves/bot-caves.ts';
+import { isCaveEnemy } from './caves/enemies.ts';
+
+const caveThreatScratch: CaveThreatOut = { time: Infinity, dirX: 0, dirZ: 1, sub: 0 };
+const crystalScratch: CrystalTargetOut = { x: 0, z: 0 };
+
+const CURIO_USE_RANGE = 2.0;
+const CURIO_POOL_MIN_HP = 60;
+
+interface CurioState {
+  kind: 'pool' | 'nest' | null;
+  x: number;
+  z: number;
+  islet: number;
+  used: boolean;
+}
 
 interface Threat {
   time: number;
@@ -105,6 +122,13 @@ function evaluateThreats(game: Game, hero: HeroState, bot: BotState): void {
   for (const e of game.enemies) {
     if (e.state === 'dead' || e.state === 'purified') continue;
     const keyBase = `${e.id}:${e.attackSeq}`;
+    if (isCaveEnemy(e)) {
+      if (caveThreatForEnemy(game, e, hero, caveThreatScratch)) {
+        const key = caveThreatScratch.sub ? `${keyBase}:${caveThreatScratch.sub}` : keyBase;
+        addThreat(bot, caveThreatScratch.time, caveThreatScratch.dirX, caveThreatScratch.dirZ, key);
+      }
+      continue;
+    }
     if (e.state === 'telegraph') {
       const left = Math.max(0, e.attackDur - e.attackT);
       if (e.wild === 'fernhop' && e.attackKind === 'pounce') {
@@ -269,9 +293,11 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
   // target selection
   let combatTarget: EnemyState | null = null;
   let bestD = Infinity;
+  let nearestEnemyD = Infinity;
   for (const e of game.enemies) {
     if (e.state === 'dead' || e.state === 'purified') continue;
     const d = dist(e.x, e.z, hero.x, hero.z);
+    if (d < nearestEnemyD) nearestEnemyD = d;
     if (e.wavering) continue;
     if (d < bestD) {
       bestD = d;
@@ -444,10 +470,49 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
   // movement and attacks
   let moveX = 0;
   let moveZ = 0;
+  let crystalWalking = false;
+  let curioWalking = false;
+  let curioHold = false;
+  const curio = (game.rule as unknown as { curio?: CurioState } | null)?.curio;
+  if (!dodgingNow && !taming && !target && curio && curio.kind && !curio.used && curio.islet === game.islet) {
+    const allowed = curio.kind === 'nest' || game.heroes.every((h) => !h.down && h.hp > CURIO_POOL_MIN_HP);
+    if (allowed) {
+      const dx = curio.x - hero.x;
+      const dz = curio.z - hero.z;
+      const cd = Math.hypot(dx, dz);
+      if (cd <= CURIO_USE_RANGE) {
+        curioHold = true;
+      } else {
+        curioWalking = true;
+        moveX = dx / cd;
+        moveZ = dz / cd;
+        frame.cursorX = hero.x + moveX * 5;
+        frame.cursorZ = hero.z + moveZ * 5;
+      }
+    }
+  }
+  if (!dodgingNow && !taming && !curioWalking && !curioHold && game.stageDef.id === 'caves' && nearestEnemyD > 10) {
+    if (caveCrystalTarget(game, hero, 14, crystalScratch)) {
+      const cdx = crystalScratch.x - hero.x;
+      const cdz = crystalScratch.z - hero.z;
+      const cd = Math.hypot(cdx, cdz);
+      crystalWalking = true;
+      if (cd > 0.35) {
+        moveX = cdx / cd;
+        moveZ = cdz / cd;
+        frame.cursorX = hero.x + moveX * 5;
+        frame.cursorZ = hero.z + moveZ * 5;
+      }
+    }
+  }
   if (dodgingNow) {
     // already set from threat dir
     moveX = frame.moveX;
     moveZ = frame.moveZ;
+  } else if (curioWalking || curioHold) {
+    // walking to a curio, or holding the tame button on it
+  } else if (crystalWalking) {
+    // walking to an unlit crystal; moveX/moveZ already set
   } else if (target) {
     const dx = target.x - hero.x;
     const dz = target.z - hero.z;
@@ -567,6 +632,7 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
   }
   frame.moveX = moveX;
   frame.moveZ = moveZ;
+  if (curioHold) frame.tameHeld = true;
 
   // apply stuck check on movement toward objective
   const moved = Math.hypot(hero.x - bot.lastX, hero.z - bot.lastZ);

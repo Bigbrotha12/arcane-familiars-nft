@@ -10,10 +10,12 @@ export const ELEMENT_COLOR: Record<Element, number> = {
 };
 
 export type HeroId = 'cinderKit' | 'cometPup' | 'rippleDrake';
-export type WildId = 'fernhop' | 'zephyrPip' | 'honeyguard';
+export type StageId = 'meadow' | 'caves';
+export type WildId = 'fernhop' | 'zephyrPip' | 'honeyguard' | 'driftshell' | 'geodig' | 'pingwing';
+export type BossId = 'meadowGuardian' | 'caveWarden';
 /** Anyone who can be on the team: the starters, plus wild familiars once tamed. */
 export type PlayableId = HeroId | WildId;
-export type CreatureId = PlayableId | 'meadowGuardian';
+export type CreatureId = PlayableId | BossId;
 
 export type AnimName =
   | 'attack1'
@@ -67,9 +69,23 @@ export interface SurfaceSample {
   charged: number;
 }
 
+/** A pool of light in a dark stage. */
+export interface WorldLight {
+  x: number;
+  z: number;
+  radius: number;
+  /** 0..1 */
+  intensity: number;
+}
+
 export interface WorldView {
+  readonly stage: StageId;
   readonly root: Object3D;
-  /** 0 = start, 1..3 = arenas, 4 = boss. */
+  /** Frees every GPU resource the world owns; it is unusable afterwards. */
+  dispose(): void;
+  /** Up to 8 pools of light besides the one around the focus. Does nothing in stages that are lit. */
+  setLights(lights: readonly WorldLight[]): void;
+  /** Always five: 0 = start, 1..3 = arenas, 4 = boss. */
   readonly islets: readonly Islet[];
   heightAt(x: number, z: number): number;
   isWalkable(x: number, z: number): boolean;
@@ -120,7 +136,10 @@ export type VfxName =
   | 'swapIn'
   | 'petals'
   | 'levelUp'
-  | 'summon';
+  | 'summon'
+  | 'crystalLight' // a resonance crystal wakes
+  | 'resonance' // all four answer, ring across the islet
+  | 'rockfall'; // stalactite crash, stone chips and dust
 
 export interface VfxOptions {
   dir?: number;
@@ -151,10 +170,12 @@ export interface VfxSystem {
   /** Ground decal that fills up as progress goes 0 -> 1. hostile = red-magenta, friendly = element colour. */
   telegraph(shape: TelegraphShape, hostile: boolean, color?: number): TelegraphView;
   /** Glow line between two moving points (taming tether, prism chains). */
-  beam(from: () => Vector3, to: () => Vector3, color: number, seconds: number): void;
+  beam(from: () => Vector3, to: () => Vector3, color: number, seconds: number, width?: number): void;
   damageNumber(position: Vector3, text: string, style: 'normal' | 'crit' | 'reaction' | 'heal' | 'hurt'): void;
   update(dt: number, camera: PerspectiveCamera): void;
 }
+
+export type Mood = 'title' | 'meadow' | 'boss' | 'victory' | 'caves' | 'cavesBoss';
 
 export interface Stage {
   readonly renderer: WebGLRenderer;
@@ -169,7 +190,7 @@ export interface Stage {
   /** Scales game dt for a moment. Real time in ms. */
   hitStop(ms: number, scale?: number): void;
   punchZoom(amount: number): void;
-  setMood(mood: 'title' | 'meadow' | 'boss' | 'victory'): void;
+  setMood(mood: Mood): void;
   /** Screen-space cursor to ground plane at height y. */
   cursorToGround(ndcX: number, ndcY: number, y: number, out: Vector3): Vector3;
   /** Applies hit stop, moves the camera; returns the scaled dt for the game. */
@@ -220,8 +241,14 @@ export type SfxName =
   | 'denied' // cooldown finished; pressed too early
   | 'tutorialStep' // step completed
   | 'gale'
-  | 'bloom'; // wind and earth reactions
+  | 'bloom' // wind and earth reactions
+  | 'crystalChime'
+  | 'resonance'
+  | 'rockfall';
 export type MusicState = 'title' | 'explore' | 'battle' | 'boss' | 'victory' | 'defeat' | 'none';
+
+/** Explore, battle and boss tracks plus ambience of one stage. */
+export type MusicSet = StageId;
 
 export interface AudioSystem {
   /** Call from a user gesture. */
@@ -230,6 +257,8 @@ export interface AudioSystem {
   /** Stops a looping sfx such as tameLoop. */
   stop(name: SfxName): void;
   setMusic(state: MusicState): void;
+  /** Loads and selects the tracks of a stage. */
+  setMusicSet(set: MusicSet): Promise<void>;
   setListener(x: number, z: number): void;
   setVolumes(volumes: { music: number; sfx: number }): void;
   setMuted(muted: boolean): void;
@@ -282,8 +311,20 @@ export interface HudState {
   denied: DeniedCounts;
   combo: number;
   arena: { index: number; total: number; label: string; enemiesLeft: number } | null;
-  boss: { name: string; hp: number; maxHp: number; phase: number } | null;
+  boss: {
+    name: string;
+    hp: number;
+    maxHp: number;
+    phase: number;
+    portrait: string;
+    /** Armour pips, when the boss has any. */
+    plates?: { left: number; total: number };
+  } | null;
+  /** Resonance crystals of the current cave arena or boss fight. */
+  crystals?: { lit: number; total: number } | null;
   tamePrompt: { name: string; progress: number; screenX: number; screenY: number } | null;
+  /** A curio in reach: what holding the tame button does, 0..1 progress. */
+  curioPrompt?: { name: string; text: string; progress: number; screenX: number; screenY: number } | null;
   enemies: {
     screenX: number;
     screenY: number;
@@ -309,6 +350,9 @@ export interface Boon {
   rarity: Rarity;
 }
 export interface RunSummary {
+  stage: StageId;
+  /** The stage that opens after this one, when won and built. */
+  nextStage: StageId | null;
   won: boolean;
   seconds: number;
   defeated: number;
@@ -339,6 +383,30 @@ export interface TutorialView {
   done: boolean;
 }
 
+export interface StoryCard {
+  /** Empty for narration. */
+  speaker: string;
+  portrait: string | null;
+  lines: readonly string[];
+}
+export interface StageCard {
+  id: StageId;
+  name: string;
+  unlocked: boolean;
+  bestSeconds: number | null;
+  found: WildId[];
+  wilds: readonly WildId[];
+}
+
+/** One slot of the combo book. Name and description are shown only once found. */
+export interface ComboEntry {
+  id: string;
+  name: string;
+  elements: readonly [Element, Element];
+  description: string;
+  found: boolean;
+}
+
 export interface UiSystem {
   /** "Press any key" screen, so the browser lets sound start before the title. Resolves on the first key, click or pad button. */
   showGate(): Promise<void>;
@@ -359,14 +427,22 @@ export interface UiSystem {
   updateHud(state: HudState): void;
   /** Resolves with the picked boon id. */
   chooseBoon(choices: Boon[]): Promise<string>;
-  banner(title: string, subtitle: string, tone: 'arena' | 'clear' | 'boss' | 'tame'): void;
+  banner(title: string, subtitle: string, tone: 'arena' | 'clear' | 'boss' | 'tame' | 'combo'): void;
   hint(text: string | null): void;
-  showSummary(summary: RunSummary): Promise<'retry' | 'title'>;
+  showSummary(summary: RunSummary): Promise<'retry' | 'title' | 'next'>;
+  /** Lines that advance by themselves; any key or tap moves on. Resolves when finished or skipped. */
+  showStory(card: StoryCard): Promise<void>;
+  /** Resolves null when the player goes back. */
+  showStageMap(stages: StageCard[], current: StageId): Promise<StageId | null>;
+  /** Covers the whole view in indigo, or uncovers it. Resolves when the fade is over. */
+  fade(covered: boolean): Promise<void>;
   /** Toggles the pause and settings menu; resolves when it closes. */
   showPause(
     settings: Settings,
     team: PlayableId[],
-    boons?: Boon[]
+    boons?: Boon[],
+    combos?: ComboEntry[],
+    stage?: StageId
   ): Promise<{ action: 'resume' | 'restart' | 'title'; settings: Settings }>;
   damageVignette(strength: number): void;
   onSettingsChanged: ((settings: Settings) => void) | null;

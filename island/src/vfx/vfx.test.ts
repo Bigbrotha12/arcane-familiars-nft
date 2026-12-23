@@ -26,6 +26,9 @@ const NAMES: VfxName[] = [
   'petals',
   'levelUp',
   'summon',
+  'crystalLight',
+  'resonance',
+  'rockfall',
 ];
 
 function camera(): THREE.PerspectiveCamera {

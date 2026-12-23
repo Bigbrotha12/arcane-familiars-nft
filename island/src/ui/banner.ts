@@ -1,12 +1,14 @@
 import { icon, type IconName } from './icons.ts';
+import { DiscoveryQueue } from './banner-logic.ts';
 
-type Tone = 'arena' | 'clear' | 'boss' | 'tame';
+type Tone = 'arena' | 'clear' | 'boss' | 'tame' | 'combo';
 
 const TONE_ICONS: Record<Tone, IconName> = {
   arena: 'sword',
   clear: 'sparkle',
   boss: 'flame',
   tame: 'heart',
+  combo: 'star',
 };
 
 const TONE_ICONS_LEFT: Record<Tone, IconName> = {
@@ -14,9 +16,18 @@ const TONE_ICONS_LEFT: Record<Tone, IconName> = {
   clear: 'leaf',
   boss: 'flame',
   tame: 'sparkle',
+  combo: 'sparkle',
 };
 
-export class BannerView {
+const HOLD_MS: Record<Tone, number> = {
+  arena: 2000,
+  clear: 2000,
+  boss: 2000,
+  tame: 2000,
+  combo: 1960,
+};
+
+class BannerSlot {
   readonly layer: HTMLElement;
   private ribbon: HTMLElement;
   private titleEl: HTMLElement;
@@ -25,11 +36,13 @@ export class BannerView {
   private iconRight: HTMLElement;
   private hideTimer = 0;
   private leaveTimer = 0;
+  private announce = 0;
+  private liveEl: HTMLElement | null = null;
 
-  constructor() {
+  constructor(testId: string) {
     this.layer = document.createElement('div');
     this.layer.className = 'layer banner-layer';
-    this.layer.dataset.testid = 'banner';
+    this.layer.dataset.testid = testId;
     this.layer.setAttribute('aria-live', 'polite');
     this.layer.setAttribute('aria-atomic', 'true');
     this.layer.innerHTML = `
@@ -53,7 +66,7 @@ export class BannerView {
     this.layer.hidden = true;
   }
 
-  show(title: string, subtitle: string, tone: Tone): void {
+  show(title: string, subtitle: string, tone: Tone, onDone?: () => void): void {
     window.clearTimeout(this.hideTimer);
     window.clearTimeout(this.leaveTimer);
     this.layer.dataset.tone = tone;
@@ -73,12 +86,10 @@ export class BannerView {
       this.leaveTimer = window.setTimeout(() => {
         this.layer.hidden = true;
         this.layer.classList.remove('is-showing', 'is-leaving');
+        onDone?.();
       }, 240);
-    }, 2000);
+    }, HOLD_MS[tone] ?? 2000);
   }
-
-  private announce = 0;
-  private liveEl: HTMLElement | null = null;
 
   private speak(text: string): void {
     if (!this.liveEl) {
@@ -93,5 +104,35 @@ export class BannerView {
 
   private cancelSpeech(): void {
     window.clearTimeout(this.announce);
+  }
+}
+
+export class BannerView {
+  readonly layer: HTMLElement;
+  readonly comboLayer: HTMLElement;
+  private main: BannerSlot;
+  private combo: BannerSlot;
+  private discoveries = new DiscoveryQueue<{ title: string; subtitle: string }>();
+
+  constructor() {
+    this.main = new BannerSlot('banner');
+    this.combo = new BannerSlot('banner-combo');
+    this.layer = this.main.layer;
+    this.comboLayer = this.combo.layer;
+  }
+
+  show(title: string, subtitle: string, tone: Tone): void {
+    if (tone === 'combo') {
+      if (this.discoveries.push({ title, subtitle })) this.showDiscovery(title, subtitle);
+      return;
+    }
+    this.main.show(title, subtitle, tone);
+  }
+
+  private showDiscovery(title: string, subtitle: string): void {
+    this.combo.show(title, subtitle, 'combo', () => {
+      const next = this.discoveries.next();
+      if (next) this.showDiscovery(next.title, next.subtitle);
+    });
   }
 }

@@ -333,6 +333,15 @@
   justify-content: space-between;
   gap: 6px;
 }
+.wild-list.is-many {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  justify-items: center;
+  row-gap: 8px;
+}
+.wild-list.is-many .wild-medallion {
+  width: clamp(44px, 4vw, 66px);
+}
 .wild-slot {
   flex: 1 1 0;
   display: flex;

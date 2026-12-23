@@ -1,4 +1,5 @@
-import type { Boon, Element, HeroId, PlayableId, Rarity, WildId } from '../core/contracts.ts';
+import type { Boon, Element, HeroId, PlayableId, Rarity, StageId, WildId } from '../core/contracts.ts';
+import type { StageDef } from './stages/types.ts';
 
 export const FIXED_DT = 1 / 60;
 export const TITLE_ORBIT_SPEED = 0.11;
@@ -12,7 +13,14 @@ export const ISLET_NAMES = [
 ] as const;
 
 export const HERO_ORDER: readonly HeroId[] = ['cinderKit', 'cometPup', 'rippleDrake'];
-export const WILD_PLAYABLE_ORDER: readonly WildId[] = ['fernhop', 'zephyrPip', 'honeyguard'];
+export const WILD_PLAYABLE_ORDER: readonly WildId[] = [
+  'fernhop',
+  'zephyrPip',
+  'honeyguard',
+  'driftshell',
+  'geodig',
+  'pingwing',
+];
 export const PLAYABLE_ORDER: readonly PlayableId[] = [...HERO_ORDER, ...WILD_PLAYABLE_ORDER];
 export const ALL_TEAMS: readonly (readonly PlayableId[])[] = [
   ['cinderKit', 'cometPup', 'rippleDrake'],
@@ -49,7 +57,13 @@ export type AbilityId =
   | 'featherBlink'
   | 'whirlwind'
   | 'honeyCharge'
-  | 'royalGuard';
+  | 'royalGuard'
+  | 'shellSpin'
+  | 'tidalShell'
+  | 'burrow'
+  | 'geode'
+  | 'swoop'
+  | 'sonar';
 
 export const HERO_NAMES: Record<HeroId, string> = {
   cinderKit: 'Cinder Kit',
@@ -61,6 +75,9 @@ export const WILD_NAMES: Record<WildId, string> = {
   fernhop: 'Fernhop',
   zephyrPip: 'Zephyr Pip',
   honeyguard: 'Honeyguard',
+  driftshell: 'Driftshell',
+  geodig: 'Geodig',
+  pingwing: 'Pingwing',
 };
 
 export interface ComboStep {
@@ -238,6 +255,71 @@ export const HEROES: Record<PlayableId, HeroDef> = {
     attack: 'Two heavy paw swings with a wide arc.',
     preferredRange: 2.4,
     viewScale: 0.875,
+  },
+  driftshell: {
+    id: 'driftshell',
+    name: 'Driftshell',
+    element: 'water',
+    hp: 128,
+    speed: 6.2,
+    radius: 0.6,
+    height: 1.4,
+    melee: true,
+    combo: [
+      { windup: 0.16, active: 0.12, recovery: 0.52, damage: 15, range: 2.8, arc: 1.45, lunge: 0.9 },
+      { windup: 0.2, active: 0.14, recovery: 0.62, damage: 21, range: 3.0, arc: 1.65, lunge: 1.3 },
+    ],
+    q: 'Shell Spin',
+    e: 'Tidal Shell',
+    qId: 'shellSpin',
+    eId: 'tidalShell',
+    role: 'Rolling tank',
+    attack: 'Two heavy shell slams with a wide arc.',
+    preferredRange: 2.4,
+    viewScale: 1.1,
+  },
+  geodig: {
+    id: 'geodig',
+    name: 'Geodig',
+    element: 'light',
+    hp: 108,
+    speed: 6.8,
+    radius: 0.5,
+    height: 1.35,
+    melee: true,
+    combo: [
+      { windup: 0.1, active: 0.1, recovery: 0.39, damage: 12, range: 2.15, arc: 1.0, lunge: 0.9 },
+      { windup: 0.1, active: 0.1, recovery: 0.4, damage: 13, range: 2.15, arc: 1.05, lunge: 0.9 },
+      { windup: 0.16, active: 0.12, recovery: 0.5, damage: 22, range: 2.4, arc: 1.15, lunge: 1.8 },
+    ],
+    q: 'Burrow',
+    e: 'Geode',
+    qId: 'burrow',
+    eId: 'geode',
+    role: 'Ambusher',
+    attack: 'Three claw swipes; the last one lunges hard.',
+    preferredRange: 1.9,
+    viewScale: 1.15,
+  },
+  pingwing: {
+    id: 'pingwing',
+    name: 'Pingwing',
+    element: 'wind',
+    hp: 92,
+    speed: 7.8,
+    radius: 0.38,
+    height: 1.05,
+    melee: false,
+    combo: [{ windup: 0.08, active: 0.06, recovery: 0.28, damage: 0, range: 0, arc: 0, lunge: 0 }],
+    darts: { count: 2, spread: 0.2, damage: 11, speed: 18, range: 6.5, radius: 0.23, homing: 2.2 },
+    q: 'Swoop',
+    e: 'Sonar',
+    qId: 'swoop',
+    eId: 'sonar',
+    role: 'Swift scout',
+    attack: 'A short-range pair of wind darts.',
+    preferredRange: 4.3,
+    viewScale: 1.2,
   },
 };
 
@@ -446,6 +528,51 @@ export const TUNING = {
       attackCooldown: 1.7,
       chargeMinDist: 4.2,
     },
+    driftshell: {
+      hp: 150,
+      speed: 3.0,
+      radius: 0.75,
+      height: 1.2,
+      attackCooldown: 1.6,
+      spinTelegraph: 0.65,
+      spinSpeed: 14,
+      spinDamage: 16,
+      spinWidth: 1.7,
+      spinBounces: 2,
+      dizzyTime: 2.5,
+    },
+    geodig: {
+      hp: 105,
+      speed: 3.8,
+      radius: 0.65,
+      height: 1.3,
+      attackCooldown: 1.5,
+      burrowTime: 1.6,
+      eruptTelegraph: 0.6,
+      eruptRadius: 1.8,
+      eruptDamage: 15,
+      shardCount: 4,
+      shardDamage: 7,
+      shardSpeed: 11,
+    },
+    pingwing: {
+      hp: 75,
+      speed: 4.4,
+      radius: 0.5,
+      height: 1.1,
+      attackCooldown: 1.6,
+      keepDistance: 6.5,
+      ringTelegraph: 0.6,
+      ringSpeed: 9,
+      ringRadius: 7,
+      ringWidth: 0.9,
+      ringDamage: 10,
+      swoopTelegraph: 0.55,
+      swoopSpeed: 18,
+      swoopLength: 9,
+      swoopWidth: 1.6,
+      swoopDamage: 12,
+    },
   },
   boss: {
     hp: 5300,
@@ -507,6 +634,9 @@ export const TUNING = {
     fernhop: { damage: 16, radius: 1.6, cooldown: 1.25, lunge: 2.8, reach: 4.2 },
     zephyrPip: { damage: 9, speed: 15, range: 11, cooldown: 0.95, reach: 10.5 },
     honeyguard: { damage: 18, radius: 3.0, cooldown: 2.2, tauntRange: 6.5, tauntTime: 1.6, reach: 6.5 },
+    driftshell: { damage: 15, radius: 1.4, cooldown: 1.9, lunge: 5, reach: 6 },
+    geodig: { damage: 19, radius: 1.7, cooldown: 1.8, reach: 6 },
+    pingwing: { damage: 8, radius: 4, cooldown: 2.0, reach: 7 },
   },
   boons: {
     rarityWeight: { common: 6, rare: 3, epic: 1.5 } as Record<Rarity, number>,
@@ -681,6 +811,11 @@ export const TUNING = {
 } as const;
 
 /** How many enemies may commit to an attack at once: gentle in the first arena, rising after. */
+export function tokensForStage(def: StageDef, islet: number): number {
+  if (islet === 1 || islet === 2 || islet === 3) return def.tokens[islet - 1];
+  return TUNING.enemyMaxTokens;
+}
+
 export function tokensForIslet(islet: number): number {
   if (islet === 2) return TUNING.enemyMaxTokensArena2;
   if (islet === 3) return TUNING.enemyMaxTokensArena3;
@@ -689,12 +824,37 @@ export function tokensForIslet(islet: number): number {
 
 export type ReactionKind = 'steam' | 'prism' | 'solar' | 'gale' | 'bloom';
 
+export type ComboId =
+  'steam' | 'prism' | 'solar' | 'gale' | 'bloom' | 'firestorm' | 'maelstrom' | 'aurora' | 'magma' | 'crystalBloom';
+
 export const REACTION_NAMES: Record<ReactionKind, string> = {
   steam: 'Steam Burst!',
   prism: 'Prism Arc!',
   solar: 'Solar Flare!',
   gale: 'Gale!',
   bloom: 'Bloom!',
+};
+
+/** What the five named wind and earth combos add on top of Gale and Bloom. */
+export const COMBO_EXTRAS = {
+  burnSeconds: 3,
+  burnDps: 5,
+  firestormRadius: 2.5,
+  auroraSeconds: 3,
+  shardDamage: 6,
+} as const;
+
+export const COMBO_NAMES: Record<ComboId, string> = {
+  steam: 'Steam Burst!',
+  prism: 'Prism Arc!',
+  solar: 'Solar Flare!',
+  gale: 'Gale!',
+  bloom: 'Bloom!',
+  firestorm: 'Firestorm!',
+  maelstrom: 'Maelstrom!',
+  aurora: 'Aurora!',
+  magma: 'Magma Burst!',
+  crystalBloom: 'Crystal Bloom!',
 };
 
 export function reactionKind(a: Element, b: Element): ReactionKind | null {
@@ -705,6 +865,27 @@ export function reactionKind(a: Element, b: Element): ReactionKind | null {
     (b === 'earth' && (a === 'fire' || a === 'water' || a === 'light'))
   )
     return 'bloom';
+  if ((a === 'fire' && b === 'water') || (a === 'water' && b === 'fire')) return 'steam';
+  if ((a === 'water' && b === 'light') || (a === 'light' && b === 'water')) return 'prism';
+  if ((a === 'fire' && b === 'light') || (a === 'light' && b === 'fire')) return 'solar';
+  return null;
+}
+
+export function comboId(a: Element, b: Element): ComboId | null {
+  if (a === b) return null;
+  if (a === 'wind' || b === 'wind') {
+    const other = a === 'wind' ? b : a;
+    if (other === 'fire') return 'firestorm';
+    if (other === 'water') return 'maelstrom';
+    if (other === 'light') return 'aurora';
+    return 'gale';
+  }
+  if (a === 'earth' || b === 'earth') {
+    const other = a === 'earth' ? b : a;
+    if (other === 'fire') return 'magma';
+    if (other === 'light') return 'crystalBloom';
+    return 'bloom';
+  }
   if ((a === 'fire' && b === 'water') || (a === 'water' && b === 'fire')) return 'steam';
   if ((a === 'water' && b === 'light') || (a === 'light' && b === 'water')) return 'prism';
   if ((a === 'fire' && b === 'light') || (a === 'light' && b === 'fire')) return 'solar';
@@ -733,7 +914,7 @@ export interface ArenaDef {
   waves: WaveDef[];
 }
 
-export const ARENAS: Record<number, ArenaDef> = {
+export const ARENAS: Record<1 | 2 | 3, ArenaDef> = {
   1: {
     label: ISLET_NAMES[1],
     waves: [
@@ -823,6 +1004,8 @@ export const ARENAS: Record<number, ArenaDef> = {
 
 export interface BoonDef extends Boon {
   description: string;
+  /** Set for power-ups only offered when the active stage lists them. */
+  stage?: StageId;
 }
 
 export const BOON_DEFS: BoonDef[] = [
@@ -938,6 +1121,38 @@ export const BOON_DEFS: BoonDef[] = [
     rarity: 'common',
     description: 'Triggering a reaction refunds half of your remaining ability cooldowns.',
   },
+  {
+    id: 'longEcho',
+    name: 'Long Echo',
+    element: 'light',
+    rarity: 'common',
+    stage: 'caves',
+    description: 'Resonance crystals stay lit twice as long.',
+  },
+  {
+    id: 'echoChamber',
+    name: 'Echo Chamber',
+    element: 'light',
+    rarity: 'rare',
+    stage: 'caves',
+    description: 'Echo beams strike four nearby enemies instead of two.',
+  },
+  {
+    id: 'caveIn',
+    name: 'Cave-In',
+    element: 'earth',
+    rarity: 'rare',
+    stage: 'caves',
+    description: 'A perfect dodge drops a stalactite on the attacker.',
+  },
+  {
+    id: 'lanternHeart',
+    name: 'Lantern Heart',
+    element: 'light',
+    rarity: 'epic',
+    stage: 'caves',
+    description: 'You count as a lit crystal: reactions near you echo through the dark.',
+  },
 ];
 
 export const BOON_BY_ID: Record<string, BoonDef> = Object.fromEntries(BOON_DEFS.map((b) => [b.id, b]));
@@ -959,6 +1174,11 @@ export function boonUsefulForTeam(id: string, team: readonly PlayableId[]): bool
       return has('cinderKit') && has('rippleDrake');
     case 'supercell':
       return has('rippleDrake') && has('cometPup');
+    case 'longEcho':
+    case 'echoChamber':
+    case 'caveIn':
+    case 'lanternHeart':
+      return true;
     default:
       return true;
   }
@@ -981,4 +1201,8 @@ export const BOON_PREFS = [
   'prismHeart',
   'chainSpark',
   'stoneheart',
+  'longEcho',
+  'echoChamber',
+  'caveIn',
+  'lanternHeart',
 ];

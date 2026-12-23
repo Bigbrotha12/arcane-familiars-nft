@@ -75,6 +75,7 @@ export class CreatureViewImpl implements CreatureView {
   private readonly animator: Animator;
   private readonly res: SpeciesResources;
   private readonly state: CreatureRenderState = makeRenderState();
+  private readonly bodyMesh: THREE.SkinnedMesh;
   private readonly faceMesh: THREE.SkinnedMesh;
   private readonly extras: ExtraInstance[] = [];
   private readonly muzzleAnchor: THREE.Object3D;
@@ -151,6 +152,7 @@ export class CreatureViewImpl implements CreatureView {
     body.bind(this.skeleton, new THREE.Matrix4());
     body.userData.creatureState = this.state;
     this.rigRoot.add(body);
+    this.bodyMesh = body;
 
     this.animator = new Animator(this.profile.style, this.height, bones, boneMap);
     {
@@ -195,7 +197,7 @@ export class CreatureViewImpl implements CreatureView {
         for (let i = 0; i < Math.min(byX.length, 4); i++) pick.push(byX[byX.length - 1 - i]);
       }
       const footCount = pick.length;
-      const strideTarget = this.profile.height > 2 ? 480 : 240;
+      const strideTarget = this.profile.height > 2 ? 1600 : 480;
       const step = Math.max(1, Math.floor(total / strideTarget));
       for (let i = 0; i < total; i += step) pick.push(i);
       let minX = Infinity,
@@ -255,7 +257,7 @@ export class CreatureViewImpl implements CreatureView {
         }
       }
       this.animator.setGroundSamples(sp, sj, sw, footCount);
-      const poseStride = Math.max(1, Math.floor(total / 1000));
+      const poseStride = Math.max(1, Math.floor(total / 2200));
       const poseCount = Math.ceil(total / poseStride);
       const psp = new Float32Array(poseCount * 3);
       const psj = new Uint16Array(poseCount * 4);
@@ -300,8 +302,7 @@ export class CreatureViewImpl implements CreatureView {
         mesh.frustumCulled = false;
         mesh.castShadow = false;
         mesh.userData.creatureState = this.state;
-        const bName = def.bone ?? 'head';
-        const bIdx = this.boneMap.get(bName);
+        const bIdx = def.bone !== undefined ? this.boneMap.get(def.bone) : undefined;
         const basePos = new THREE.Vector3();
         if (bIdx !== undefined) {
           this.bones[bIdx].add(mesh);
@@ -420,6 +421,10 @@ export class CreatureViewImpl implements CreatureView {
     this.state.outlineColor.setHex(color === null ? 0x1e1b4b : color);
   }
 
+  setPlates(lit01: number): void {
+    this.state.plates = Math.min(1, Math.max(0, lit01));
+  }
+
   private updateViewport(): void {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = window.innerWidth * dpr;
@@ -475,6 +480,11 @@ export class CreatureViewImpl implements CreatureView {
     this.time += dt;
     this.state.time = this.time;
     this.animator.update(dt, this.rigRoot);
+    this.state.roll = this.id === 'caveWarden' ? this.animator.rollBlend : 0;
+    this.state.shimmer = this.animator.crystalShimmer;
+    this.bodyMesh.visible = this.state.roll < 0.999;
+    this.bodyMesh.castShadow = this.state.roll < 0.5;
+    this.faceMesh.visible = this.state.roll < 0.999;
 
     // blink
     if (this.blinkPhase >= 0) {
@@ -533,6 +543,14 @@ export class CreatureViewImpl implements CreatureView {
         ex.mesh.scale.setScalar(ex.baseScale * pulse);
       } else if (ex.role === 'thorns') {
         ex.mesh.visible = this.blight > 0.06;
+      } else if (ex.role === 'rollBallShell' || ex.role === 'rollBallCrystals') {
+        const show = this.state.roll > 0.002;
+        ex.mesh.visible = show;
+        ex.mesh.castShadow = ex.role === 'rollBallShell' && this.state.roll > 0.5;
+      } else if (ex.role === 'crystalArmor') {
+        ex.mesh.visible = this.state.roll < 0.999;
+      } else if (ex.role === 'crystalHalo') {
+        ex.mesh.visible = this.state.roll < 0.999 && this.state.plates > 0.02;
       }
     }
 

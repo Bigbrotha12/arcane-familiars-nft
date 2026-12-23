@@ -12,7 +12,19 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const outDir = path.resolve(here, '../public/creatures');
 fs.mkdirSync(outDir, { recursive: true });
 
-const ALL: CreatureId[] = ['cinderKit', 'cometPup', 'rippleDrake', 'fernhop', 'zephyrPip', 'honeyguard', 'meadowGuardian'];
+const ALL: CreatureId[] = [
+  'cinderKit',
+  'cometPup',
+  'rippleDrake',
+  'fernhop',
+  'zephyrPip',
+  'honeyguard',
+  'meadowGuardian',
+  'driftshell',
+  'geodig',
+  'pingwing',
+  'caveWarden',
+];
 
 function bakeCreature(id: CreatureId): void {
   const t0 = performance.now();
@@ -62,40 +74,65 @@ function bakeCreature(id: CreatureId): void {
   }
 
   // Surface nets
-  const nxc = nx - 1, nyc = ny - 1, nzc = nz - 1;
+  const nxc = nx - 1,
+    nyc = ny - 1,
+    nzc = nz - 1;
   const cellVert = new Int32Array(nxc * nyc * nzc).fill(-1);
   const verts: number[] = [];
   const gAt = (i: number, j: number, k: number) => g[(i * ny + j) * nz + k];
 
   const cornerOffsets: [number, number, number][] = [
-    [0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0],
-    [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1],
+    [0, 0, 0],
+    [1, 0, 0],
+    [0, 1, 0],
+    [1, 1, 0],
+    [0, 0, 1],
+    [1, 0, 1],
+    [0, 1, 1],
+    [1, 1, 1],
   ];
   const edgePairs: [number, number][] = [
-    [0, 1], [2, 3], [4, 5], [6, 7],
-    [0, 2], [1, 3], [4, 6], [5, 7],
-    [0, 4], [1, 5], [2, 6], [3, 7],
+    [0, 1],
+    [2, 3],
+    [4, 5],
+    [6, 7],
+    [0, 2],
+    [1, 3],
+    [4, 6],
+    [5, 7],
+    [0, 4],
+    [1, 5],
+    [2, 6],
+    [3, 7],
   ];
   const cv = new Float32Array(8);
   let vertexCount = 0;
   for (let i = 0; i < nxc; i++) {
     for (let j = 0; j < nyc; j++) {
       for (let k = 0; k < nzc; k++) {
-        let neg = 0, pos = 0;
+        let neg = 0,
+          pos = 0;
         for (let c = 0; c < 8; c++) {
           const o = cornerOffsets[c];
           const v = gAt(i + o[0], j + o[1], k + o[2]);
           cv[c] = v;
-          if (v < 0) neg++; else pos++;
+          if (v < 0) neg++;
+          else pos++;
         }
         if (neg === 0 || pos === 0) continue;
-        let sx = 0, sy = 0, sz = 0, cnt = 0;
+        let sx = 0,
+          sy = 0,
+          sz = 0,
+          cnt = 0;
         for (let e = 0; e < 12; e++) {
-          const a = edgePairs[e][0], b2 = edgePairs[e][1];
-          const va = cv[a], vb = cv[b2];
-          if ((va < 0) === (vb < 0)) continue;
+          const a = edgePairs[e][0],
+            b2 = edgePairs[e][1];
+          const va = cv[a],
+            vb = cv[b2];
+          if (va < 0 === vb < 0) continue;
           const t = va / (va - vb);
-          const oa = cornerOffsets[a], ob = cornerOffsets[b2];
+          const oa = cornerOffsets[a],
+            ob = cornerOffsets[b2];
           sx += oa[0] + (ob[0] - oa[0]) * t;
           sy += oa[1] + (ob[1] - oa[1]) * t;
           sz += oa[2] + (ob[2] - oa[2]) * t;
@@ -120,8 +157,9 @@ function bakeCreature(id: CreatureId): void {
   for (let i = 0; i < nx - 1; i++) {
     for (let j = 1; j < ny - 1; j++) {
       for (let k = 1; k < nz - 1; k++) {
-        const v0 = gAt(i, j, k), v1 = gAt(i + 1, j, k);
-        if ((v0 < 0) !== (v1 < 0)) {
+        const v0 = gAt(i, j, k),
+          v1 = gAt(i + 1, j, k);
+        if (v0 < 0 !== v1 < 0) {
           addQuad(cellId(i, j - 1, k - 1), cellId(i, j, k - 1), cellId(i, j, k), cellId(i, j - 1, k));
         }
       }
@@ -130,8 +168,9 @@ function bakeCreature(id: CreatureId): void {
   for (let i = 1; i < nx - 1; i++) {
     for (let j = 0; j < ny - 1; j++) {
       for (let k = 1; k < nz - 1; k++) {
-        const v0 = gAt(i, j, k), v1 = gAt(i, j + 1, k);
-        if ((v0 < 0) !== (v1 < 0)) {
+        const v0 = gAt(i, j, k),
+          v1 = gAt(i, j + 1, k);
+        if (v0 < 0 !== v1 < 0) {
           addQuad(cellId(i - 1, j, k - 1), cellId(i, j, k - 1), cellId(i, j, k), cellId(i - 1, j, k));
         }
       }
@@ -140,8 +179,9 @@ function bakeCreature(id: CreatureId): void {
   for (let i = 1; i < nx - 1; i++) {
     for (let j = 1; j < ny - 1; j++) {
       for (let k = 0; k < nz - 1; k++) {
-        const v0 = gAt(i, j, k), v1 = gAt(i, j, k + 1);
-        if ((v0 < 0) !== (v1 < 0)) {
+        const v0 = gAt(i, j, k),
+          v1 = gAt(i, j, k + 1);
+        if (v0 < 0 !== v1 < 0) {
           addQuad(cellId(i - 1, j - 1, k), cellId(i, j - 1, k), cellId(i, j, k), cellId(i - 1, j, k));
         }
       }
@@ -158,11 +198,15 @@ function bakeCreature(id: CreatureId): void {
   const ww = [0, 0, 0, 0];
 
   const addVertex = (sx: number, sy: number, sz: number): number => {
-    let x = sx, y = sy, z = sz;
+    let x = sx,
+      y = sy,
+      z = sz;
     for (let s = 0; s < 3; s++) {
       const d = sculpt.distance(x, y, z);
       sculpt.gradient(x, y, z, 0.002, gtmp);
-      x -= gtmp[0] * d; y -= gtmp[1] * d; z -= gtmp[2] * d;
+      x -= gtmp[0] * d;
+      y -= gtmp[1] * d;
+      z -= gtmp[2] * d;
     }
     const idx = posArr.length / 3;
     posArr.push(x, y, z);
@@ -195,23 +239,39 @@ function bakeCreature(id: CreatureId): void {
     const a = tris[t];
     let b2 = tris[t + 1];
     let c = tris[t + 2];
-    const ax = posArr[a * 3], ay = posArr[a * 3 + 1], az = posArr[a * 3 + 2];
-    const bx = posArr[b2 * 3], by = posArr[b2 * 3 + 1], bz = posArr[b2 * 3 + 2];
-    const cx = posArr[c * 3], cy = posArr[c * 3 + 1], cz = posArr[c * 3 + 2];
-    const ux = bx - ax, uy = by - ay, uz = bz - az;
-    const vx = cx - ax, vy = cy - ay, vz = cz - az;
-    const nx2 = uy * vz - uz * vy, ny2 = uz * vx - ux * vz, nz2 = ux * vy - uy * vx;
+    const ax = posArr[a * 3],
+      ay = posArr[a * 3 + 1],
+      az = posArr[a * 3 + 2];
+    const bx = posArr[b2 * 3],
+      by = posArr[b2 * 3 + 1],
+      bz = posArr[b2 * 3 + 2];
+    const cx = posArr[c * 3],
+      cy = posArr[c * 3 + 1],
+      cz = posArr[c * 3 + 2];
+    const ux = bx - ax,
+      uy = by - ay,
+      uz = bz - az;
+    const vx = cx - ax,
+      vy = cy - ay,
+      vz = cz - az;
+    const nx2 = uy * vz - uz * vy,
+      ny2 = uz * vx - ux * vz,
+      nz2 = ux * vy - uy * vx;
     if (nx2 === 0 && ny2 === 0 && nz2 === 0) continue;
-    const mx = (ax + bx + cx) / 3, my = (ay + by + cy) / 3, mz = (az + bz + cz) / 3;
+    const mx = (ax + bx + cx) / 3,
+      my = (ay + by + cy) / 3,
+      mz = (az + bz + cz) / 3;
     sculpt.gradient(mx, my, mz, 0.004, gtmp);
     if (nx2 * gtmp[0] + ny2 * gtmp[1] + nz2 * gtmp[2] < 0) {
-      const tmp = b2; b2 = c; c = tmp;
+      const tmp = b2;
+      b2 = c;
+      c = tmp;
     }
     triList.push(a, b2, c);
   }
 
   // Adaptive subdivision along colour boundaries so paint patches have crisp edges.
-  const MAX_TRIS = id === 'meadowGuardian' ? 20000 : 16000;
+  const MAX_TRIS = id === 'meadowGuardian' || id === 'caveWarden' ? 20000 : 16000;
   const edgeMid = new Map<number, number>();
   const edgeKey = (a: number, b: number): number => (a < b ? a * 131072 + b : b * 131072 + a);
   const midVertex = (a: number, b: number): number => {
@@ -229,20 +289,29 @@ function bakeCreature(id: CreatureId): void {
     Math.max(
       Math.abs(colArr[a * 3] - colArr[b * 3]),
       Math.abs(colArr[a * 3 + 1] - colArr[b * 3 + 1]),
-      Math.abs(colArr[a * 3 + 2] - colArr[b * 3 + 2]),
+      Math.abs(colArr[a * 3 + 2] - colArr[b * 3 + 2])
     );
   for (let pass = 0; pass < 2; pass++) {
     const nTri = triList.length / 3;
     const marked = new Uint8Array(nTri);
     let markedCount = 0;
     for (let t = 0; t < nTri; t++) {
-      const a = triList[t * 3], b2 = triList[t * 3 + 1], c = triList[t * 3 + 2];
+      const a = triList[t * 3],
+        b2 = triList[t * 3 + 1],
+        c = triList[t * 3 + 2];
       const d = Math.max(colDiff(a, b2), colDiff(b2, c), colDiff(c, a));
       if (d > 0.14) {
-        const ax = posArr[a * 3], ay = posArr[a * 3 + 1], az = posArr[a * 3 + 2];
-        const bx = posArr[b2 * 3], by = posArr[b2 * 3 + 1], bz = posArr[b2 * 3 + 2];
-        const cx = posArr[c * 3], cy = posArr[c * 3 + 1], cz = posArr[c * 3 + 2];
-        const area2 = Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx) +
+        const ax = posArr[a * 3],
+          ay = posArr[a * 3 + 1],
+          az = posArr[a * 3 + 2];
+        const bx = posArr[b2 * 3],
+          by = posArr[b2 * 3 + 1],
+          bz = posArr[b2 * 3 + 2];
+        const cx = posArr[c * 3],
+          cy = posArr[c * 3 + 1],
+          cz = posArr[c * 3 + 2];
+        const area2 =
+          Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx) +
           Math.hypot(by * cz - bz * cy, bz * cx - bx * cz, bx * cy - by * cx) +
           Math.hypot(cy * az - cz * ay, cz * ax - cx * az, cx * ay - cy * ax);
         if (area2 > 0.00004) {
@@ -252,11 +321,17 @@ function bakeCreature(id: CreatureId): void {
       }
     }
     if (markedCount === 0) break;
-    const savePos = posArr.length, saveNrm = nrmArr.length, saveCol = colArr.length, saveJnt = jntArr.length, saveWgt = wgtArr.length;
+    const savePos = posArr.length,
+      saveNrm = nrmArr.length,
+      saveCol = colArr.length,
+      saveJnt = jntArr.length,
+      saveWgt = wgtArr.length;
     const edgeMarked = new Set<number>();
     for (let t = 0; t < nTri; t++) {
       if (!marked[t]) continue;
-      const a = triList[t * 3], b2 = triList[t * 3 + 1], c = triList[t * 3 + 2];
+      const a = triList[t * 3],
+        b2 = triList[t * 3 + 1],
+        c = triList[t * 3 + 2];
       edgeMarked.add(edgeKey(a, b2));
       edgeMarked.add(edgeKey(b2, c));
       edgeMarked.add(edgeKey(c, a));
@@ -271,22 +346,27 @@ function bakeCreature(id: CreatureId): void {
         return;
       }
       if (m0 && m1 && m2) {
-        const ab = midVertex(a, b2), bc = midVertex(b2, c), ca = midVertex(c, a);
+        const ab = midVertex(a, b2),
+          bc = midVertex(b2, c),
+          ca = midVertex(c, a);
         next.push(a, ab, ca, b2, bc, ab, c, ca, bc, ab, bc, ca);
         return;
       }
       if (m0 && m1) {
-        const ab = midVertex(a, b2), bc = midVertex(b2, c);
+        const ab = midVertex(a, b2),
+          bc = midVertex(b2, c);
         next.push(ab, b2, bc, a, ab, bc, a, bc, c);
         return;
       }
       if (m1 && m2) {
-        const bc = midVertex(b2, c), ca = midVertex(c, a);
+        const bc = midVertex(b2, c),
+          ca = midVertex(c, a);
         next.push(bc, c, ca, b2, bc, ca, b2, ca, a);
         return;
       }
       if (m2 && m0) {
-        const ca = midVertex(c, a), ab = midVertex(a, b2);
+        const ca = midVertex(c, a),
+          ab = midVertex(a, b2);
         next.push(ca, a, ab, c, ca, ab, c, ab, b2);
         return;
       }
@@ -307,8 +387,11 @@ function bakeCreature(id: CreatureId): void {
       handle(triList[t * 3], triList[t * 3 + 1], triList[t * 3 + 2]);
     }
     if (next.length / 3 > MAX_TRIS) {
-      posArr.length = savePos; nrmArr.length = saveNrm; colArr.length = saveCol;
-      jntArr.length = saveJnt; wgtArr.length = saveWgt;
+      posArr.length = savePos;
+      nrmArr.length = saveNrm;
+      colArr.length = saveCol;
+      jntArr.length = saveJnt;
+      wgtArr.length = saveWgt;
       break;
     }
     triList = next;
@@ -375,19 +458,27 @@ function bakeCreature(id: CreatureId): void {
   const ib = asset.indexType === 'u16' ? 2 : 4;
   const buf = new ArrayBuffer(vCount * 36 + indexCount * ib);
   let off = 0;
-  new Float32Array(buf, off, vCount * 3).set(positions); off += vCount * 12;
-  new Float32Array(buf, off, vCount * 3).set(normals); off += vCount * 12;
-  new Uint8Array(buf, off, vCount * 4).set(colors); off += vCount * 4;
-  new Uint8Array(buf, off, vCount * 4).set(joints); off += vCount * 4;
-  new Uint8Array(buf, off, vCount * 4).set(weights); off += vCount * 4;
+  new Float32Array(buf, off, vCount * 3).set(positions);
+  off += vCount * 12;
+  new Float32Array(buf, off, vCount * 3).set(normals);
+  off += vCount * 12;
+  new Uint8Array(buf, off, vCount * 4).set(colors);
+  off += vCount * 4;
+  new Uint8Array(buf, off, vCount * 4).set(joints);
+  off += vCount * 4;
+  new Uint8Array(buf, off, vCount * 4).set(weights);
+  off += vCount * 4;
   if (asset.indexType === 'u16') new Uint16Array(buf, off, indexCount).set(indices as Uint16Array);
   else new Uint32Array(buf, off, indexCount).set(indices as Uint32Array);
 
   fs.writeFileSync(path.join(outDir, `${id}.json`), JSON.stringify(asset));
   fs.writeFileSync(path.join(outDir, `${id}.bin`), Buffer.from(buf));
   const ms = performance.now() - t0;
-  const kb = (fs.statSync(path.join(outDir, `${id}.json`)).size + fs.statSync(path.join(outDir, `${id}.bin`)).size) / 1024;
-  console.log(`${id}: ${vCount} verts, ${indexCount / 3} tris, ${kb.toFixed(0)} KB, grid ${nx}x${ny}x${nz}, ${ms.toFixed(0)} ms`);
+  const kb =
+    (fs.statSync(path.join(outDir, `${id}.json`)).size + fs.statSync(path.join(outDir, `${id}.bin`)).size) / 1024;
+  console.log(
+    `${id}: ${vCount} verts, ${indexCount / 3} tris, ${kb.toFixed(0)} KB, grid ${nx}x${ny}x${nz}, ${ms.toFixed(0)} ms`
+  );
 }
 
 const argIds = process.argv.slice(2).filter((a) => ALL.includes(a as CreatureId)) as CreatureId[];

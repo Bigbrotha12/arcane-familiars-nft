@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { AnimName } from '../core/contracts.ts';
 import type { CreatureStyle } from './profiles.ts';
+import { WARDEN_BALL_CENTER_Y } from './wardenShape.ts';
 
 const clamp = (x: number, a: number, b: number): number => (x < a ? a : x > b ? b : x);
 const clamp01 = (x: number): number => clamp(x, 0, 1);
@@ -49,6 +50,12 @@ export class Animator {
   private readonly py: Float32Array;
   private readonly pz: Float32Array;
   private readonly startQ: THREE.Quaternion[];
+  private readonly sx: Float32Array;
+  private readonly sy: Float32Array;
+  private readonly sz: Float32Array;
+  private readonly startSX: Float32Array;
+  private readonly startSY: Float32Array;
+  private readonly startSZ: Float32Array;
   private readonly targetQ: THREE.Quaternion;
   private readonly euler: THREE.Euler;
   private blendT = 1;
@@ -114,6 +121,7 @@ export class Animator {
   private tailWave: number[] = [];
   private tailWaveY: number[] = [];
   private earIdx: [number, number][] = [];
+  private wingIdx: [number, number][] = [];
   private earX: number[] = [];
   private earZ: number[] = [];
   private earVX: number[] = [];
@@ -122,6 +130,11 @@ export class Animator {
   private prevRigY = 0;
   private velY = 0;
   private rngState = 12345;
+
+  /** 0..1 tuck/cross-fade saved for the Warden's roll ball and Driftshell's spin. */
+  rollBlend = 0;
+  /** Crystal shimmer envelope during the Warden's happy animation. */
+  crystalShimmer = 0;
 
   // scratch
   private readonly tmpV = new THREE.Vector3();
@@ -137,6 +150,12 @@ export class Animator {
     this.py = new Float32Array(this.nb);
     this.pz = new Float32Array(this.nb);
     this.startQ = bones.map(() => new THREE.Quaternion());
+    this.sx = new Float32Array(this.nb).fill(1);
+    this.sy = new Float32Array(this.nb).fill(1);
+    this.sz = new Float32Array(this.nb).fill(1);
+    this.startSX = new Float32Array(this.nb).fill(1);
+    this.startSY = new Float32Array(this.nb).fill(1);
+    this.startSZ = new Float32Array(this.nb).fill(1);
     this.targetQ = new THREE.Quaternion();
     this.euler = new THREE.Euler();
     for (let i = 0; i < bones.length; i++) {
@@ -166,6 +185,11 @@ export class Animator {
         this.earVX.push(0, 0);
         this.earVZ.push(0, 0);
       }
+    }
+    for (const side of ['L', 'R']) {
+      const a = this.idx.get(`wing${side}1`);
+      const b = this.idx.get(`wing${side}2`);
+      if (a !== undefined && b !== undefined) this.wingIdx.push([a, b]);
     }
     for (const leg of ['foreL', 'foreR', 'hindL', 'hindR']) {
       const pi = this.idx.get(`${leg}Paw`);
@@ -276,7 +300,12 @@ export class Animator {
   }
 
   private captureBlend(): void {
-    for (let i = 0; i < this.nb; i++) this.startQ[i].copy(this.bones[i].quaternion);
+    for (let i = 0; i < this.nb; i++) {
+      this.startQ[i].copy(this.bones[i].quaternion);
+      this.startSX[i] = this.bones[i].scale.x;
+      this.startSY[i] = this.bones[i].scale.y;
+      this.startSZ[i] = this.bones[i].scale.z;
+    }
     this.startPos.copy(this.lastRigPos);
     this.startScale.copy(this.lastRigScale);
     // store current composed quat
@@ -298,6 +327,21 @@ export class Animator {
     this.px[i] += rx;
     this.py[i] += ry;
     this.pz[i] += rz;
+  }
+
+  private scaleBone(name: string, s: number): void {
+    const i = this.idx.get(name);
+    if (i === undefined) return;
+    this.sx[i] = s;
+    this.sy[i] = s;
+    this.sz[i] = s;
+  }
+
+  private tailCurl(total: number): void {
+    const fr = [0.29, 0.23, 0.19, 0.16, 0.13];
+    for (let k = 0; k < this.tailBones.length; k++) {
+      this.rotIdx(this.tailBones[k], total * fr[Math.min(k, fr.length - 1)], 0, 0);
+    }
   }
 
   // ---- main update -------------------------------------------------------
@@ -334,10 +378,21 @@ export class Animator {
     this.actionDuration = this.action ? this.action.duration : 0;
     this.actionU = this.action ? clamp01(this.action.time / this.action.duration) : 0;
 
+    const rolling =
+      !!this.action && this.action.name === 'charge' && (this.style === 'warden' || this.style === 'turtle');
+    const rollTarget = rolling ? 1 : 0;
+    const rollStep = dt / 0.12;
+    if (this.rollBlend < rollTarget) this.rollBlend = Math.min(rollTarget, this.rollBlend + rollStep);
+    else if (this.rollBlend > rollTarget) this.rollBlend = Math.max(rollTarget, this.rollBlend - rollStep);
+    this.crystalShimmer = 0;
+
     for (let i = 0; i < this.nb; i++) {
       this.px[i] = 0;
       this.py[i] = 0;
       this.pz[i] = 0;
+      this.sx[i] = 1;
+      this.sy[i] = 1;
+      this.sz[i] = 1;
     }
     this.rigPos.set(0, 0, 0);
     this.rigEuler.set(0, 0, 0);
@@ -367,7 +422,7 @@ export class Animator {
     const sp = this.speed;
     const style = this.style;
     const turn = this.turn;
-    if (style === 'float') this.plantMode = 'none';
+    if (style === 'float' || style === 'bat') this.plantMode = 'none';
 
     if (sp > 0.015) {
       if (style === 'hop') {
@@ -376,28 +431,54 @@ export class Animator {
       } else if (style === 'float') {
         // float has no gait cycle
       } else {
-        const freq = style === 'stag' ? 1.55 : style === 'biped' ? 1.85 : style === 'drake' ? 2.15 : 2.35;
+        const freq =
+          style === 'stag'
+            ? 1.55
+            : style === 'warden'
+              ? 1.24
+              : style === 'biped' || style === 'mole'
+                ? 1.85
+                : style === 'drake'
+                  ? 2.15
+                  : style === 'turtle'
+                    ? 2.05
+                    : 2.35;
         this.gaitPhase += dt * Math.PI * 2 * freq * (0.55 + 0.45 * sp);
       }
     }
     if (style === 'float') {
       this.wingPhase += dt * Math.PI * 2 * (3.2 + 6.8 * sp);
+    } else if (style === 'bat') {
+      this.wingPhase += dt * Math.PI * 2 * (2.5 + 5.4 * sp);
     }
 
     // breathing & weight shift common to all
-    const breath = Math.sin(t * 1.85);
-    const shift = Math.sin(t * 0.55);
-    this.rigScale.y *= 1 + 0.011 * breath;
-    this.rigScale.x *= 1 - 0.006 * breath;
-    this.rigScale.z *= 1 - 0.006 * breath;
-    this.rigPos.x += 0.012 * shift * hScale;
-    this.rot('spine', 0.004 * breath, 0, 0.025 * shift);
-    this.rot('chest', 0.01 * breath, 0, 0.012 * shift);
-    this.rot('head', 0.015 * Math.sin(t * 0.7), 0.055 * Math.sin(t * 0.43 + 1), -0.025 * shift);
+    if (style === 'warden') {
+      const breath = Math.sin(t * 1.12);
+      const shift = Math.sin(t * 0.38);
+      this.rigScale.y *= 1 + 0.021 * breath;
+      this.rigScale.x *= 1 - 0.01 * breath + 0.004 * Math.sin(t * 1.12 - 0.5);
+      this.rigScale.z *= 1 - 0.008 * breath;
+      this.rigPos.x += 0.016 * shift * hScale;
+      this.rot('spine', 0.007 * breath, 0, 0.018 * shift);
+      this.rot('chest', 0.017 * breath, 0, 0.008 * shift);
+      this.rot('neck', 0.014 * breath, 0, -0.012 * shift);
+      this.rot('head', 0.018 * Math.sin(t * 0.55), 0.075 * Math.sin(t * 0.37 + 1), -0.028 * shift);
+    } else {
+      const breath = Math.sin(t * 1.85);
+      const shift = Math.sin(t * 0.55);
+      this.rigScale.y *= 1 + 0.011 * breath;
+      this.rigScale.x *= 1 - 0.006 * breath;
+      this.rigScale.z *= 1 - 0.006 * breath;
+      this.rigPos.x += 0.012 * shift * hScale;
+      this.rot('spine', 0.004 * breath, 0, 0.025 * shift);
+      this.rot('chest', 0.01 * breath, 0, 0.012 * shift);
+      this.rot('head', 0.015 * Math.sin(t * 0.7), 0.055 * Math.sin(t * 0.43 + 1), -0.025 * shift);
+    }
     // look up toward the 50-degree overhead game camera
     this.rot('head', -0.31, 0, 0);
     this.rot('neck', -0.03, 0, 0);
-    if (style === 'stag' && this.blight > 0) {
+    if ((style === 'stag' || style === 'warden') && this.blight > 0) {
       const bl = this.blight;
       this.rot('spine', 0.1 * bl, 0, 0);
       this.rot('chest', 0.06 * bl, 0, 0);
@@ -412,13 +493,19 @@ export class Animator {
     switch (style) {
       case 'quad':
       case 'drake':
-      case 'stag': {
+      case 'stag':
+      case 'warden':
+      case 'turtle': {
         const cfg =
-          style === 'stag'
-            ? { amp: 0.36, knee: 0.55, lean: 0.035, freq: 1 }
-            : style === 'drake'
-              ? { amp: 0.64, knee: 0.95, lean: 0.05, freq: 1 }
-              : { amp: 0.62, knee: 1.0, lean: 0.06, freq: 1 };
+          style === 'warden'
+            ? { amp: 0.42, knee: 0.42, lean: 0.045, freq: 1 }
+            : style === 'stag'
+              ? { amp: 0.36, knee: 0.55, lean: 0.035, freq: 1 }
+              : style === 'drake'
+                ? { amp: 0.64, knee: 0.95, lean: 0.05, freq: 1 }
+                : style === 'turtle'
+                  ? { amp: 0.32, knee: 0.45, lean: 0.04, freq: 1 }
+                  : { amp: 0.62, knee: 1.0, lean: 0.06, freq: 1 };
         const A = cfg.amp * sp;
         const phi = this.gaitPhase;
         const s = Math.sin(phi);
@@ -454,9 +541,34 @@ export class Animator {
           this.rot('spine', 0, 0, 0.07 * sp * s);
           this.rot('head', 0.04 * sp * Math.sin(phi), 0, -0.04 * sp * s);
         }
-        if (style === 'stag') {
+        if (style === 'stag' || style === 'warden') {
           this.rot('neck', 0.03 * sp * Math.sin(2 * phi + 0.8), 0, 0);
           this.rot('head', 0.04 * sp * Math.sin(2 * phi), 0, 0);
+        }
+        if (style === 'warden') {
+          const st = Math.abs(s);
+          const sink = st * st * sp;
+          this.rigScale.y *= 1 - 0.045 * sink;
+          this.rigScale.x *= 1 + 0.03 * sink;
+          this.rigScale.z *= 1 + 0.022 * sink;
+          this.rot('spine', 0.03 * sink, 0.11 * sp * s, 0.055 * sink);
+          this.rot('chest', 0.028 * sink, -0.1 * sp * s, 0);
+          this.rot('neck', 0.055 * sink, 0, 0);
+          this.rot('head', -0.075 * sink, 0.075 * sp * s, 0.04 * sink);
+          const nt = this.tailBones.length;
+          for (let k = 0; k < nt; k++) {
+            const frac = (k + 1) / nt;
+            this.rotIdx(this.tailBones[k], 0.045 * sink * frac, 0.15 * sp * Math.sin(phi - k * 0.5) * frac, 0);
+          }
+        }
+        if (style === 'turtle') {
+          // waddling flippers sweep outward as they swing
+          this.rot('spine', 0, 0, 0.06 * sp * s);
+          const spread = 0.12 * sp + 0.1 * sp * Math.abs(s);
+          this.rot('foreLUpper', 0, 0, spread);
+          this.rot('foreRUpper', 0, 0, -spread);
+          this.rot('hindLUpper', 0, 0, spread * 0.7);
+          this.rot('hindRUpper', 0, 0, -spread * 0.7);
         }
         break;
       }
@@ -468,7 +580,12 @@ export class Animator {
         this.computeFloatBase(sp, turn);
         break;
       }
-      case 'biped': {
+      case 'bat': {
+        this.computeBatBase(sp, turn);
+        break;
+      }
+      case 'biped':
+      case 'mole': {
         const A = 0.5 * sp;
         const phi = this.gaitPhase;
         const s = Math.sin(phi);
@@ -483,7 +600,7 @@ export class Animator {
           const lift = 0.75 * Math.pow(Math.max(0, cs), 1.25) * sp;
           this.rot(`hind${side}Upper`, upper, 0, 0);
           this.rot(`hind${side}Lower`, lift, 0, 0);
-          this.rot(`hind${side}Paw`, -(upper + lift) * 0.5, 0, 0);
+          this.rot(`hind${side}Paw`, -(upper + lift) * (style === 'mole' ? 1 : 0.5), 0, 0);
           // arms counter-swing, elbows bent
           this.rot(`fore${side}Upper`, 0.48 * sp * p, 0, 0);
           this.rot(`fore${side}Lower`, -0.3 * sp - 0.25 * sp * p, 0, 0);
@@ -597,6 +714,37 @@ export class Animator {
     this.rigScale.y *= 1 + sq;
   }
 
+  private computeBatBase(sp: number, turn: number): void {
+    const t = this.time;
+    const hover = 0.14 + 0.035 * Math.sin(t * 2.4) + 0.06 * sp;
+    this.rigPos.y += hover;
+    this.rigPos.x += 0.015 * Math.sin(t * 1.7) - clamp(turn, -2, 2) * 0.02;
+    this.rigEuler.x += 0.12 * sp + 0.03 * Math.sin(t * 2.4);
+    this.rigEuler.z += clamp(turn * 0.07, -0.3, 0.3) * sp + 0.04 * Math.sin(t * 1.3);
+    const flap = Math.sin(this.wingPhase);
+    const flap2 = Math.sin(this.wingPhase - 0.65);
+    const amp = 0.42 + 0.34 * sp;
+    if (this.wingIdx.length === 2) {
+      this.rotIdx(this.wingIdx[0][0], 0, 0, 0.14 + amp * flap);
+      this.rotIdx(this.wingIdx[0][1], 0, 0, 0.1 + amp * 0.55 * flap2);
+      this.rotIdx(this.wingIdx[1][0], 0, 0, -(0.14 + amp * flap));
+      this.rotIdx(this.wingIdx[1][1], 0, 0, -(0.1 + amp * 0.55 * flap2));
+    }
+    this.rot('spine', 0.02 * Math.sin(t * 2.4), 0, 0);
+    this.rot('head', -0.04 * sp, clamp(turn * 0.12, -0.25, 0.25), 0);
+    this.rot('foreLUpper', -0.2 - 0.08 * sp, 0, -0.08);
+    this.rot('foreRUpper', -0.2 - 0.08 * sp, 0, 0.08);
+    this.rot('foreLLower', 0.25, 0, 0);
+    this.rot('foreRLower', 0.25, 0, 0);
+    const dangle = Math.sin(t * 2.0 + 0.6);
+    this.rot('hindLUpper', 0.16 + 0.1 * sp + 0.07 * dangle, 0, 0.06);
+    this.rot('hindRUpper', 0.16 + 0.1 * sp - 0.07 * dangle, 0, -0.06);
+    this.rot('hindLLower', 0.28, 0, 0);
+    this.rot('hindRLower', 0.28, 0, 0);
+    const sq = 0.015 * Math.sin(this.wingPhase * 2) * (0.4 + sp);
+    this.rigScale.y *= 1 + sq;
+  }
+
   // ---- held title poses ------------------------------------------------
 
   private sleepPose(a: ActionState): void {
@@ -628,6 +776,12 @@ export class Animator {
       const e = this.sleepTail[k];
       this.rotIdx(this.tailBones[k], e.x, e.y, e.z);
     }
+    if (this.wingIdx.length === 2) {
+      this.rotIdx(this.wingIdx[0][0], 0, 0.8, -0.5);
+      this.rotIdx(this.wingIdx[0][1], 0, 0.4, -0.4);
+      this.rotIdx(this.wingIdx[1][0], 0, -0.8, 0.5);
+      this.rotIdx(this.wingIdx[1][1], 0, -0.4, 0.4);
+    }
     this.eyeOpen = 1 - 0.96 * ss(0, 0.5, a.time);
   }
 
@@ -655,6 +809,42 @@ export class Animator {
   private sitPose(): void {
     const style = this.style;
     const t = this.time;
+    if (style === 'warden') {
+      // rests back on his haunches, forelegs planted, tail curled to the side
+      const breath = Math.sin(t * 1.45);
+      const sway = Math.sin(t * 1.05);
+      this.plantMode = 'mesh';
+      this.plantPose = true;
+      this.rigEuler.x -= 0.34;
+      this.rigPos.z += 0.26;
+      this.rigScale.y *= 1 + 0.016 * breath;
+      this.rigScale.x *= 1 - 0.005 * breath;
+      this.rigScale.z *= 1 - 0.005 * breath;
+      this.rigPos.x += 0.012 * sway * (this.height / 1.5);
+      this.rot('spine', 0.14 + 0.009 * breath, 0, 0);
+      this.rot('chest', 0.1 + 0.008 * breath, 0, 0);
+      this.rot('neck', 0.38, sway * 0.05, 0);
+      this.rot('head', 0.16 + 0.012 * breath, sway * 0.1, -sway * 0.03);
+      this.rot('jaw', 0.05 + 0.025 * breath, 0, 0);
+      for (let si = 0; si < 2; si++) {
+        const s = si === 0 ? 'L' : 'R';
+        const sg = si === 0 ? 1 : -1;
+        this.rot(`fore${s}Upper`, -0.12, 0, sg * 0.06);
+        this.rot(`fore${s}Lower`, 0.1, 0, 0);
+        this.rot(`fore${s}Paw`, 0.06, 0, 0);
+        this.rot(`hind${s}Upper`, -0.92, 0, sg * 0.18);
+        this.rot(`hind${s}Lower`, 1.55, 0, 0);
+        this.rot(`hind${s}Paw`, -0.4, 0, 0);
+      }
+      const n = this.tailBones.length;
+      for (let k = 0; k < n; k++) {
+        const rx = -0.07 - 0.03 * k;
+        const ry = (k === 0 ? -0.7 : k === 1 ? -0.56 : k === 2 ? -0.46 : k === 3 ? -0.36 : -0.26) + sway * 0.1;
+        this.rotIdx(this.tailBones[k], rx, ry, 0.04);
+      }
+      this.applyLook();
+      return;
+    }
     const isDrake = style === 'drake';
     this.plantMode = 'mesh';
     this.plantPose = true;
@@ -685,6 +875,13 @@ export class Animator {
       const rx = -0.1 - 0.03 * k;
       const ry = (k === 0 ? -0.85 : k === 1 ? -0.55 : k === 2 ? -0.42 : k === 3 ? -0.3 : -0.2) + sway * 0.12;
       this.rotIdx(this.tailBones[k], rx, ry, 0.04);
+    }
+    if (this.wingIdx.length === 2) {
+      const fold = 0.55 + 0.04 * sway;
+      this.rotIdx(this.wingIdx[0][0], 0, fold, -0.35);
+      this.rotIdx(this.wingIdx[0][1], 0, fold * 0.5, -0.25);
+      this.rotIdx(this.wingIdx[1][0], 0, -fold, 0.35);
+      this.rotIdx(this.wingIdx[1][1], 0, -fold * 0.5, 0.25);
     }
     this.applyLook();
   }
@@ -741,6 +938,31 @@ export class Animator {
 
   private windupPose(w: number): void {
     const t = this.time;
+    if (this.style === 'warden') {
+      // braces low while the club tail rises high behind him, quivering before the slam
+      const lift = ss(0, 0.5, w);
+      const tremble = 0.025 * Math.sin(t * 9.0) * w;
+      this.rigScale.y *= 1 - 0.07 * lift;
+      this.rigScale.x *= 1 + 0.04 * lift;
+      this.rigScale.z *= 1 + 0.025 * lift;
+      this.rigEuler.x += 0.08 * lift;
+      this.rigPos.z += 0.07 * lift;
+      this.rot('spine', 0.08 * lift, 0, 0);
+      this.rot('chest', 0.06 * lift, 0, 0);
+      this.rot('neck', 0.12 * lift, 0, 0);
+      this.rot('head', 0.15 * lift, 0.04 * Math.sin(t * 1.6) * lift, 0);
+      this.rot('jaw', 0.12 * lift + 0.04 * Math.sin(t * 5) * lift, 0, 0);
+      for (const side of ['L', 'R']) {
+        const sg = side === 'L' ? -1 : 1;
+        this.rot(`fore${side}Upper`, -0.1 * lift, 0, sg * 0.1 * lift);
+        this.rot(`fore${side}Lower`, 0.2 * lift, 0, 0);
+        this.rot(`hind${side}Upper`, 0.12 * lift, 0, 0);
+        this.rot(`hind${side}Lower`, 0.3 * lift, 0, 0);
+      }
+      this.tailCurl((1.3 + tremble) * lift);
+      this.eyeOpen = 0.64;
+      return;
+    }
     if (this.style === 'stag') {
       const lift = ss(0, 0.55, w);
       const tremble = 0.015 * Math.sin(t * 8.5) * w;
@@ -776,6 +998,12 @@ export class Animator {
     this.rot('foreRUpper', 0.16 * w, 0, 0);
     this.rot('foreLLower', 0.5 * w, 0, 0);
     this.rot('foreRLower', 0.5 * w, 0, 0);
+    if (this.style === 'turtle' || this.style === 'mole') {
+      for (const s of ['L', 'R']) {
+        this.rot(`fore${s}Paw`, -0.66 * w, 0, 0);
+        this.rot(`hind${s}Paw`, -0.26 * w, 0, 0);
+      }
+    }
     // tail raised & quivering with anticipation
     const n = this.tailBones.length;
     for (let k = 0; k < n; k++) {
@@ -861,6 +1089,132 @@ export class Animator {
       this.rot('head', 0.1, 0, 0);
       return;
     }
+    if (style === 'bat') {
+      // flat fast dive, wings swept back along the body
+      const speed = Math.PI * 2 * 7.5;
+      this.wingPhase += dt * speed;
+      this.rigPos.y = 0.34;
+      this.rigEuler.x += 1.02;
+      const vip = Math.sin(this.wingPhase) * 0.05;
+      if (this.wingIdx.length === 2) {
+        this.rotIdx(this.wingIdx[0][0], 0, 1.05, -0.18 + vip);
+        this.rotIdx(this.wingIdx[0][1], 0, 0.35, -0.12 + vip);
+        this.rotIdx(this.wingIdx[1][0], 0, -1.05, 0.18 - vip);
+        this.rotIdx(this.wingIdx[1][1], 0, -0.35, 0.12 - vip);
+      }
+      this.rot('head', 0.18, 0, 0);
+      this.rot('neck', 0.12, 0, 0);
+      this.rot('spine', 0.05, 0, 0);
+      this.rot('foreLUpper', 0.85, 0, -0.25);
+      this.rot('foreRUpper', 0.85, 0, 0.25);
+      this.rot('foreLLower', 0.2, 0, 0);
+      this.rot('foreRLower', 0.2, 0, 0);
+      this.rot('hindLUpper', 0.75, 0, 0);
+      this.rot('hindRUpper', 0.75, 0, 0);
+      this.rot('hindLLower', 0.25, 0, 0);
+      this.rot('hindRLower', 0.25, 0, 0);
+      const n = this.tailBones.length;
+      for (let k = 0; k < n; k++) this.rotIdx(this.tailBones[k], -0.25, 0, 0);
+      this.eyeOpen = 0.72;
+      return;
+    }
+    if (style === 'turtle') {
+      // closed shell spins flat like a top: limbs, head and tail retract inside
+      const tuck = this.rollBlend;
+      const spin = elapsed * Math.PI * 2 * 3.1;
+      this.plantMode = 'mesh';
+      this.plantPose = true;
+      this.rigEuler.y += spin;
+      this.rigPos.y += 0.014 * Math.sin(elapsed * 14);
+      const keep = 1 - 0.985 * tuck;
+      for (let si = 0; si < 2; si++) {
+        const s = si === 0 ? 'L' : 'R';
+        this.scaleBone(`fore${s}Upper`, keep);
+        this.scaleBone(`hind${s}Upper`, keep);
+      }
+      this.scaleBone('neck', keep);
+      this.scaleBone('tail1', keep);
+      this.rigScale.y *= 1 - 0.05 * tuck;
+      this.rigScale.x *= 1 + 0.035 * tuck;
+      this.rigScale.z *= 1 + 0.035 * tuck;
+      this.eyeOpen = 1 - 0.96 * tuck;
+      return;
+    }
+    if (style === 'warden') {
+      // tucked roll: limbs collapse, bands close and the ball mesh takes over spinning in place
+      const tuck = this.rollBlend;
+      const spin = elapsed * Math.PI * 2 * 1.15;
+      this.plantMode = 'none';
+      this.rigEuler.x += spin;
+      const pivotY = WARDEN_BALL_CENTER_Y;
+      const cs = Math.cos(spin);
+      const sn = Math.sin(spin);
+      this.rigPos.y += pivotY * (1 - cs);
+      this.rigPos.z += -pivotY * sn;
+      const keep = 1 - 0.98 * tuck;
+      for (let si = 0; si < 2; si++) {
+        const s = si === 0 ? 'L' : 'R';
+        this.scaleBone(`fore${s}Upper`, keep);
+        this.scaleBone(`hind${s}Upper`, keep);
+      }
+      this.scaleBone('neck', keep);
+      this.scaleBone('tail1', keep);
+      this.scaleBone('root', Math.max(0.004, 1 - 0.996 * tuck));
+      this.rot('spine', 0.28 * tuck, 0, 0);
+      this.rot('chest', 0.2 * tuck, 0, 0);
+      this.rot('neck', 0.5 * tuck, 0, 0);
+      this.rot('head', 0.35 * tuck, 0, 0);
+      for (let si = 0; si < 2; si++) {
+        const s = si === 0 ? 'L' : 'R';
+        this.rot(`fore${s}Upper`, -0.9 * tuck, 0, 0);
+        this.rot(`fore${s}Lower`, 1.75 * tuck, 0, 0);
+        this.rot(`hind${s}Upper`, 0.55 * tuck, 0, 0);
+        this.rot(`hind${s}Lower`, 1.5 * tuck, 0, 0);
+      }
+      for (let k = 0; k < this.tailBones.length; k++) this.rotIdx(this.tailBones[k], 0.42 * tuck, 0, 0);
+      this.eyeOpen = 1 - 0.96 * tuck;
+      return;
+    }
+    if (style === 'mole') {
+      // low digging scurry: crouched run with claws churning
+      const freq = 4.4;
+      const phi = elapsed * Math.PI * 2 * freq + this.gaitPhase;
+      const s = Math.sin(phi);
+      const c = Math.cos(phi);
+      const A = 0.72;
+      for (let li = 0; li < 2; li++) {
+        const side = li === 0 ? 'L' : 'R';
+        const sign = li === 0 ? 1 : -1;
+        const p = sign * s;
+        const cs = li === 0 ? c : -c;
+        const upper = -A * p;
+        const lift = 0.95 * Math.pow(Math.max(0, cs), 1.2);
+        this.rot(`hind${side}Upper`, upper, 0, 0);
+        this.rot(`hind${side}Lower`, lift, 0, 0);
+        this.rot(`hind${side}Paw`, -(upper + lift), 0, 0);
+        this.rot(`fore${side}Upper`, 0.85 + 0.55 * p, 0, -0.18 * sign);
+        this.rot(`fore${side}Lower`, 0.45 - 0.35 * p, 0, 0);
+        this.rot(`fore${side}Paw`, 0.25 + 0.3 * p, 0, 0);
+      }
+      const theta = A * s * 0.5;
+      this.rigPos.y += -this.bipedLegH * (1 - Math.cos(theta));
+      this.rigEuler.x += 0.4;
+      this.rigEuler.z += 0.07 * s;
+      this.rigScale.y *= 0.86 + 0.02 * Math.cos(2 * phi);
+      this.rigScale.z *= 1.08;
+      this.rigScale.x *= 1.04;
+      this.rot('hips', 0, 0.1 * s, 0.05 * s);
+      this.rot('spine', 0.28, -0.08 * s, 0);
+      this.rot('chest', 0.18, -0.1 * s, 0);
+      this.rot('neck', 0.18, 0, 0);
+      this.rot('head', 0.16, 0.06 * s, 0);
+      this.rot('jaw', 0.12, 0, 0);
+      const n = this.tailBones.length;
+      for (let k = 0; k < n; k++)
+        this.rotIdx(this.tailBones[k], -0.12 - 0.05 * Math.sin(phi - k * 0.4), 0.12 * Math.sin(phi - k * 0.5), 0);
+      this.eyeOpen = 0.68;
+      return;
+    }
     const isBiped = style === 'biped';
     const freq = isBiped ? 3.3 : style === 'stag' ? 2.4 : 3.2;
     const phi = elapsed * Math.PI * 2 * freq + this.gaitPhase;
@@ -921,6 +1275,27 @@ export class Animator {
 
   private stunPose(t: number): void {
     const hScale = this.height / 1.5;
+    if (this.style === 'warden') {
+      // heavy slow wobble, the great head swaying under the brow
+      this.rigPos.x += 0.055 * Math.sin(t * 2.35) * hScale;
+      this.rigEuler.z += 0.09 * Math.sin(t * 3.0);
+      this.rigEuler.x += 0.035 * Math.sin(t * 2.1);
+      this.rigScale.y *= 0.97;
+      this.rot('spine', 0.05 * Math.sin(t * 2.4), 0.08 * Math.sin(t * 1.9), 0.07 * Math.sin(t * 3.0));
+      this.rot('chest', 0.03 * Math.sin(t * 2.4 + 0.4), 0.05 * Math.sin(t * 1.9), 0.04 * Math.sin(t * 3.0));
+      this.rot('neck', 0.14 + 0.1 * Math.sin(t * 2.3), 0.22 * Math.sin(t * 2.05 + 0.5), 0.12 * Math.sin(t * 2.6));
+      this.rot('head', 0.12 + 0.12 * Math.sin(t * 2.7), 0.36 * Math.sin(t * 2.25 + 0.7), 0.3 * Math.cos(t * 2.55));
+      this.rot('jaw', 0.14 + 0.06 * Math.sin(t * 2.2), 0, 0);
+      this.rot('foreLUpper', 0.07 * Math.sin(t * 2.4), 0, -0.1);
+      this.rot('foreRUpper', -0.07 * Math.sin(t * 2.4), 0, 0.1);
+      this.rot('hindLUpper', -0.05 * Math.sin(t * 2.4), 0, -0.08);
+      this.rot('hindRUpper', 0.05 * Math.sin(t * 2.4), 0, 0.08);
+      for (let k = 0; k < this.tailBones.length; k++) {
+        this.rotIdx(this.tailBones[k], 0.14, 0.16 * Math.sin(t * 1.8 - k * 0.7), 0);
+      }
+      this.eyeOpen = 0.34 + 0.08 * Math.sin(t * 3.6);
+      return;
+    }
     this.rigPos.x += 0.045 * Math.sin(t * 3.4) * hScale;
     this.rigEuler.z += 0.1 * Math.sin(t * 5.2) * hScale;
     this.rigEuler.x += 0.05 * Math.sin(t * 3.1);
@@ -947,11 +1322,44 @@ export class Animator {
     this.eyeOpen = 0.38 + 0.1 * Math.sin(t * 5);
   }
 
+  private wardenTailSlam(u: number): void {
+    const lift = ss(0, 0.38, u);
+    const drop = u < 0.38 ? 0 : ss(0.38, 0.46, u);
+    const recover = u < 0.52 ? 0 : ss(0.55, 0.95, u);
+    const curl = 1.34 * lift * (1 - drop) - 0.26 * drop * (1 - recover);
+    const impact = bump(u, 0.4, 0.47, 0.68);
+    const up = lift * (1 - drop);
+    const slam = drop * (1 - recover);
+    this.rigScale.y *= 1 - 0.08 * up + 0.03 * impact;
+    this.rigScale.x *= 1 + 0.04 * up - 0.015 * impact;
+    this.rigScale.z *= 1 + 0.03 * up;
+    this.rigEuler.x += 0.08 * up - 0.1 * slam;
+    this.rigPos.z += 0.06 * up - 0.1 * slam;
+    this.rot('spine', 0.09 * up + 0.1 * impact, 0, 0);
+    this.rot('chest', 0.06 * up + 0.06 * impact, 0, 0);
+    this.rot('neck', 0.14 * up - 0.08 * impact, 0, 0);
+    this.rot('head', 0.1 * up - 0.16 * impact, 0, 0);
+    this.rot('jaw', 0.16 * up + 0.35 * impact, 0, 0);
+    for (const side of ['L', 'R']) {
+      const sg = side === 'L' ? -1 : 1;
+      this.rot(`fore${side}Upper`, -0.1 * up, 0, sg * 0.09 * up);
+      this.rot(`fore${side}Lower`, 0.2 * up + 0.22 * impact, 0, 0);
+      this.rot(`hind${side}Upper`, 0.12 * up, 0, 0);
+      this.rot(`hind${side}Lower`, 0.28 * up + 0.24 * impact, 0, 0);
+    }
+    this.tailCurl(curl);
+    this.eyeOpen = 0.68 + 0.32 * impact;
+  }
+
   private attackPose(u: number, side: number, big: boolean): void {
     const sideName = side > 0 ? 'R' : 'L';
     const other = side > 0 ? 'L' : 'R';
     const style = this.style;
     if (big) {
+      if (style === 'warden') {
+        this.wardenTailSlam(u);
+        return;
+      }
       // lunge / bite / slam
       const ant = ss(0, 0.28, u) * (1 - ss(0.28, 0.4, u));
       const strike = ss(0.3, 0.4, u) * (1 - ss(0.42, 0.95, u));
@@ -976,7 +1384,7 @@ export class Animator {
       this.rot('hindRUpper', 0.22 * ant - 0.12 * strike, 0, 0);
       this.rot('hindLLower', 0.3 * ant, 0, 0);
       this.rot('hindRLower', 0.3 * ant, 0, 0);
-      if (style === 'biped') {
+      if (style === 'biped' || style === 'mole') {
         this.rot(`fore${sideName}Upper`, -0.55 * ant - 0.9 * strike, 0, 0);
         this.rot(`fore${sideName}Lower`, -0.4 + 0.5 * ant, 0, 0);
         this.rot(`fore${other}Upper`, -0.3 * ant - 0.5 * strike, 0, 0);
@@ -984,6 +1392,14 @@ export class Animator {
       if (style === 'float') {
         this.rigPos.y += 0.07 * strike;
         this.rot('jaw', 0.35 * strike, 0, 0);
+      }
+      if (style === 'bat') {
+        this.rigPos.y += 0.07 * strike;
+        this.rot('jaw', 0.3 * strike, 0, 0);
+        if (this.wingIdx.length === 2) {
+          this.rotIdx(this.wingIdx[0][0], 0, 0, 0.35 * strike);
+          this.rotIdx(this.wingIdx[1][0], 0, 0, -0.35 * strike);
+        }
       }
       if (style === 'stag') {
         this.rot('neck', 0.15 * ant + 0.1 * strike, 0, 0);
@@ -994,7 +1410,7 @@ export class Animator {
     const sw = swipeCurve(u);
     const sPos = Math.max(0, sw);
     const sNeg = Math.max(0, -sw);
-    const styleBiped = style === 'biped';
+    const styleBiped = style === 'biped' || style === 'mole';
     const twist = -0.32 * sw * side; // body twist into swipe
     this.rigPos.z += 0.09 * sPos - 0.03 * sNeg;
     this.rigPos.x += -0.03 * sw * side;
@@ -1029,7 +1445,7 @@ export class Animator {
     for (let k = 0; k < n; k++) {
       this.rotIdx(this.tailBones[k], -0.08 * sw * 0.4, -0.22 * sw * side * ((k + 1) / n), 0);
     }
-    if (style === 'stag') {
+    if (style === 'stag' || style === 'warden') {
       this.rot('neck', 0.1 * sw, twist * 0.3, 0);
     }
     if (style === 'float') {
@@ -1041,7 +1457,37 @@ export class Animator {
     }
   }
 
+  private wardenCastPose(u: number): void {
+    const inhale = ss(0, 0.45, u) * (u < 0.46 ? 1 : 1 - ss(0.46, 0.85, u));
+    const burst = u < 0.46 ? 0 : ss(0.46, 0.54, u) * (1 - ss(0.62, 1, u));
+    const shake = Math.sin(u * Math.PI * 18) * burst;
+    this.rigScale.y *= 1 + 0.035 * inhale + 0.05 * burst;
+    this.rigScale.x *= 1 + 0.03 * inhale - 0.02 * burst;
+    this.rigScale.z *= 1 + 0.03 * inhale;
+    this.rigEuler.x += -0.05 * inhale - 0.04 * burst;
+    this.rigPos.z += -0.05 * inhale + 0.04 * burst;
+    this.rot('spine', -0.1 * inhale - 0.08 * burst, 0, 0.02 * shake);
+    this.rot('chest', -0.08 * inhale - 0.07 * burst, 0, 0);
+    this.rot('neck', -0.14 * inhale - 0.12 * burst, 0, 0);
+    this.rot('head', -0.12 * inhale - 0.16 * burst + 0.025 * shake, 0.04 * shake, 0);
+    this.rot('jaw', 0.1 * inhale + 0.58 * burst, 0, 0);
+    for (const side of ['L', 'R']) {
+      const sg = side === 'L' ? -1 : 1;
+      this.rot(`fore${side}Upper`, -0.08 * burst, 0, sg * 0.08 * (inhale + burst));
+      this.rot(`fore${side}Lower`, 0.16 * inhale + 0.12 * burst, 0, 0);
+      this.rot(`hind${side}Upper`, 0.08 * inhale + 0.05 * burst, 0, 0);
+      this.rot(`hind${side}Lower`, 0.16 * inhale + 0.1 * burst, 0, 0);
+    }
+    this.tailCurl(0.42 * inhale + 0.35 * burst);
+    this.crystalShimmer = 0.18 * inhale + 0.68 * burst;
+    this.eyeOpen = 0.68 + 0.32 * burst;
+  }
+
   private castPose(u: number): void {
+    if (this.style === 'warden') {
+      this.wardenCastPose(u);
+      return;
+    }
     if (this.style === 'stag') {
       this.guardianCastPose(u);
       return;
@@ -1087,9 +1533,16 @@ export class Animator {
       this.rotIdx(this.earIdx[1][0], 0, 0, spread);
       this.rotIdx(this.earIdx[1][1], 0, 0, spread * 0.6);
     }
-    if (style === 'biped') {
+    if (style === 'biped' || style === 'mole') {
       this.rot('foreLLower', -0.45 * inhale, 0, 0);
       this.rot('foreRLower', -0.45 * inhale, 0, 0);
+    }
+    if (style === 'bat' && this.wingIdx.length === 2) {
+      const spread = (inhale + snap) * 0.8;
+      this.rotIdx(this.wingIdx[0][0], 0, -0.3 * spread, 0.45 * spread);
+      this.rotIdx(this.wingIdx[0][1], 0, 0, 0.35 * spread);
+      this.rotIdx(this.wingIdx[1][0], 0, 0.3 * spread, -0.45 * spread);
+      this.rotIdx(this.wingIdx[1][1], 0, 0, -0.35 * spread);
     }
   }
 
@@ -1135,29 +1588,42 @@ export class Animator {
       this.rotIdx(this.earIdx[1][0], 0, 0, spread);
       this.rotIdx(this.earIdx[1][1], 0, 0, spread * 0.7);
     }
+    if (this.style === 'bat' && this.wingIdx.length === 2) {
+      const spread = 0.5 * air + 0.2 * crouch;
+      this.rotIdx(this.wingIdx[0][0], 0, 0, spread);
+      this.rotIdx(this.wingIdx[0][1], 0, 0, spread * 0.7);
+      this.rotIdx(this.wingIdx[1][0], 0, 0, -spread);
+      this.rotIdx(this.wingIdx[1][1], 0, 0, -spread * 0.7);
+    }
   }
 
   private dodgePose(u: number): void {
     const style = this.style;
     const e = ss(0, 0.12, u) * (1 - ss(0.85, 1, u));
     this.plantMode = 'mesh';
-    if (style === 'float') {
+    if (style === 'float' || style === 'bat') {
       // quick backward twirl dash
       const sp = Math.sin(Math.PI * clamp01((u - 0.08) / 0.84));
       this.rigPos.z -= 0.25 * sp;
       this.rigEuler.y += Math.PI * 2 * ss(0.05, 0.95, u);
       this.rigEuler.x += 0.2 * sp;
       this.rigScale.y *= 1 - 0.08 * e;
-      if (this.earIdx.length === 2) {
+      if (style === 'float' && this.earIdx.length === 2) {
         this.rotIdx(this.earIdx[0][0], 0, 0, -0.45 * e);
         this.rotIdx(this.earIdx[0][1], 0, 0, -0.35 * e);
         this.rotIdx(this.earIdx[1][0], 0, 0, 0.45 * e);
         this.rotIdx(this.earIdx[1][1], 0, 0, 0.35 * e);
       }
+      if (style === 'bat' && this.wingIdx.length === 2) {
+        this.rotIdx(this.wingIdx[0][0], 0, 0.7 * e, -0.5 * e);
+        this.rotIdx(this.wingIdx[0][1], 0, 0.3 * e, -0.4 * e);
+        this.rotIdx(this.wingIdx[1][0], 0, -0.7 * e, 0.5 * e);
+        this.rotIdx(this.wingIdx[1][1], 0, -0.3 * e, 0.4 * e);
+      }
       this.rot('head', 0.15 * e, 0, 0);
       return;
     }
-    if (style === 'stag') {
+    if (style === 'stag' || style === 'warden') {
       // quick side dash
       const sp = Math.sin(Math.PI * clamp01((u - 0.06) / 0.88));
       this.rigPos.x += 0.28 * sp;
@@ -1234,6 +1700,36 @@ export class Animator {
 
   private happyPose(u: number): void {
     const hScale = this.height / 1.5;
+    if (this.style === 'warden') {
+      // lifts both front paws and lets the crystal armour shimmer
+      const raise = Math.sin(Math.PI * clamp01(u / 0.92));
+      const env = ss(0, 0.08, u) * (1 - ss(0.88, 1, u));
+      this.crystalShimmer = env * (0.82 + 0.18 * Math.sin(u * Math.PI * 8));
+      this.rigEuler.x += -0.16 * raise;
+      this.rigPos.z += -0.08 * raise;
+      this.rigScale.y *= 1 + 0.05 * raise;
+      this.rigScale.x *= 1 - 0.02 * raise;
+      this.rigPos.x += 0.02 * Math.sin(u * Math.PI * 4) * env * hScale;
+      this.rot('spine', -0.1 * raise, 0.08 * Math.sin(u * Math.PI * 6) * env, 0);
+      this.rot('chest', -0.08 * raise, 0.06 * Math.sin(u * Math.PI * 6) * env, 0);
+      this.rot('neck', -0.1 * raise, 0.12 * Math.sin(u * Math.PI * 4) * env, 0);
+      this.rot('head', -0.15 * raise, 0.15 * Math.sin(u * Math.PI * 6) * env, 0.08 * Math.sin(u * Math.PI * 4) * env);
+      this.rot('jaw', 0.28 * env + 0.08 * raise, 0, 0);
+      for (const side of ['L', 'R']) {
+        const ph = side === 'L' ? 0 : Math.PI;
+        const paddle = Math.sin(u * Math.PI * 12 + ph) * raise;
+        this.rot(`fore${side}Upper`, -1.15 * raise + 0.16 * paddle, 0, side === 'L' ? -0.12 * raise : 0.12 * raise);
+        this.rot(`fore${side}Lower`, 1.25 * raise + 0.22 * paddle, 0, 0);
+        this.rot(`fore${side}Paw`, 0.5 * raise - 0.15 * paddle, 0, 0);
+        this.rot(`hind${side}Upper`, 0.2 * raise, 0, 0);
+        this.rot(`hind${side}Lower`, 0.35 * raise, 0, 0);
+      }
+      for (let k = 0; k < this.tailBones.length; k++) {
+        this.rotIdx(this.tailBones[k], -0.08 * raise, 0.32 * Math.sin(u * Math.PI * 6 - k * 0.4) * env, 0);
+      }
+      this.eyeOpen = 1;
+      return;
+    }
     const hops = 2;
     const hp = (u * hops) % 1;
     const air = Math.sin(Math.PI * clamp01((hp - 0.05) / 0.85));
@@ -1276,6 +1772,13 @@ export class Animator {
       const flap = Math.sin(u * Math.PI * 14);
       this.rotIdx(this.earIdx[0][0], 0, 0, -0.5 * env + 0.3 * flap * env);
       this.rotIdx(this.earIdx[1][0], 0, 0, 0.5 * env + 0.3 * flap * env);
+    }
+    if (this.style === 'bat' && this.wingIdx.length === 2) {
+      const flap = Math.sin(u * Math.PI * 14);
+      this.rotIdx(this.wingIdx[0][0], 0, 0, 0.3 * env + 0.45 * flap * env);
+      this.rotIdx(this.wingIdx[0][1], 0, 0, 0.2 * flap * env);
+      this.rotIdx(this.wingIdx[1][0], 0, 0, -0.3 * env - 0.45 * flap * env);
+      this.rotIdx(this.wingIdx[1][1], 0, 0, -0.2 * flap * env);
     }
     this.eyeOpen = 1;
   }
@@ -1336,16 +1839,17 @@ export class Animator {
 
     // tail chain
     const nt = this.tailBones.length;
-    const tailAmpX = sleeping ? 0.012 : sitting ? 0.025 : style === 'hop' ? 0.05 : style === 'stag' ? 0.05 : 0.07;
+    const heavyTail = style === 'stag' || style === 'warden';
+    const tailAmpX = sleeping ? 0.012 : sitting ? 0.025 : style === 'hop' ? 0.05 : heavyTail ? 0.05 : 0.07;
     const tailAmpY = sleeping
       ? 0.025
       : sitting
         ? 0.15
         : style === 'hop'
           ? 0.1
-          : style === 'stag'
+          : heavyTail
             ? 0.09
-            : style === 'biped'
+            : style === 'biped' || style === 'mole'
               ? 0.14
               : 0.16;
     const freq = sitting ? 1.05 : sleeping ? 0.7 : 1.15 + sp * 0.6;
@@ -1360,9 +1864,9 @@ export class Animator {
         wx -
         clamp(velY * 0.5, -0.4, 0.4) * frac * 0.8 +
         clamp(this.rigEuler.x, -0.5, 0.5) * 0.25 * frac +
-        (style === 'stag' ? this.blight * 0.2 : 0);
+        (heavyTail ? this.blight * 0.2 : 0);
       const targetY = wy + clamp(turn * 0.28, -0.6, 0.6) * frac + sp * 0.12 * Math.sin(this.gaitPhase - k * 0.5) * frac;
-      const stiff = (style === 'stag' ? 95 : 130) * (1 - 0.38 * frac);
+      const stiff = (heavyTail ? (style === 'warden' ? 88 : 95) : 130) * (1 - 0.38 * frac);
       const damp = 2 * 0.32 * Math.sqrt(stiff);
       const sub = Math.max(1, Math.ceil(dt / 0.012));
       const sdt = dt / sub;
@@ -1389,8 +1893,8 @@ export class Animator {
         this.earVZ[e * 2] += dir * strength * 3.2;
         this.earVX[e * 2] += (this.rand() - 0.5) * strength * 1.4;
       }
-      const flop = style === 'hop' ? 1.5 : style === 'float' ? 0.3 : 1.0;
-      const blightDroop = style === 'stag' ? this.blight * 0.62 : 0;
+      const flop = style === 'hop' ? 1.5 : style === 'float' ? 0.3 : style === 'bat' ? 0.85 : 1.0;
+      const blightDroop = heavyTail ? this.blight * 0.62 : 0;
       const baseX =
         (style === 'float' ? 0 : -0.2 * sp) -
         clamp(velY * 0.45, -0.5, 0.5) * 0.8 * flop +
@@ -1455,8 +1959,14 @@ export class Animator {
       const b = this.bones[i];
       if (alpha >= 1) {
         b.quaternion.copy(this.targetQ);
+        b.scale.set(this.sx[i], this.sy[i], this.sz[i]);
       } else {
         b.quaternion.slerpQuaternions(this.startQ[i], this.targetQ, alpha);
+        b.scale.set(
+          lerp(this.startSX[i], this.sx[i], alpha),
+          lerp(this.startSY[i], this.sy[i], alpha),
+          lerp(this.startSZ[i], this.sz[i], alpha)
+        );
       }
     }
 

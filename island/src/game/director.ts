@@ -1,7 +1,7 @@
 import type { WildId } from '../core/contracts.ts';
 import type { Game } from './sim.ts';
-import { ARENAS, TUNING, tokensForIslet } from './tuning.ts';
-import type { Formation, WaveEntry } from './tuning.ts';
+import { TUNING, tokensForStage } from './tuning.ts';
+import type { ArenaDef, Formation, WaveEntry } from './tuning.ts';
 import { randRange } from './util.ts';
 import { reviveAllDown } from './combat.ts';
 
@@ -59,8 +59,13 @@ export class Director {
     return game.tokenHolders.size;
   }
 
+  private arenaDef(game: Game, islet: number): ArenaDef | null {
+    if (islet === 1 || islet === 2 || islet === 3) return game.stageDef.arenas[islet] ?? null;
+    return null;
+  }
+
   startArena(game: Game, islet: number): void {
-    const def = ARENAS[islet];
+    const def = this.arenaDef(game, islet);
     if (!def) return;
     this.islet = islet;
     this.state = 'combat';
@@ -68,7 +73,7 @@ export class Director {
     this.waveIndex = 0;
     this.waveTotal = def.waves.length;
     this.clearedHandled = false;
-    game.maxTokens = tokensForIslet(islet);
+    game.maxTokens = tokensForStage(game.stageDef, islet);
     this.beginWave(game, 0);
     game.events.push({ type: 'arenaStarted', islet });
   }
@@ -160,7 +165,7 @@ export class Director {
   }
 
   private beginWave(game: Game, idx: number): void {
-    const def = ARENAS[this.islet];
+    const def = this.arenaDef(game, this.islet);
     if (!def) return;
     const wave = def.waves[idx]!;
     this.waveT = 0;
@@ -190,7 +195,7 @@ export class Director {
   startBoss(game: Game): void {
     this.islet = 4;
     this.state = 'boss';
-    this.arenaLabel = 'Meadow Guardian';
+    this.arenaLabel = game.stageDef.boss.name;
     this.waveIndex = 0;
     this.waveTotal = 1;
     this.queue.length = 0;
@@ -240,6 +245,7 @@ export class Director {
           this.clearedHandled = true;
           reviveAllDown(game, TUNING.reviveOnClear, 'clear');
           game.events.push({ type: 'arenaCleared', islet: this.islet });
+          game.rule?.onArenaCleared?.(game, this.islet);
         }
       } else {
         this.waveAdvanceDelay = 0;
