@@ -1,5 +1,5 @@
 export const WARDEN_TUNING = {
-  hp: 7000,
+  hp: 6800,
   radius: 2.1,
   height: 4.2,
   speed: 3.0,
@@ -20,7 +20,7 @@ export const WARDEN_TUNING = {
   recoveryPhase3: 0.75,
   attackCooldown: { 1: 0.365, 2: 0.285, 3: 0.205 },
   roll: {
-    telegraph: 0.55,
+    telegraph: 0.6,
     legTelegraph: 0.45,
     speed: 17,
     width: 3.2,
@@ -30,14 +30,14 @@ export const WARDEN_TUNING = {
     knockback: 4.5,
   },
   tailSlam: {
-    telegraph: 0.55,
+    telegraph: 0.6,
     radius: 6.5,
-    damage: 36,
+    damage: 40,
     recovery: 0.7,
     knockback: 4.2,
   },
   spikes: {
-    telegraph: 0.55,
+    telegraph: 0.6,
     count: 5,
     spread: 1.1,
     length: 10,

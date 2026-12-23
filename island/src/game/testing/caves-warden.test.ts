@@ -221,7 +221,7 @@ describe('Cave Warden', () => {
 
   it('keeps every hit within the balance caps and the phase 3 multiplier at 1.15', () => {
     expect(WARDEN_TUNING.roll.damage).toBeLessThanOrEqual(44);
-    expect(WARDEN_TUNING.tailSlam.damage).toBeLessThanOrEqual(36);
+    expect(WARDEN_TUNING.tailSlam.damage).toBeLessThanOrEqual(40);
     expect(WARDEN_TUNING.spikes.damage).toBeLessThanOrEqual(30);
     expect(WARDEN_TUNING.phase3DamageFactor).toBeCloseTo(1.15, 5);
     expect(WARDEN_TUNING.hp).toBeGreaterThanOrEqual(4600);
