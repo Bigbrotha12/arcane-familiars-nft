@@ -44,6 +44,7 @@ export function createLife(quality: 'high' | 'low'): LifeView {
   bGeo.setAttribute('aSize', new THREE.InstancedBufferAttribute(new Float32Array(bSize), 1));
   bGeo.setAttribute('aHue', new THREE.InstancedBufferAttribute(new Float32Array(bHue), 1));
   bGeo.setAttribute('aIslet', new THREE.InstancedBufferAttribute(new Float32Array(bIslet), 1));
+  qb.dispose();
   bGeo.instanceCount = butterflyCount;
   bGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, -60), 400);
   const bMat = new THREE.ShaderMaterial({
@@ -149,6 +150,7 @@ export function createLife(quality: 'high' | 'low'): LifeView {
   pGeo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(new Float32Array(pSeed), 3));
   pGeo.setAttribute('aSize', new THREE.InstancedBufferAttribute(new Float32Array(pSize), 1));
   pGeo.setAttribute('aIslet', new THREE.InstancedBufferAttribute(new Float32Array(pIslet), 1));
+  qp.dispose();
   pGeo.instanceCount = petalCount;
   pGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, -60), 400);
   const pMat = new THREE.ShaderMaterial({

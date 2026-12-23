@@ -11,6 +11,7 @@ export interface BridgeView {
   openBridge(index: number): Promise<void>;
   isOpen(index: number): boolean;
   reset(): void;
+  dispose(): void;
   update(dt: number, time: number): void;
   /** Dev helper: freeze a bridge at a given 0..1 progress for inspection. */
   setProgressDebug(index: number, progress: number, open: boolean): void;
@@ -143,6 +144,7 @@ export function createBridges(defs: readonly BridgeDef[]): BridgeView {
   const starGeo = makeStarGeometry();
   const states: BridgeState[] = [];
   const dummy = new THREE.Object3D();
+  let disposed = false;
 
   for (const def of defs) {
     const tiles: TileDef[] = [];
@@ -161,13 +163,9 @@ export function createBridges(defs: readonly BridgeDef[]): BridgeView {
         tiles.push({ x, z, kind, delay, phase: r * 0.7 + lane * 1.3, lane, idx, progressAlong: t });
       }
     }
-    const mat = createTileMaterial(0, def);
-    // A single material instance can serve both tile kinds via shader? Kinds need different colours, so use two materials sharing the bridge uniforms.
     const hexMat = createTileMaterial(0, def);
     const starMat = createTileMaterial(1, def);
-    const hexMatExtra = hexMat;
-    void mat;
-    const hexMesh = new THREE.InstancedMesh(hexGeo, hexMatExtra, Math.max(1, hexCount));
+    const hexMesh = new THREE.InstancedMesh(hexGeo, hexMat, Math.max(1, hexCount));
     const starMesh = new THREE.InstancedMesh(starGeo, starMat, Math.max(1, starCount));
     hexMesh.count = hexCount;
     starMesh.count = starCount;
@@ -269,6 +267,18 @@ export function createBridges(defs: readonly BridgeDef[]): BridgeView {
       for (const st of states) {
         st.open = false;
         st.progress = 0;
+        st.animating = false;
+        st.hexMesh.visible = false;
+        st.starMesh.visible = false;
+        const rs = st.resolvers.splice(0);
+        for (const r of rs) r();
+      }
+    },
+    dispose(): void {
+      if (disposed) return;
+      disposed = true;
+      for (const st of states) {
+        st.open = false;
         st.animating = false;
         st.hexMesh.visible = false;
         st.starMesh.visible = false;

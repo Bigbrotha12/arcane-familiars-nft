@@ -11,7 +11,9 @@ import {
   isGrassAt,
 } from './layout.ts';
 import { SurfaceField, SURFACE_TICK, createSurfaceField } from './surfaces.ts';
-import { PALETTE, WORLD_UNIFORMS } from './toon.ts';
+import { PALETTE, WORLD_PUSHERS, WORLD_UNIFORMS, getGradientMap } from './toon.ts';
+import { setWorldAtmosphere } from './atmosphere.ts';
+export { worldAtmosphere } from './atmosphere.ts';
 import { createSky } from './sky.ts';
 import { createIsletTerrain } from './terrain.ts';
 import { createProps } from './props.ts';
@@ -43,7 +45,67 @@ export function getWorldDev(world: WorldView): WorldDev | undefined {
   return DEV_HOOKS.get(world);
 }
 
+function resetWorldState(): void {
+  WORLD_UNIFORMS.uTime.value = 0;
+  WORLD_UNIFORMS.uCenter.value = ISLET_DEFS.map((d) => new THREE.Vector2(d.x, d.z));
+  WORLD_UNIFORMS.uIsletRadius.value = ISLET_DEFS.map((d) => d.radius);
+  WORLD_UNIFORMS.uBloom.value = ISLET_DEFS.map((_, i) => (i === 0 ? 1 : 0));
+  WORLD_UNIFORMS.uSunDir.value = new THREE.Vector3(-0.52, 0.55, -0.65).normalize();
+  WORLD_UNIFORMS.uFocus.value = new THREE.Vector3(0, 0, 0);
+  WORLD_PUSHERS.array = Array.from({ length: 12 }, () => new THREE.Vector4(0, 0, 0, 0));
+  WORLD_PUSHERS.countUniform.value = 0;
+}
+
+function disposeResources(root: THREE.Object3D, sun: THREE.DirectionalLight): void {
+  const sharedGradient = getGradientMap();
+  const geometries = new Set<THREE.BufferGeometry>();
+  const materials = new Set<THREE.Material>();
+  const textures = new Set<THREE.Texture>();
+
+  root.traverse((object) => {
+    const mesh = object as THREE.Mesh;
+    if (mesh.geometry) geometries.add(mesh.geometry);
+    if (mesh.material) {
+      if (Array.isArray(mesh.material)) {
+        for (const material of mesh.material) materials.add(material);
+      } else {
+        materials.add(mesh.material);
+      }
+    }
+    if ((object as THREE.InstancedMesh).isInstancedMesh) {
+      (object as THREE.InstancedMesh).dispose();
+    }
+  });
+
+  for (const material of materials) {
+    for (const value of Object.values(material)) {
+      if (value && (value as THREE.Texture).isTexture) textures.add(value as THREE.Texture);
+    }
+    const uniforms = (material as THREE.ShaderMaterial).uniforms;
+    if (uniforms) {
+      for (const uniform of Object.values(uniforms)) {
+        const value = uniform?.value;
+        if (value && (value as THREE.Texture).isTexture) textures.add(value as THREE.Texture);
+      }
+    }
+  }
+
+  for (const texture of textures) {
+    if (texture !== sharedGradient) texture.dispose();
+  }
+  for (const geometry of geometries) geometry.dispose();
+  for (const material of materials) material.dispose();
+
+  if (sun.shadow.map) {
+    sun.shadow.dispose();
+    sun.shadow.map = null;
+    sun.shadow.mapPass = null;
+  }
+  sun.dispose();
+}
+
 export function createWorld(quality: 'high' | 'low'): WorldView {
+  resetWorldState();
   const root = new THREE.Group();
   root.name = 'world';
 
@@ -132,7 +194,8 @@ export function createWorld(quality: 'high' | 'low'): WorldView {
   let time = 0;
   let simAccumulator = 0;
   const wasActive = fields.map(() => false);
-  let sceneAttached = false;
+  let standaloneScene: THREE.Scene | null = null;
+  let disposed = false;
 
   const syncBloomUniform = (): void => {
     const arr = WORLD_UNIFORMS.uBloom.value;
@@ -140,16 +203,18 @@ export function createWorld(quality: 'high' | 'low'): WorldView {
   };
   syncBloomUniform();
 
-  const attachScene = (): void => {
-    if (sceneAttached) return;
+  const applyStandaloneAtmosphere = (): void => {
+    if (standaloneScene) return;
     let top: THREE.Object3D = root;
     while (top.parent) top = top.parent;
-    if ((top as THREE.Scene).isScene) {
-      const scene = top as THREE.Scene;
-      scene.fog = fog;
-      if (!scene.background) scene.background = bgColor;
-      sceneAttached = true;
+    if (!(top as THREE.Scene).isScene) return;
+    for (let node = root.parent; node && node !== top; node = node.parent) {
+      if (node.userData.worldHost) return;
     }
+    const scene = top as THREE.Scene;
+    scene.fog = fog;
+    if (!scene.background) scene.background = bgColor;
+    standaloneScene = scene;
   };
 
   const packField = (i: number, forceUpload: boolean): void => {
@@ -339,10 +404,25 @@ export function createWorld(quality: 'high' | 'low'): WorldView {
     return to;
   };
 
+  const disposeImpl = (): void => {
+    if (disposed) return;
+    disposed = true;
+    bridges.dispose();
+    for (const field of fields) field.onSteam = null;
+    if (standaloneScene) {
+      if (standaloneScene.fog === fog) standaloneScene.fog = null;
+      if (standaloneScene.background === bgColor) standaloneScene.background = null;
+      standaloneScene = null;
+    }
+    disposeResources(root, sun);
+    root.removeFromParent();
+    DEV_HOOKS.delete(api);
+  };
+
   const api: WorldView = {
     stage: 'meadow',
     root,
-    dispose(): void {},
+    dispose: disposeImpl,
     setLights(_lights: readonly WorldLight[]): void {},
     islets: ISLETS,
     heightAt(x: number, z: number): number {
@@ -458,7 +538,8 @@ export function createWorld(quality: 'high' | 'low'): WorldView {
       bloomTarget[islet] = clamp(amount, 0, 1);
     },
     update(dt: number, focus: THREE.Vector3): void {
-      attachScene();
+      if (disposed) return;
+      applyStandaloneAtmosphere();
       const d = Math.min(Math.max(dt, 0), 0.1);
       time += d;
       WORLD_UNIFORMS.uTime.value = time;
@@ -539,6 +620,7 @@ export function createWorld(quality: 'high' | 'low'): WorldView {
     },
   };
   DEV_HOOKS.set(api, dev);
+  setWorldAtmosphere(api, { fog, background: bgColor });
 
   // ensure initial uniforms and textures start clean
   syncBloomUniform();
