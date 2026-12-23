@@ -2,7 +2,7 @@ export default function TermsOfService() {
   return (
     <div className="max-w-content mx-auto px-lg py-xl">
       <h1 className="text-3xl font-display font-semibold text-text-primary mb-6">Terms of Service</h1>
-      <p className="text-text-muted font-body text-sm mb-8">Effective date: September 2026</p>
+      <p className="text-text-muted font-body text-sm mb-8">Effective date: December 2026</p>
 
       <div className="space-y-8 font-body text-text-secondary leading-relaxed">
         <section>
@@ -15,26 +15,14 @@ export default function TermsOfService() {
 
         <section>
           <h2 className="text-xl font-display font-semibold text-text-primary mb-3">Description of Service</h2>
-          <p>
-            Arcane Familiars is a free-to-play web game in early access. You may play as a guest or create an email
-            account to persist your save data. The service is not monetized and no purchases are available at this time.
-          </p>
-        </section>
-
-        <section>
-          <h2 className="text-xl font-display font-semibold text-text-primary mb-3">Accounts &amp; Guest Play</h2>
-          <p>
-            Guest sessions are temporary; save data is purged after 24 hours of inactivity. Email accounts persist save
-            data across sessions and devices. You are responsible for keeping your email account and password secure.
-          </p>
+          <p>Arcane Familiars is a free web game. There are no accounts, no purchases and no monetization.</p>
         </section>
 
         <section>
           <h2 className="text-xl font-display font-semibold text-text-primary mb-3">Rules of Conduct</h2>
           <ul className="list-disc list-inside space-y-1">
-            <li>No cheating, exploiting bugs, or using automated tools.</li>
-            <li>No harassment, hate speech, or abusive behavior.</li>
-            <li>No attempts to access other users' data or accounts.</li>
+            <li>Do not present the game or its artwork as your own.</li>
+            <li>No attempts to disrupt or attack the site.</li>
             <li>Follow all applicable laws in your jurisdiction.</li>
           </ul>
         </section>
@@ -42,8 +30,8 @@ export default function TermsOfService() {
         <section>
           <h2 className="text-xl font-display font-semibold text-text-primary mb-3">Game-Save Data</h2>
           <p>
-            Save data is provided as-is during this early-access phase and is not guaranteed to be preserved. We may
-            reset or migrate data as needed during development.
+            Progress is saved in your browser on your own device. It is lost if you clear this site&apos;s data, and it
+            may be reset by a game update.
           </p>
         </section>
 

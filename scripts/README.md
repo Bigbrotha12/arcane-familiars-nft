@@ -1,28 +1,9 @@
 # Scripts
 
-Helper scripts for sprite generation and audio assets.
+## Site
 
-## Audio
-
-### fetch-audio-assets.sh
-
-Download and prepare the game's ignored audio assets (music, SFX, ambience).
-
-```bash
-npm run audio:fetch
-```
-
-Requires `curl`, `unzip`, `python3`, and `ffmpeg`. See
-[docs/AUDIO-PIPELINE.md](../docs/AUDIO-PIPELINE.md) for licenses, manual
-fallback, and the deployment note.
-
-### check-audio-assets.sh
-
-Verify that every audio file expected by the game is present.
-
-```bash
-npm run audio:check
-```
+- `build-island.sh`: builds the 3D game into the site build; run by `npm run frontend:build`.
+- `verify-site.sh <base-url>`: checks that a deployed site serves the current build; run by the deploy workflow.
 
 ## Sprite generation
 

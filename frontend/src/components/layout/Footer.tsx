@@ -3,7 +3,6 @@ import LogoMark from '@/components/layout/LogoMark';
 
 function Footer(): JSX.Element {
   const routeLinks = [
-    { label: 'Classic 2D game', to: '/classic' },
     { label: 'Privacy Policy', to: '/privacy' },
     { label: 'Terms of Service', to: '/terms' },
     { label: 'Credits', to: '/credits' },

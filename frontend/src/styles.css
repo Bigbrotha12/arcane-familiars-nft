@@ -34,110 +34,6 @@
 }
 
 @layer utilities {
-  .animate-float {
-    animation: float 3s ease-in-out infinite;
-  }
-
-  /* Game canvas border: a faint 1px edge, no glow. */
-  #game-container canvas {
-    border: 1px solid rgba(124, 92, 252, 0.25);
-  }
-
-  /* Light HUD panel: one thin border, translucent indigo, soft blur and a
-     single inner highlight. No ring or gap, so it reads as less chrome. */
-  .hud-frame {
-    background: rgba(30, 27, 75, 0.88);
-    border: 1px solid rgba(167, 139, 250, 0.55);
-    backdrop-filter: blur(6px);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.06),
-      0 4px 14px rgba(0, 0, 0, 0.45);
-  }
-
-  @keyframes float {
-    0%,
-    100% {
-      transform: translateY(0px);
-    }
-
-    50% {
-      transform: translateY(-12px);
-    }
-  }
-
-  .animate-in {
-    animation-duration: 0.2s;
-    animation-fill-mode: both;
-  }
-
-  @keyframes fade-in {
-    from {
-      opacity: 0;
-    }
-
-    to {
-      opacity: 1;
-    }
-  }
-
-  .fade-in {
-    animation-name: fade-in;
-  }
-
-  @keyframes zoom-in-95 {
-    from {
-      opacity: 0;
-      transform: scale(0.95);
-    }
-
-    to {
-      opacity: 1;
-      transform: scale(1);
-    }
-  }
-
-  .zoom-in-95 {
-    animation-name: zoom-in-95;
-  }
-
-  /* First-time tip card: short fade + slide, matching DESIGN.md's ease-out. */
-  .tip-in {
-    animation: tip-in 200ms ease-out both;
-  }
-
-  @keyframes tip-in {
-    from {
-      opacity: 0;
-      transform: translateY(-6px);
-    }
-
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  /* Guided first battle: soft pulsing ring around the coached action. Pink is
-     the design system's special-UI accent. Never disables the button. */
-  .guided-highlight {
-    animation: guided-pulse 1.6s ease-in-out infinite;
-  }
-
-  @keyframes guided-pulse {
-    0%,
-    100% {
-      box-shadow:
-        0 0 0 3px rgba(244, 114, 182, 0.9),
-        0 0 12px 4px rgba(244, 114, 182, 0.45);
-    }
-
-    50% {
-      box-shadow:
-        0 0 0 5px rgba(244, 114, 182, 0.4),
-        0 0 20px 8px rgba(244, 114, 182, 0.6);
-    }
-  }
-
   /* Hero hint for touch-only devices: hidden on mouse/trackpad machines. */
   .touch-only-hint {
     display: none;
@@ -203,10 +99,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tip-in,
   .landing-rise,
-  .landing-pop-in,
-  .animate-float {
+  .landing-pop-in {
     animation: none;
   }
 
@@ -214,11 +108,5 @@
   .landing-twinkle {
     display: none;
     animation: none;
-  }
-
-  /* Guided highlight keeps a static ring instead of pulsing. */
-  .guided-highlight {
-    animation: none;
-    box-shadow: 0 0 0 3px #f472b6;
   }
 }
