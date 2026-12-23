@@ -35,7 +35,7 @@ const browser = await pw.chromium.launch({
 });
 
 const errors = [];
-const stageQuery = process.env.STAGE === 'caves' ? '&stage=caves' : '';
+const stageQuery = process.env.STAGE === 'caves' || process.env.STAGE === 'ember' ? `&stage=${process.env.STAGE}` : '';
 const t0 = Date.now();
 const stamp = () => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
 const ok = (name, pass, info = '') => {
@@ -56,6 +56,21 @@ const context = await browser.newContext({
   deviceScaleFactor: 2,
 });
 const page = await context.newPage();
+await page.addInitScript(() => {
+  class QuietWebSocket extends window.EventTarget {
+    constructor(url) {
+      super();
+      this.url = url;
+      this.readyState = 1;
+      setTimeout(() => this.dispatchEvent(new window.Event('open')), 0);
+    }
+    send() {}
+    close() {
+      this.readyState = 3;
+    }
+  }
+  Object.defineProperty(window, 'WebSocket', { value: QuietWebSocket, writable: true, configurable: true });
+});
 page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
 page.on('console', (m) => {
   if (m.type() === 'error') errors.push(`console: ${m.text().slice(0, 180)}`);

@@ -5,6 +5,7 @@ import type { EnemyState } from './entities.ts';
 import { COMBO_NAMES, TUNING, comboId, reactionKind, COMBO_EXTRAS } from './tuning.ts';
 import type { ComboId, ReactionKind } from './tuning.ts';
 import { angleDiff, clamp, dist, dist2, yawFromDir } from './util.ts';
+import { EMBER_KITS, emberApplyCloakBurn, emberConsumeCloakHit } from './ember/kits.ts';
 
 export interface DamageOpts {
   heroHit?: boolean;
@@ -145,6 +146,15 @@ export function damageEnemy(
   const heroHit = opts.heroHit ?? false;
   const heavy = opts.heavy ?? false;
   let dmg = amount;
+  let cloakHit = false;
+  if (heroHit && game.emberKits) {
+    cloakHit = emberConsumeCloakHit(game);
+    if (cloakHit) dmg *= EMBER_KITS.cinderCloak.hitMul;
+  }
+  const ruleDamage = (
+    game.rule as { damageFactor?: (game: Game, x: number, z: number) => number } | null
+  )?.damageFactor?.(game, e.x, e.z);
+  if (ruleDamage !== undefined && ruleDamage !== 1) dmg *= ruleDamage;
 
   if (heroHit && game.nextCrit) {
     dmg *= TUNING.critMultiplier;
@@ -219,7 +229,8 @@ export function damageEnemy(
 
   const kb = opts.knockback ?? 0;
   if (kb > 0) {
-    const mul = e.isBoss ? TUNING.impact.knockbackBossMul : frontArmored ? 0.5 : 1;
+    const terrain = game.rule?.knockbackFactor?.(game, e.x, e.z) ?? 1;
+    const mul = (e.isBoss ? TUNING.impact.knockbackBossMul : frontArmored ? 0.5 : 1) * terrain;
     const speed = (kb * mul) / TUNING.impact.knockbackTau;
     e.vx += kx * speed;
     e.vz += kz * speed;
@@ -281,6 +292,7 @@ export function damageEnemy(
       e.markT = TUNING.markDuration;
     }
   }
+  if (cloakHit && e.hp > 0) emberApplyCloakBurn(game, e);
 
   if ((e.state as string) === 'dead' || (e.state as string) === 'purified') return actual;
   if (e.isBoss && e.hp > 0) damageBossCheck(game, e);
@@ -697,6 +709,7 @@ export function staggerEnemy(game: Game, e: EnemyState, seconds: number): void {
   if (e.isBoss) {
     const b = e as import('./entities.ts').BossState;
     if (b.state === 'purified' || b.state === 'dead') return;
+    if (game.stageDef.boss.steadfast) return;
   }
   if (e.state === 'dead' || e.state === 'purified') return;
   cancelEnemyAttack(game, e);

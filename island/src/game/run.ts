@@ -28,6 +28,7 @@ import {
   isPlayableTeam,
   isStageUnlocked,
   markStorySeen,
+  parseStageId,
   recordBest,
   starterTeam,
   unlockedWilds,
@@ -43,15 +44,17 @@ import { BOON_PREFS } from './tuning.ts';
 import { Tutorial } from './tutorial.ts';
 import { allyRole } from './assist.ts';
 import { MEADOW } from './stages/meadow.ts';
-import { stageById, stageOrder } from './stages/index.ts';
+import { isStageReleased, stageById, stageOrder } from './stages/index.ts';
 import type { StageDef, StageRule } from './stages/types.ts';
-import { CAVES_ECHO } from '../world/caves/layout.ts';
 import { RULE_TUNING } from './caves/tuning-rule.ts';
 import { comboBook, comboDef } from './combo-book.ts';
+import { titanStateOf } from './ember/titan.ts';
+import { TITAN_TUNING } from './ember/tuning-enemies.ts';
 
 export type RunMode = 'title' | 'playing' | 'transition' | 'story' | 'paused' | 'ending' | 'summary';
 
 const LOAD_FAIL_HINT = 'Could not load the next place. Check your connection and try again.';
+export const BOSS_DRINK_HINT = 'Cool the pool before he drinks';
 const ECHO_HINT_RANGE = 1.8;
 const PREPARE_TIMEOUT_MS = 25000;
 
@@ -73,6 +76,10 @@ export interface RunDeps {
   /** `?story=1`: show story cards even in autopilot, tutorial and skip runs. */
   forceStory?: boolean;
 }
+
+type HudBossExt = NonNullable<HudState['boss']> & { thirst?: number | null };
+
+type HudStateExt = Omit<HudState, 'boss'> & { boss: HudBossExt | null };
 
 interface HudHeroObj {
   id: PlayableId;
@@ -120,14 +127,16 @@ export class RunFlow {
   private seedCounter = 0;
   private bootSeed: number;
   private hintText: string | null = null;
+  /** Seconds until the boss goal shows as a hint, after the boss banner has left. */
+  private bossGoalDelay = 0;
   private lastVignette = 0;
-  private hud: HudState;
+  private hud: HudStateExt;
   private hudHeroes: HudHeroObj[];
   private hudEnemies: HudState['enemies'] = [];
   private hudEnemyPool: HudState['enemies'] = [];
   private hudArena: NonNullable<HudState['arena']> = { index: 0, total: 3, label: '', enemiesLeft: 0 };
   private hudCrystals: NonNullable<HudState['crystals']> = { lit: 0, total: 0 };
-  private hudBoss: NonNullable<HudState['boss']> = {
+  private hudBoss: HudBossExt = {
     name: '',
     hp: 0,
     maxHp: 1,
@@ -179,9 +188,15 @@ export class RunFlow {
   private curioQueue: number[] = [];
   private curioResumeMode: RunMode | null = null;
   private arenaBoonBusy = false;
-  private startCrystalWait = false;
-  private caveHintIndex = 0;
-  private caveHintT = 0;
+  private startGateWait = false;
+  private ruleHintIndex = 0;
+  private ruleHintT = 0;
+  private bossWalkHintDone = false;
+  private stepAccum = 0;
+  private stepX = NaN;
+  private stepZ = NaN;
+  private titanPrevState = '';
+  private titanPrevMode = '';
 
   private delayScale: number;
 
@@ -435,6 +450,8 @@ export class RunFlow {
     this.curioResumeMode = null;
     this.arenaBoonBusy = false;
     this.endingStoryDone = true;
+    this.bossWalkHintDone = false;
+    this.resetSteps();
     this.postFade = null;
     world.reset();
     world.setBarrier(null);
@@ -447,13 +464,8 @@ export class RunFlow {
     ui.damageVignette(0);
     if (this.titleHint) ui.hint(this.titleHint);
     const gen = this.gen;
-    void this.guard(
-      ui.showTitle({
-        tamed: save.tamed.slice(),
-        bestSeconds: save.bestSeconds,
-        tutorialDone: save.tutorialDone,
-      })
-    ).then(async (res) => {
+    const titleOptions = this.titleOptions();
+    void this.guard(ui.showTitle(titleOptions)).then(async (res) => {
       if (!res.ok || this.gen !== gen || this.mode !== 'title') return;
       if (res.value === 'tutorial' || !save.tutorialDone) {
         this.startRun({ islet: 0, tutorial: true, stage: 'meadow' });
@@ -472,7 +484,7 @@ export class RunFlow {
           this.startRun({ islet: 0, team, stage: picked });
           return;
         }
-        if (!isStageUnlocked(save, 'caves')) {
+        if (!this.hasStageChoice()) {
           this.enterTitle();
           return;
         }
@@ -484,6 +496,7 @@ export class RunFlow {
     const { save } = this.deps;
     const cards: StageCard[] = [];
     for (const def of stageOrder()) {
+      if (!isStageReleased(def.id)) continue;
       const progress = save.stages[def.id];
       const bestSeconds = progress?.bestSeconds ?? (def.id === 'meadow' ? save.bestSeconds : null);
       const wilds = def.wilds;
@@ -502,9 +515,9 @@ export class RunFlow {
   /** The map's pick, null for back to title, undefined when the flow moved on meanwhile. */
   private async chooseTitleStage(gen: number): Promise<StageId | null | undefined> {
     const { ui, save } = this.deps;
-    let current: StageId = save.lastStage === 'caves' ? 'caves' : 'meadow';
-    if (!isStageUnlocked(save, current)) current = 'meadow';
-    if (!isStageUnlocked(save, 'caves')) return current;
+    let current: StageId = parseStageId(save.lastStage);
+    if (!isStageReleased(current) || !isStageUnlocked(save, current)) current = 'meadow';
+    if (!this.hasStageChoice()) return current;
     const res = await this.guard(ui.showStageMap(this.stageCards(), current));
     if (!res.ok || this.gen !== gen) return undefined;
     const value = res.value;
@@ -514,7 +527,7 @@ export class RunFlow {
     } catch {
       return current;
     }
-    if (!isStageUnlocked(save, value)) return current;
+    if (!isStageReleased(value) || !isStageUnlocked(save, value)) return current;
     return value;
   }
 
@@ -525,7 +538,10 @@ export class RunFlow {
     const remembered = validTeamForUnlocked(save.team, save.tamed);
     const unlocked = unlockedWilds(save);
     if (unlocked.length === 0) return remembered;
-    const pick = await this.guard(ui.showTeamSelect({ unlocked, team: remembered }));
+    const options = isStageUnlocked(save, 'ember')
+      ? { unlocked, team: remembered, unlockedStages: ['ember'] as StageId[] }
+      : { unlocked, team: remembered };
+    const pick = await this.guard(ui.showTeamSelect(options));
     if (!pick.ok || this.gen !== gen) return undefined;
     if (!pick.value) return null;
     save.team = validTeamForUnlocked(pick.value, save.tamed);
@@ -663,6 +679,7 @@ export class RunFlow {
     this.clearedHandledFor = -1;
     this.boonOpen = false;
     this.hintShownT = { react: 0, tame: 0 };
+    this.bossGoalDelay = 0;
     this.camLeadX = 0;
     this.camLeadZ = 0;
     this.allyAttackSeqs.clear();
@@ -678,8 +695,10 @@ export class RunFlow {
     this.curioQueue.length = 0;
     this.curioResumeMode = null;
     this.arenaBoonBusy = false;
-    this.caveHintIndex = 0;
-    this.caveHintT = 0;
+    this.ruleHintIndex = 0;
+    this.ruleHintT = 0;
+    this.bossWalkHintDone = false;
+    this.resetSteps();
     this.postFade = null;
     this.runSkipped = islet > 0;
     this.runTutorial = wantTutorial;
@@ -707,7 +726,7 @@ export class RunFlow {
       world.setIsletBloom(i, i < islet || (islet === 0 && i === 0 && def.startLit) ? 1 : 0);
     }
     this.startAwake = def.startLit || islet > 0;
-    this.startCrystalWait = !def.startLit && islet === 0;
+    this.startGateWait = islet === 0 && game.rule?.startGateOpen !== undefined && !game.rule.startGateOpen(game);
     this.echoShown = false;
     stage.setMood(islet >= 4 ? def.moods.boss : def.moods.explore);
     void audio.setMusicSet(def.music);
@@ -725,7 +744,7 @@ export class RunFlow {
         });
         return;
       }
-      if (!this.startCrystalWait) this.openStartBridge(game, gen);
+      if (!this.startGateWait) this.openStartBridge(game, gen);
     };
 
     const wantsOpening =
@@ -884,6 +903,7 @@ export class RunFlow {
     audio.play('bossRoar', { gain: 0.85 });
     stage.setMood(this.stageDef.moods.boss);
     ui.banner(boss.name, boss.subtitle, 'boss');
+    this.bossGoalDelay = 3.2;
     this.metrics.bossStart = this.runRealTime;
   }
 
@@ -1203,6 +1223,11 @@ export class RunFlow {
   }
 
   private currentHint(game: Game, realDt: number): string | null {
+    if (this.bossGoalDelay > 0) {
+      this.bossGoalDelay -= realDt;
+      const goal = this.stageDef.text.bossObjective;
+      if (this.bossGoalDelay <= 0 && goal && game.islet === 4) this.queueNotice(goal, 7);
+    }
     if (this.noticeText !== null) {
       this.noticeT -= realDt;
       if (this.noticeT <= 0) this.noticeText = null;
@@ -1213,40 +1238,39 @@ export class RunFlow {
       this.noticeT = next.dur;
     }
     if (this.noticeText !== null) return this.noticeText;
+    const bossHint = this.bossWalkHint(game);
+    if (bossHint !== null) return bossHint;
     return this.tutorialHint(game, realDt);
   }
 
-  private caveRuleHint(game: Game, realDt: number): string | null {
+  private ruleHint(game: Game, realDt: number): string | null {
     if (game.islet !== 1 || game.director.state !== 'combat') return null;
-    const rule = game.rule as
-      | (StageRule & {
-          hints?: { touched: boolean; echoed: boolean; resonated: boolean };
-        })
-      | null;
-    const hints = rule?.hints;
-    if (!hints) return null;
-    const steps: readonly { text: string; done: boolean }[] = [
-      { text: 'Touch a grey crystal to wake it', done: hints.touched },
-      { text: 'Reactions near a lit crystal echo', done: hints.echoed },
-      { text: 'Light all four at once', done: hints.resonated },
-    ];
+    const steps = ruleHintSteps(game.rule);
+    if (!steps) return null;
     for (;;) {
-      if (this.caveHintIndex >= steps.length) return null;
-      const step = steps[this.caveHintIndex]!;
-      if (step.done || this.caveHintT >= 12) {
-        this.caveHintIndex++;
-        this.caveHintT = 0;
+      if (this.ruleHintIndex >= steps.length) return null;
+      const step = steps[this.ruleHintIndex]!;
+      if (step.done || this.ruleHintT >= 12) {
+        this.ruleHintIndex++;
+        this.ruleHintT = 0;
         continue;
       }
-      this.caveHintT += realDt;
+      this.ruleHintT += realDt;
       return step.text;
     }
+  }
+
+  /** Until the first denied drink, when the Ember Titan starts walking to a pool to drink. */
+  private bossWalkHint(game: Game): string | null {
+    if (game.islet !== 4 || !game.boss || this.bossWalkHintDone) return null;
+    const walking = (game.boss as { attackKind?: string | null }).attackKind === 'drinkWalk';
+    return walking ? BOSS_DRINK_HINT : null;
   }
 
   private tutorialHint(game: Game, realDt: number): string | null {
     if (game.mode !== 'playing' || this.tutorialActive) return null;
     if (game.director.state === 'boss' || game.islet >= 4) return null;
-    if (this.stageDef.id === 'caves') return this.caveRuleHint(game, realDt);
+    if (game.rule && ruleHintSteps(game.rule)) return this.ruleHint(game, realDt);
     if (game.islet === 1 && game.director.state === 'combat') {
       const auto = this.deps.save.settings.aim === 'auto';
       const atk = auto ? '[J]' : '[Left Click]';
@@ -1295,13 +1319,13 @@ export class RunFlow {
 
   /** Raises the islet bloom as enemies are beaten or tamed; the clear sends the full wave. */
   private updateBloomProgress(game: Game): void {
-    if (!this.startAwake && cavesRule(game)?.crystals.some((c) => c.islet === 0 && c.lit > 0)) {
-      this.startAwake = true;
-      this.deps.world.setIsletBloom(0, 1);
-      if (this.startCrystalWait) {
-        this.startCrystalWait = false;
-        this.openStartBridge(game, this.gen);
+    if (this.startGateWait && game.rule?.startGateOpen?.(game)) {
+      this.startGateWait = false;
+      if (!this.startAwake) {
+        this.startAwake = true;
+        this.deps.world.setIsletBloom(0, 1);
       }
+      this.openStartBridge(game, this.gen);
     }
     let target: number;
     if (game.director.state === 'combat' && game.islet >= 1 && game.islet <= 3 && this.arenaTotal > 0) {
@@ -1406,11 +1430,12 @@ export class RunFlow {
   }
 
   private checkEcho(game: Game): void {
-    if (this.stageDef.id !== 'caves' || !this.stageDef.story.echo || this.tutorialActive) return;
+    const spot = echoSpotOf(this.stageDef);
+    if (!spot || !this.stageDef.story.echo || this.tutorialActive) return;
     if (this.echoShown || game.islet !== 0) return;
     const h = game.activeHero();
     if (h.down) return;
-    if (Math.hypot(h.x - CAVES_ECHO.x, h.z - CAVES_ECHO.z) <= ECHO_HINT_RANGE) {
+    if (Math.hypot(h.x - spot.x, h.z - spot.z) <= ECHO_HINT_RANGE) {
       this.echoShown = true;
       this.queueNotice(`Carved in the wall: "${this.stageDef.story.echo}"`, 5.5);
     }
@@ -1479,6 +1504,76 @@ export class RunFlow {
     return false;
   }
 
+  private resetSteps(): void {
+    this.stepAccum = 0;
+    this.stepX = NaN;
+    this.stepZ = NaN;
+    this.titanPrevState = '';
+    this.titanPrevMode = '';
+  }
+
+  /** Ember Hollow's stage mix: dry boot steps on basalt plus the Titan's drink and denied bite. */
+  private trackStageAudio(game: Game): void {
+    if (this.stageDef.id !== 'ember') {
+      this.resetSteps();
+      return;
+    }
+    this.trackTitanAudio(game);
+    if (game.mode !== 'playing') {
+      this.resetSteps();
+      return;
+    }
+    this.trackSteps(game);
+  }
+
+  private trackTitanAudio(game: Game): void {
+    const boss = game.boss;
+    if (!boss || boss.wild !== 'emberTitan' || boss.state === 'purified' || boss.state === 'dead') {
+      this.titanPrevState = '';
+      this.titanPrevMode = '';
+      return;
+    }
+    const st = titanStateOf(boss);
+    const mode = st?.mode ?? '';
+    if (mode === 'drink' && this.titanPrevMode !== 'drink') {
+      this.deps.audio.play('steam', { x: boss.x, z: boss.z, gain: 0.75, pitch: 0.8 });
+    }
+    if (boss.state === 'stunned' && this.titanPrevState !== 'stunned') {
+      this.deps.audio.play('denied', { x: boss.x, z: boss.z, gain: 0.85, pitch: 0.8 });
+      this.bossWalkHintDone = true;
+    }
+    this.titanPrevState = boss.state;
+    this.titanPrevMode = mode;
+  }
+
+  private trackSteps(game: Game): void {
+    const h = game.activeHero();
+    if (h.down) {
+      this.resetSteps();
+      return;
+    }
+    if (Number.isFinite(this.stepX)) {
+      const moved = Math.hypot(h.x - this.stepX, h.z - this.stepZ);
+      if (moved > 0 && moved < 1.2) this.stepAccum += moved;
+    }
+    this.stepX = h.x;
+    this.stepZ = h.z;
+    if (this.stepAccum >= 1.05) {
+      this.stepAccum = 0;
+      this.deps.audio.play('footstep', { x: h.x, z: h.z, gain: 0.42, pitch: 0.8 });
+    }
+  }
+
+  private titanThirst(game: Game): number | null {
+    const boss = game.boss;
+    if (!boss || boss.wild !== 'emberTitan') return null;
+    const st = titanStateOf(boss);
+    if (!st) return null;
+    const interval = boss.phase === 3 ? TITAN_TUNING.drink.intervalPhase3 : TITAN_TUNING.drink.interval;
+    const remaining = st.mode === 'idle' ? st.drinkTimer : 0;
+    return Math.max(0, Math.min(1, 1 - remaining / interval));
+  }
+
   private syncHud(game: Game): void {
     if (this.mode !== 'playing' && this.mode !== 'transition' && this.mode !== 'ending') return;
     const { world, ui } = this.deps;
@@ -1530,6 +1625,9 @@ export class RunFlow {
       const plates = game.stageDef.boss.plates?.(game.boss);
       if (plates) this.hudBoss.plates = plates;
       else delete this.hudBoss.plates;
+      const thirst = this.titanThirst(game);
+      if (thirst === null) delete this.hudBoss.thirst;
+      else this.hudBoss.thirst = thirst;
     } else {
       this.hud.boss = null;
     }
@@ -1572,8 +1670,8 @@ export class RunFlow {
       objective = '';
     } else if (game.director.state === 'idle') {
       if (game.islet < 4) {
-        if (!this.startAwake && this.stageDef.id === 'caves' && !this.runSkipped) {
-          objective = 'Wake the crystal';
+        if (this.startGateWait && this.stageDef.startGateText) {
+          objective = this.stageDef.startGateText;
         } else {
           const next = game.islet + 1;
           objective = `Cross the bridge to ${this.stageDef.isletNames[next]}`;
@@ -1587,7 +1685,9 @@ export class RunFlow {
       objective = this.mode === 'ending' ? '' : this.stageDef.text.bossObjective;
     } else if (game.director.state === 'cleared') {
       objective =
-        curioAvailable && curio?.kind ? `The ${curioName(curio.kind)} glows nearby` : this.stageDef.text.clearing;
+        curioAvailable && curio?.kind
+          ? `The ${curioDisplayName(curio.kind)} glows nearby`
+          : this.stageDef.text.clearing;
     }
     this.hud.objective = objective;
 
@@ -1656,7 +1756,7 @@ export class RunFlow {
         const cy = world.heightAt(curio.x, curio.z) + 1.3;
         this.screenPos(curio.x, cy, curio.z, this.sc);
         this.hud.curioPrompt = this.hudCurio;
-        this.hudCurio.name = curioName(curio.kind);
+        this.hudCurio.name = curioDisplayName(curio.kind);
         this.hudCurio.text = curio.prompt;
         this.hudCurio.progress = Math.min(1, Math.max(0, curio.progress));
         this.hudCurio.screenX = this.sc.sx;
@@ -1754,6 +1854,7 @@ export class RunFlow {
       game.frame = frame;
       const scaled = dt * this.timescale;
       game.advance(scaled, realDt);
+      this.trackStageAudio(game);
       this.startArenaDetection(game);
       this.drainEvents(game);
       this.updateBloomProgress(game);
@@ -1778,6 +1879,7 @@ export class RunFlow {
       const used = live ? frame : this.blankFrame;
       game.frame = used;
       game.advance(dt * (live ? this.timescale : 1), realDt);
+      if (live) this.trackStageAudio(game);
       this.drainEvents(game);
       this.updateCamera(game, used, realDt);
       this.syncHud(game);
@@ -1791,7 +1893,10 @@ export class RunFlow {
       // cinematic framing toward the boss
       if (this.outcomeWon && game.boss) {
         const b = game.boss;
-        const s = this.stageDef.id === 'meadow' ? this.stairPoint(game) : b;
+        const s =
+          this.stageDef.id === 'meadow' || (this.stageDef.id === 'caves' && isStageReleased('ember'))
+            ? this.stairPoint(game)
+            : b;
         const cx = b.x + (s.x - b.x) * 0.45;
         const cz = b.z + (s.z - b.z) * 0.45;
         this.camTarget.set(cx, this.deps.world.heightAt(b.x, b.z) + 2.4, cz);
@@ -1824,7 +1929,7 @@ export class RunFlow {
 
   private registeredNextStage(): StageId | null {
     const next = this.stageDef.next;
-    if (!next) return null;
+    if (!next || !isStageReleased(next)) return null;
     try {
       stageById(next);
       return next;
@@ -1832,6 +1937,47 @@ export class RunFlow {
       return null;
     }
   }
+
+  private hasStageChoice(): boolean {
+    const { save } = this.deps;
+    for (const def of stageOrder()) {
+      if (def.id === 'meadow' || !isStageReleased(def.id)) continue;
+      if (isStageUnlocked(save, def.id)) return true;
+    }
+    return false;
+  }
+
+  private titleOptions(): {
+    tamed: WildId[];
+    bestSeconds: number | null;
+    tutorialDone: boolean;
+    unlockedStages?: StageId[];
+  } {
+    const { save } = this.deps;
+    const base = {
+      tamed: save.tamed.slice(),
+      bestSeconds: save.bestSeconds,
+      tutorialDone: save.tutorialDone,
+    };
+    if (isStageUnlocked(save, 'ember')) return { ...base, unlockedStages: ['ember'] };
+    return base;
+  }
+}
+
+function ruleHintSteps(rule: StageRule | null): readonly { text: string; done: boolean }[] | null {
+  if (!rule || !('hintSteps' in rule)) return null;
+  const fn = rule.hintSteps;
+  if (typeof fn !== 'function') return null;
+  return (fn as () => readonly { text: string; done: boolean }[])();
+}
+
+function echoSpotOf(def: StageDef): { x: number; z: number } | null {
+  if (!('echoSpot' in def)) return null;
+  const spot = def.echoSpot;
+  if (!spot || typeof spot !== 'object') return null;
+  if (!('x' in spot) || !('z' in spot)) return null;
+  if (typeof spot.x !== 'number' || typeof spot.z !== 'number') return null;
+  return { x: spot.x, z: spot.z };
 }
 
 function cavesRule(game: Game): { crystals: readonly { islet: number; lit: number }[] } | null {
@@ -1862,8 +2008,19 @@ function curioOf(game: Game): {
   return rule?.curio ?? null;
 }
 
-function curioName(kind: string | null): string {
-  return kind === 'pool' ? 'Glowing Pool' : kind === 'nest' ? 'Familiar Nest' : '';
+export function curioDisplayName(kind: string | null): string {
+  switch (kind) {
+    case 'pool':
+      return 'Glowing Pool';
+    case 'nest':
+      return 'Familiar Nest';
+    case 'brazier':
+      return 'Old Brazier';
+    case 'spring':
+      return 'Hot Spring';
+    default:
+      return '';
+  }
 }
 
 function arenaEnemyTotal(def: StageDef, islet: number): number {

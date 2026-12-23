@@ -435,7 +435,7 @@ export class AudioEngine implements AudioSystemExt {
 
   setMusicSet(set: MusicSet): Promise<void> {
     try {
-      if (set !== 'meadow' && set !== 'caves') return Promise.resolve();
+      if (set !== 'meadow' && set !== 'caves' && set !== 'ember') return Promise.resolve();
       this.musicSet = set;
       this.cancelRelease(set);
       if (!this.ready || !this.ctx || !this.manifestLoaded) {

@@ -1,4 +1,4 @@
-export type Mood = 'title' | 'meadow' | 'boss' | 'victory' | 'caves' | 'cavesBoss';
+export type Mood = 'title' | 'meadow' | 'boss' | 'victory' | 'caves' | 'cavesBoss' | 'ember' | 'emberBoss';
 
 export interface MoodParams {
   exposure: number;
@@ -80,6 +80,28 @@ export const MOODS: Record<Mood, MoodParams> = {
     bloomTint: [0.86, 0.92, 1.12],
     vignette: 0.42,
     grain: 0.018,
+  },
+  ember: {
+    exposure: 1.02,
+    contrast: 1.05,
+    saturation: 1.06,
+    shadowTint: [1.07, 0.96, 0.93],
+    highlightTint: [0.97, 1.0, 1.07],
+    bloom: 0.65,
+    bloomTint: [1.08, 0.94, 0.78],
+    vignette: 0.26,
+    grain: 0.014,
+  },
+  emberBoss: {
+    exposure: 1.02,
+    contrast: 1.1,
+    saturation: 1.1,
+    shadowTint: [1.07, 0.96, 0.93],
+    highlightTint: [0.97, 1.0, 1.07],
+    bloom: 0.65,
+    bloomTint: [1.08, 0.94, 0.78],
+    vignette: 0.34,
+    grain: 0.014,
   },
 };
 

@@ -61,6 +61,8 @@ import { addAssist, updateAssists, allyDamageStyle } from './assist.ts';
 import { disposeCaveAllies } from './caves/allies.ts';
 import { absorbHeroDamage, clearKitState, createKitState, kitStepPost, kitStepPre } from './caves/kits.ts';
 import type { KitState } from './caves/kits.ts';
+import { clearEmberKitState, createEmberKitState, emberKitStep } from './ember/kits.ts';
+import type { EmberKitState } from './ember/kits.ts';
 import { MEADOW } from './stages/meadow.ts';
 import type { StageDef, StageRule } from './stages/types.ts';
 import { Director } from './director.ts';
@@ -218,6 +220,7 @@ export class Game {
 
   team: import('../core/contracts.ts').PlayableId[] = ['cinderKit', 'cometPup', 'rippleDrake'];
   kits: KitState;
+  emberKits: EmberKitState;
 
   constructor(
     deps: SimDeps,
@@ -239,6 +242,7 @@ export class Game {
     this.steamHandler = (x: number, z: number) => this.onWorldSteam(x, z);
     this.world.onSteam = this.steamHandler;
     this.kits = createKitState();
+    this.emberKits = createEmberKitState();
     this.resetRun(seed);
   }
 
@@ -268,6 +272,7 @@ export class Game {
     this.arenaLocked = false;
     this.heroes = createHeroStates(this.team);
     clearKitState(this);
+    clearEmberKitState(this);
     this.activeIndex = 0;
     this.assists = [];
     this.enemies = [];
@@ -359,6 +364,7 @@ export class Game {
     if (this.disposed) return;
     this.disposed = true;
     clearKitState(this);
+    clearEmberKitState(this);
     if (this.abilityTelegraph) {
       this.abilityTelegraph.destroy();
       this.abilityTelegraph = null;
@@ -584,7 +590,8 @@ export class Game {
   spawnEnemyAt(wild: WildId, islet: number): EnemyState {
     const isl = this.isletCenter(islet);
     const h = this.activeHero();
-    for (let tries = 0; tries < 24; tries++) {
+    const radius = TUNING.enemies[wild].radius;
+    for (let tries = 0; tries < 64; tries++) {
       const ang = this.rng() * Math.PI * 2;
       const rr = isl.radius * (0.42 + this.rng() * 0.3);
       const x = isl.x + Math.sin(ang) * rr;
@@ -592,10 +599,10 @@ export class Game {
       if (!this.world.isWalkable(x, z)) continue;
       if (!this.withinArena(x, z, 1.0)) continue;
       if (dist(x, z, h.x, h.z) < 4.5) continue;
+      if (this.rule?.blocksSpawn?.(x, z, radius)) continue;
       return this.spawnEnemy(wild, x, z);
     }
-    const ang = this.rng() * Math.PI * 2;
-    return this.spawnEnemy(wild, isl.x + Math.sin(ang) * 3, isl.z + Math.cos(ang) * 3);
+    return this.spawnEnemy(wild, isl.x, isl.z);
   }
 
   spawnBoss(): BossState {
@@ -648,8 +655,17 @@ export class Game {
     triggerSteamImpl(this, x, z, radius, quiet);
   }
 
-  addPuddle(x: number, z: number, r: number, _dur = 0, _source = 'water'): void {
+  soak(x: number, z: number, r: number): void {
     this.world.soak(x, z, r);
+    this.rule?.onSoak?.(this, x, z, r);
+  }
+
+  abilityArea(x: number, z: number, radius: number, element: Element): void {
+    this.rule?.onAbility?.(this, x, z, radius, element);
+  }
+
+  addPuddle(x: number, z: number, r: number, _dur = 0, _source = 'water'): void {
+    this.soak(x, z, r);
   }
 
   addHealPool(x: number, z: number, r: number, dur: number, healPerSec: number): void {
@@ -709,7 +725,7 @@ export class Game {
   onWaveStarted(islet: number, _waveIndex: number): void {
     if (this.stageDef.startPuddles && islet === 2) {
       const c = this.isletCenter(2);
-      this.world.soak(c.x, c.z, 4.5);
+      this.soak(c.x, c.z, 4.5);
       this.vfx.burst('waterBurst', { x: c.x, y: this.world.heightAt(c.x, c.z) + 0.3, z: c.z } as never, {
         radius: 4.5,
         color: 0x3b9cf6,
@@ -717,7 +733,7 @@ export class Game {
     }
   }
 
-  findSpawnPos(preferX: number, preferZ: number, minHeroDist = 3.4): { x: number; z: number } {
+  findSpawnPos(preferX: number, preferZ: number, minHeroDist = 3.4, radius = 0.75): { x: number; z: number } {
     const isl = this.isletCenter(this.islet);
     const hero = this.activeHero();
     const maxR = Math.max(3, this.arenaBaseRadius - 1.2);
@@ -725,6 +741,7 @@ export class Game {
       if (!this.world.isWalkable(x, z)) return false;
       if (Math.hypot(x - isl.x, z - isl.z) > maxR) return false;
       if (Math.hypot(x - hero.x, z - hero.z) < minHeroDist) return false;
+      if (this.rule?.blocksSpawn?.(x, z, radius)) return false;
       return true;
     };
     if (ok(preferX, preferZ)) return { x: preferX, z: preferZ };
@@ -762,6 +779,7 @@ export class Game {
         const x = isl.x + Math.sin(ang) * rr;
         const z = isl.z + Math.cos(ang) * rr;
         if (!this.world.isWalkable(x, z)) continue;
+        if (this.rule?.blocksSpawn?.(x, z, TUNING.crystals.radius)) continue;
         if (this.crystals.some((c) => dist(c.x, c.z, x, z) < 2.2)) continue;
         const kind: CrystalState['kind'] = placed % 2 === 0 ? 'heal' : 'mote';
         this.crystals.push({
@@ -814,6 +832,7 @@ export class Game {
     this.vfx.burst('lightBurst', { x: c.x, y: py + 0.6, z: c.z } as never, { radius: 1.2, color });
     this.vfx.burst('purify', { x: c.x, y: py + 0.5, z: c.z } as never, { radius: 1.0 });
     sfx(this, 'lightBurst', c.x, c.z, 0.55, c.kind === 'heal' ? 1.1 : 1.35);
+    if (this.rule?.blocksSpawn?.(c.x, c.z, 0.35)) return;
     this.drops.push({ id: this.nextId++, x: c.x, z: c.z, kind: c.kind, t: 0, alive: true });
   }
 
@@ -1026,6 +1045,7 @@ export class Game {
   stepFixed(dt: number): void {
     if (this.mode !== 'playing') {
       clearKitState(this);
+      clearEmberKitState(this);
       return;
     }
     kitStepPre(this, dt);
@@ -1087,7 +1107,7 @@ export class Game {
     if (prevE > 0 && prevActive.cooldowns.e <= 0) this.abilityReady(prevActive, 'e');
     this.tameTarget = null;
     updateActiveHero(this, this.frame, dt);
-
+    emberKitStep(this, dt);
     this.director.update(this, dt);
     updateEnemies(this, dt);
     updateAssists(this, dt);
@@ -1112,6 +1132,7 @@ export class Game {
     this.flushImpact();
     if (this.mode !== 'playing') {
       clearKitState(this);
+      clearEmberKitState(this);
       return;
     }
     kitStepPost(this, dt);
@@ -1550,6 +1571,7 @@ export class Game {
         }
       }
       const halfW = w.width * 0.5;
+      this.abilityArea(w.x, w.z, halfW, 'water');
       if (w.phase === 'push') {
         for (const c of this.crystals) {
           if (c.alive && dist(c.x, c.z, w.x, w.z) <= halfW + c.radius) {
@@ -1628,6 +1650,7 @@ export class Game {
         0.55
       );
       if (s.friendly) {
+        this.abilityArea(s.x, s.z, s.radius, s.element);
         this.damageCrystalsAt(s.x, s.z, s.radius, s.damage);
         for (const e of this.enemies.slice()) {
           if (e.state === 'dead' || e.graceT > 0 || e.state === 'purified') continue;
@@ -1669,6 +1692,7 @@ export class Game {
         0.7
       );
       this.shake(0.2);
+      this.abilityArea(d.x, d.z, d.radius, d.element);
       this.damageCrystalsAt(d.x, d.z, d.radius, d.damage);
       for (const e of this.enemies.slice()) {
         if (e.state === 'dead' || e.graceT > 0 || e.state === 'purified') continue;
@@ -1746,6 +1770,7 @@ export class Game {
         const py = this.world.heightAt(t.x, t.z);
         this.vfx.burst('windBurst', { x: t.x, y: py + 0.45, z: t.z } as never, { radius: t.radius, color: 0x22d3ee });
         sfx(this, 'windCast', t.x, t.z, 0.3, 1.15);
+        this.abilityArea(t.x, t.z, t.radius, 'wind');
       }
       for (const e of this.enemies.slice()) {
         if (e.state === 'dead' || e.graceT > 0 || e.state === 'purified') continue;

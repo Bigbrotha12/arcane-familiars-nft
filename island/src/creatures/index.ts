@@ -17,13 +17,17 @@ export const STARTER_CREATURES: readonly CreatureId[] = [
   'meadowGuardian',
 ];
 
-/** Every creature in the game, including the Crystal Caves cast. */
+/** Every creature in the game, including the Crystal Caves and Ember Hollow casts. */
 export const CREATURE_IDS: readonly CreatureId[] = [
   ...STARTER_CREATURES,
   'driftshell',
   'geodig',
   'pingwing',
   'caveWarden',
+  'foxfire',
+  'basaltusk',
+  'kettletoad',
+  'emberTitan',
 ];
 
 const loaded = new Map<CreatureId, LoadedCreature>();
@@ -67,6 +71,7 @@ export function createCreature(id: CreatureId): CreatureView {
 }
 
 type PlateView = CreatureView & { setPlates?: (lit01: number) => void };
+type FurnaceView = CreatureView & { setFurnace?: (heat01: number, door01: number) => void };
 
 /** Dims the Cave Warden's crystal armour (1 = lit, 0 = dim). No-op for other creatures. */
 export function setCreaturePlates(view: CreatureView, lit01: number): void {
@@ -74,6 +79,13 @@ export function setCreaturePlates(view: CreatureView, lit01: number): void {
   if (p) p.call(view, lit01);
 }
 
+/** Sets the Ember Titan's furnace heat (0 ember, 1 white-hot) and door openness (0 closed, 1 open). No-op for others. */
+export function setCreatureFurnace(view: CreatureView, heat01: number, door01: number): void {
+  const f = (view as FurnaceView).setFurnace;
+  if (f) f.call(view, heat01, door01);
+}
+
 export const setPlates = setCreaturePlates;
+export const setFurnace = setCreatureFurnace;
 export { setCreatureLighting };
 export type { CreatureView };

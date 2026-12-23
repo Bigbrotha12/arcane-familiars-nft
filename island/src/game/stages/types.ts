@@ -34,6 +34,8 @@ export interface BossDef {
   name: string;
   subtitle: string;
   portrait: string;
+  /** Reactions and blows never stun or interrupt this boss; only its own weakness does. */
+  steadfast?: boolean;
   create(game: Game, x: number, z: number): BossState;
   update(game: Game, boss: BossState, dt: number): void;
   /** Multiplies incoming damage; 1 when absent. */
@@ -58,6 +60,16 @@ export interface StageRule {
   /** A hero, enemy or boss slammed the ground hard. Hits from the heroes' side never hurt heroes. */
   onHeavySlam?(game: Game, x: number, z: number, friendly?: boolean): void;
   onPerfectDodge?(game: Game, attackerId: number | null): void;
+  /** Water landed on the ground, whoever put it there. */
+  onSoak?(game: Game, x: number, z: number, radius: number): void;
+  /** A hero ability touched this circle. Called at most once per cast and place. */
+  onAbility?(game: Game, x: number, z: number, radius: number, element: Element): void;
+  /** Multiplies the knockback an enemy takes where it stands; 1 when absent. */
+  knockbackFactor?(game: Game, x: number, z: number): number;
+  /** Nothing may appear here: enemies, crystals, drops, curios. */
+  blocksSpawn?(x: number, z: number, radius: number): boolean;
+  /** The first bridge waits until this is true. A stage without it opens the bridge at once. */
+  startGateOpen?(game: Game): boolean;
   onArenaCleared?(game: Game, islet: number): void;
   onBossFreed?(game: Game): void;
   /** Destroys any warning views and leftovers the rule still owns. */
@@ -96,6 +108,10 @@ export interface StageDef {
   enemyHpMul: number;
   boss: BossDef;
   crystals: { kind: 'pickup' | 'resonance'; perIslet: readonly number[] };
+  /** Shown while the first bridge waits for startGateOpen. */
+  startGateText?: string;
+  /** Colours and light on the creatures. */
+  lighting: 'day' | 'cave' | 'ember';
   /** The start islet is awake from the beginning. */
   startLit: boolean;
   /** Puddles that are there from the start of an arena. */

@@ -377,6 +377,34 @@
         "sfx/rockfall_2.ogg"
       ],
       "loop": false
+    },
+    "lavaHarden": {
+      "files": [
+        "sfx/lavaHarden_1.ogg",
+        "sfx/lavaHarden_2.ogg"
+      ],
+      "loop": false
+    },
+    "glassShatter": {
+      "files": [
+        "sfx/glassShatter_1.ogg",
+        "sfx/glassShatter_2.ogg"
+      ],
+      "loop": false
+    },
+    "lavaSurge": {
+      "files": [
+        "sfx/lavaSurge_1.ogg",
+        "sfx/lavaSurge_2.ogg"
+      ],
+      "loop": false
+    },
+    "kettleWhistle": {
+      "files": [
+        "sfx/kettleWhistle_1.ogg",
+        "sfx/kettleWhistle_2.ogg"
+      ],
+      "loop": false
     }
   },
   "ambient": {
@@ -427,6 +455,49 @@
       "ambient": {
         "files": [
           "ambient/caves.ogg"
+        ],
+        "loop": true,
+        "duration": 24.0
+      }
+    },
+    "ember": {
+      "explore": {
+        "files": [
+          "music/ember_explore.ogg"
+        ],
+        "bpm": 60,
+        "beatsPerBar": 3,
+        "bars": 20,
+        "loop": true,
+        "duration": 60.0
+      },
+      "battle": {
+        "files": [
+          "music/ember_battle_base.ogg",
+          "music/ember_battle_intensity.ogg"
+        ],
+        "bpm": 128,
+        "beatsPerBar": 4,
+        "bars": 32,
+        "loop": true,
+        "stems": true,
+        "duration": 60.0
+      },
+      "boss": {
+        "files": [
+          "music/ember_boss_base.ogg",
+          "music/ember_boss_intensity.ogg"
+        ],
+        "bpm": 132,
+        "beatsPerBar": 4,
+        "bars": 40,
+        "loop": true,
+        "stems": true,
+        "duration": 72.7272
+      },
+      "ambient": {
+        "files": [
+          "ambient/ember.ogg"
         ],
         "loop": true,
         "duration": 24.0

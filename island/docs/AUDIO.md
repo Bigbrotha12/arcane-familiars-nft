@@ -35,13 +35,20 @@ sfx:name1,name2` bakes only the named SFX (used for v4's `--only
 sfx:gale,bloom`). `--only caves` re-bakes all Crystal Caves assets (five music
 files, `ambient/caves.ogg`, and `crystalChime` / `resonance` / `rockfall`) and
 leaves every meadow audio file untouched; `--only caves:music`,
-`--only caves:ambient` and `--only caves:sfx` narrow that to one group. The
-v2 sound updates were baked with `--only sfx`; v4 added `gale` and `bloom`
-with `--only sfx:gale,bloom` and left every other audio file byte-identical
-(SHA-256 checked); Crystal Caves was baked with `--only caves` and left all
-85 previously existing audio files byte-identical. A full bake now writes
-96 audio files plus `manifest.json` (11 new Crystal Caves files added
-6.57 MB across the pre-existing 8.85 MB).
+`--only caves:ambient` and `--only caves:sfx` narrow that to one group.
+`--only ember` re-bakes all Ember Hollow assets (five music files,
+`ambient/ember.ogg`, and `lavaHarden` / `glassShatter` / `lavaSurge` /
+`kettleWhistle`) and leaves every other audio file untouched;
+`--only ember:music`, `--only ember:ambient` and `--only ember:sfx` narrow
+that to one group. The v2 sound updates were baked with `--only sfx`; v4
+added `gale` and `bloom` with `--only sfx:gale,bloom` and left every other
+audio file byte-identical (SHA-256 checked); Crystal Caves was baked with
+`--only caves` and left all 85 previously existing audio files
+byte-identical; Ember Hollow was baked with `--only ember` and left all 96
+previously existing audio files and all existing manifest entries
+byte-identical (SHA-256 checked). A full bake now writes 110 audio files
+plus `manifest.json` (14 new Ember Hollow files added 6.30 MB across the
+pre-existing 15.43 MB).
 
 ## The theme and the score
 
@@ -71,6 +78,15 @@ explore, 0.34 for battle, 0.36 for boss, against the meadow's 1.5 s IR and
 0.20–0.30 wet) and a palette of celesta, glass (vibraphone), harp, low
 strings, cello, soft voice-oohs choir, low brass, tubular bells, wooden
 woodblocks/harps and stone-like taiko, tom and timpani percussion.
+
+Ember Hollow dresses the same eight-bar melody in **D mixolydian**: the G♯
+of the original becomes G (bar 3 `G5 A5 B5`), the chords become
+`D D C Bm G D/F# Em7 Am` (a ♭VII chord and a v→I modal cadence), and the
+fast 4/4 battle and boss variations use the same lowered seventh and `Am`
+ending. Its palette is dulcimer/santur-like plucks, warm horn/brass/
+trombone, cello and contrabass, low hand drums (congas, bongos, floor toms),
+off-beat anvil (ride bell, cowbell) and metal-bowl (open triangle) hits,
+with a short meadow-length 1.5 s reverb instead of the caves' long dark hall.
 
 ### Music files
 
@@ -119,9 +135,11 @@ caves battle and boss use the same linked-limiter stem-pair master.
 ### Crystal Caves music and ambience
 
 `manifest.json` keeps the existing `music`, `sfx`, `ambient` and `version`
-keys as they are and adds a top-level `sets.caves` object with `explore`,
-`battle`, `boss` entries shaped like the meadow music entries, plus
-`sets.caves.ambient` for the caves bed.
+keys as they are and adds a top-level `sets` object holding `sets.caves`
+and `sets.ember`, each with `explore`, `battle`, `boss` entries shaped like
+the meadow music entries plus an `ambient` bed. The Ember bake left every
+existing entry in `music`, `sfx`, `ambient` and `sets.caves` unchanged: it
+only appended the four new Ember SFX names to `sfx` and added `sets.ember`.
 
 | Cue | File(s) | Tempo / meter | Length | Arrangement |
 | --- | --- | --- | --- | --- |
@@ -161,6 +179,7 @@ resonators, short synthetic convolution reverb, and soft saturation.
 | Reactions & magic | `steam` ×2, `prism` ×2, `solarFlare` ×1, `gale` ×2, `bloom` ×2, `heal` ×2, `tameLoop` ×1, `tameSuccess` ×1, `bridge` ×1, `barrier` ×1, `arenaClear` ×1 | steam hiss/whistle, prism bell cascade, solar flare rising roar + boom + bright chord, `gale` is an airy rising band-pass suction into a soft low/mid burst with a gentle D-pentatonic shimmer and airy tail, `bloom` layers a warm low D note, a woody stick-slip creak, a leafy pop with rustle crackles; warm heal bells, `tameLoop` is a seamless 1.8 s circular rising purr (60→80 Hz) with D-pentatonic bells, `bridge`/`arenaClear` use D major chimes |
 | Boss & stings | `bossRoar` ×1, `bossCharge` ×1, `bossPhase` ×1, `victory` ×1, `defeat` ×1 | `bossRoar` is a layered saw/noise source through three swept formants with growl AM and sub; bossPhase adds boom, crash, dark choir cluster and bells; victory is a synthesised brass fanfare |
 | Crystal Caves | `crystalChime` ×2, `resonance` ×1, `rockfall` ×2 | `crystalChime` is a warm bell in D major / B minor pentatonic (B4–F♯5–B5 or D5–A5–D6, soft sine warmth and glass octave, 0.78 s); `resonance` answers with four staggered B-minor-7 bells (B4, D5, F♯5, A5) over octave shimmer and a deep B1/B2/D3/F♯3 body with sub thump, 1.42 s; `rockfall` layers a sharp crack, a falling band-passed whoosh, a stone crash with low thump and rubble crackles, 0.92–0.94 s |
+| Ember Hollow | `lavaHarden` ×2, `glassShatter` ×2, `lavaSurge` ×2, `kettleWhistle` ×2 | `lavaHarden` is a stuttering band-swept sizzle decaying into a clear glassy bell ring, 0.70 s; `glassShatter` is a low thump plus a smoothed bright burst and scattered glass-shard partials, 0.80 s; `lavaSurge` is a rising band-swept rush with sub rumble and rising bubbles, 1.40 s; `kettleWhistle` is a cute rising gliding whistle with soft second harmonic, vibrato and breath, strictly below 3 kHz, 1.20 s |
 
 Ambient bed: `ambient/meadow.ogg` — 24.0 s seamless stereo loop of rolling
 filtered-noise wind with gust LFOs and 14 panned multi-note birdsong chirps
@@ -168,7 +187,10 @@ filtered-noise wind with gust LFOs and 14 panned multi-note birdsong chirps
 circular buffer placement so the loop seam is continuous. It sits around
 −21 LUFS as a background bed rather than at the music's −16 LUFS.
 `ambient/caves.ogg` is the caves counterpart (drips with echoes, faint hum,
-far water, circular reverb), also 24.0 s and −21 LUFS.
+far water, circular reverb), also 24.0 s and −21 LUFS. `ambient/ember.ogg`
+is the Ember Hollow counterpart (deep slow lava rumble, sparse soft pops
+and crackles, far crater wind, circular warm reverb), also 24.0 s and
+−21 LUFS.
 
 ## Runtime (`src/audio/`)
 
@@ -490,6 +512,132 @@ tool):
 - **Bake verification:** `python3 scripts/bake-audio.py --only caves` exits
   with `Verification: all checks passed.`
 
+### Ember Hollow (e8a)
+
+Baked with `python3 scripts/bake-audio.py --only ember` (music, ambient and
+four new SFX). Every one of the 96 pre-existing audio files matched its
+SHA-256 before/after (`.cache/audio/e8a-pre-checksums.txt`; pre-bake manifest
+copy `.cache/audio/manifest-pre-e8a.json`). Existing entries in `music`,
+`sfx`, `ambient`, `sets.caves` and `version` are unchanged; the bake only
+appended the four Ember SFX names to `sfx` and added `sets.ember` with
+`explore`, `battle`, `boss` and `ambient`.
+
+#### Music cue plan
+
+| Cue | File(s) | Tempo / meter | Length | Arrangement |
+| --- | --- | --- | --- | --- |
+| Ember explore | `music/ember_explore.ogg` | 60 bpm, 3/4, 20 bars | 60.0 s loop | bars 0–1 dulcimer motif over soft horn/brass/cello pad and one hand drum; bars 2–9 dulcimer + santur plucks play `EMBER_THEME` over arpeggios, horn/brass pads, cello roots, sparse low congas/floor tom and off-beat anvil/metal bowl; bars 10–11 `C → Am` bridge; bars 12–19 reprise with cello lead an octave below the plucks and fuller off-beat metal/hand drums |
+| Ember battle | `music/ember_battle_base.ogg`, `music/ember_battle_intensity.ogg` | 128 bpm, 4/4, 32 bars | 60.0 s loop | A (`EMBER_FAST`), B (`EMBER_B_MELODY` over `G D/F# Em C G D C Am`), half-time hammer breakdown (`D D C D D C G Am`), A″. Base: contrabass 8th ostinato, cello ostinato (sustained in B), trombone/tuba/horn/warm-brass swells and stabs, dulcimer 8th arpeggios, low hand-drum groove, off-beat ride-bell/triangle/cowbell; intensity: cello lead + horn lead on the theme, dulcimer doubling B/A″, warm brass chords/stabs, warm strings, horn pad, extra hand drums and metal accents |
+| Ember boss | `music/ember_boss_base.ogg`, `music/ember_boss_intensity.ogg` | 132 bpm, 4/4, 40 bars | 72.7272 s loop | five 8-bar sections: A theme, heavier A theme, B lift, hammer-ritual breakdown (sparse giant timpani/floor-tom/anvil hits, low brass, dulcimer motif), A climax. Base: contrabass, cello, timpani, trombone, tuba, horns, hammered dulcimer plucks, low hand drums and off-beat anvil/metal bowl; intensity: cello lead + horn lead melodies, dulcimer doubling/arpeggios, warm brass, warm strings, horn pad, extra hand drums and metal accents |
+
+All tracks use the meadow 1.5 s short reverb (`EMBER_WET` explore 0.34,
+battle 0.24, boss 0.26) and warmth-tilted EQ (`EMBER_EQ`, treble shelves
+−10.5 dB at 4.2 kHz for explore and −4.5 dB at 5 kHz for battle/boss plus
+low-mids). Explore uses the circular limiter master; battle and boss use
+the linked-limiter stem-pair master so base + intensity sit at −16 LUFS.
+
+| File | Duration (s) | Peak dBFS | True peak dBTP | LUFS | Caves counterpart LUFS | Δ LU | Seam jump | Seam / p99.9 | Head / tail RMS dBFS | DC offset |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `music/ember_explore.ogg` | 60.000 | −0.99 | −0.98 | −16.00 | −16.00 | 0.00 | 0.00389 | 0.041 | −13.07 / −30.23 | 0.000011 |
+| `music/ember_battle_base.ogg` | 60.000 | −0.95 | −0.84 | −18.29 | −18.64 | +0.35 | 0.00099 | 0.019 | −17.87 / −28.83 | 0.000063 |
+| `music/ember_battle_intensity.ogg` | 60.000 | −6.50 | −6.49 | −19.84 | −19.05 | −0.79 | 0.00499 | 0.097 | −28.71 / −25.13 | 0.000002 |
+| `music/ember_boss_base.ogg` | 72.727 | −2.09 | −2.09 | −19.50 | −19.07 | −0.43 | 0.00191 | 0.040 | −14.21 / −25.16 | 0.000068 |
+| `music/ember_boss_intensity.ogg` | 72.727 | −5.51 | −5.51 | −18.68 | −18.12 | −0.56 | 0.00338 | 0.056 | −29.42 / −24.68 | 0.000002 |
+| `ambient/ember.ogg` | 24.000 | −4.58 | −4.58 | −21.00 | caves ambient −21.14 (meadow −21.05) | +0.14 (+0.05) | 0.00453 | 0.641 | −19.41 / −20.91 | 0.000027 |
+
+- **Loudness within 1 LU of every caves counterpart:** every music track is
+  within 0.79 LU (explore 0.00, battle base +0.35, battle intensity −0.79,
+  boss base −0.43, boss intensity −0.56); stem pairs **base + intensity**
+  measure `ember_battle` −16.06 LUFS / −1.29 dBTP (caves_battle −16.02,
+  Δ −0.04 LU) and `ember_boss` −16.05 LUFS / −1.59 dBTP (caves_boss −16.03,
+  Δ −0.02 LU). `ambient/ember.ogg` is −21.00 LUFS, within 0.14 LU of
+  `ambient/caves.ogg` (−21.14) and 0.05 LU of `ambient/meadow.ogg`
+  (−21.05). These limits are enforced by the bake summary.
+- **No clipping, clean DC:** every file peaks below −0.94 dBFS with true peak
+  at or below −0.84 dBTP; DC offsets ≤ 0.00007 across Ember music/ambient.
+- **Loop seams:** jump/p99.9 ratios 0.019–0.097 for music and 0.641 for the
+  ambient (all `loop_ok = true`; the ambient's last/first samples continue
+  smoothly: 0.03442, 0.03490, 0.03522, 0.03548 → 0.03495, 0.03498,
+  0.03490, 0.03471 in the left channel). Ember explore's large head/tail RMS span is the
+  loop's transient-framed intro downbeat versus the decaying reprise tail,
+  not a seam step; the seam jump is 0.00389 against normal sample deltas.
+- **Melody presence:** `ember_explore` 30/30 theme notes, `ember_battle`
+  112/112 (A, B, A″), `ember_boss` 153/153 (A, A, B, A).
+- **Spectrograms** (`.cache/audio/spectrograms/ember_explore.png`,
+  `ember_battle_base.png`, `ember_battle_intensity.png`,
+  `ember_boss_base.png`, `ember_boss_intensity.png`, `ember.png`): visible
+  pluck/horn/cello harmonic lines and vertical dulcimer plucks in explore,
+  section changes at 15/30/45 s in battle/boss, the darker sparse breakdown
+  in both intensity stems, and the ambient's steady low rumble band
+  (<150 Hz), slow swell bands, sparse vertical pop/crackle transients and
+  dark high frequencies. Octave-band balance is close to the caves tracks
+  after the warmth EQ (e.g. ember_battle_base vs caves_battle_base in
+  20–120/120–500/500–2k/2–5k/5–12k/12–22k Hz: −2.8/−4.5/−9.5/−18.6/−29.2/
+  −44.9 vs −3.3/−4.1/−8.8/−20.6/−30.6/−45.1 dB rel).
+
+#### `ambient/ember.ogg`
+
+24.0 s seamless stereo loop at −21.00 LUFS. Components are all written
+circularly: deep slow lava rumble (low-band noise around 42 Hz plus
+breathing 36/48/54/72 Hz sub tones with integer-cycle 1–3 cycles/loop
+swells), sparse wrapped lava pops with soft low-mid crackles (16 pops +
+34 ticks/24 s), far crater wind (band-passed noise around 260 Hz with slow
+2/5/9 cycles/loop gusts plus a faint 900 Hz air column) and a circular
+1.7 s warm reverb, each channel with small L/R offsets. There is no
+constant hiss: energy is predominantly low (octave bands 0–60/60–150/
+150–400/400–1000/1000–2500/2500–5000/5000–12000/>12k Hz:
+−1.3/−7.2/−12.8/−17.0/−32.8/−55.7/−63.0/−74.1 dB rel) and 0.4 s windows
+above 4 kHz measure median −91.1 dBFS (p10 −106.5, p90 −76.1, min −109.8,
+max −72.7 dBFS), with the high-band energy appearing only in sparse
+crackles/pops (large window-to-window spread), not a steady noise floor.
+
+#### New SFX (both variants measured)
+
+| File | Duration (s) | Peak dBFS | True peak dBTP | LUFS | RMS dBFS | DC offset | Size |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `sfx/lavaHarden_1.ogg` | 0.6971 | −2.13 | −1.75 | −14.10 | −16.06 | 0.000026 | 10.9 KB |
+| `sfx/lavaHarden_2.ogg` | 0.6971 | −2.53 | −2.43 | −12.61 | −15.04 | 0.000023 | 10.9 KB |
+| `sfx/glassShatter_1.ogg` | 0.7971 | −2.13 | −2.14 | −18.20 | −16.42 | 0.000062 | 11.2 KB |
+| `sfx/glassShatter_2.ogg` | 0.7971 | −1.71 | −1.66 | −18.37 | −16.17 | 0.000342 | 11.5 KB |
+| `sfx/lavaSurge_1.ogg` | 1.4000 | −1.49 | −1.46 | −15.57 | −14.80 | 0.000119 | 16.9 KB |
+| `sfx/lavaSurge_2.ogg` | 1.4000 | −2.05 | −2.04 | −15.72 | −15.04 | 0.000033 | 16.7 KB |
+| `sfx/kettleWhistle_1.ogg` | 1.2000 | −2.50 | −2.50 | −10.67 | −10.90 | 0.000105 | 8.1 KB |
+| `sfx/kettleWhistle_2.ogg` | 1.2000 | −2.47 | −2.47 | −10.56 | −10.81 | 0.000147 | 8.2 KB |
+
+- `lavaHarden` (0.70 s): band-swept stuttering sizzle noise with granular
+  crackles for the first ~0.25 s, handing over to a clear glassy bell ring
+  of D6/A6/D7 (variant 2: E6/B6/E7) partials with 2× and 2.76× glass
+  partials. 50 ms spectral centroid moves from ~4.3 kHz sizzle to a steady
+  ~1.6 kHz ring; dominant band 500–2000 Hz; decays cleanly by 0.70 s.
+- `glassShatter` (0.80 s): 44→124 Hz low thump with a soft second harmonic,
+  shaped 1.2–4.8 kHz burst and 600–2800 Hz body, 20–24 short glass-shard
+  partials (D-major pentatonic highs with a 2.37× inharmonic partial) and
+  two soft tinkle bursts, low-passed at 5.4 kHz. Energy by band is
+  0–120 Hz −2.4 dB rel, 500–2000 −5.2, 2–4k −10.0, 4–8k −21.8, >8k −39.8
+  (bright but smooth, not harsh).
+- `lavaSurge` (1.40 s): rising SVF band-pass rush sweeping ~130→1050 Hz
+  under a swelling envelope, 50→90 Hz rising sub rumble, 36–42 rising
+  bubbles and 26–30 crackles; 50 ms RMS climbs from about −30 dBFS in the
+  first 0.1 s to −15 dBFS around 0.8–1.15 s and ends near −14 dBFS, and the
+  sweep visibly rises in the spectrogram.
+- `kettleWhistle` (1.20 s): gliding sine with soft second harmonic,
+  5.8–6.2 Hz vibrato, small end lift, soft breath/chuff noise and damped
+  short reverb, low-passed steeply at 1.75 kHz. Pitch rises 590→890 Hz
+  (variant 2: 630→940 Hz), the 50 ms spectral centroid rises from ~611 Hz
+  to ~890 Hz (2: ~657→949 Hz) over the track (~865 Hz at 0.8 s in variant 1),
+  and it is genuinely below 3 kHz: measured maximum
+  frequency above −80 dB of peak is 2713 Hz (variant 2: 2855 Hz), energy
+  above 3 kHz is −119.7 dB relative (variant 2: −118.0 dB), peak −2.5 dBFS.
+
+#### Size and verification
+
+- **Size:** added 14 audio files (6,295,332 bytes) plus 1,473 manifest bytes =
+  **6,296,805 bytes (6.30 MB)**, under the 7 MB budget. `public/audio/` now
+  totals 21,723,058 bytes (21.72 MB) in 111 files: 19 music, 88 SFX files
+  across 50 names, 3 ambience, `manifest.json`.
+- **Bake verification:** `python3 scripts/bake-audio.py --only ember` exits
+  with `Verification: all checks passed.`
+
 ### Known limits
 
 - Everything was verified by measurement and spectrogram inspection, not by
@@ -510,3 +658,19 @@ tool):
 - `gale` and `bloom` were likewise tuned by measured level/spectrum, not by
   ear; `bloom` has more low-frequency RMS than `prism` at a similar LUFS
   because of its sustained warm low note.
+- Ember Hollow music, ambience and SFX were also verified by measurement
+  and spectrogram inspection, not by listening. `ember_battle_intensity` is
+  at the wide end of the ±1 LU window (−0.79 LU vs caves intensity) because
+  the melodies live on cello/horn while the base carries the low end.
+- `ambient/ember.ogg`'s seam jump/p99.9 ratio (0.641) is higher than the
+  caves (0.396) and meadow (0.353) beds though still below its own p99.9
+  adjacent-sample delta (loop_ok true); it comes from low-frequency rumble
+  slope at the wrap, not a step.
+- `kettleWhistle` is a sustained tone (unlike the decaying chimes), so with
+  the shared peak-normalisation convention it measures −10.7 LUFS; its
+  runtime gain in `SFX_GAIN` should keep it sweet rather than dominant.
+- Ember explore keeps more 2–12 kHz energy than caves explore even after
+  the warmth EQ (relative octave bands 2–5 kHz −12.1 vs −16.5 dB, 5–12 kHz
+  −28.0 vs −32.9 dB), coming from dulcimer/santur pluck attack; its 12–22
+  kHz air band matches the caves' (−56.5 dB rel) and it has no harsh
+  narrow resonance.

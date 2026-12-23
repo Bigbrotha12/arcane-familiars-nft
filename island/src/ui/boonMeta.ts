@@ -24,6 +24,10 @@ export const BOON_ICONS: Record<string, IconName> = {
   bramblePact: 'boonBramblePact',
   prismHeart: 'boonPrismHeart',
   chainSpark: 'boonChainSpark',
+  slowGlass: 'boonSlowGlass',
+  bigBang: 'boonBigBang',
+  fireWalker: 'boonFireWalker',
+  glassblower: 'boonGlassblower',
 };
 
 export function boonIconName(id: string): IconName {

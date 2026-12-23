@@ -14,6 +14,9 @@ export const ENEMY_COLORS: Record<WildId, number> = {
   driftshell: 0x5fd4c4,
   geodig: 0xffd15c,
   pingwing: 0x7c8cf0,
+  foxfire: 0xff7a3c,
+  basaltusk: 0xc98a4b,
+  kettletoad: 0x4fb7c9,
 };
 
 export const WILD_BEHAVIOURS: Partial<Record<WildId, WildBehaviour>> = {};
@@ -39,6 +42,12 @@ const ENEMY_TRAITS: Partial<Record<WildId, Partial<EnemyTraits>>> = {
   honeyguard: {
     armorFactor: TUNING.enemies.honeyguard.armorFactor,
     frontalDot: TUNING.enemies.honeyguard.frontalDot,
+    rootImmune: true,
+    carryImmune: true,
+  },
+  basaltusk: {
+    armorFactor: TUNING.enemies.basaltusk.armorFactor,
+    frontalDot: TUNING.enemies.basaltusk.frontalDot,
     rootImmune: true,
     carryImmune: true,
   },

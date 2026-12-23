@@ -4,6 +4,9 @@ import {
   Mesh,
   OctahedronGeometry,
   RingGeometry,
+  CircleGeometry,
+  CylinderGeometry,
+  ShaderMaterial,
   MeshStandardMaterial,
   MeshBasicMaterial,
   BackSide,
@@ -15,7 +18,7 @@ import { ELEMENT_COLOR } from './core/contracts.ts';
 import { loadCreatures, ensureCreatures, createCreature, setCreatureLighting } from './creatures/index.ts';
 import { createWorld, createWorldHost } from './world/index.ts';
 import type { StageDef } from './game/stages/types.ts';
-import type { StageViews } from './view/common.ts';
+import type { StageViews, ViewDeps } from './view/common.ts';
 import type { CrystalStair } from './view/stair.ts';
 import { createStage } from './stage/index.ts';
 import { createVfx } from './vfx/index.ts';
@@ -26,7 +29,8 @@ import { InputManager } from './game/input.ts';
 import { createInputFrame } from './game/entities.ts';
 import type { InputFrame } from './game/entities.ts';
 import { FIXED_DT, HERO_ORDER, PLAYABLE_ORDER, PLAYABLES, TITLE_ORBIT_SPEED, TUNING } from './game/tuning.ts';
-import { isPlayableTeam, loadSave } from './game/save.ts';
+import { isPlayableTeam, isStageId, loadSave } from './game/save.ts';
+import { isStageReleased } from './game/stages/index.ts';
 import { wrapAngle } from './game/util.ts';
 import { allyColor, allyHoverY } from './game/assist.ts';
 import { damageEnemy, damageHero, downHero, reviveLongestDown } from './game/combat.ts';
@@ -47,7 +51,8 @@ const skipTo =
     ? Math.max(0, Math.min(4, Math.floor(Number(skipParam))))
     : null;
 const stageParam = params.get('stage');
-const bootStage: StageId = stageParam === 'caves' ? 'caves' : 'meadow';
+const bootStage: StageId =
+  isStageId(stageParam) && (import.meta.env.DEV || isStageReleased(stageParam)) ? stageParam : 'meadow';
 const forceStory = params.get('story') === '1';
 const teamParam = params.get('team');
 const urlTeamRaw = teamParam
@@ -794,20 +799,212 @@ function updateWorldAndAudio(realDt: number, frameIn: InputFrame): void {
 }
 
 // --- stage swapping ---
-let cavesViews: StageViews | null = null;
+interface StageLightingSetter {
+  setLighting(mode: StageDef['lighting']): void;
+}
+const lightingSetter: StageLightingSetter = { setLighting: setCreatureLighting };
+type StageViewFactory = (deps: ViewDeps) => StageViews;
+const STAGE_VIEW_FACTORIES: Record<StageId, (() => Promise<StageViewFactory | null>) | null> = {
+  meadow: null,
+  caves: async () => {
+    const mod = await import('./view/caves.ts');
+    return (deps) => mod.createCavesViews(deps);
+  },
+  ember: async () => {
+    const mod = await import('./view/ember.ts');
+    return (deps) => mod.createEmberViews(deps);
+  },
+};
+let stageViews: StageViews | null = null;
 let kitViews: StageViews | null = null;
 let stair: CrystalStair | null = null;
 let stairShown = false;
+let warmGlow: WarmGlow | null = null;
+let warmGlowShown = false;
 let prepareToken = 0;
 
+interface WarmGlow {
+  open(x: number, z: number): void;
+  update(dt: number): void;
+  hide(): void;
+  dispose(): void;
+}
+
+const WARM_GLOW_VERT = /* glsl */ `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+
+const WARM_GLOW_FRAG = /* glsl */ `
+precision highp float;
+uniform float uTime;
+uniform float uPart;
+varying vec2 vUv;
+void main() {
+  vec2 w = (vUv - 0.5) * 2.0;
+  float r = length(w);
+  float ang = atan(w.y, w.x);
+  float open = smoothstep(0.03, 0.86, uPart);
+  float jag = 1.0 + 0.065 * sin(ang * 5.0 + 0.4) + 0.04 * sin(ang * 9.0 - 1.1) + 0.02 * sin(ang * 15.0 + 2.0);
+  float edge = (0.8 * open + 0.05) * jag;
+  if (r > edge + 0.11) discard;
+  float inside = 1.0 - smoothstep(edge - 0.12, edge + 0.02, r);
+  float rim = exp(-pow((r - edge) * 14.0, 2.0)) * step(0.02, edge);
+  float lip = 1.0 - smoothstep(0.015, 0.075, abs(r - edge - 0.06));
+  float depth = clamp(r / max(edge, 0.001), 0.0, 1.0);
+  vec3 pit = vec3(0.2, 0.045, 0.012);
+  vec3 mid = vec3(0.86, 0.3, 0.07);
+  vec3 hot = vec3(1.0, 0.67, 0.22);
+  vec3 core = vec3(1.0, 0.9, 0.6);
+  vec3 col = mix(hot, mid, smoothstep(0.35, 1.0, depth));
+  col = mix(pit, col, inside);
+  col = mix(col, core, smoothstep(0.58, 0.0, depth) * 0.55);
+  col = mix(col, hot, rim * 0.75);
+  col = mix(col, vec3(0.05, 0.015, 0.02), lip * 0.85);
+  col *= 0.84 + 0.16 * sin(uTime * 2.4 - depth * 9.0);
+  float alpha = max(max(inside * 0.96, rim * 0.9), lip * 0.85) * smoothstep(0.0, 0.24, uPart);
+  if (alpha < 0.01) discard;
+  gl_FragColor = vec4(col, alpha);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
+`;
+
+const WARM_GLOW_BEAM_VERT = /* glsl */ `
+varying vec2 vUv;
+varying vec3 vWorld;
+void main() {
+  vUv = uv;
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorld = wp.xyz;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+`;
+
+const WARM_GLOW_BEAM_FRAG = /* glsl */ `
+precision highp float;
+uniform float uTime;
+uniform float uPart;
+varying vec2 vUv;
+void main() {
+  float v = vUv.y;
+  float fade = smoothstep(0.0, 0.16, v) * (1.0 - smoothstep(0.25, 1.0, v));
+  float streak = 0.66 + 0.34 * sin(vUv.x * 24.0 + uTime * 1.4 + sin(v * 6.0 + uTime * 0.7) * 1.4);
+  vec3 col = mix(vec3(1.0, 0.42, 0.12), vec3(1.0, 0.82, 0.42), fade);
+  float a = fade * streak * 0.17 * smoothstep(0.15, 0.85, uPart);
+  if (a < 0.004) discard;
+  gl_FragColor = vec4(col * 1.1, a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
+`;
+
+/** The warm glow opening below the caves' freed guardian: the way to Ember Hollow. */
+function createWarmGlow(): WarmGlow {
+  const group = new Group();
+  group.name = 'ember_warm_glow';
+  group.visible = false;
+  stage.scene.add(group);
+  const uTime = { value: 0 };
+  const uPart = { value: 0 };
+  const discMat = new ShaderMaterial({
+    uniforms: { uTime, uPart },
+    vertexShader: WARM_GLOW_VERT,
+    fragmentShader: WARM_GLOW_FRAG,
+    transparent: true,
+    depthWrite: false,
+    depthTest: true,
+    side: DoubleSide,
+  });
+  const disc = new Mesh(new CircleGeometry(3.4, 40), discMat);
+  disc.rotation.x = -Math.PI / 2;
+  disc.renderOrder = 3;
+  disc.frustumCulled = false;
+  group.add(disc);
+  const lipMat = new MeshBasicMaterial({
+    color: 0x2a1008,
+    transparent: true,
+    opacity: 0.72,
+    side: DoubleSide,
+    depthWrite: false,
+  });
+  const lip = new Mesh(new RingGeometry(3.25, 3.85, 40), lipMat);
+  lip.rotation.x = -Math.PI / 2;
+  lip.position.y = 0.005;
+  lip.renderOrder = 2;
+  lip.frustumCulled = false;
+  group.add(lip);
+  const beamMat = new ShaderMaterial({
+    uniforms: { uTime, uPart },
+    vertexShader: WARM_GLOW_BEAM_VERT,
+    fragmentShader: WARM_GLOW_BEAM_FRAG,
+    transparent: true,
+    depthWrite: false,
+    depthTest: true,
+    side: DoubleSide,
+    blending: AdditiveBlending,
+  });
+  const beam = new Mesh(new CylinderGeometry(2.0, 1.35, 3.2, 24, 1, true), beamMat);
+  beam.position.y = 1.6;
+  beam.renderOrder = 3;
+  beam.frustumCulled = false;
+  group.add(beam);
+  let visible = false;
+  let elapsed = 0;
+  let disposed = false;
+  let groundY = 0;
+  return {
+    open(x: number, z: number): void {
+      if (disposed) return;
+      groundY = world.heightAt(x, z);
+      group.position.set(x, groundY + 0.07, z);
+      group.visible = true;
+      visible = true;
+      elapsed = 0;
+      uTime.value = 0;
+      uPart.value = 0;
+    },
+    update(dt: number): void {
+      if (disposed || !visible) return;
+      const step = Math.min(0.1, Math.max(0, Number.isFinite(dt) ? dt : 0));
+      elapsed += step;
+      uTime.value = elapsed;
+      uPart.value = Math.min(1, elapsed / 1.7);
+    },
+    hide(): void {
+      if (disposed) return;
+      visible = false;
+      group.visible = false;
+    },
+    dispose(): void {
+      if (disposed) return;
+      disposed = true;
+      visible = false;
+      stage.scene.remove(group);
+      disc.geometry.dispose();
+      discMat.dispose();
+      lip.geometry.dispose();
+      lipMat.dispose();
+      beam.geometry.dispose();
+      beamMat.dispose();
+    },
+  };
+}
+
 function disposeStageViews(): void {
-  cavesViews?.dispose();
-  cavesViews = null;
+  stageViews?.dispose();
+  stageViews = null;
   kitViews?.dispose();
   kitViews = null;
   stair?.dispose();
   stair = null;
   stairShown = false;
+  warmGlow?.dispose();
+  warmGlow = null;
+  warmGlowShown = false;
 }
 
 async function warmShaders(): Promise<void> {
@@ -834,6 +1031,7 @@ async function createSharedViews(id: StageId, token: number): Promise<void> {
   const viewDeps = { scene: stage.scene, world, quality };
   kitViews = kitsMod.createKitViews(viewDeps);
   if (stairMod) stair = stairMod.createCrystalStair(viewDeps);
+  if (id === 'caves' && isStageReleased('ember')) warmGlow = createWarmGlow();
 }
 
 async function prepareStage(def: StageDef, signal?: AbortSignal): Promise<void> {
@@ -857,12 +1055,12 @@ async function prepareStage(def: StageDef, signal?: AbortSignal): Promise<void> 
   }
   disposeStageViews();
   world.swap(next);
-  setCreatureLighting(def.id === 'caves' ? 'cave' : 'day');
-  if (def.id === 'caves') {
-    const viewDeps = { scene: stage.scene, world, quality };
-    const cavesMod = await import('./view/caves.ts');
+  lightingSetter.setLighting(def.lighting);
+  const loadViews = STAGE_VIEW_FACTORIES[def.id];
+  if (loadViews) {
+    const factory = await loadViews();
     if (stale()) return;
-    cavesViews = cavesMod.createCavesViews(viewDeps);
+    if (factory) stageViews = factory({ scene: stage.scene, world, quality });
   }
   await createSharedViews(def.id, token);
   if (stale()) return;
@@ -1297,7 +1495,7 @@ async function boot(): Promise<void> {
       if (run.game) {
         for (const g of run.game.gone) goneById.set(g.id, { kind: g.kind, x: g.x, z: g.z, yaw: g.yaw });
       }
-      cavesViews?.clear();
+      stageViews?.clear();
       kitViews?.clear();
       stage.snap();
     }
@@ -1311,11 +1509,15 @@ async function boot(): Promise<void> {
     const titleNow = run.mode === 'title';
     if (titleNow) {
       if (!wasTitle) {
-        cavesViews?.clear();
+        stageViews?.clear();
         kitViews?.clear();
         if (stair) {
           stair.hide();
           stairShown = false;
+        }
+        if (warmGlow) {
+          warmGlow.hide();
+          warmGlowShown = false;
         }
       }
       if (heroRing) heroRing.visible = false;
@@ -1333,10 +1535,10 @@ async function boot(): Promise<void> {
         const alpha = run.game.alpha;
         syncGameViews(run.game, rawDt, alpha);
         syncPickupViews(run.game, rawDt, nowSec);
-        cavesViews?.sync(run.game, rawDt, nowSec);
+        stageViews?.sync(run.game, rawDt, nowSec);
         kitViews?.sync(run.game, rawDt, nowSec);
       } else {
-        cavesViews?.clear();
+        stageViews?.clear();
         kitViews?.clear();
       }
       if (stair) {
@@ -1351,6 +1553,21 @@ async function boot(): Promise<void> {
         } else if (stairShown) {
           stair.hide();
           stairShown = false;
+        }
+      }
+      if (warmGlow) {
+        const showGlow =
+          !!run.game && run.stageId === 'caves' && run.game.mode === 'victory' && isStageReleased('ember');
+        if (showGlow) {
+          if (!warmGlowShown && run.game) {
+            const at = run.stairPoint(run.game);
+            warmGlow.open(at.x, at.z);
+            warmGlowShown = true;
+          }
+          warmGlow.update(rawDt);
+        } else if (warmGlowShown) {
+          warmGlow.hide();
+          warmGlowShown = false;
         }
       }
     }

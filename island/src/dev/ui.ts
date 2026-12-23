@@ -16,7 +16,16 @@ import type {
 import { createUi } from '../ui/index.ts';
 import { LESSON_ORDER } from '../ui/lessons.ts';
 import { CANONICAL_COMBOS } from '../ui/combo-logic.ts';
-import { MEADOW_WILD_ORDER, PLAYABLES, PLAYABLE_ORDER, STARTER_ORDER, WILD_ORDER } from '../ui/data.ts';
+import {
+  CAVE_WILD_ORDER,
+  EMBER_WILD_ORDER,
+  MEADOW_WILD_ORDER,
+  PLAYABLES,
+  PLAYABLE_ORDER,
+  STARTER_ORDER,
+  WILD_ORDER,
+} from '../ui/data.ts';
+import { isStageId } from '../game/save.ts';
 
 const root = document.getElementById('ui-root');
 if (!root) throw new Error('missing #ui-root');
@@ -54,14 +63,13 @@ function ensureTeam(ids: PlayableId[]): PlayableId[] {
   return out;
 }
 
-const CAVE_WILD_ORDER = WILD_ORDER.filter((id) => !(MEADOW_WILD_ORDER as readonly WildId[]).includes(id));
-
 function parseWildList(value: string): WildId[] {
   const raw = value.trim();
   if (raw === 'none' || raw === '') return [];
   if (raw === 'all' || raw === 'every') return [...WILD_ORDER];
   if (raw === 'meadow') return [...MEADOW_WILD_ORDER];
   if (raw === 'caves') return [...CAVE_WILD_ORDER];
+  if (raw === 'ember') return [...EMBER_WILD_ORDER];
   return raw
     .split(',')
     .map((s) => s.trim())
@@ -377,7 +385,8 @@ if (screen === 'gate') {
     w.__lastSettings = next;
   };
   const combos = params.has('combos') ? makeCombos() : undefined;
-  const pauseStage: StageId = params.get('stage') === 'caves' ? 'caves' : 'meadow';
+  const pauseStageRaw = params.get('stage');
+  const pauseStage: StageId = isStageId(pauseStageRaw) ? pauseStageRaw : 'meadow';
   ui.showPause(settings, teamParam, [], combos, pauseStage).then((result) => {
     w.__lastPause = result;
   });
@@ -401,15 +410,18 @@ if (screen === 'gate') {
   }, 40);
 } else if (screen === 'summary') {
   const lost = Boolean(params.get('lost'));
-  const stage: StageId = params.get('stage') === 'caves' ? 'caves' : 'meadow';
+  const stageRaw = params.get('stage');
+  const stage: StageId = isStageId(stageRaw) ? stageRaw : 'meadow';
   const nextParam = params.get('next');
   const nextStage: StageId | null = lost
     ? null
-    : nextParam === 'caves' || nextParam === '1'
+    : nextParam === '1'
       ? 'caves'
-      : nextParam === 'meadow'
-        ? 'meadow'
-        : null;
+      : nextParam === '2'
+        ? 'ember'
+        : isStageId(nextParam)
+          ? nextParam
+          : null;
   const summaryTamed = params.has('tamed') ? parseWildList(params.get('tamed') ?? '') : undefined;
   const s: RunSummary = {
     ...(lost ? lostSummary : summary),
@@ -494,7 +506,18 @@ if (screen === 'gate') {
       wilds: [...CAVE_WILD_ORDER],
     },
   ];
-  const cur: StageId = params.get('current') === 'caves' ? 'caves' : 'meadow';
+  const currentRaw = params.get('current');
+  const cur: StageId = isStageId(currentRaw) ? currentRaw : 'meadow';
+  if (params.get('ember') === '1' || cur === 'ember') {
+    cards.push({
+      id: 'ember',
+      name: 'Ember Hollow',
+      unlocked: true,
+      bestSeconds: null,
+      found: [],
+      wilds: [...EMBER_WILD_ORDER],
+    });
+  }
   w.__mapCards = cards;
   ui.showStageMap(cards, cur).then((res) => {
     w.__mapResult = res;

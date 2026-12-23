@@ -46,6 +46,68 @@ export function pauseSubtitle(stage?: StageId | null): string {
   return `Take a breath. The ${stagePlace(stage ?? 'meadow')} will wait.`;
 }
 
+export interface StageSummaryCopy {
+  kickerWon: string;
+  kickerLost: string;
+  storyWon: string;
+  storyLost: string;
+  emblem: 'earth' | 'light' | 'fire' | 'water' | 'wind';
+  moreSoon: string | null;
+}
+
+const STAGE_SUMMARY: Record<string, StageSummaryCopy> = {
+  meadow: {
+    kickerWon: 'The meadow blooms',
+    kickerLost: 'The blight lingers',
+    storyWon:
+      'The Guardian blooms with light, the blight melts into wildflowers, and the sky belongs to the familiars once more.',
+    storyLost:
+      'The familiars rest beneath the violet mist. The meadow remembers your courage and will bloom when you return.',
+    emblem: 'earth',
+    moreSoon: null,
+  },
+  caves: {
+    kickerWon: 'The crystals wake',
+    kickerLost: 'The dark holds on',
+    storyWon:
+      'The Cave Warden shines once more, the blight slips back into the dark, and the crystals glow for the familiars again.',
+    storyLost:
+      'The familiars rest among the dim crystals. The caves remember your courage and will glow when you return.',
+    emblem: 'light',
+    moreSoon: 'Ember Hollow is still asleep. More soon.',
+  },
+  ember: {
+    kickerWon: 'The lava calms',
+    kickerLost: 'The fire holds on',
+    storyWon:
+      'The Ember Titan cools to soft gold, the blight falls away, and fresh shoots and fire-lilies rise from the ash.',
+    storyLost:
+      'The familiars rest beside the cooling lava. Ember Hollow remembers your courage and will bloom when you return.',
+    emblem: 'fire',
+    moreSoon: 'Frostpeak Summit is still asleep. More soon.',
+  },
+};
+
+export function stageSummaryCopy(id: string): StageSummaryCopy {
+  const found = STAGE_SUMMARY[id];
+  if (found) return found;
+  const name = stageDisplayName(id);
+  return {
+    kickerWon: `${name} is free`,
+    kickerLost: `${name} holds on`,
+    storyWon: `${name} returns to the light and the blight slips away.`,
+    storyLost: `The familiars rest in ${name}. It remembers your courage and will bloom when you return.`,
+    emblem: 'earth',
+    moreSoon: null,
+  };
+}
+
+export function nextStageInSequence(id: string): string | null {
+  const idx = STAGE_SEQUENCE.findIndex((s) => s.id === id);
+  if (idx < 0 || idx + 1 >= STAGE_SEQUENCE.length) return null;
+  return STAGE_SEQUENCE[idx + 1].name;
+}
+
 export function guardianBefore(slotIndex: number): string {
   if (slotIndex <= 0) return STAGE_SEQUENCE[0].guardian;
   return STAGE_SEQUENCE[Math.min(slotIndex - 1, STAGE_SEQUENCE.length - 1)].guardian;

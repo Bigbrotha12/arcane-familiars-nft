@@ -22,6 +22,7 @@ interface HudCrystals {
 }
 
 type HudStateWithCrystals = HudState & { crystals?: HudCrystals | null };
+type HudBossExt = NonNullable<HudState['boss']> & { thirst?: number | null };
 
 const CRYSTAL_PIP_MARKUP =
   '<i class="crystal-pip"><svg viewBox="0 0 12 16" aria-hidden="true"><path class="crystal-body" d="M6 0.8 10.8 4.4 9.2 15.2H2.8L1.2 4.4Z"/><path class="crystal-facet" d="M6 1.4v13.2M1.7 4.7h8.6"/></svg></i>';
@@ -160,6 +161,8 @@ export class HudView {
   private bossNameEl: HTMLElement;
   private bossBadgeImg: HTMLImageElement;
   private bossPlatesEl: HTMLElement;
+  private bossThirstEl: HTMLElement;
+  private bossThirstFill: HTMLElement;
   private objectiveCrystals: HTMLElement;
   private bossCrystals: HTMLElement;
   private lastCrystalKey = '';
@@ -176,6 +179,8 @@ export class HudView {
   private lastBossPhase = -1;
   private lastBossHpText = '';
   private lastBossName = '';
+  private lastBossThirst = -1;
+  private lastBossThirstShown = false;
   private enemyLayer: HTMLElement;
   private enemyMarkers: EnemyMarker[] = [];
   private tame: TameRefs;
@@ -284,6 +289,11 @@ export class HudView {
             </div>
             <div class="boss-plates" data-testid="hud-boss-plates" aria-hidden="true" hidden></div>
             <span class="crystal-pips boss-crystals" data-testid="hud-boss-crystals" hidden></span>
+            <span class="boss-thirst" data-testid="hud-boss-thirst" role="meter" aria-label="Thirst: how close the next drink is" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+              <span class="boss-thirst-ico" aria-hidden="true">${icon('flame')}</span>
+              <span class="boss-thirst-label">Thirst</span>
+              <span class="boss-thirst-track" aria-hidden="true"><span class="boss-thirst-fill"></span></span>
+            </span>
             <span class="boss-hp-text">0</span>
           </div>
           <div class="boss-track" role="progressbar" aria-label="Meadow Guardian health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
@@ -423,6 +433,8 @@ export class HudView {
     this.bossNameEl = this.bossEl.querySelector('.boss-name') as HTMLElement;
     this.bossBadgeImg = this.bossEl.querySelector('.boss-badge img') as HTMLImageElement;
     this.bossPlatesEl = this.bossEl.querySelector('.boss-plates') as HTMLElement;
+    this.bossThirstEl = this.bossEl.querySelector('.boss-thirst') as HTMLElement;
+    this.bossThirstFill = this.bossThirstEl.querySelector('.boss-thirst-fill') as HTMLElement;
     this.objectiveCrystals = this.layer.querySelector('.objective-crystals') as HTMLElement;
     this.bossCrystals = this.layer.querySelector('.boss-crystals') as HTMLElement;
     this.enemyLayer = this.layer.querySelector('.hud-enemy-layer') as HTMLElement;
@@ -1082,6 +1094,10 @@ export class HudView {
         this.bossBadgeImg.src = portrait;
       }
       this.updateBossPlates(boss.plates);
+      const thirst = (boss as HudBossExt).thirst;
+      this.updateBossThirst(
+        typeof thirst === 'number' && Number.isFinite(thirst) ? Math.max(0, Math.min(1, thirst)) : null
+      );
       const pct = boss.maxHp > 0 ? clamp(boss.hp / boss.maxHp, 0, 1) : 0;
       const pctRounded = Math.round(pct * 10000) / 100;
       if (pctRounded !== this.lastBossPct) {
@@ -1116,6 +1132,7 @@ export class HudView {
 
     if (!this.bossEl.hidden) this.bossEl.hidden = true;
     this.updateBossPlates(undefined);
+    this.updateBossThirst(null);
     const arena = state.arena;
     const objective = state.objective || '';
     const hasContent = !!arena || objective.length > 0;
@@ -1507,6 +1524,25 @@ export class HudView {
       <path class="plate-crack" d="M9 4.5L7.2 9l2.6 2.5-1.9 4.3 2.1 2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>`;
     return pip;
+  }
+
+  private updateBossThirst(thirst: number | null): void {
+    if (thirst === null) {
+      if (!this.bossThirstEl.hidden) this.bossThirstEl.hidden = true;
+      this.lastBossThirstShown = false;
+      this.lastBossThirst = -1;
+      return;
+    }
+    if (!this.lastBossThirstShown) {
+      this.bossThirstEl.hidden = false;
+      this.lastBossThirstShown = true;
+    }
+    const rounded = Math.round(thirst * 200) / 2;
+    if (rounded === this.lastBossThirst) return;
+    this.lastBossThirst = rounded;
+    this.bossThirstFill.style.width = `${rounded}%`;
+    this.bossThirstEl.setAttribute('aria-valuenow', String(Math.round(rounded)));
+    this.bossThirstEl.classList.toggle('is-hot', rounded >= 80);
   }
 
   private updateBossPlates(plates: { left: number; total: number } | undefined): void {

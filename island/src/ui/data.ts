@@ -1,4 +1,4 @@
-import type { Element, HeroId, PlayableId, WildId } from '../core/contracts.ts';
+import type { Element, HeroId, PlayableId, StageId, WildId } from '../core/contracts.ts';
 import { PLAYABLES as STATS } from '../game/tuning.ts';
 
 export interface ElementInfo {
@@ -115,7 +115,9 @@ export interface PlayableInfo {
 
 export const STARTER_ORDER: HeroId[] = ['cinderKit', 'cometPup', 'rippleDrake'];
 export const MEADOW_WILD_ORDER: WildId[] = ['fernhop', 'zephyrPip', 'honeyguard'];
-export const WILD_ORDER: WildId[] = [...MEADOW_WILD_ORDER, 'driftshell', 'geodig', 'pingwing'];
+export const CAVE_WILD_ORDER: WildId[] = ['driftshell', 'geodig', 'pingwing'];
+export const EMBER_WILD_ORDER: WildId[] = ['foxfire', 'basaltusk', 'kettletoad'];
+export const WILD_ORDER: WildId[] = [...MEADOW_WILD_ORDER, ...CAVE_WILD_ORDER, ...EMBER_WILD_ORDER];
 export const PLAYABLE_ORDER: PlayableId[] = [...STARTER_ORDER, ...WILD_ORDER];
 
 export const PLAYABLES: Record<PlayableId, PlayableInfo> = {
@@ -257,6 +259,52 @@ export const PLAYABLES: Record<PlayableId, PlayableInfo> = {
     q: { name: 'Swoop', icon: 'swoop', desc: 'Swoop in a line, striking every foe in your path.' },
     e: { name: 'Sonar', icon: 'sonar', desc: 'Send out a sound ring that slows and marks everything it touches.' },
   },
+  foxfire: {
+    id: 'foxfire',
+    name: 'Foxfire',
+    shortName: 'Foxfire',
+    element: 'fire',
+    portrait: './ui/foxfire.webp',
+    color: '#FF7A3C',
+    role: 'Sly mage',
+    hp: STATS.foxfire.hp,
+    speed: STATS.foxfire.speed,
+    attack: 'Three ranged fire bolts; the last one burns hotter.',
+    q: { name: 'Foxfire Trio', icon: 'swoop', desc: 'Three seeking wisps dart out and hunt nearby foes.' },
+    e: {
+      name: 'Cinder Cloak',
+      icon: 'blink',
+      desc: 'Vanish for a moment; your next hit burns and strikes twice as hard.',
+    },
+  },
+  basaltusk: {
+    id: 'basaltusk',
+    name: 'Basaltusk',
+    shortName: 'Basaltusk',
+    element: 'earth',
+    portrait: './ui/basaltusk.webp',
+    color: '#C98A4B',
+    role: 'Armoured charger',
+    hp: STATS.basaltusk.hp,
+    speed: STATS.basaltusk.speed,
+    attack: 'Two heavy bites; the second hits much harder.',
+    q: { name: 'Tusk Rush', icon: 'charge', desc: 'Charge forward through small foes, carrying them along.' },
+    e: { name: 'Basalt Hide', icon: 'guard', desc: 'Take half damage for a moment, then release a shockwave.' },
+  },
+  kettletoad: {
+    id: 'kettletoad',
+    name: 'Kettletoad',
+    shortName: 'Kettletoad',
+    element: 'water',
+    portrait: './ui/kettletoad.webp',
+    color: '#4FB7C9',
+    role: 'Steamy support',
+    hp: STATS.kettletoad.hp,
+    speed: STATS.kettletoad.speed,
+    attack: 'A long three-lash tongue combo that pulls in a light foe.',
+    q: { name: 'Big Hop', icon: 'clover', desc: 'Leap to a spot and slam down, leaving a puddle behind.' },
+    e: { name: 'Boil Over', icon: 'spring', desc: 'A scalding steam cloud follows you and slows foes inside.' },
+  },
 };
 
 /** Compatibility views over PLAYABLES for starter and wild subsets. */
@@ -318,14 +366,41 @@ export const WILDS: Record<WildId, WildInfo> = {
     portrait: PLAYABLES.pingwing.portrait,
     color: PLAYABLES.pingwing.color,
   },
+  foxfire: {
+    id: 'foxfire',
+    name: PLAYABLES.foxfire.name,
+    element: PLAYABLES.foxfire.element,
+    portrait: PLAYABLES.foxfire.portrait,
+    color: PLAYABLES.foxfire.color,
+  },
+  basaltusk: {
+    id: 'basaltusk',
+    name: PLAYABLES.basaltusk.name,
+    element: PLAYABLES.basaltusk.element,
+    portrait: PLAYABLES.basaltusk.portrait,
+    color: PLAYABLES.basaltusk.color,
+  },
+  kettletoad: {
+    id: 'kettletoad',
+    name: PLAYABLES.kettletoad.name,
+    element: PLAYABLES.kettletoad.element,
+    portrait: PLAYABLES.kettletoad.portrait,
+    color: PLAYABLES.kettletoad.color,
+  },
 };
 
 export const elementColorVar = (el: Element | null | undefined): string => elementInfo(el).color;
 
-export function visiblePlayableOrder(unlocked: readonly WildId[]): PlayableId[] {
-  const caveUnlocked = unlocked.some((id) => !(MEADOW_WILD_ORDER as readonly WildId[]).includes(id));
-  return PLAYABLE_ORDER.filter(
-    (id) =>
-      (MEADOW_WILD_ORDER as PlayableId[]).includes(id) || !(WILD_ORDER as PlayableId[]).includes(id) || caveUnlocked
-  );
+export function visiblePlayableOrder(
+  unlocked: readonly WildId[],
+  unlockedStages: readonly StageId[] = []
+): PlayableId[] {
+  const caveUnlocked = unlocked.some((id) => (CAVE_WILD_ORDER as readonly WildId[]).includes(id));
+  const emberUnlocked =
+    unlockedStages.includes('ember') || unlocked.some((id) => (EMBER_WILD_ORDER as readonly WildId[]).includes(id));
+  return PLAYABLE_ORDER.filter((id) => {
+    if ((EMBER_WILD_ORDER as readonly PlayableId[]).includes(id)) return emberUnlocked;
+    if ((CAVE_WILD_ORDER as readonly PlayableId[]).includes(id)) return caveUnlocked;
+    return true;
+  });
 }

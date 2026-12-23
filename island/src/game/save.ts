@@ -1,5 +1,6 @@
 import type { PlayableId, Settings, StageId, WildId } from '../core/contracts.ts';
 import { HERO_ORDER, PLAYABLE_ORDER, WILD_PLAYABLE_ORDER } from './tuning.ts';
+import { stageOrder } from './stages/index.ts';
 
 export interface StageProgress {
   cleared: boolean;
@@ -38,7 +39,18 @@ interface StagesSave {
 export const SAVE_KEY = 'arcane-familiars-island-save-v1';
 export const STAGES_KEY = 'arcane-familiars-island-stages-v1';
 
-const STAGE_IDS: readonly StageId[] = ['meadow', 'caves'];
+export const STAGE_IDS: readonly StageId[] = ['meadow', 'caves', 'ember'];
+
+export function isStageId(value: unknown): value is StageId {
+  for (const id of STAGE_IDS) if (id === value) return true;
+  return false;
+}
+
+export function parseStageId(value: unknown, fallback: StageId = 'meadow'): StageId {
+  return isStageId(value) ? value : fallback;
+}
+
+const MEADOW_WILDS: readonly WildId[] = ['fernhop', 'zephyrPip', 'honeyguard'];
 
 function touchDevice(): boolean {
   try {
@@ -64,16 +76,19 @@ function isWildId(value: unknown): value is WildId {
   return typeof value === 'string' && (WILD_PLAYABLE_ORDER as readonly string[]).includes(value);
 }
 
-function isCaveWildId(value: unknown): value is WildId {
-  return value === 'driftshell' || value === 'geodig' || value === 'pingwing';
-}
-
 function isMeadowWildId(value: unknown): value is WildId {
-  return value === 'fernhop' || value === 'zephyrPip' || value === 'honeyguard';
+  for (const id of MEADOW_WILDS) if (id === value) return true;
+  return false;
 }
 
-function isCavePlayable(id: PlayableId): boolean {
-  return isCaveWildId(id);
+function isSecondKeyWildId(value: unknown): value is WildId {
+  if (typeof value !== 'string') return false;
+  for (const id of WILD_PLAYABLE_ORDER) if (id === value) return !isMeadowWildId(id);
+  return false;
+}
+
+function isSecondKeyPlayable(id: PlayableId): boolean {
+  return isSecondKeyWildId(id);
 }
 
 export function isPlayableId(value: unknown): value is PlayableId {
@@ -212,7 +227,7 @@ function loadStages(st: Storage): { save: StagesSave; teamRaw: unknown } {
     const parsed: unknown = JSON.parse(raw);
     if (!isObject(parsed)) return { save: defaults, teamRaw: undefined };
     const tamed = Array.isArray(parsed.tamed)
-      ? Array.from(new Set(parsed.tamed.filter((v): v is WildId => isCaveWildId(v))))
+      ? Array.from(new Set(parsed.tamed.filter((v): v is WildId => isSecondKeyWildId(v))))
       : [];
     return {
       save: {
@@ -220,7 +235,7 @@ function loadStages(st: Storage): { save: StagesSave; teamRaw: unknown } {
         tamed,
         combos: uniqueStrings(parsed.combos),
         storySeen: uniqueStrings(parsed.storySeen),
-        lastStage: parsed.lastStage === 'caves' ? 'caves' : 'meadow',
+        lastStage: parseStageId(parsed.lastStage),
       },
       teamRaw: parsed.team,
     };
@@ -257,7 +272,7 @@ export function loadSave(): SaveData {
 function writeLegacy(st: Storage, data: SaveData): void {
   const tamed = Array.from(new Set(data.tamed.filter((id) => isMeadowWildId(id))));
   let team: PlayableId[];
-  if (data.team.some((id) => isCavePlayable(id))) {
+  if (data.team.some((id) => isSecondKeyPlayable(id))) {
     team = starterTeam();
     try {
       const raw = st.getItem(SAVE_KEY);
@@ -265,7 +280,7 @@ function writeLegacy(st: Storage, data: SaveData): void {
         const parsed: unknown = JSON.parse(raw);
         if (isObject(parsed)) {
           const previous = teamForUnlocked(parsed.team, tamed);
-          if (previous && !previous.some((id) => isCavePlayable(id))) team = previous;
+          if (previous && !previous.some((id) => isSecondKeyPlayable(id))) team = previous;
         }
       }
     } catch {
@@ -287,12 +302,12 @@ function writeLegacy(st: Storage, data: SaveData): void {
 function writeStages(st: Storage, data: SaveData): void {
   const payload: StagesSave = {
     stages: parseStages(data.stages),
-    tamed: Array.from(new Set(data.tamed.filter((id) => isCaveWildId(id)))),
+    tamed: Array.from(new Set(data.tamed.filter((id) => isSecondKeyWildId(id)))),
     combos: uniqueStrings(data.combos),
     storySeen: uniqueStrings(data.storySeen),
-    lastStage: data.lastStage === 'caves' ? 'caves' : 'meadow',
+    lastStage: parseStageId(data.lastStage),
   };
-  if (data.team.some((id) => isCavePlayable(id))) payload.team = [...data.team];
+  if (data.team.some((id) => isSecondKeyPlayable(id))) payload.team = [...data.team];
   st.setItem(STAGES_KEY, JSON.stringify(payload));
 }
 
@@ -340,7 +355,12 @@ export function recordBest(data: SaveData, seconds: number, stage: StageId = 'me
 
 export function isStageUnlocked(save: Pick<SaveData, 'stages' | 'bestSeconds'>, id: StageId): boolean {
   if (id === 'meadow') return true;
-  return save.stages.meadow?.cleared === true || save.stages.caves?.cleared === true || save.bestSeconds !== null;
+  for (const def of stageOrder()) {
+    if (def.next !== id) continue;
+    if (save.stages[def.id]?.cleared === true) return true;
+    if (def.id === 'meadow' && save.bestSeconds !== null) return true;
+  }
+  return false;
 }
 
 export function discoverCombo(data: SaveData, id: string): boolean {

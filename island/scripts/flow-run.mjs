@@ -1,4 +1,4 @@
-// Title -> stage map -> Crystal Caves with the autopilot -> summary -> title, three round trips.
+// Title -> stage map -> Crystal Caves (or Ember Hollow with STAGE=ember) with the autopilot -> summary -> title, three round trips.
 // node scripts/flow-run.mjs <dev-server-url> [screenshot-prefix]
 // SIZE=832x312 plays on a touch screen of that size, ROUNDS=1 shortens the run.
 import { createRequire } from 'node:module';
@@ -13,6 +13,7 @@ const prefix = process.argv[3] ?? '.cache/flow/flow';
 const touch = !!process.env.SIZE;
 const [width, height] = (process.env.SIZE ?? '1280x720').split('x').map(Number);
 const rounds = Number(process.env.ROUNDS ?? 3);
+const targetStage = process.env.STAGE === 'ember' ? 'ember' : 'caves';
 
 const cache = path.join(os.homedir(), '.cache/ms-playwright');
 const dir = fs
@@ -111,7 +112,7 @@ const memory = async () => {
 
 try {
   await page.goto(`${base}/index.html`);
-  await page.evaluate(() => {
+  await page.evaluate((stage) => {
     localStorage.clear();
     localStorage.setItem(
       'arcane-familiars-island-save-v1',
@@ -126,14 +127,17 @@ try {
     localStorage.setItem(
       'arcane-familiars-island-stages-v1',
       JSON.stringify({
-        stages: { meadow: { cleared: true, bestSeconds: 100 } },
+        stages: {
+          meadow: { cleared: true, bestSeconds: 100 },
+          ...(stage === 'ember' ? { caves: { cleared: true, bestSeconds: 200 } } : {}),
+        },
         tamed: [],
         combos: [],
         storySeen: [],
         lastStage: 'meadow',
       })
     );
-  });
+  }, targetStage);
   await page.reload();
   await page.locator('[data-testid="gate-screen"]').waitFor({ state: 'visible', timeout: 45000 });
   await sleep(700);
@@ -150,7 +154,13 @@ try {
     await page.locator('[data-testid="stage-map"]').waitFor({ state: 'visible', timeout: 15000 });
     await sleep(500);
     if (round === 0) await snap('stage-map');
-    await press(page.locator('[data-testid="map-node-caves"]'));
+    const node = page.locator(`[data-testid="map-node-${targetStage}"]`);
+    if (await node.count()) {
+      await press(node);
+    } else {
+      // The stage is not released on this build: go straight to it in dev.
+      await page.goto(`${base}/index.html?stage=${targetStage}&skip=0&story=1`);
+    }
     await sleep(350);
     if (await page.locator('[data-testid="team-screen"]').isVisible()) {
       const startBtn = page.locator('[data-testid="team-start"]');
@@ -174,10 +184,10 @@ try {
         }
       } else await page.keyboard.press('Escape');
     }
-    await waitState((s) => s.mode === 'playing' && s.stage === 'caves', 30000, 'caves playing');
+    await waitState((s) => s.mode === 'playing' && s.stage === targetStage, 30000, `${targetStage} playing`);
     await waitState((s) => s.bridgeOpen?.[0] === true || s.director === 'combat', 6000, 'bridge open').catch(() => {});
     await sleep(650);
-    await snap(`caves-start-${round + 1}`);
+    await snap(`${targetStage}-start-${round + 1}`);
     await page.evaluate(() => {
       window.__game.autopilot(true);
       window.__game.god(true);
@@ -209,7 +219,7 @@ try {
         seen.add(key);
         console.log(`round ${round + 1}: ${key} at ${((Date.now() - startRound) / 1000).toFixed(1)}s`);
         await sleep(450);
-        await snap(`caves-${key}-${round + 1}`);
+        await snap(`${targetStage}-${key}-${round + 1}`);
       }
       await sleep(150);
     }

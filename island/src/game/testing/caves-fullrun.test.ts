@@ -3,7 +3,7 @@ import { writeSync } from 'node:fs';
 import { Vector3 } from 'three';
 import { RunFlow } from '../run.ts';
 import { createInputFrame } from '../entities.ts';
-import type { RunSummary } from '../../core/contracts.ts';
+import type { RunSummary, PlayableId } from '../../core/contracts.ts';
 import { CAVES } from '../stages/caves.ts';
 import { CAVES_ISLETS } from '../../world/caves/layout.ts';
 import {
@@ -17,6 +17,7 @@ import {
 
 const SEEDS = Number(process.env.CAVES_FULLRUN_SEEDS ?? 40);
 const START_SEED = Number(process.env.CAVES_FULLRUN_START ?? 2001);
+const TEAM = process.env.CAVES_FULLRUN_TEAM?.split(',') as PlayableId[] | undefined;
 
 interface RunResult {
   seed: number;
@@ -42,7 +43,7 @@ async function runOne(seed: number): Promise<RunResult> {
   save.settings.aim = 'auto';
   const run = new RunFlow({ stage, world, vfx, audio, ui, save, seed, delayScale: 0 });
   run.init();
-  run.startRun({ stage: CAVES.id, islet: 0, autopilot: true });
+  run.startRun({ stage: CAVES.id, islet: 0, autopilot: true, team: TEAM ? [...TEAM] : undefined });
   const frame = createInputFrame();
   const dt = 1 / 60;
   const focus = new Vector3();

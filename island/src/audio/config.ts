@@ -84,6 +84,10 @@ export const SFX_NAMES: SfxName[] = [
   'crystalChime',
   'resonance',
   'rockfall',
+  'lavaHarden',
+  'glassShatter',
+  'lavaSurge',
+  'kettleWhistle',
 ];
 
 export const SFX_VARIANTS: Record<SfxName, number> = {
@@ -133,6 +137,10 @@ export const SFX_VARIANTS: Record<SfxName, number> = {
   crystalChime: 2,
   resonance: 1,
   rockfall: 2,
+  lavaHarden: 2,
+  glassShatter: 2,
+  lavaSurge: 2,
+  kettleWhistle: 2,
 };
 
 export const SFX_GAIN: Record<SfxName, number> = {
@@ -182,6 +190,10 @@ export const SFX_GAIN: Record<SfxName, number> = {
   crystalChime: 0.78,
   resonance: 0.85,
   rockfall: 0.85,
+  lavaHarden: 0.78,
+  glassShatter: 0.88,
+  lavaSurge: 0.82,
+  kettleWhistle: 0.72,
 };
 
 export interface DuckSpec {
@@ -259,6 +271,10 @@ export const SFX_VOICE_LIMITS: Partial<Record<SfxName, number>> = {
   crystalChime: 4,
   resonance: 1,
   rockfall: 2,
+  lavaHarden: 2,
+  glassShatter: 2,
+  lavaSurge: 2,
+  kettleWhistle: 2,
 };
 
 export const CAVES_FOOTSTEP_ECHO = { delay: 0.16, gain: 0.22, pitch: 0.98 };
@@ -301,6 +317,35 @@ export function fallbackMusic(): Partial<Record<Exclude<MusicState, 'none'>, Mus
 
 export function fallbackMusicSets(): Partial<Record<MusicSet, MusicSetEntry>> {
   return {
+    ember: {
+      explore: {
+        files: ['music/ember_explore.ogg'],
+        bpm: 60,
+        beatsPerBar: 3,
+        bars: 20,
+        loop: true,
+        duration: 60,
+      },
+      battle: {
+        files: ['music/ember_battle_base.ogg', 'music/ember_battle_intensity.ogg'],
+        bpm: 128,
+        beatsPerBar: 4,
+        bars: 32,
+        loop: true,
+        stems: true,
+        duration: 60,
+      },
+      boss: {
+        files: ['music/ember_boss_base.ogg', 'music/ember_boss_intensity.ogg'],
+        bpm: 132,
+        beatsPerBar: 4,
+        bars: 40,
+        loop: true,
+        stems: true,
+        duration: 72.7272,
+      },
+      ambient: { files: ['ambient/ember.ogg'], loop: true },
+    },
     caves: {
       explore: {
         files: ['music/caves_explore.ogg'],
@@ -406,21 +451,22 @@ export function mergeManifest(raw: unknown): AudioManifest {
     if (merged) base.ambient.meadow = merged;
   }
   if (isObject(raw.sets)) {
-    const cavesRaw = raw.sets.caves;
-    const cavesFallback = base.sets.caves;
-    if (isObject(cavesRaw) && cavesFallback) {
-      const caves: MusicSetEntry = { ...cavesFallback };
+    for (const setId of ['caves', 'ember'] as const) {
+      const setRaw = raw.sets[setId];
+      const setFallback = base.sets[setId];
+      if (!isObject(setRaw) || !setFallback) continue;
+      const set: MusicSetEntry = { ...setFallback };
       for (const state of ['explore', 'battle', 'boss'] as const) {
-        const fallback = cavesFallback[state];
+        const fallback = setFallback[state];
         if (!fallback) continue;
-        const merged = mergeMusicEntry(cavesRaw[state], fallback);
-        if (merged) caves[state] = merged;
+        const merged = mergeMusicEntry(setRaw[state], fallback);
+        if (merged) set[state] = merged;
       }
-      if (cavesFallback.ambient) {
-        const merged = mergeAmbientEntry(cavesRaw.ambient, cavesFallback.ambient);
-        if (merged) caves.ambient = merged;
+      if (setFallback.ambient) {
+        const merged = mergeAmbientEntry(setRaw.ambient, setFallback.ambient);
+        if (merged) set.ambient = merged;
       }
-      base.sets.caves = caves;
+      base.sets[setId] = set;
     }
   }
   return base;
@@ -431,14 +477,14 @@ export function musicEntryFor(
   set: MusicSet,
   state: Exclude<MusicState, 'none'>
 ): MusicEntry | undefined {
-  if (set === 'caves' && (state === 'explore' || state === 'battle' || state === 'boss')) {
-    return manifest.sets.caves?.[state];
+  if (set !== 'meadow' && (state === 'explore' || state === 'battle' || state === 'boss')) {
+    return manifest.sets[set]?.[state];
   }
   return manifest.music[state];
 }
 
 export function ambientEntryFor(manifest: AudioManifest, set: MusicSet): AmbientEntry | undefined {
-  if (set === 'caves') return manifest.sets.caves?.ambient;
+  if (set !== 'meadow') return manifest.sets[set]?.ambient;
   return manifest.ambient.meadow;
 }
 

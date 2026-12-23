@@ -116,14 +116,14 @@ export interface HeroState {
   dashT: number;
   dashDirX: number;
   dashDirZ: number;
-  dashKind: 'cinderDash' | 'honeyCharge' | 'shellSpin' | 'swoop' | null;
+  dashKind: 'cinderDash' | 'honeyCharge' | 'shellSpin' | 'swoop' | 'tuskRush' | null;
   dashIgniteT: number;
   dashHits: Set<number>;
   carryIds: Set<number>;
   guardT: number;
   castKind: 'blazeRing' | null;
   castT: number;
-  leapKind: 'cometDive' | 'cloverLeap' | 'burrow' | null;
+  leapKind: 'cometDive' | 'cloverLeap' | 'burrow' | 'bigHop' | null;
   leapT: number;
   leapDur: number;
   leapStartX: number;
@@ -547,7 +547,10 @@ export interface GameEvent {
     | 'heroDown'
     | 'revived'
     | 'combo'
-    | 'curioBoon';
+    | 'curioBoon'
+    | 'lavaHarden'
+    | 'glassBurst'
+    | 'lavaSurge';
   /** Combo id for 'combo'. */
   id?: string;
   /** How many power-ups to choose from, for 'curioBoon'. */
@@ -556,6 +559,8 @@ export interface GameEvent {
   name?: string;
   islet?: number;
   heroId?: PlayableId;
+  x?: number;
+  z?: number;
 }
 
 export interface SimDeps {

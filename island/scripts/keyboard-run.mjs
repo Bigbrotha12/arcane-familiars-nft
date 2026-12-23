@@ -11,7 +11,7 @@ const require = createRequire(import.meta.url);
 const pw = require(process.env.PLAYWRIGHT_DIR ?? 'playwright');
 const base = (process.argv[2] ?? process.env.BASE ?? 'http://localhost:5191').replace(/\/+$/, '');
 const prefix = process.argv[3] ?? '.cache/keyboard-run';
-const stageQuery = process.env.STAGE === 'caves' ? '?stage=caves' : '';
+const stageQuery = process.env.STAGE === 'caves' || process.env.STAGE === 'ember' ? `?stage=${process.env.STAGE}` : '';
 
 const cache = path.join(os.homedir(), '.cache/ms-playwright');
 const dir = fs
@@ -31,6 +31,21 @@ const browser = await pw.chromium.launch({
   ],
 });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+await page.addInitScript(() => {
+  class QuietWebSocket extends window.EventTarget {
+    constructor(url) {
+      super();
+      this.url = url;
+      this.readyState = 1;
+      setTimeout(() => this.dispatchEvent(new window.Event('open')), 0);
+    }
+    send() {}
+    close() {
+      this.readyState = 3;
+    }
+  }
+  Object.defineProperty(window, 'WebSocket', { value: QuietWebSocket, writable: true, configurable: true });
+});
 
 const errors = [];
 page.on('console', (m) => {

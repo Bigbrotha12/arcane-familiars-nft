@@ -1,4 +1,4 @@
-import type { PlayableId, WildId } from '../core/contracts.ts';
+import type { PlayableId, StageId, WildId } from '../core/contracts.ts';
 import { PLAYABLES, PLAYABLE_ORDER, elementInfo, visiblePlayableOrder } from './data.ts';
 import { createPadListener } from './gamepad.ts';
 import { emblemMarkup, gemMarkup, icon } from './icons.ts';
@@ -172,17 +172,22 @@ export class TeamSelectScreen {
     this.startBtn.addEventListener('click', () => this.startTeam());
   }
 
-  show(options: { unlocked: WildId[]; team: PlayableId[] }): Promise<PlayableId[] | null> {
+  show(options: {
+    unlocked: WildId[];
+    team: PlayableId[];
+    unlockedStages?: readonly StageId[];
+  }): Promise<PlayableId[] | null> {
     if (this.resolve) this.cancel();
     window.clearTimeout(this.hideTimer);
     this.unlocked = Array.from(new Set((options.unlocked ?? []).filter((id) => id in PLAYABLES)));
-    this.visible = visiblePlayableOrder(this.unlocked);
+    this.visible = visiblePlayableOrder(this.unlocked, options.unlockedStages);
     for (const id of PLAYABLE_ORDER) {
       const btn = this.cards.get(id)!;
       btn.hidden = !this.visible.includes(id);
     }
     const grid = this.layer.querySelector('.team-cards') as HTMLElement | null;
     grid?.classList.toggle('is-many', this.visible.length > 6);
+    grid?.classList.toggle('is-dozen', this.visible.length > 9);
     this.selection = makeSelection(options.team ?? [], this.unlocked);
     this.layer.hidden = false;
     this.layer.classList.remove('is-leaving');

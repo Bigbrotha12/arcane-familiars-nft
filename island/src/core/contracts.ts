@@ -10,9 +10,18 @@ export const ELEMENT_COLOR: Record<Element, number> = {
 };
 
 export type HeroId = 'cinderKit' | 'cometPup' | 'rippleDrake';
-export type StageId = 'meadow' | 'caves';
-export type WildId = 'fernhop' | 'zephyrPip' | 'honeyguard' | 'driftshell' | 'geodig' | 'pingwing';
-export type BossId = 'meadowGuardian' | 'caveWarden';
+export type StageId = 'meadow' | 'caves' | 'ember';
+export type WildId =
+  | 'fernhop'
+  | 'zephyrPip'
+  | 'honeyguard'
+  | 'driftshell'
+  | 'geodig'
+  | 'pingwing'
+  | 'foxfire'
+  | 'basaltusk'
+  | 'kettletoad';
+export type BossId = 'meadowGuardian' | 'caveWarden' | 'emberTitan';
 /** Anyone who can be on the team: the starters, plus wild familiars once tamed. */
 export type PlayableId = HeroId | WildId;
 export type CreatureId = PlayableId | BossId;
@@ -175,7 +184,7 @@ export interface VfxSystem {
   update(dt: number, camera: PerspectiveCamera): void;
 }
 
-export type Mood = 'title' | 'meadow' | 'boss' | 'victory' | 'caves' | 'cavesBoss';
+export type Mood = 'title' | 'meadow' | 'boss' | 'victory' | 'caves' | 'cavesBoss' | 'ember' | 'emberBoss';
 
 export interface Stage {
   readonly renderer: WebGLRenderer;
@@ -244,7 +253,11 @@ export type SfxName =
   | 'bloom' // wind and earth reactions
   | 'crystalChime'
   | 'resonance'
-  | 'rockfall';
+  | 'rockfall'
+  | 'lavaHarden' // lava turns to glass
+  | 'glassShatter'
+  | 'lavaSurge' // a channel floods
+  | 'kettleWhistle';
 export type MusicState = 'title' | 'explore' | 'battle' | 'boss' | 'victory' | 'defeat' | 'none';
 
 /** Explore, battle and boss tracks plus ambience of one stage. */

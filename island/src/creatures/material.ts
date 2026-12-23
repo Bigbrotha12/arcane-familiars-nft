@@ -37,6 +37,9 @@ export interface CreatureRenderState {
   smear: number;
   /** Crystal armour brightness for the Cave Warden, 1 = lit. */
   plates: number;
+  /** Ember Titan furnace heat 0 (ember) .. 1 (white-hot) and door openness 0..1. */
+  heat: number;
+  door: number;
   /** Roll cross-fade 0..1 (Warden ball) and crystal shimmer 0..1. */
   roll: number;
   shimmer: number;
@@ -55,6 +58,8 @@ export function makeRenderState(): CreatureRenderState {
     eyeOpen: 1,
     smear: 0,
     plates: 1,
+    heat: 0.5,
+    door: 0,
     roll: 0,
     shimmer: 0,
   };
@@ -62,7 +67,7 @@ export function makeRenderState(): CreatureRenderState {
 
 // Shared lighting uniforms: every creature material references these same objects,
 // so setCreatureLighting switches the whole cast at once.
-type CreatureLighting = 'day' | 'cave';
+export type CreatureLighting = 'day' | 'cave' | 'ember';
 
 const LIGHT_UNIFORMS = {
   uSunDir: { value: SUN_DIR.clone() },
@@ -82,7 +87,7 @@ const LIGHT_UNIFORMS = {
 let currentLighting: CreatureLighting = 'day';
 
 export function setCreatureLighting(mode: CreatureLighting): void {
-  currentLighting = mode === 'cave' ? 'cave' : 'day';
+  currentLighting = mode === 'cave' ? 'cave' : mode === 'ember' ? 'ember' : 'day';
   if (currentLighting === 'cave') {
     LIGHT_UNIFORMS.uSunDir.value.set(-0.42, 0.8, 0.43).normalize();
     LIGHT_UNIFORMS.uSunColor.value.setHex(0xa9c2f2);
@@ -96,6 +101,19 @@ export function setCreatureLighting(mode: CreatureLighting): void {
     LIGHT_UNIFORMS.uFaceTint.value.setHex(0xd9f4ff);
     LIGHT_UNIFORMS.uPropMul.value = 1.1;
     LIGHT_UNIFORMS.uPropTint.value.setHex(0xd6f6ff);
+  } else if (currentLighting === 'ember') {
+    LIGHT_UNIFORMS.uSunDir.value.set(-0.48, 0.8, 0.46).normalize();
+    LIGHT_UNIFORMS.uSunColor.value.setHex(0xffc39a);
+    LIGHT_UNIFORMS.uSkyFill.value.setHex(0x9a6ee0);
+    LIGHT_UNIFORMS.uGroundBounce.value.setHex(0xc47a9e);
+    LIGHT_UNIFORMS.uRimColor.value.setHex(0xd2e8ff);
+    LIGHT_UNIFORMS.uShadeMul.value = 0.96;
+    LIGHT_UNIFORMS.uFillMul.value = 0.3;
+    LIGHT_UNIFORMS.uRimMul.value = 1.18;
+    LIGHT_UNIFORMS.uFaceMul.value = 1;
+    LIGHT_UNIFORMS.uFaceTint.value.setHex(0xfff2e6);
+    LIGHT_UNIFORMS.uPropMul.value = 1.06;
+    LIGHT_UNIFORMS.uPropTint.value.setHex(0xfff0e4);
   } else {
     LIGHT_UNIFORMS.uSunDir.value.copy(SUN_DIR);
     LIGHT_UNIFORMS.uSunColor.value.setHex(0xffe2b0);
@@ -209,6 +227,8 @@ uniform float uTime;
 uniform float uHeight;
 uniform float uRoll;
 uniform float uCracks;
+uniform float uHeat;
+uniform float uHeatGlow;
 uniform vec3 uOutlineColor;
 uniform vec3 uOutlineGlow;
 
@@ -251,11 +271,15 @@ void main() {
   float foot = smoothstep(0.0, 0.26, vBindY / max(uHeight, 0.001));
   base *= mix(0.78, 1.0, foot);
 
+  // Dark furnace armour takes a lighter tint so its plates stay readable.
+  bool furnace = uHeatGlow > 0.5;
+  float tint = uBlight * (furnace ? 0.3 : 1.0);
+
   // blight: sickly violet desaturation
   float lum = dot(base, vec3(0.3, 0.5, 0.2));
   vec3 sick = mix(vec3(lum), base, 0.4) * vec3(1.12, 0.62, 0.98) + vec3(0.09, 0.0, 0.07);
-  base = mix(base, sick, clamp(uBlight, 0.0, 1.0));
-  if (uCracks > 0.5) base = mix(base, mix(vec3(0.06, 0.03, 0.17), base * vec3(0.5, 0.3, 0.62), 0.45), clamp(uBlight, 0.0, 1.0));
+  base = mix(base, sick, clamp(tint, 0.0, 1.0));
+  if (uCracks > 0.5) base = mix(base, mix(vec3(0.06, 0.03, 0.17), base * vec3(0.5, 0.3, 0.62), 0.45), clamp(tint, 0.0, 1.0));
 
   // guardian blight: glowing violet cracks crawling over the body
   float crackMask = 0.0;
@@ -265,6 +289,7 @@ void main() {
     float n2 = vnoise(vBindPos * 4.6 + 9.0);
     float fine = abs(n2 - 0.5) * 2.0;
     float line = (1.0 - smoothstep(0.0, 0.075, ridge)) + 0.5 * (1.0 - smoothstep(0.0, 0.05, fine));
+    if (furnace) line = 0.85 * (1.0 - smoothstep(0.0, 0.034, ridge));
     crackMask = clamp(line, 0.0, 1.0) * smoothstep(0.06, 0.7, uBlight);
     base = mix(base, vec3(0.035, 0.01, 0.075), crackMask * 0.9);
   }
@@ -290,9 +315,20 @@ void main() {
   float sunSide = smoothstep(-0.25, 0.55, dot(N, normalize(L + vec3(0.0, 0.25, 0.0))));
   col += uRimColor * fres * (0.2 + 0.55 * sunSide) * uRimMul;
 
-  col += vec3(1.0, 0.2, 0.62) * uBlight * fres * 0.55;
-  col += vec3(0.5, 0.1, 0.42) * uBlight * (0.12 + 0.08 * sin(uTime * 3.2 + vWorldPos.y * 3.0)) * (0.45 + fres);
-  col += vec3(1.0, 0.16, 0.72) * crackMask * (1.5 + 0.4 * sin(uTime * 3.4 + vBindPos.y * 4.0 + vBindPos.z * 3.0));
+  col += vec3(1.0, 0.2, 0.62) * tint * fres * 0.55;
+  col += vec3(0.5, 0.1, 0.42) * tint * (0.12 + 0.08 * sin(uTime * 3.2 + vWorldPos.y * 3.0)) * (0.45 + fres);
+  col += (furnace ? vec3(0.62, 0.14, 0.95) : vec3(1.0, 0.16, 0.72)) * crackMask * (1.5 + 0.4 * sin(uTime * 3.4 + vBindPos.y * 4.0 + vBindPos.z * 3.0));
+
+  if (uHeatGlow > 0.5) {
+    float er = vColor.r / max(vColor.g, 0.001);
+    float emberMask =
+      smoothstep(3.8, 5.0, er) * smoothstep(0.08, 0.22, vColor.r) * (1.0 - smoothstep(0.55, 0.85, vColor.b));
+    vec3 lowHot = mix(vec3(0.68, 0.2, 0.03), vec3(0.68, 0.12, 0.018), clamp(uBlight, 0.0, 1.0));
+    vec3 hcol = mix(lowHot, vec3(1.0, 0.94, 0.8), smoothstep(0.58, 0.98, uHeat));
+    float hbright = mix(0.62, 1.9, uHeat);
+    float hpulse = 0.92 + 0.08 * sin(uTime * 3.2 + vBindPos.y * 2.4);
+    col = mix(col, hcol * hbright * hpulse, emberMask);
+  }
 
   if (uDissolve > 0.001) {
     float e = 1.0 - edge;
@@ -314,6 +350,7 @@ export interface BodyMaterialOpts {
   height: number;
   cracks?: boolean;
   cracksColor?: number;
+  heatGlow?: boolean;
 }
 
 export function createBodyMaterial(opts: BodyMaterialOpts): THREE.ShaderMaterial {
@@ -334,6 +371,8 @@ export function createBodyMaterial(opts: BodyMaterialOpts): THREE.ShaderMaterial
     uTime: { value: 0 },
     uHeight: { value: opts.height },
     uCracks: { value: opts.cracks ? 1 : 0 },
+    uHeat: { value: 0.5 },
+    uHeatGlow: { value: opts.heatGlow ? 1 : 0 },
     uOutlineColor: { value: new THREE.Color(0x1e1b4b) },
     uOutlineGlow: { value: new THREE.Color(0xc9a6ff) },
     uRoll: { value: 0 },
@@ -355,6 +394,7 @@ export function createBodyMaterial(opts: BodyMaterialOpts): THREE.ShaderMaterial
     u.uDissolve.value = st.dissolve;
     u.uRoll.value = st.roll;
     u.uTime.value = st.time;
+    u.uHeat.value = st.heat;
     (u.uOutlineColor.value as THREE.Color).copy(st.outlineColor);
     (u.uResolution.value as THREE.Vector2).set(Math.max(1, st.viewW), Math.max(1, st.viewH));
   });
@@ -517,6 +557,8 @@ uniform float uDissolve;
 uniform float uTime;
 uniform float uGlow;
 uniform float uRoll;
+uniform float uHeat;
+uniform float uHeatGlow;
 uniform float uFaceMul;
 uniform vec3 uFaceTint;
 uniform vec3 uFlashColor;
@@ -547,6 +589,11 @@ void main() {
     vec3 bl = mix(uBlightA, uBlightB, smoothstep(0.25, 0.8, lum));
     col = mix(col, bl * (0.95 + 0.18 * sin(uTime * 4.0)), clamp(uBlight, 0.0, 1.0));
     col = mix(col, vec3(0.03, 0.02, 0.06), vShut);
+    if (uHeatGlow > 0.5) {
+      float h = clamp(uHeat, 0.0, 1.0);
+      vec3 eyeHot = mix(vec3(1.0, 0.36, 0.05), vec3(1.0, 0.93, 0.78), smoothstep(0.55, 0.98, h));
+      col = mix(col, eyeHot * mix(0.85, 1.55, h), 0.14 + 0.3 * h);
+    }
   } else {
     col = vColor;
     col = mix(col, col * vec3(0.72, 0.52, 1.0) + vec3(0.09, 0.03, 0.22), clamp(uBlight * 0.75, 0.0, 1.0));
@@ -566,6 +613,7 @@ export interface FaceMaterialOpts {
   glow?: number;
   blightA?: [number, number, number];
   blightB?: [number, number, number];
+  heatGlow?: boolean;
 }
 
 export function createFaceMaterial(opts: FaceMaterialOpts): {
@@ -583,6 +631,8 @@ export function createFaceMaterial(opts: FaceMaterialOpts): {
     uTime: { value: 0 },
     uRoll: { value: 0 },
     uGlow: { value: opts.glow ?? 0 },
+    uHeat: { value: 0.5 },
+    uHeatGlow: { value: opts.heatGlow ? 1 : 0 },
     uEyeOpen: { value: 1 },
     uFaceMul: LIGHT_UNIFORMS.uFaceMul,
     uFaceTint: LIGHT_UNIFORMS.uFaceTint,
@@ -605,6 +655,7 @@ export function createFaceMaterial(opts: FaceMaterialOpts): {
     u.uRoll.value = st.roll;
     u.uTime.value = st.time;
     u.uEyeOpen.value = st.eyeOpen;
+    u.uHeat.value = st.heat;
   });
   return { material: mat, texture };
 }
@@ -1286,6 +1337,226 @@ export function createBallShellMaterial(): THREE.ShaderMaterial {
     u.uFlash.value = st.flash;
     (u.uFlashColor.value as THREE.Color).copy(st.flashColor);
     u.uBlight.value = st.blight;
+  });
+  return mat;
+}
+
+// ---------------------------------------------------------------------------
+// Ember Titan: heat-driven seams, crown flame and furnace fire
+// ---------------------------------------------------------------------------
+
+const HEAT_SEAM_FRAGMENT = /* glsl */ `
+#include <common>
+#include <fog_pars_fragment>
+uniform float uEmissive;
+uniform float uPulse;
+uniform float uFlash;
+uniform float uBlight;
+uniform float uDissolve;
+uniform float uTime;
+uniform float uPropMul;
+uniform float uHeat;
+uniform vec3 uPropTint;
+uniform vec3 uFlashColor;
+varying vec3 vColor;
+varying vec3 vLocal;
+${NOISE_GLSL}
+void main() {
+  if (uDissolve > 0.001) {
+    float n = fbm3(vLocal * 5.2 + 1.7);
+    if (n < uDissolve * 1.02) discard;
+  }
+  float h = clamp(uHeat, 0.0, 1.0);
+  float pulse = 1.0 + uPulse * sin(uTime * 3.1 + vLocal.y * 2.2 + vLocal.x * 1.4);
+  vec3 lowEmber = mix(vec3(1.0, 0.62, 0.22), vec3(1.0, 0.36, 0.12), clamp(uBlight, 0.0, 1.0));
+  vec3 hot = vec3(1.0, 0.94, 0.78);
+  vec3 base = mix(lowEmber, vColor * 1.15, smoothstep(0.15, 0.55, h));
+  base = mix(base, hot, smoothstep(0.6, 0.98, h));
+  float bright = mix(0.72, 1.9, h);
+  vec3 col = base * uEmissive * pulse * bright * uPropMul * uPropTint;
+  col = mix(col, col * vec3(0.72, 0.52, 1.0) + vec3(0.06, 0.02, 0.18), clamp(uBlight * 0.35, 0.0, 1.0));
+  col = mix(col, uFlashColor * 1.5 + col * 0.3, clamp(uFlash, 0.0, 1.0));
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}
+`;
+
+export function createHeatSeamMaterial(opts: PropMaterialOpts = {}): THREE.ShaderMaterial {
+  const uniforms: Record<string, THREE.IUniform> = {
+    uEmissive: { value: opts.emissive ?? 1.3 },
+    uPulse: { value: opts.pulse ?? 0.12 },
+    uFlash: { value: 0 },
+    uBlight: { value: 0 },
+    uDissolve: { value: 0 },
+    uTime: { value: 0 },
+    uHeat: { value: 0.55 },
+    uFlashColor: { value: new THREE.Color(0xffffff) },
+    uPropMul: LIGHT_UNIFORMS.uPropMul,
+    uPropTint: LIGHT_UNIFORMS.uPropTint,
+    ...FOG_UNIFORMS(),
+  };
+  const mat = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: SKIN_PROP_VERTEX,
+    fragmentShader: HEAT_SEAM_FRAGMENT,
+    fog: true,
+  });
+  bindState(mat, (u, st) => {
+    u.uFlash.value = st.flash;
+    (u.uFlashColor.value as THREE.Color).copy(st.flashColor);
+    u.uBlight.value = st.blight;
+    u.uDissolve.value = st.dissolve;
+    u.uTime.value = st.time;
+    u.uHeat.value = st.heat;
+  });
+  return mat;
+}
+
+const HEAT_FLAME_FRAGMENT = /* glsl */ `
+#include <common>
+#include <fog_pars_fragment>
+uniform float uTime;
+uniform float uFlash;
+uniform float uDissolve;
+uniform float uHeat;
+uniform float uBlight;
+uniform float uPropMul;
+uniform vec3 uPropTint;
+uniform vec3 uFlashColor;
+varying vec3 vColor;
+varying vec3 vLocal;
+${NOISE_GLSL}
+void main() {
+  if (uDissolve > 0.001) {
+    float n = fbm3(vLocal * 5.2 + 1.7);
+    if (n < uDissolve * 1.02) discard;
+  }
+  float h = clamp(uHeat, 0.0, 1.0);
+  float bl = clamp(uBlight, 0.0, 1.0);
+  float flick = 1.08 + 0.16 * sin(uTime * 12.0 + vLocal.y * 7.0) + 0.06 * sin(uTime * 23.0 + vLocal.x * 9.0);
+  vec3 gold = vColor * vec3(1.12, 0.92, 0.58);
+  vec3 ember = vColor * vec3(0.85, 0.52, 0.32);
+  vec3 low = mix(gold, ember, bl);
+  vec3 hot = mix(vColor, vec3(1.0, 0.94, 0.78), 0.62);
+  vec3 base = mix(low, vColor, smoothstep(0.12, 0.42, h));
+  base = mix(base, hot, smoothstep(0.62, 0.98, h));
+  vec3 col = base * flick * mix(0.6, 1.65, h) * uPropMul * uPropTint;
+  col = mix(col, uFlashColor * 1.4 + col * 0.3, clamp(uFlash, 0.0, 1.0));
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}
+`;
+
+export function createHeatFlameMaterial(): THREE.ShaderMaterial {
+  const uniforms: Record<string, THREE.IUniform> = {
+    uTime: { value: 0 },
+    uFlash: { value: 0 },
+    uHeat: { value: 0.55 },
+    uBlight: { value: 0 },
+    uFlashColor: { value: new THREE.Color(0xffffff) },
+    uDissolve: { value: 0 },
+    uPropMul: LIGHT_UNIFORMS.uPropMul,
+    uPropTint: LIGHT_UNIFORMS.uPropTint,
+    ...FOG_UNIFORMS(),
+  };
+  const mat = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: FLAME_VERTEX,
+    fragmentShader: HEAT_FLAME_FRAGMENT,
+    fog: true,
+  });
+  bindState(mat, (u, st) => {
+    u.uTime.value = st.time;
+    u.uFlash.value = st.flash;
+    u.uHeat.value = st.heat;
+    u.uBlight.value = st.blight;
+    (u.uFlashColor.value as THREE.Color).copy(st.flashColor);
+    u.uDissolve.value = st.dissolve;
+  });
+  return mat;
+}
+
+const FURNACE_VERTEX = /* glsl */ `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+
+const FURNACE_FRAGMENT = /* glsl */ `
+#include <common>
+uniform float uTime;
+uniform float uHeat;
+uniform float uDoor;
+uniform float uBlight;
+uniform float uFlash;
+uniform float uDissolve;
+uniform float uPropMul;
+uniform vec3 uPropTint;
+uniform vec3 uFlashColor;
+varying vec2 vUv;
+${NOISE_GLSL}
+void main() {
+  vec2 p = vUv * 2.0 - 1.0;
+  float r = length(p);
+  if (r > 1.0) discard;
+  float n = fbm3(vec3(p * 3.4, uTime * 0.85));
+  float flame = smoothstep(0.15, 0.85, n + (1.0 - r) * 0.35);
+  float h = clamp(uHeat, 0.0, 1.0);
+  float bl = clamp(uBlight, 0.0, 1.0);
+  float door = clamp(uDoor, 0.0, 1.0);
+  vec3 gold = mix(vec3(0.78, 0.3, 0.04), vec3(1.0, 0.62, 0.16), flame);
+  vec3 ember = mix(vec3(0.58, 0.06, 0.004), vec3(1.0, 0.27, 0.02), flame);
+  vec3 low = mix(gold, ember, bl);
+  vec3 high = mix(vec3(1.0, 0.42, 0.07), vec3(1.0, 0.88, 0.52), flame);
+  vec3 col = mix(low, high, smoothstep(0.35, 0.98, h));
+  col *= mix(0.8, 1.35, h);
+  // bright vulnerable core revealed when the door swings wide
+  float core = 1.0 - smoothstep(0.0, 0.46 + 0.2 * door, r + 0.06 * n);
+  col += vec3(1.0, 0.86, 0.5) * core * (0.25 + 0.25 * h + 1.15 * door * door);
+  col *= 0.9 + 0.1 * sin(uTime * 9.0 + p.x * 5.0);
+  col *= uPropMul * uPropTint;
+  if (uDissolve > 0.001) {
+    float d = fbm3(vec3(p * 4.0, 1.7));
+    if (d < uDissolve * 1.02) discard;
+  }
+  col = mix(col, uFlashColor * 1.5 + col * 0.3, clamp(uFlash, 0.0, 1.0));
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
+`;
+
+export function createFurnaceMaterial(): THREE.ShaderMaterial {
+  const uniforms: Record<string, THREE.IUniform> = {
+    uTime: { value: 0 },
+    uHeat: { value: 0.55 },
+    uDoor: { value: 0 },
+    uBlight: { value: 0 },
+    uFlash: { value: 0 },
+    uDissolve: { value: 0 },
+    uFlashColor: { value: new THREE.Color(0xffffff) },
+    uPropMul: LIGHT_UNIFORMS.uPropMul,
+    uPropTint: LIGHT_UNIFORMS.uPropTint,
+  };
+  const mat = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: FURNACE_VERTEX,
+    fragmentShader: FURNACE_FRAGMENT,
+  });
+  bindState(mat, (u, st) => {
+    u.uTime.value = st.time;
+    u.uHeat.value = st.heat;
+    u.uDoor.value = st.door;
+    u.uBlight.value = st.blight;
+    u.uFlash.value = st.flash;
+    (u.uFlashColor.value as THREE.Color).copy(st.flashColor);
+    u.uDissolve.value = st.dissolve;
   });
   return mat;
 }

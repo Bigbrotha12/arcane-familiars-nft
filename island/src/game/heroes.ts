@@ -8,6 +8,7 @@ import { damageEnemy, healHero, healTeam, reviveLongestDown, sfx, startWaver } f
 import { ABILITY_DEFS } from './abilities.ts';
 import type { AbilityCastCtx } from './abilities.ts';
 import { attackUsefulRange, autoDodgeDirection, dirTowardTarget, pickSoftLockTarget } from './targeting.ts';
+import { emberOnHeroSwap, emberTonguePull } from './ember/kits.ts';
 
 export function createHeroState(index: number, id: PlayableId): HeroState {
   const def = PLAYABLES[id];
@@ -653,6 +654,7 @@ function doAttackHit(
         dirX: nx,
         dirZ: nz,
       });
+      if (hero.id === 'kettletoad' && stepIdx === def.combo.length - 1) emberTonguePull(game, hero, e);
       hero.attackHits++;
       if (e.isBoss) break;
     }
@@ -873,6 +875,7 @@ export function trySwap(game: Game, hero: HeroState, pick: number, swapEdge: boo
     }
   }
   if (!target) return false;
+  emberOnHeroSwap(game, hero);
   const swapCd = TUNING.swap.cooldown * (game.boons.has('relayRunner') ? TUNING.boons.relayRunnerCooldownMul : 1);
   hero.attacking = false;
   hero.castKind = null;

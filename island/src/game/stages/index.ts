@@ -2,6 +2,7 @@ import type { StageId } from '../../core/contracts.ts';
 import type { StageDef } from './types.ts';
 import { MEADOW } from './meadow.ts';
 import { CAVES } from './caves.ts';
+import { EMBER } from './ember.ts';
 
 const STAGES: Partial<Record<StageId, StageDef>> = {};
 const ORDER: StageId[] = [];
@@ -27,5 +28,15 @@ export function stageOrder(): StageDef[] {
   return out;
 }
 
+export const RELEASED_STAGES: readonly StageId[] = ['meadow', 'caves', 'ember'];
+
+export function isStageReleased(id: StageId): boolean {
+  for (const released of RELEASED_STAGES) if (released === id) return true;
+  return false;
+}
+
 registerStage(MEADOW);
 registerStage(CAVES);
+registerStage(EMBER);
+
+if (RELEASED_STAGES.includes('ember')) CAVES.next = 'ember';
