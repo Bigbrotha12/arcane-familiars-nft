@@ -60,7 +60,11 @@ export type BoonFlag =
   | 'longEcho'
   | 'echoChamber'
   | 'caveIn'
-  | 'lanternHeart';
+  | 'lanternHeart'
+  | 'slowGlass'
+  | 'bigBang'
+  | 'fireWalker'
+  | 'glassblower';
 
 export function hasBoon(boons: ReadonlySet<string>, id: BoonFlag): boolean {
   return boons.has(id);

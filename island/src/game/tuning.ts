@@ -1278,6 +1278,38 @@ export const BOON_DEFS: BoonDef[] = [
     stage: 'caves',
     description: 'You count as a lit crystal: reactions near you echo through the dark.',
   },
+  {
+    id: 'slowGlass',
+    name: 'Slow Glass',
+    element: 'water',
+    rarity: 'common',
+    stage: 'ember',
+    description: 'Glass lasts twice as long before it sinks or shatters.',
+  },
+  {
+    id: 'bigBang',
+    name: 'Big Bang',
+    element: 'fire',
+    rarity: 'rare',
+    stage: 'ember',
+    description: 'Shattering glass reaches 7 m instead of 5 m.',
+  },
+  {
+    id: 'fireWalker',
+    name: 'Fire Walker',
+    element: 'fire',
+    rarity: 'rare',
+    stage: 'ember',
+    description: 'Dodging through lava turns it to glass.',
+  },
+  {
+    id: 'glassblower',
+    name: 'Glassblower',
+    element: 'water',
+    rarity: 'epic',
+    stage: 'ember',
+    description: 'Perfect dodges harden the nearest pool within 8 m and mark enemies near it with water.',
+  },
 ];
 
 export const BOON_BY_ID: Record<string, BoonDef> = Object.fromEntries(BOON_DEFS.map((b) => [b.id, b]));
@@ -1303,6 +1335,10 @@ export function boonUsefulForTeam(id: string, team: readonly PlayableId[]): bool
     case 'echoChamber':
     case 'caveIn':
     case 'lanternHeart':
+    case 'slowGlass':
+    case 'bigBang':
+    case 'fireWalker':
+    case 'glassblower':
       return true;
     default:
       return true;
@@ -1330,4 +1366,8 @@ export const BOON_PREFS = [
   'echoChamber',
   'caveIn',
   'lanternHeart',
+  'slowGlass',
+  'bigBang',
+  'fireWalker',
+  'glassblower',
 ];

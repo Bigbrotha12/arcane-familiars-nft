@@ -206,6 +206,9 @@ CHORDS = {
     "Asus4": ["A", "D", "E"],
     "C": ["C", "E", "G"],
     "C#m7b5": ["C#", "E", "G", "B"],
+    "Am": ["A", "C", "E"],
+    "Am7": ["A", "C", "E", "G"],
+    "F": ["F", "A", "C"],
 }
 
 
@@ -1663,6 +1666,611 @@ def _build_caves_boss_intensity():
         elif sec == 3 and bar % 2 == 1:
             perc.note(base + 0.75, 0.2, 77, 40)
             perc.note(base + 2.75, 0.2, 76, 38)
+    return s
+
+
+# ---------------------------------------------------------------------------
+# MUSIC: ember_explore, ember_battle, ember_boss (Ember Hollow, D mixolydian)
+# ---------------------------------------------------------------------------
+EMBER_THEME = [
+    [(0, 2, "D5"), (2, 1, "F#5")],
+    [(0, 3, "A5")],
+    [(0, 1, "G5"), (1, 1, "A5"), (2, 1, "B5")],
+    [(0, 3, "F#5")],
+    [(0, 2, "E5"), (2, 1, "G5")],
+    [(0, 1, "F#5"), (1, 1, "E5"), (2, 1, "D5")],
+    [(0, 2, "B4"), (2, 1, "E5")],
+    [(0, 3, "A4")],
+]
+EMBER_A_CHORDS = ["D", "D", "C", "Bm", "G", "D/F#", "Em7", "Am"]
+EMBER_B_CHORDS = ["G", "D/F#", "Em", "C", "G", "D", "C", "Am"]
+EMBER_BREAK_CHORDS = ["D", "D", "C", "D", "D", "C", "G", "Am"]
+EMBER_FAST = [
+    [(0, .5, "D5"), (.5, .5, "F#5"), (1, 1, "A5"), (2, .5, "A5"), (2.5, .5, "F#5"), (3, 1, "D5")],
+    [(0, 2, "A5"), (2, .5, "F#5"), (2.5, .5, "G5"), (3, 1, "A5")],
+    [(0, .5, "G5"), (.5, .5, "A5"), (1, 1, "B5"), (2, .5, "B5"), (2.5, .5, "A5"), (3, 1, "G5")],
+    [(0, 2, "F#5"), (2, .5, "D5"), (2.5, .5, "E5"), (3, 1, "F#5")],
+    [(0, .5, "E5"), (.5, .5, "F#5"), (1, 1, "G5"), (2, .5, "G5"), (2.5, .5, "F#5"), (3, 1, "E5")],
+    [(0, .5, "F#5"), (.5, .5, "E5"), (1, 1, "D5"), (2, .5, "F#5"), (2.5, .5, "E5"), (3, 1, "D5")],
+    [(0, 1, "B4"), (1, .5, "D5"), (1.5, .5, "B4"), (2, 1.5, "E5"), (3.5, .5, "D5")],
+    [(0, 1.5, "A4"), (1.5, .5, "C5"), (2, 1, "A4"), (3, 1, "E5")],
+]
+EMBER_B_MELODY = [
+    [(0, 1, "B4"), (1, 1, "D5"), (2, 1.5, "G5"), (3.5, .5, "A5")],
+    [(0, 1, "A5"), (1, 1, "G5"), (2, 1, "F#5"), (3, 1, "D5")],
+    [(0, 1.5, "E5"), (1.5, .5, "G5"), (2, 1, "E5"), (3, 1, "B4")],
+    [(0, 1, "C5"), (1, 1, "E5"), (2, 2, "G5")],
+    [(0, 1, "B4"), (1, 1, "D5"), (2, 1.5, "G5"), (3.5, .5, "A5")],
+    [(0, 1, "A5"), (1, 1, "F#5"), (2, 1, "D5"), (3, 1, "F#5")],
+    [(0, 1.5, "G5"), (1.5, .5, "E5"), (2, 1, "C5"), (3, 1, "E5")],
+    [(0, 2, "A4"), (2, 1, "C5"), (3, 1, "E5")],
+]
+EMBER_DULC = {
+    "D": ["D3", "A3", "D4", "F#4", "A4", "D5"],
+    "C": ["C3", "G3", "C4", "E4", "G4", "C5"],
+    "Bm": ["B2", "F#3", "B3", "D4", "F#4", "B4"],
+    "G": ["G2", "D3", "G3", "B3", "D4", "G4"],
+    "D/F#": ["F#2", "D3", "A3", "D4", "F#4", "A4"],
+    "Em7": ["E2", "B2", "E3", "G3", "B3", "D4"],
+    "Am": ["A2", "E3", "A3", "C4", "E4", "A4"],
+    "Em": ["E2", "B2", "E3", "G3", "B3", "E4"],
+}
+EMBER_ROOTS = {
+    "D": "D2", "C": "C2", "Bm": "B1", "G": "G2", "D/F#": "F#2",
+    "Em7": "E2", "Am": "A2", "Em": "E2", "F": "F2",
+}
+
+
+def build_ember_explore():
+    s = Song("ember_explore", 60, 3, 20, seed=141)
+    dulc = s.track(0, 15, "dulcimer", pan=58, vol=108, timing_ms=9, vel_jitter=6)
+    santur = s.track(5, 15, "santur", pan=66, vol=92, timing_ms=10, vel_jitter=6)
+    cello = s.track(1, 42, "cello", pan=46, vol=90, timing_ms=12, vel_jitter=4)
+    cello_lead = s.track(4, 42, "cello lead", pan=52, vol=82, timing_ms=12, vel_jitter=4)
+    horn = s.track(2, 60, "warm horn", pan=74, vol=78, timing_ms=11, vel_jitter=4)
+    brass = s.track(3, 61, "warm brass", pan=70, vol=64, timing_ms=10, vel_jitter=4)
+    hand = s.track(9, 0, "hand drums", pan=60, vol=86, drum=True, timing_ms=5, vel_jitter=6)
+    anvil = s.track(9, 0, "anvil/metal bowl", pan=76, vol=74, drum=True, timing_ms=4, vel_jitter=6)
+
+    bar_chords = [["D"], ["D"]] + [[c] for c in EMBER_A_CHORDS] + [["C"], ["Am"]] + \
+        [[c] for c in EMBER_A_CHORDS]
+    prev_horn = None
+    for bar, chords in enumerate(bar_chords):
+        base = bar * 3
+        ch = chords[0]
+        part = 0 if bar < 2 else 1 if bar < 10 else 2 if bar < 12 else 3
+        pat = EMBER_DULC[ch]
+        root = EMBER_ROOTS[ch]
+        # dulcimer arpeggio
+        arp_vel = {0: 54, 1: 52, 2: 56, 3: 58}[part]
+        arp = [0, 2, 3, 4, 5, 4] if part != 2 else [0, 2, 4, 3, 5, 4]
+        for k, ni in enumerate(arp):
+            if part in (1, 3) and k in (1, 3):
+                continue
+            b = base + k * 0.5
+            v = arp_vel + (10 if k == 0 else 0) + (4 if k == 4 else 0)
+            dulc.note(b, 0.62 if k < 4 else 0.95, pat[ni], v)
+        # warm horn and brass pad
+        v = _smooth_voicing(ch, prev_horn, size=3)
+        prev_horn = v
+        horn.swell(base, 2.86, 44, 78, 52, vibrato=6)
+        horn.chord(base, 2.82, v, 50 + (4 if part == 3 else 0))
+        if part in (0, 2, 3):
+            brass.swell(base, 2.86, 32, 64, 40)
+            brass.chord(base, 2.82, [p - 12 if p > 60 else p for p in v[:2]], 44 + (4 if part == 3 else 0))
+        # cello root and fifth
+        cello.swell(base, 2.86, 58, 84, 62, vibrato=7)
+        cello.note(base, 2.82, root, 62 + (5 if part == 3 else 0))
+        if part == 3:
+            cello.note(base + 1.5, 1.3, m(root) + 7, 50)
+        # sparse hand drum and metal off-beats
+        if part == 0:
+            hand.note(base, 0.4, 64, 64)
+            if bar == 1:
+                hand.note(base + 2.0, 0.35, 41, 48)
+        elif part == 1:
+            hand.note(base, 0.4, 64, 58)
+            hand.note(base + 1.5, 0.3, 61, 36)
+            hand.note(base + 2.0, 0.35, 41, 44)
+            if bar % 2 == 0:
+                anvil.note(base + 2.5, 0.3, 81, 34)
+            else:
+                anvil.note(base + 1.5, 0.25, 53, 34)
+        elif part == 2:
+            hand.note(base, 0.4, 64, 54)
+            anvil.note(base + 2.0, 0.3, 81, 36)
+        else:
+            hand.note(base, 0.4, 64, 64)
+            hand.note(base + 1.5, 0.3, 63, 44)
+            hand.note(base + 2.0, 0.35, 41, 52)
+            hand.note(base + 2.5, 0.3, 61, 40)
+            anvil.note(base + 0.5, 0.25, 53, 38)
+            if bar % 2 == 0:
+                anvil.note(base + 2.5, 0.3, 81, 42)
+            else:
+                anvil.note(base + 1.5, 0.25, 56, 36)
+
+    # intro dulcimer motif and bridge answers
+    for b, d, p in [(0, 1.5, "D5"), (1.5, 0.5, "F#5"), (2, 1, "A5"), (3, 2, "F#5"), (5, 1, "A5")]:
+        dulc.note(b, d * 0.97, m(p), 78 + (6 if b in (0, 3) else 0))
+    for bi, bar in enumerate([[(0, 2, "G5"), (2, 1, "E5")], [(0, 2, "A5"), (2, 1, "E5")]]):
+        for b, d, p in bar:
+            dulc.note((10 + bi) * 3 + b, d * 0.97, m(p), 74)
+    add_melody(dulc, EMBER_THEME, 2, 3, vel=86, accent=7, legato=0.97)
+    add_melody(dulc, EMBER_THEME, 12, 3, vel=88, accent=7, legato=0.97)
+    add_melody(santur, EMBER_THEME, 2, 3, vel=78, accent=5, legato=0.93)
+    add_melody(santur, EMBER_THEME, 12, 3, vel=80, accent=5, legato=0.93)
+    add_melody(cello_lead, EMBER_THEME, 12, 3, transpose=-12, vel=70, accent=5, legato=0.96)
+    for bar, b, p in [(5, 2.72, "F#5"), (9, 2.72, "A5"), (15, 2.72, "G5"), (19, 2.72, "A5")]:
+        dulc.note(bar * 3 + b, 0.16, m(p), 46)
+    return s
+
+
+def _ember_battle_chord_at(bar):
+    if bar < 8:
+        return EMBER_A_CHORDS[bar]
+    if bar < 16:
+        return EMBER_B_CHORDS[bar - 8]
+    if bar < 24:
+        return EMBER_BREAK_CHORDS[bar - 16]
+    return EMBER_A_CHORDS[bar - 24]
+
+
+def _build_ember_battle_base():
+    s = Song("ember_battle_base", 128, 4, 32, seed=151)
+    bass = s.track(0, 43, "contrabass", pan=58, vol=110, timing_ms=4.5, vel_jitter=5)
+    cello = s.track(1, 42, "cello", pan=68, vol=98, timing_ms=4.5, vel_jitter=5)
+    tromb = s.track(2, 57, "trombone", pan=72, vol=90, timing_ms=5.0, vel_jitter=6)
+    tuba = s.track(3, 58, "tuba", pan=62, vol=78, timing_ms=5.0, vel_jitter=5)
+    horn = s.track(4, 60, "horns", pan=82, vol=76, timing_ms=8, vel_jitter=5)
+    brass = s.track(5, 61, "warm brass", pan=70, vol=72, timing_ms=6, vel_jitter=5)
+    dulc = s.track(6, 15, "dulcimer", pan=48, vol=96, timing_ms=5.5, vel_jitter=6)
+    hand = s.track(9, 0, "hand drums", pan=62, vol=110, drum=True, timing_ms=3.5, vel_jitter=6)
+    anvil = s.track(9, 0, "anvil/metal bowl", pan=74, vol=88, drum=True, timing_ms=3.5, vel_jitter=6)
+
+    prev_horn = None
+    prev_brass = None
+    for bar in range(32):
+        base = bar * 4
+        ch = _ember_battle_chord_at(bar)
+        section = 0 if bar < 8 else 1 if bar < 16 else 2 if bar < 24 else 3
+        root = _bass_root(ch, 1)
+        fifth = root + 7
+        octv = root + 12
+        cro = m(EMBER_ROOTS[ch])
+        pat = EMBER_DULC[ch]
+        vh = _smooth_voicing(ch, prev_horn, size=3)
+        prev_horn = vh
+        vb = _smooth_voicing(ch, prev_brass, size=3)
+        prev_brass = vb
+
+        if section == 2:
+            for b, p, d, v in [(0, root, 1.45, 108), (1.5, root, 0.42, 70), (2, octv, 1.1, 90),
+                               (3, fifth, 0.42, 76), (3.5, root, 0.38, 68)]:
+                bass.note(base + b, d * 0.88, p, v)
+            cello.swell(base, 3.85, 54, 86, 58, vibrato=8)
+            cello.note(base, 3.75, cro + 12, 74)
+            cello.note(base, 3.75, cro + 19, 58)
+            tromb.swell(base, 3.8, 52, 86, 58)
+            tromb.note(base, 3.72, root + 12, 66)
+            tromb.note(base, 3.72, fifth + 12, 58)
+            tuba.swell(base, 3.8, 50, 82, 56)
+            tuba.note(base, 3.7, root, 78)
+            horn.swell(base, 3.88, 44, 78, 50, vibrato=6)
+            horn.chord(base, 3.84, vh, 46)
+            brass.swell(base, 3.86, 38, 70, 46)
+            brass.chord(base, 3.8, vb, 42)
+            for b, ni in [(0, 0), (1.5, 2), (2.5, 1), (3.0, 2)]:
+                dulc.note(base + b, 0.7, pat[ni], 62 + (6 if b == 0 else 0))
+            for b, note, v in [(0, 41, 110), (0, 64, 96), (1.5, 61, 66), (2.5, 41, 92), (3.5, 64, 72)]:
+                hand.note(base + b, 0.35, note, v)
+            for b, note, v in [(0, 53, 86), (1.5, 81, 50), (2.5, 56, 62), (3.5, 81, 44)]:
+                anvil.note(base + b, 0.3, note, v)
+        else:
+            pat_notes = [root, root, octv, root, fifth, root, octv, fifth]
+            pat_vel = [106, 70, 84, 68, 96, 70, 88, 72]
+            for i in range(8):
+                bass.note(base + i * 0.5, 0.38, pat_notes[i], pat_vel[i])
+            if section == 1:
+                cello.swell(base, 3.86, 56, 88, 60, vibrato=8)
+                cello.note(base, 3.78, cro + 12, 84)
+                cello.note(base, 3.78, cro + 19, 70)
+                cello.note(base + 2, 1.7, cro + 24, 66)
+                stabs = [(0, 0.32, root + 12, fifth + 12), (2, 0.28, root + 12, fifth + 12)]
+                tromb_swell = (44, 86, 54)
+            else:
+                cello_notes = [cro + 12, cro + 19, cro + 24, cro + 19]
+                cello_vel = [92, 74, 88, 76]
+                for i in range(4):
+                    cello.note(base + i, 0.78, cello_notes[i], cello_vel[i] + (4 if section == 3 else 0))
+                stabs = [(0, 0.34, root + 12, fifth + 12), (1.5, 0.24, fifth + 12, root + 24),
+                         (2.5, 0.28, root + 12, fifth + 12)]
+                tromb_swell = (52, 88, 58)
+            tromb.swell(base, 3.86, *tromb_swell)
+            tromb.chord(base, 3.78, [root + 12, fifth + 12], 54)
+            for b, d, p1, p2 in stabs:
+                tromb.note(base + b, d, p1, 92)
+                tromb.note(base + b, d, p2, 82)
+            tuba.note(base, 0.9, root, 84)
+            tuba.note(base + 2, 0.9, root if section != 1 else fifth, 76)
+            horn.swell(base, 3.88, 54, 86, 60, vibrato=7)
+            horn.chord(base, 3.84, vh, 54 + (4 if section == 3 else 0))
+            if section == 1:
+                brass.swell(base, 3.86, 48, 88, 56)
+                brass.chord(base, 3.8, vb, 52)
+            else:
+                brass.swell(base, 3.86, 42, 74, 50)
+                brass.chord(base, 3.8, vb, 46)
+            arp_idx = [0, 2, 4, 3, 2, 4, 3, 5] if section != 1 else [0, 2, 3, 4, 5, 4, 3, 2]
+            for i, ni in enumerate(arp_idx):
+                v = 60 + (12 if i in (0, 4) else 0) + (4 if section == 3 else 0)
+                dulc.note(base + i * 0.5, 0.36, pat[ni], v)
+            if section == 1:
+                groove = [(0, 41, 96), (0, 64, 96), (0.5, 61, 58), (1, 63, 76), (1.5, 64, 66),
+                          (2, 41, 88), (2, 64, 90), (2.5, 61, 60), (3, 63, 78), (3.5, 66, 68)]
+            else:
+                groove = [(0, 41, 104), (0, 64, 104), (0.5, 61, 62), (1, 63, 82), (1.5, 64, 70),
+                          (2, 41, 98), (2, 64, 98), (2.5, 61, 64), (3, 63, 84), (3.5, 64, 74)]
+                if section == 3 and bar % 2 == 1:
+                    groove += [(3.75, 66, 72)]
+            for b, note, v in groove:
+                hand.note(base + b, 0.28, note, v)
+            if section == 1:
+                for b, note, v in [(0.5, 53, 54), (1.5, 81, 42), (2.5, 53, 52), (3.5, 81, 40)]:
+                    anvil.note(base + b, 0.28, note, v)
+            else:
+                for b, note, v in [(0.5, 53, 62), (1.5, 81, 46), (2.5, 56, 52), (3.5, 81, 44)]:
+                    anvil.note(base + b, 0.28, note, v + (4 if section == 3 else 0))
+        if bar in (0, 8, 16, 24):
+            hand.note(base, 0.8, 41, 112)
+            hand.note(base, 0.8, 64, 104)
+            anvil.note(base, 0.8, 53, 96)
+            anvil.note(base, 0.8, 81, 64)
+    return s
+
+
+def _build_ember_battle_intensity():
+    s = Song("ember_battle_intensity", 128, 4, 32, seed=157)
+    lead = s.track(0, 42, "cello lead", pan=56, vol=106, timing_ms=5.5, vel_jitter=6)
+    horn_lead = s.track(1, 60, "horn lead", pan=64, vol=86, timing_ms=7, vel_jitter=5)
+    brass = s.track(2, 61, "warm brass", pan=74, vol=86, timing_ms=5.5, vel_jitter=5)
+    dulc = s.track(3, 15, "dulcimer", pan=46, vol=92, timing_ms=6.5, vel_jitter=6)
+    strings = s.track(4, 48, "warm strings", pan=50, vol=76, timing_ms=9, vel_jitter=5)
+    horn_pad = s.track(5, 60, "horn pad", pan=80, vol=70, timing_ms=9, vel_jitter=5)
+    hand = s.track(9, 0, "hand drums", pan=68, vol=96, drum=True, timing_ms=3.5, vel_jitter=6)
+    anvil = s.track(9, 0, "anvil/metal bowl", pan=44, vol=92, drum=True, timing_ms=3, vel_jitter=6)
+
+    add_melody(lead, EMBER_FAST, 0, 4, transpose=-12, vel=90, accent=8, legato=0.94)
+    add_melody(lead, EMBER_B_MELODY, 8, 4, transpose=-12, vel=88, accent=7, legato=0.94)
+    add_melody(lead, EMBER_FAST, 24, 4, transpose=-12, vel=94, accent=8, legato=0.94)
+    add_melody(horn_lead, EMBER_FAST, 0, 4, transpose=-12, vel=68, accent=5, legato=0.95)
+    add_melody(horn_lead, EMBER_B_MELODY, 8, 4, transpose=-12, vel=70, accent=5, legato=0.95)
+    add_melody(horn_lead, EMBER_FAST, 24, 4, transpose=-12, vel=76, accent=6, legato=0.95)
+    add_melody(dulc, EMBER_B_MELODY, 8, 4, vel=72, accent=6, legato=0.95)
+    add_melody(dulc, EMBER_FAST, 24, 4, vel=76, accent=6, legato=0.95)
+
+    prev_strings = None
+    prev_pad = None
+    for bar in range(32):
+        base = bar * 4
+        ch = _ember_battle_chord_at(bar)
+        section = 0 if bar < 8 else 1 if bar < 16 else 2 if bar < 24 else 3
+        pat = EMBER_DULC[ch]
+        vs = _smooth_voicing(ch, prev_strings, size=3)
+        prev_strings = vs
+        vp = _smooth_voicing(ch, prev_pad, size=3)
+        prev_pad = vp
+        if section == 2:
+            sust = [("A4", 3.2), ("F#4", 3.2), ("E4", 3.2), ("D4", 3.2),
+                    ("F#4", 3.2), ("E4", 3.2), ("G4", 3.2), ("A4", 3.2)][bar - 16]
+            lead.note(base, sust[1], m(sust[0]), 74)
+            lead.swell(base, 3.2, 60, 84, 64, vibrato=10)
+        if section in (1, 2, 3):
+            strings.swell(base, 3.88, 48, 84, 56, vibrato=9)
+            strings.chord(base, 3.84, vs, 54)
+        horn_pad.swell(base, 3.88, 40, 78, 48, vibrato=6)
+        horn_pad.chord(base, 3.84, vp, 46)
+        if section in (0, 3):
+            idx = [1, 3, 4, 3, 2, 4, 3, 5] if section == 3 else [1, 3, 4, 3]
+            step = 0.5 if section == 3 else 1.0
+            for i, ni in enumerate(idx):
+                b = base + i * step
+                v = 58 + (8 if i % 4 == 0 else 0) + (4 if section == 3 else 0)
+                dulc.note(b, 0.34 if step == 0.5 else 0.55, pat[ni], v)
+        elif section == 1:
+            for i, ni in enumerate([2, 4, 3, 5, 4, 3, 4, 5]):
+                dulc.note(base + i * 0.5, 0.36, pat[ni], 60 + (8 if i % 4 == 0 else 0))
+        else:
+            for i, ni in enumerate([1, 3, 4, 5]):
+                dulc.note(base + 2 + i * 0.5, 0.5, pat[ni], 62)
+        hi = _smooth_voicing(ch, None, size=3)
+        if section == 2:
+            brass.swell(base, 3.86, 46, 84, 54)
+            brass.chord(base, 3.8, hi, 50)
+        elif section == 1:
+            brass.swell(base, 3.86, 50, 90, 58)
+            brass.chord(base, 3.8, hi, 56)
+            for p in hi[-2:]:
+                brass.note(base + 3.5, 0.22, p + 12, 76)
+        else:
+            for b, d, v in [(0, 0.32, 92), (1.5, 0.22, 80), (2.5, 0.28, 86)]:
+                for p in hi[:2]:
+                    brass.note(base + b, d, p, v)
+            brass.swell(base, 3.86, 42, 74, 50)
+            brass.chord(base, 3.8, hi, 46)
+        if section in (0, 3):
+            hand.note(base + 1.75, 0.22, 63, 64)
+            hand.note(base + 2.75, 0.22, 61, 58)
+            if bar % 2 == 0:
+                hand.note(base + 3.75, 0.2, 66, 62)
+            anvil.note(base + 0.75, 0.2, 81, 46)
+            anvil.note(base + 2.0, 0.2, 53, 48)
+        elif section == 1:
+            hand.note(base + 0.25, 0.2, 61, 56)
+            hand.note(base + 1.25, 0.2, 63, 60)
+            hand.note(base + 2.25, 0.2, 61, 56)
+            hand.note(base + 3.25, 0.2, 66, 62)
+            anvil.note(base + 1.0, 0.18, 81, 44)
+            anvil.note(base + 2.0, 0.18, 53, 46)
+        else:
+            if bar % 2 == 0:
+                anvil.note(base, 0.8, 81, 64)
+            hand.note(base + 1.5, 0.25, 64, 60)
+            hand.note(base + 3.0, 0.22, 61, 54)
+        if bar in (0, 8, 24):
+            anvil.note(base, 0.9, 53, 92)
+            anvil.note(base, 0.9, 81, 70)
+        if bar in (7, 15, 23, 31):
+            for b, n, v in [(3.0, 66, 70), (3.25, 61, 68), (3.5, 63, 76), (3.75, 64, 82)]:
+                hand.note(base + b, 0.2, n, v)
+    return s
+
+
+EMBER_BOSS_SECTIONS = [
+    EMBER_A_CHORDS,
+    EMBER_A_CHORDS,
+    EMBER_B_CHORDS,
+    EMBER_BREAK_CHORDS,
+    EMBER_A_CHORDS,
+]
+
+
+def _ember_boss_chord_at(bar):
+    return EMBER_BOSS_SECTIONS[bar // 8][bar % 8]
+
+
+def _build_ember_boss_base():
+    s = Song("ember_boss_base", 132, 4, 40, seed=163)
+    bass = s.track(0, 43, "contrabass", pan=58, vol=98, timing_ms=3.5, vel_jitter=5)
+    cello = s.track(1, 42, "cello", pan=68, vol=90, timing_ms=3.5, vel_jitter=5)
+    timp = s.track(2, 47, "timpani", pan=50, vol=88, timing_ms=3.5, vel_jitter=6)
+    tromb = s.track(3, 57, "trombone", pan=74, vol=84, timing_ms=4, vel_jitter=6)
+    tuba = s.track(4, 58, "tuba", pan=62, vol=74, timing_ms=4, vel_jitter=5)
+    horn = s.track(5, 60, "horns", pan=82, vol=68, timing_ms=8, vel_jitter=5)
+    dulc = s.track(6, 15, "dulcimer", pan=46, vol=80, timing_ms=5.5, vel_jitter=6)
+    hand = s.track(9, 0, "hand drums", pan=64, vol=96, drum=True, timing_ms=3, vel_jitter=6)
+    anvil = s.track(9, 0, "anvil/metal bowl", pan=76, vol=80, drum=True, timing_ms=3, vel_jitter=6)
+
+    prev_horn = None
+    for bar in range(40):
+        base = bar * 4
+        ch = _ember_boss_chord_at(bar)
+        sec = bar // 8
+        root = _bass_root(ch, 1)
+        fifth = root + 7
+        octv = root + 12
+        cro = m(EMBER_ROOTS[ch])
+        pat = EMBER_DULC[ch]
+        v = _smooth_voicing(ch, prev_horn, size=3)
+        prev_horn = v
+        if sec == 3:
+            bass.note(base, 1.9, root, 110)
+            bass.note(base + 2, 1.7, root, 88)
+            bass.note(base + 3.5, 0.4, octv, 70)
+            cello.swell(base, 3.8, 56, 88, 60, vibrato=8)
+            cello.note(base, 3.72, cro + 12, 80)
+            cello.note(base, 3.72, cro + 19, 62)
+            tromb.swell(base, 3.8, 54, 90, 60)
+            tromb.note(base, 3.7, root + 12, 68)
+            tromb.note(base, 3.7, fifth + 12, 58)
+            tuba.swell(base, 3.8, 52, 86, 58)
+            tuba.note(base, 3.7, root, 84)
+            horn.swell(base, 3.88, 46, 80, 52, vibrato=6)
+            horn.chord(base, 3.84, v, 46)
+            timp.note(base, 1.1, root + 12, 112)
+            timp.note(base + 2.5, 0.9, fifth + 12, 84)
+            if bar == 31:
+                for i in range(4):
+                    timp.note(base + 3 + i * 0.25, 0.2, root + 12, 74 + i * 8)
+            for b, ni, d, vv in [(0, 0, 0.8, 64), (1.5, 2, 0.7, 56), (2.5, 4, 0.9, 60), (3.25, 3, 0.5, 48)]:
+                dulc.note(base + b, d, pat[ni], vv)
+            for b, note, vv in [(0, 41, 118), (0, 64, 102), (2, 41, 106), (2.5, 61, 64), (3.5, 43, 76)]:
+                hand.note(base + b, 0.35, note, vv)
+            for b, note, vv in [(0, 53, 100), (1.5, 81, 56), (2.5, 56, 66), (3.5, 81, 48)]:
+                anvil.note(base + b, 0.35, note, vv)
+        else:
+            if sec == 2:
+                pat_notes = [root, root, fifth, root, octv, root, fifth, octv]
+                pat_vel = [104, 70, 82, 68, 92, 70, 86, 74]
+            else:
+                pat_notes = [root, root, octv, root, fifth, root, octv, fifth]
+                pat_vel = [110, 72, 86, 70, 100, 72, 90, 74]
+            if sec == 1:
+                pat_vel = [112, 76, 90, 74, 102, 76, 92, 78]
+            for i in range(8):
+                bass.note(base + i * 0.5, 0.36, pat_notes[i], pat_vel[i])
+            cello_notes = [cro + 12, cro + 19, cro + 24, cro + 19]
+            for i in range(4):
+                cello.note(base + i, 0.8, cello_notes[i], (92 if i % 2 == 0 else 76) + (4 if sec in (1, 4) else 0))
+            if sec == 2:
+                timp_notes = [(0, root + 12, 100), (2, fifth + 12, 88), (3, root + 12, 76)]
+            else:
+                timp_notes = [(0, root + 12, 106), (1.5, root + 12, 74), (2, fifth + 12, 94), (3, root + 12, 84)]
+                if sec in (1, 4):
+                    timp_notes.append((3.5, fifth + 12, 76))
+            for b, p, vv in timp_notes:
+                timp.note(base + b, 0.65, p, vv)
+            if bar % 4 == 3:
+                for i in range(4):
+                    timp.note(base + 3 + i * 0.25, 0.2, root + 12, 70 + i * 8)
+            tromb.note(base, 0.42, root + 12, 96)
+            tromb.note(base, 0.42, fifth + 12, 86)
+            tromb.note(base + 2, 0.4, root + 12, 92)
+            tromb.note(base + 2.5, 0.3, fifth + 12, 84)
+            if sec in (1, 4):
+                tromb.note(base + 1.5, 0.25, root + 12, 82)
+                tromb.note(base + 3.25, 0.25, fifth + 12, 80)
+            tuba.note(base, 0.9, root, 84)
+            tuba.note(base + 2, 0.9, root, 78)
+            horn.swell(base, 3.88, 54, 86, 60, vibrato=7)
+            horn.chord(base, 3.84, v, 56 + (4 if sec in (1, 4) else 0))
+            if sec == 2:
+                for i, ni in enumerate([0, 2, 3, 4, 5, 4, 3, 2]):
+                    dulc.note(base + i * 0.5, 0.42, pat[ni], 58 + (8 if i in (0, 4) else 0))
+            else:
+                if sec in (1, 4):
+                    idx = [0, 2, 4, 5, 3, 4, 5, 3, 4, 5, 3, 4, 5, 4, 3, 2]
+                    step = 0.25
+                else:
+                    idx = [0, 2, 3, 4, 5, 4, 3, 2]
+                    step = 0.5
+                for i, ni in enumerate(idx):
+                    vv = 56 + (10 if i % 4 == 0 else 0) + (4 if sec == 4 else 0)
+                    dulc.note(base + i * step, 0.3 if step == 0.25 else 0.45, pat[ni], vv)
+            if sec == 2:
+                groove = [(0, 41, 104), (0, 64, 100), (0.5, 61, 60), (1, 63, 78), (1.5, 64, 68),
+                          (2, 41, 96), (2, 64, 92), (2.5, 61, 62), (3, 63, 80), (3.5, 66, 70)]
+            else:
+                groove = [(0, 41, 112), (0, 64, 108), (0.75, 61, 66), (1.25, 64, 74), (1.5, 41, 96),
+                          (2, 41, 106), (2, 64, 100), (2.5, 63, 82), (3, 41, 94), (3.25, 61, 70),
+                          (3.5, 64, 82), (3.75, 43, 78)]
+                if sec == 4:
+                    groove += [(1.75, 66, 68), (2.75, 66, 70)]
+            for b, note, vv in groove:
+                hand.note(base + b, 0.3, note, vv)
+            if sec == 2:
+                for b, note, vv in [(0.5, 53, 58), (1.5, 81, 44), (2.5, 53, 56), (3.5, 81, 42)]:
+                    anvil.note(base + b, 0.3, note, vv)
+            else:
+                for b, note, vv in [(0.5, 53, 70), (1.5, 81, 52), (2.5, 56, 60), (3.5, 81, 50)]:
+                    anvil.note(base + b, 0.3, note, vv + (4 if sec in (1, 4) else 0))
+        if bar in (0, 8, 16, 24, 32):
+            timp.note(base, 1.0, root + 12, 112)
+            hand.note(base, 0.9, 41, 118)
+            hand.note(base, 0.9, 64, 108)
+            anvil.note(base, 0.9, 53, 104)
+            anvil.note(base, 0.9, 81, 74)
+    return s
+
+
+def _build_ember_boss_intensity():
+    s = Song("ember_boss_intensity", 132, 4, 40, seed=167)
+    lead = s.track(0, 42, "cello lead", pan=56, vol=116, timing_ms=5.5, vel_jitter=6)
+    horn_lead = s.track(1, 60, "horn lead", pan=62, vol=98, timing_ms=7, vel_jitter=5)
+    brass = s.track(2, 61, "warm brass", pan=74, vol=104, timing_ms=5.5, vel_jitter=6)
+    dulc = s.track(3, 15, "dulcimer", pan=46, vol=104, timing_ms=6, vel_jitter=6)
+    strings = s.track(4, 48, "warm strings", pan=50, vol=96, timing_ms=9, vel_jitter=5)
+    horn_pad = s.track(5, 60, "horn pad", pan=82, vol=84, timing_ms=9, vel_jitter=5)
+    hand = s.track(9, 0, "hand drums", pan=70, vol=108, drum=True, timing_ms=3, vel_jitter=6)
+    anvil = s.track(9, 0, "anvil/metal bowl", pan=44, vol=104, drum=True, timing_ms=3, vel_jitter=6)
+
+    add_melody(lead, EMBER_FAST, 0, 4, transpose=-12, vel=90, accent=8, legato=0.94)
+    add_melody(lead, EMBER_FAST, 8, 4, transpose=-12, vel=94, accent=8, legato=0.94)
+    add_melody(lead, EMBER_B_MELODY, 16, 4, transpose=-12, vel=94, accent=8, legato=0.94)
+    add_melody(lead, EMBER_FAST, 32, 4, transpose=-12, vel=98, accent=8, legato=0.94)
+    add_melody(horn_lead, EMBER_FAST, 0, 4, transpose=-12, vel=68, accent=5, legato=0.95)
+    add_melody(horn_lead, EMBER_FAST, 8, 4, transpose=-12, vel=72, accent=5, legato=0.95)
+    add_melody(horn_lead, EMBER_B_MELODY, 16, 4, transpose=-12, vel=74, accent=5, legato=0.95)
+    add_melody(horn_lead, EMBER_FAST, 32, 4, transpose=-12, vel=80, accent=6, legato=0.95)
+    add_melody(dulc, EMBER_FAST, 8, 4, vel=68, accent=5, legato=0.95)
+    add_melody(dulc, EMBER_B_MELODY, 16, 4, vel=74, accent=6, legato=0.95)
+    add_melody(dulc, EMBER_FAST, 32, 4, vel=78, accent=6, legato=0.95)
+
+    prev_strings = None
+    prev_pad = None
+    for bar in range(40):
+        base = bar * 4
+        ch = _ember_boss_chord_at(bar)
+        sec = bar // 8
+        pat = EMBER_DULC[ch]
+        vs = _smooth_voicing(ch, prev_strings, size=3)
+        prev_strings = vs
+        vp = _smooth_voicing(ch, prev_pad, size=3)
+        prev_pad = vp
+        if sec == 3:
+            sust = [("A4", 3.2), ("F#4", 3.2), ("G4", 3.2), ("F#4", 3.2),
+                    ("A4", 3.2), ("E4", 3.2), ("B4", 3.2), ("A4", 3.2)][bar - 24]
+            lead.note(base, sust[1], m(sust[0]), 78)
+            lead.swell(base, 3.2, 60, 86, 64, vibrato=10)
+        if sec in (1, 2, 3, 4):
+            strings.swell(base, 3.88, 50, 88, 58, vibrato=9)
+            strings.chord(base, 3.84, vs, 56 + (4 if sec == 4 else 0))
+        horn_pad.swell(base, 3.88, 42, 82, 50, vibrato=6)
+        horn_pad.chord(base, 3.84, vp, 48)
+        if sec == 0:
+            for b, ni in [(1.0, 2), (2.0, 1), (3.0, 3)]:
+                dulc.note(base + b, 0.6, pat[ni], 62)
+        elif sec == 1:
+            for i, ni in enumerate([2, 4, 3, 5, 4, 3, 4, 5]):
+                dulc.note(base + i * 0.5, 0.34, pat[ni], 60 + (8 if i % 4 == 0 else 0))
+        elif sec == 2:
+            for i, ni in enumerate([1, 3, 4, 5]):
+                dulc.note(base + 2 + i * 0.5, 0.5, pat[ni], 64)
+        elif sec == 3:
+            for b, ni, d, vv in [(0, 0, 0.9, 68), (1.5, 2, 0.7, 58), (2.5, 4, 0.9, 62), (3.25, 3, 0.5, 50)]:
+                dulc.note(base + b, d, pat[ni], vv)
+        else:
+            for i, ni in enumerate([1, 3, 4, 3, 2, 4, 3, 5]):
+                dulc.note(base + i * 0.5, 0.34, pat[ni], 64 + (8 if i % 4 == 0 else 0))
+        hi = _smooth_voicing(ch, None, size=3)
+        if sec == 0:
+            for b, d, vv in [(0, 0.3, 84), (2, 0.28, 78)]:
+                for p in hi[:2]:
+                    brass.note(base + b, d, p, vv)
+            brass.swell(base, 3.86, 40, 72, 48)
+            brass.chord(base, 3.8, hi, 44)
+        elif sec in (1, 4):
+            stabs = [(0, 0.32, 92), (1.5, 0.24, 82), (2.5, 0.28, 88)]
+            if sec == 4:
+                stabs.append((3.25, 0.22, 78))
+            for b, d, vv in stabs:
+                for p in hi[:2]:
+                    brass.note(base + b, d, p, vv)
+            brass.swell(base, 3.86, 48, 88, 56)
+            brass.chord(base, 3.8, hi, 52)
+        elif sec == 2:
+            brass.swell(base, 3.86, 52, 92, 60)
+            brass.chord(base, 3.8, hi, 58)
+            for p in hi[-2:]:
+                brass.note(base + 3.5, 0.22, p + 12, 78)
+        else:
+            brass.swell(base, 3.86, 46, 84, 54)
+            brass.chord(base, 3.8, hi, 52)
+        if sec == 3:
+            if bar % 2 == 0:
+                anvil.note(base, 0.8, 81, 66)
+            hand.note(base + 1.5, 0.25, 64, 62)
+            hand.note(base + 3.0, 0.22, 61, 56)
+        elif sec == 2:
+            hand.note(base + 0.25, 0.2, 61, 58)
+            hand.note(base + 1.25, 0.2, 63, 62)
+            hand.note(base + 2.25, 0.2, 61, 58)
+            hand.note(base + 3.25, 0.2, 66, 64)
+            anvil.note(base + 1.0, 0.18, 81, 46)
+            anvil.note(base + 2.0, 0.18, 53, 48)
+        else:
+            hand.note(base + 1.75, 0.22, 63, 66)
+            hand.note(base + 2.75, 0.22, 61, 60)
+            anvil.note(base + 0.75, 0.2, 81, 48)
+            anvil.note(base + 2.0, 0.2, 53, 50)
+            if bar % 2 == 0:
+                hand.note(base + 3.75, 0.2, 66, 64)
+        if bar in (0, 8, 16, 24, 32):
+            anvil.note(base, 0.9, 53, 96)
+            anvil.note(base, 0.9, 81, 72)
+        if bar in (7, 15, 23, 31, 39):
+            for b, n, vv in [(3.0, 66, 74), (3.25, 61, 72), (3.5, 63, 80), (3.75, 64, 86)]:
+                hand.note(base + b, 0.2, n, vv)
     return s
 
 
@@ -3201,6 +3809,126 @@ def sfx_rockfall(rng, v):
     return finish_sfx(z, peak_db=-1.8, fade_in=0.0006, fade_out=0.05)
 
 
+def sfx_lavaHarden(rng, v):
+    dur = 0.7
+    n = int(dur * SR)
+    t = tt(n)
+    y = np.zeros(n)
+    # sizzle cooling to crust
+    sizzle = svf_bp(white(n, rng), 2200 + 1500 * np.exp(-t / 0.09), q=0.8) * \
+        (1 - np.exp(-t / 0.004)) * np.exp(-t / 0.11)
+    sizzle += 0.55 * bandpass(white(n, rng), 1500, 4800) * (1 - np.exp(-t / 0.003)) * np.exp(-t / 0.075)
+    y += 0.85 * sizzle
+    add_crackles(y, rng, 18, 1400, 3800, dur_range=(0.002, 0.008), gain=0.16, span=(0.0, 0.3))
+    # clear glassy ring emerging as the crust seals
+    pitches = [86, 93, 98] if v == 0 else [88, 95, 100]
+    for i, pitch in enumerate(pitches):
+        f = freq_of(pitch) * rng.uniform(0.998, 1.002)
+        st = int((0.10 + 0.02 * i) * SR)
+        ln = n - st
+        tl = tt(ln)
+        tone = np.sin(2 * np.pi * f * tl) + 0.22 * np.sin(4 * np.pi * f * tl) + \
+            0.12 * np.sin(2 * np.pi * f * 2.76 * tl)
+        env = (1 - np.exp(-tl / 0.006)) * np.exp(-tl / (0.21 - 0.03 * i))
+        y[st:] += [0.46, 0.26, 0.14][i] * tone * env
+    y = lowpass(y, 6800)
+    y = np.tanh(y * 1.08) / 1.08
+    z = reverb_mono(y, 0.16, 0.24, 0.5, seed=510 + v)[:n]
+    return finish_sfx(z, peak_db=-2.2, fade_in=0.002, fade_out=0.05, trim=False)
+
+
+def sfx_glassShatter(rng, v):
+    dur = 0.8
+    n = int(dur * SR)
+    t = tt(n)
+    y = np.zeros(n)
+    # low thump under the burst
+    f = 44 + 80 * np.exp(-t / 0.03)
+    y += 0.78 * sine(f, n) * exp_env(n, 0.13, 0.0015)
+    y += 0.2 * sine(f * 2, n) * exp_env(n, 0.06, 0.0015)
+    # bright burst, kept smooth above 5 kHz
+    y += 1.0 * bandpass(white(n, rng), 1200, 4800) * exp_env(n, 0.034, 0.0006)
+    y += 0.5 * bandpass(white(n, rng), 600, 2800) * exp_env(n, 0.062, 0.0008)
+    # glass shards
+    scale = [86, 88, 90, 93, 95, 98, 100]
+    for _ in range(20 + 4 * v):
+        st_t = 0.012 + 0.46 * rng.random() ** 1.6
+        st = int(st_t * SR)
+        ln = min(n - st, int(rng.uniform(0.06, 0.18) * SR))
+        if ln < 32:
+            continue
+        tl = tt(ln)
+        fs = freq_of(int(rng.choice(scale))) * rng.uniform(0.985, 1.015)
+        shard = (np.sin(2 * np.pi * fs * tl) + 0.3 * np.sin(2 * np.pi * fs * 2.37 * tl)) * \
+            np.exp(-tl / rng.uniform(0.025, 0.065)) * (1 - np.exp(-tl / 0.0015))
+        amp = rng.uniform(0.10, 0.27) * (1.0 - st_t * 1.4)
+        y[st:st + ln] += amp * shard
+    for tt0 in (0.09, 0.24):
+        st = int(tt0 * SR)
+        ln = min(n - st, int(0.10 * SR))
+        if ln > 16:
+            tl = tt(ln)
+            y[st:st + ln] += 0.14 * bandpass(rng.standard_normal(ln), 2200, 4200) * np.exp(-tl / 0.024)
+    y = lowpass(y, 5400)
+    y = np.tanh(y * 1.16) / 1.16
+    z = reverb_mono(y, 0.18, 0.26, 0.55, seed=520 + v)[:n]
+    return finish_sfx(z, peak_db=-2.0, fade_in=0.0008, fade_out=0.05, trim=False)
+
+
+def sfx_lavaSurge(rng, v):
+    dur = 1.4
+    n = int(dur * SR)
+    t = tt(n)
+    u = np.clip(t / dur, 0.0, 1.0)
+    y = np.zeros(n)
+    swell = np.where(u < 0.82, (u / 0.82) ** 1.25, np.cos(np.clip((u - 0.82) / 0.18, 0, 1) * np.pi / 2) ** 1.2)
+    fc = 130 + 920 * u ** 1.55 * (1 + 0.08 * v) + 55 * np.sin(2 * np.pi * 4.2 * t)
+    rush = svf_bp(white(n, rng), fc, q=0.55) * swell * (0.3 + 0.7 * u)
+    y += 1.1 * rush
+    y += 0.38 * sine(50 + 40 * u ** 1.4, n) * swell
+    y += 0.3 * lowpass(white(n, rng), 380) * swell
+    for _ in range(36 + 6 * v):
+        bt = 0.05 + 1.15 * rng.random() ** 0.8
+        f0 = rng.uniform(160, 520) * (1 + 0.3 * bt / 1.4)
+        b = _bubble(f0, rng.uniform(0.04, 0.09), rng, rise=rng.uniform(0.35, 0.8))
+        st = int(bt * SR)
+        if st + len(b) <= n:
+            y[st:st + len(b)] += b * rng.uniform(0.26, 0.62) * (0.45 + 0.55 * bt / 1.3)
+    add_crackles(y, rng, 26 + 4 * v, 450, 2200, dur_range=(0.003, 0.01), gain=0.24, span=(0.05, 0.9))
+    y = highpass(y, 24)
+    y = lowpass(y, 5000)
+    y = np.tanh(y * 1.12) / 1.12
+    z = reverb_mono(y, 0.2, 0.3, 0.8, seed=530 + v)[:n]
+    return finish_sfx(z, peak_db=-2.0, fade_in=0.004, fade_out=0.06, trim=False)
+
+
+def sfx_kettleWhistle(rng, v):
+    dur = 1.2
+    n = int(dur * SR)
+    t = tt(n)
+    u = np.clip(t / dur, 0.0, 1.0)
+    f0, f1 = [(590.0, 890.0), (630.0, 940.0)][v % 2]
+    x = np.clip((u - 0.06) / 0.70, 0.0, 1.0)
+    smooth = x * x * (3 - 2 * x)
+    vibr = 1 + 0.012 * np.sin(2 * np.pi * (5.8 + 0.4 * v) * t + 0.4) * np.clip(x * 2, 0, 1)
+    f = (f0 + (f1 - f0) * smooth) * vibr
+    f *= 1 + 0.028 * np.exp(-((u - 0.93) / 0.035) ** 2)
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    tone = np.sin(ph) + 0.2 * np.sin(2 * ph + 0.3)
+    env = (1 - np.exp(-t / 0.06)) * (0.76 + 0.24 * smooth) * \
+        (1 + 0.035 * np.sin(2 * np.pi * 7.5 * t + 0.5) * smooth)
+    rel = 1 - np.clip((t - 1.0) / 0.2, 0, 1) ** 1.5 * (3 - 2 * np.clip((t - 1.0) / 0.2, 0, 1)) * 0.999
+    y = tone * env * rel
+    breath = bandpass(white(n, rng), 500, 1700) * 0.06 * env * rel
+    chuff = bandpass(white(n, rng), 420, 1500) * exp_env(n, 0.045, 0.004) * 0.12
+    y = y + breath + chuff
+    y = np.tanh(y * 1.05) / 1.05
+    y = lowpass(y, 1750, 6)
+    z = reverb_mono(y, 0.14, 0.22, 0.4, seed=540 + v, damp=1800.0)[:n]
+    z = lowpass(z, 1750, 4)
+    return finish_sfx(z, peak_db=-2.5, fade_in=0.02, fade_out=0.06, trim=False)
+
+
 SFX_FUNCS = {
     "uiHover": sfx_uiHover, "uiClick": sfx_uiClick, "uiPick": sfx_uiPick,
     "swing1": lambda r, v: sfx_swing(r, v, 0),
@@ -3221,6 +3949,8 @@ SFX_FUNCS = {
     "abilityReady": sfx_abilityReady, "denied": sfx_denied, "tutorialStep": sfx_tutorialStep,
     "gale": sfx_gale, "bloom": sfx_bloom,
     "crystalChime": sfx_crystalChime, "resonance": sfx_resonance, "rockfall": sfx_rockfall,
+    "lavaHarden": sfx_lavaHarden, "glassShatter": sfx_glassShatter, "lavaSurge": sfx_lavaSurge,
+    "kettleWhistle": sfx_kettleWhistle,
 }
 
 SFX_VARIANTS = {
@@ -3236,6 +3966,7 @@ SFX_VARIANTS = {
     "hitHeavy": 2, "abilityReady": 2, "denied": 2, "tutorialStep": 2,
     "gale": 2, "bloom": 2,
     "crystalChime": 2, "resonance": 1, "rockfall": 2,
+    "lavaHarden": 2, "glassShatter": 2, "lavaSurge": 2, "kettleWhistle": 2,
 }
 
 
@@ -3420,6 +4151,105 @@ def synth_ambient_caves(dur=24.0, seed=83):
     for ch in range(2):
         wet = np.fft.irfft(np.fft.rfft(out[:, ch], n) * ir_fft * (1.0 + 0.06 * (ch * 2 - 1)), n)
         out[:, ch] += 0.24 * wet
+    for ch in range(2):
+        out[:, ch] -= np.mean(out[:, ch])
+    peak = np.max(np.abs(out)) + 1e-9
+    out *= 0.5 / peak
+    return out
+
+
+def synth_ambient_ember(dur=24.0, seed=97):
+    rng = np.random.default_rng(seed)
+    n = int(dur * SR)
+    t = tt(n)
+    T = dur
+    out = np.zeros((n, 2))
+    freqs = np.fft.rfftfreq(n, 1.0 / SR)
+
+    def circ_filter(x, fn):
+        return np.fft.irfft(np.fft.rfft(x) * fn(freqs), n)
+
+    def add_circ(buf, sig, start, pan):
+        l = math.sqrt((1 - pan) / 2)
+        r = math.sqrt((1 + pan) / 2)
+        idx = (start + np.arange(len(sig))) % n
+        np.add.at(buf[:, 0], idx, sig * l)
+        np.add.at(buf[:, 1], idx, sig * r)
+
+    # deep slow lava rumble: low band noise and breathing sub tones
+    for ch in range(2):
+        rum = circ_filter(rng.standard_normal(n), lambda f: np.exp(-((np.log2(np.maximum(f, 1.0) / 42.0)) ** 2) / (2 * 0.75 ** 2)) /
+                          (1.0 + (f / 95.0) ** 4))
+        rum /= np.std(rum) + 1e-9
+        swell = 0.58 + 0.22 * np.sin(2 * np.pi * (round(1 * T) / T) * t + ch * 0.8) \
+            + 0.13 * np.sin(2 * np.pi * (round(2 * T) / T) * t + 1.7 + ch * 0.5) \
+            + 0.07 * np.sin(2 * np.pi * (round(3 * T) / T) * t + 0.4 + ch * 1.2)
+        out[:, ch] += 0.62 * rum * swell
+        sub = np.zeros(n)
+        for f_target, amp, ph in [(36.0, 0.5, 0.0), (48.0, 0.28, 1.1), (54.0, 0.14, 2.4), (72.0, 0.1, 0.6)]:
+            f = round(f_target * T) / T
+            breath = 0.65 + 0.23 * np.sin(2 * np.pi * (round(1 * T) / T) * t + ph + ch * 0.6) \
+                + 0.1 * np.sin(2 * np.pi * (round(2 * T) / T) * t + ph * 1.3 + ch * 0.3)
+            sub += amp * np.sin(2 * np.pi * f * t + ph + ch * 0.35) * breath
+        out[:, ch] += 0.16 * sub
+
+    # far wind in the crater: soft band-passed air with slow swells, no bright hiss
+    for ch in range(2):
+        wind = circ_filter(rng.standard_normal(n), lambda f: np.exp(-((np.log2(np.maximum(f, 1.0) / 260.0)) ** 2) / (2 * 0.8 ** 2)))
+        wind /= np.std(wind) + 1e-9
+        gust = 0.45 + 0.3 * np.sin(2 * np.pi * (round(2 * T) / T) * t + ch * 1.1) \
+            + 0.16 * np.sin(2 * np.pi * (round(5 * T) / T) * t + 0.7 + ch * 0.6) \
+            + 0.07 * np.sin(2 * np.pi * (round(9 * T) / T) * t + 2.0 + ch * 0.4)
+        out[:, ch] += 0.2 * wind * gust
+        air = circ_filter(rng.standard_normal(n), lambda f: np.exp(-((np.log2(np.maximum(f, 1.0) / 900.0)) ** 2) / (2 * 0.45 ** 2)))
+        air /= np.std(air) + 1e-9
+        out[:, ch] += 0.028 * air * (0.4 + 0.28 * np.sin(2 * np.pi * (round(3 * T) / T) * t + ch * 1.9 + 0.3))
+
+    # sparse soft lava pops and crackles, placed circularly
+    def pop(f_hi, f_lo, dur_p, gain):
+        ln = max(16, int(dur_p * SR))
+        u = tt(ln) / dur_p
+        f = f_lo + (f_hi - f_lo) * np.exp(-u * 5.0)
+        y = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-u * 6.5) * (1 - np.exp(-u * 120))
+        y += 0.3 * np.sin(2 * np.pi * np.cumsum(f * 1.5) / SR) * np.exp(-u * 9.0) * (1 - np.exp(-u * 90))
+        return y * gain
+
+    pop_times = [0.9, 2.2, 3.8, 5.1, 6.6, 8.4, 9.7, 11.3, 12.9, 14.1, 15.8, 17.0, 18.4, 19.9, 21.3, 22.8]
+    for i, pt in enumerate(pop_times):
+        f_hi = rng.uniform(180, 420)
+        f_lo = rng.uniform(90, 160)
+        p = pop(f_hi, f_lo, rng.uniform(0.06, 0.13), rng.uniform(0.12, 0.28))
+        pan = rng.uniform(-0.7, 0.7)
+        add_circ(out, p, int(pt * SR), pan)
+        if i % 3 == 0:
+            ln = max(16, int(0.018 * SR))
+            b = bandpass(white(ln, rng), 700, 2400) * exp_env(ln, 0.005, 0.0006)
+            add_circ(out, b * 0.16, int((pt + 0.04) * SR), -pan)
+    for _ in range(34):
+        ct = rng.uniform(0.0, T)
+        ln = max(12, int(rng.uniform(0.004, 0.012) * SR))
+        w = bandpass(rng.standard_normal(ln), rng.uniform(700, 1400), rng.uniform(2200, 3400)) * \
+            np.exp(-np.linspace(0, 4, ln))
+        add_circ(out, w * rng.uniform(0.04, 0.1), int(ct * SR), rng.uniform(-0.8, 0.8))
+
+    # circular warm crater reverb
+    n_ir = int(1.7 * SR)
+    ti = tt(n_ir)
+    ir = rng.standard_normal(n_ir) * np.exp(-ti / 0.46) * (1 - np.exp(-ti / 0.008))
+    spec_ir = np.fft.rfft(ir)
+    fr_ir = np.fft.rfftfreq(n_ir, 1.0 / SR)
+    spec_ir *= 1.0 / np.sqrt(1.0 + (fr_ir / 2300.0) ** 2)
+    spec_ir[fr_ir < 120] *= (fr_ir[fr_ir < 120] / 120.0)
+    ir = np.fft.irfft(spec_ir, n_ir)
+    ir /= np.sqrt(np.sum(ir ** 2)) + 1e-9
+    ir_wrap = np.zeros(n)
+    for k in range(0, n_ir, n):
+        seg = ir[k:k + n]
+        ir_wrap[:len(seg)] += seg
+    ir_fft = np.fft.rfft(ir_wrap, n)
+    for ch in range(2):
+        wet = np.fft.irfft(np.fft.rfft(out[:, ch], n) * ir_fft * (1.0 + 0.05 * (ch * 2 - 1)), n)
+        out[:, ch] += 0.2 * wet
     for ch in range(2):
         out[:, ch] -= np.mean(out[:, ch])
     peak = np.max(np.abs(out)) + 1e-9
@@ -3663,6 +4493,117 @@ def bake_caves_ambient(manifest, verify):
     print("  caves ambient", info)
 
 
+EMBER_EQ = {
+    "explore": "highpass=f=28,equalizer=f=150:t=q:w=0.8:g=1.2,equalizer=f=340:t=q:w=1.0:g=-1.0,equalizer=f=2600:t=q:w=0.8:g=0.8,treble=g=-10.5:f=4200,lowpass=f=13000",
+    "battle": "highpass=f=30,equalizer=f=100:t=q:w=0.8:g=2.0,equalizer=f=300:t=q:w=1.0:g=-1.4,equalizer=f=2200:t=q:w=0.8:g=0.8,treble=g=-4.5:f=5000,lowpass=f=14000",
+    "boss": "highpass=f=28,equalizer=f=90:t=q:w=0.8:g=2.2,equalizer=f=300:t=q:w=1.0:g=-1.2,equalizer=f=2400:t=q:w=0.8:g=0.8,treble=g=-4.5:f=5000,lowpass=f=14000",
+}
+EMBER_WET = {"explore": 0.34, "battle": 0.24, "boss": 0.26}
+
+
+def bake_ember_music(ir_path, manifest, verify):
+    def prep_loop(song):
+        return render_loop_wrapped(song, song.name)
+
+    ember_set = manifest.setdefault("sets", {}).setdefault("ember", {})
+    print("Rendering ember music...")
+
+    song = build_ember_explore()
+    wav, loop_len, loop_sec = prep_loop(song)
+    dst = OUT / "music" / "ember_explore.ogg"
+    info = loudnorm_limited_loop_to_ogg(wav, dst, ir_path, EMBER_EQ["explore"], EMBER_WET["explore"],
+                                        loop_len=loop_len)
+    ember_set["explore"] = {
+        "files": ["music/ember_explore.ogg"], "bpm": 60, "beatsPerBar": 3, "bars": 20,
+        "loop": True, "duration": round(loop_sec, 4),
+    }
+    print("  ember_explore", info)
+    verify["music"]["ember_explore"] = verify_audio_file(dst, loop=True, expected_dur=loop_sec)
+    verify["melody"]["ember_explore"] = verify_melody_presence(
+        dst,
+        melody_events_from_theme(EMBER_THEME, 2, 3, 60, song.tempo_us)
+        + melody_events_from_theme(EMBER_THEME, 12, 3, 60, song.tempo_us))
+
+    s_base = _build_ember_battle_base()
+    s_int = _build_ember_battle_intensity()
+    wav_b, loop_len, loop_sec = prep_loop(s_base)
+    wav_i, loop_len_i, loop_sec_i = render_loop_wrapped(s_int, "ember_battle_intensity")
+    if loop_len_i != loop_len:
+        raise RuntimeError("ember battle stems have different loop lengths")
+    dst_b = OUT / "music" / "ember_battle_base.ogg"
+    dst_i = OUT / "music" / "ember_battle_intensity.ogg"
+    info = loudnorm_pair_to_ogg(wav_b, wav_i, dst_b, dst_i, ir_path, EMBER_EQ["battle"],
+                                EMBER_WET["battle"], loop_len)
+    ember_set["battle"] = {
+        "files": ["music/ember_battle_base.ogg", "music/ember_battle_intensity.ogg"],
+        "bpm": 128, "beatsPerBar": 4, "bars": 32, "loop": True, "stems": True,
+        "duration": round(loop_sec, 4),
+    }
+    print("  ember_battle", info)
+    verify["music"]["ember_battle_base"] = verify_audio_file(dst_b, loop=True, expected_dur=loop_sec)
+    verify["music"]["ember_battle_intensity"] = verify_audio_file(dst_i, loop=True, expected_dur=loop_sec)
+    xb, _ = decode_audio(dst_b)
+    xi, _ = decode_audio(dst_i)
+    n = min(len(xb), len(xi))
+    mix = xb[:n] + xi[:n]
+    write_mix_wav(mix, CACHE / "ember_battle_mix.wav")
+    encode_ogg(CACHE / "ember_battle_mix.wav", CACHE / "ember_battle_mix.ogg")
+    m = measure_loudnorm(CACHE / "ember_battle_mix.ogg")
+    verify["stem_pairs"]["ember_battle"] = {"sum_lufs": round(float(m["input_i"]), 2),
+                                            "sum_tp": round(float(m["input_tp"]), 2)}
+    events = (melody_events_from_theme(transpose_notes(EMBER_FAST, -12), 0, 4, 128, s_base.tempo_us)
+              + melody_events_from_theme(transpose_notes(EMBER_B_MELODY, -12), 8, 4, 128, s_base.tempo_us)
+              + melody_events_from_theme(transpose_notes(EMBER_FAST, -12), 24, 4, 128, s_base.tempo_us))
+    verify["melody"]["ember_battle"] = verify_melody_presence(dst_i, events)
+
+    s_base = _build_ember_boss_base()
+    s_int = _build_ember_boss_intensity()
+    wav_b, loop_len, loop_sec = prep_loop(s_base)
+    wav_i, loop_len_i, loop_sec_i = render_loop_wrapped(s_int, "ember_boss_intensity")
+    if loop_len_i != loop_len:
+        raise RuntimeError("ember boss stems have different loop lengths")
+    dst_b = OUT / "music" / "ember_boss_base.ogg"
+    dst_i = OUT / "music" / "ember_boss_intensity.ogg"
+    info = loudnorm_pair_to_ogg(wav_b, wav_i, dst_b, dst_i, ir_path, EMBER_EQ["boss"],
+                                EMBER_WET["boss"], loop_len)
+    ember_set["boss"] = {
+        "files": ["music/ember_boss_base.ogg", "music/ember_boss_intensity.ogg"],
+        "bpm": 132, "beatsPerBar": 4, "bars": 40, "loop": True, "stems": True,
+        "duration": round(loop_sec, 4),
+    }
+    print("  ember_boss", info)
+    verify["music"]["ember_boss_base"] = verify_audio_file(dst_b, loop=True, expected_dur=loop_sec)
+    verify["music"]["ember_boss_intensity"] = verify_audio_file(dst_i, loop=True, expected_dur=loop_sec)
+    xb, _ = decode_audio(dst_b)
+    xi, _ = decode_audio(dst_i)
+    n = min(len(xb), len(xi))
+    mix = xb[:n] + xi[:n]
+    write_mix_wav(mix, CACHE / "ember_boss_mix.wav")
+    encode_ogg(CACHE / "ember_boss_mix.wav", CACHE / "ember_boss_mix.ogg")
+    m = measure_loudnorm(CACHE / "ember_boss_mix.ogg")
+    verify["stem_pairs"]["ember_boss"] = {"sum_lufs": round(float(m["input_i"]), 2),
+                                          "sum_tp": round(float(m["input_tp"]), 2)}
+    events = (melody_events_from_theme(transpose_notes(EMBER_FAST, -12), 0, 4, 132, s_base.tempo_us)
+              + melody_events_from_theme(transpose_notes(EMBER_FAST, -12), 8, 4, 132, s_base.tempo_us)
+              + melody_events_from_theme(transpose_notes(EMBER_B_MELODY, -12), 16, 4, 132, s_base.tempo_us)
+              + melody_events_from_theme(transpose_notes(EMBER_FAST, -12), 32, 4, 132, s_base.tempo_us))
+    verify["melody"]["ember_boss"] = verify_melody_presence(dst_i, events)
+
+
+def bake_ember_ambient(manifest, verify):
+    print("  synthesising ember ambience...")
+    y = synth_ambient_ember(24.0)
+    wav_path = CACHE / "ambient_ember.wav"
+    write_wav(wav_path, y, SR)
+    ogg_path = OUT / "ambient" / "ember.ogg"
+    info = loudnorm_linear_to_ogg(wav_path, ogg_path, None, "anull", 0.0,
+                                  target_lufs=-21.0, tp=-1.0, max_samples=len(y))
+    ember_set = manifest.setdefault("sets", {}).setdefault("ember", {})
+    ember_set["ambient"] = {"files": ["ambient/ember.ogg"], "loop": True, "duration": 24.0}
+    verify["ambient"]["ember"] = verify_audio_file(ogg_path, loop=True, expected_dur=24.0)
+    print("  ember ambient", info)
+
+
 def bake_music(ir_path, manifest, verify):
     def prep_loop(song):
         loop_wav, L, loop_sec = render_loop_wrapped(song, song.name)
@@ -3866,7 +4807,8 @@ def make_spectrograms():
     targets += [OUT / "sfx" / f"{n}_1.ogg" for n in
                 ("hit", "critHit", "hitHeavy", "abilityReady", "denied", "tutorialStep",
                  "gale", "bloom", "fireBurst", "waterBurst", "lightBurst", "bossRoar", "tameLoop", "solarFlare", "victory",
-                 "crystalChime", "resonance", "rockfall")]
+                 "crystalChime", "resonance", "rockfall",
+                 "lavaHarden", "glassShatter", "lavaSurge", "kettleWhistle")]
     for p in targets:
         if p.exists():
             render_spectrogram(p, spec_dir / (p.stem + ".png"))
@@ -3903,10 +4845,21 @@ def main():
             else:
                 groups.add("sfx")
                 only_sfx = ["crystalChime", "resonance", "rockfall"]
+        elif raw_only in ("ember", "ember:music", "ember:ambient", "ember:sfx"):
+            if raw_only == "ember":
+                groups.update(("ember_music", "ember_ambient", "sfx"))
+                only_sfx = ["lavaHarden", "glassShatter", "lavaSurge", "kettleWhistle"]
+            elif raw_only == "ember:music":
+                groups.add("ember_music")
+            elif raw_only == "ember:ambient":
+                groups.add("ember_ambient")
+            else:
+                groups.add("sfx")
+                only_sfx = ["lavaHarden", "glassShatter", "lavaSurge", "kettleWhistle"]
         else:
             raise SystemExit(f"unknown --only value: {raw_only}")
     if not partial:
-        groups = {"music", "caves_music", "sfx", "ambient", "caves_ambient"}
+        groups = {"music", "caves_music", "ember_music", "sfx", "ambient", "caves_ambient", "ember_ambient"}
     CACHE.mkdir(parents=True, exist_ok=True)
     (OUT / "music").mkdir(parents=True, exist_ok=True)
     (OUT / "sfx").mkdir(parents=True, exist_ok=True)
@@ -3926,12 +4879,16 @@ def main():
         bake_music(ir_path, manifest, verify)
     if "caves_music" in groups:
         bake_caves_music(cave_ir_path, manifest, verify)
+    if "ember_music" in groups:
+        bake_ember_music(ir_path, manifest, verify)
     if "sfx" in groups:
         bake_sfx(manifest, verify, only_sfx)
     if "ambient" in groups:
         bake_ambient(manifest, verify)
     if "caves_ambient" in groups:
         bake_caves_ambient(manifest, verify)
+    if "ember_ambient" in groups:
+        bake_ember_ambient(manifest, verify)
 
     # merge manifest pieces if partial run
     manifest_path = OUT / "manifest.json"
@@ -3988,12 +4945,31 @@ def main():
     for k, r in verify["stem_pairs"].items():
         if abs(r["sum_lufs"] - (-16.0)) > 1.0:
             problems.append(f"stem pair {k}: sum LUFS {r['sum_lufs']}")
-    for new_k, old_k in (("caves_battle", "battle"), ("caves_boss", "boss")):
+    for new_k, old_k in (("caves_battle", "battle"), ("caves_boss", "boss"),
+                         ("ember_battle", "caves_battle"), ("ember_boss", "caves_boss")):
         if new_k in verify["stem_pairs"] and old_k in verify["stem_pairs"]:
             diff = verify["stem_pairs"][new_k]["sum_lufs"] - verify["stem_pairs"][old_k]["sum_lufs"]
             if abs(diff) > 1.0:
                 problems.append(f"stem pair {new_k}: {diff:+.2f} LU vs {old_k}")
+    for new_k, old_k in (("ember_explore", "caves_explore"),
+                         ("ember_battle_base", "caves_battle_base"),
+                         ("ember_battle_intensity", "caves_battle_intensity"),
+                         ("ember_boss_base", "caves_boss_base"),
+                         ("ember_boss_intensity", "caves_boss_intensity")):
+        if new_k in verify["music"] and old_k in verify["music"]:
+            a = verify["music"][new_k].get("lufs")
+            b = verify["music"][old_k].get("lufs")
+            if a is not None and b is not None and abs(a - b) > 1.0:
+                problems.append(f"ember track {new_k}: {a - b:+.2f} LU vs {old_k}")
     amb = verify["ambient"]
+    if "ember" in amb and amb["ember"].get("lufs") is not None:
+        if abs(amb["ember"]["lufs"] - (-21.0)) > 1.0:
+            problems.append(f"ambient/ember: LUFS {amb['ember']['lufs']} (target -21)")
+        for old_k in ("meadow", "caves"):
+            if old_k in amb and amb[old_k].get("lufs") is not None:
+                diff = amb["ember"]["lufs"] - amb[old_k]["lufs"]
+                if abs(diff) > 1.0:
+                    problems.append(f"ambient/ember: {diff:+.2f} LU vs {old_k}")
     if "caves" in amb and amb["caves"].get("lufs") is not None:
         if abs(amb["caves"]["lufs"] - (-21.0)) > 1.0:
             problems.append(f"ambient/caves: LUFS {amb['caves']['lufs']} (target -21)")

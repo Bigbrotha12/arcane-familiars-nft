@@ -2,7 +2,14 @@ import { readFileSync, statSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { AnimName, CreatureId } from '../core/contracts.ts';
-import { CREATURE_IDS, STARTER_CREATURES, setCreaturePlates, setCreatureLighting } from './index.ts';
+import {
+  CREATURE_IDS,
+  STARTER_CREATURES,
+  setCreatureFurnace,
+  setCreaturePlates,
+  setCreatureLighting,
+  setFurnace,
+} from './index.ts';
 import { createBodyMaterial } from './material.ts';
 import { Animator } from './animator.ts';
 import { decodeMesh } from './format.ts';
@@ -10,6 +17,7 @@ import type { CreatureAsset } from './format.ts';
 import { PROFILES } from './profiles.ts';
 
 const NEW_IDS: CreatureId[] = ['driftshell', 'geodig', 'pingwing', 'caveWarden'];
+const EMBER_IDS: CreatureId[] = ['foxfire', 'basaltusk', 'kettletoad', 'emberTitan'];
 const ALL_ANIMS: AnimName[] = [
   'attack1',
   'attack2',
@@ -122,8 +130,9 @@ describe('new creatures assets', () => {
       'honeyguard',
       'meadowGuardian',
     ]);
-    expect(CREATURE_IDS.length).toBe(11);
+    expect(CREATURE_IDS.length).toBe(15);
     for (const id of NEW_IDS) expect(CREATURE_IDS).toContain(id);
+    for (const id of EMBER_IDS) expect(CREATURE_IDS).toContain(id);
   });
 
   it('bakes every new creature under its size budget with a real rig', () => {
@@ -271,5 +280,194 @@ describe('creature lighting and plates', () => {
     setCreaturePlates(view, 0.3);
     expect(got).toBe(0.3);
     expect(() => setCreaturePlates({} as Parameters<typeof setCreaturePlates>[0], 0.5)).not.toThrow();
+  });
+});
+
+describe('Ember Hollow creature assets', () => {
+  it('bakes every Ember creature under its size budget with a real rig', () => {
+    for (const id of EMBER_IDS) {
+      const asset = JSON.parse(readFileSync(assetPath(id, 'json'), 'utf8')) as CreatureAsset;
+      const bytes = statSync(assetPath(id, 'bin')).size + statSync(assetPath(id, 'json')).size;
+      const budget = id === 'emberTitan' ? 550 * 1024 : 350 * 1024;
+      expect(bytes).toBeLessThan(budget);
+      expect(asset.triangleCount).toBeGreaterThan(8000);
+      const names = new Set(asset.bones.map((b) => b.name));
+      for (const req of ['root', 'hips', 'spine', 'chest', 'neck', 'head', 'jaw', 'tail1']) {
+        expect(names.has(req)).toBe(true);
+      }
+      for (const leg of ['foreL', 'foreR', 'hindL', 'hindR']) {
+        for (const part of ['Upper', 'Lower', 'Paw']) expect(names.has(leg + part)).toBe(true);
+      }
+      expect(asset.anchors.eyes.length).toBe(2);
+    }
+  });
+
+  it('gives the Ember creatures their own profiles', () => {
+    expect(PROFILES.foxfire.style).toBe('fox');
+    expect(PROFILES.basaltusk.style).toBe('bulldog');
+    expect(PROFILES.kettletoad.style).toBe('toad');
+    expect(PROFILES.emberTitan.style).toBe('titan');
+    expect(PROFILES.emberTitan.blightCracks).toBe(true);
+    expect(PROFILES.emberTitan.blightPose).toBe(true);
+    expect(PROFILES.emberTitan.height).toBeCloseTo(4.4, 1);
+    expect(PROFILES.foxfire.tailFlame?.bone).toBe('tail5');
+    expect(PROFILES.basaltusk.tailFlame?.bone).toBe('tail3');
+    expect(PROFILES.emberTitan.furnace?.radius).toBeGreaterThan(0.3);
+    expect(PROFILES.emberTitan.crownFlame?.scale).toBeGreaterThan(0.3);
+  });
+});
+
+describe('Ember Hollow creature animations', () => {
+  it('runs every animation on each Ember creature without breaking the rig', () => {
+    for (const id of EMBER_IDS) {
+      for (const mode of ['idle', 'run', ...ALL_ANIMS] as const) {
+        const f = loadRig(id);
+        if (mode === 'idle') {
+          f.animator.setLocomotion(0, 0);
+        } else if (mode === 'run') {
+          f.animator.setLocomotion(1, 0);
+        } else {
+          f.animator.play(mode, 0.8);
+        }
+        step(f, 0.55);
+        f.rigRoot.updateMatrixWorld(true);
+        expect(Number.isFinite(f.rigRoot.position.y)).toBe(true);
+        expect(Number.isFinite(f.rigRoot.quaternion.x)).toBe(true);
+        for (const b of f.bones) {
+          expect(Number.isFinite(b.quaternion.x)).toBe(true);
+          expect(Number.isFinite(b.quaternion.w)).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('rests sleep and sit near the ground for every Ember creature', () => {
+    for (const id of EMBER_IDS) {
+      for (const anim of ['sleep', 'sit'] as AnimName[]) {
+        const f = loadRig(id);
+        f.animator.play(anim, 10);
+        step(f, 2.2);
+        expect(f.animator.currentAnim).toBe(anim);
+        const y = lowestBodyY(f);
+        expect(y).toBeGreaterThan(-0.03);
+        expect(y).toBeLessThan(id === 'emberTitan' ? 0.12 : 0.06);
+        f.animator.stopAnim();
+        step(f, 0.8);
+        expect(f.animator.currentAnim).toBeNull();
+      }
+    }
+  });
+
+  it('swells Kettletoad like a kettle coming to the boil in windup', () => {
+    const f = loadRig('kettletoad');
+    f.animator.play('windup', 0.9);
+    step(f, 0.6);
+    expect(f.rigRoot.scale.y).toBeGreaterThan(1.12);
+    expect(f.rigRoot.scale.x).toBeGreaterThan(1.06);
+    expect(f.rigRoot.scale.z).toBeGreaterThan(1.06);
+    expect(f.animator.currentAnim).toBe('windup');
+  });
+
+  it('keeps Foxfire\u2019s flame tail on the tail chain as it flicks and follows', () => {
+    const f = loadRig('foxfire');
+    const tailIdx = f.asset.bones.findIndex((b) => b.name === 'tail5');
+    expect(tailIdx).toBeGreaterThan(0);
+    const anchor = PROFILES.foxfire.tailFlame!.anchor;
+    const rest = f.asset.bones[tailIdx].rest;
+    expect(Math.hypot(anchor[0] - rest[0], anchor[1] - rest[1], anchor[2] - rest[2])).toBeLessThan(0.2);
+    const tail = f.bones[tailIdx];
+    f.animator.setLocomotion(1, 0);
+    step(f, 0.2);
+    f.rigRoot.updateMatrixWorld(true);
+    const p0 = tail.getWorldPosition(new THREE.Vector3());
+    step(f, 0.6);
+    f.rigRoot.updateMatrixWorld(true);
+    const p1 = tail.getWorldPosition(new THREE.Vector3());
+    expect(p0.distanceTo(p1)).toBeGreaterThan(0.01);
+  });
+
+  it('slams one fist for attack1 and attack2 and both for attack3 on EmberTitan', () => {
+    const pawPos = (anim: AnimName) => {
+      const f = loadRig('emberTitan');
+      const dur = anim === 'attack3' ? 0.65 : 0.45;
+      f.animator.play(anim, dur);
+      step(f, dur * 0.25);
+      f.rigRoot.updateMatrixWorld(true);
+      const l = f.bones.find((b) => b.name === 'foreLPaw')!.getWorldPosition(new THREE.Vector3());
+      const r = f.bones.find((b) => b.name === 'foreRPaw')!.getWorldPosition(new THREE.Vector3());
+      return { l: l.y, r: r.y };
+    };
+    const idle = loadRig('emberTitan');
+    idle.rigRoot.updateMatrixWorld(true);
+    const idleL = idle.bones.find((b) => b.name === 'foreLPaw')!.getWorldPosition(new THREE.Vector3()).y;
+    const idleR = idle.bones.find((b) => b.name === 'foreRPaw')!.getWorldPosition(new THREE.Vector3()).y;
+    const a1 = pawPos('attack1');
+    const a2 = pawPos('attack2');
+    const a3 = pawPos('attack3');
+    expect(a1.r).toBeGreaterThan(a1.l + 0.4);
+    expect(a2.l).toBeGreaterThan(a2.r + 0.4);
+    expect(a3.l).toBeGreaterThan(idleL + 0.4);
+    expect(a3.r).toBeGreaterThan(idleR + 0.4);
+  });
+
+  it('kneels head-down in sit and sits back dazed in stun for EmberTitan', () => {
+    const idle = loadRig('emberTitan');
+    step(idle, 0.4);
+    idle.rigRoot.updateMatrixWorld(true);
+    const idleHead = idle.bones.find((b) => b.name === 'head')!.getWorldPosition(new THREE.Vector3()).y;
+    const sit = loadRig('emberTitan');
+    sit.animator.play('sit', 10);
+    step(sit, 2.2);
+    sit.rigRoot.updateMatrixWorld(true);
+    const sitHead = sit.bones.find((b) => b.name === 'head')!.getWorldPosition(new THREE.Vector3()).y;
+    expect(sitHead).toBeLessThan(idleHead * 0.75);
+    expect(lowestBodyY(sit)).toBeLessThan(0.12);
+    const stun = loadRig('emberTitan');
+    stun.animator.play('stun', 1.4);
+    step(stun, 0.6);
+    stun.rigRoot.updateMatrixWorld(true);
+    const e = new THREE.Euler().setFromQuaternion(stun.rigRoot.quaternion, 'XYZ');
+    expect(e.x).toBeLessThan(-0.2);
+    expect(stun.animator.currentAnim).toBe('stun');
+  });
+});
+
+describe('ember lighting and furnace helper', () => {
+  it('lights ember with a peach key, plum fill and cool pale rim, then restores day', () => {
+    const a = createBodyMaterial({ height: 2 });
+    const b = createBodyMaterial({ height: 4 });
+    setCreatureLighting('ember');
+    expect(a.uniforms.uSunColor.value.getHex()).toBe(0xffc39a);
+    expect(a.uniforms.uSkyFill.value.getHex()).toBe(0x9a6ee0);
+    expect(a.uniforms.uGroundBounce.value.getHex()).toBe(0xc47a9e);
+    expect(a.uniforms.uRimColor.value.getHex()).toBe(0xd2e8ff);
+    expect(a.uniforms.uFillMul.value).toBeCloseTo(0.3, 6);
+    expect(a.uniforms.uRimMul.value).toBeCloseTo(1.18, 6);
+    expect(a.uniforms.uSunColor.value).toBe(b.uniforms.uSunColor.value);
+    setCreatureLighting('day');
+    expect(a.uniforms.uSunColor.value.getHex()).toBe(0xffe2b0);
+    expect(a.uniforms.uSkyFill.value.getHex()).toBe(0xa9b8ff);
+    expect(a.uniforms.uGroundBounce.value.getHex()).toBe(0xffc9a0);
+    expect(a.uniforms.uRimColor.value.getHex()).toBe(0xfff0d0);
+    expect(a.uniforms.uFillMul.value).toBeCloseTo(0.1, 6);
+    expect(a.uniforms.uRimMul.value).toBeCloseTo(0.45, 6);
+  });
+
+  it('calls the optional setFurnace through the helper and tolerates its absence', () => {
+    let heat = -1;
+    let door = -1;
+    const view = {
+      setFurnace(h: number, d: number) {
+        heat = h;
+        door = d;
+      },
+    } as unknown as Parameters<typeof setFurnace>[0];
+    setFurnace(view, 0.2, 0.8);
+    expect(heat).toBe(0.2);
+    expect(door).toBe(0.8);
+    setCreatureFurnace(view, 1, 0);
+    expect(heat).toBe(1);
+    expect(door).toBe(0);
+    expect(() => setFurnace({} as Parameters<typeof setFurnace>[0], 0.5, 0.5)).not.toThrow();
   });
 });

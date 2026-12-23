@@ -15,6 +15,9 @@ import {
   createCrystalArmorMaterial,
   createCrystalHaloMaterial,
   createBallShellMaterial,
+  createHeatSeamMaterial,
+  createHeatFlameMaterial,
+  createFurnaceMaterial,
 } from './material.ts';
 
 export type ExtraRole =
@@ -34,7 +37,12 @@ export type ExtraRole =
   | 'crystalArmor'
   | 'crystalHalo'
   | 'rollBallShell'
-  | 'rollBallCrystals';
+  | 'rollBallCrystals'
+  | 'pendants'
+  | 'glowCracks'
+  | 'crownFlame'
+  | 'furnaceFire'
+  | 'furnaceDoor';
 
 export interface ExtraDef {
   kind: 'boneMesh' | 'skinned';
@@ -1034,6 +1042,103 @@ type CrystalSpecLike = {
   sides?: number;
 };
 
+function buildPendantsGeometry(profile: CreatureProfile, asset: CreatureAsset): THREE.BufferGeometry {
+  const parts: SkinnedPart[] = [];
+  const torus = new THREE.TorusGeometry(1, 0.28, 8, 20);
+  const sphere = new THREE.SphereGeometry(1, 14, 10);
+  for (const p of profile.pendants ?? []) {
+    const pos = new THREE.Vector3(p.pos[0], p.pos[1], p.pos[2]);
+    const mRing = new THREE.Matrix4().compose(
+      pos,
+      new THREE.Quaternion(),
+      new THREE.Vector3(p.radius, p.radius, p.radius * 0.55)
+    );
+    parts.push({ geo: torus, matrix: mRing, color: p.color, bone: p.bone });
+    const mCore = new THREE.Matrix4().compose(
+      pos.clone().add(new THREE.Vector3(0, 0, p.radius * 0.08)),
+      new THREE.Quaternion(),
+      new THREE.Vector3(p.radius * 0.64, p.radius * 0.64, p.radius * 0.3)
+    );
+    parts.push({ geo: sphere, matrix: mCore, color: p.coreColor ?? 0xffe46b, bone: p.bone });
+  }
+  const geo = mergeSkinned(parts, asset);
+  torus.dispose();
+  sphere.dispose();
+  return geo;
+}
+
+function buildGlowCracksGeometry(profile: CreatureProfile, asset: CreatureAsset): THREE.BufferGeometry {
+  const parts: SkinnedPart[] = [];
+  for (const crack of profile.glowCracks ?? []) {
+    const pts = crack.points.map((p) => new THREE.Vector3(p[0], p[1], p[2]));
+    if (pts.length < 2) continue;
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const segs = Math.max(4, (pts.length - 1) * 5);
+    const tube = new THREE.TubeGeometry(curve, segs, crack.radius, 4, false);
+    parts.push({ geo: tube, matrix: new THREE.Matrix4(), color: crack.color, bone: crack.bone });
+  }
+  return mergeSkinned(parts, asset);
+}
+
+function appendColored(
+  out: { pos: number[]; col: number[] },
+  geo: THREE.BufferGeometry,
+  matrix: THREE.Matrix4,
+  color: number
+): void {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  const p = g.attributes.position as THREE.BufferAttribute;
+  const v = new THREE.Vector3();
+  const c = linearTriple(color);
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).applyMatrix4(matrix);
+    out.pos.push(v.x, v.y, v.z);
+    out.col.push(c[0], c[1], c[2]);
+  }
+  if (g !== geo) g.dispose();
+}
+
+function buildFurnaceFireGeometry(radius: number): THREE.BufferGeometry {
+  return new THREE.CircleGeometry(radius * 0.86, 28);
+}
+
+function buildFurnaceDoorGeometry(radius: number): THREE.BufferGeometry {
+  const out = { pos: [] as number[], col: [] as number[] };
+  const cx = radius;
+  const rim = new THREE.TorusGeometry(radius * 0.94, radius * 0.08, 8, 28);
+  appendColored(out, rim, new THREE.Matrix4().makeTranslation(cx, 0, 0), 0x2e2b3a);
+  rim.dispose();
+  const ring = new THREE.TorusGeometry(radius * 0.76, radius * 0.032, 6, 24);
+  appendColored(out, ring, new THREE.Matrix4().makeTranslation(cx, 0, 0.01), 0x23212e);
+  ring.dispose();
+  const inner = radius * 0.86;
+  const vOffsets = [-0.64, -0.32, 0, 0.32, 0.64];
+  for (let i = 0; i < vOffsets.length; i++) {
+    const dx = vOffsets[i] * radius;
+    const half = Math.sqrt(Math.max(0.01, inner * inner - dx * dx));
+    const bar = new THREE.BoxGeometry(radius * 0.072, half * 2, radius * 0.07);
+    appendColored(
+      out,
+      bar,
+      new THREE.Matrix4().makeTranslation(cx + dx, 0, radius * 0.05),
+      i % 2 === 0 ? 0x34313f : 0x292634
+    );
+    bar.dispose();
+  }
+  for (const y of [-0.34, 0.34]) {
+    const dy = y * radius;
+    const half = Math.sqrt(Math.max(0.01, inner * inner - dy * dy));
+    const bar = new THREE.BoxGeometry(half * 2, radius * 0.066, radius * 0.06);
+    appendColored(out, bar, new THREE.Matrix4().makeTranslation(cx, dy, radius * 0.07), 0x2d2a38);
+    bar.dispose();
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(out.pos, 3));
+  geo.setAttribute('aColor', new THREE.Float32BufferAttribute(out.col, 3));
+  geo.computeBoundingSphere();
+  return geo;
+}
+
 function buildSonarGeometry(profile: CreatureProfile, asset: CreatureAsset): THREE.BufferGeometry {
   const parts: SkinnedPart[] = [];
   for (const ring of profile.sonarRings ?? []) {
@@ -1268,7 +1373,52 @@ function buildResources(id: CreatureId, loaded: LoadedCreature): SpeciesResource
     const f = profile.tailFlame;
     const geo = addGeo(buildFlameGeometry());
     const mat = addMat(createFlameMaterial());
-    extras.push({ kind: 'boneMesh', role: 'flame', bone: 'tail5', bindPos: f.anchor, geo, mat, baseScale: f.scale });
+    extras.push({
+      kind: 'boneMesh',
+      role: 'flame',
+      bone: f.bone ?? 'tail5',
+      bindPos: f.anchor,
+      geo,
+      mat,
+      baseScale: f.scale,
+    });
+  }
+  if (profile.crownFlame) {
+    const c = profile.crownFlame;
+    const geo = addGeo(buildFlameGeometry());
+    const mat = addMat(createHeatFlameMaterial());
+    extras.push({
+      kind: 'boneMesh',
+      role: 'crownFlame',
+      bone: 'head',
+      bindPos: c.anchor,
+      geo,
+      mat,
+      baseScale: c.scale,
+    });
+  }
+  if (profile.furnace) {
+    const f = profile.furnace;
+    const fireGeo = addGeo(buildFurnaceFireGeometry(f.radius));
+    const fireMat = addMat(createFurnaceMaterial());
+    extras.push({
+      kind: 'boneMesh',
+      role: 'furnaceFire',
+      bone: f.bone,
+      bindPos: [f.center[0], f.center[1], f.center[2]],
+      geo: fireGeo,
+      mat: fireMat,
+    });
+    const doorGeo = addGeo(buildFurnaceDoorGeometry(f.radius));
+    const doorMat = addMat(createPropMaterial({ emissive: 1, pulse: 0 }));
+    extras.push({
+      kind: 'boneMesh',
+      role: 'furnaceDoor',
+      bone: f.bone,
+      bindPos: [f.center[0] - f.radius, f.center[1], f.center[2] + 0.055],
+      geo: doorGeo,
+      mat: doorMat,
+    });
   }
   if (profile.crescent) {
     const c = profile.crescent;
@@ -1391,6 +1541,20 @@ function buildResources(id: CreatureId, loaded: LoadedCreature): SpeciesResource
     const geo = addGeo(buildSonarGeometry(profile, asset));
     const mat = addMat(createSkinnedPropMaterial({ emissive: 1.15, pulse: 0.18 }));
     extras.push({ kind: 'skinned', role: 'sonar', geo, mat });
+  }
+  if (profile.pendants?.length) {
+    const geo = addGeo(buildPendantsGeometry(profile, asset));
+    const mat = addMat(createSkinnedPropMaterial({ emissive: 1.2, pulse: 0.12 }));
+    extras.push({ kind: 'skinned', role: 'pendants', geo, mat });
+  }
+  if (profile.glowCracks?.length) {
+    const geo = addGeo(buildGlowCracksGeometry(profile, asset));
+    const mat = addMat(
+      profile.heatGlow
+        ? createHeatSeamMaterial({ emissive: 1.25, pulse: 0.1 })
+        : createSkinnedPropMaterial({ emissive: 1.05, pulse: 0.12 })
+    );
+    extras.push({ kind: 'skinned', role: 'glowCracks', geo, mat });
   }
 
   const smearGeo = buildSmearGeometry();

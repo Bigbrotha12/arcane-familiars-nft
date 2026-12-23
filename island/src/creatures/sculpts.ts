@@ -2022,6 +2022,610 @@ function caveWardenDef(): SculptDef {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Foxfire
+// ---------------------------------------------------------------------------
+
+function foxfireDef(): SculptDef {
+  const bones: BoneDef[] = [];
+  const b = makeBuilder(bones);
+  const CHAR = 0x322d42;
+  const CHAR_DARK = 0x241f32;
+  const CHAR_LIGHT = 0x403a56;
+  const RED = 0xd63032;
+  const RED_DARK = 0x9a1f26;
+  const PAW = 0xb3262a;
+  const INNER_EAR = 0x8f2230;
+  const INNER_DEEP = 0x6b1522;
+  const MOUTH = 0x7a2440;
+
+  b.bone('root', null, [0, 0, 0]);
+  b.bone('hips', 'root', [0, 0.76, -0.08]);
+  b.bone('spine', 'hips', [0, 0.85, 0.02]);
+  b.bone('chest', 'spine', [0, 0.955, 0.08]);
+  b.bone('neck', 'chest', [0, 1.055, 0.12]);
+  b.bone('head', 'neck', [0, 1.2, 0.12]);
+  b.bone('jaw', 'head', [0, 1.09, 0.33]);
+  b.bone('earL1', 'head', [0.17, 1.39, 0.11]);
+  b.bone('earL2', 'earL1', [0.24, 1.59, 0.1]);
+  b.bone('earR1', 'head', [-0.17, 1.39, 0.11]);
+  b.bone('earR2', 'earR1', [-0.24, 1.59, 0.1]);
+  for (const s of [1, -1]) {
+    const side = s > 0 ? 'L' : 'R';
+    b.bone(`fore${side}Upper`, 'chest', [0.15 * s, 0.78, 0.22]);
+    b.bone(`fore${side}Lower`, `fore${side}Upper`, [0.155 * s, 0.5, 0.24]);
+    b.bone(`fore${side}Paw`, `fore${side}Lower`, [0.16 * s, 0.17, 0.26]);
+    b.bone(`hind${side}Upper`, 'hips', [0.18 * s, 0.76, -0.12]);
+    b.bone(`hind${side}Lower`, `hind${side}Upper`, [0.19 * s, 0.49, -0.06]);
+    b.bone(`hind${side}Paw`, `hind${side}Lower`, [0.19 * s, 0.15, 0.02]);
+  }
+  b.bone('tail1', 'hips', [0, 0.8, -0.2]);
+  b.bone('tail2', 'tail1', [0.12, 0.86, -0.42]);
+  b.bone('tail3', 'tail2', [0.27, 0.98, -0.56]);
+  b.bone('tail4', 'tail3', [0.41, 1.16, -0.54]);
+  b.bone('tail5', 'tail4', [0.48, 1.38, -0.42]);
+
+  // Slim torso
+  b.ell([0, 0.78, -0.08], [0.19, 0.18, 0.22], { bone: 'hips', color: CHAR, k: 0.06 });
+  b.ell([0, 0.88, 0.02], [0.195, 0.19, 0.225], { bone: 'spine', color: CHAR, k: 0.07 });
+  b.ell([0, 0.97, 0.08], [0.19, 0.185, 0.2], { bone: 'chest', color: CHAR, k: 0.07 });
+  b.ell([0, 1.06, 0.13], [0.145, 0.15, 0.15], { bone: 'neck', color: CHAR, k: 0.06 });
+  b.pEll([0, 0.95, 0.2], [0.12, 0.1, 0.08], CHAR_LIGHT, { edge: 0.035 });
+
+  // Head
+  b.ell([0, 1.22, 0.1], [0.27, 0.25, 0.25], { bone: 'head', color: CHAR, k: 0.07 });
+  b.ell([0.175, 1.15, 0.2], [0.13, 0.11, 0.13], { bone: 'head', color: CHAR, k: 0.05 });
+  b.ell([-0.175, 1.15, 0.2], [0.13, 0.11, 0.13], { bone: 'head', color: CHAR, k: 0.05 });
+  b.ell([0, 1.13, 0.34], [0.13, 0.095, 0.15], { bone: 'head', color: CHAR_DARK, k: 0.04 });
+  b.ell([0, 1.2, 0.27], [0.085, 0.07, 0.15], { bone: 'head', color: CHAR, k: 0.035 });
+  // cheek tufts
+  b.cone([0.27, 1.16, 0.12], [0.42, 1.1, 0.06], 0.085, 0.018, { bone: 'head', color: CHAR, k: 0.04 });
+  b.cone([-0.27, 1.16, 0.12], [-0.42, 1.1, 0.06], 0.085, 0.018, { bone: 'head', color: CHAR, k: 0.04 });
+  b.cone([0.25, 1.11, 0.16], [0.37, 1.03, 0.1], 0.07, 0.016, { bone: 'head', color: CHAR_DARK, k: 0.035 });
+  b.cone([-0.25, 1.11, 0.16], [-0.37, 1.03, 0.1], 0.07, 0.016, { bone: 'head', color: CHAR_DARK, k: 0.035 });
+
+  // Tall pointed ears with dark red insides
+  for (const s of [1, -1]) {
+    const side = s > 0 ? 'L' : 'R';
+    const rot = qFromAxis('z', -0.22 * s);
+    b.ell([0.17 * s, 1.42, 0.1], [0.105, 0.2, 0.058], { bone: `ear${side}1`, color: CHAR, k: 0.045, rot });
+    b.cone([0.22 * s, 1.56, 0.09], [0.3 * s, 1.82, 0.05], 0.075, 0.018, {
+      bone: `ear${side}2`,
+      color: CHAR_DARK,
+      k: 0.035,
+    });
+    b.pEll([0.172 * s, 1.46, 0.148], [0.07, 0.155, 0.036], INNER_EAR, { edge: 0.018, rot });
+    b.pEll([0.178 * s, 1.42, 0.156], [0.045, 0.1, 0.03], INNER_DEEP, { edge: 0.016, rot });
+  }
+
+  // Red scarf wrapped around the neck with trailing tails and a hanging front band
+  b.torus(0.19, 0.058, [0, 1.045, 0.125], {
+    bone: 'neck',
+    color: RED,
+    k: 0.025,
+    scale: [1, 0.9, 0.9],
+  });
+  b.torus(0.178, 0.045, [0, 1.0, 0.15], {
+    bone: 'neck',
+    color: RED_DARK,
+    k: 0.02,
+    scale: [1, 0.9, 0.9],
+  });
+  b.ell([0.12, 1.03, 0.235], [0.062, 0.055, 0.05], { bone: 'neck', color: RED_DARK, k: 0.025 });
+  b.ell([0, 0.955, 0.245], [0.09, 0.075, 0.045], { bone: 'chest', color: RED, k: 0.025 });
+  b.ell([-0.02, 0.905, 0.27], [0.055, 0.055, 0.035], { bone: 'chest', color: RED_DARK, k: 0.02 });
+  b.bent([0.14, 1.02, 0.2], [0.3, 1.0, 0.06], [0.4, 1.06, -0.1], 0.056, 0.022, {
+    bone: 'chest',
+    color: RED,
+    k: 0.03,
+  });
+  b.bent([0.13, 1.01, 0.19], [0.22, 0.93, 0.01], [0.29, 0.9, -0.19], 0.05, 0.02, {
+    bone: 'chest',
+    color: RED_DARK,
+    k: 0.03,
+  });
+
+  // Lower jaw and mouth interior
+  b.ell([0, 1.075, 0.33], [0.085, 0.038, 0.11], { bone: 'jaw', color: CHAR_DARK, k: 0.02 });
+  b.ell([0, 1.09, 0.335], [0.075, 0.045, 0.09], { bone: 'jaw', color: MOUTH, k: 0.01 });
+
+  // Long slim legs with red paws
+  for (const s of [1, -1]) {
+    const side = s > 0 ? 'L' : 'R';
+    const x = 0.15 * s;
+    b.cone([x, 0.78, 0.22], [x, 0.5, 0.24], 0.075, 0.055, { bone: `fore${side}Upper`, color: CHAR, k: 0.04 });
+    b.cone([x, 0.5, 0.24], [x, 0.24, 0.255], 0.055, 0.05, { bone: `fore${side}Lower`, color: CHAR, k: 0.035 });
+    b.cone([x, 0.25, 0.255], [x, 0.1, 0.28], 0.05, 0.055, { bone: `fore${side}Paw`, color: PAW, k: 0.025 });
+    b.ell([x, 0.065, 0.3], [0.072, 0.062, 0.105], { bone: `fore${side}Paw`, color: PAW, k: 0.03 });
+
+    const hx = 0.18 * s;
+    b.ell([hx, 0.72, -0.1], [0.105, 0.16, 0.14], { bone: `hind${side}Upper`, color: CHAR, k: 0.05 });
+    b.cone([hx, 0.64, -0.07], [hx, 0.22, 0.0], 0.062, 0.05, { bone: `hind${side}Lower`, color: CHAR, k: 0.035 });
+    b.cone([hx, 0.23, 0.0], [hx, 0.1, 0.045], 0.05, 0.055, { bone: `hind${side}Paw`, color: PAW, k: 0.025 });
+    b.ell([hx, 0.065, 0.065], [0.07, 0.058, 0.1], { bone: `hind${side}Paw`, color: PAW, k: 0.03 });
+  }
+
+  // Huge fluffy charcoal tail
+  b.ell([0, 0.78, -0.2], [0.13, 0.14, 0.16], { bone: 'tail1', color: CHAR, k: 0.07 });
+  b.ell([0.12, 0.84, -0.42], [0.19, 0.2, 0.19], { bone: 'tail2', color: CHAR, k: 0.09 });
+  b.ell([0.27, 0.97, -0.55], [0.23, 0.23, 0.2], { bone: 'tail3', color: CHAR, k: 0.09 });
+  b.ell([0.41, 1.16, -0.52], [0.21, 0.21, 0.185], { bone: 'tail4', color: CHAR, k: 0.09 });
+  b.ell([0.48, 1.38, -0.42], [0.165, 0.165, 0.15], { bone: 'tail5', color: CHAR, k: 0.08 });
+  b.pEll([0.31, 1.06, -0.5], [0.11, 0.17, 0.11], CHAR_LIGHT, { edge: 0.04, rot: qFromAxis('z', -0.28) });
+  b.pEll([0.12, 0.86, -0.42], [0.13, 0.1, 0.12], CHAR_DARK, { edge: 0.035 });
+
+  return {
+    parts: b.parts,
+    paints: b.paints,
+    bones,
+    weightSigma: 0.06,
+    height: 1.62,
+    radius: 0.56,
+    bakeCell: 0.0328,
+    colorEdge: 0.012,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Basaltusk
+// ---------------------------------------------------------------------------
+
+function basaltuskDef(): SculptDef {
+  const bones: BoneDef[] = [];
+  const b = makeBuilder(bones);
+  const BODY = 0x86461f;
+  const BODY_DARK = 0x643016;
+  const TAN = 0xcc8a4e;
+  const TAN_LIGHT = 0xd99a58;
+  const BELLY = 0xc2824a;
+  const NOSE = 0x1c1614;
+  const IVORY = 0xfff0d0;
+  const ROCK = 0x566172;
+  const ROCK_DARK = 0x3c4655;
+  const ROCK_LIGHT = 0x6f7c8e;
+  const MOUTH = 0x7a2440;
+
+  b.bone('root', null, [0, 0, 0]);
+  b.bone('hips', 'root', [0, 0.64, -0.06]);
+  b.bone('spine', 'hips', [0, 0.75, 0.02]);
+  b.bone('chest', 'spine', [0, 0.86, 0.1]);
+  b.bone('neck', 'chest', [0, 0.96, 0.16]);
+  b.bone('head', 'neck', [0, 1.1, 0.2]);
+  b.bone('jaw', 'head', [0, 0.96, 0.46]);
+  b.bone('earL1', 'head', [0.33, 1.18, 0.13]);
+  b.bone('earL2', 'earL1', [0.45, 0.92, 0.16]);
+  b.bone('earR1', 'head', [-0.33, 1.18, 0.13]);
+  b.bone('earR2', 'earR1', [-0.45, 0.92, 0.16]);
+  for (const s of [1, -1]) {
+    const side = s > 0 ? 'L' : 'R';
+    b.bone(`fore${side}Upper`, 'chest', [0.22 * s, 0.72, 0.26]);
+    b.bone(`fore${side}Lower`, `fore${side}Upper`, [0.24 * s, 0.44, 0.29]);
+    b.bone(`fore${side}Paw`, `fore${side}Lower`, [0.24 * s, 0.12, 0.34]);
+    b.bone(`hind${side}Upper`, 'hips', [0.25 * s, 0.68, -0.1]);
+    b.bone(`hind${side}Lower`, `hind${side}Upper`, [0.26 * s, 0.4, -0.06]);
+    b.bone(`hind${side}Paw`, `hind${side}Lower`, [0.26 * s, 0.11, 0.02]);
+  }
+  b.bone('tail1', 'hips', [0, 0.7, -0.28]);
+  b.bone('tail2', 'tail1', [0.04, 0.86, -0.42]);
+  b.bone('tail3', 'tail2', [0.08, 1.02, -0.44]);
+
+  // Stocky barrel body with tan belly
+  b.ell([0, 0.68, -0.02], [0.3, 0.28, 0.3], { bone: 'hips', color: BODY, k: 0.08 });
+  b.ell([0, 0.8, 0.04], [0.34, 0.31, 0.33], { bone: 'spine', color: BODY, k: 0.09 });
+  b.ell([0, 0.92, 0.1], [0.33, 0.3, 0.31], { bone: 'chest', color: BODY, k: 0.09 });
+  b.ell([0, 0.7, 0.14], [0.26, 0.24, 0.22], { bone: 'spine', color: BELLY, k: 0.045 });
+  b.ell([0, 0.87, 0.28], [0.22, 0.21, 0.13], { bone: 'chest', color: TAN, k: 0.04 });
+  b.ell([0, 1.02, 0.14], [0.25, 0.22, 0.24], { bone: 'neck', color: BODY, k: 0.07 });
+
+  // Wide head, jowls and boxy tan muzzle
+  b.ell([0, 1.13, 0.16], [0.35, 0.31, 0.31], { bone: 'head', color: BODY, k: 0.07 });
+  b.ell([0.235, 1.03, 0.28], [0.18, 0.16, 0.19], { bone: 'head', color: TAN, k: 0.05 });
+  b.ell([-0.235, 1.03, 0.28], [0.18, 0.16, 0.19], { bone: 'head', color: TAN, k: 0.05 });
+  b.ell([0, 1.03, 0.44], [0.24, 0.17, 0.2], { bone: 'head', color: TAN_LIGHT, k: 0.05 });
+  b.ell([0, 1.15, 0.3], [0.13, 0.1, 0.16], { bone: 'head', color: TAN, k: 0.04 });
+  b.ell([0, 1.08, 0.59], [0.07, 0.055, 0.05], { bone: 'head', color: NOSE, k: 0.025 });
+  // Brow ridges
+  for (const s of [1, -1]) {
+    b.ell([0.17 * s, 1.235, 0.36], [0.13, 0.045, 0.09], {
+      bone: 'head',
+      color: BODY_DARK,
+      k: 0.03,
+      rot: qFromAxis('z', -0.12 * s),
+    });
+  }
+
+  // Floppy brown ears hanging beside the helmet
+  for (const s of [1, -1]) {
+    const side = s > 0 ? 'L' : 'R';
+    b.ell([0.34 * s, 1.17, 0.13], [0.125, 0.155, 0.085], {
+      bone: `ear${side}1`,
+      color: BODY,
+      k: 0.045,
+      rot: qFromAxis('z', -0.35 * s),
+    });
+    b.cone([0.39 * s, 1.12, 0.14], [0.52 * s, 0.82, 0.18], 0.12, 0.07, {
+      bone: `ear${side}2`,
+      color: BODY_DARK,
+      k: 0.04,
+    });
+    b.ell([0.535 * s, 0.8, 0.18], [0.09, 0.095, 0.065], { bone: `ear${side}2`, color: BODY_DARK, k: 0.035 });
+    b.pEll([0.41 * s, 1.02, 0.2], [0.062, 0.105, 0.045], 0x5a2c18, { edge: 0.02 });
+  }
+
+  // Lower jaw, mouth interior, small upward tusks
+  b.ell([0, 0.95, 0.45], [0.21, 0.075, 0.16], { bone: 'jaw', color: TAN_LIGHT, k: 0.03 });
+  b.ell([0, 0.965, 0.43], [0.15, 0.055, 0.11], { bone: 'jaw', color: MOUTH, k: 0.01 });
+  for (const s of [1, -1]) {
+    b.bent([0.185 * s, 0.978, 0.6], [0.195 * s, 1.03, 0.64], [0.205 * s, 1.11, 0.63], 0.036, 0.013, {
+      bone: 'jaw',
+      color: IVORY,
+      k: 0.018,
+    });
+  }
+
+  // Grey basalt helmet
+  b.ell([0, 1.38, 0.12], [0.33, 0.18, 0.29], { bone: 'head', color: ROCK, k: 0.05 });
+  b.ell([0, 1.31, 0.34], [0.34, 0.06, 0.1], { bone: 'head', color: ROCK_DARK, k: 0.04 });
+  for (const s of [1, -1]) {
+    b.ell([0.29 * s, 1.33, 0.16], [0.07, 0.15, 0.16], { bone: 'head', color: ROCK_DARK, k: 0.04 });
+  }
+  b.ell([0, 1.47, 0.16], [0.09, 0.07, 0.22], { bone: 'head', color: ROCK_LIGHT, k: 0.035 });
+
+  // Basalt saddle plates and shoulder guards
+  b.ell([0, 1.12, 0.06], [0.36, 0.12, 0.3], { bone: 'spine', color: ROCK, k: 0.045 });
+  b.ell([0, 1.07, -0.18], [0.31, 0.115, 0.26], { bone: 'hips', color: ROCK_DARK, k: 0.045 });
+  for (const s of [1, -1]) {
+    b.ell([0.38 * s, 1.04, 0.12], [0.15, 0.19, 0.21], { bone: 'spine', color: ROCK_LIGHT, k: 0.045 });
+  }
+  b.ell([0, 1.0, 0.3], [0.26, 0.09, 0.18], { bone: 'neck', color: ROCK_DARK, k: 0.04 });
+
+  // Stocky legs with basalt cuffs and chunky paws
+  for (const s of [1, -1]) {
+    const side = s > 0 ? 'L' : 'R';
+    b.ell([0.22 * s, 0.68, 0.25], [0.15, 0.18, 0.17], { bone: `fore${side}Upper`, color: BODY, k: 0.06 });
+    b.cone([0.24 * s, 0.62, 0.27], [0.24 * s, 0.2, 0.32], 0.105, 0.095, {
+      bone: `fore${side}Lower`,
+      color: BODY,
+      k: 0.04,
+    });
+    b.ell([0.24 * s, 0.24, 0.315], [0.135, 0.11, 0.15], { bone: `fore${side}Lower`, color: ROCK, k: 0.03 });
+    b.torus(0.105, 0.032, [0.24 * s, 0.3, 0.32], {
+      bone: `fore${side}Lower`,
+      color: ROCK_LIGHT,
+      k: 0.02,
+    });
+    b.ell([0.24 * s, 0.075, 0.37], [0.13, 0.07, 0.16], { bone: `fore${side}Paw`, color: BODY_DARK, k: 0.035 });
+    for (const dx of [-0.075, 0, 0.075]) {
+      b.ell([(0.24 + dx) * s, 0.06, 0.47], [0.045, 0.045, 0.05], {
+        bone: `fore${side}Paw`,
+        color: TAN_LIGHT,
+        k: 0.018,
+      });
+    }
+
+    b.ell([0.25 * s, 0.62, -0.08], [0.17, 0.22, 0.2], { bone: `hind${side}Upper`, color: BODY, k: 0.06 });
+    b.cone([0.26 * s, 0.5, -0.04], [0.26 * s, 0.18, 0.0], 0.105, 0.095, {
+      bone: `hind${side}Lower`,
+      color: BODY,
+      k: 0.04,
+    });
+    b.ell([0.26 * s, 0.21, -0.01], [0.13, 0.105, 0.15], { bone: `hind${side}Lower`, color: ROCK, k: 0.03 });
+    b.torus(0.1, 0.03, [0.26 * s, 0.27, -0.005], {
+      bone: `hind${side}Lower`,
+      color: ROCK_LIGHT,
+      k: 0.02,
+    });
+    b.ell([0.26 * s, 0.075, 0.04], [0.13, 0.07, 0.17], { bone: `hind${side}Paw`, color: BODY_DARK, k: 0.035 });
+    for (const dx of [-0.075, 0, 0.075]) {
+      b.ell([(0.26 + dx) * s, 0.06, 0.15], [0.045, 0.045, 0.05], {
+        bone: `hind${side}Paw`,
+        color: TAN_LIGHT,
+        k: 0.018,
+      });
+    }
+  }
+
+  // Short upright tail with a small flame at the tip
+  b.ell([0, 0.7, -0.28], [0.09, 0.09, 0.11], { bone: 'tail1', color: BODY, k: 0.05 });
+  b.ell([0.04, 0.86, -0.42], [0.07, 0.08, 0.09], { bone: 'tail2', color: BODY, k: 0.04 });
+  b.ell([0.08, 1.02, -0.44], [0.055, 0.075, 0.06], { bone: 'tail3', color: BODY_DARK, k: 0.035 });
+
+  return {
+    parts: b.parts,
+    paints: b.paints,
+    bones,
+    weightSigma: 0.08,
+    height: 1.42,
+    radius: 0.72,
+    bakeCell: 0.035,
+    colorEdge: 0.015,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Kettletoad
+// ---------------------------------------------------------------------------
+
+function kettletoadDef(): SculptDef {
+  const bones: BoneDef[] = [];
+  const b = makeBuilder(bones);
+  const TEAL = 0x2f9e86;
+  const TEAL_DARK = 0x22796e;
+  const TEAL_LIGHT = 0x58c6a6;
+  const MINT = 0x85dfc0;
+  const COPPER = 0xc47a3a;
+  const COPPER_LIGHT = 0xe6a35e;
+  const COPPER_DARK = 0x93501f;
+  const COPPER_SHINE = 0xf7c98a;
+  const GOLD = 0xf2b84a;
+  const GOLD_LIGHT = 0xffdf8a;
+  const PINK = 0xf28a8a;
+  const MOUTH = 0x7a2440;
+
+  b.bone('root', null, [0, 0, 0]);
+  b.bone('hips', 'root', [0, 0.44, -0.06]);
+  b.bone('spine', 'hips', [0, 0.58, 0.0]);
+  b.bone('chest', 'spine', [0, 0.72, 0.06]);
+  b.bone('neck', 'chest', [0, 0.84, 0.12]);
+  b.bone('head', 'neck', [0, 0.9, 0.18]);
+  b.bone('jaw', 'head', [0, 0.8, 0.36]);
+  for (const s of [1, -1]) {
+    const side = s > 0 ? 'L' : 'R';
+    b.bone(`fore${side}Upper`, 'chest', [0.36 * s, 0.52, 0.12]);
+    b.bone(`fore${side}Lower`, `fore${side}Upper`, [0.42 * s, 0.3, 0.22]);
+    b.bone(`fore${side}Paw`, `fore${side}Lower`, [0.44 * s, 0.08, 0.32]);
+    b.bone(`hind${side}Upper`, 'hips', [0.34 * s, 0.42, -0.12]);
+    b.bone(`hind${side}Lower`, `hind${side}Upper`, [0.43 * s, 0.24, -0.1]);
+    b.bone(`hind${side}Paw`, `hind${side}Lower`, [0.47 * s, 0.075, 0.02]);
+  }
+  b.bone('tail1', 'hips', [0, 0.4, -0.32]);
+  b.bone('tail2', 'tail1', [0, 0.33, -0.42]);
+
+  // Plump round teal body
+  b.ell([0, 0.45, -0.05], [0.43, 0.38, 0.4], { bone: 'hips', color: TEAL, k: 0.08 });
+  b.ell([0, 0.56, 0.0], [0.48, 0.45, 0.45], { bone: 'spine', color: TEAL, k: 0.08 });
+  b.ell([0, 0.74, 0.08], [0.38, 0.32, 0.35], { bone: 'chest', color: TEAL, k: 0.08 });
+  b.ell([0, 0.9, 0.18], [0.36, 0.29, 0.31], { bone: 'head', color: TEAL, k: 0.08 });
+  b.ell([0.22, 0.83, 0.3], [0.14, 0.12, 0.14], { bone: 'head', color: TEAL, k: 0.055 });
+  b.ell([-0.22, 0.83, 0.3], [0.14, 0.12, 0.14], { bone: 'head', color: TEAL, k: 0.055 });
+
+  // Shiny copper belly
+  b.ell([0, 0.52, 0.25], [0.33, 0.35, 0.24], { bone: 'spine', color: COPPER, k: 0.05 });
+  b.pEll([-0.1, 0.63, 0.455], [0.08, 0.13, 0.035], COPPER_SHINE, { edge: 0.04, rot: qFromAxis('z', 0.3) });
+  b.pEll([0.12, 0.46, 0.44], [0.05, 0.075, 0.03], COPPER_LIGHT, { edge: 0.04 });
+  b.pEll([0, 0.52, 0.465], [0.255, 0.012, 0.03], COPPER_DARK, { edge: 0.012 });
+  b.pEll([0, 0.35, 0.42], [0.22, 0.012, 0.03], COPPER_DARK, { edge: 0.012 });
+  for (const [x, y] of [
+    [-0.22, 0.68],
+    [-0.1, 0.76],
+    [0.06, 0.77],
+    [0.2, 0.7],
+  ] as [number, number][]) {
+    b.pEll([x, y, 0.42], [0.022, 0.022, 0.022], COPPER_LIGHT, { edge: 0.012 });
+  }
+
+  // Wide smile, rosy cheeks, lower lip and mouth interior
+  b.ell([0, 0.79, 0.35], [0.22, 0.085, 0.13], { bone: 'head', color: TEAL, k: 0.035 });
+  b.ell([0, 0.765, 0.35], [0.19, 0.05, 0.12], { bone: 'jaw', color: TEAL_LIGHT, k: 0.03 });
+  b.ell([0, 0.775, 0.34], [0.15, 0.045, 0.1], { bone: 'jaw', color: MOUTH, k: 0.01 });
+  b.pEll([0.285, 0.84, 0.415], [0.062, 0.042, 0.05], PINK, { edge: 0.024, mirror: true });
+  b.pEll([0.24, 0.95, 0.2], [0.045, 0.04, 0.05], TEAL_DARK, { edge: 0.02, mirror: true });
+  b.pEll([0, 0.82, -0.24], [0.1, 0.07, 0.09], TEAL_DARK, { edge: 0.03 });
+
+  // Lid-like crest with knob sitting on top of the head
+  b.ell([0, 1.16, 0.07], [0.24, 0.06, 0.23], { bone: 'head', color: COPPER_DARK, k: 0.035 });
+  b.ell([0, 1.185, 0.07], [0.245, 0.085, 0.235], { bone: 'head', color: COPPER, k: 0.03 });
+  b.ell([0.07, 1.235, 0.16], [0.1, 0.028, 0.09], { bone: 'head', color: COPPER_LIGHT, k: 0.015 });
+  b.torus(0.245, 0.028, [0, 1.17, 0.07], {
+    bone: 'head',
+    color: COPPER_LIGHT,
+    k: 0.025,
+  });
+  b.cone([0, 1.25, 0.07], [0, 1.34, 0.07], 0.042, 0.03, { bone: 'head', color: COPPER_DARK, k: 0.02 });
+  b.ell([0, 1.375, 0.07], [0.072, 0.064, 0.072], { bone: 'head', color: GOLD, k: 0.03 });
+  b.pEll([-0.022, 1.402, 0.1], [0.028, 0.022, 0.028], GOLD_LIGHT, { edge: 0.01 });
+
+  // Curved spout-like horn beside the mouth
+  b.bent([0.25, 0.77, 0.38], [0.45, 0.8, 0.5], [0.52, 1.05, 0.47], 0.105, 0.042, {
+    bone: 'head',
+    color: TEAL,
+    k: 0.045,
+  });
+  b.pEll([0.518, 1.035, 0.475], [0.04, 0.032, 0.044], 0x123c36, { edge: 0.012 });
+
+  // Small webbed feet
+  for (const s of [1, -1]) {
+    const side = s > 0 ? 'L' : 'R';
+    b.ell([0.36 * s, 0.5, 0.12], [0.13, 0.13, 0.13], { bone: `fore${side}Upper`, color: TEAL, k: 0.055 });
+    b.cone([0.37 * s, 0.48, 0.14], [0.42 * s, 0.22, 0.24], 0.1, 0.085, {
+      bone: `fore${side}Lower`,
+      color: TEAL,
+      k: 0.045,
+    });
+    b.ell([0.44 * s, 0.065, 0.32], [0.135, 0.055, 0.16], { bone: `fore${side}Paw`, color: TEAL_LIGHT, k: 0.035 });
+    b.ell([0.44 * s, 0.06, 0.41], [0.12, 0.03, 0.08], { bone: `fore${side}Paw`, color: MINT, k: 0.015 });
+    for (const dx of [-0.075, 0, 0.075]) {
+      b.ell([(0.44 + dx) * s, 0.055, 0.44], [0.045, 0.035, 0.065], {
+        bone: `fore${side}Paw`,
+        color: MINT,
+        k: 0.018,
+      });
+    }
+
+    b.ell([0.34 * s, 0.4, -0.12], [0.16, 0.17, 0.16], { bone: `hind${side}Upper`, color: TEAL, k: 0.055 });
+    b.cone([0.36 * s, 0.38, -0.1], [0.44 * s, 0.16, -0.02], 0.12, 0.095, {
+      bone: `hind${side}Lower`,
+      color: TEAL,
+      k: 0.045,
+    });
+    b.ell([0.48 * s, 0.06, 0.04], [0.145, 0.055, 0.17], { bone: `hind${side}Paw`, color: TEAL_LIGHT, k: 0.035 });
+    b.ell([0.48 * s, 0.055, 0.14], [0.13, 0.03, 0.085], { bone: `hind${side}Paw`, color: MINT, k: 0.015 });
+    for (const dx of [-0.08, 0, 0.08]) {
+      b.ell([(0.48 + dx) * s, 0.05, 0.17], [0.047, 0.035, 0.065], {
+        bone: `hind${side}Paw`,
+        color: MINT,
+        k: 0.018,
+      });
+    }
+  }
+
+  // Tiny tail nub
+  b.ell([0, 0.4, -0.36], [0.08, 0.07, 0.09], { bone: 'tail1', color: TEAL_DARK, k: 0.04 });
+  b.cone([0, 0.37, -0.4], [0, 0.31, -0.48], 0.06, 0.02, { bone: 'tail2', color: TEAL_DARK, k: 0.03 });
+
+  return {
+    parts: b.parts,
+    paints: b.paints,
+    bones,
+    weightSigma: 0.07,
+    height: 1.22,
+    radius: 0.62,
+    bakeCell: 0.032,
+    colorEdge: 0.015,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Ember Titan
+// ---------------------------------------------------------------------------
+
+function emberTitanDef(): SculptDef {
+  const bones: BoneDef[] = [];
+  const b = makeBuilder(bones);
+  const BASALT = 0x302e3a;
+  const BASALT_DARK = 0x211f29;
+  const BASALT_LIGHT = 0x444152;
+  const PLATE = 0x3b3948;
+  const PLATE_LIGHT = 0x4b485c;
+  const BRONZE = 0x6b4a2c;
+  const BRONZE_DARK = 0x4a3220;
+  const MOUTH = 0x5a2444;
+
+  b.bone('root', null, [0, 0, 0]);
+  b.bone('hips', 'root', [0, 1.92, -0.12]);
+  b.bone('spine', 'hips', [0, 2.36, 0.02]);
+  b.bone('chest', 'spine', [0, 2.88, 0.14]);
+  b.bone('neck', 'chest', [0, 3.32, 0.26]);
+  b.bone('head', 'neck', [0, 3.62, 0.42]);
+  b.bone('jaw', 'head', [0, 3.42, 0.68]);
+  for (const s of [1, -1]) {
+    const side = s > 0 ? 'L' : 'R';
+    b.bone(`fore${side}Upper`, 'chest', [1.06 * s, 3.05, 0.16]);
+    b.bone(`fore${side}Lower`, `fore${side}Upper`, [1.38 * s, 1.85, 0.3]);
+    b.bone(`fore${side}Paw`, `fore${side}Lower`, [1.3 * s, 0.58, 0.58]);
+    b.bone(`hind${side}Upper`, 'hips', [0.72 * s, 1.82, -0.16]);
+    b.bone(`hind${side}Lower`, `hind${side}Upper`, [0.78 * s, 1.0, -0.06]);
+    b.bone(`hind${side}Paw`, `hind${side}Lower`, [0.82 * s, 0.3, 0.06]);
+  }
+  b.bone('tail1', 'hips', [0, 1.86, -0.66]);
+
+  // Heavy barrel torso
+  b.ell([0, 1.92, -0.12], [0.92, 0.68, 0.74], { bone: 'hips', color: BASALT_DARK, k: 0.1 });
+  b.ell([0, 2.3, 0.1], [1.0, 0.75, 0.8], { bone: 'spine', color: BASALT, k: 0.1 });
+  b.ell([0, 2.8, 0.16], [1.15, 0.93, 0.9], { bone: 'chest', color: BASALT, k: 0.12 });
+  b.ell([0, 3.05, -0.28], [1.0, 0.72, 0.62], { bone: 'chest', color: BASALT_DARK, k: 0.1 });
+  b.ell([0, 3.28, 0.28], [0.55, 0.42, 0.5], { bone: 'neck', color: BASALT_DARK, k: 0.08 });
+  b.ell([0, 3.34, 0.26], [0.68, 0.3, 0.56], { bone: 'chest', color: PLATE, k: 0.06 });
+  // Layered chest and flank plates
+  for (const s of [1, -1]) {
+    b.ell([0.58 * s, 3.02, 0.78], [0.52, 0.42, 0.24], { bone: 'chest', color: PLATE, k: 0.05 });
+    b.ell([0.66 * s, 2.3, 0.64], [0.28, 0.5, 0.26], { bone: 'spine', color: PLATE, k: 0.05 });
+    b.ell([0.44 * s, 1.82, 0.46], [0.32, 0.3, 0.24], { bone: 'hips', color: PLATE, k: 0.05 });
+  }
+  b.ell([0, 1.72, 0.48], [0.5, 0.22, 0.2], { bone: 'hips', color: PLATE, k: 0.04 });
+
+  // Furnace frame in the belly: raised rim with a dark recessed mouth
+  b.ell([0, 2.28, 0.9], [0.6, 0.6, 0.08], { bone: 'spine', color: 0x14121a, k: 0.03 });
+  b.torus(0.65, 0.055, [0, 2.28, 0.965], {
+    bone: 'spine',
+    color: PLATE,
+    k: 0.03,
+    rot: qFromAxis('x', Math.PI / 2),
+  });
+
+  // Broad shoulders with huge arms and knuckle-walking fists
+  for (const s of [1, -1]) {
+    const side = s > 0 ? 'L' : 'R';
+    b.ell([1.08 * s, 3.18, 0.14], [0.58, 0.5, 0.58], { bone: 'chest', color: PLATE, k: 0.08 });
+    b.ell([1.18 * s, 3.36, 0.12], [0.5, 0.28, 0.5], { bone: 'chest', color: PLATE_LIGHT, k: 0.05 });
+    b.cone([1.08 * s, 3.05, 0.16], [1.38 * s, 1.85, 0.3], 0.44, 0.38, {
+      bone: `fore${side}Upper`,
+      color: BASALT,
+      k: 0.08,
+    });
+    b.ell([1.24 * s, 2.5, 0.24], [0.42, 0.35, 0.42], { bone: `fore${side}Upper`, color: PLATE, k: 0.05 });
+    b.ell([1.38 * s, 1.85, 0.3], [0.4, 0.36, 0.4], { bone: `fore${side}Lower`, color: BASALT_DARK, k: 0.05 });
+    b.cone([1.38 * s, 1.85, 0.3], [1.3 * s, 0.72, 0.58], 0.38, 0.48, {
+      bone: `fore${side}Lower`,
+      color: BASALT,
+      k: 0.09,
+    });
+    b.ell([1.42 * s, 1.3, 0.38], [0.46, 0.52, 0.46], { bone: `fore${side}Lower`, color: PLATE, k: 0.06 });
+    b.ell([1.6 * s, 1.35, 0.42], [0.18, 0.42, 0.3], { bone: `fore${side}Lower`, color: BASALT_LIGHT, k: 0.04 });
+    b.ell([1.3 * s, 0.52, 0.64], [0.5, 0.44, 0.55], { bone: `fore${side}Paw`, color: BASALT, k: 0.07 });
+    b.ell([1.3 * s, 0.72, 0.86], [0.44, 0.22, 0.25], { bone: `fore${side}Paw`, color: PLATE, k: 0.04 });
+    for (const dx of [-0.26, 0, 0.26]) {
+      b.ell([(1.3 + dx) * s, 0.56, 1.02], [0.16, 0.14, 0.18], {
+        bone: `fore${side}Paw`,
+        color: PLATE_LIGHT,
+        k: 0.035,
+      });
+    }
+  }
+
+  // Short powerful hind legs
+  for (const s of [1, -1]) {
+    const side = s > 0 ? 'L' : 'R';
+    b.ell([0.74 * s, 1.62, -0.12], [0.44, 0.55, 0.46], { bone: `hind${side}Upper`, color: BASALT, k: 0.08 });
+    b.ell([0.86 * s, 1.72, -0.02], [0.3, 0.4, 0.35], { bone: `hind${side}Upper`, color: PLATE, k: 0.05 });
+    b.ell([0.78 * s, 1.0, -0.06], [0.34, 0.33, 0.34], { bone: `hind${side}Lower`, color: BASALT_DARK, k: 0.05 });
+    b.cone([0.78 * s, 0.95, -0.06], [0.82 * s, 0.3, 0.04], 0.3, 0.32, {
+      bone: `hind${side}Lower`,
+      color: BASALT,
+      k: 0.06,
+    });
+    b.ell([0.84 * s, 0.18, 0.12], [0.42, 0.2, 0.52], { bone: `hind${side}Paw`, color: BASALT_DARK, k: 0.055 });
+    b.ell([0.84 * s, 0.24, 0.48], [0.36, 0.16, 0.22], { bone: `hind${side}Paw`, color: PLATE, k: 0.04 });
+    b.ell([0.84 * s, 0.12, 0.52], [0.38, 0.14, 0.2], { bone: `hind${side}Paw`, color: BASALT, k: 0.03 });
+  }
+
+  // Small armoured head with heavy brow
+  b.ell([0, 3.62, 0.42], [0.4, 0.38, 0.4], { bone: 'head', color: BASALT, k: 0.07 });
+  b.ell([0, 3.8, 0.36], [0.42, 0.26, 0.38], { bone: 'head', color: PLATE, k: 0.06 });
+  b.ell([0, 3.54, 0.64], [0.3, 0.25, 0.26], { bone: 'head', color: BASALT_DARK, k: 0.05 });
+  b.ell([0, 3.76, 0.66], [0.34, 0.085, 0.12], { bone: 'head', color: PLATE_LIGHT, k: 0.04 });
+  b.ell([0, 3.48, 0.78], [0.22, 0.16, 0.2], { bone: 'head', color: BASALT, k: 0.04 });
+  for (const s of [1, -1]) {
+    b.ell([0.3 * s, 3.58, 0.46], [0.12, 0.22, 0.22], { bone: 'head', color: PLATE, k: 0.045 });
+  }
+  b.ell([0, 3.38, 0.7], [0.24, 0.13, 0.2], { bone: 'jaw', color: BASALT_DARK, k: 0.03 });
+  b.ell([0, 3.4, 0.7], [0.15, 0.05, 0.1], { bone: 'jaw', color: MOUTH, k: 0.01 });
+
+  // Two short chimney pipes on the shoulders
+  for (const s of [1, -1]) {
+    b.cone([0.72 * s, 3.25, -0.12], [0.82 * s, 3.88, -0.22], 0.17, 0.16, { bone: 'chest', color: BRONZE, k: 0.04 });
+    b.ell([0.75 * s, 3.42, -0.14], [0.22, 0.1, 0.22], { bone: 'chest', color: BRONZE_DARK, k: 0.03 });
+    b.ell([0.82 * s, 3.9, -0.22], [0.2, 0.07, 0.2], { bone: 'chest', color: BRONZE, k: 0.03 });
+    b.pEll([0.82 * s, 3.945, -0.22], [0.13, 0.035, 0.13], 0x140f0c, { edge: 0.02 });
+    b.pEll([0.82 * s, 3.94, -0.22], [0.06, 0.03, 0.06], 0x3a1a12, { edge: 0.015 });
+  }
+
+  // Armour chip highlights
+  b.pEll([0.3, 3.18, 0.86], [0.2, 0.13, 0.06], BASALT_LIGHT, { edge: 0.035, mirror: true });
+  b.pEll([1.42, 1.45, 0.72], [0.16, 0.3, 0.06], BASALT_LIGHT, { edge: 0.03, mirror: true });
+
+  return {
+    parts: b.parts,
+    paints: b.paints,
+    bones,
+    weightSigma: 0.16,
+    height: 4.4,
+    radius: 2.2,
+    bakeCell: 0.075,
+    colorEdge: 0.025,
+  };
+}
+
 export const SCULPTS: Record<CreatureId, () => SculptDef> = {
   cinderKit: cinderKitDef,
   cometPup: cometPupDef,
@@ -2034,4 +2638,8 @@ export const SCULPTS: Record<CreatureId, () => SculptDef> = {
   geodig: geodigDef,
   pingwing: pingwingDef,
   caveWarden: caveWardenDef,
+  foxfire: foxfireDef,
+  basaltusk: basaltuskDef,
+  kettletoad: kettletoadDef,
+  emberTitan: emberTitanDef,
 };

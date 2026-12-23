@@ -6,30 +6,33 @@ import { mulberry32 } from '../util.ts';
 import { damageHero } from '../combat.ts';
 
 describe('boon offers', () => {
-  it('defines 20 distinct boons with names, descriptions and rarities', () => {
-    expect(BOON_DEFS.length).toBe(20);
+  it('defines 24 distinct boons with names, descriptions and rarities', () => {
+    expect(BOON_DEFS.length).toBe(24);
     const ids = new Set(BOON_DEFS.map((b) => b.id));
-    expect(ids.size).toBe(20);
+    expect(ids.size).toBe(24);
     const cave = BOON_DEFS.filter((b) => b.stage === 'caves');
     expect(cave.map((b) => b.id)).toEqual(['longEcho', 'echoChamber', 'caveIn', 'lanternHeart']);
     expect(cave.map((b) => b.rarity)).toEqual(['common', 'rare', 'rare', 'epic']);
+    const ember = BOON_DEFS.filter((b) => b.stage === 'ember');
+    expect(ember.map((b) => b.id)).toEqual(['slowGlass', 'bigBang', 'fireWalker', 'glassblower']);
+    expect(ember.map((b) => b.rarity)).toEqual(['common', 'rare', 'rare', 'epic']);
     for (const b of BOON_DEFS) {
       expect(b.name.length).toBeGreaterThan(1);
       expect(b.description.length).toBeGreaterThan(12);
       expect(['common', 'rare', 'epic']).toContain(b.rarity);
     }
     for (const p of BOON_PREFS) expect(ids.has(p)).toBe(true);
-    for (const b of cave) {
+    for (const b of [...cave, ...ember]) {
       expect(boonUsefulForTeam(b.id, ['cinderKit', 'cometPup', 'rippleDrake'])).toBe(true);
       expect(boonUsefulForTeam(b.id, ['fernhop', 'zephyrPip', 'honeyguard'])).toBe(true);
     }
   });
 
-  it('offers cave power-ups only when the stage lists them', () => {
+  it('offers stage power-ups only when the stage lists them', () => {
     const rng = mulberry32(7);
-    const stageBoons = ['longEcho', 'echoChamber', 'caveIn', 'lanternHeart'];
+    const stageBoons = BOON_DEFS.filter((b) => b.stage !== undefined).map((b) => b.id);
     const seen = new Set<string>();
-    for (let i = 0; i < 800; i++) {
+    for (let i = 0; i < 1600; i++) {
       const plain = rollBoonChoices([], rng);
       for (const c of plain) expect(stageBoons).not.toContain(c.id);
       for (const c of rollBoonChoices([], rng, 3, undefined, stageBoons)) {
@@ -43,8 +46,8 @@ describe('boon offers', () => {
   it('offers three distinct weighted boons and never repeats owned or offered ones', () => {
     const rng = mulberry32(42);
     const counts: Record<string, number> = {};
-    const stageBoons = BOON_DEFS.filter((b) => b.stage === 'caves').map((b) => b.id);
-    for (let i = 0; i < 400; i++) {
+    const stageBoons = BOON_DEFS.filter((b) => b.stage !== undefined).map((b) => b.id);
+    for (let i = 0; i < 600; i++) {
       const owned = ['wildfire', 'relayRunner'];
       const choices = rollBoonChoices(owned, rng, 3, undefined, stageBoons);
       expect(choices.length).toBe(3);

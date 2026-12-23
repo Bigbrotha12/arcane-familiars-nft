@@ -41,7 +41,41 @@ export interface FaceSpec {
 }
 
 export type CreatureStyle =
-  'quad' | 'drake' | 'hop' | 'float' | 'biped' | 'stag' | 'turtle' | 'mole' | 'bat' | 'warden';
+  | 'quad'
+  | 'drake'
+  | 'hop'
+  | 'float'
+  | 'biped'
+  | 'stag'
+  | 'turtle'
+  | 'mole'
+  | 'bat'
+  | 'warden'
+  | 'fox'
+  | 'bulldog'
+  | 'toad'
+  | 'titan';
+
+export interface PendantSpec {
+  bone: string;
+  pos: Vec3;
+  radius: number;
+  color: number;
+  coreColor?: number;
+}
+
+export interface GlowCrackSpec {
+  bone: string;
+  points: Vec3[];
+  radius: number;
+  color: number;
+}
+
+export interface FurnaceSpec {
+  bone: string;
+  center: Vec3;
+  radius: number;
+}
 
 export interface HoneycombArmor {
   bone: string;
@@ -127,7 +161,13 @@ export interface CreatureProfile {
   face: FaceSpec;
   muzzle: Vec3;
   mouthInterior?: MouthInterior;
-  tailFlame?: { anchor: Vec3; scale: number };
+  tailFlame?: { anchor: Vec3; scale: number; bone?: string };
+  crownFlame?: { anchor: Vec3; scale: number };
+  pendants?: PendantSpec[];
+  glowCracks?: GlowCrackSpec[];
+  /** Glow line material follows the furnace heat uniform. */
+  heatGlow?: boolean;
+  furnace?: FurnaceSpec;
   crescent?: { anchor: Vec3; scale: number };
   chestStar?: { anchor: Vec3; scale: number; color: number };
   starMarks?: { pos: Vec3; normal: Vec3; size: number; bone: string }[];
@@ -1400,6 +1440,582 @@ const BASE_PROFILES: Record<CreatureId, CreatureProfile> = {
     blightPose: true,
     blightEye: [0.95, 0.04, 0.58],
     smearColor: 0xb8ecff,
+  },
+
+  foxfire: {
+    id: 'foxfire',
+    height: 1.62,
+    radius: 0.56,
+    style: 'fox',
+    eyes: {
+      x: 0.142,
+      y: 1.25,
+      rx: 0.094,
+      ry: 0.06,
+      depth: 0.052,
+      forwardBlend: 0.5,
+      yawOut: 0.07,
+      pitch: 0.02,
+      heavyLid: true,
+      glow: 0.06,
+      colors: {
+        sclera: 0xe2a62a,
+        irisDark: 0x7a4a00,
+        irisMid: 0xf2a81a,
+        irisLight: 0xffe46b,
+        pupil: 0x140e08,
+        rim: 0x1a1520,
+        highlight: 0xfffbe8,
+        lid: 0x2d2838,
+      },
+    },
+    face: {
+      nose: { x: 0, y: 1.125, r: [0.034, 0.026, 0.026], color: 0x16121c, lift: 0.012 },
+      mouth: {
+        points: [
+          [-0.075, 1.068],
+          [-0.04, 1.048],
+          [0, 1.042],
+          [0.045, 1.048],
+          [0.085, 1.07],
+        ],
+        radius: 0.007,
+        color: 0x1a141f,
+        lift: 0.01,
+      },
+      brows: {
+        points: [
+          [0.07, 1.312],
+          [0.145, 1.338],
+          [0.215, 1.308],
+        ],
+        radius: 0.012,
+        color: 0x1a1622,
+        lift: 0.012,
+      },
+    },
+    muzzle: [0, 1.12, 0.46],
+    mouthInterior: { center: [0, 1.04, 0.34], radii: [0.075, 0.04, 0.045], color: 0x8f2f52 },
+    tailFlame: { anchor: [0.48, 1.42, -0.4], scale: 0.46, bone: 'tail5' },
+    pendants: [{ bone: 'chest', pos: [0, 0.88, 0.345], radius: 0.06, color: 0xffb21e, coreColor: 0xff6a1a }],
+    glowCracks: [
+      {
+        bone: 'head',
+        points: [
+          [0.185, 1.19, 0.336],
+          [0.225, 1.155, 0.333],
+          [0.205, 1.12, 0.334],
+        ],
+        radius: 0.008,
+        color: 0xff7a14,
+      },
+      {
+        bone: 'head',
+        points: [
+          [-0.185, 1.19, 0.336],
+          [-0.225, 1.155, 0.333],
+          [-0.205, 1.12, 0.334],
+        ],
+        radius: 0.008,
+        color: 0xff7a14,
+      },
+      {
+        bone: 'foreLUpper',
+        points: [
+          [0.16, 0.68, 0.308],
+          [0.18, 0.61, 0.3],
+          [0.162, 0.54, 0.311],
+          [0.174, 0.46, 0.307],
+        ],
+        radius: 0.0075,
+        color: 0xff7a14,
+      },
+      {
+        bone: 'foreRUpper',
+        points: [
+          [-0.16, 0.68, 0.308],
+          [-0.18, 0.61, 0.3],
+          [-0.162, 0.54, 0.311],
+          [-0.174, 0.46, 0.307],
+        ],
+        radius: 0.0075,
+        color: 0xff7a14,
+      },
+      {
+        bone: 'hindLUpper',
+        points: [
+          [0.19, 0.6, 0.012],
+          [0.208, 0.54, 0.014],
+          [0.192, 0.48, 0.014],
+          [0.205, 0.4, 0.02],
+        ],
+        radius: 0.0075,
+        color: 0xff7a14,
+      },
+      {
+        bone: 'hindRUpper',
+        points: [
+          [-0.19, 0.6, 0.012],
+          [-0.208, 0.54, 0.014],
+          [-0.192, 0.48, 0.014],
+          [-0.205, 0.4, 0.02],
+        ],
+        radius: 0.0075,
+        color: 0xff7a14,
+      },
+      {
+        bone: 'spine',
+        points: [
+          [0.197, 0.93, 0.02],
+          [0.203, 0.87, 0.04],
+          [0.197, 0.81, 0.05],
+        ],
+        radius: 0.0075,
+        color: 0xff7a14,
+      },
+    ],
+    smearColor: 0xffd27a,
+  },
+
+  basaltusk: {
+    id: 'basaltusk',
+    height: 1.42,
+    radius: 0.72,
+    style: 'bulldog',
+    eyes: {
+      x: 0.155,
+      y: 1.175,
+      rx: 0.078,
+      ry: 0.078,
+      depth: 0.052,
+      forwardBlend: 0.5,
+      yawOut: 0.06,
+      pitch: 0.02,
+      heavyLid: true,
+      glow: 0.05,
+      colors: {
+        sclera: 0xfff0b0,
+        irisDark: 0x6a4200,
+        irisMid: 0xe8b41a,
+        irisLight: 0xffe86a,
+        pupil: 0x1a1208,
+        rim: 0x221812,
+        highlight: 0xffffff,
+        lid: 0x5a3420,
+      },
+    },
+    face: {
+      nose: { x: 0, y: 1.07, r: [0.062, 0.048, 0.04], color: 0x1c1614, lift: 0.014 },
+      mouth: {
+        points: [
+          [-0.13, 0.942],
+          [-0.07, 0.956],
+          [0, 0.952],
+          [0.07, 0.956],
+          [0.13, 0.942],
+        ],
+        radius: 0.012,
+        color: 0x2a1916,
+        lift: 0.012,
+      },
+      brows: {
+        points: [
+          [0.055, 1.24],
+          [0.145, 1.278],
+          [0.232, 1.286],
+        ],
+        radius: 0.022,
+        color: 0x2a1810,
+        lift: 0.02,
+      },
+    },
+    muzzle: [0, 1.05, 0.62],
+    mouthInterior: { center: [0, 0.955, 0.42], radii: [0.15, 0.055, 0.06], color: 0x7a2440 },
+    tailFlame: { anchor: [0.08, 1.12, -0.44], scale: 0.23, bone: 'tail3' },
+    glowCracks: [
+      {
+        bone: 'head',
+        points: [
+          [-0.24, 1.38, 0.334],
+          [-0.12, 1.44, 0.387],
+          [0.0, 1.38, 0.425],
+          [0.12, 1.45, 0.381],
+          [0.24, 1.38, 0.334],
+        ],
+        radius: 0.015,
+        color: 0xffd23a,
+      },
+      {
+        bone: 'head',
+        points: [
+          [-0.24, 1.31, 0.43],
+          [-0.12, 1.33, 0.445],
+          [0.0, 1.34, 0.45],
+          [0.12, 1.33, 0.445],
+          [0.24, 1.31, 0.43],
+        ],
+        radius: 0.014,
+        color: 0xffc22a,
+      },
+      {
+        bone: 'spine',
+        points: [
+          [-0.24, 1.11, 0.297],
+          [-0.13, 1.145, 0.348],
+          [0.0, 1.11, 0.374],
+          [0.13, 1.145, 0.348],
+          [0.24, 1.11, 0.297],
+        ],
+        radius: 0.015,
+        color: 0xffd23a,
+      },
+      {
+        bone: 'hips',
+        points: [
+          [-0.16, 1.06, -0.421],
+          [0.0, 1.1, -0.455],
+          [0.16, 1.06, -0.421],
+        ],
+        radius: 0.014,
+        color: 0xffc22a,
+      },
+      {
+        bone: 'spine',
+        points: [
+          [0.38, 1.16, 0.31],
+          [0.34, 1.04, 0.34],
+          [0.4, 0.92, 0.33],
+        ],
+        radius: 0.013,
+        color: 0xffd23a,
+      },
+      {
+        bone: 'spine',
+        points: [
+          [-0.38, 1.16, 0.31],
+          [-0.34, 1.04, 0.34],
+          [-0.4, 0.92, 0.33],
+        ],
+        radius: 0.013,
+        color: 0xffd23a,
+      },
+      {
+        bone: 'foreLUpper',
+        points: [
+          [0.14, 0.27, 0.417],
+          [0.24, 0.285, 0.465],
+          [0.34, 0.27, 0.417],
+        ],
+        radius: 0.014,
+        color: 0xffd23a,
+      },
+      {
+        bone: 'foreRUpper',
+        points: [
+          [-0.14, 0.27, 0.417],
+          [-0.24, 0.285, 0.465],
+          [-0.34, 0.27, 0.417],
+        ],
+        radius: 0.014,
+        color: 0xffd23a,
+      },
+      {
+        bone: 'hindLUpper',
+        points: [
+          [0.16, 0.24, 0.086],
+          [0.26, 0.25, 0.139],
+          [0.36, 0.24, 0.086],
+        ],
+        radius: 0.014,
+        color: 0xffd23a,
+      },
+      {
+        bone: 'hindRUpper',
+        points: [
+          [-0.16, 0.24, 0.086],
+          [-0.26, 0.25, 0.139],
+          [-0.36, 0.24, 0.086],
+        ],
+        radius: 0.014,
+        color: 0xffd23a,
+      },
+    ],
+    smearColor: 0xffd27a,
+  },
+
+  kettletoad: {
+    id: 'kettletoad',
+    height: 1.22,
+    radius: 0.62,
+    style: 'toad',
+    eyes: {
+      x: 0.205,
+      y: 1.065,
+      rx: 0.105,
+      ry: 0.115,
+      depth: 0.052,
+      forwardBlend: 0.5,
+      yawOut: 0.05,
+      pitch: 0.04,
+      colors: {
+        sclera: 0xfff7e6,
+        irisDark: 0x7a3e00,
+        irisMid: 0xf59e0b,
+        irisLight: 0xffe066,
+        pupil: 0x1a1208,
+        rim: 0x1c3a34,
+        highlight: 0xffffff,
+      },
+    },
+    face: {
+      nose: { x: 0, y: 0.885, r: [0.02, 0.014, 0.016], color: 0x1f6f66, lift: 0.006 },
+      mouth: {
+        points: [
+          [-0.22, 0.775],
+          [-0.12, 0.738],
+          [0, 0.728],
+          [0.12, 0.738],
+          [0.22, 0.775],
+        ],
+        radius: 0.011,
+        color: 0x184f49,
+        lift: 0.012,
+      },
+      brows: {
+        points: [
+          [0.1, 1.155],
+          [0.16, 1.175],
+          [0.21, 1.13],
+        ],
+        radius: 0.011,
+        color: 0x247d72,
+        lift: 0.012,
+      },
+    },
+    muzzle: [0, 0.78, 0.5],
+    mouthInterior: { center: [0, 0.735, 0.34], radii: [0.15, 0.045, 0.08], color: 0x8f2f52 },
+    smearColor: 0xd6fff8,
+  },
+
+  emberTitan: {
+    id: 'emberTitan',
+    height: 4.4,
+    radius: 2.2,
+    style: 'titan',
+    eyes: {
+      x: 0.155,
+      y: 3.66,
+      rx: 0.068,
+      ry: 0.05,
+      depth: 0.05,
+      forwardBlend: 0.55,
+      yawOut: 0.08,
+      pitch: 0,
+      heavyLid: true,
+      glow: 0.55,
+      colors: {
+        sclera: 0xffe9c8,
+        irisDark: 0x8a2a00,
+        irisMid: 0xff7a1a,
+        irisLight: 0xffe066,
+        pupil: 0x1a0a00,
+        rim: 0x1a1418,
+        highlight: 0xfff6d0,
+        lid: 0x2a252c,
+      },
+    },
+    face: {
+      nose: { x: 0, y: 3.54, r: [0.05, 0.035, 0.04], color: 0x17151c, lift: 0.012 },
+      mouth: {
+        points: [
+          [-0.16, 3.46],
+          [-0.08, 3.44],
+          [0, 3.435],
+          [0.08, 3.44],
+          [0.16, 3.46],
+        ],
+        radius: 0.016,
+        color: 0x121017,
+        lift: 0.014,
+      },
+      brows: {
+        points: [
+          [0.055, 3.75],
+          [0.155, 3.81],
+          [0.28, 3.76],
+        ],
+        radius: 0.032,
+        color: 0x18161d,
+        lift: 0.02,
+      },
+    },
+    muzzle: [0, 3.5, 0.95],
+    mouthInterior: { center: [0, 3.43, 0.68], radii: [0.15, 0.05, 0.1], color: 0x5a2444 },
+    blightCracks: true,
+    blightPose: true,
+    blightEye: [0.95, 0.04, 0.58],
+    heatGlow: true,
+    crownFlame: { anchor: [0, 4.08, 0.36], scale: 0.68 },
+    furnace: { bone: 'spine', center: [0, 2.28, 1.03], radius: 0.62 },
+    glowCracks: [
+      {
+        bone: 'chest',
+        points: [
+          [-0.36, 3.12, 0.992],
+          [-0.46, 3.04, 1.013],
+          [-0.58, 3.12, 1.013],
+          [-0.7, 3.02, 1.014],
+          [-0.76, 2.9, 0.994],
+        ],
+        radius: 0.024,
+        color: 0xff7a18,
+      },
+      {
+        bone: 'chest',
+        points: [
+          [0.36, 3.12, 0.992],
+          [0.46, 3.04, 1.013],
+          [0.58, 3.12, 1.013],
+          [0.7, 3.02, 1.014],
+          [0.76, 2.9, 0.994],
+        ],
+        radius: 0.024,
+        color: 0xff7a18,
+      },
+      {
+        bone: 'chest',
+        points: [
+          [-0.2, 3.3, 0.903],
+          [0.0, 3.24, 0.953],
+          [0.18, 3.32, 0.893],
+        ],
+        radius: 0.022,
+        color: 0xffa42a,
+      },
+      {
+        bone: 'foreLUpper',
+        points: [
+          [1.12, 3.36, 0.68],
+          [1.26, 3.18, 0.691],
+          [1.2, 2.95, 0.646],
+          [1.32, 2.72, 0.599],
+          [1.26, 2.5, 0.663],
+          [1.38, 2.25, 0.644],
+        ],
+        radius: 0.024,
+        color: 0xff7a18,
+      },
+      {
+        bone: 'foreRUpper',
+        points: [
+          [-1.12, 3.36, 0.68],
+          [-1.26, 3.18, 0.691],
+          [-1.2, 2.95, 0.646],
+          [-1.32, 2.72, 0.599],
+          [-1.26, 2.5, 0.663],
+          [-1.38, 2.25, 0.644],
+        ],
+        radius: 0.024,
+        color: 0xff7a18,
+      },
+      {
+        bone: 'foreLLower',
+        points: [
+          [1.28, 1.68, 0.751],
+          [1.38, 1.55, 0.81],
+          [1.28, 1.4, 0.853],
+          [1.42, 1.25, 0.896],
+          [1.32, 1.1, 0.957],
+          [1.44, 0.95, 0.988],
+        ],
+        radius: 0.024,
+        color: 0xff8a1e,
+      },
+      {
+        bone: 'foreRLower',
+        points: [
+          [-1.28, 1.68, 0.751],
+          [-1.38, 1.55, 0.81],
+          [-1.28, 1.4, 0.853],
+          [-1.42, 1.25, 0.896],
+          [-1.32, 1.1, 0.957],
+          [-1.44, 0.95, 0.988],
+        ],
+        radius: 0.024,
+        color: 0xff8a1e,
+      },
+      {
+        bone: 'hindLUpper',
+        points: [
+          [0.84, 1.86, 0.33],
+          [0.9, 1.82, 0.333],
+          [0.84, 1.7, 0.353],
+          [0.82, 1.65, 0.354],
+          [0.9, 1.55, 0.33],
+          [0.92, 1.48, 0.313],
+          [0.84, 1.3, 0.251],
+        ],
+        radius: 0.024,
+        color: 0xff7a18,
+      },
+      {
+        bone: 'hindRUpper',
+        points: [
+          [-0.84, 1.86, 0.33],
+          [-0.9, 1.82, 0.333],
+          [-0.84, 1.7, 0.353],
+          [-0.82, 1.65, 0.354],
+          [-0.9, 1.55, 0.33],
+          [-0.92, 1.48, 0.313],
+          [-0.84, 1.3, 0.251],
+        ],
+        radius: 0.024,
+        color: 0xff7a18,
+      },
+      {
+        bone: 'head',
+        points: [
+          [-0.3, 3.82, 0.641],
+          [-0.2, 3.9, 0.666],
+          [-0.1, 3.84, 0.748],
+        ],
+        radius: 0.02,
+        color: 0xffa42a,
+      },
+      {
+        bone: 'head',
+        points: [
+          [0.3, 3.82, 0.641],
+          [0.2, 3.9, 0.666],
+          [0.1, 3.84, 0.748],
+        ],
+        radius: 0.02,
+        color: 0xffa42a,
+      },
+      {
+        bone: 'spine',
+        points: [
+          [-0.62, 2.55, 0.885],
+          [-0.72, 2.42, 0.886],
+          [-0.66, 2.22, 0.916],
+          [-0.78, 2.0, 0.816],
+        ],
+        radius: 0.024,
+        color: 0xff7a18,
+      },
+      {
+        bone: 'spine',
+        points: [
+          [0.62, 2.55, 0.885],
+          [0.72, 2.42, 0.886],
+          [0.66, 2.22, 0.916],
+          [0.78, 2.0, 0.816],
+        ],
+        radius: 0.024,
+        color: 0xff7a18,
+      },
+    ],
+    smearColor: 0xffc27a,
   },
 };
 

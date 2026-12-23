@@ -61,6 +61,8 @@ import { addAssist, updateAssists, allyDamageStyle } from './assist.ts';
 import { disposeCaveAllies } from './caves/allies.ts';
 import { absorbHeroDamage, clearKitState, createKitState, kitStepPost, kitStepPre } from './caves/kits.ts';
 import type { KitState } from './caves/kits.ts';
+import { clearEmberKitState, createEmberKitState, emberKitStep } from './ember/kits.ts';
+import type { EmberKitState } from './ember/kits.ts';
 import { MEADOW } from './stages/meadow.ts';
 import type { StageDef, StageRule } from './stages/types.ts';
 import { Director } from './director.ts';
@@ -218,6 +220,7 @@ export class Game {
 
   team: import('../core/contracts.ts').PlayableId[] = ['cinderKit', 'cometPup', 'rippleDrake'];
   kits: KitState;
+  emberKits: EmberKitState;
 
   constructor(
     deps: SimDeps,
@@ -239,6 +242,7 @@ export class Game {
     this.steamHandler = (x: number, z: number) => this.onWorldSteam(x, z);
     this.world.onSteam = this.steamHandler;
     this.kits = createKitState();
+    this.emberKits = createEmberKitState();
     this.resetRun(seed);
   }
 
@@ -268,6 +272,7 @@ export class Game {
     this.arenaLocked = false;
     this.heroes = createHeroStates(this.team);
     clearKitState(this);
+    clearEmberKitState(this);
     this.activeIndex = 0;
     this.assists = [];
     this.enemies = [];
@@ -359,6 +364,7 @@ export class Game {
     if (this.disposed) return;
     this.disposed = true;
     clearKitState(this);
+    clearEmberKitState(this);
     if (this.abilityTelegraph) {
       this.abilityTelegraph.destroy();
       this.abilityTelegraph = null;
@@ -1039,6 +1045,7 @@ export class Game {
   stepFixed(dt: number): void {
     if (this.mode !== 'playing') {
       clearKitState(this);
+      clearEmberKitState(this);
       return;
     }
     kitStepPre(this, dt);
@@ -1100,7 +1107,7 @@ export class Game {
     if (prevE > 0 && prevActive.cooldowns.e <= 0) this.abilityReady(prevActive, 'e');
     this.tameTarget = null;
     updateActiveHero(this, this.frame, dt);
-
+    emberKitStep(this, dt);
     this.director.update(this, dt);
     updateEnemies(this, dt);
     updateAssists(this, dt);
@@ -1125,6 +1132,7 @@ export class Game {
     this.flushImpact();
     if (this.mode !== 'playing') {
       clearKitState(this);
+      clearEmberKitState(this);
       return;
     }
     kitStepPost(this, dt);

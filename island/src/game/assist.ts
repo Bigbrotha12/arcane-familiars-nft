@@ -369,92 +369,6 @@ function updateHoneyguardAlly(game: Game, a: AssistState): void {
   setAnim(a.anim, 'attack1', 0.42);
 }
 
-function updateFoxfireAlly(game: Game, a: AssistState): void {
-  const target = startAllyAttack(game, a);
-  if (!target) return;
-  const C = TUNING.assist.foxfire;
-  const lvlMul = Math.pow(TUNING.assist.levelDamageScale, a.level - 1);
-  const dx = target.x - a.x;
-  const dz = target.z - a.z;
-  const l = Math.hypot(dx, dz) || 1;
-  const yaw = yawFromDir(dx, dz);
-  a.yaw = yaw;
-  setAnim(a.anim, 'cast', 0.3);
-  sfx(game, 'fireCast', a.x, a.z, 0.35, 1.1);
-  game.spawnProjectile({
-    kind: 'assistBolt',
-    element: 'fire',
-    owner: 'hero',
-    source: 'assist',
-    x: a.x + (dx / l) * 0.5,
-    y: game.world.heightAt(a.x, a.z) + 0.9,
-    z: a.z + (dz / l) * 0.5,
-    dirX: dx / l,
-    dirZ: dz / l,
-    speed: 16,
-    radius: 0.3,
-    damage: C.damage * lvlMul,
-    maxT: C.reach / 16,
-    homing: 2.2,
-    assistWild: 'foxfire',
-  });
-}
-
-function updateBasaltuskAlly(game: Game, a: AssistState): void {
-  const target = startAllyAttack(game, a);
-  if (!target) return;
-  const C = TUNING.assist.basaltusk;
-  const lvlMul = Math.pow(TUNING.assist.levelDamageScale, a.level - 1);
-  const dx = target.x - a.x;
-  const dz = target.z - a.z;
-  const d = Math.hypot(dx, dz) || 1;
-  const travel = Math.min(C.lunge, Math.max(0, d - 1.2));
-  game.moveEntity(a.x, a.z, (dx / d) * travel, (dz / d) * travel, 0.4);
-  a.x = game.moveResX;
-  a.z = game.moveResZ;
-  a.yaw = yawFromDir(dx, dz);
-  setAnim(a.anim, 'attack1', 0.36);
-  game.vfx.burst('earthBurst', { x: a.x, y: game.world.heightAt(a.x, a.z) + 0.3, z: a.z } as never, {
-    radius: C.radius,
-    color: allyColor('basaltusk'),
-  });
-  sfx(game, 'earthSlam', a.x, a.z, 0.45, 1.05);
-  for (const e of game.enemies.slice()) {
-    if (!isAliveTarget(e)) continue;
-    if (dist(e.x, e.z, a.x, a.z) > C.radius + e.radius) continue;
-    const ex = e.x - a.x;
-    const ez = e.z - a.z;
-    const l = Math.hypot(ex, ez) || 1;
-    strike(game, a, e, C.damage * lvlMul, 0.7, ex / l, ez / l);
-  }
-}
-
-function updateKettletoadAlly(game: Game, a: AssistState): void {
-  const target = startAllyAttack(game, a);
-  if (!target) return;
-  const C = TUNING.assist.kettletoad;
-  const lvlMul = Math.pow(TUNING.assist.levelDamageScale, a.level - 1);
-  const tx = target.x;
-  const tz = target.z;
-  const color = allyColor('kettletoad');
-  game.vfx.burst('steam', { x: tx, y: game.world.heightAt(tx, tz) + 0.5, z: tz } as never, { radius: C.radius });
-  sfx(game, 'steam', tx, tz, 0.4);
-  setAnim(a.anim, 'cast', 0.3);
-  for (const e of game.enemies.slice()) {
-    if (!isAliveTarget(e)) continue;
-    if (dist(e.x, e.z, tx, tz) > C.radius + e.radius) continue;
-    const dx = e.x - tx;
-    const dz = e.z - tz;
-    const l = Math.hypot(dx, dz) || 1;
-    strike(game, a, e, C.damage * lvlMul, 0.2, dx / l, dz / l);
-    if (e.state !== 'dead' && e.state !== 'purified' && e.graceT <= 0) {
-      e.slowT = Math.max(e.slowT, 1.5);
-      e.slowFactor = Math.min(e.slowFactor, 0.7);
-    }
-  }
-  void color;
-}
-
 registerAlly('fernhop', {
   color: 0x10b981,
   role: 'Joins you: pounces on your target',
@@ -474,27 +388,6 @@ registerAlly('honeyguard', {
   role: 'Joins you: draws foes to its slam',
   hoverY: 0,
   update: updateHoneyguardAlly,
-});
-
-registerAlly('foxfire', {
-  color: 0xff7a3c,
-  role: 'Joins you: lobs fireballs at your target',
-  hoverY: 0.2,
-  update: updateFoxfireAlly,
-});
-
-registerAlly('basaltusk', {
-  color: 0xc98a4b,
-  role: 'Joins you: charges your target',
-  hoverY: 0,
-  update: updateBasaltuskAlly,
-});
-
-registerAlly('kettletoad', {
-  color: 0x4fb7c9,
-  role: 'Joins you: steam puff that slows',
-  hoverY: 0,
-  update: updateKettletoadAlly,
 });
 
 export function updateAssists(game: Game, dt: number): void {

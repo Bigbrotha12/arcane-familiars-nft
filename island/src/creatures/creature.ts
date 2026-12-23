@@ -425,6 +425,11 @@ export class CreatureViewImpl implements CreatureView {
     this.state.plates = Math.min(1, Math.max(0, lit01));
   }
 
+  setFurnace(heat01: number, door01: number): void {
+    this.state.heat = Math.min(1, Math.max(0, heat01));
+    this.state.door = Math.min(1, Math.max(0, door01));
+  }
+
   private updateViewport(): void {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = window.innerWidth * dpr;
@@ -528,9 +533,12 @@ export class CreatureViewImpl implements CreatureView {
     // extras
     for (let i = 0; i < this.extras.length; i++) {
       const ex = this.extras[i];
-      if (ex.role === 'flame') {
-        const pulse = 1 + 0.04 * Math.sin(this.time * 9.5);
+      if (ex.role === 'flame' || ex.role === 'crownFlame') {
+        const pulse = 1 + 0.04 * Math.sin(this.time * (ex.role === 'flame' ? 9.5 : 11.2));
         ex.mesh.scale.setScalar(ex.baseScale * pulse);
+      } else if (ex.role === 'furnaceDoor') {
+        ex.mesh.quaternion.copy(ex.baseQuat);
+        ex.mesh.rotateY(-this.state.door * 1.75);
       } else if (ex.role === 'crescentCore') {
         ex.mesh.quaternion.copy(ex.baseQuat);
         ex.mesh.rotateZ(0.1 * Math.sin(this.time * 2.2));

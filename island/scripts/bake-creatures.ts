@@ -24,6 +24,10 @@ const ALL: CreatureId[] = [
   'geodig',
   'pingwing',
   'caveWarden',
+  'foxfire',
+  'basaltusk',
+  'kettletoad',
+  'emberTitan',
 ];
 
 function bakeCreature(id: CreatureId): void {

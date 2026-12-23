@@ -6,8 +6,11 @@ import { angleDiff, dist, mulberry32, randRange, yawFromDir } from './util.ts';
 import { caveCrystalTarget, caveThreatForEnemy } from './caves/bot-caves.ts';
 import type { CaveThreatOut, CrystalTargetOut } from './caves/bot-caves.ts';
 import { isCaveEnemy } from './caves/enemies.ts';
+import { emberThreatForEnemy } from './ember/bot-kits.ts';
+import type { EmberThreatOut } from './ember/bot-kits.ts';
 
 const caveThreatScratch: CaveThreatOut = { time: Infinity, dirX: 0, dirZ: 1, sub: 0 };
+const emberThreatScratch: EmberThreatOut = { time: Infinity, dirX: 0, dirZ: 1, sub: 0 };
 const crystalScratch: CrystalTargetOut = { x: 0, z: 0 };
 
 const CURIO_USE_RANGE = 2.0;
@@ -127,6 +130,11 @@ function evaluateThreats(game: Game, hero: HeroState, bot: BotState): void {
         const key = caveThreatScratch.sub ? `${keyBase}:${caveThreatScratch.sub}` : keyBase;
         addThreat(bot, caveThreatScratch.time, caveThreatScratch.dirX, caveThreatScratch.dirZ, key);
       }
+      continue;
+    }
+    if (emberThreatForEnemy(game, e, hero, emberThreatScratch)) {
+      const key = emberThreatScratch.sub ? `${keyBase}:${emberThreatScratch.sub}` : keyBase;
+      addThreat(bot, emberThreatScratch.time, emberThreatScratch.dirX, emberThreatScratch.dirZ, key);
       continue;
     }
     if (e.state === 'telegraph') {
