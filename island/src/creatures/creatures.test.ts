@@ -288,7 +288,7 @@ describe('Ember Hollow creature assets', () => {
     for (const id of EMBER_IDS) {
       const asset = JSON.parse(readFileSync(assetPath(id, 'json'), 'utf8')) as CreatureAsset;
       const bytes = statSync(assetPath(id, 'bin')).size + statSync(assetPath(id, 'json')).size;
-      const budget = id === 'emberTitan' ? 550 * 1024 : 350 * 1024;
+      const budget = id === 'emberTitan' ? 650 * 1024 : 350 * 1024;
       expect(bytes).toBeLessThan(budget);
       expect(asset.triangleCount).toBeGreaterThan(8000);
       const names = new Set(asset.bones.map((b) => b.name));

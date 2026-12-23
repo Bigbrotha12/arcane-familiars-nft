@@ -476,6 +476,7 @@ const viewApi = {
   },
   setFurnace(heat: number, door: number): void {
     for (const c of creatures) setCreatureFurnace(c, heat, door);
+    for (const c of creatures) c.update(0);
     renderer.render(scene, camera);
   },
   step(dt: number): void {

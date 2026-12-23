@@ -40,7 +40,19 @@ export interface ShapeBentCone {
   r2: number;
   steps?: number;
 }
-export type Shape = ShapeEllipsoid | ShapeRoundCone | ShapeCapsule | ShapeTorus | ShapeBentCone;
+export interface ShapeBox {
+  kind: 'box';
+  r: Vec3;
+  bevel?: number;
+}
+export interface ShapeCylinder {
+  kind: 'cylinder';
+  r: number;
+  h: number;
+  bevel?: number;
+}
+export type Shape =
+  ShapeEllipsoid | ShapeRoundCone | ShapeCapsule | ShapeTorus | ShapeBentCone | ShapeBox | ShapeCylinder;
 
 export interface PartDef {
   shape: Shape;
@@ -145,7 +157,7 @@ interface Seg {
 }
 
 interface CShape {
-  kind: number; // 0 ell, 1 roundCone, 2 capsule, 3 torus, 4 bentCone
+  kind: number; // 0 ell, 1 roundCone, 2 capsule, 3 torus, 4 bentCone, 5 box
   p: number[];
   segs?: Seg[];
   bmin: [number, number, number];
@@ -232,6 +244,18 @@ function compileShape(shape: Shape): CShape {
     const R = shape.R + shape.r;
     bmin = [-R, -shape.r, -R];
     bmax = [R, shape.r, R];
+  } else if (shape.kind === 'box') {
+    kind = 5;
+    const bevel = Math.min(shape.bevel ?? 0.06, Math.min(shape.r[0], Math.min(shape.r[1], shape.r[2])) * 0.9);
+    p.push(shape.r[0], shape.r[1], shape.r[2], bevel);
+    bmin = [-shape.r[0], -shape.r[1], -shape.r[2]];
+    bmax = [shape.r[0], shape.r[1], shape.r[2]];
+  } else if (shape.kind === 'cylinder') {
+    kind = 6;
+    const bevel = Math.min(shape.bevel ?? 0.05, Math.min(shape.r, shape.h) * 0.9);
+    p.push(shape.r, shape.h, bevel);
+    bmin = [-shape.r, -shape.h, -shape.r];
+    bmax = [shape.r, shape.h, shape.r];
   } else {
     kind = 4;
     const steps = shape.steps ?? 8;
@@ -321,6 +345,24 @@ function shapeLocal(shape: CShape, x: number, y: number, z: number): number {
         r = shape.p[1];
       const qx = Math.sqrt(x * x + z * z) - R;
       return Math.sqrt(qx * qx + y * y) - r;
+    }
+    case 5: {
+      const bevel = shape.p[3];
+      const qx = Math.abs(x) - shape.p[0] + bevel;
+      const qy = Math.abs(y) - shape.p[1] + bevel;
+      const qz = Math.abs(z) - shape.p[2] + bevel;
+      const ox = Math.max(qx, 0),
+        oy = Math.max(qy, 0),
+        oz = Math.max(qz, 0);
+      return Math.sqrt(ox * ox + oy * oy + oz * oz) + Math.min(Math.max(qx, Math.max(qy, qz)), 0) - bevel;
+    }
+    case 6: {
+      const bevel = shape.p[2];
+      const qx = Math.sqrt(x * x + z * z) - shape.p[0] + bevel;
+      const qy = Math.abs(y) - shape.p[1] + bevel;
+      const ox = Math.max(qx, 0),
+        oy = Math.max(qy, 0);
+      return Math.sqrt(ox * ox + oy * oy) + Math.min(Math.max(qx, qy), 0) - bevel;
     }
     default: {
       const segs = shape.segs!;

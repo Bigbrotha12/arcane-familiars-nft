@@ -478,6 +478,12 @@ export class Animator {
       this.rot('chest', 0.017 * breath, 0, 0.008 * shift);
       this.rot('neck', 0.014 * breath, 0, -0.012 * shift);
       this.rot('head', 0.018 * Math.sin(t * 0.55), 0.075 * Math.sin(t * 0.37 + 1), -0.028 * shift);
+      if (style === 'titan') {
+        // heavy shoulder slabs settle and shift slightly against each other
+        this.rot('pauldronL', 0.022 * Math.sin(t * 0.92), 0, 0.028 * Math.sin(t * 0.61 + 0.3));
+        this.rot('pauldronR', -0.022 * Math.sin(t * 0.92 + 0.25), 0, -0.028 * Math.sin(t * 0.61 + 0.8));
+        this.rot('backPlate', 0.026 * Math.sin(t * 0.78 + 0.5), 0, 0.012 * Math.sin(t * 0.47));
+      }
     } else {
       const breath = Math.sin(t * 1.85);
       const shift = Math.sin(t * 0.55);
@@ -619,6 +625,10 @@ export class Animator {
           this.rot('head', -0.03 * sink + 0.03 * sp * Math.sin(2 * phi), 0.05 * sp * s, 0.03 * sp * s);
           this.rot('foreLUpper', 0, 0, 0.05 * sp);
           this.rot('foreRUpper', 0, 0, -0.05 * sp);
+          this.rigPos.y -= 0.09 * sink * (this.height / 4.4);
+          this.rot('pauldronL', 0.035 * sink, 0, 0.03 * s * sp);
+          this.rot('pauldronR', 0.035 * sink, 0, 0.03 * s * sp);
+          this.rot('backPlate', 0.03 * sink, 0, 0);
         }
         break;
       }
@@ -1567,9 +1577,10 @@ export class Animator {
     if (big) {
       for (const s of ['L', 'R']) {
         const sg = s === 'L' ? 1 : -1;
-        this.rot(`fore${s}Upper`, -1.85 * raise - 0.78 * slam, 0, sg * 0.24 * raise);
-        this.rot(`fore${s}Lower`, 0.78 * raise + 0.14 * slam, 0, 0);
-        this.rot(`fore${s}Paw`, -0.22 * raise + 0.22 * slam, 0, 0);
+        // both fists hoisted high above the crown before the double slam
+        this.rot(`fore${s}Upper`, -2.35 * raise - 0.78 * slam, 0, sg * 0.26 * raise);
+        this.rot(`fore${s}Lower`, 1.0 * raise + 0.14 * slam, 0, 0);
+        this.rot(`fore${s}Paw`, -0.18 * raise + 0.22 * slam, 0, 0);
         this.rot(`hind${s}Upper`, 0.12 * raise + 0.14 * slam, 0, 0);
         this.rot(`hind${s}Lower`, 0.2 * raise + 0.22 * slam, 0, 0);
       }

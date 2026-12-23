@@ -280,7 +280,7 @@ function buildFaceGeometry(asset: CreatureAsset, profile: CreatureProfile): THRE
   unitSphere.dispose();
 
   // Nose (bind model space, weighted to head)
-  {
+  if (profile.face.nose.r[0] > 0.0001) {
     const a = asset.anchors.nose;
     const nn = new THREE.Vector3(a.normal[0], a.normal[1], a.normal[2]).normalize();
     const p = new THREE.Vector3(a.pos[0], a.pos[1], a.pos[2]).addScaledVector(nn, profile.face.nose.lift);
@@ -294,7 +294,7 @@ function buildFaceGeometry(asset: CreatureAsset, profile: CreatureProfile): THRE
     g.dispose();
   }
   // Mouth line
-  {
+  if (profile.face.mouth.radius > 0.0001) {
     const pts: THREE.Vector3[] = [];
     for (const a of asset.anchors.mouth) {
       const nn = new THREE.Vector3(a.normal[0], a.normal[1], a.normal[2]).normalize();
@@ -307,7 +307,7 @@ function buildFaceGeometry(asset: CreatureAsset, profile: CreatureProfile): THRE
     }
   }
   // Brows
-  {
+  if (profile.face.brows.radius > 0.0001) {
     const all = asset.anchors.brows;
     const half = all.length / 2;
     for (let side = 0; side < 2; side++) {
@@ -1105,33 +1105,64 @@ function buildFurnaceFireGeometry(radius: number): THREE.BufferGeometry {
 function buildFurnaceDoorGeometry(radius: number): THREE.BufferGeometry {
   const out = { pos: [] as number[], col: [] as number[] };
   const cx = radius;
-  const rim = new THREE.TorusGeometry(radius * 0.94, radius * 0.08, 8, 28);
-  appendColored(out, rim, new THREE.Matrix4().makeTranslation(cx, 0, 0), 0x2e2b3a);
+  const rim = new THREE.TorusGeometry(radius * 0.925, radius * 0.092, 8, 28);
+  appendColored(out, rim, new THREE.Matrix4().makeTranslation(cx, 0, 0), 0x3b3f4d);
   rim.dispose();
-  const ring = new THREE.TorusGeometry(radius * 0.76, radius * 0.032, 6, 24);
-  appendColored(out, ring, new THREE.Matrix4().makeTranslation(cx, 0, 0.01), 0x23212e);
+  const lip = new THREE.TorusGeometry(radius * 0.975, radius * 0.042, 6, 28);
+  appendColored(out, lip, new THREE.Matrix4().makeTranslation(cx, 0, radius * 0.02), 0x565d6e);
+  lip.dispose();
+  const ring = new THREE.TorusGeometry(radius * 0.71, radius * 0.038, 6, 24);
+  appendColored(out, ring, new THREE.Matrix4().makeTranslation(cx, 0, radius * 0.055), 0x242530);
   ring.dispose();
   const inner = radius * 0.86;
   const vOffsets = [-0.64, -0.32, 0, 0.32, 0.64];
   for (let i = 0; i < vOffsets.length; i++) {
     const dx = vOffsets[i] * radius;
     const half = Math.sqrt(Math.max(0.01, inner * inner - dx * dx));
-    const bar = new THREE.BoxGeometry(radius * 0.072, half * 2, radius * 0.07);
+    const bar = new THREE.BoxGeometry(radius * 0.088, half * 2, radius * 0.078);
     appendColored(
       out,
       bar,
-      new THREE.Matrix4().makeTranslation(cx + dx, 0, radius * 0.05),
-      i % 2 === 0 ? 0x34313f : 0x292634
+      new THREE.Matrix4().makeTranslation(cx + dx, 0, radius * 0.058),
+      i % 2 === 0 ? 0x343643 : 0x282a35
     );
     bar.dispose();
   }
   for (const y of [-0.34, 0.34]) {
     const dy = y * radius;
     const half = Math.sqrt(Math.max(0.01, inner * inner - dy * dy));
-    const bar = new THREE.BoxGeometry(half * 2, radius * 0.066, radius * 0.06);
-    appendColored(out, bar, new THREE.Matrix4().makeTranslation(cx, dy, radius * 0.07), 0x2d2a38);
+    const bar = new THREE.BoxGeometry(half * 2, radius * 0.075, radius * 0.068);
+    appendColored(out, bar, new THREE.Matrix4().makeTranslation(cx, dy, radius * 0.08), 0x2d2f3b);
     bar.dispose();
   }
+  // riveted rim studs
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const rx = cx + Math.cos(a) * radius * 0.925;
+    const ry = Math.sin(a) * radius * 0.925;
+    const stud = new THREE.BoxGeometry(radius * 0.065, radius * 0.065, radius * 0.055);
+    appendColored(
+      out,
+      stud,
+      new THREE.Matrix4().makeTranslation(rx, ry, radius * 0.09),
+      i % 2 === 0 ? 0xc77a3b : 0x8c98ab
+    );
+    stud.dispose();
+  }
+  // hinge barrels along the left edge and a ring handle
+  for (const y of [-0.52, 0, 0.52]) {
+    const hinge = new THREE.BoxGeometry(radius * 0.18, radius * 0.17, radius * 0.13);
+    appendColored(
+      out,
+      hinge,
+      new THREE.Matrix4().makeTranslation(radius * 0.075, y * radius, radius * 0.065),
+      y === 0 ? 0x6d7688 : 0x545c6c
+    );
+    hinge.dispose();
+  }
+  const handle = new THREE.TorusGeometry(radius * 0.17, radius * 0.045, 6, 18);
+  appendColored(out, handle, new THREE.Matrix4().makeTranslation(cx, 0, radius * 0.115), 0x8c98ab);
+  handle.dispose();
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(out.pos, 3));
   geo.setAttribute('aColor', new THREE.Float32BufferAttribute(out.col, 3));
@@ -1344,6 +1375,7 @@ function buildResources(id: CreatureId, loaded: LoadedCreature): SpeciesResource
   const bodyMat = createBodyMaterial({
     height: profile.height,
     cracks: profile.blightCracks,
+    heatGlow: profile.heatGlow,
   });
   const faceGeo = buildFaceGeometry(asset, profile);
   const faceRes = createFaceMaterial({
@@ -1352,6 +1384,7 @@ function buildResources(id: CreatureId, loaded: LoadedCreature): SpeciesResource
     glow: profile.eyes.glow,
     blightA: profile.blightEye,
     blightB: profile.blightEye ? [1.0, 0.28, 0.78] : undefined,
+    heatGlow: profile.heatGlow,
   });
   const faceMat = faceRes.material;
   const eyeTex = faceRes.texture;
@@ -1399,6 +1432,12 @@ function buildResources(id: CreatureId, loaded: LoadedCreature): SpeciesResource
   }
   if (profile.furnace) {
     const f = profile.furnace;
+    const tilt = f.tilt ?? 0;
+    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), tilt);
+    const bindQuat: [number, number, number, number] = [q.x, q.y, q.z, q.w];
+    const nx = 0;
+    const ny = -Math.sin(tilt);
+    const nz = Math.cos(tilt);
     const fireGeo = addGeo(buildFurnaceFireGeometry(f.radius));
     const fireMat = addMat(createFurnaceMaterial());
     extras.push({
@@ -1406,16 +1445,19 @@ function buildResources(id: CreatureId, loaded: LoadedCreature): SpeciesResource
       role: 'furnaceFire',
       bone: f.bone,
       bindPos: [f.center[0], f.center[1], f.center[2]],
+      bindQuat,
       geo: fireGeo,
       mat: fireMat,
     });
+    const doorOff = 0.085;
     const doorGeo = addGeo(buildFurnaceDoorGeometry(f.radius));
     const doorMat = addMat(createPropMaterial({ emissive: 1, pulse: 0 }));
     extras.push({
       kind: 'boneMesh',
       role: 'furnaceDoor',
       bone: f.bone,
-      bindPos: [f.center[0] - f.radius, f.center[1], f.center[2] + 0.055],
+      bindPos: [f.center[0] - f.radius + nx * doorOff, f.center[1] + ny * doorOff, f.center[2] + nz * doorOff],
+      bindQuat,
       geo: doorGeo,
       mat: doorMat,
     });
