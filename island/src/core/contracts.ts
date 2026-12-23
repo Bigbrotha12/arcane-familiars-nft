@@ -10,7 +10,7 @@ export const ELEMENT_COLOR: Record<Element, number> = {
 };
 
 export type HeroId = 'cinderKit' | 'cometPup' | 'rippleDrake';
-export type StageId = 'meadow' | 'caves' | 'ember';
+export type StageId = 'meadow' | 'caves' | 'ember' | 'frost';
 export type WildId =
   | 'fernhop'
   | 'zephyrPip'
@@ -20,8 +20,11 @@ export type WildId =
   | 'pingwing'
   | 'foxfire'
   | 'basaltusk'
-  | 'kettletoad';
-export type BossId = 'meadowGuardian' | 'caveWarden' | 'emberTitan';
+  | 'kettletoad'
+  | 'glinthare'
+  | 'hushowl'
+  | 'mammoss';
+export type BossId = 'meadowGuardian' | 'caveWarden' | 'emberTitan' | 'frostQueen';
 /** Anyone who can be on the team: the starters, plus wild familiars once tamed. */
 export type PlayableId = HeroId | WildId;
 export type CreatureId = PlayableId | BossId;
@@ -120,6 +123,8 @@ export interface WorldView {
   setGrassPushers(list: readonly { x: number; z: number; r: number }[]): void;
   /** 0 = blighted grey violet, 1 = lush. Eased by the world itself. */
   setIsletBloom(islet: number, amount: number): void;
+  /** Wind across the stage for snow, flags and plants: a unit direction, strength 0..1. Only stages with weather have it. */
+  setWind?(dirX: number, dirZ: number, strength: number): void;
   update(dt: number, focus: Vector3): void;
 }
 
@@ -148,7 +153,10 @@ export type VfxName =
   | 'summon'
   | 'crystalLight' // a resonance crystal wakes
   | 'resonance' // all four answer, ring across the islet
-  | 'rockfall'; // stalactite crash, stone chips and dust
+  | 'rockfall' // stalactite crash, stone chips and dust
+  | 'freeze' // frost closes around a body, ice crystals snap outwards
+  | 'iceShatter' // a block bursts into chunks and glitter
+  | 'snowPuff'; // soft powder kicked up by slides, dives and landings
 
 export interface VfxOptions {
   dir?: number;
@@ -184,7 +192,8 @@ export interface VfxSystem {
   update(dt: number, camera: PerspectiveCamera): void;
 }
 
-export type Mood = 'title' | 'meadow' | 'boss' | 'victory' | 'caves' | 'cavesBoss' | 'ember' | 'emberBoss';
+export type Mood =
+  'title' | 'meadow' | 'boss' | 'victory' | 'caves' | 'cavesBoss' | 'ember' | 'emberBoss' | 'frost' | 'frostBoss';
 
 export interface Stage {
   readonly renderer: WebGLRenderer;
@@ -257,7 +266,15 @@ export type SfxName =
   | 'lavaHarden' // lava turns to glass
   | 'glassShatter'
   | 'lavaSurge' // a channel floods
-  | 'kettleWhistle';
+  | 'kettleWhistle'
+  | 'freeze' // crackle that closes with a glassy tick
+  | 'iceCrack' // light hit on a block
+  | 'iceLaunch' // stone on ice, starting to slide
+  | 'iceShatter'
+  | 'sweep' // three or more bowled over
+  | 'windSigh' // the Queen's breath, long and soft
+  | 'owlDive'
+  | 'snowRoll';
 export type MusicState = 'title' | 'explore' | 'battle' | 'boss' | 'victory' | 'defeat' | 'none';
 
 /** Explore, battle and boss tracks plus ambience of one stage. */
@@ -345,6 +362,8 @@ export interface HudState {
     mark: Element | null;
     wavering: boolean;
     targeted: boolean;
+    /** Frost marks, 0..3; three freeze. Absent in stages without frost. */
+    frost?: number;
   }[];
   /** Newest ally, kept for older consumers; `allies` carries the full list. */
   assist: { id: WildId; name: string } | null;

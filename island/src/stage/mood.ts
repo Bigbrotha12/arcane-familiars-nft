@@ -1,4 +1,5 @@
-export type Mood = 'title' | 'meadow' | 'boss' | 'victory' | 'caves' | 'cavesBoss' | 'ember' | 'emberBoss';
+export type Mood =
+  'title' | 'meadow' | 'boss' | 'victory' | 'caves' | 'cavesBoss' | 'ember' | 'emberBoss' | 'frost' | 'frostBoss';
 
 export interface MoodParams {
   exposure: number;

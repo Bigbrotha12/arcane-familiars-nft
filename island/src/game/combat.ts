@@ -23,6 +23,8 @@ export interface DamageOpts {
   leaveAtOne?: boolean;
   silentDeath?: boolean;
   suppressBoon?: boolean;
+  /** Never takes the enemy below this part of its health, nor below one point above the taming threshold. */
+  floorFrac?: number;
 }
 
 export function sfx(game: Game, name: SfxName, x?: number, z?: number, gain = 1, pitch?: number): void {

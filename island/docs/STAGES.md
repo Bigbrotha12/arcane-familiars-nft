@@ -173,6 +173,99 @@ Frostpeak is patient, but the cold is not a wall. It is only slow. Take my warmt
 
 **Echo,** scratched into cooled slag: "Day 40. More fire. Day 41. More fire. Day 42. It likes the fire."
 
+## Frostpeak Summit
+
+A mountain top above the clouds where time has stopped. Terraces of blue ice and packed snow, frozen waterfalls, wind-bent
+pines, rope bridges' old posts with stiff prayer flags, a palace of ice at the peak, an aurora over a pale dawn. Blighted, everything
+is **still**: snowflakes hang motionless in the air, flags are frozen mid-flap, the light is a grey-violet dusk. Clearing an
+arena starts time again: the snow falls, flags flutter, dawn turns the peaks peach, meltwater runs and crocuses open.
+
+### The rule: freeze, then send it sliding
+
+A reaction freezes its target into a block of ice. The next heavy hit sends it sliding into the others.
+
+- **Freeze:** a reaction freezes the enemy it hit for 4 s (elites 2.5 s); the freeze replaces the reaction's own stagger or root on
+  that enemy. Three frost marks freeze too, so every team can do it: a combo's last hit adds one, an ability two, once per
+  cast and enemy. After thawing, an enemy cannot be frozen again for 2.5 s. Wavering enemies are never frozen.
+  Allies, burning, thorns and other repeated damage never freeze or launch.
+- **Light hits crack, heavy hits launch.** Light hits do their normal damage and show cracks. A heavy hit (the last hit of a
+  combo, every third shot of familiars without a combo, any ability) launches a block that is 0.2 s old: 13 m/s, up to 11 m. An
+  ability launches every block it touches. Swapping in never launches.
+- **Direction:** where the attack points, or from the shooter to the block. It bends up to 25 degrees towards an enemy (12 with
+  Manual aim).
+- **On the way** a block bowls over every enemy it touches: 22 damage, 0.8 s stagger, pushed aside; it does not stop. Wavering
+  enemies are passed through. Touching another block shatters the first and launches the second onwards.
+- **Shatter:** at the barrier, a rock, or the end of its way the block breaks: 24 damage to the enemy inside, 16 to enemies
+  within 2.5 m, 0.8 s stagger. Three or more enemies hit by one launch: "Sweep!" and 10 more damage to each.
+- Slides and shatters are never reactions, count for no combo and never freeze. They leave every enemy just above the taming
+  threshold, so they never use up its one chance to be tamed.
+- A block nobody launches simply thaws. Resting blocks do not act and nothing pushes them.
+
+### Hazard: the Queen's sigh
+
+Arena 2 every 14 s, arena 3 every 12 s: snow streaks and ground arrows show a direction for 1.5 s, then the wind blows across the
+whole islet for 2 s. It pushes the active hero and free enemies 1.8 m/s and slides resting blocks 3 m without launching them.
+Enemies that are warning of an attack stand firm, so their warnings stay true. No damage.
+
+### Familiars
+
+|           | Element | Wild behaviour                                                                                                                                         | As an ally                          | Playable kit                                                                                                                                                                                                  |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Glinthare | light   | Marks three landing spots in a zigzag towards you, bounds them one after another, then rests 1.4 s                                                     | Bounds onto your target, light mark | Very fast three-kick combo. Snow Double: dash that leaves a snow hare which draws enemies for 2.5 s, then bursts. Glitter Run: 4 s faster, the trail hurts and marks enemies that cross it                    |
+| Hushowl   | wind    | Rises silently; its shadow follows you 1.2 s, stops, and 0.5 s later it dives there. Then it sits dazed 1.6 s                                          | Dives at your target                | Ranged fan of three feathers. Silent Dive: untouchable for 0.7 s, then strike the aimed spot. Blizzard Wings: a cone of wind that pushes enemies and, like any ability, launches blocks                       |
+| Mammoss   | earth   | Rolls up a snowball for 1.2 s and shoves it along a marked line. Any hit sends the ball back; it freezes the first enemy it meets. Hits you: 15 damage | Snowballs at your target, slows     | Slow heavy trunk swings. Snowball: rolls ahead and grows, more damage the further it goes. Woolly Huddle: 3 s warm: a 20 HP shield for the active familiar, no pushing, no slowing, then a small heal for all |
+
+### Arenas
+
+0. **The Still Gate:** a wall of ice closes the bridge. A frozen snowman stands on the path before it; any hit sends him sliding,
+   and he bends all the way to the wall and breaks it. Also opens after 12 s.
+1. **Quiet Slope:** Glinthares and some Fernhops. Learn freeze and strike.
+2. **Bellwind Pass:** Hushowls and Glinthares; gusts begin.
+3. **The Mirror Shelf:** all three; Mammosses; elites last. Long and open, for long slides.
+4. **The Winter Court:** boss.
+
+### Boss: the Queen of Frostpeak
+
+A tall floating spirit of ice and snow: a gown of layered ice petals, no feet, a calm pale face with closed eyes and frost on
+the lashes, a crown of icicles, white hair drifting like cloud, a staff with a six-pointed star. About 4.6 high. 7600 HP, about
+105 s. Combos never freeze or stagger her.
+
+- **Her court.** Every 14 s she raises ice sentinels 5 to 8 m from her: two in phase 1, three later. They are blocks: a heavy hit sends
+  one sliding, bending at most 10 degrees, so you have to stand on the right side of it. A sentinel that hits her deals 120 and
+  cracks her crown; cracks stay. **Three cracks** and the crown breaks: stunned 3.5 s, 30% more damage for 6 s, then it is whole.
+  A frozen enemy sliding into her cracks it too.
+- **Auto-aim** picks a sentinel only when hitting it from here would send it at her.
+- **Or theirs.** Sentinels still standing after 7 s wake: each fires lances of ice in four directions, shown for 1.2 s, and
+  crumbles. Use them or dodge them.
+- Phase 1: a fan of three ice lances (lines), a snowflake of six arms around her, a spin of the gown when you are close.
+- Phase 2 at 60%: her sigh crosses the court every 16 s, two Hushowls join.
+- Phase 3 at 28%: **Long Winter**, every 18 s: the whole court frosts over in 3 s except three warm circles, the Titan's gift, one of
+  them within 8 m of you. Outside them: two bites of 15 damage, 0.6 s apart. No sigh and no sentinels meanwhile.
+- Freed: the frost falls from her lashes and she opens her eyes, her gown turns from ice to blossom white, and the sun comes up.
+
+### Power-ups found only here
+
+- **Curling Stone** (common): blocks slide half again as far and hit 40% harder.
+- **Avalanche** (rare): shattering blocks reach 4.5 m.
+- **Deep Freeze** (rare): enemies stay frozen 6 s, and freezing one adds two frost marks to its neighbours within 3 m.
+- **Cold Snap** (epic): a perfect dodge freezes the attacker.
+
+### Curios
+
+- **Fishing Hole,** after arena 1: take a free common power-up; the next arena has two more enemies.
+- **Wool Tent,** after arena 2, glowing with the Titan's ember: everyone heals 40%.
+
+### Story lines
+
+**Opening:** "The Titan's warmth goes with you. You will need it." / "Nothing moves up here. Only her breath." /
+"She froze the whole mountain to hold it still. Listen. It is still whispering."
+
+**Queen, freed:** "...Who let the morning in? I had stopped it so carefully." / "Fire fed it, so I gave it winter. My snow, my birds, myself.
+And in all that quiet I could hear it. Page after page, like an old book." / "It is no beast, little ones. It is a voice, reading. Follow
+it down, below the tree line. And knock softly."
+
+**Echo,** frozen inside clear ice: "If you can read this, it is spring. If it is not spring, please hold still."
+
 ## For all stages
 
 ### Combos

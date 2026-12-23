@@ -228,6 +228,7 @@ export type EnemyStateName =
   | 'waver'
   | 'phase'
   | 'storm'
+  | 'frozen'
   | 'purified'
   | 'dead';
 
@@ -554,7 +555,10 @@ export interface GameEvent {
     | 'curioBoon'
     | 'lavaHarden'
     | 'glassBurst'
-    | 'lavaSurge';
+    | 'lavaSurge'
+    | 'freeze'
+    | 'blockLaunch'
+    | 'sweep';
   /** Combo id for 'combo'. */
   id?: string;
   /** How many power-ups to choose from, for 'curioBoon'. */
