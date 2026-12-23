@@ -32,10 +32,16 @@ The command:
 `--only music`, `--only sfx` or `--only ambient` re-bakes one group while
 keeping the rest of the manifest and verification report; `--only
 sfx:name1,name2` bakes only the named SFX (used for v4's `--only
-sfx:gale,bloom`). The v2 sound updates were baked with `--only sfx`; v4 added
-`gale` and `bloom` with `--only sfx:gale,bloom` and left every other audio file
-byte-identical (SHA-256 checked). A full bake takes about 70 seconds and
-writes about 8.85 MB (86 files: 9 music, 75 SFX, 1 ambience, `manifest.json`).
+sfx:gale,bloom`). `--only caves` re-bakes all Crystal Caves assets (five music
+files, `ambient/caves.ogg`, and `crystalChime` / `resonance` / `rockfall`) and
+leaves every meadow audio file untouched; `--only caves:music`,
+`--only caves:ambient` and `--only caves:sfx` narrow that to one group. The
+v2 sound updates were baked with `--only sfx`; v4 added `gale` and `bloom`
+with `--only sfx:gale,bloom` and left every other audio file byte-identical
+(SHA-256 checked); Crystal Caves was baked with `--only caves` and left all
+85 previously existing audio files byte-identical. A full bake now writes
+96 audio files plus `manifest.json` (11 new Crystal Caves files added
+6.57 MB across the pre-existing 8.85 MB).
 
 ## The theme and the score
 
@@ -56,6 +62,15 @@ every cue:
 For battle and boss the theme is recast in B minor (natural minor with the
 same raised-fourth colour, E♯/F) and compressed into an 8-bar 4/4 rhythmic
 variation; boss returns to the original D major theme for its final third.
+
+The Crystal Caves score keeps the same eight-bar melody shape in its B minor
+form (`THEME_BM`, with its lowered fifth F natural) and the battle
+variations `FAST_BM` and `BATTLE_B_MELODY`. The caves set uses a longer,
+darker convolution reverb (2.8 s synthetic IR, decay 0.72 s, wet 0.50 for
+explore, 0.34 for battle, 0.36 for boss, against the meadow's 1.5 s IR and
+0.20–0.30 wet) and a palette of celesta, glass (vibraphone), harp, low
+strings, cello, soft voice-oohs choir, low brass, tubular bells, wooden
+woodblocks/harps and stone-like taiko, tom and timpani percussion.
 
 ### Music files
 
@@ -96,7 +111,37 @@ then the pair is summed for loudness measurement and a linked look-ahead
 limiter (same gain curve applied to both stems) so that **base + intensity
 together** sit at −16 LUFS and below −1 dBFS true peak. Individual stems
 therefore measure around −18 to −20 LUFS; the runtime plays both in sync and
-fades the intensity stem in.
+fades the intensity stem in. Caves explore uses a circular look-ahead
+limiter for its sparse high-crest mix (applied to the periodic middle
+period so the seam stays exact) before linear normalisation to −16 LUFS;
+caves battle and boss use the same linked-limiter stem-pair master.
+
+### Crystal Caves music and ambience
+
+`manifest.json` keeps the existing `music`, `sfx`, `ambient` and `version`
+keys as they are and adds a top-level `sets.caves` object with `explore`,
+`battle`, `boss` entries shaped like the meadow music entries, plus
+`sets.caves.ambient` for the caves bed.
+
+| Cue | File(s) | Tempo / meter | Length | Arrangement |
+| --- | --- | --- | --- | --- |
+| Caves explore | `music/caves_explore.ogg` | 60 bpm, 3/4, 20 bars | 60.0 s loop | two-bar glass/harp/stone intro, celesta plays the B minor theme on bars 3–10 with glass shimmer on sustained notes, two-bar G→A bridge with glass/celesta, reprise bars 12–19 with celesta plus glass an octave above and soft choir on bars 7–10 and 17–20; broken harp arpeggios, low-string pad, cello roots, sparse woodblock and soft low-tom percussion |
+| Caves battle | `music/caves_battle_base.ogg`, `music/caves_battle_intensity.ogg` | 126 bpm, 4/4, 32 bars | 60.9523 s loop | A (B minor `FAST_BM`), B (D major `BATTLE_B_MELODY`), sparse heavy breakdown in B minor, A″; base: contrabass/cello ostinato, timpani, low brass, horns, low harp, taiko/toms/woodblocks; intensity: cello lead an octave below the melody, celesta doubling B and A″, glass arpeggios, soft choir pads, low strings, brass stabs, harp, stone/metal toms and cymbal fills |
+| Caves boss | `music/caves_boss_base.ogg`, `music/caves_boss_intensity.ogg` | 132 bpm, 4/4, 40 bars | 72.7272 s loop | five 8-bar sections: B minor theme, heavier B minor theme, D major lift, B minor stone-ritual breakdown, B minor climax; base: contrabass, cello, timpani, trombone, tuba, horns, taiko, stone toms, woodblocks; intensity: cello lead, celesta and choir doubling the themes, choir pad, glass/harp shimmer, low strings, brass, tubular bells, toms/cymbals |
+
+All caves tracks use a longer, darker convolution reverb (2.8 s synthetic
+IR, decay 0.72 s, wet 0.50 explore / 0.34 battle / 0.36 boss) than the
+meadow's 1.5 s IR and 0.20–0.30 wet. The palette is celesta, glass
+(vibraphone), harp, low strings, cello, soft voice-oohs choir, low brass,
+tubular bells, wooden woodblocks/harp plucks and stone-like taiko, tom and
+timpani percussion.
+
+`ambient/caves.ogg` is a 24.0 s seamless stereo loop at −21 LUFS (same
+background-bed target as `ambient/meadow.ogg`): ten slow water drips with
+wrapped multi-tap echoes, a faint periodic low hum (55, 82.5, 110 and
+164.75 Hz tones with slow breathing), far water as slowly swelling
+band-passed noise, and circular cave reverb. Every component is written
+circularly so the wrap is continuous.
 
 ## Sound effects and ambience
 
@@ -115,12 +160,15 @@ resonators, short synthetic convolution reverb, and soft saturation.
 | Elements | `fireCast` ×2, `fireBurst` ×2, `waterCast` ×2, `waterBurst` ×2, `lightCast` ×2, `lightBurst` ×2, `windCast` ×2, `earthSlam` ×2 | fire whooshes + crackle impulses; water splash + rising-pitch bubble resonances; light is bell-like shimmer strictly in D major pentatonic (D E F♯ A B); wind is resonant swept noise; earth is sub thump + crunch + rubble |
 | Reactions & magic | `steam` ×2, `prism` ×2, `solarFlare` ×1, `gale` ×2, `bloom` ×2, `heal` ×2, `tameLoop` ×1, `tameSuccess` ×1, `bridge` ×1, `barrier` ×1, `arenaClear` ×1 | steam hiss/whistle, prism bell cascade, solar flare rising roar + boom + bright chord, `gale` is an airy rising band-pass suction into a soft low/mid burst with a gentle D-pentatonic shimmer and airy tail, `bloom` layers a warm low D note, a woody stick-slip creak, a leafy pop with rustle crackles; warm heal bells, `tameLoop` is a seamless 1.8 s circular rising purr (60→80 Hz) with D-pentatonic bells, `bridge`/`arenaClear` use D major chimes |
 | Boss & stings | `bossRoar` ×1, `bossCharge` ×1, `bossPhase` ×1, `victory` ×1, `defeat` ×1 | `bossRoar` is a layered saw/noise source through three swept formants with growl AM and sub; bossPhase adds boom, crash, dark choir cluster and bells; victory is a synthesised brass fanfare |
+| Crystal Caves | `crystalChime` ×2, `resonance` ×1, `rockfall` ×2 | `crystalChime` is a warm bell in D major / B minor pentatonic (B4–F♯5–B5 or D5–A5–D6, soft sine warmth and glass octave, 0.78 s); `resonance` answers with four staggered B-minor-7 bells (B4, D5, F♯5, A5) over octave shimmer and a deep B1/B2/D3/F♯3 body with sub thump, 1.42 s; `rockfall` layers a sharp crack, a falling band-passed whoosh, a stone crash with low thump and rubble crackles, 0.92–0.94 s |
 
 Ambient bed: `ambient/meadow.ogg` — 24.0 s seamless stereo loop of rolling
 filtered-noise wind with gust LFOs and 14 panned multi-note birdsong chirps
 (2.3–3.6 kHz sine sweeps with vibrato), circular convolution reverb and
 circular buffer placement so the loop seam is continuous. It sits around
 −21 LUFS as a background bed rather than at the music's −16 LUFS.
+`ambient/caves.ogg` is the caves counterpart (drips with echoes, faint hum,
+far water, circular reverb), also 24.0 s and −21 LUFS.
 
 ## Runtime (`src/audio/`)
 
@@ -378,6 +426,69 @@ rustle tail. Runtime gains are `SFX_GAIN.gale = 0.78` and
 (`gale` 0.24, `bloom` 0.22) like the other reactions. The audio unit tests
 (`vitest run src/audio/system.test.ts`) pass 7/7, including a check that both
 new names and their two variants are present in the fallback manifest.
+
+### Version 8a: Crystal Caves
+
+Baked with `python3 scripts/bake-audio.py --only caves` (music, ambient and
+the three new SFX); every one of the 85 pre-existing audio files matched its
+SHA-256 before/after (`.cache/audio/c8a-pre-checksums.txt`) and the existing
+manifest `music`, `ambient`, `sfx` and `version` entries are unchanged. The
+new top-level `sets.caves` holds `explore`, `battle`, `boss` and `ambient`.
+
+Music and ambience (`.cache/audio/verify.json`):
+
+| File | Duration (s) | Peak dBFS | True peak dBTP | LUFS | Meadow counterpart LUFS | Δ LU | Seam jump | Seam / p99.9 | Head / tail RMS dBFS | DC offset |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `music/caves_explore.ogg` | 60.000 | −1.12 | −1.12 | −16.00 | −15.98 | −0.02 | 0.00633 | 0.063 | −19.46 / −24.78 | 0.000011 |
+| `music/caves_battle_base.ogg` | 60.952 | −3.54 | −3.54 | −18.64 | −19.14 | +0.50 | 0.00241 | 0.054 | −16.99 / −24.22 | 0.000022 |
+| `music/caves_battle_intensity.ogg` | 60.952 | −6.63 | −6.60 | −19.05 | −18.63 | −0.42 | 0.01941 | 0.367 | −19.46 / −19.34 | 0.000002 |
+| `music/caves_boss_base.ogg` | 72.727 | −4.03 | −4.02 | −19.07 | −19.75 | +0.68 | 0.00513 | 0.129 | −16.52 / −21.22 | 0.000035 |
+| `music/caves_boss_intensity.ogg` | 72.727 | −5.99 | −5.99 | −18.12 | −18.41 | +0.29 | 0.01137 | 0.190 | −20.51 / −18.69 | 0.000001 |
+| `ambient/caves.ogg` | 24.000 | −6.35 | −6.35 | −21.14 | −21.05 | −0.09 | 0.01055 | 0.396 | −21.48 / −23.24 | 0.000007 |
+
+- **Stem pairs (base + intensity sum):** `caves_battle` −16.02 LUFS /
+  −2.10 dBTP (meadow battle −16.06 / −1.40, Δ +0.04 LU); `caves_boss` −16.03
+  LUFS / −2.33 dBTP (meadow boss −16.05 / −1.56, Δ +0.02 LU). Every new
+  track is within 0.7 LU of its meadow counterpart (target ≤ 1 LU); true
+  peaks stay below −1.1 dBTP and no file clips.
+- **Loop seams:** sample jumps across the wrap are 0.002–0.019 versus 99.9th
+  percentile adjacent-sample deltas of 0.02–0.04, ratios 0.054–0.396 (all
+  `loop_ok = true`). Around the join the last/first mean samples continue
+  smoothly (e.g. `caves_explore`: last 3 −0.0324, −0.0305, −0.0295 → first 3
+  −0.0338, −0.0353, −0.0381; join jump 0.00633 against local mean sample
+  delta 0.00296). Head/tail RMS differences are just section dynamics
+  (reprise ending into sparse intro), not seam steps.
+- **Melody presence:** `caves_explore` 30/30 notes (theme passes at bars 3–10
+  and 12–19), `caves_battle` 111/113 (98%), `caves_boss` 147/154 (96%); all
+  above the script's 80% summary gate and the melody check passes.
+- **Spectrograms** were rendered to `.cache/audio/spectrograms/`
+  (`caves_explore.png`, `caves_battle_base.png`, `caves_battle_intensity.png`,
+  `caves_boss_base.png`, `caves_boss_intensity.png`, `caves.png`,
+  `crystalChime_1.png`, `resonance_1.png`, `rockfall_1.png`): cave explore
+  shows sparse harp/celesta harmonics in long reverberant tails, battle/boss
+  stems show section changes and dense low percussion, `caves.png` shows low
+  hum, water wash and sparse wrapped drip transients, `crystalChime_1.png`
+  warm bell partials, `resonance_1.png` four staggered bells over sustained
+  low chord energy, `rockfall_1.png` initial crack, descending whoosh, crash
+  and rubble crackles.
+
+New SFX (variant 1 stored in `verify.json`; variant 2 measured with the same
+tool):
+
+| File | Duration (s) | Peak dBFS | True peak dBTP | LUFS | DC offset | Size |
+| --- | --- | --- | --- | --- | --- | --- |
+| `sfx/crystalChime_1.ogg` | 0.7771 | −2.37 | −2.37 | −13.82 | 0.000020 | 9.7 KB |
+| `sfx/crystalChime_2.ogg` | 0.7771 | −2.52 | −2.51 | −17.32 | 0.000005 | 10.2 KB |
+| `sfx/resonance_1.ogg` | 1.4200 | −1.67 | −1.67 | −14.79 | 0.000097 | 17.0 KB |
+| `sfx/rockfall_1.ogg` | 0.9171 | −1.81 | −1.81 | −15.21 | 0.000108 | 13.7 KB |
+| `sfx/rockfall_2.ogg` | 0.9419 | −1.59 | −1.56 | −15.23 | 0.000173 | 13.5 KB |
+
+- **Size:** added 11 audio files (6,573,216 bytes) plus 1,310 manifest bytes =
+  **6,574,526 bytes (6.57 MB)**, under the 7 MB budget. `public/audio/` now
+  totals 15,426,253 bytes (15.43 MB) in 97 files: 14 music, 80 SFX files
+  across 46 names, 2 ambience, `manifest.json`.
+- **Bake verification:** `python3 scripts/bake-audio.py --only caves` exits
+  with `Verification: all checks passed.`
 
 ### Known limits
 

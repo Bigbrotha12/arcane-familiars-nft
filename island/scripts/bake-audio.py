@@ -1125,6 +1125,547 @@ def build_defeat():
     return s
 
 
+def transpose_notes(bars_notes, semitones):
+    return [[(b, d, m(p) + semitones) for (b, d, p) in bar] for bar in bars_notes]
+
+
+# ---------------------------------------------------------------------------
+# MUSIC: caves_explore, caves_battle, caves_boss (Crystal Caves)
+# ---------------------------------------------------------------------------
+CAVES_HARP = {
+    "Bm": ["B2", "F#3", "B3", "D4", "F#4", "B4"],
+    "G": ["G2", "D3", "G3", "B3", "D4", "G4"],
+    "F#m7": ["F#2", "C#3", "F#3", "A3", "C#4", "E4"],
+    "Em7": ["E2", "B2", "G3", "B3", "D4", "G4"],
+    "F#sus4": ["F#2", "C#3", "F#3", "B3", "C#4", "F#4"],
+    "F#": ["F#2", "C#3", "F#3", "A#3", "C#4", "F#4"],
+    "A": ["A2", "E3", "A3", "C#4", "E4", "A4"],
+    "D": ["D2", "A2", "D3", "F#3", "A3", "D4"],
+}
+CAVES_STRINGS = {
+    "Bm": ["B2", "F#3", "B3", "D4"],
+    "G": ["G2", "D3", "G3", "B3"],
+    "F#m7": ["F#2", "C#3", "A3", "E4"],
+    "Em7": ["E2", "B2", "G3", "D4"],
+    "F#sus4": ["F#2", "C#3", "F#3", "B3"],
+    "F#": ["F#2", "C#3", "F#3", "A#3"],
+    "A": ["A2", "E3", "A3", "C#4"],
+    "D": ["D2", "A2", "D3", "F#3"],
+}
+CAVES_ROOTS = {
+    "Bm": "B1", "G": "G2", "F#m7": "F#2", "Em7": "E2",
+    "F#sus4": "F#2", "F#": "F#2", "A": "A2", "D": "D2",
+}
+
+
+def build_caves_explore():
+    s = Song("caves_explore", 60, 3, 20, seed=61)
+    cel = s.track(0, 8, "celesta", pan=68, vol=102, timing_ms=13, vel_jitter=5)
+    glass = s.track(1, 11, "glass", pan=38, vol=80, timing_ms=11, vel_jitter=5)
+    harp = s.track(2, 46, "harp", pan=52, vol=94, timing_ms=9, vel_jitter=6)
+    strings = s.track(3, 48, "low strings", pan=58, vol=78, timing_ms=15, vel_jitter=4)
+    cello = s.track(4, 42, "cello", pan=44, vol=72, timing_ms=13, vel_jitter=4)
+    choir = s.track(5, 53, "soft choir", pan=76, vol=66, timing_ms=17, vel_jitter=4)
+    wood = s.track(9, 0, "wooden", pan=72, vol=58, drum=True, timing_ms=5, vel_jitter=6)
+    stone = s.track(9, 0, "stone", pan=60, vol=82, drum=True, timing_ms=6, vel_jitter=6)
+
+    bar_chords = [["Bm"], ["Bm"]]
+    bar_chords += [_split_chord(c) for c in THEME_BM_CHORDS]
+    bar_chords += [["G"], ["A"]]
+    bar_chords += [_split_chord(c) for c in THEME_BM_CHORDS]
+
+    for bar, chords in enumerate(bar_chords):
+        base = bar * 3
+        segs = []
+        if len(chords) == 2:
+            segs = [(0.0, 1.5, chords[0]), (1.5, 1.5, chords[1])]
+        else:
+            segs = [(0.0, 3.0, chords[0])]
+        part = 0 if bar < 2 else 1 if bar < 10 else 2 if bar < 12 else 3
+        harp_base = {0: 50, 1: 56, 2: 54, 3: 60}[part]
+        for seg_i, (start, dur, ch) in enumerate(segs):
+            pat = CAVES_HARP[ch]
+            if dur < 2.0:
+                idxs = [0, 2, 3] if seg_i == 0 else [0, 2, 4]
+                for k, ni in enumerate(idxs):
+                    b = base + start + k * 0.5
+                    v = harp_base + (8 if k == 0 else 0) + (4 if seg_i == 1 and k == 0 else 0)
+                    harp.note(b, 0.72 if k < 2 else 0.95, pat[ni], v)
+            else:
+                idxs = [0, 1, 2, 3, 4, 5] if part != 2 else [0, 2, 3, 4, 5, 4]
+                for k, ni in enumerate(idxs):
+                    b = base + k * 0.5
+                    v = harp_base + (10 if k == 0 else 0) + (4 if k in (3, 5) else 0)
+                    harp.note(b, 0.55 if k < 4 else 0.92, pat[ni], v)
+            # low strings pad
+            swell_peak = 86 + (4 if part == 3 else 0)
+            strings.swell(base + start, dur * 0.96, 60, swell_peak, 66, vibrato=10)
+            strings.chord(base + start, dur * 0.94, CAVES_STRINGS[ch], 56 + (4 if part == 3 else 0))
+            if part == 3:
+                strings.note(base + start, dur * 0.94, m(CAVES_STRINGS[ch][3]) + 12, 34)
+            # cello roots
+            cello.swell(base + start, dur * 0.95, 64, 86, 68, vibrato=8)
+            cello.note(base + start, dur * 0.93, CAVES_ROOTS[ch], 58)
+            if part == 3 and ch in ("Em7", "F#"):
+                cello.note(base + start + dur * 0.5, dur * 0.4, m(CAVES_ROOTS[ch]) + 7, 44)
+
+        # soft choir on bars 6-9 and 16-19
+        if 6 <= bar <= 9 or 16 <= bar <= 19:
+            for seg_i, (start, dur, ch) in enumerate(segs):
+                cv = [m(pc + "3") for pc in CHORDS[ch][:3]]
+                cv = [p + 12 if p < 53 else p for p in cv]
+                cv = sorted(set(cv))[:3]
+                if len(cv) < 3:
+                    cv.append(cv[-1] + 7)
+                choir.swell(base + start, dur * 0.94, 32, 76, 38, vibrato=20)
+                choir.chord(base + start, dur * 0.92, cv, 42)
+
+        # wooden and stone percussion
+        if bar == 0:
+            wood.note(base + 2.0, 0.25, 77, 46)
+        elif 2 <= bar <= 9:
+            wood.note(base + 1.0, 0.22, 77, 40 + (4 if bar % 2 == 1 else 0))
+            if bar % 2 == 1:
+                wood.note(base + 2.5, 0.22, 76, 32)
+        elif 10 <= bar <= 11:
+            wood.note(base + 1.5, 0.22, 76, 36)
+        else:
+            wood.note(base + 1.0, 0.22, 77, 44 + (4 if bar % 2 == 0 else 0))
+            if bar % 2 == 0:
+                wood.note(base + 2.5, 0.22, 76, 34)
+
+        stone_bars = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18]
+        if bar in stone_bars:
+            vel = 54 + (4 if part == 3 else 0)
+            stone.note(base, 0.5, 41, vel)
+            stone.note(base + 0.0, 0.5, 45, vel - 12)
+            stone.note(base + 2.0, 0.35, 47, 30)
+        elif bar in (1, 3, 5, 7, 9, 11, 13, 15, 17, 19):
+            stone.note(base + 2.5, 0.3, 45, 26)
+
+    # glass intro foreshadows the theme opening in B minor
+    for b, d, p in [(0, 2, "B4"), (2, 1, "D5"), (3, 3, "F#5")]:
+        glass.note(b, d * 0.98, m(p), 52)
+    # celesta theme, first pass; glass shimmers on sustained notes
+    add_melody(cel, THEME_BM, 2, 3, vel=82, accent=6, legato=0.97)
+    for bi, bar in enumerate(THEME_BM):
+        for b, d, p in bar:
+            if d >= 2:
+                glass.note((2 + bi) * 3 + b, d * 0.98, m(p) + 12, 44)
+    # bridge bars 10-11
+    bridge = [[(0, 2, "B4"), (2, 1, "D5")], [(0, 2, "C#5"), (2, 1, "E5")]]
+    for bi, bar in enumerate(bridge):
+        for b, d, p in bar:
+            glass.note((10 + bi) * 3 + b, d * 0.98, p, 56)
+    cel.note(10 * 3 + 1.5, 1.4, "G4", 48)
+    cel.note(11 * 3 + 1.5, 1.4, "A4", 48)
+    # reprise: celesta + glass octave
+    add_melody(cel, THEME_BM, 12, 3, vel=84, accent=6, legato=0.97)
+    add_melody(glass, THEME_BM, 12, 3, transpose=12, vel=48, accent=3, legato=0.99)
+    return s
+
+
+CAVES_BOSS_SECTIONS = [
+    ["Bm", "Bm", "G", "Bm", "F#m", "Bm", "Em", "F#sus4 F#"],
+    ["Bm", "Bm", "G", "Bm", "F#m", "Bm", "Em", "F#sus4 F#"],
+    ["D", "A", "Bm", "G", "D/F#", "G", "A", "A7"],
+    ["Bm", "G", "Em", "F#sus4 F#", "Bm", "G", "A", "F#sus4 F#"],
+    ["Bm", "Bm", "G", "Bm", "F#m", "Bm", "Em", "F#sus4 F#"],
+]
+
+
+def _caves_boss_chord_at(bar):
+    sec = bar // 8
+    return _split_chord(CAVES_BOSS_SECTIONS[sec][bar % 8])
+
+
+def _build_caves_battle_base():
+    s = Song("caves_battle_base", 126, 4, 32, seed=67)
+    bass = s.track(0, 43, "contrabass", pan=58, vol=112, timing_ms=4.5, vel_jitter=5)
+    cello = s.track(1, 42, "cello ostinato", pan=68, vol=100, timing_ms=4.5, vel_jitter=5)
+    timp = s.track(2, 47, "timpani", pan=52, vol=96, timing_ms=4, vel_jitter=6)
+    tromb = s.track(3, 57, "low brass", pan=74, vol=92, timing_ms=5.5, vel_jitter=6)
+    horn = s.track(4, 60, "horns", pan=82, vol=74, timing_ms=8, vel_jitter=5)
+    harp = s.track(5, 46, "low harp", pan=46, vol=82, timing_ms=6, vel_jitter=6)
+    perc = s.track(9, 0, "taiko", pan=62, vol=110, drum=True, timing_ms=3, vel_jitter=6)
+    perc2 = s.track(9, 0, "toms", pan=76, vol=94, drum=True, timing_ms=3.5, vel_jitter=6)
+    wood = s.track(9, 0, "woodblock", pan=44, vol=58, drum=True, timing_ms=4, vel_jitter=6)
+
+    prev_horn = None
+    for bar in range(32):
+        base = bar * 4
+        parts = _battle_chord_at(bar)
+        ch = parts[0]
+        ch2 = parts[1] if len(parts) > 1 else parts[0]
+        root = _bass_root(ch, 1)
+        fifth = root + 7
+        octv = root + 12
+        section = 0 if bar < 8 else 1 if bar < 16 else 2 if bar < 24 else 3
+        tri = _triad_voicing(ch, 3)
+
+        if section == 2:
+            ost = [(0, root, 1.2, 108), (1.5, root, 0.5, 68), (2, octv, 0.9, 92),
+                   (3, fifth, 0.45, 78), (3.5, root, 0.4, 70)]
+            if bar >= 22:
+                ost = [(0, root, .5, 104), (.5, root, .5, 72), (1, root, .5, 80), (1.5, root, .5, 70),
+                       (2, octv, .5, 96), (2.5, root, .5, 74), (3, fifth, .5, 86), (3.5, root, .5, 72)]
+            for b, p, d, v in ost:
+                bass.note(base + b, d * 0.86, p, v)
+            cello.note(base, 1.9, root + 12, 80)
+            cello.note(base + 2, 1.9, fifth + 12 if ch2 == ch else root + 12, 74)
+            if bar in (16, 18, 20):
+                timp.note(base, 1.0, root + 12, 88)
+                timp.note(base + 2.5, 1.0, fifth + 12, 70)
+            elif bar in (17, 19, 21):
+                timp.note(base + 1, 1.0, root + 12, 72)
+                timp.note(base + 3, 0.9, fifth + 12, 78)
+            elif bar == 23:
+                for i in range(4):
+                    timp.note(base + 3 + i * 0.25, 0.2, root + 12, 68 + i * 8)
+            tromb.swell(base, 3.8, 54, 88, 60)
+            tromb.note(base, 3.7, root + 12, 64)
+            tromb.note(base, 3.7, fifth + 12, 56)
+            for b, note, v in [(0, 36, 112), (0, 41, 100), (1.5, 45, 74), (2, 36, 104), (2.5, 43, 86), (3.5, 47, 80)]:
+                perc.note(base + b, 0.3, note, v)
+            if bar in (16, 20):
+                perc2.note(base, 0.4, 49, 64)
+            if bar >= 22:
+                for b, note, v in [(0.5, 45, 68), (1, 43, 72), (1.5, 47, 76), (2.5, 45, 72), (3, 43, 76)]:
+                    perc2.note(base + b, 0.25, note, v)
+            wood.note(base + 1.0, 0.25, 77, 42)
+            wood.note(base + 2.75, 0.25, 76, 38)
+            harp.note(base + 2.5, 0.8, tri[0], 62)
+            harp.note(base + 2.75, 0.7, tri[2], 54)
+        else:
+            pat_notes = [root, root, octv, root, fifth, root, octv, fifth]
+            pat_vel = [106, 70, 82, 68, 96, 70, 86, 72]
+            for i in range(8):
+                bass.note(base + i * 0.5, 0.38, pat_notes[i], pat_vel[i])
+            cello_notes = [root + 12, fifth + 12, octv + 12, fifth + 12]
+            cello_vel = [92, 74, 88, 76]
+            for i in range(4):
+                cello.note(base + i, 0.78, cello_notes[i], cello_vel[i])
+            timp.note(base, 0.9, root + 12, 100)
+            timp.note(base + 1.5, 0.45, root + 12, 68)
+            timp.note(base + 2.5, 0.8, fifth + 12, 88)
+            if bar % 4 == 3:
+                timp.note(base + 3.5, 0.4, root + 12, 82)
+            stabs = [(0, 0.35, root + 12, fifth + 12), (1.5, 0.25, fifth + 12, root + 24),
+                     (2.5, 0.3, root + 12, fifth + 12)]
+            if section == 1:
+                stabs = [(0, 0.3, tri[0], tri[2]), (1.5, 0.25, tri[1], tri[2]),
+                         (2.5, 0.3, tri[0], tri[1]), (3.25, 0.2, tri[1], tri[2])]
+            for b, d, p1, p2 in stabs:
+                tromb.note(base + b, d, p1, 92)
+                tromb.note(base + b, d, p2, 84)
+            v = _smooth_voicing(ch, prev_horn, size=3)
+            prev_horn = v
+            horn.swell(base, 3.9, 56, 86, 62, vibrato=8)
+            horn.chord(base, 3.85, v, 56)
+            for b, note, v_ in [(0, 36, 110), (0, 41, 98), (1, 45, 72), (1.5, 43, 82),
+                                (2, 36, 104), (2, 41, 94), (2.5, 45, 76), (3, 43, 84), (3.5, 47, 76)]:
+                perc.note(base + b, 0.3, note, v_)
+            if bar % 2 == 1:
+                perc2.note(base + 3.25, 0.25, 48, 68)
+                perc2.note(base + 3.75, 0.25, 50, 72)
+            wood.note(base + 1.0, 0.2, 77, 42 + (4 if section == 1 else 0))
+            if bar % 2 == 1:
+                wood.note(base + 2.75, 0.2, 76, 36)
+            for b, ni in [(0.5, 0), (1.5, 1), (2.5, 2), (3.0, 1)]:
+                harp.note(base + b, 0.45, tri[ni], 52 + (6 if ni == 0 else 0))
+        if bar in (0, 8, 16, 24):
+            perc.note(base, 0.8, 49, 86)
+            perc.note(base, 0.8, 36, 108)
+    return s
+
+
+def _build_caves_battle_intensity():
+    s = Song("caves_battle_intensity", 126, 4, 32, seed=71)
+    lead = s.track(0, 42, "cello theme", pan=56, vol=106, timing_ms=5.5, vel_jitter=6)
+    glass = s.track(1, 11, "glass", pan=78, vol=82, timing_ms=8, vel_jitter=5)
+    cel = s.track(2, 8, "celesta", pan=64, vol=82, timing_ms=7, vel_jitter=5)
+    choir = s.track(3, 53, "soft choir", pan=66, vol=76, timing_ms=9, vel_jitter=4)
+    strings = s.track(4, 48, "low strings", pan=46, vol=80, timing_ms=8, vel_jitter=5)
+    brass = s.track(5, 61, "brass", pan=74, vol=88, timing_ms=5.5, vel_jitter=6)
+    harp = s.track(6, 46, "harp", pan=42, vol=84, timing_ms=6, vel_jitter=6)
+    perc = s.track(9, 0, "stone/metal", pan=72, vol=96, drum=True, timing_ms=3, vel_jitter=6)
+
+    add_melody(lead, FAST_BM, 0, 4, transpose=-12, vel=90, accent=8, legato=0.94)
+    add_melody(lead, BATTLE_B_MELODY, 8, 4, transpose=-12, vel=88, accent=7, legato=0.94)
+    add_melody(lead, FAST_BM, 24, 4, transpose=-12, vel=94, accent=8, legato=0.94)
+
+    # celesta doubles the B and A'' themes in its own octave
+    add_melody(cel, BATTLE_B_MELODY, 8, 4, vel=70, accent=6, legato=0.95)
+    add_melody(cel, FAST_BM, 24, 4, vel=74, accent=6, legato=0.95)
+    for bar, notes in [(1, [(3.25, 0.3, "F#5"), (3.5, 0.3, "D5")]),
+                       (5, [(3.25, 0.3, "C#5"), (3.5, 0.3, "E5")])]:
+        for b, d, p in notes:
+            cel.note(bar * 4 + b, d, p, 52)
+
+    prev_ch = None
+    prev_brass = None
+    for bar in range(32):
+        base = bar * 4
+        parts = _battle_chord_at(bar)
+        ch = parts[0]
+        section = 0 if bar < 8 else 1 if bar < 16 else 2 if bar < 24 else 3
+        tri = _triad_voicing(ch, 3)
+        # glass shimmer
+        if section in (1, 3):
+            for i in range(8):
+                p = [tri[0], tri[1], tri[2], tri[1]][i % 4] + 12
+                glass.note(base + i * 0.5, 0.4, p, 46 + (6 if i % 4 == 0 else 0))
+        elif section == 0:
+            for b, ni in [(0.0, 2), (1.5, 0), (2.5, 1)]:
+                glass.note(base + b, 0.8, tri[ni] + 12, 50)
+        else:
+            for b, ni in [(0.5, 0), (2.0, 2)]:
+                glass.note(base + b, 0.9, tri[ni] + 12, 46)
+        # harp arpeggios
+        if section in (1, 3):
+            for b, ni in [(0.25, 0), (0.75, 1), (1.25, 2), (2.25, 0), (2.75, 1), (3.25, 2)]:
+                harp.note(base + b, 0.42, tri[ni] + 12, 56)
+        elif section == 0:
+            for b, ni in [(0.5, 0), (2.5, 2)]:
+                harp.note(base + b, 0.5, tri[ni] + 12, 54)
+        # choir and low strings
+        if section in (2,):
+            cv = _smooth_voicing(ch, prev_ch, size=3)
+            prev_ch = cv
+            choir.swell(base, 3.9, 38, 86, 48, vibrato=18)
+            choir.chord(base, 3.85, cv, 50)
+            strings.swell(base, 3.9, 50, 90, 58, vibrato=12)
+            strings.chord(base, 3.85, _smooth_voicing(ch, None, size=3), 58)
+            brass.swell(base, 3.8, 48, 82, 56)
+            brass.chord(base, 3.75, _smooth_voicing(ch, prev_brass, size=3), 56)
+            prev_brass = _smooth_voicing(ch, prev_brass, size=3)
+        else:
+            if bar >= 4 and bar < 8 or section in (1, 3):
+                cv = _smooth_voicing(ch, None, size=3)
+                choir.swell(base, 3.9, 40, 84, 50, vibrato=18)
+                choir.chord(base, 3.85, cv, 52)
+            if section in (1, 3):
+                strings.swell(base, 3.85, 54, 84, 60)
+                strings.chord(base, 3.8, _smooth_voicing(ch, None, size=2), 56)
+            stab_beats = [(0, 0.3, 92), (1.5, 0.22, 82), (2.5, 0.28, 88)]
+            if section == 1:
+                stab_beats = [(0, 0.34, 94), (1, 0.25, 82), (2, 0.3, 88), (3, 0.25, 82)]
+            hi = _smooth_voicing(ch, None, size=3)
+            for b, d, v in stab_beats:
+                for p in hi[:2]:
+                    brass.note(base + b, d, p, v)
+        # percussion
+        if bar in (0, 8, 24):
+            perc.note(base, 1.0, 52, 74)
+            perc.note(base, 1.0, 47, 80)
+        if bar in (7, 15, 23, 31):
+            for b, n, v in [(3.0, 47, 82), (3.25, 48, 86), (3.5, 50, 92), (3.75, 45, 96)]:
+                perc.note(base + b, 0.25, n, v)
+        if section in (1, 3):
+            perc.note(base + 1.75, 0.2, 50, 58)
+            perc.note(base + 2.75, 0.2, 47, 62)
+            perc.note(base + 1.0, 0.18, 77, 40)
+            perc.note(base + 3.5, 0.18, 76, 36)
+        elif section == 0 and bar % 2 == 0:
+            perc.note(base + 1.75, 0.2, 50, 52)
+            perc.note(base + 3.0, 0.18, 77, 38)
+    return s
+
+
+def _build_caves_boss_base():
+    s = Song("caves_boss_base", 132, 4, 40, seed=73)
+    bass = s.track(0, 43, "contrabass", pan=58, vol=114, timing_ms=3.5, vel_jitter=5)
+    cello = s.track(1, 42, "cello", pan=68, vol=104, timing_ms=3.5, vel_jitter=5)
+    timp = s.track(2, 47, "timpani", pan=50, vol=102, timing_ms=3.5, vel_jitter=6)
+    tromb = s.track(3, 57, "trombone", pan=74, vol=98, timing_ms=4, vel_jitter=6)
+    tuba = s.track(4, 58, "tuba", pan=62, vol=86, timing_ms=4, vel_jitter=5)
+    horn = s.track(5, 60, "horns", pan=82, vol=78, timing_ms=8, vel_jitter=5)
+    perc = s.track(9, 0, "taiko", pan=64, vol=114, drum=True, timing_ms=3, vel_jitter=6)
+    perc2 = s.track(9, 0, "stone toms", pan=76, vol=96, drum=True, timing_ms=3.5, vel_jitter=6)
+    wood = s.track(9, 0, "woodblock", pan=46, vol=60, drum=True, timing_ms=4, vel_jitter=6)
+
+    prev_horn = None
+    for bar in range(40):
+        base = bar * 4
+        parts = _caves_boss_chord_at(bar)
+        ch = parts[0]
+        ch2 = parts[1] if len(parts) > 1 else parts[0]
+        root = _bass_root(ch, 1)
+        fifth = root + 7
+        octv = root + 12
+        sec = bar // 8
+
+        if sec == 3:
+            if bar < 28:
+                bass.note(base, 1.8, root, 106)
+                bass.note(base + 2, 1.6, root, 80)
+                bass.note(base + 3.5, 0.4, octv, 70)
+            else:
+                for i, (b, p, d, v) in enumerate([(0, root, 0.45, 104), (0.5, root, 0.4, 74),
+                                                  (1, octv, 0.4, 88), (1.5, root, 0.4, 72),
+                                                  (2, root, 0.45, 98), (2.5, fifth, 0.4, 80),
+                                                  (3, octv, 0.4, 86), (3.5, root, 0.4, 76)]):
+                    bass.note(base + b, d, p, v)
+            cello.note(base, 1.85, root + 12, 82)
+            cello.note(base + 2, 1.8, fifth + 12 if ch2 == ch else root + 12, 76)
+            tromb.swell(base, 3.8, 54, 88, 60)
+            tromb.note(base, 3.7, root + 12, 66)
+            tromb.note(base, 3.7, fifth + 12, 58)
+            if bar in (24, 26, 28, 30):
+                timp.note(base, 1.0, root + 12, 90)
+                timp.note(base + 2.5, 1.0, fifth + 12, 74)
+            else:
+                timp.note(base + 1, 1.0, root + 12, 74)
+                timp.note(base + 3, 0.9, fifth + 12, 80)
+            if bar == 31:
+                for i in range(4):
+                    timp.note(base + 3 + i * 0.25, 0.2, root + 12, 70 + i * 8)
+            for b, note, v in [(0, 36, 116), (0, 41, 102), (1.5, 43, 82), (2, 36, 110), (2.5, 45, 90), (3.5, 47, 82)]:
+                perc.note(base + b, 0.35, note, v)
+            wood.note(base + 0.75, 0.25, 77, 42)
+            wood.note(base + 2.75, 0.25, 76, 40)
+            if bar >= 28:
+                for b, note, v in [(0.5, 45, 68), (1, 43, 72), (1.5, 47, 76), (3, 43, 74), (3.25, 48, 78)]:
+                    perc2.note(base + b, 0.25, note, v)
+        else:
+            pat_notes = [root, root, octv, root, fifth, root, octv, fifth]
+            pat_vel = [110, 72, 86, 70, 100, 72, 90, 74]
+            for i in range(8):
+                bass.note(base + i * 0.5, 0.36, pat_notes[i], pat_vel[i])
+            cello_notes = [root + 12, fifth + 12, octv + 12, fifth + 12]
+            for i in range(4):
+                cello.note(base + i, 0.8, cello_notes[i], 92 if i % 2 == 0 else 76)
+            timp.note(base, 0.9, root + 12, 106)
+            timp.note(base + 1.5, 0.4, root + 12, 74)
+            timp.note(base + 2, 0.8, fifth + 12, 94)
+            timp.note(base + 3, 0.5, root + 12, 84)
+            if bar % 4 == 3:
+                for i in range(4):
+                    timp.note(base + 3 + i * 0.25, 0.22, root + 12, 70 + i * 8)
+            tromb.note(base, 0.4, root + 12, 96)
+            tromb.note(base, 0.4, fifth + 12, 88)
+            tromb.note(base + 2, 0.4, root + 12, 92)
+            tromb.note(base + 2.5, 0.3, fifth + 12, 84)
+            if sec in (1, 4):
+                tromb.note(base + 1.5, 0.25, root + 12, 82)
+                tromb.note(base + 3.25, 0.25, fifth + 12, 80)
+            tuba.note(base, 0.9, root, 86)
+            tuba.note(base + 2, 0.9, root, 78)
+            for b, note, v in [(0, 36, 118), (0, 41, 104), (1, 45, 76), (1.5, 43, 88),
+                               (2, 36, 110), (2, 41, 98), (2.5, 45, 80), (3, 43, 88), (3.5, 47, 80)]:
+                perc.note(base + b, 0.3, note, v)
+            if bar % 2 == 1:
+                perc2.note(base + 3.25, 0.25, 48, 72)
+                perc2.note(base + 3.75, 0.25, 50, 78)
+            wood.note(base + 1.0, 0.2, 77, 44)
+            if bar % 2 == 0:
+                wood.note(base + 2.75, 0.2, 76, 38)
+        v = _smooth_voicing(ch, prev_horn, size=3)
+        prev_horn = v
+        horn.swell(base, 3.9, 54, 86, 60, vibrato=8)
+        horn.chord(base, 3.85, v, 58)
+        if bar in (0, 8, 16, 24, 32):
+            perc.note(base, 0.9, 49, 84)
+            perc.note(base, 0.9, 36, 114)
+    return s
+
+
+def _build_caves_boss_intensity():
+    s = Song("caves_boss_intensity", 132, 4, 40, seed=79)
+    lead = s.track(0, 42, "cello lead", pan=56, vol=108, timing_ms=5.5, vel_jitter=6)
+    choir_lead = s.track(1, 53, "choir lead", pan=62, vol=90, timing_ms=9, vel_jitter=4)
+    choir_pad = s.track(2, 53, "choir pad", pan=70, vol=68, timing_ms=10, vel_jitter=4)
+    cel = s.track(3, 8, "celesta", pan=44, vol=86, timing_ms=7, vel_jitter=5)
+    glass = s.track(4, 11, "glass", pan=78, vol=78, timing_ms=9, vel_jitter=5)
+    strings = s.track(5, 48, "low strings", pan=46, vol=82, timing_ms=9, vel_jitter=5)
+    brass = s.track(6, 61, "brass", pan=72, vol=90, timing_ms=5.5, vel_jitter=6)
+    harp = s.track(7, 46, "harp", pan=48, vol=88, timing_ms=6, vel_jitter=6)
+    bells = s.track(8, 14, "tubular bells", pan=80, vol=70, timing_ms=8, vel_jitter=5)
+    perc = s.track(9, 0, "toms/cymbals", pan=70, vol=98, drum=True, timing_ms=3, vel_jitter=6)
+
+    add_melody(lead, FAST_BM, 0, 4, transpose=-12, vel=90, accent=8, legato=0.94)
+    add_melody(lead, FAST_BM, 8, 4, transpose=-12, vel=94, accent=8, legato=0.94)
+    add_melody(lead, BATTLE_B_MELODY, 16, 4, transpose=-12, vel=94, accent=8, legato=0.94)
+    add_melody(lead, FAST_BM, 32, 4, transpose=-12, vel=98, accent=8, legato=0.94)
+
+    add_melody(brass, FAST_BM, 8, 4, transpose=-12, vel=84, accent=6, legato=0.92)
+    add_melody(brass, BATTLE_B_MELODY, 16, 4, transpose=-12, vel=84, accent=6, legato=0.92)
+    add_melody(brass, FAST_BM, 32, 4, transpose=-12, vel=88, accent=6, legato=0.92)
+
+    add_melody(cel, FAST_BM, 0, 4, vel=66, accent=5, legato=0.95)
+    add_melody(cel, BATTLE_B_MELODY, 16, 4, vel=70, accent=6, legato=0.95)
+    add_melody(cel, FAST_BM, 32, 4, vel=82, accent=6, legato=0.95)
+
+    add_melody(choir_lead, FAST_BM, 8, 4, vel=72, accent=5, legato=0.96)
+    add_melody(choir_lead, FAST_BM, 32, 4, vel=82, accent=6, legato=0.96)
+
+    prev_pad = None
+    prev_strings = None
+    for bar in range(40):
+        base = bar * 4
+        parts = _caves_boss_chord_at(bar)
+        ch = parts[0]
+        sec = bar // 8
+        tri = _triad_voicing(ch, 3)
+        # choir pad and low strings
+        vp = _smooth_voicing(ch, prev_pad, size=3)
+        prev_pad = vp
+        choir_pad.swell(base, 3.9, 38, 82, 46, vibrato=16)
+        choir_pad.chord(base, 3.85, vp, 48)
+        vs = _smooth_voicing(ch, prev_strings, size=3)
+        prev_strings = vs
+        strings.swell(base, 3.9, 52, 86, 58, vibrato=10)
+        strings.chord(base, 3.85, vs, 56)
+        # glass and harp textures
+        if sec in (1, 4):
+            for b, ni in [(0.0, 2), (0.75, 0), (1.5, 1), (2.5, 2), (3.25, 1)]:
+                glass.note(base + b, 0.6, tri[ni] + 12, 50)
+        elif sec == 2:
+            for i in range(8):
+                p = [tri[0], tri[1], tri[2], tri[1]][i % 4] + 12
+                harp.note(base + i * 0.5, 0.38, p, 56 + (6 if i % 4 == 0 else 0))
+            for b, ni in [(0.5, 2), (2.0, 0)]:
+                glass.note(base + b, 0.9, tri[ni] + 24, 46)
+        elif sec == 0:
+            for b, ni in [(0.5, 0), (1.5, 1), (2.5, 2)]:
+                glass.note(base + b, 0.8, tri[ni] + 12, 46)
+        else:
+            for b, ni in [(0.5, 0), (2.5, 2)]:
+                glass.note(base + b, 0.9, tri[ni] + 12, 46)
+            harp.note(base + 1.5, 0.7, tri[1], 52)
+            harp.note(base + 3.0, 0.7, tri[2], 48)
+        # tubular bells on strong bars
+        if bar % 2 == 0 or sec == 4:
+            root_name = CHORDS[ch][0]
+            bells.note(base, 2.0, m(root_name + "4"), 58)
+            if bar % 4 == 0:
+                third = CHORDS[ch][1]
+                bells.note(base, 2.0, m(third + "4"), 48)
+        # harp sweeps in climax
+        if sec == 4 and bar % 2 == 1:
+            for b, ni in [(0.25, 0), (0.75, 1), (1.25, 2), (2.25, 0), (2.75, 1), (3.25, 2)]:
+                harp.note(base + b, 0.4, tri[ni] + 12, 54)
+        # percussion
+        if bar in (0, 8, 16, 24, 32):
+            perc.note(base, 1.0, 52, 78)
+            perc.note(base, 1.0, 55, 70)
+        if bar in (7, 15, 23, 31, 39):
+            for b, n, v in [(3.0, 47, 84), (3.25, 48, 88), (3.5, 50, 94), (3.75, 45, 98)]:
+                perc.note(base + b, 0.25, n, v)
+        if sec in (1, 4):
+            perc.note(base + 1.75, 0.2, 50, 62)
+            perc.note(base + 2.75, 0.2, 47, 66)
+            perc.note(base + 1.0, 0.18, 77, 42)
+            perc.note(base + 3.5, 0.18, 76, 38)
+        elif sec == 2 and bar % 2 == 0:
+            perc.note(base + 1.5, 0.2, 48, 56)
+            perc.note(base + 3.5, 0.18, 76, 36)
+        elif sec == 3 and bar % 2 == 1:
+            perc.note(base + 0.75, 0.2, 77, 40)
+            perc.note(base + 2.75, 0.2, 76, 38)
+    return s
+
+
 # ---------------------------------------------------------------------------
 # Rendering pipeline
 # ---------------------------------------------------------------------------
@@ -1375,6 +1916,70 @@ def limiter_gain(mix, ceiling=0.88, lookahead_ms=3.0, release_ms=90.0):
             cur = t + (cur - t) * rel
         out[i] = cur
     return out
+
+
+def circular_limiter_gain(x, ceiling=0.88, lookahead_ms=4.0, release_ms=120.0):
+    peak = np.max(np.abs(x), axis=1)
+    n = len(peak)
+    need = np.minimum(1.0, ceiling / np.maximum(peak, 1e-9))
+    W = max(1, int(lookahead_ms * 1e-3 * SR))
+    ext = np.concatenate([need, need[:W]])
+    g = ext.copy()
+    for k in range(1, W + 1):
+        g[:-k] = np.minimum(g[:-k], ext[k:])
+    g = g[:n]
+    kernel = np.hanning(W * 2 + 1)
+    kernel /= kernel.sum()
+    pad = np.concatenate([g[-W:], g, g[:W]])
+    gs = np.convolve(pad, kernel, mode="same")[W:W + n]
+    gs = np.minimum(gs, need)
+    rel = math.exp(-1.0 / (release_ms * 1e-3 * SR))
+    out = np.empty(n)
+    cur = 1.0
+    for i in range(n):
+        t = gs[i]
+        cur = t if t < cur else t + (cur - t) * rel
+    for i in range(n):
+        t = gs[i]
+        cur = t if t < cur else t + (cur - t) * rel
+        out[i] = cur
+    return out
+
+
+def loudnorm_limited_loop_to_ogg(src_wav, dst_ogg, ir_path, eq_chain, wet, loop_len,
+                                 target_lufs=-16.0, tp=-1.0):
+    """Circular look-ahead limiter mastering for a single loop track."""
+    cache_wav = CACHE / (Path(dst_ogg).stem + "_proc.wav")
+    trim_expr = f"atrim=start_sample={loop_len}:end_sample={2 * loop_len},asetpts=PTS-STARTPTS"
+    fc = _chain_with_reverb(eq_chain, wet, trim_expr)
+    run([FFMPEG, "-y", "-v", "error", "-stream_loop", "2", "-i", str(src_wav),
+         "-i", str(ir_path), "-filter_complex", fc, "-map", "[out]",
+         "-c:a", "pcm_f32le", str(cache_wav)])
+    x, _ = read_wav_float(cache_wav)
+    tmp_mix = CACHE / (Path(dst_ogg).stem + "_mix.wav")
+    master_wav = CACHE / (Path(dst_ogg).stem + "_master.wav")
+    ceiling = 10 ** ((tp - 0.35) / 20.0)
+    first_i = first_tp = None
+    last_i = last_tp = None
+    for _ in range(6):
+        write_float_wav(x, tmp_mix)
+        m = measure_loudnorm(tmp_mix)
+        last_i = float(m["input_i"])
+        last_tp = float(m["input_tp"])
+        if first_i is None:
+            first_i, first_tp = last_i, last_tp
+        gain_db = target_lufs - last_i
+        if abs(gain_db) < 0.05 and last_tp <= tp:
+            break
+        x = x * (10 ** (gain_db / 20.0))
+        if float(np.max(np.abs(x))) > ceiling:
+            g = circular_limiter_gain(x, ceiling)
+            x = x * g[:, None]
+    write_float_wav(x, master_wav)
+    run([FFMPEG, "-y", "-v", "error", "-i", str(master_wav), "-c:a", "libvorbis", "-q:a", "5",
+         "-ar", str(SR), str(dst_ogg)])
+    return {"gain_db": round(target_lufs - first_i, 2), "measured_i": round(first_i, 2),
+            "measured_tp": round(first_tp, 2), "target": target_lufs}
 
 
 def loudnorm_pair_to_ogg(src_base, src_int, dst_base, dst_int, ir_path, eq_chain, wet,
@@ -2497,6 +3102,105 @@ def sfx_bloom(rng, v):
     return finish_sfx(reverb_mono(y, 0.22, 0.3, 0.8, seed=420 + v), peak_db=-2.2, fade_in=0.002, fade_out=0.03)
 
 
+def sfx_crystalChime(rng, v):
+    dur = 0.62
+    n = int(dur * SR)
+    t = tt(n)
+    y = np.zeros(n)
+    seq = [([71, 78, 83], [0.0, 0.035, 0.075]), ([74, 81, 86], [0.0, 0.035, 0.075])][v % 2]
+    pitches, starts = seq
+    for i, (pitch, st_t) in enumerate(zip(pitches, starts)):
+        f = freq_of(pitch) * rng.uniform(0.999, 1.001)
+        ln = min(n - int(st_t * SR), int(0.55 * SR))
+        tl = tt(ln)
+        b = bell_tone(f, 0.55, decay=0.24, bright=0.95, rng=rng)[:ln]
+        warm = (np.sin(2 * np.pi * f * tl) + 0.22 * np.sin(4 * np.pi * f * tl)) * \
+            (1 - np.exp(-tl / 0.007)) * np.exp(-tl / 0.27)
+        st = int(st_t * SR)
+        gain = [0.58, 0.34, 0.26][i]
+        bl = len(b)
+        y[st:st + bl] += gain * (0.7 * b + 0.5 * warm[:bl])
+    # subtle glass sparkle on the octave
+    for i, pitch in enumerate(pitches[-1:]):
+        f = freq_of(pitch + 12)
+        y += 0.06 * np.sin(2 * np.pi * f * t + 0.3) * np.exp(-t / 0.16) * (1 - np.exp(-t / 0.015))
+    y = lowpass(y, 4200)
+    z = reverb_mono(y, 0.3, 0.3, 0.55, seed=430 + v)[:int(0.78 * SR)]
+    return finish_sfx(z, peak_db=-2.5, fade_in=0.003, fade_out=0.06)
+
+
+def sfx_resonance(rng, v):
+    dur = 1.4
+    n = int(dur * SR)
+    t = tt(n)
+    y = np.zeros(n)
+    # deep body: B minor root and fifth with a soft sub thump
+    for pitch, amp, tau in [(35, 0.46, 0.42), (47, 0.24, 0.36), (50, 0.15, 0.3), (54, 0.11, 0.26)]:
+        f = freq_of(pitch)
+        tone = np.sin(2 * np.pi * f * t) + 0.35 * np.sin(4 * np.pi * f * t) + 0.12 * np.sin(6 * np.pi * f * t)
+        y += amp * tone * (1 - np.exp(-t / 0.012)) * np.exp(-t / tau)
+    y += 0.3 * sine(58 + 26 * np.exp(-t / 0.07), n) * exp_env(n, 0.26, 0.004)
+    # four crystals answer in a B minor 7 chord, then octave shimmer
+    answers = [71, 74, 78, 81]
+    for i, pitch in enumerate(answers):
+        st = int(i * 0.085 * SR)
+        ln = min(n - st, int(1.15 * SR))
+        b = bell_tone(freq_of(pitch), 1.15, decay=0.34, bright=1.12, rng=rng)[:ln]
+        y[st:st + ln] += 0.42 * b
+        hi = bell_tone(freq_of(pitch + 12), 0.95, decay=0.42, bright=1.28, rng=rng)
+        hl = min(len(hi), n - st)
+        y[st:st + hl] += 0.16 * hi[:hl]
+    # chord swell and shimmer
+    for i, pitch in enumerate([59, 62, 66, 69]):
+        f = freq_of(pitch)
+        vib = 1 + 0.004 * np.sin(2 * np.pi * (4.2 + i * 0.3) * t)
+        pad = np.sin(2 * np.pi * f * t * vib) + 0.25 * np.sin(4 * np.pi * f * t * vib)
+        y += 0.11 * pad * (1 - np.exp(-t / 0.16)) * np.exp(-t / 0.55)
+    y += _light_shimmer(n, rng, 0.15, scale=[83, 86, 88, 90, 93, 95])
+    y = lowpass(y, 5200)
+    y = np.tanh(y * 1.12) / 1.12
+    z = reverb_mono(y, 0.34, 0.45, 0.9, seed=440 + v)[:int(1.42 * SR)]
+    return finish_sfx(z, peak_db=-1.8, fade_in=0.002, fade_out=0.07)
+
+
+def sfx_rockfall(rng, v):
+    dur = 0.9
+    n = int(dur * SR)
+    t = tt(n)
+    y = np.zeros(n)
+    # first crack and a smaller answering crack
+    cn = int(0.1 * SR)
+    tc = tt(cn)
+    crack = bandpass(white(cn, rng), 800, 4200) * exp_env(cn, 0.012, 0.0004)
+    crack += 0.45 * bandpass(white(cn, rng), 1500, 5200) * exp_env(cn, 0.004, 0.0003)
+    crack += 0.35 * sine(1300 * np.exp(-tc / 0.025) + 420, cn) * exp_env(cn, 0.01, 0.0004)
+    y[:cn] += 0.85 * crack
+    c2 = int((0.035 + 0.012 * v) * SR)
+    c2n = min(n - c2, int(0.07 * SR))
+    y[c2:c2 + c2n] += 0.45 * bandpass(white(c2n, rng), 1000, 4600) * exp_env(c2n, 0.008, 0.0004)
+    # whoosh of falling debris
+    wn = int(0.38 * SR)
+    tw = tt(wn) / 0.38
+    fc = 260 + 1100 * np.sin(np.pi * tw) ** 1.15 + 120 * (1 - tw)
+    whoosh = svf_bp(white(wn, rng), fc * (1 + 0.06 * v), q=0.45) * (np.sin(np.pi * tw) ** 1.3)
+    y[:wn] += 0.6 * whoosh
+    # stone crash
+    cst = int((0.31 + 0.03 * v) * SR)
+    ln = n - cst
+    tl = tt(ln)
+    crash = 1.0 * sine(42 + 68 * np.exp(-tl / 0.055), ln) * exp_env(ln, 0.17, 0.002)
+    crash += 0.85 * lowpass(white(ln, rng), 700) * exp_env(ln, 0.075, 0.0015)
+    crash += 0.8 * bandpass(white(ln, rng), 500, 3000) * exp_env(ln, 0.036, 0.001)
+    crash += 0.35 * bandpass(white(ln, rng), 2000, 5200) * exp_env(ln, 0.02, 0.0008)
+    add_crackles(crash, rng, 20 + 5 * v, 700, 3800, dur_range=(0.006, 0.03), gain=0.5, span=(0.03, 0.86))
+    y[cst:] += 0.96 * crash
+    y += 0.16 * lowpass(white(n, rng), 180) * exp_env(n, 0.26, 0.02)
+    y = lowpass(y, 5200)
+    y = np.tanh(y * 1.14) / 1.14
+    z = reverb_mono(y, 0.22, 0.26, 0.5, seed=450 + v)[:int(0.92 * SR)]
+    return finish_sfx(z, peak_db=-1.8, fade_in=0.0006, fade_out=0.05)
+
+
 SFX_FUNCS = {
     "uiHover": sfx_uiHover, "uiClick": sfx_uiClick, "uiPick": sfx_uiPick,
     "swing1": lambda r, v: sfx_swing(r, v, 0),
@@ -2516,6 +3220,7 @@ SFX_FUNCS = {
     "victory": sfx_victory, "defeat": sfx_defeat, "footstep": sfx_footstep,
     "abilityReady": sfx_abilityReady, "denied": sfx_denied, "tutorialStep": sfx_tutorialStep,
     "gale": sfx_gale, "bloom": sfx_bloom,
+    "crystalChime": sfx_crystalChime, "resonance": sfx_resonance, "rockfall": sfx_rockfall,
 }
 
 SFX_VARIANTS = {
@@ -2530,6 +3235,7 @@ SFX_VARIANTS = {
     "bossCharge": 1, "bossPhase": 1, "victory": 1, "defeat": 1, "footstep": 3,
     "hitHeavy": 2, "abilityReady": 2, "denied": 2, "tutorialStep": 2,
     "gale": 2, "bloom": 2,
+    "crystalChime": 2, "resonance": 1, "rockfall": 2,
 }
 
 
@@ -2623,6 +3329,101 @@ def synth_ambient(dur=24.0, seed=71):
         out[:, ch] -= np.mean(out[:, ch])
     peak = np.max(np.abs(out)) + 1e-9
     out *= 10 ** (-6.0 / 20.0) / peak
+    return out
+
+
+def synth_ambient_caves(dur=24.0, seed=83):
+    rng = np.random.default_rng(seed)
+    n = int(dur * SR)
+    t = tt(n)
+    T = dur
+    out = np.zeros((n, 2))
+    freqs = np.fft.rfftfreq(n, 1.0 / SR)
+
+    def circ_filter(x, fn):
+        return np.fft.irfft(np.fft.rfft(x) * fn(freqs), n)
+
+    def add_circ(buf, sig, start, pan):
+        l = math.sqrt((1 - pan) / 2)
+        r = math.sqrt((1 + pan) / 2)
+        idx = (start + np.arange(len(sig))) % n
+        np.add.at(buf[:, 0], idx, sig * l)
+        np.add.at(buf[:, 1], idx, sig * r)
+
+    # faint hum: low periodic tones with slow breathing
+    for ch in range(2):
+        hum = np.zeros(n)
+        for f_target, amp, ph in [(55.0, 0.55, 0.0), (82.5, 0.24, 0.9), (110.0, 0.17, 2.1), (164.75, 0.07, 2.9)]:
+            f = round(f_target * T) / T
+            lfo = 0.72 + 0.2 * np.sin(2 * np.pi * (round(1 * T) / T) * t + ph + ch * 0.7) \
+                + 0.08 * np.sin(2 * np.pi * (round(3 * T) / T) * t + ph * 1.7)
+            hum += amp * np.sin(2 * np.pi * f * t + ph + ch * 0.45) * lfo
+        out[:, ch] += 0.085 * hum
+
+    # far water: soft band-passed noise with slow swells
+    for ch in range(2):
+        water = circ_filter(rng.standard_normal(n), lambda f: np.exp(-((np.log2(np.maximum(f, 1.0) / 520.0)) ** 2) / (2 * 0.85 ** 2)))
+        water /= np.std(water) + 1e-9
+        trickle = circ_filter(rng.standard_normal(n), lambda f: np.exp(-((np.log2(np.maximum(f, 1.0) / 1500.0)) ** 2) / (2 * 0.5 ** 2)))
+        trickle /= np.std(trickle) + 1e-9
+        swell = 0.52 + 0.22 * np.sin(2 * np.pi * (round(2 * T) / T) * t + ch * 1.3) \
+            + 0.14 * np.sin(2 * np.pi * (round(5 * T) / T) * t + 0.6 + ch * 0.5) \
+            + 0.08 * np.sin(2 * np.pi * (round(9 * T) / T) * t + 1.9 + ch * 0.9)
+        out[:, ch] += 0.21 * water * swell + 0.035 * trickle * (0.5 + 0.3 * np.sin(2 * np.pi * (round(4 * T) / T) * t + ch * 2.0))
+
+    # slow drips with wrapped echoes
+    def drip(f_hi, f_lo, dur_d, gain):
+        ln = max(16, int(dur_d * SR))
+        td = tt(ln)
+        u = td / dur_d
+        f = f_lo + (f_hi - f_lo) * np.exp(-u * 4.5)
+        y = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-u * 5.2) * (1 - np.exp(-u * 90))
+        y += 0.32 * np.sin(2 * np.pi * np.cumsum(f * 1.48) / SR) * np.exp(-u * 7.5) * (1 - np.exp(-u * 80))
+        click = highpass(rng.standard_normal(ln), 1800) * np.exp(-u * 38) * (1 - np.exp(-u * 200))
+        y += 0.14 * click
+        return y * gain
+
+    drip_times = [1.15, 3.6, 5.05, 7.8, 9.9, 12.7, 14.55, 17.2, 19.85, 21.9]
+    echo_delays = [(0.21, 0.42, -0.55, 1900), (0.43, 0.24, 0.55, 1300), (0.67, 0.13, -0.3, 950), (0.93, 0.07, 0.3, 750)]
+    for i, dt in enumerate(drip_times):
+        f_hi = rng.uniform(1050, 1750)
+        f_lo = rng.uniform(520, 820)
+        d_dur = rng.uniform(0.055, 0.095)
+        gain = rng.uniform(0.26, 0.46)
+        pan = rng.uniform(-0.75, 0.75)
+        st = int(dt * SR)
+        d = drip(f_hi, f_lo, d_dur, gain)
+        add_circ(out, d, st, pan)
+        # tiny second droplet now and then
+        if i % 3 == 1:
+            d2 = drip(f_hi * 1.18, f_lo * 1.12, d_dur * 0.7, gain * 0.4)
+            add_circ(out, d2, st + int(0.075 * SR), -pan)
+        for delay, g, epan, damp in echo_delays:
+            e = lowpass(d, damp) * g
+            add_circ(out, e, st + int(delay * SR), epan)
+
+    # circular cave reverb
+    n_ir = int(2.2 * SR)
+    ti = tt(n_ir)
+    ir = rng.standard_normal(n_ir) * np.exp(-ti / 0.62) * (1 - np.exp(-ti / 0.008))
+    spec_ir = np.fft.rfft(ir)
+    fr_ir = np.fft.rfftfreq(n_ir, 1.0 / SR)
+    spec_ir *= 1.0 / np.sqrt(1.0 + (fr_ir / 2800.0) ** 2)
+    spec_ir[fr_ir < 130] *= (fr_ir[fr_ir < 130] / 130.0)
+    ir = np.fft.irfft(spec_ir, n_ir)
+    ir /= np.sqrt(np.sum(ir ** 2)) + 1e-9
+    ir_wrap = np.zeros(n)
+    for k in range(0, n_ir, n):
+        seg = ir[k:k + n]
+        ir_wrap[:len(seg)] += seg
+    ir_fft = np.fft.rfft(ir_wrap, n)
+    for ch in range(2):
+        wet = np.fft.irfft(np.fft.rfft(out[:, ch], n) * ir_fft * (1.0 + 0.06 * (ch * 2 - 1)), n)
+        out[:, ch] += 0.24 * wet
+    for ch in range(2):
+        out[:, ch] -= np.mean(out[:, ch])
+    peak = np.max(np.abs(out)) + 1e-9
+    out *= 0.5 / peak
     return out
 
 
@@ -2749,6 +3550,117 @@ MUSIC_EQ = {
 }
 MUSIC_WET = {"title": 0.30, "explore": 0.24, "battle": 0.20, "boss": 0.24,
              "victory": 0.26, "defeat": 0.24}
+CAVES_EQ = {
+    "explore": "highpass=f=28,equalizer=f=160:t=q:w=0.8:g=0.9,equalizer=f=340:t=q:w=1.0:g=-1.4,equalizer=f=3200:t=q:w=0.8:g=0.7,treble=g=0.7:f=7500",
+    "battle": "highpass=f=30,equalizer=f=90:t=q:w=0.8:g=2.0,equalizer=f=300:t=q:w=1.0:g=-1.5,equalizer=f=2500:t=q:w=0.8:g=0.9,treble=g=0.5:f=7000",
+    "boss": "highpass=f=28,equalizer=f=80:t=q:w=0.8:g=2.2,equalizer=f=300:t=q:w=1.0:g=-1.2,equalizer=f=2600:t=q:w=0.8:g=0.9,treble=g=0.5:f=7000",
+}
+CAVES_WET = {"explore": 0.50, "battle": 0.34, "boss": 0.36}
+
+
+def bake_caves_music(ir_path, manifest, verify):
+    def prep_loop(song):
+        return render_loop_wrapped(song, song.name)
+
+    cave_set = manifest.setdefault("sets", {}).setdefault("caves", {})
+    print("Rendering caves music...")
+
+    song = build_caves_explore()
+    wav, loop_len, loop_sec = prep_loop(song)
+    dst = OUT / "music" / "caves_explore.ogg"
+    info = loudnorm_limited_loop_to_ogg(wav, dst, ir_path, CAVES_EQ["explore"], CAVES_WET["explore"],
+                                       loop_len=loop_len)
+    cave_set["explore"] = {
+        "files": ["music/caves_explore.ogg"], "bpm": 60, "beatsPerBar": 3, "bars": 20,
+        "loop": True, "duration": round(loop_sec, 4),
+    }
+    print("  caves_explore", info)
+    verify["music"]["caves_explore"] = verify_audio_file(dst, loop=True, expected_dur=loop_sec)
+    verify["melody"]["caves_explore"] = verify_melody_presence(
+        dst,
+        melody_events_from_theme(THEME_BM, 2, 3, 60, song.tempo_us)
+        + melody_events_from_theme(THEME_BM, 12, 3, 60, song.tempo_us))
+
+    s_base = _build_caves_battle_base()
+    s_int = _build_caves_battle_intensity()
+    wav_b, loop_len, loop_sec = prep_loop(s_base)
+    wav_i, loop_len_i, loop_sec_i = render_loop_wrapped(s_int, "caves_battle_intensity")
+    if loop_len_i != loop_len:
+        raise RuntimeError("caves battle stems have different loop lengths")
+    dst_b = OUT / "music" / "caves_battle_base.ogg"
+    dst_i = OUT / "music" / "caves_battle_intensity.ogg"
+    info = loudnorm_pair_to_ogg(wav_b, wav_i, dst_b, dst_i, ir_path, CAVES_EQ["battle"],
+                                CAVES_WET["battle"], loop_len)
+    cave_set["battle"] = {
+        "files": ["music/caves_battle_base.ogg", "music/caves_battle_intensity.ogg"],
+        "bpm": 126, "beatsPerBar": 4, "bars": 32, "loop": True, "stems": True,
+        "duration": round(loop_sec, 4),
+    }
+    print("  caves_battle", info)
+    verify["music"]["caves_battle_base"] = verify_audio_file(dst_b, loop=True, expected_dur=loop_sec)
+    verify["music"]["caves_battle_intensity"] = verify_audio_file(dst_i, loop=True, expected_dur=loop_sec)
+    xb, _ = decode_audio(dst_b)
+    xi, _ = decode_audio(dst_i)
+    n = min(len(xb), len(xi))
+    mix = xb[:n] + xi[:n]
+    write_mix_wav(mix, CACHE / "caves_battle_mix.wav")
+    encode_ogg(CACHE / "caves_battle_mix.wav", CACHE / "caves_battle_mix.ogg")
+    m = measure_loudnorm(CACHE / "caves_battle_mix.ogg")
+    verify["stem_pairs"]["caves_battle"] = {"sum_lufs": round(float(m["input_i"]), 2),
+                                            "sum_tp": round(float(m["input_tp"]), 2)}
+    events = (melody_events_from_theme(transpose_notes(FAST_BM, -12), 0, 4, 126, s_base.tempo_us)
+              + melody_events_from_theme(transpose_notes(BATTLE_B_MELODY, -12), 8, 4, 126, s_base.tempo_us)
+              + melody_events_from_theme(transpose_notes(FAST_BM, -12), 24, 4, 126, s_base.tempo_us))
+    verify["melody"]["caves_battle"] = verify_melody_presence(dst_i, events)
+
+    s_base = _build_caves_boss_base()
+    s_int = _build_caves_boss_intensity()
+    wav_b, loop_len, loop_sec = prep_loop(s_base)
+    wav_i, loop_len_i, loop_sec_i = render_loop_wrapped(s_int, "caves_boss_intensity")
+    if loop_len_i != loop_len:
+        raise RuntimeError("caves boss stems have different loop lengths")
+    dst_b = OUT / "music" / "caves_boss_base.ogg"
+    dst_i = OUT / "music" / "caves_boss_intensity.ogg"
+    info = loudnorm_pair_to_ogg(wav_b, wav_i, dst_b, dst_i, ir_path, CAVES_EQ["boss"],
+                                CAVES_WET["boss"], loop_len)
+    cave_set["boss"] = {
+        "files": ["music/caves_boss_base.ogg", "music/caves_boss_intensity.ogg"],
+        "bpm": 132, "beatsPerBar": 4, "bars": 40, "loop": True, "stems": True,
+        "duration": round(loop_sec, 4),
+    }
+    print("  caves_boss", info)
+    verify["music"]["caves_boss_base"] = verify_audio_file(dst_b, loop=True, expected_dur=loop_sec)
+    verify["music"]["caves_boss_intensity"] = verify_audio_file(dst_i, loop=True, expected_dur=loop_sec)
+    xb, _ = decode_audio(dst_b)
+    xi, _ = decode_audio(dst_i)
+    n = min(len(xb), len(xi))
+    mix = xb[:n] + xi[:n]
+    write_mix_wav(mix, CACHE / "caves_boss_mix.wav")
+    encode_ogg(CACHE / "caves_boss_mix.wav", CACHE / "caves_boss_mix.ogg")
+    m = measure_loudnorm(CACHE / "caves_boss_mix.ogg")
+    verify["stem_pairs"]["caves_boss"] = {"sum_lufs": round(float(m["input_i"]), 2),
+                                          "sum_tp": round(float(m["input_tp"]), 2)}
+    events = (melody_events_from_theme(transpose_notes(FAST_BM, -12), 0, 4, 132, s_base.tempo_us)
+              + melody_events_from_theme(transpose_notes(FAST_BM, -12), 8, 4, 132, s_base.tempo_us)
+              + melody_events_from_theme(transpose_notes(BATTLE_B_MELODY, -12), 16, 4, 132, s_base.tempo_us)
+              + melody_events_from_theme(transpose_notes(FAST_BM, -12), 32, 4, 132, s_base.tempo_us))
+    verify["melody"]["caves_boss"] = verify_melody_presence(dst_i, events)
+
+
+def bake_caves_ambient(manifest, verify):
+    print("  synthesising caves ambience...")
+    y = synth_ambient_caves(24.0)
+    wav_path = CACHE / "ambient_caves.wav"
+    write_wav(wav_path, y, SR)
+    ogg_path = OUT / "ambient" / "caves.ogg"
+    info = loudnorm_linear_to_ogg(wav_path, ogg_path, None, "anull", 0.0,
+                                  target_lufs=-21.0, tp=-1.0, max_samples=len(y))
+    cave_set = manifest.setdefault("sets", {}).setdefault("caves", {})
+    cave_set["ambient"] = {
+        "files": ["ambient/caves.ogg"], "loop": True, "duration": 24.0,
+    }
+    verify["ambient"]["caves"] = verify_audio_file(ogg_path, loop=True, expected_dur=24.0)
+    print("  caves ambient", info)
 
 
 def bake_music(ir_path, manifest, verify):
@@ -2953,23 +3865,48 @@ def make_spectrograms():
     targets = list((OUT / "music").glob("*.ogg")) + list((OUT / "ambient").glob("*.ogg"))
     targets += [OUT / "sfx" / f"{n}_1.ogg" for n in
                 ("hit", "critHit", "hitHeavy", "abilityReady", "denied", "tutorialStep",
-                 "gale", "bloom", "fireBurst", "waterBurst", "lightBurst", "bossRoar", "tameLoop", "solarFlare", "victory")]
+                 "gale", "bloom", "fireBurst", "waterBurst", "lightBurst", "bossRoar", "tameLoop", "solarFlare", "victory",
+                 "crystalChime", "resonance", "rockfall")]
     for p in targets:
         if p.exists():
             render_spectrogram(p, spec_dir / (p.stem + ".png"))
 
 
 def main():
-    only = None
+    only_args = []
     only_sfx = None
     args = sys.argv[1:]
+    partial = False
     if "--only" in args:
-        raw_only = args[args.index("--only") + 1]
+        partial = True
+        raw = args[args.index("--only") + 1].strip()
+        only_args = [raw] if raw.startswith("sfx:") else [a.strip() for a in raw.split(",") if a.strip()]
+    groups = set()
+    for raw_only in only_args:
         if raw_only.startswith("sfx:"):
-            only = "sfx"
+            groups.add("sfx")
             only_sfx = [n.strip() for n in raw_only[4:].split(",") if n.strip()]
+        elif raw_only == "sfx":
+            groups.add("sfx")
+        elif raw_only in ("music", "music:caves"):
+            groups.add("music" if raw_only == "music" else "caves_music")
+        elif raw_only in ("ambient", "ambient:caves"):
+            groups.add("ambient" if raw_only == "ambient" else "caves_ambient")
+        elif raw_only in ("caves", "caves:music", "caves:ambient", "caves:sfx"):
+            if raw_only == "caves":
+                groups.update(("caves_music", "caves_ambient", "sfx"))
+                only_sfx = ["crystalChime", "resonance", "rockfall"]
+            elif raw_only == "caves:music":
+                groups.add("caves_music")
+            elif raw_only == "caves:ambient":
+                groups.add("caves_ambient")
+            else:
+                groups.add("sfx")
+                only_sfx = ["crystalChime", "resonance", "rockfall"]
         else:
-            only = raw_only
+            raise SystemExit(f"unknown --only value: {raw_only}")
+    if not partial:
+        groups = {"music", "caves_music", "sfx", "ambient", "caves_ambient"}
     CACHE.mkdir(parents=True, exist_ok=True)
     (OUT / "music").mkdir(parents=True, exist_ok=True)
     (OUT / "sfx").mkdir(parents=True, exist_ok=True)
@@ -2978,35 +3915,53 @@ def main():
     verify = {"music": {}, "sfx": {}, "ambient": {}, "melody": {}, "stem_pairs": {}}
 
     ir_path = CACHE / "reverb_ir.wav"
-    if not ir_path.exists() or only:
+    if "music" in groups or not ir_path.exists():
         make_reverb_ir(ir_path)
+    cave_ir_path = CACHE / "cave_reverb_ir.wav"
+    if "caves_music" in groups:
+        make_reverb_ir(cave_ir_path, length=2.8, decay=0.72, predelay=0.028, seed=97)
 
-    if only is None or only == "music":
+    if "music" in groups:
         print("Rendering music...")
         bake_music(ir_path, manifest, verify)
-    if only is None or only == "sfx":
+    if "caves_music" in groups:
+        bake_caves_music(cave_ir_path, manifest, verify)
+    if "sfx" in groups:
         bake_sfx(manifest, verify, only_sfx)
-    if only is None or only == "ambient":
+    if "ambient" in groups:
         bake_ambient(manifest, verify)
+    if "caves_ambient" in groups:
+        bake_caves_ambient(manifest, verify)
 
     # merge manifest pieces if partial run
     manifest_path = OUT / "manifest.json"
-    if only is not None and manifest_path.exists():
+    if partial and manifest_path.exists():
         old = json.loads(manifest_path.read_text())
         for k in ("music", "sfx", "ambient"):
-            old[k].update(manifest[k])
-        manifest = old
+            old.setdefault(k, {}).update(manifest.get(k, {}))
+        if manifest.get("sets"):
+            old_sets = old.setdefault("sets", {})
+            for sname, sentries in manifest["sets"].items():
+                old_sets.setdefault(sname, {}).update(sentries)
+        ordered = {}
+        for k in ("music", "sfx", "ambient", "sets", "version"):
+            if k in old:
+                ordered[k] = old[k]
+        for k, v in old.items():
+            if k not in ordered:
+                ordered[k] = v
+        manifest = ordered
     manifest_path.write_text(json.dumps(manifest, indent=2))
 
     verify_path = CACHE / "verify.json"
-    if only is not None and verify_path.exists():
+    if partial and verify_path.exists():
         oldv = json.loads(verify_path.read_text())
         for k in ("music", "sfx", "ambient", "melody", "stem_pairs"):
-            oldv[k].update(verify[k])
+            oldv.setdefault(k, {}).update(verify.get(k, {}))
         verify = oldv
     verify_path.write_text(json.dumps(verify, indent=2))
 
-    if only is None:
+    if not partial:
         make_spectrograms()
 
     # summary
@@ -3033,6 +3988,19 @@ def main():
     for k, r in verify["stem_pairs"].items():
         if abs(r["sum_lufs"] - (-16.0)) > 1.0:
             problems.append(f"stem pair {k}: sum LUFS {r['sum_lufs']}")
+    for new_k, old_k in (("caves_battle", "battle"), ("caves_boss", "boss")):
+        if new_k in verify["stem_pairs"] and old_k in verify["stem_pairs"]:
+            diff = verify["stem_pairs"][new_k]["sum_lufs"] - verify["stem_pairs"][old_k]["sum_lufs"]
+            if abs(diff) > 1.0:
+                problems.append(f"stem pair {new_k}: {diff:+.2f} LU vs {old_k}")
+    amb = verify["ambient"]
+    if "caves" in amb and amb["caves"].get("lufs") is not None:
+        if abs(amb["caves"]["lufs"] - (-21.0)) > 1.0:
+            problems.append(f"ambient/caves: LUFS {amb['caves']['lufs']} (target -21)")
+        if "meadow" in amb and amb["meadow"].get("lufs") is not None:
+            diff = amb["caves"]["lufs"] - amb["meadow"]["lufs"]
+            if abs(diff) > 1.0:
+                problems.append(f"ambient/caves: {diff:+.2f} LU vs meadow")
     if problems:
         print("VERIFY PROBLEMS:")
         for p in problems:
