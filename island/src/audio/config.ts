@@ -1,4 +1,4 @@
-import type { MusicState, SfxName } from '../core/contracts.ts';
+import type { MusicSet, MusicState, SfxName } from '../core/contracts.ts';
 
 export interface MusicEntry {
   files: string[];
@@ -23,10 +23,18 @@ export interface AmbientEntry {
   loop: boolean;
 }
 
+export interface MusicSetEntry {
+  explore?: MusicEntry;
+  battle?: MusicEntry;
+  boss?: MusicEntry;
+  ambient?: AmbientEntry;
+}
+
 export interface AudioManifest {
   music: Partial<Record<Exclude<MusicState, 'none'>, MusicEntry>>;
   sfx: Record<SfxName, SfxEntry>;
   ambient: Record<string, AmbientEntry>;
+  sets: Partial<Record<MusicSet, MusicSetEntry>>;
 }
 
 export const SFX_NAMES: SfxName[] = [
@@ -245,6 +253,15 @@ export const MAX_VOICES_PER_SOUND = 6;
 export const MAX_VOICES_TOTAL = 28;
 export const PITCH_JITTER = 0.04;
 export const DEFAULT_LISTENER_REF = 7.5;
+export const MUSIC_SET_CROSSFADE = 1.2;
+
+export const SFX_VOICE_LIMITS: Partial<Record<SfxName, number>> = {
+  crystalChime: 4,
+  resonance: 1,
+  rockfall: 2,
+};
+
+export const CAVES_FOOTSTEP_ECHO = { delay: 0.16, gain: 0.22, pitch: 0.98 };
 
 export function fallbackMusic(): Partial<Record<Exclude<MusicState, 'none'>, MusicEntry>> {
   return {
@@ -282,6 +299,40 @@ export function fallbackMusic(): Partial<Record<Exclude<MusicState, 'none'>, Mus
   };
 }
 
+export function fallbackMusicSets(): Partial<Record<MusicSet, MusicSetEntry>> {
+  return {
+    caves: {
+      explore: {
+        files: ['music/caves_explore.ogg'],
+        bpm: 60,
+        beatsPerBar: 3,
+        bars: 20,
+        loop: true,
+        duration: 60,
+      },
+      battle: {
+        files: ['music/caves_battle_base.ogg', 'music/caves_battle_intensity.ogg'],
+        bpm: 126,
+        beatsPerBar: 4,
+        bars: 32,
+        loop: true,
+        stems: true,
+        duration: 60.9523,
+      },
+      boss: {
+        files: ['music/caves_boss_base.ogg', 'music/caves_boss_intensity.ogg'],
+        bpm: 132,
+        beatsPerBar: 4,
+        bars: 40,
+        loop: true,
+        stems: true,
+        duration: 72.7272,
+      },
+      ambient: { files: ['ambient/caves.ogg'], loop: true },
+    },
+  };
+}
+
 export function fallbackManifest(): AudioManifest {
   const sfx = {} as Record<SfxName, SfxEntry>;
   for (const name of SFX_NAMES) {
@@ -294,6 +345,7 @@ export function fallbackManifest(): AudioManifest {
     music: fallbackMusic(),
     sfx,
     ambient: { meadow: { files: ['ambient/meadow.ogg'], loop: true } },
+    sets: fallbackMusicSets(),
   };
 }
 
@@ -301,28 +353,38 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
+function mergeMusicEntry(raw: unknown, fallback: MusicEntry): MusicEntry | null {
+  if (!isObject(raw)) return null;
+  const files = Array.isArray(raw.files) ? raw.files.filter((f): f is string => typeof f === 'string') : [];
+  if (files.length === 0) return null;
+  return {
+    files,
+    bpm: typeof raw.bpm === 'number' && raw.bpm > 0 ? raw.bpm : fallback.bpm,
+    beatsPerBar: typeof raw.beatsPerBar === 'number' && raw.beatsPerBar > 0 ? raw.beatsPerBar : fallback.beatsPerBar,
+    bars: typeof raw.bars === 'number' && raw.bars > 0 ? raw.bars : fallback.bars,
+    loop: typeof raw.loop === 'boolean' ? raw.loop : fallback.loop,
+    stems: typeof raw.stems === 'boolean' ? raw.stems : fallback.stems,
+    fanfare: typeof raw.fanfare === 'string' ? raw.fanfare : fallback.fanfare,
+    fanfareDuration: typeof raw.fanfareDuration === 'number' ? raw.fanfareDuration : fallback.fanfareDuration,
+    duration: typeof raw.duration === 'number' ? raw.duration : fallback.duration,
+  };
+}
+
+function mergeAmbientEntry(raw: unknown, fallback: AmbientEntry): AmbientEntry | null {
+  if (!isObject(raw)) return null;
+  const files = Array.isArray(raw.files) ? raw.files.filter((f): f is string => typeof f === 'string') : [];
+  if (files.length === 0) return null;
+  return { files, loop: typeof raw.loop === 'boolean' ? raw.loop : fallback.loop };
+}
+
 export function mergeManifest(raw: unknown): AudioManifest {
   const base = fallbackManifest();
   if (!isObject(raw)) return base;
   if (isObject(raw.music)) {
     for (const key of Object.keys(base.music) as Array<Exclude<MusicState, 'none'>>) {
-      const entry = raw.music[key];
-      if (!isObject(entry)) continue;
-      const files = Array.isArray(entry.files) ? entry.files.filter((f): f is string => typeof f === 'string') : [];
-      if (files.length === 0) continue;
       const fallback = base.music[key]!;
-      base.music[key] = {
-        files,
-        bpm: typeof entry.bpm === 'number' && entry.bpm > 0 ? entry.bpm : fallback.bpm,
-        beatsPerBar:
-          typeof entry.beatsPerBar === 'number' && entry.beatsPerBar > 0 ? entry.beatsPerBar : fallback.beatsPerBar,
-        bars: typeof entry.bars === 'number' && entry.bars > 0 ? entry.bars : fallback.bars,
-        loop: typeof entry.loop === 'boolean' ? entry.loop : fallback.loop,
-        stems: typeof entry.stems === 'boolean' ? entry.stems : fallback.stems,
-        fanfare: typeof entry.fanfare === 'string' ? entry.fanfare : fallback.fanfare,
-        fanfareDuration: typeof entry.fanfareDuration === 'number' ? entry.fanfareDuration : fallback.fanfareDuration,
-        duration: typeof entry.duration === 'number' ? entry.duration : fallback.duration,
-      };
+      const merged = mergeMusicEntry(raw.music[key], fallback);
+      if (merged) base.music[key] = merged;
     }
   }
   if (isObject(raw.sfx)) {
@@ -339,13 +401,54 @@ export function mergeManifest(raw: unknown): AudioManifest {
     }
   }
   if (isObject(raw.ambient)) {
-    const meadow = raw.ambient.meadow;
-    if (isObject(meadow)) {
-      const files = Array.isArray(meadow.files) ? meadow.files.filter((f): f is string => typeof f === 'string') : [];
-      if (files.length > 0) {
-        base.ambient.meadow = { files, loop: typeof meadow.loop === 'boolean' ? meadow.loop : true };
+    const meadow = base.ambient.meadow;
+    const merged = mergeAmbientEntry(raw.ambient.meadow, meadow);
+    if (merged) base.ambient.meadow = merged;
+  }
+  if (isObject(raw.sets)) {
+    const cavesRaw = raw.sets.caves;
+    const cavesFallback = base.sets.caves;
+    if (isObject(cavesRaw) && cavesFallback) {
+      const caves: MusicSetEntry = { ...cavesFallback };
+      for (const state of ['explore', 'battle', 'boss'] as const) {
+        const fallback = cavesFallback[state];
+        if (!fallback) continue;
+        const merged = mergeMusicEntry(cavesRaw[state], fallback);
+        if (merged) caves[state] = merged;
       }
+      if (cavesFallback.ambient) {
+        const merged = mergeAmbientEntry(cavesRaw.ambient, cavesFallback.ambient);
+        if (merged) caves.ambient = merged;
+      }
+      base.sets.caves = caves;
     }
   }
   return base;
+}
+
+export function musicEntryFor(
+  manifest: AudioManifest,
+  set: MusicSet,
+  state: Exclude<MusicState, 'none'>
+): MusicEntry | undefined {
+  if (set === 'caves' && (state === 'explore' || state === 'battle' || state === 'boss')) {
+    return manifest.sets.caves?.[state];
+  }
+  return manifest.music[state];
+}
+
+export function ambientEntryFor(manifest: AudioManifest, set: MusicSet): AmbientEntry | undefined {
+  if (set === 'caves') return manifest.sets.caves?.ambient;
+  return manifest.ambient.meadow;
+}
+
+export function setFileList(manifest: AudioManifest, set: MusicSet): string[] {
+  const files = new Set<string>();
+  for (const state of ['explore', 'battle', 'boss'] as const) {
+    const entry = musicEntryFor(manifest, set, state);
+    if (entry) for (const file of entry.files) files.add(file);
+  }
+  const ambient = ambientEntryFor(manifest, set);
+  if (ambient) for (const file of ambient.files) files.add(file);
+  return [...files];
 }
