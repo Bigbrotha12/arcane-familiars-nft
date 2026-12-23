@@ -8,6 +8,20 @@ import type { AbilityId } from './tuning.ts';
 import { cancelEnemyAttack, damageEnemy, sfx } from './combat.ts';
 import { dirTowardTarget, leapLanding } from './targeting.ts';
 import { clamp, dist, elementBurst, lerp, yawFromDir } from './util.ts';
+import {
+  CAVE_KITS,
+  castBurrow,
+  castShellSpin,
+  castSonar,
+  castSwoop,
+  castTidalShell,
+  isBurrowLocked,
+  plantGeode,
+  updateBurrow,
+  updateShellSpin,
+  updateSwoop,
+} from './caves/kits.ts';
+import { caveKitBotUse } from './caves/bot-kits.ts';
 
 export interface AbilityCastCtx {
   frame: InputFrame;
@@ -36,7 +50,7 @@ export interface AbilityDef {
   usefulRange: number;
   icon: string;
   cast: (game: Game, hero: HeroState, ctx: AbilityCastCtx) => boolean;
-  update?: (game: Game, hero: HeroState, dt: number) => void;
+  update?: (game: Game, hero: HeroState, dt: number, frame?: InputFrame) => void;
   botUse?: (ctx: AbilityBotCtx) => boolean;
 }
 
@@ -475,6 +489,7 @@ const starGuard: AbilityDef = {
   usefulRange: 0,
   icon: 'shield',
   cast(game, hero) {
+    if (isBurrowLocked(game, hero)) return false;
     const ab = TUNING.abilities.starGuard;
     hero.cooldowns.e = ab.cooldown;
     game.starGuardT = ab.duration;
@@ -894,16 +909,90 @@ const royalGuard: AbilityDef = {
     d <= TUNING.abilities.royalGuard.radius - 0.4 && (many || hero.hp < hero.maxHp * 0.75 || d <= 3.2),
 };
 
-function caveKitStub(id: AbilityId, name: string, slot: 'q' | 'e', cooldown: number, icon: string): AbilityDef {
-  return { id, name, slot, cooldown, usefulRange: 0, icon, cast: () => false };
-}
+const shellSpin: AbilityDef = {
+  id: 'shellSpin',
+  name: 'Shell Spin',
+  slot: 'q',
+  cooldown: CAVE_KITS.shellSpin.cooldown,
+  usefulRange: CAVE_KITS.shellSpin.usefulRange,
+  icon: 'shellSpin',
+  cast(game, hero, ctx) {
+    return castShellSpin(game, hero, ctx.aimX, ctx.aimZ);
+  },
+  update: updateShellSpin,
+  botUse: (ctx) => caveKitBotUse('shellSpin', ctx),
+};
 
-const shellSpin = caveKitStub('shellSpin', 'Shell Spin', 'q', 12, 'dash');
-const tidalShell = caveKitStub('tidalShell', 'Tidal Shell', 'e', 12, 'shield');
-const burrow = caveKitStub('burrow', 'Burrow', 'q', 12, 'dive');
-const geode = caveKitStub('geode', 'Geode', 'e', 12, 'thorn');
-const swoop = caveKitStub('swoop', 'Swoop', 'q', 12, 'charge');
-const sonar = caveKitStub('sonar', 'Sonar', 'e', 12, 'ring');
+const tidalShell: AbilityDef = {
+  id: 'tidalShell',
+  name: 'Tidal Shell',
+  slot: 'e',
+  cooldown: CAVE_KITS.tidalShell.cooldown,
+  usefulRange: CAVE_KITS.tidalShell.usefulRange,
+  icon: 'tidalShell',
+  cast(game, hero) {
+    return castTidalShell(game, hero);
+  },
+  botUse: (ctx) => caveKitBotUse('tidalShell', ctx),
+};
+
+const burrow: AbilityDef = {
+  id: 'burrow',
+  name: 'Burrow',
+  slot: 'q',
+  cooldown: CAVE_KITS.burrow.cooldown,
+  usefulRange: CAVE_KITS.burrow.usefulRange,
+  icon: 'burrow',
+  cast(game, hero) {
+    return castBurrow(game, hero);
+  },
+  update(game, hero, dt, frame) {
+    updateBurrow(game, hero, dt, frame);
+  },
+  botUse: (ctx) => caveKitBotUse('burrow', ctx),
+};
+
+const geode: AbilityDef = {
+  id: 'geode',
+  name: 'Geode',
+  slot: 'e',
+  cooldown: CAVE_KITS.geode.cooldown,
+  usefulRange: CAVE_KITS.geode.usefulRange,
+  icon: 'geode',
+  cast(game, hero, ctx) {
+    const cfg = CAVE_KITS.geode;
+    const p = castPoint(game, hero, ctx, cfg.range, cfg.castAhead);
+    return plantGeode(game, hero, p.x, p.z);
+  },
+  botUse: (ctx) => caveKitBotUse('geode', ctx),
+};
+
+const swoop: AbilityDef = {
+  id: 'swoop',
+  name: 'Swoop',
+  slot: 'q',
+  cooldown: CAVE_KITS.swoop.cooldown,
+  usefulRange: CAVE_KITS.swoop.usefulRange,
+  icon: 'swoop',
+  cast(game, hero, ctx) {
+    return castSwoop(game, hero, ctx.aimX, ctx.aimZ);
+  },
+  update: updateSwoop,
+  botUse: (ctx) => caveKitBotUse('swoop', ctx),
+};
+
+const sonar: AbilityDef = {
+  id: 'sonar',
+  name: 'Sonar',
+  slot: 'e',
+  cooldown: CAVE_KITS.sonar.cooldown,
+  usefulRange: CAVE_KITS.sonar.usefulRange,
+  icon: 'sonar',
+  cast(game, hero) {
+    return castSonar(game, hero);
+  },
+  botUse: (ctx) => caveKitBotUse('sonar', ctx),
+};
 
 export const ABILITY_DEFS: Record<AbilityId, AbilityDef> = {
   cinderDash,

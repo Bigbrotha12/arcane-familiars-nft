@@ -258,13 +258,13 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
   // 1. ongoing locked states
   if (hero.leapDur > 0) {
     const id = hero.leapKind ?? PLAYABLES[hero.id].qId;
-    ABILITY_DEFS[id].update?.(game, hero, dt);
+    ABILITY_DEFS[id].update?.(game, hero, dt, frame);
     updateTame(game, hero, frame, dt);
     return;
   }
   if (hero.dashT > 0) {
     const id = hero.dashKind ?? PLAYABLES[hero.id].qId;
-    ABILITY_DEFS[id].update?.(game, hero, dt);
+    ABILITY_DEFS[id].update?.(game, hero, dt, frame);
     updateTame(game, hero, frame, dt);
     return;
   }
@@ -970,6 +970,7 @@ function updateTame(game: Game, hero: HeroState, frame: InputFrame, dt: number):
     game.audio.stop('tameLoop');
     game.tameLoopActive = false;
   }
+  game.updateCurio(hero, !best && frame.tameHeld && !hero.down, dt);
   // reset progress on non-target wavering enemies (and when out of range)
   for (const e of game.enemies) {
     if (e.wavering && e !== best && e.tameProgress > 0) e.tameProgress = 0;
