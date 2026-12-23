@@ -140,6 +140,15 @@ export function startBossPhase(game: Game, b: BossState, nextPhase: 2 | 3): void
   game.vfx.burst('windBurst', { x: b.x, y: game.world.heightAt(b.x, b.z) + 1.5, z: b.z } as never, { radius: 6 });
   game.vfx.burst('solarFlare', { x: b.x, y: game.world.heightAt(b.x, b.z) + 2.2, z: b.z } as never, { radius: 5 });
   if (nextPhase === 2) {
+    if (!game.vineTelegraph) {
+      const r = TUNING.boss.vineTargetRadius;
+      game.vineTelegraph = game.vfx.telegraph(
+        { kind: 'ring', x: game.arenaCenterX, z: game.arenaCenterZ, inner: r - 0.4, outer: r + 0.4 },
+        false,
+        0x10b981
+      );
+      game.vineTelegraph.setProgress(1);
+    }
     b.vineTarget = cfg.vineTargetRadius;
     for (let i = 0; i < 2; i++) {
       const a = (i / 2) * Math.PI * 2 + 0.6;
@@ -695,4 +704,5 @@ export const MEADOW_GUARDIAN: BossDef = {
   portrait: './ui/meadowGuardian.webp',
   create: createBossState,
   update: updateBoss,
+  startPhase: startBossPhase,
 };

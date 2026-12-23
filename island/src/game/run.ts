@@ -3,10 +3,13 @@ import type {
   AudioSystem,
   Boon,
   HudState,
+  PlayableId,
   RunSummary,
   Settings,
   Stage,
+  StageCard,
   StageId,
+  StoryCard,
   UiSystem,
   WildId,
   WorldView,
@@ -21,7 +24,10 @@ import { createBot, botThink, pickBotBoon } from './bot.ts';
 import type { BotState } from './bot.ts';
 import {
   addTamed,
+  discoverCombo,
   isPlayableTeam,
+  isStageUnlocked,
+  markStorySeen,
   recordBest,
   starterTeam,
   unlockedWilds,
@@ -29,7 +35,6 @@ import {
   writeSave,
 } from './save.ts';
 import type { SaveData } from './save.ts';
-import type { PlayableId } from '../core/contracts.ts';
 import { ABILITY_DEFS } from './abilities.ts';
 import { publicBoon, rollBoonChoices } from './boons.ts';
 import { damp, mulberry32 } from './util.ts';
@@ -38,10 +43,16 @@ import { BOON_PREFS } from './tuning.ts';
 import { Tutorial } from './tutorial.ts';
 import { allyRole } from './assist.ts';
 import { MEADOW } from './stages/meadow.ts';
-import { stageById } from './stages/index.ts';
+import { stageById, stageOrder } from './stages/index.ts';
 import type { StageDef } from './stages/types.ts';
+import { CAVES_ECHO } from '../world/caves/layout.ts';
+import { RULE_TUNING } from './caves/tuning-rule.ts';
+import { comboBook, comboDef } from './combo-book.ts';
 
-export type RunMode = 'title' | 'playing' | 'transition' | 'paused' | 'ending' | 'summary';
+export type RunMode = 'title' | 'playing' | 'transition' | 'story' | 'paused' | 'ending' | 'summary';
+
+const LOAD_FAIL_HINT = 'Could not load the caves. Check your connection and try again.';
+const ECHO_HINT_RANGE = 3.5;
 
 export interface RunDeps {
   stage: Stage;
@@ -54,6 +65,10 @@ export interface RunDeps {
   /** Multiplier for flow transition delays; tests set 0 for instant transitions. */
   delayScale?: number;
   onSettingsApplied?: (settings: Settings) => void;
+  /** Loads creatures and the stage world, swaps the world host, sets music and views, warms shaders. */
+  prepareStage?: (def: StageDef) => Promise<void>;
+  /** `?story=1`: show story cards even in autopilot, tutorial and skip runs. */
+  forceStory?: boolean;
 }
 
 interface HudHeroObj {
@@ -116,6 +131,7 @@ export class RunFlow {
     portrait: '',
   };
   private hudTame: NonNullable<HudState['tamePrompt']> = { name: '', progress: 0, screenX: 0, screenY: 0 };
+  private hudCurio: NonNullable<HudState['curioPrompt']> = { name: '', text: '', progress: 0, screenX: 0, screenY: 0 };
   private hudAssist: NonNullable<HudState['assist']> = { id: 'fernhop', name: '' };
   private hudAllies: NonNullable<HudState['allies']> = [];
   private hudBoons: NonNullable<HudState['boons']> = [];
@@ -145,6 +161,17 @@ export class RunFlow {
   private unlockedThisRun: WildId[] = [];
   private arenaRemovedBase = 0;
   private bloomSent = 0;
+  private loadId = 0;
+  private loading = false;
+  private postFade: (() => void) | null = null;
+  private titleHint: string | null = null;
+  private runSkipped = false;
+  private runTutorial = false;
+  private storyTime = 0;
+  private endingStoryDone = true;
+  private curioQueue: number[] = [];
+  private curioResumeMode: RunMode | null = null;
+  private arenaBoonBusy = false;
 
   private delayScale: number;
 
@@ -172,6 +199,7 @@ export class RunFlow {
       arena: null,
       boss: null,
       tamePrompt: null,
+      curioPrompt: null,
       enemies: this.hudEnemies,
       assist: null,
       allies: this.hudAllies,
@@ -199,7 +227,13 @@ export class RunFlow {
   }
 
   async boot(
-    opts: { skipGate?: boolean; autoplay?: boolean; skipTo?: number | null; team?: PlayableId[] } = {}
+    opts: {
+      skipGate?: boolean;
+      autoplay?: boolean;
+      skipTo?: number | null;
+      team?: PlayableId[];
+      stage?: StageId;
+    } = {}
   ): Promise<void> {
     this.cancelToken();
     this.wireSettings();
@@ -208,7 +242,12 @@ export class RunFlow {
       if (!gate.ok) return;
     }
     if (opts.autoplay || (opts.skipTo !== null && opts.skipTo !== undefined)) {
-      this.startRun({ islet: opts.skipTo ?? 0, autopilot: !!opts.autoplay, team: opts.team });
+      this.startRun({
+        islet: opts.skipTo ?? 0,
+        autopilot: !!opts.autoplay,
+        team: opts.team,
+        stage: opts.stage,
+      });
     } else {
       this.enterTitle();
     }
@@ -270,6 +309,9 @@ export class RunFlow {
   }
 
   dispose(): void {
+    this.loadId++;
+    this.loading = false;
+    this.postFade = null;
     this.disposeTutorial();
     this.cancelToken();
     if (this.game) {
@@ -314,7 +356,52 @@ export class RunFlow {
   }
 
   /*** title ***/
-  enterTitle(): void {
+  enterTitle(hint?: string): void {
+    this.titleHint = hint ?? null;
+    const loadId = ++this.loadId;
+    this.postFade = null;
+    if (this.deps.prepareStage && this.deps.world.stage !== 'meadow') {
+      this.loading = true;
+      void this.loadWorldForTitle(loadId);
+      return;
+    }
+    this.loading = false;
+    this.enterTitleSync();
+  }
+
+  private async loadWorldForTitle(loadId: number): Promise<void> {
+    const { ui } = this.deps;
+    this.disposeTutorial();
+    this.cancelToken();
+    if (this.game) {
+      this.game.dispose();
+      this.game = null;
+    }
+    this.bot = null;
+    this.mode = 'transition';
+    this.transitioning = true;
+    this.boonOpen = false;
+    try {
+      await ui.fade(true);
+      if (this.loadId !== loadId) return;
+      await this.deps.prepareStage!(MEADOW);
+      if (this.loadId !== loadId) return;
+      await ui.fade(false);
+      if (this.loadId !== loadId) return;
+    } catch {
+      if (this.loadId !== loadId) return;
+      try {
+        await ui.fade(false);
+      } catch {
+        /* the fade is best effort */
+      }
+      if (this.loadId !== loadId) return;
+    }
+    this.loading = false;
+    this.enterTitleSync();
+  }
+
+  private enterTitleSync(): void {
     const { stage, world, audio, ui, save } = this.deps;
     this.disposeTutorial();
     this.cancelToken();
@@ -333,6 +420,11 @@ export class RunFlow {
     this.outcomeWon = false;
     this.hintText = null;
     this.lastVignette = 0;
+    this.curioQueue.length = 0;
+    this.curioResumeMode = null;
+    this.arenaBoonBusy = false;
+    this.endingStoryDone = true;
+    this.postFade = null;
     world.reset();
     world.setBarrier(null);
     for (let i = 0; i < 5; i++) world.setIsletBloom(i, i === 0 ? 1 : 0);
@@ -342,6 +434,7 @@ export class RunFlow {
     ui.hint(null);
     ui.tutorial(null);
     ui.damageVignette(0);
+    if (this.titleHint) ui.hint(this.titleHint);
     const gen = this.gen;
     void this.guard(
       ui.showTitle({
@@ -352,14 +445,58 @@ export class RunFlow {
     ).then(async (res) => {
       if (!res.ok || this.gen !== gen || this.mode !== 'title') return;
       if (res.value === 'tutorial' || !save.tutorialDone) {
-        this.startRun({ islet: 0, tutorial: true });
+        this.startRun({ islet: 0, tutorial: true, stage: 'meadow' });
+        return;
+      }
+      const picked = await this.chooseTitleStage(gen);
+      if (picked === undefined || this.gen !== gen || this.mode !== 'title') return;
+      if (picked === null) {
+        this.enterTitle();
         return;
       }
       const team = await this.chooseTeam();
-      if (team === undefined || this.mode !== 'title') return;
-      if (team) this.startRun({ islet: 0, team });
+      if (team === undefined || this.gen !== gen || this.mode !== 'title') return;
+      if (team) this.startRun({ islet: 0, team, stage: picked });
       else this.enterTitle();
     });
+  }
+
+  private stageCards(): StageCard[] {
+    const { save } = this.deps;
+    const cards: StageCard[] = [];
+    for (const def of stageOrder()) {
+      const progress = save.stages[def.id];
+      const bestSeconds = progress?.bestSeconds ?? (def.id === 'meadow' ? save.bestSeconds : null);
+      const wilds = def.wilds;
+      cards.push({
+        id: def.id,
+        name: def.name,
+        unlocked: isStageUnlocked(save, def.id),
+        bestSeconds,
+        found: wilds.filter((w) => save.tamed.includes(w)),
+        wilds,
+      });
+    }
+    return cards;
+  }
+
+  /** The map's pick, null for back to title, undefined when the flow moved on meanwhile. */
+  private async chooseTitleStage(gen: number): Promise<StageId | null | undefined> {
+    const { ui, save } = this.deps;
+    let current: StageId = save.lastStage === 'caves' ? 'caves' : 'meadow';
+    if (!isStageUnlocked(save, current)) current = 'meadow';
+    if (!isStageUnlocked(save, 'caves')) return current;
+    const res = await this.guard(ui.showStageMap(this.stageCards(), current));
+    if (!res.ok || this.gen !== gen) return undefined;
+    const value = res.value;
+    if (value === null) return null;
+    try {
+      stageById(value);
+    } catch {
+      return current;
+    }
+    if (!isStageUnlocked(save, value)) return current;
+    return value;
   }
 
   /** The picked team, null for "back to title", undefined when the flow moved on meanwhile. */
@@ -378,13 +515,77 @@ export class RunFlow {
   }
 
   /*** start / restart ***/
-  /** Entry point for starting a run. World loading and music-set swapping live in enterStage. */
+  /** Entry point for starting a run. A stage that needs another world loads it before the run starts. */
   startRun(
     opts: { islet?: number; autopilot?: boolean; tutorial?: boolean; team?: PlayableId[]; stage?: StageId } = {}
   ): void {
-    if (opts.stage !== undefined) this.stageId = opts.stage;
-    void this.enterStage(this.stageId);
-    const def = this.stageDef;
+    const targetId: StageId = opts.stage ?? this.stageId;
+    const def = stageById(targetId);
+    const loadId = ++this.loadId;
+    this.postFade = null;
+    this.titleHint = null;
+    if (this.deps.prepareStage && this.deps.world.stage !== def.id) {
+      void this.loadAndStart(def, opts, loadId);
+      return;
+    }
+    this.loading = false;
+    this.stageDef = def;
+    this.stageId = def.id;
+    this.startRunNow(opts, def);
+  }
+
+  private async loadAndStart(
+    def: StageDef,
+    opts: { islet?: number; autopilot?: boolean; tutorial?: boolean; team?: PlayableId[]; stage?: StageId },
+    loadId: number
+  ): Promise<void> {
+    const { ui } = this.deps;
+    this.loading = true;
+    this.disposeTutorial();
+    this.cancelToken();
+    if (this.game) {
+      this.game.dispose();
+      this.game = null;
+    }
+    this.bot = null;
+    this.mode = 'transition';
+    this.transitioning = true;
+    this.boonOpen = false;
+    this.curioQueue.length = 0;
+    this.curioResumeMode = null;
+    this.arenaBoonBusy = false;
+    ui.showHud(false);
+    try {
+      await ui.fade(true);
+      if (this.loadId !== loadId) return;
+      await this.deps.prepareStage!(def);
+      if (this.loadId !== loadId) return;
+      this.stageDef = def;
+      this.stageId = def.id;
+      this.startRunNow(opts, def);
+      await ui.fade(false);
+      if (this.loadId !== loadId) return;
+      this.loading = false;
+      const cb = this.postFade;
+      this.postFade = null;
+      cb?.();
+    } catch {
+      if (this.loadId !== loadId) return;
+      try {
+        await ui.fade(false);
+      } catch {
+        /* the fade is best effort */
+      }
+      if (this.loadId !== loadId) return;
+      this.loading = false;
+      this.enterTitle(LOAD_FAIL_HINT);
+    }
+  }
+
+  private startRunNow(
+    opts: { islet?: number; autopilot?: boolean; tutorial?: boolean; team?: PlayableId[]; stage?: StageId },
+    def: StageDef
+  ): void {
     const islet = Math.max(0, Math.min(4, Math.floor(opts.islet ?? 0)));
     const wantTutorial = !!opts.tutorial && islet === 0;
     if (opts.autopilot !== undefined) this.autopilot = opts.autopilot;
@@ -432,6 +633,18 @@ export class RunFlow {
     this.arenaTotal = 0;
     this.arenaRemovedBase = 0;
     this.bloomSent = 0;
+    this.storyTime = 0;
+    this.endingStoryDone = true;
+    this.curioQueue.length = 0;
+    this.curioResumeMode = null;
+    this.arenaBoonBusy = false;
+    this.postFade = null;
+    this.runSkipped = islet > 0;
+    this.runTutorial = wantTutorial;
+    if (save.lastStage !== def.id) {
+      save.lastStage = def.id;
+      writeSave(save);
+    }
     this.metrics = {
       arenaStarts: [0, -1, -1, -1, -1],
       arenaDurations: [0, 0, 0, 0, 0],
@@ -455,9 +668,8 @@ export class RunFlow {
     void audio.setMusicSet(def.music);
     audio.setMusic(islet >= 4 ? 'boss' : 'explore');
 
-    if (islet === 0) {
-      game.placeAtIslet(0);
-      game.tickStartOfRun();
+    const finishAtStart = (): void => {
+      if (this.gen !== gen || this.game !== game) return;
       this.mode = 'playing';
       this.transitioning = false;
       audio.setMusic('explore');
@@ -473,10 +685,61 @@ export class RunFlow {
           audio.play('bridge', { gain: 0.5 });
         }
       });
+    };
+
+    const wantsOpening =
+      def.story.opening.length > 0 &&
+      !save.storySeen.includes(`${def.id}:opening`) &&
+      (this.deps.forceStory || (!this.autopilot && !wantTutorial && islet === 0));
+
+    if (islet === 0) {
+      game.placeAtIslet(0);
+      game.tickStartOfRun();
+    }
+
+    if (wantsOpening) {
+      this.mode = 'story';
+      this.transitioning = false;
+      this.storyTime = 0;
+      if (islet > 0) {
+        game.placeAtIslet(islet);
+        game.tickStartOfRun();
+      }
+      const afterStory = (): void => {
+        if (this.gen !== gen || this.game !== game) return;
+        if (islet === 0) {
+          finishAtStart();
+          return;
+        }
+        this.mode = 'transition';
+        this.transitioning = true;
+        void this.beginSkippedRun(game, gen, islet);
+      };
+      const beginStory = (): void => this.startOpeningStory(game, gen, def, afterStory);
+      if (this.loading) this.postFade = beginStory;
+      else beginStory();
+      return;
+    }
+
+    if (islet === 0) {
+      finishAtStart();
       return;
     }
 
     void this.beginSkippedRun(game, gen, islet);
+  }
+
+  private startOpeningStory(game: Game, gen: number, def: StageDef, after: () => void): void {
+    const ui = this.deps.ui;
+    const card: StoryCard = { speaker: '', portrait: null, lines: def.story.opening };
+    const done = (): void => {
+      if (this.gen !== gen || this.game !== game) return;
+      markStorySeen(this.deps.save, `${def.id}:opening`);
+      after();
+    };
+    Promise.resolve()
+      .then(() => ui.showStory(card))
+      .then(done, done);
   }
 
   private async beginSkippedRun(game: Game, gen: number, islet: number): Promise<void> {
@@ -521,6 +784,13 @@ export class RunFlow {
           this.notices.unshift({ text: `New familiar unlocked: ${nm}. Pick it before your next run.`, dur: 4.5 });
         }
         this.deps.ui.banner(`${ev.name ?? 'Familiar'} Tamed!`, allyRole(ev.wild), 'tame');
+      } else if (ev.type === 'combo' && ev.id) {
+        if (discoverCombo(this.deps.save, ev.id)) {
+          const def = comboDef(ev.id);
+          if (def) this.deps.ui.banner(def.name, def.description, 'combo');
+        }
+      } else if (ev.type === 'curioBoon') {
+        this.curioQueue.push(Math.max(0, Math.floor(ev.choices ?? 2)));
       } else if (ev.type === 'arenaCleared') {
         if (this.clearedHandledFor !== (ev.islet ?? -1)) {
           this.clearedHandledFor = ev.islet ?? -1;
@@ -545,6 +815,7 @@ export class RunFlow {
         this.queueNotice(text, 2.4);
       }
     }
+    this.pumpCurioBoons();
   }
 
   private onArenaStarted(game: Game, i: number): void {
@@ -611,17 +882,22 @@ export class RunFlow {
       this.stageDef.boons
     );
     if (choices.length > 0) {
-      if (this.autopilot) {
-        const wait2 = await this.guard(this.delay(TUNING.bot.boonReadTime));
-        if (!wait2.ok || this.gen !== gen || this.game !== game) return;
-        const picked = pickBotBoon(choices, BOON_PREFS);
-        if (picked && BOON_BY_ID[picked]) game.giveBoon(picked);
-      } else {
-        this.boonOpen = true;
-        const res = await this.guard(ui.chooseBoon(choices));
-        if (this.gen === gen) this.boonOpen = false;
-        if (!res.ok || this.gen !== gen || this.game !== game) return;
-        if (res.value && BOON_BY_ID[res.value]) game.giveBoon(res.value);
+      this.arenaBoonBusy = true;
+      try {
+        if (this.autopilot) {
+          const wait2 = await this.guard(this.delay(TUNING.bot.boonReadTime));
+          if (!wait2.ok || this.gen !== gen || this.game !== game) return;
+          const picked = pickBotBoon(choices, BOON_PREFS);
+          if (picked && BOON_BY_ID[picked]) game.giveBoon(picked);
+        } else {
+          this.boonOpen = true;
+          const res = await this.guard(ui.chooseBoon(choices));
+          if (this.gen === gen) this.boonOpen = false;
+          if (!res.ok || this.gen !== gen || this.game !== game) return;
+          if (res.value && BOON_BY_ID[res.value]) game.giveBoon(res.value);
+        }
+      } finally {
+        if (this.gen === gen) this.arenaBoonBusy = false;
       }
     }
     const bridge = await this.guard(world.openBridge(islet));
@@ -642,7 +918,7 @@ export class RunFlow {
 
   private beginEnding(game: Game, won: boolean): void {
     if (this.mode === 'ending' || this.mode === 'summary') return;
-    const { world, audio, ui } = this.deps;
+    const { world, audio, ui, save } = this.deps;
     this.mode = 'ending';
     this.transitioning = false;
     this.outcomeWon = won;
@@ -652,17 +928,88 @@ export class RunFlow {
     }
     if (!won) this.metrics.lostAtIslet = game.islet;
     this.setHint(null);
+    this.endingStoryDone = true;
     if (won) {
       world.setBarrier(null);
       for (let i = 0; i < 5; i++) world.setIsletBloom(i, 1);
       audio.play('arenaClear', { gain: 0.7 });
       ui.banner(this.stageDef.text.victoryTitle, this.stageDef.text.victorySub, 'clear');
+      const key = `${this.stageDef.id}:freed`;
+      const showStory =
+        this.stageDef.story.freed.length > 0 &&
+        !save.storySeen.includes(key) &&
+        (this.deps.forceStory || (!this.autopilot && !this.tutorialActive && !this.runTutorial && !this.runSkipped));
+      if (showStory) {
+        this.endingStoryDone = false;
+        void this.playFreedStory(game, this.gen, this.stageDef);
+      }
     } else {
       world.setBarrier(null);
       ui.banner(this.stageDef.text.defeatTitle, this.stageDef.text.defeatSub, 'boss');
       audio.setMusic('defeat');
     }
-    void game;
+  }
+
+  private async playFreedStory(game: Game, gen: number, def: StageDef): Promise<void> {
+    const card: StoryCard = { speaker: def.boss.name, portrait: def.boss.portrait, lines: def.story.freed };
+    try {
+      await this.deps.ui.showStory(card);
+    } catch {
+      /* a story card must never block the summary */
+    }
+    if (this.gen !== gen || this.game !== game) return;
+    markStorySeen(this.deps.save, `${def.id}:freed`);
+    this.endingStoryDone = true;
+  }
+
+  private pumpCurioBoons(): void {
+    if (this.boonOpen || this.arenaBoonBusy || this.curioQueue.length === 0) return;
+    if (this.mode !== 'playing' && this.mode !== 'transition') return;
+    const game = this.game;
+    if (!game) return;
+    const choiceCount = this.curioQueue.shift()!;
+    void this.openCurioBoon(game, choiceCount);
+  }
+
+  private async openCurioBoon(game: Game, choiceCount: number): Promise<void> {
+    if (choiceCount <= 0) return;
+    const gen = this.gen;
+    const { ui } = this.deps;
+    const choices = rollBoonChoices(
+      Array.from(game.boons),
+      this.boonRng,
+      choiceCount as 3,
+      this.team,
+      this.stageDef.boons
+    );
+    if (choices.length === 0) return;
+    const prevMode = this.mode;
+    this.boonOpen = true;
+    if (prevMode === 'playing') {
+      this.curioResumeMode = 'playing';
+      this.mode = 'transition';
+      this.transitioning = false;
+    } else {
+      this.curioResumeMode = null;
+    }
+    try {
+      if (this.autopilot) {
+        const wait = await this.guard(this.delay(TUNING.bot.boonReadTime));
+        if (!wait.ok || this.gen !== gen || this.game !== game) return;
+        const picked = pickBotBoon(choices, BOON_PREFS);
+        if (picked && BOON_BY_ID[picked]) game.giveBoon(picked);
+      } else {
+        const res = await this.guard(ui.chooseBoon(choices));
+        if (!res.ok || this.gen !== gen || this.game !== game) return;
+        if (res.value && BOON_BY_ID[res.value]) game.giveBoon(res.value);
+      }
+    } finally {
+      if (this.gen === gen && this.game === game) {
+        this.boonOpen = false;
+        if (this.curioResumeMode === 'playing' && this.mode === 'transition') this.mode = 'playing';
+        this.curioResumeMode = null;
+      }
+    }
   }
 
   private async showSummaryFlow(won: boolean): Promise<void> {
@@ -701,7 +1048,17 @@ export class RunFlow {
     const res = await this.guard(ui.showSummary(summary));
     if (!res.ok || this.gen !== gen) return;
     if (res.value === 'next' && nextStage) {
-      this.startRun({ stage: nextStage, team: this.team.slice() });
+      let team = this.team.slice();
+      if (this.unlockedThisRun.length > 0 && !this.autopilot) {
+        const picked = await this.chooseTeam();
+        if (picked === undefined || this.gen !== gen) return;
+        if (!picked) {
+          this.enterTitle();
+          return;
+        }
+        team = picked;
+      }
+      this.startRun({ stage: nextStage, team });
       return;
     }
     if (res.value !== 'retry') {
@@ -710,7 +1067,7 @@ export class RunFlow {
     }
     // A new unlock is offered right away instead of hiding behind the title screen.
     const team = this.unlockedThisRun.length > 0 && !this.autopilot ? await this.chooseTeam() : this.team.slice();
-    if (team === undefined) return;
+    if (team === undefined || this.gen !== gen) return;
     if (team) this.startRun({ islet: 0, team });
     else this.enterTitle();
   }
@@ -728,7 +1085,7 @@ export class RunFlow {
           .filter((def): def is NonNullable<typeof def> => !!def)
           .map(publicBoon)
       : [];
-    const res = await this.guard(ui.showPause({ ...save.settings }, this.team.slice(), boons));
+    const res = await this.guard(ui.showPause({ ...save.settings }, this.team.slice(), boons, comboBook(save.combos)));
     if (this.game) this.game.paused = false;
     if (!res.ok || this.gen !== gen) return;
     const out = res.value;
@@ -757,9 +1114,11 @@ export class RunFlow {
     });
   }
 
-  /** Input is live while playing and during transitions, except under the boon overlay. */
+  /** Input is live while playing and during transitions, except under the boon overlay or while loading. */
   get acceptsInput(): boolean {
-    return this.game !== null && (this.mode === 'playing' || (this.mode === 'transition' && !this.boonOpen));
+    return (
+      this.game !== null && !this.loading && !this.boonOpen && (this.mode === 'playing' || this.mode === 'transition')
+    );
   }
 
   /** Opens the pause menu from outside the input path (window blur, hidden tab). */
@@ -931,6 +1290,29 @@ export class RunFlow {
     }
   }
 
+  private updateStoryCamera(): void {
+    const isl = this.deps.world.islets[0] ?? { x: 0, z: 0, radius: 12 };
+    const t = Math.min(this.storyTime, 30);
+    const ang = 0.6 + t * 0.09;
+    const r = Math.min(3.8, isl.radius * 0.28);
+    const tx = isl.x + Math.sin(ang) * r;
+    const tz = isl.z + Math.cos(ang) * r;
+    this.camTarget.set(tx, this.deps.world.heightAt(tx, tz) + 1.25, tz);
+    this.deps.stage.follow(this.camTarget, 1.12);
+  }
+
+  private checkEcho(game: Game): void {
+    if (this.stageDef.id !== 'caves' || !this.stageDef.story.echo || this.tutorialActive) return;
+    const key = `${this.stageDef.id}:echo`;
+    if (this.deps.save.storySeen.includes(key)) return;
+    const h = game.activeHero();
+    if (h.down) return;
+    if (Math.hypot(h.x - CAVES_ECHO.x, h.z - CAVES_ECHO.z) <= ECHO_HINT_RANGE) {
+      markStorySeen(this.deps.save, key);
+      this.queueNotice(this.stageDef.story.echo, 5.5);
+    }
+  }
+
   private updateTitleCamera(): void {
     const t = this.titleTime;
     const isl = this.deps.world.islets[0] ?? { x: 0, z: 0, radius: 12 };
@@ -1059,6 +1441,8 @@ export class RunFlow {
     }
 
     // objective
+    const curio = curioOf(game);
+    const curioAvailable = !!curio && curio.kind !== null && !curio.used && curio.islet === game.islet;
     let objective = '';
     if (this.tutorialActive) {
       objective = '';
@@ -1074,7 +1458,8 @@ export class RunFlow {
     } else if (game.director.state === 'boss') {
       objective = this.stageDef.text.bossObjective;
     } else if (game.director.state === 'cleared') {
-      objective = this.stageDef.text.clearing;
+      objective =
+        curioAvailable && curio?.kind ? `The ${curioName(curio.kind)} glows nearby` : this.stageDef.text.clearing;
     }
     this.hud.objective = objective;
 
@@ -1121,7 +1506,7 @@ export class RunFlow {
       this.hudBoons.push({ ...pub, procs: game.boonProcs[id] ?? 0 });
     }
 
-    // tame prompt
+    // tame prompt; taming wins over a curio in reach
     if (game.tameTarget && game.tameTarget.wavering && !hero.down) {
       const e = game.tameTarget;
       const vy = world.heightAt(e.x, e.z) + e.height + 0.55;
@@ -1131,8 +1516,26 @@ export class RunFlow {
       this.hudTame.progress = Math.min(1, Math.max(0, e.tameProgress));
       this.hudTame.screenX = this.sc.sx;
       this.hudTame.screenY = this.sc.sy;
+      this.hud.curioPrompt = null;
     } else {
       this.hud.tamePrompt = null;
+      if (
+        !hero.down &&
+        curioAvailable &&
+        curio &&
+        Math.hypot(hero.x - curio.x, hero.z - curio.z) <= RULE_TUNING.curio.range
+      ) {
+        const cy = world.heightAt(curio.x, curio.z) + 1.3;
+        this.screenPos(curio.x, cy, curio.z, this.sc);
+        this.hud.curioPrompt = this.hudCurio;
+        this.hudCurio.name = curioName(curio.kind);
+        this.hudCurio.text = curio.prompt;
+        this.hudCurio.progress = Math.min(1, Math.max(0, curio.progress));
+        this.hudCurio.screenX = this.sc.sx;
+        this.hudCurio.screenY = this.sc.sy;
+      } else {
+        this.hud.curioPrompt = null;
+      }
     }
 
     // enemy pips
@@ -1200,9 +1603,17 @@ export class RunFlow {
     const game = this.game;
     if (!game) return;
 
+    if (this.mode === 'story') {
+      this.storyTime += realDt;
+      this.updateStoryCamera();
+      return;
+    }
+
     if (this.mode === 'paused') {
       return;
     }
+
+    this.pumpCurioBoons();
 
     if (this.mode === 'playing') {
       if (frame.pausePressed) {
@@ -1219,6 +1630,7 @@ export class RunFlow {
       this.updateBloomProgress(game);
       if (this.mode === 'playing') {
         this.updateCamera(game, frame, realDt);
+        this.checkEcho(game);
         this.setHint(this.currentHint(game, realDt));
       }
       this.syncHud(game);
@@ -1260,7 +1672,7 @@ export class RunFlow {
       }
       this.outcomeDelay -= realDt;
       this.syncHud(game);
-      if (this.outcomeDelay <= 0) {
+      if (this.outcomeDelay <= 0 && (!this.outcomeWon || this.endingStoryDone)) {
         this.outcomeDelay = Infinity;
         void this.showSummaryFlow(this.outcomeWon);
       }
@@ -1288,6 +1700,33 @@ export class RunFlow {
       return null;
     }
   }
+}
+
+function curioOf(game: Game): {
+  kind: string | null;
+  x: number;
+  z: number;
+  islet: number;
+  prompt: string;
+  progress: number;
+  used: boolean;
+} | null {
+  const rule = game.rule as {
+    curio?: {
+      kind: string | null;
+      x: number;
+      z: number;
+      islet: number;
+      prompt: string;
+      progress: number;
+      used: boolean;
+    };
+  } | null;
+  return rule?.curio ?? null;
+}
+
+function curioName(kind: string | null): string {
+  return kind === 'pool' ? 'Glowing Pool' : kind === 'nest' ? 'Familiar Nest' : '';
 }
 
 function arenaEnemyTotal(def: StageDef, islet: number): number {

@@ -57,7 +57,6 @@ import {
   healHeroById,
 } from './heroes.ts';
 import { spawnEnemy, updateEnemies } from './enemies.ts';
-import { startBossPhase as startMeadowBossPhase } from './boss.ts';
 import { addAssist, updateAssists, allyDamageStyle } from './assist.ts';
 import { MEADOW } from './stages/meadow.ts';
 import type { StageDef, StageRule } from './stages/types.ts';
@@ -613,17 +612,8 @@ export class Game {
   }
 
   startBossPhase(b: BossState, phase: 2 | 3): void {
-    if (b.wild !== 'meadowGuardian') return;
-    startMeadowBossPhase(this, b, phase);
-    if (phase === 2 && !this.vineTelegraph) {
-      const r = TUNING.boss.vineTargetRadius;
-      this.vineTelegraph = this.vfx.telegraph(
-        { kind: 'ring', x: this.arenaCenterX, z: this.arenaCenterZ, inner: r - 0.4, outer: r + 0.4 },
-        false,
-        0x10b981
-      );
-      this.vineTelegraph.setProgress(1);
-    }
+    if (!b.isBoss) return;
+    this.stageDef.boss.startPhase?.(this, b, phase);
   }
 
   clearVineTelegraph(): void {

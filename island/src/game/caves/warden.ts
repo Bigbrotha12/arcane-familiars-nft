@@ -9,7 +9,6 @@ import { cancelEnemyAttack, damageHero, releaseToken, sfx, showDamageNumber } fr
 import type { TelegraphView } from '../../core/contracts.ts';
 import { WARDEN_TUNING } from './tuning-enemies.ts';
 import { caveLitCrystalAt } from './shared.ts';
-import { registerCaveFamiliars } from './enemies.ts';
 
 interface WardenState {
   plates: number;
@@ -22,28 +21,11 @@ interface WardenState {
   rollLegHit: boolean;
   spikeTelegraphs: TelegraphView[];
   dustT: number;
+  snuffPending: boolean;
+  rainPending: boolean;
 }
 
 const wardenStates = new WeakMap<BossState, WardenState>();
-const phaseHookedGames = new WeakSet<Game>();
-
-function hookPhaseDispatch(game: Game): void {
-  if (phaseHookedGames.has(game)) return;
-  phaseHookedGames.add(game);
-  const original = game.startBossPhase.bind(game);
-  game.startBossPhase = (boss: BossState, phase: 2 | 3): void => {
-    if ((boss.wild as string) !== 'caveWarden') {
-      original(boss, phase);
-      return;
-    }
-    const state = boss.state as string;
-    if (state === 'purified' || state === 'dead' || state === 'phase') return;
-    if (boss.phase >= phase) return;
-    const ratio = boss.hp / boss.maxHp;
-    const at = phase === 2 ? WARDEN_TUNING.phase2At : WARDEN_TUNING.phase3At;
-    if (boss.hp > 0 && ratio <= at) startCavePhase(game, boss, phase);
-  };
-}
 
 function wStateOf(b: BossState): WardenState {
   const s = wardenStates.get(b);
@@ -99,8 +81,6 @@ function faceHero(game: Game, b: BossState, dt: number, rate: number): void {
 }
 
 function createCaveBossState(game: Game, x: number, z: number): BossState {
-  registerCaveFamiliars();
-  hookPhaseDispatch(game);
   const W = WARDEN_TUNING;
   const h = game.activeHero();
   const yaw = yawFromDir(h.x - x, h.z - z);
@@ -201,13 +181,10 @@ function createCaveBossState(game: Game, x: number, z: number): BossState {
     rollLegHit: false,
     spikeTelegraphs: [],
     dustT: 0,
+    snuffPending: false,
+    rainPending: false,
   };
   wardenStates.set(b, state);
-  const prev = game.onReaction;
-  game.onReaction = (target) => {
-    if (prev) prev(target);
-    if (target === b) applyPlateBreak(game, b, 1);
-  };
   game.clearVineTelegraph();
   return b;
 }
@@ -319,9 +296,8 @@ function startCavePhase(game: Game, b: BossState, nextPhase: 2 | 3): void {
   game.vfx.burst('windBurst', { x: b.x, y: py + 1.5, z: b.z } as never, { radius: 6 });
   game.vfx.burst('solarFlare', { x: b.x, y: py + 2.2, z: b.z } as never, { radius: 5 });
   if (nextPhase === 2) {
-    const rule = game.rule as { snuffAll?: () => void; rain?: (count: number, seconds: number) => void } | null;
-    rule?.snuffAll?.();
-    rule?.rain?.(8, 6);
+    st.snuffPending = true;
+    st.rainPending = true;
     for (let i = 0; i < 2; i++) {
       const a = i * Math.PI + 0.7;
       const dx = Math.sin(a) * 5.5;
@@ -632,6 +608,17 @@ function updateCaveBoss(game: Game, b: BossState, dt: number): void {
   const W = WARDEN_TUNING;
   const st = wardenStates.get(b);
   if (!st) return;
+  if (st.snuffPending || st.rainPending) {
+    const rule = game.rule as { snuffAll?: () => void; rain?: (count: number, seconds: number) => void } | null;
+    if (st.snuffPending) {
+      st.snuffPending = false;
+      rule?.snuffAll?.();
+    }
+    if (st.rainPending) {
+      st.rainPending = false;
+      rule?.rain?.(8, 6);
+    }
+  }
   if (b.state === 'purified' || b.state === 'dead') {
     if (st.spikeTelegraphs.length > 0) clearSpikes(st);
     return;
@@ -829,4 +816,14 @@ export const CAVE_WARDEN: BossDef = {
   update: updateCaveBoss,
   damageFactor: wardenDamageFactor,
   plates: wardenPlates,
+  startPhase(game: Game, b: BossState, phase: 2 | 3): void {
+    if (b.state === 'purified' || b.state === 'dead' || b.state === 'phase') return;
+    if (b.phase >= phase) return;
+    const ratio = b.hp / b.maxHp;
+    const at = phase === 2 ? WARDEN_TUNING.phase2At : WARDEN_TUNING.phase3At;
+    if (b.hp > 0 && ratio <= at) startCavePhase(game, b, phase);
+  },
+  onReaction(game: Game, b: BossState): void {
+    applyPlateBreak(game, b, 1);
+  },
 };

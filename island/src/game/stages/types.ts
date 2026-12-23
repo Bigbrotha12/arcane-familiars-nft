@@ -39,6 +39,10 @@ export interface BossDef {
   /** Multiplies incoming damage; 1 when absent. */
   damageFactor?(game: Game, boss: BossState): number;
   plates?(boss: BossState): { left: number; total: number };
+  /** Called instead of the default phase dispatch when the boss reaches phase 2 or 3. */
+  startPhase?(game: Game, boss: BossState, phase: 2 | 3): void;
+  /** A reaction combo landed on this boss. */
+  onReaction?(game: Game, boss: BossState): void;
 }
 
 /** Systems only one stage has. Everything random in here uses its own stream, never game.rng. */

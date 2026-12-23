@@ -7,8 +7,14 @@ import path from 'node:path';
 
 const pw = createRequire(import.meta.url)(process.env.PLAYWRIGHT_DIR ?? 'playwright');
 const [base, prefix] = process.argv.slice(2);
+const cavesStage = process.env.STAGE === 'caves';
+const stageQuery = cavesStage ? '&stage=caves' : '';
 const cache = path.join(os.homedir(), '.cache/ms-playwright');
-const dir = fs.readdirSync(cache).filter((d) => /^chromium-\d+$/.test(d)).sort().at(-1);
+const dir = fs
+  .readdirSync(cache)
+  .filter((d) => /^chromium-\d+$/.test(d))
+  .sort()
+  .at(-1);
 const browser = await pw.chromium.launch({
   executablePath: path.join(cache, dir, 'chrome-linux64/chrome'),
   headless: true,
@@ -40,7 +46,7 @@ async function run(kind) {
     else await page.mouse.click(x, y);
   };
   const boons = () => page.evaluate(() => window.__game.state().boons ?? []);
-  await page.goto(`${base}/index.html?skip=1&seed=5`);
+  await page.goto(`${base}/index.html?skip=1&seed=5${stageQuery}`);
   await page.waitForFunction(() => window.__game?.state?.()?.mode === 'playing', null, { timeout: 30000 });
   await page.evaluate(() => {
     window.__game.god(true);
@@ -66,7 +72,11 @@ async function run(kind) {
     await press(`boon-card-${n - 1}`);
     await page.waitForTimeout(600);
     const have = await boons();
-    ok(`boon ${n} picked`, have.includes(want) && have.length === n, `${want} -> [${have}]`);
+    ok(
+      `boon ${n} picked`,
+      have.includes(want) && (cavesStage ? have.length >= n : have.length === n),
+      `${want} -> [${have}]`
+    );
     if (!have.includes(want)) return;
     await page.evaluate(() => window.__game.autopilot(true));
   }
@@ -78,8 +88,8 @@ async function run(kind) {
   );
   const owned = await boons();
   ok(
-    'pause lists all three owned boons',
-    pauseBoonIds.length === 3 && owned.every((id) => pauseBoonIds.includes(id)),
+    cavesStage ? 'pause lists every owned boon' : 'pause lists all three owned boons',
+    pauseBoonIds.length === owned.length && owned.every((id) => pauseBoonIds.includes(id)),
     `[${pauseBoonIds}]`
   );
   await page.screenshot({ path: `${prefix}-${kind}-pause-boons.png` });

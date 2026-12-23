@@ -1,0 +1,235 @@
+// Title -> stage map -> Crystal Caves with the autopilot -> summary -> title, three round trips.
+// node scripts/flow-run.mjs <dev-server-url> [screenshot-prefix]
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const require = createRequire(import.meta.url);
+const pw = require(process.env.PLAYWRIGHT_DIR ?? 'playwright');
+const base = (process.argv[2] ?? process.env.BASE ?? 'http://localhost:5180').replace(/\/+$/, '');
+const prefix = process.argv[3] ?? '.cache/flow/flow';
+
+const cache = path.join(os.homedir(), '.cache/ms-playwright');
+const dir = fs
+  .readdirSync(cache)
+  .filter((d) => /^chromium-\d+$/.test(d))
+  .sort()
+  .at(-1);
+const executablePath = process.env.CHROME ?? path.join(cache, dir, 'chrome-linux64/chrome');
+const browser = await pw.chromium.launch({
+  executablePath,
+  headless: true,
+  args: [
+    '--use-angle=vulkan',
+    '--enable-features=Vulkan',
+    '--ignore-gpu-blocklist',
+    '--autoplay-policy=no-user-gesture-required',
+    '--js-flags=--expose-gc',
+  ],
+});
+fs.mkdirSync(path.dirname(prefix), { recursive: true });
+const timeoutId = setTimeout(() => {
+  console.log('TIMEOUT');
+  process.exit(2);
+}, 900000);
+timeoutId.unref();
+
+const errors = [];
+const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+// Keep the dev server's HMR from reloading the page while other files are being edited.
+await context.addInitScript(() => {
+  class QuietWebSocket extends window.EventTarget {
+    constructor(url) {
+      super();
+      this.url = url;
+      this.readyState = 1;
+      setTimeout(() => this.dispatchEvent(new window.Event('open')), 0);
+    }
+    send() {}
+    close() {
+      this.readyState = 3;
+    }
+  }
+  Object.defineProperty(window, 'WebSocket', { value: QuietWebSocket, writable: true, configurable: true });
+});
+const page = await context.newPage();
+const cdp = await context.newCDPSession(page);
+await cdp.send('Performance.enable').catch(() => {});
+
+page.on('console', (m) => {
+  if (m.type() === 'error') errors.push(`console: ${m.text().slice(0, 300)}`);
+});
+page.on('pageerror', (e) => errors.push(`pageerror: ${(e.stack ?? e.message).slice(0, 500)}`));
+page.on('response', (r) => {
+  if (r.status() >= 400) errors.push(`http ${r.status()}: ${r.url()}`);
+});
+
+const sleep = (ms) => page.waitForTimeout(ms);
+let shot = 0;
+const snap = async (name) => {
+  const file = `${prefix}-${String(shot++).padStart(2, '0')}-${name}.png`;
+  await page.screenshot({ path: file });
+  return file;
+};
+const state = () => page.evaluate(() => window.__game?.state?.() ?? null);
+const waitState = async (fn, timeoutMs, label) => {
+  const end = Date.now() + timeoutMs;
+  for (;;) {
+    const s = await state();
+    if (s && fn(s)) return s;
+    if (Date.now() > end) {
+      throw new Error(`timeout waiting for ${label}: ${JSON.stringify(s)?.slice(0, 500)}`);
+    }
+    await sleep(120);
+  }
+};
+const memory = async () => {
+  await page.evaluate(() => window.gc?.());
+  await cdp.send('HeapProfiler.collectGarbage').catch(() => {});
+  await sleep(120);
+  const metrics = await cdp.send('Performance.getMetrics').catch(() => ({ metrics: [] }));
+  const map = Object.fromEntries(metrics.metrics.map((m) => [m.name, m.value]));
+  const heap = await page.evaluate(() => performance.memory?.usedJSHeapSize ?? 0);
+  return {
+    heapMB: Number((heap / (1024 * 1024)).toFixed(2)),
+    nodes: Math.round(map.Nodes ?? 0),
+    listeners: Math.round(map.JSEventListeners ?? 0),
+    documents: Math.round(map.Documents ?? 0),
+  };
+};
+
+try {
+  await page.goto(`${base}/index.html`);
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem(
+      'arcane-familiars-island-save-v1',
+      JSON.stringify({
+        tamed: [],
+        team: ['cinderKit', 'cometPup', 'rippleDrake'],
+        bestSeconds: null,
+        tutorialDone: true,
+        settings: { music: 0.7, sfx: 0.85, shake: true, quality: 'high', aim: 'auto' },
+      })
+    );
+    localStorage.setItem(
+      'arcane-familiars-island-stages-v1',
+      JSON.stringify({
+        stages: { meadow: { cleared: true, bestSeconds: 100 } },
+        tamed: [],
+        combos: [],
+        storySeen: [],
+        lastStage: 'meadow',
+      })
+    );
+  });
+  await page.reload();
+  await page.locator('[data-testid="gate-screen"]').waitFor({ state: 'visible', timeout: 45000 });
+  await sleep(700);
+  await page.keyboard.press('KeyX');
+  await page.locator('[data-testid="title-play"]').waitFor({ state: 'visible', timeout: 30000 });
+  await sleep(900);
+  await snap('title');
+
+  const roundTrips = [];
+  for (let round = 0; round < 3; round++) {
+    const startRound = Date.now();
+    await page.locator('[data-testid="title-play"]').click();
+    await page.locator('[data-testid="stage-map"]').waitFor({ state: 'visible', timeout: 15000 });
+    await sleep(500);
+    if (round === 0) await snap('stage-map');
+    await page.locator('[data-testid="map-node-caves"]').click();
+    await sleep(350);
+    if (await page.locator('[data-testid="team-screen"]').isVisible()) {
+      const startBtn = page.locator('[data-testid="team-start"]');
+      if (await startBtn.isEnabled()) {
+        if (round === 1) await snap('team-select');
+        await startBtn.click();
+      }
+    }
+    await page
+      .locator('[data-testid="story-screen"]')
+      .waitFor({ state: 'visible', timeout: 4000 })
+      .catch(() => {});
+    const storyShown = await page.locator('[data-testid="story-screen"]').isVisible();
+    if (storyShown) {
+      await sleep(500);
+      await snap('opening-story');
+      await page.keyboard.press('Escape');
+    }
+    await waitState((s) => s.mode === 'playing' && s.stage === 'caves', 30000, 'caves playing');
+    await waitState((s) => s.bridgeOpen?.[0] === true || s.director === 'combat', 6000, 'bridge open').catch(() => {});
+    await sleep(650);
+    await snap(`caves-start-${round + 1}`);
+    await page.evaluate(() => {
+      window.__game.autopilot(true);
+      window.__game.god(true);
+      window.__game.timescale(8);
+    });
+    const seen = new Set();
+    let summarySeen = false;
+    const end = Date.now() + 300000;
+    while (Date.now() < end) {
+      const s = await state();
+      if (!s) break;
+      const summaryVisible = await page
+        .locator('[data-testid="summary-title"]')
+        .isVisible()
+        .catch(() => false);
+      if (summaryVisible) {
+        summarySeen = true;
+        break;
+      }
+      const key =
+        s.mode === 'ending'
+          ? 'ending'
+          : s.director === 'boss'
+            ? 'boss'
+            : s.islet >= 1 && s.director === 'combat'
+              ? `arena-${s.islet}`
+              : null;
+      if (key && !seen.has(key)) {
+        seen.add(key);
+        console.log(`round ${round + 1}: ${key} at ${((Date.now() - startRound) / 1000).toFixed(1)}s`);
+        await sleep(450);
+        await snap(`caves-${key}-${round + 1}`);
+      }
+      await sleep(150);
+    }
+    if (!summarySeen) throw new Error(`no summary in round ${round + 1}`);
+    await sleep(900);
+    const summaryText = await page.evaluate(
+      () =>
+        document.querySelector('[data-testid="summary-screen"]')?.textContent?.replace(/\s+/g, ' ').slice(0, 400) ?? ''
+    );
+    await snap(`summary-${round + 1}`);
+    const mem = await memory();
+    await page.locator('[data-testid="summary-title"]').click();
+    await page.locator('[data-testid="title-play"]').waitFor({ state: 'visible', timeout: 30000 });
+    await sleep(900);
+    const t = await state();
+    await snap(`title-return-${round + 1}`);
+    roundTrips.push({ round: round + 1, summaryText, memory: mem, titleStage: t?.stage, titleMode: t?.mode });
+    console.log(`round ${round + 1}:`, JSON.stringify({ memory: mem, titleStage: t?.stage, titleMode: t?.mode }));
+  }
+  console.log(
+    'SUMMARY:',
+    JSON.stringify(roundTrips.map((r) => ({ round: r.round, memory: r.memory, titleStage: r.titleStage })))
+  );
+  console.log(errors.length ? `ERRORS ${JSON.stringify(errors)}` : 'NO CONSOLE ERRORS');
+  const first = roundTrips[0].memory.heapMB;
+  const last = roundTrips[roundTrips.length - 1].memory.heapMB;
+  if (last > first * 1.75 + 12) {
+    console.log(`MEMORY GREW first=${first}MB last=${last}MB`);
+    process.exitCode = 1;
+  }
+  if (errors.length) process.exitCode = 1;
+} catch (err) {
+  console.log('FLOW FAILED:', err?.message ?? err);
+  console.log(errors.length ? `ERRORS ${JSON.stringify(errors)}` : 'no console errors');
+  await snap('failure').catch(() => {});
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+}

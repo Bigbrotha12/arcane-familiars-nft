@@ -10,6 +10,17 @@ import { isCaveEnemy } from './caves/enemies.ts';
 const caveThreatScratch: CaveThreatOut = { time: Infinity, dirX: 0, dirZ: 1, sub: 0 };
 const crystalScratch: CrystalTargetOut = { x: 0, z: 0 };
 
+const CURIO_USE_RANGE = 2.0;
+const CURIO_POOL_MIN_HP = 60;
+
+interface CurioState {
+  kind: 'pool' | 'nest' | null;
+  x: number;
+  z: number;
+  islet: number;
+  used: boolean;
+}
+
 interface Threat {
   time: number;
   dirX: number;
@@ -460,7 +471,27 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
   let moveX = 0;
   let moveZ = 0;
   let crystalWalking = false;
-  if (!dodgingNow && !taming && game.stageDef.id === 'caves' && nearestEnemyD > 10) {
+  let curioWalking = false;
+  let curioHold = false;
+  const curio = (game.rule as unknown as { curio?: CurioState } | null)?.curio;
+  if (!dodgingNow && !taming && !target && curio && curio.kind && !curio.used && curio.islet === game.islet) {
+    const allowed = curio.kind === 'nest' || game.heroes.every((h) => !h.down && h.hp > CURIO_POOL_MIN_HP);
+    if (allowed) {
+      const dx = curio.x - hero.x;
+      const dz = curio.z - hero.z;
+      const cd = Math.hypot(dx, dz);
+      if (cd <= CURIO_USE_RANGE) {
+        curioHold = true;
+      } else {
+        curioWalking = true;
+        moveX = dx / cd;
+        moveZ = dz / cd;
+        frame.cursorX = hero.x + moveX * 5;
+        frame.cursorZ = hero.z + moveZ * 5;
+      }
+    }
+  }
+  if (!dodgingNow && !taming && !curioWalking && !curioHold && game.stageDef.id === 'caves' && nearestEnemyD > 10) {
     if (caveCrystalTarget(game, hero, 14, crystalScratch)) {
       const cdx = crystalScratch.x - hero.x;
       const cdz = crystalScratch.z - hero.z;
@@ -478,6 +509,8 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
     // already set from threat dir
     moveX = frame.moveX;
     moveZ = frame.moveZ;
+  } else if (curioWalking || curioHold) {
+    // walking to a curio, or holding the tame button on it
   } else if (crystalWalking) {
     // walking to an unlit crystal; moveX/moveZ already set
   } else if (target) {
@@ -599,6 +632,7 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
   }
   frame.moveX = moveX;
   frame.moveZ = moveZ;
+  if (curioHold) frame.tameHeld = true;
 
   // apply stuck check on movement toward objective
   const moved = Math.hypot(hero.x - bot.lastX, hero.z - bot.lastZ);

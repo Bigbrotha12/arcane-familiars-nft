@@ -310,6 +310,7 @@ export function triggerReaction(
   game.stats.reactions++;
   game.tutorialFlags.reacted = true;
   game.onReaction?.(target);
+  if (target.isBoss) game.stageDef.boss.onReaction?.(game, target as import('./entities.ts').BossState);
   const comboElement = nextElement ?? prevElement;
   const combo: ComboId = prevElement && nextElement ? (comboId(prevElement, nextElement) ?? kind) : kind;
   emitCombo(game, combo);

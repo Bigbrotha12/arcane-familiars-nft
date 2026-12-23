@@ -18,14 +18,24 @@ if (prefixDir && prefixDir !== '.') fs.mkdirSync(prefixDir, { recursive: true })
 const [W, H] = (process.env.SIZE ?? '844x390').split('x').map(Number);
 
 const cache = path.join(os.homedir(), '.cache/ms-playwright');
-const chromeDir = fs.readdirSync(cache).filter((d) => /^chromium-\d+$/.test(d)).sort().at(-1);
+const chromeDir = fs
+  .readdirSync(cache)
+  .filter((d) => /^chromium-\d+$/.test(d))
+  .sort()
+  .at(-1);
 const browser = await pw.chromium.launch({
   executablePath: path.join(cache, chromeDir, 'chrome-linux64/chrome'),
   headless: true,
-  args: ['--use-angle=vulkan', '--enable-features=Vulkan', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'],
+  args: [
+    '--use-angle=vulkan',
+    '--enable-features=Vulkan',
+    '--ignore-gpu-blocklist',
+    '--autoplay-policy=no-user-gesture-required',
+  ],
 });
 
 const errors = [];
+const stageQuery = process.env.STAGE === 'caves' ? '&stage=caves' : '';
 const t0 = Date.now();
 const stamp = () => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
 const ok = (name, pass, info = '') => {
@@ -158,10 +168,10 @@ async function releaseStick() {
 
 let failed = false;
 try {
-  await page.goto(`${base}/index.html?seed=17`);
+  await page.goto(`${base}/index.html?seed=17${stageQuery}`);
   await page.locator('.gate-layer').waitFor({ state: 'visible', timeout: 30000 });
   await wait(700);
-  ok('touch mode detected at start', await page.locator('.af-ui.is-touch').count() === 1);
+  ok('touch mode detected at start', (await page.locator('.af-ui.is-touch').count()) === 1);
   await snap('gate');
 
   // Gate: tap anywhere.
@@ -247,7 +257,11 @@ try {
       const n = await state();
       return n.tutorial && n.tutorial.step !== 'abilities' ? n : null;
     }, 6000);
-    ok('tutorial abilities by tapping both skills', !!advanced, advanced ? `next=${advanced.tutorial.step}` : 'timed out');
+    ok(
+      'tutorial abilities by tapping both skills',
+      !!advanced,
+      advanced ? `next=${advanced.tutorial.step}` : 'timed out'
+    );
     await wait(350);
   }
 
@@ -311,7 +325,9 @@ try {
       if (mark === active.element) {
         await setAttack(false);
         // pick a ready, standing hero of a different element
-        const slot = s.heroes.findIndex((h, i) => i !== s.activeIndex && !h.down && h.element !== mark && h.cooldowns.swap <= 0.01);
+        const slot = s.heroes.findIndex(
+          (h, i) => i !== s.activeIndex && !h.down && h.element !== mark && h.cooldowns.swap <= 0.01
+        );
         if (slot >= 0) {
           const heroEl = await center(`.hero-med[data-slot="${slot}"]`);
           await tap(heroEl.x, heroEl.y, 60);
@@ -388,7 +404,11 @@ try {
       await wait(90);
     }
     await releaseStick();
-    ok('walked over the bridge into the first fight', !!arrived, arrived ? `islet=${arrived.islet} enemies=${arrived.enemies.length}` : 'timed out');
+    ok(
+      'walked over the bridge into the first fight',
+      !!arrived,
+      arrived ? `islet=${arrived.islet} enemies=${arrived.enemies.length}` : 'timed out'
+    );
     await wait(1100);
     await snap('fight');
   }

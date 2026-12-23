@@ -3,6 +3,7 @@ import type { WebGLRenderer } from 'three';
 import type {
   AudioSystem,
   Boon,
+  ComboEntry,
   Element,
   HudState,
   Mood,
@@ -515,6 +516,11 @@ export interface StubUi extends UiSystem {
   summaryResolve: ((v: 'retry' | 'title' | 'next') => void) | null;
   pauseQueue: { action: 'resume' | 'restart' | 'title'; settings: Settings }[];
   boonPick: ((choices: Boon[]) => string) | null;
+  storyCards: StoryCard[];
+  fadeCalls: boolean[];
+  mapCalls: { stages: StageCard[]; current: StageId }[];
+  mapResult: StageId | null | undefined;
+  pauseCombos: (ComboEntry[] | undefined)[];
 }
 
 export function createStubUi(): StubUi {
@@ -547,6 +553,11 @@ export function createStubUi(): StubUi {
     summaryResolve: null,
     pauseQueue: [],
     boonPick: null,
+    storyCards: [],
+    fadeCalls: [],
+    mapCalls: [],
+    mapResult: undefined,
+    pauseCombos: [],
     onTutorialSkip: null,
     showGate(): Promise<void> {
       ui.gateCalls++;
@@ -599,21 +610,30 @@ export function createStubUi(): StubUi {
         ui.summaryResolve = resolve;
       });
     },
-    fade(_covered: boolean): Promise<void> {
+    fade(covered: boolean): Promise<void> {
+      ui.fadeCalls.push(covered);
       return Promise.resolve();
     },
-    showStory(_card: StoryCard): Promise<void> {
+    showStory(card: StoryCard): Promise<void> {
+      ui.storyCards.push(card);
       return Promise.resolve();
     },
-    showStageMap(_stages: StageCard[], current: StageId): Promise<StageId | null> {
-      return Promise.resolve(current);
+    showStageMap(stages: StageCard[], current: StageId): Promise<StageId | null> {
+      ui.mapCalls.push({
+        stages: stages.map((c) => ({ ...c, found: c.found.slice(), wilds: c.wilds.slice() })),
+        current,
+      });
+      return Promise.resolve(ui.mapResult === undefined ? current : ui.mapResult);
     },
     showPause(
       settings: Settings,
-      team: import('../../core/contracts.ts').PlayableId[]
+      team: import('../../core/contracts.ts').PlayableId[],
+      _boons: Boon[] = [],
+      combos?: ComboEntry[]
     ): Promise<{ action: 'resume' | 'restart' | 'title'; settings: Settings }> {
       ui.pauseShown.push(settings);
       ui.pauseTeams.push([...team]);
+      ui.pauseCombos.push(combos);
       const next = ui.pauseQueue.shift();
       return Promise.resolve(next ?? { action: 'resume', settings });
     },
