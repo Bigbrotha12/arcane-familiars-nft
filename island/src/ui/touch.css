@@ -666,19 +666,13 @@
 
   /* Title */
   .af-ui.is-touch .title-col {
-    left: max(14px, env(safe-area-inset-left));
     top: max(8px, env(safe-area-inset-top));
-    width: calc(100% - 28px);
-  }
-  .af-ui.is-touch .title-logo-wrap {
-    margin-left: -2px;
   }
   .af-ui.is-touch .title-logo {
     width: min(310px, 48vw);
   }
   .af-ui.is-touch .title-subtitle {
     margin-top: -8px;
-    margin-left: 30px;
   }
   .af-ui.is-touch .subtitle-body {
     font-size: 14px;

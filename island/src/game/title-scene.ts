@@ -21,9 +21,9 @@ export interface TitleView {
   readonly camZ: number;
 }
 
-const WIDE_VIEW: TitleView = { area: { x0: 2.6, x1: 7.6, z0: 0.6, z1: 4.4 }, camX: 0.2, camZ: 2.3 };
-const PHONE_VIEW: TitleView = { area: { x0: 1.9, x1: 7.6, z0: 0.8, z1: 4.1 }, camX: -1, camZ: 5.8 };
-const SMALL_PHONE_VIEW: TitleView = { area: { x0: 3.3, x1: 7.6, z0: 0.8, z1: 4 }, camX: -2.5, camZ: 5.8 };
+const WIDE_VIEW: TitleView = { area: { x0: 2.6, x1: 7.6, z0: 0.6, z1: 4.4 }, camX: 4.2, camZ: 0.3 };
+const PHONE_VIEW: TitleView = { area: { x0: 1.9, x1: 7.6, z0: 0.8, z1: 4.1 }, camX: 4.6, camZ: -1.9 };
+const SMALL_PHONE_VIEW: TitleView = { area: { x0: 3.3, x1: 7.6, z0: 0.8, z1: 4 }, camX: 6, camZ: -1.9 };
 
 export function selectTitleView(width: number, height: number): TitleView {
   if (height > 480) return WIDE_VIEW;
