@@ -39,9 +39,16 @@ import { TouchModeManager } from './touch-mode.ts';
 import type { UiControlEvent, UiControls } from './controls.ts';
 import { icon } from './icons.ts';
 
-export type UiWithControls = UiSystem & {
+export type UiWithControls = Omit<UiSystem, 'showPause'> & {
   assistAttack(info?: { wild: WildId; id: number }): void;
   controls: UiControls;
+  showPause(
+    settings: Settings,
+    team: PlayableId[],
+    boons?: Boon[],
+    combos?: ComboEntry[],
+    stage?: StageId
+  ): Promise<{ action: 'resume' | 'restart' | 'title'; settings: Settings }>;
 };
 
 export function createUi(root: HTMLElement): UiWithControls {
@@ -215,12 +222,13 @@ export function createUi(root: HTMLElement): UiWithControls {
       settings: Settings,
       team: PlayableId[],
       boons: Boon[] = [],
-      combos?: ComboEntry[]
+      combos?: ComboEntry[],
+      stage?: StageId
     ): Promise<{ action: 'resume' | 'restart' | 'title'; settings: Settings }> {
       story.cancel();
       stageMap.cancel();
       if (settings.aim !== currentAim) applyAim(settings.aim);
-      return pause.show(settings, team, boons, combos);
+      return pause.show(settings, team, boons, combos, stage);
     },
     damageVignette(strength: number): void {
       hud.damageVignette(strength);

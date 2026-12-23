@@ -198,6 +198,7 @@ export class HudView {
   private touchPause: HTMLElement;
   private touchAttack: HTMLElement;
   private touchTameBtn: HTMLButtonElement;
+  private touchTameKind: 'tame' | 'curio' | null = 'tame';
   private controlPointers = new Map<number, { el: HTMLElement; control: ControlName; slot?: number }>();
   onControl: ((event: UiControlEvent) => void) | null = null;
   private lastSwapDenied: number | null = null;
@@ -1526,6 +1527,22 @@ export class HudView {
   private syncTouchTameButton(): void {
     const active = this.lastTameActive || this.curio.active;
     this.touchTameBtn.hidden = !(this.touchMode && active);
+    const kind: 'tame' | 'curio' | null = active
+      ? this.curio.active && !this.lastTameActive
+        ? 'curio'
+        : 'tame'
+      : null;
+    if (kind === this.touchTameKind) return;
+    this.touchTameKind = kind;
+    if (kind === 'curio') {
+      this.touchTameBtn.innerHTML = `${icon('sparkle')}<span>Hold</span>`;
+      this.touchTameBtn.setAttribute('aria-label', 'Hold');
+      this.touchTameBtn.classList.add('is-curio');
+    } else {
+      this.touchTameBtn.innerHTML = `${icon('heart')}<span>Hold to tame</span>`;
+      this.touchTameBtn.setAttribute('aria-label', 'Hold to tame');
+      this.touchTameBtn.classList.remove('is-curio');
+    }
   }
 
   private updateTame(tame: HudState['tamePrompt']): void {

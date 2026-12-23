@@ -154,6 +154,7 @@ export const CAVES: StageDef = {
   enemyHpMul: 1.1,
   boss: CAVE_WARDEN,
   crystals: { kind: 'resonance', perIslet: [1, 4, 4, 4, 4] },
+  startLit: false,
   startPuddles: false,
   boons: ['longEcho', 'echoChamber', 'caveIn', 'lanternHeart'],
   createRule: () => createCavesRule(),

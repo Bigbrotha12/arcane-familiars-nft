@@ -824,6 +824,18 @@ async function warmShaders(): Promise<void> {
   }
 }
 
+/** What familiars make, in every stage, and the way down in the meadow. */
+async function createSharedViews(id: StageId, token: number): Promise<void> {
+  const [kitsMod, stairMod] = await Promise.all([
+    import('./view/kits.ts'),
+    id === 'meadow' ? import('./view/stair.ts') : null,
+  ]);
+  if (token !== prepareToken) return;
+  const viewDeps = { scene: stage.scene, world, quality };
+  kitViews = kitsMod.createKitViews(viewDeps);
+  if (stairMod) stair = stairMod.createCrystalStair(viewDeps);
+}
+
 async function prepareStage(def: StageDef): Promise<void> {
   const token = ++prepareToken;
   const ids = new Set<CreatureId>();
@@ -845,20 +857,14 @@ async function prepareStage(def: StageDef): Promise<void> {
   disposeStageViews();
   world.swap(next);
   setCreatureLighting(def.id === 'caves' ? 'cave' : 'day');
-  const viewDeps = { scene: stage.scene, world, quality };
   if (def.id === 'caves') {
+    const viewDeps = { scene: stage.scene, world, quality };
     const cavesMod = await import('./view/caves.ts');
     if (token !== prepareToken) return;
     cavesViews = cavesMod.createCavesViews(viewDeps);
   }
-  const kitsMod = await import('./view/kits.ts');
+  await createSharedViews(def.id, token);
   if (token !== prepareToken) return;
-  kitViews = kitsMod.createKitViews(viewDeps);
-  if (def.id === 'meadow') {
-    const stairMod = await import('./view/stair.ts');
-    if (token !== prepareToken) return;
-    stair = stairMod.createCrystalStair(viewDeps);
-  }
   await audio.setMusicSet(def.music);
   if (token !== prepareToken) return;
   await warmShaders();
@@ -867,7 +873,7 @@ async function prepareStage(def: StageDef): Promise<void> {
 // loading
 async function boot(): Promise<void> {
   try {
-    await loadCreatures();
+    await Promise.all([loadCreatures(), ensureCreatures([...save.tamed, ...save.team, ...(urlTeam ?? [])])]);
   } catch (err) {
     console.error('creature load failed', err);
   }
@@ -885,6 +891,8 @@ async function boot(): Promise<void> {
   heroRing.visible = false;
   stage.scene.add(heroRing);
   if (loadingEl) loadingEl.classList.add('is-gone');
+
+  void createSharedViews('meadow', prepareToken).catch((err) => console.warn('extra views skipped', err));
 
   // Quality is baked into the scene at load, so a change waits for the title screen instead of ending the run.
   let wantedQuality = quality;
@@ -1329,9 +1337,9 @@ async function boot(): Promise<void> {
       if (stair) {
         const showStair = !!run.game && run.stageId === 'meadow' && run.game.mode === 'victory';
         if (showStair) {
-          if (!stairShown) {
-            const isl = world.islets[4] ?? { x: 0, z: 0 };
-            stair.open(isl.x, isl.z);
+          if (!stairShown && run.game) {
+            const at = run.stairPoint(run.game);
+            stair.open(at.x, at.z);
             stairShown = true;
           }
           stair.update(rawDt);

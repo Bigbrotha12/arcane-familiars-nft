@@ -16,6 +16,7 @@ export const MEADOW: StageDef = {
   enemyHpMul: 1,
   boss: MEADOW_GUARDIAN,
   crystals: { kind: 'pickup', perIslet: TUNING.crystals.perIslet },
+  startLit: true,
   startPuddles: true,
   boons: [],
   createRule: null,

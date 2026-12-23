@@ -366,7 +366,8 @@ if (screen === 'gate') {
     w.__lastSettings = next;
   };
   const combos = params.has('combos') ? makeCombos() : undefined;
-  ui.showPause(settings, teamParam, [], combos).then((result) => {
+  const pauseStage: StageId = params.get('stage') === 'caves' ? 'caves' : 'meadow';
+  ui.showPause(settings, teamParam, [], combos, pauseStage).then((result) => {
     w.__lastPause = result;
   });
   w.__pauseInitial = settings;

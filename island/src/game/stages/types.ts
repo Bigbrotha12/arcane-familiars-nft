@@ -43,6 +43,8 @@ export interface BossDef {
   startPhase?(game: Game, boss: BossState, phase: 2 | 3): void;
   /** A reaction combo landed on this boss. */
   onReaction?(game: Game, boss: BossState): void;
+  /** The boss was just freed; its own warnings and leftovers go here. */
+  onFreed?(game: Game, boss: BossState): void;
 }
 
 /** Systems only one stage has. Everything random in here uses its own stream, never game.rng. */
@@ -55,6 +57,7 @@ export interface StageRule {
   onHeavySlam?(game: Game, x: number, z: number): void;
   onPerfectDodge?(game: Game, attackerId: number | null): void;
   onArenaCleared?(game: Game, islet: number): void;
+  onBossFreed?(game: Game): void;
 }
 
 export interface StageText {
@@ -89,6 +92,8 @@ export interface StageDef {
   enemyHpMul: number;
   boss: BossDef;
   crystals: { kind: 'pickup' | 'resonance'; perIslet: readonly number[] };
+  /** The start islet is awake from the beginning. */
+  startLit: boolean;
   /** Puddles that are there from the start of an arena. */
   startPuddles: boolean;
   /** Power-ups that can only be offered here. */

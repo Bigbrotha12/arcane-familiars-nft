@@ -238,6 +238,21 @@ class CavesRuleImpl implements CavesRule {
     this.curios.onArenaCleared(game, islet);
   }
 
+  /** Every crystal in the cavern answers at once, and nothing falls any more. */
+  onBossFreed(game: Game): void {
+    this.hazards.reset();
+    this.echoes.length = 0;
+    for (let i = 0; i < this.crystals.length; i++) {
+      const c = this.crystals[i]!;
+      this.litT[i] = this.litMax[i]!;
+      c.lit = 1;
+      c.flashSeq++;
+    }
+    this.updateLights(game);
+    game.world.setLights(this.lights);
+    sfx(game, 'resonance', game.activeHero().x, game.activeHero().z, 0.9, 1);
+  }
+
   curioInteraction(game: Game, hero: HeroState, held: boolean, dt: number): void {
     this.curios.update(game, hero, held, dt);
   }

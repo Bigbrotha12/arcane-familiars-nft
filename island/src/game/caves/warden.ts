@@ -826,4 +826,11 @@ export const CAVE_WARDEN: BossDef = {
   onReaction(game: Game, b: BossState): void {
     applyPlateBreak(game, b, 1);
   },
+  onFreed(game: Game, b: BossState): void {
+    const st = wStateOf(b);
+    clearSpikes(st);
+    cancelEnemyAttack(game, b);
+    st.snuffPending = false;
+    st.rainPending = false;
+  },
 };

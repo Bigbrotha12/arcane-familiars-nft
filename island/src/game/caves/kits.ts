@@ -3,7 +3,10 @@ import type { HeroState, InputFrame } from '../entities.ts';
 import { setAnim } from '../entities.ts';
 import { damageEnemy, sfx } from '../combat.ts';
 import type { Game } from '../sim.ts';
+import { TUNING } from '../tuning.ts';
 import { clamp, dist, yawFromDir } from '../util.ts';
+import { readAllyErupt } from './allies.ts';
+import type { AllyEruptProbe } from './allies.ts';
 
 export const CAVE_KITS = {
   shellSpin: {
@@ -118,7 +121,23 @@ export const CAVE_KITS = {
 
 export type CaveKitId = keyof typeof CAVE_KITS;
 
-interface GeodeEffect {
+export type KitVisualKind = 'geode' | 'tidalShell' | 'burrowHero' | 'burrowEnemy' | 'burrowAlly';
+
+interface KitVisualFields {
+  kind: KitVisualKind;
+  x: number;
+  z: number;
+  radius: number;
+  remaining: number;
+  hits: number;
+  strength: number;
+  flashSeq: number;
+  phase: number;
+}
+
+export type KitVisual = Readonly<KitVisualFields>;
+
+export interface GeodeEffect {
   ownerIndex: number;
   x: number;
   z: number;
@@ -126,18 +145,24 @@ interface GeodeEffect {
   cd: number;
   view: TelegraphView | null;
   done: boolean;
+  volleys: number;
+  flashSeq: number;
+  visual: KitVisualFields;
 }
 
-interface TidalEffect {
+export interface TidalEffect {
   casterIndex: number;
   remaining: number;
   timeLeft: number;
   view: TelegraphView | null;
   viewT: number;
   done: boolean;
+  hits: number;
+  flashSeq: number;
+  visual: KitVisualFields;
 }
 
-interface SonarEffect {
+export interface SonarEffect {
   x: number;
   z: number;
   elapsed: number;
@@ -146,19 +171,19 @@ interface SonarEffect {
   done: boolean;
 }
 
-interface HpBinding {
-  hero: HeroState;
-  value: number;
+interface EnemyBurrowVisual extends KitVisualFields {
+  ownerId: number;
 }
 
-interface KitRuntime {
-  lastTime: number;
+interface AllyBurrowVisual extends KitVisualFields {
+  ownerId: number;
+}
+
+export interface KitState {
   tidal: TidalEffect[];
   geodes: GeodeEffect[];
   sonars: SonarEffect[];
   vulnLocks: number[];
-  hpBindings: (HpBinding | null)[];
-  absorbedFull: boolean[];
   swoopTravelLeft: number[];
   swoopPhase: number[];
   geodeShardIds: Set<number>;
@@ -167,138 +192,122 @@ interface KitRuntime {
   snapX: number[];
   snapZ: number[];
   snapCount: number;
+  readonly visuals: readonly KitVisual[];
+  burrowHeroVisuals: (KitVisualFields | undefined)[];
+  burrowEnemyVisuals: EnemyBurrowVisual[];
+  burrowAllyVisuals: AllyBurrowVisual[];
+  allyProbe: AllyEruptProbe;
+  absorb(game: Game, amount: number): number;
 }
 
-const runtimes = new WeakMap<Game, KitRuntime>();
-
-function createRuntime(game: Game): KitRuntime {
-  const heroCount = game.heroes.length;
+function makeVisual(kind: KitVisualKind, radius: number): KitVisualFields {
   return {
-    lastTime: game.time,
+    kind,
+    x: 0,
+    z: 0,
+    radius,
+    remaining: 1,
+    hits: 0,
+    strength: 0,
+    flashSeq: 0,
+    phase: 0,
+  };
+}
+
+export function createKitState(): KitState {
+  return {
     tidal: [],
     geodes: [],
     sonars: [],
-    vulnLocks: new Array<number>(heroCount).fill(0),
-    hpBindings: new Array<HpBinding | null>(heroCount).fill(null),
-    absorbedFull: new Array<boolean>(heroCount).fill(false),
-    swoopTravelLeft: new Array<number>(heroCount).fill(0),
-    swoopPhase: new Array<number>(heroCount).fill(0),
+    vulnLocks: [],
+    swoopTravelLeft: [],
+    swoopPhase: [],
     geodeShardIds: new Set(),
     snapIds: [],
     snapHp: [],
     snapX: [],
     snapZ: [],
     snapCount: 0,
+    visuals: [],
+    burrowHeroVisuals: [],
+    burrowEnemyVisuals: [],
+    burrowAllyVisuals: [],
+    allyProbe: { x: 0, z: 0, progress: 0 },
+    absorb(game: Game, amount: number): number {
+      return absorbTidalDamage(game, this, amount);
+    },
   };
 }
 
-export function ensureKitRuntime(game: Game): KitRuntime {
-  let rt = runtimes.get(game);
-  if (rt) return rt;
-  rt = createRuntime(game);
-  runtimes.set(game, rt);
-  const original = game.stepFixed;
-  const runtime = rt;
-  game.stepFixed = (dt: number): void => {
-    kitStep(game, runtime, dt, original);
-  };
-  return rt;
+function resetHeroSlots(kits: KitState, count: number): void {
+  kits.vulnLocks.length = count;
+  kits.swoopTravelLeft.length = count;
+  kits.swoopPhase.length = count;
+  for (let i = 0; i < count; i++) {
+    kits.vulnLocks[i] = 0;
+    kits.swoopTravelLeft[i] = 0;
+    kits.swoopPhase[i] = 0;
+  }
 }
 
-function kitStep(game: Game, rt: KitRuntime, dt: number, run: (this: Game, dt: number) => void): void {
-  if (game.time + 1e-6 < rt.lastTime) clearRuntime(game, rt);
-  if (game.mode !== 'playing') {
-    if (hasActiveEffects(rt)) clearRuntime(game, rt);
-    run.call(game, dt);
-    rt.lastTime = game.time;
-    return;
-  }
-  tickLocksPre(game, rt, dt);
-  const geodesActive = hasActiveGeodes(rt);
-  if (geodesActive) {
-    detectGeodeHits(game, rt);
-    syncEnemySnapshot(game, rt);
-  }
-  run.call(game, dt);
-  if (game.mode !== 'playing') {
-    if (hasActiveEffects(rt)) clearRuntime(game, rt);
-    rt.lastTime = game.time;
-    return;
-  }
-  clearAbsorbedHitState(game, rt);
-  if (geodesActive || hasActiveGeodes(rt)) {
-    if (hasActiveGeodes(rt) && !consumeGeodeShardHits(game, rt)) detectGeodeHits(game, rt);
-    syncEnemySnapshot(game, rt);
-  }
-  postTick(game, rt, dt);
-  rt.lastTime = game.time;
-}
-
-function hasActiveEffects(rt: KitRuntime): boolean {
-  return rt.tidal.length > 0 || rt.geodes.length > 0 || rt.sonars.length > 0 || rt.hpBindings.some((b) => b !== null);
-}
-
-function hasActiveGeodes(rt: KitRuntime): boolean {
-  for (let i = 0; i < rt.geodes.length; i++) if (!rt.geodes[i]!.done) return true;
-  return false;
-}
-
-function clearRuntime(game: Game, rt: KitRuntime): void {
-  for (const e of rt.tidal) {
+export function clearKitState(game: Game): void {
+  const kits = game.kits;
+  if (!kits) return;
+  for (const e of kits.tidal) {
     e.done = true;
     e.view?.destroy();
     e.view = null;
   }
-  for (const g of rt.geodes) {
+  for (const g of kits.geodes) {
     g.done = true;
     g.view?.destroy();
     g.view = null;
   }
-  for (const s of rt.sonars) {
+  for (const s of kits.sonars) {
     s.done = true;
     s.view?.destroy();
     s.view = null;
   }
-  rt.tidal.length = 0;
-  rt.geodes.length = 0;
-  rt.sonars.length = 0;
-  rt.snapCount = 0;
-  rt.geodeShardIds.clear();
-  for (let i = 0; i < rt.vulnLocks.length; i++) rt.vulnLocks[i] = 0;
-  for (let i = 0; i < rt.absorbedFull.length; i++) rt.absorbedFull[i] = false;
-  restoreHpBindings(rt);
-  void game;
+  kits.tidal.length = 0;
+  kits.geodes.length = 0;
+  kits.sonars.length = 0;
+  kits.snapCount = 0;
+  kits.geodeShardIds.clear();
+  resetHeroSlots(kits, game.heroes?.length ?? 0);
+  (kits.visuals as KitVisualFields[]).length = 0;
+  kits.burrowHeroVisuals.length = 0;
+  kits.burrowEnemyVisuals.length = 0;
+  kits.burrowAllyVisuals.length = 0;
 }
 
-function clearAbsorbedHitState(game: Game, rt: KitRuntime): void {
-  for (let i = 0; i < game.heroes.length; i++) {
-    if (!rt.absorbedFull[i]) continue;
-    rt.absorbedFull[i] = false;
-    const h = game.heroes[i]!;
-    if (h.down) continue;
-    h.invuln = 0;
-    h.hurtTimer = 0;
-    if (h.anim.name === 'hurt') {
-      h.anim.name = null;
-      h.anim.seq++;
-    }
-  }
+function hasActiveLocks(kits: KitState): boolean {
+  for (let i = 0; i < kits.vulnLocks.length; i++) if (kits.vulnLocks[i]! > 0) return true;
+  return false;
 }
 
-function tickLocksPre(game: Game, rt: KitRuntime, dt: number): void {
+function hasActiveEffects(kits: KitState): boolean {
+  return kits.tidal.length > 0 || kits.geodes.length > 0 || kits.sonars.length > 0 || hasActiveLocks(kits);
+}
+
+function hasActiveGeodes(kits: KitState): boolean {
+  for (let i = 0; i < kits.geodes.length; i++) if (!kits.geodes[i]!.done) return true;
+  return false;
+}
+
+function tickLocksPre(game: Game, kits: KitState, dt: number): void {
   let locked = false;
-  for (let i = 0; i < rt.vulnLocks.length; i++) {
-    const v = rt.vulnLocks[i]!;
+  for (let i = 0; i < kits.vulnLocks.length; i++) {
+    const v = kits.vulnLocks[i]!;
     if (v > 0) {
       const next = Math.max(0, v - dt);
-      rt.vulnLocks[i] = next;
+      kits.vulnLocks[i] = next;
       if (next > 0) locked = true;
     }
   }
   if (!locked) return;
   const hero = game.activeHero();
   if (hero.down) return;
-  const lock = rt.vulnLocks[game.activeIndex] ?? 0;
+  const lock = kits.vulnLocks[game.activeIndex] ?? 0;
   if (lock <= 0) return;
   hero.invuln = 0;
   hero.shieldTimer = 0;
@@ -313,9 +322,9 @@ function tickLocksPre(game: Game, rt: KitRuntime, dt: number): void {
   game.buffers.pick = -1;
 }
 
-function tickLocksPostHero(game: Game, rt: KitRuntime): void {
+function tickLocksPostHero(game: Game, kits: KitState): void {
   for (let i = 0; i < game.heroes.length; i++) {
-    if ((rt.vulnLocks[i] ?? 0) <= 0) continue;
+    if ((kits.vulnLocks[i] ?? 0) <= 0) continue;
     const h = game.heroes[i]!;
     h.invuln = 0;
     h.shieldTimer = 0;
@@ -323,90 +332,213 @@ function tickLocksPostHero(game: Game, rt: KitRuntime): void {
 }
 
 export function isBurrowLocked(game: Game, hero: HeroState): boolean {
-  const rt = runtimes.get(game);
-  if (!rt) return false;
-  return (rt.vulnLocks[hero.index] ?? 0) > 0;
+  const kits = game.kits;
+  if (!kits) return false;
+  return (kits.vulnLocks[hero.index] ?? 0) > 0;
 }
 
-function restoreHpBindings(rt: KitRuntime): void {
-  for (let i = 0; i < rt.hpBindings.length; i++) {
-    const b = rt.hpBindings[i];
-    if (!b) continue;
-    Object.defineProperty(b.hero, 'hp', {
-      configurable: true,
-      enumerable: true,
-      writable: true,
-      value: b.value,
-    });
-    rt.hpBindings[i] = null;
-  }
-}
-
-function installHpBindings(game: Game, rt: KitRuntime): void {
-  if (rt.hpBindings.length < game.heroes.length) {
-    while (rt.hpBindings.length < game.heroes.length) rt.hpBindings.push(null);
-  }
-  for (let i = 0; i < game.heroes.length; i++) {
-    if (rt.hpBindings[i]) continue;
-    const hero = game.heroes[i]!;
-    const binding: HpBinding = { hero, value: hero.hp };
-    rt.hpBindings[i] = binding;
-    Object.defineProperty(hero, 'hp', {
-      configurable: true,
-      enumerable: true,
-      get(): number {
-        return binding.value;
-      },
-      set(next: number): void {
-        if (!(next < binding.value)) {
-          binding.value = next;
-          return;
-        }
-        let dmg = binding.value - next;
-        let absorbed = 0;
-        for (let k = 0; k < rt.tidal.length; k++) {
-          const e = rt.tidal[k]!;
-          if (e.done || e.remaining <= 0) continue;
-          const take = Math.min(e.remaining, dmg);
-          e.remaining -= take;
-          dmg -= take;
-          absorbed += take;
-          if (e.remaining <= 0) e.done = true;
-          if (dmg <= 0) break;
-        }
-        const depleted = rt.tidal.some((e) => e.done);
-        binding.value = Math.max(0, binding.value - dmg);
-        if (absorbed > 0 && dmg <= 0) rt.absorbedFull[binding.hero.index] = true;
-        if (depleted) burstDoneTidal(game, rt);
-      },
-    });
-  }
-}
-
-function burstDoneTidal(game: Game, rt: KitRuntime): void {
-  for (let i = rt.tidal.length - 1; i >= 0; i--) {
-    const e = rt.tidal[i]!;
+function burstDoneTidal(game: Game, kits: KitState): void {
+  for (let i = kits.tidal.length - 1; i >= 0; i--) {
+    const e = kits.tidal[i]!;
     if (e.done) {
       burstTidal(game, e);
-      rt.tidal.splice(i, 1);
+      kits.tidal.splice(i, 1);
     }
   }
-  if (rt.tidal.length === 0) restoreHpBindings(rt);
 }
 
 export function hasActiveTidalShell(game: Game): boolean {
-  const rt = runtimes.get(game);
-  if (!rt) return false;
-  for (let i = 0; i < rt.tidal.length; i++) if (!rt.tidal[i]!.done) return true;
+  const kits = game.kits;
+  if (!kits) return false;
+  for (let i = 0; i < kits.tidal.length; i++) if (!kits.tidal[i]!.done) return true;
   return false;
 }
 
 export function activeGeodeCount(game: Game): number {
-  const rt = runtimes.get(game);
-  if (!rt) return 0;
+  const kits = game.kits;
+  if (!kits) return 0;
   let count = 0;
-  for (let i = 0; i < rt.geodes.length; i++) if (!rt.geodes[i]!.done) count++;
+  for (let i = 0; i < kits.geodes.length; i++) if (!kits.geodes[i]!.done) count++;
   return count;
+}
+
+export function absorbHeroDamage(game: Game, _hero: HeroState, amount: number): number {
+  const kits = game.kits;
+  return kits ? kits.absorb(game, amount) : 0;
+}
+
+function absorbTidalDamage(game: Game, kits: KitState, amount: number): number {
+  if (kits.tidal.length === 0 || amount <= 0) return 0;
+  let left = amount;
+  let absorbed = 0;
+  for (let k = 0; k < kits.tidal.length && left > 0; k++) {
+    const e = kits.tidal[k]!;
+    if (e.done || e.remaining <= 0) continue;
+    const take = Math.min(e.remaining, left);
+    e.remaining -= take;
+    left -= take;
+    absorbed += take;
+    e.hits++;
+    e.flashSeq++;
+    if (e.remaining <= 0) e.done = true;
+    const v = e.visual;
+    v.hits = e.hits;
+    v.flashSeq = e.flashSeq;
+    v.strength = clamp(e.remaining / CAVE_KITS.tidalShell.absorb, 0, 1);
+  }
+  if (absorbed > 0) {
+    let anyDone = false;
+    for (let k = 0; k < kits.tidal.length; k++) {
+      if (kits.tidal[k]!.done) {
+        anyDone = true;
+        break;
+      }
+    }
+    if (anyDone) burstDoneTidal(game, kits);
+  }
+  return absorbed;
+}
+
+export function kitStepPre(game: Game, dt: number): void {
+  const kits = game.kits;
+  if (!hasActiveEffects(kits)) return;
+  tickLocksPre(game, kits, dt);
+  if (hasActiveGeodes(kits)) {
+    detectGeodeHits(game, kits);
+    syncEnemySnapshot(game, kits);
+  }
+}
+
+export function kitStepPost(game: Game, dt: number): void {
+  const kits = game.kits;
+  if (hasActiveEffects(kits)) {
+    if (hasActiveGeodes(kits)) {
+      if (!consumeGeodeShardHits(game, kits)) detectGeodeHits(game, kits);
+      syncEnemySnapshot(game, kits);
+    }
+    postTick(game, kits, dt);
+  }
+  refreshKitVisuals(game, kits);
+}
+
+function refreshKitVisuals(game: Game, kits: KitState): void {
+  const list = kits.visuals as KitVisualFields[];
+  let n = 0;
+  const geodeCfg = CAVE_KITS.geode;
+  for (let i = 0; i < kits.geodes.length; i++) {
+    const g = kits.geodes[i]!;
+    if (g.done) continue;
+    const v = g.visual;
+    v.x = g.x;
+    v.z = g.z;
+    v.radius = geodeCfg.visualRadius;
+    v.remaining = clamp(1 - g.elapsed / geodeCfg.duration, 0, 1);
+    v.hits = g.volleys;
+    v.strength = g.elapsed > geodeCfg.duration - 0.9 ? clamp((g.elapsed - (geodeCfg.duration - 0.9)) / 0.9, 0, 1) : 0;
+    v.flashSeq = g.flashSeq;
+    list[n++] = v;
+  }
+  const shellCfg = CAVE_KITS.tidalShell;
+  const anchor = game.heroes.length > 0 ? game.activeHero() : null;
+  for (let i = 0; i < kits.tidal.length; i++) {
+    const t = kits.tidal[i]!;
+    if (t.done) continue;
+    const v = t.visual;
+    if (anchor) {
+      v.x = anchor.x;
+      v.z = anchor.z;
+    }
+    v.radius = shellCfg.bubbleRadius;
+    v.remaining = clamp(t.timeLeft / shellCfg.duration, 0, 1);
+    v.hits = t.hits;
+    v.strength = clamp(t.remaining / shellCfg.absorb, 0, 1);
+    v.flashSeq = t.flashSeq;
+    list[n++] = v;
+  }
+  const heroes = game.heroes;
+  if (heroes) {
+    const burrowCfg = CAVE_KITS.burrow;
+    const heroRecs = kits.burrowHeroVisuals;
+    for (let i = 0; i < heroes.length; i++) {
+      const h = heroes[i];
+      if (!h || h.down || h.leapKind !== 'burrow') continue;
+      let v = heroRecs[i];
+      if (!v) {
+        v = makeVisual('burrowHero', burrowCfg.radius);
+        v.phase = i * 2.17 + 0.5;
+        heroRecs[i] = v;
+      }
+      v.kind = 'burrowHero';
+      v.x = h.x;
+      v.z = h.z;
+      v.radius = burrowCfg.radius;
+      v.remaining = clamp(1 - h.leapT / burrowCfg.duration, 0, 1);
+      v.hits = 0;
+      v.strength = 1.0;
+      v.flashSeq = 0;
+      list[n++] = v;
+    }
+  }
+  const enemies = game.enemies;
+  if (enemies) {
+    const enemyRecs = kits.burrowEnemyVisuals;
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i];
+      if (!e || e.wild !== 'geodig' || e.state !== 'charge' || e.attackKind !== 'burrow') continue;
+      let v: EnemyBurrowVisual | undefined;
+      for (let j = 0; j < enemyRecs.length; j++) {
+        if (enemyRecs[j]!.ownerId === e.id) {
+          v = enemyRecs[j];
+          break;
+        }
+      }
+      if (!v) {
+        v = { ...makeVisual('burrowEnemy', e.radius), ownerId: e.id };
+        enemyRecs.push(v);
+      }
+      v.kind = 'burrowEnemy';
+      v.x = e.x;
+      v.z = e.z;
+      v.radius = e.radius;
+      v.remaining = clamp(1 - e.attackT / Math.max(0.001, e.attackDur), 0, 1);
+      v.hits = 0;
+      v.strength = 1.05;
+      v.flashSeq = 0;
+      v.phase = e.id * 1.37;
+      list[n++] = v;
+    }
+  }
+  const assists = game.assists;
+  if (assists) {
+    const allyRecs = kits.burrowAllyVisuals;
+    const probe = kits.allyProbe;
+    for (let i = 0; i < assists.length; i++) {
+      const a = assists[i];
+      if (!a || !readAllyErupt(a, probe)) continue;
+      let v: AllyBurrowVisual | undefined;
+      for (let j = 0; j < allyRecs.length; j++) {
+        if (allyRecs[j]!.ownerId === a.id) {
+          v = allyRecs[j];
+          break;
+        }
+      }
+      if (!v) {
+        v = { ...makeVisual('burrowAlly', TUNING.assist.geodig.radius), ownerId: a.id };
+        allyRecs.push(v);
+      }
+      v.kind = 'burrowAlly';
+      v.x = probe.x;
+      v.z = probe.z;
+      v.radius = TUNING.assist.geodig.radius;
+      v.remaining = 1 - clamp(probe.progress, 0, 1);
+      v.hits = 0;
+      v.strength = 1.35;
+      v.flashSeq = 0;
+      v.phase = Math.floor((probe.x + probe.z) * 0.5) * 0.7;
+      list[n++] = v;
+    }
+  }
+  list.length = n;
 }
 
 function makeBubbleView(game: Game, x: number, z: number): TelegraphView {
@@ -422,7 +554,7 @@ function makeBubbleView(game: Game, x: number, z: number): TelegraphView {
 
 export function castTidalShell(game: Game, hero: HeroState): boolean {
   const cfg = CAVE_KITS.tidalShell;
-  const rt = ensureKitRuntime(game);
+  const kits = game.kits;
   hero.cooldowns.e = cfg.cooldown;
   hero.attacking = false;
   hero.vx = 0;
@@ -439,9 +571,11 @@ export function castTidalShell(game: Game, hero: HeroState): boolean {
     view: makeBubbleView(game, hero.x, hero.z),
     viewT: cfg.viewRefresh,
     done: false,
+    hits: 0,
+    flashSeq: 0,
+    visual: makeVisual('tidalShell', cfg.bubbleRadius),
   };
-  rt.tidal.push(effect);
-  installHpBindings(game, rt);
+  kits.tidal.push(effect);
   return true;
 }
 
@@ -485,7 +619,6 @@ function burstTidal(game: Game, effect: TidalEffect): void {
 
 export function castShellSpin(game: Game, hero: HeroState, aimX: number, aimZ: number): boolean {
   const cfg = CAVE_KITS.shellSpin;
-  ensureKitRuntime(game);
   let dx = aimX;
   let dz = aimZ;
   const l = Math.hypot(dx, dz);
@@ -498,7 +631,7 @@ export function castShellSpin(game: Game, hero: HeroState, aimX: number, aimZ: n
   }
   const duration = cfg.distance / cfg.speed;
   hero.cooldowns.q = cfg.cooldown;
-  hero.dashKind = 'shellSpin' as never;
+  hero.dashKind = 'shellSpin';
   hero.dashT = duration;
   hero.dashDirX = dx;
   hero.dashDirZ = dz;
@@ -603,12 +736,11 @@ export function updateShellSpin(game: Game, hero: HeroState, dt: number): void {
 
 export function castBurrow(game: Game, hero: HeroState): boolean {
   const cfg = CAVE_KITS.burrow;
-  ensureKitRuntime(game);
   hero.cooldowns.q = cfg.cooldown;
   hero.attacking = false;
   hero.vx = 0;
   hero.vz = 0;
-  hero.leapKind = 'burrow' as never;
+  hero.leapKind = 'burrow';
   hero.leapT = 0;
   hero.leapDur = cfg.duration;
   hero.leapStartX = hero.x;
@@ -657,7 +789,7 @@ export function updateBurrow(game: Game, hero: HeroState, dt: number, frame?: In
 
 function eruptBurrow(game: Game, hero: HeroState): void {
   const cfg = CAVE_KITS.burrow;
-  const rt = ensureKitRuntime(game);
+  const kits = game.kits;
   hero.leapDur = 0;
   hero.leapT = 0;
   hero.leapKind = null;
@@ -672,7 +804,7 @@ function eruptBurrow(game: Game, hero: HeroState): void {
     hero.anim.name = null;
     hero.anim.seq++;
   }
-  rt.vulnLocks[hero.index] = cfg.vulnDuration;
+  kits.vulnLocks[hero.index] = cfg.vulnDuration;
   const py = game.world.heightAt(hero.x, hero.z);
   game.vfx.burst('earthBurst', { x: hero.x, y: py + 0.2, z: hero.z } as never, { radius: cfg.radius });
   game.vfx.burst('lightBurst', { x: hero.x, y: py + 0.45, z: hero.z } as never, {
@@ -705,10 +837,10 @@ function eruptBurrow(game: Game, hero: HeroState): void {
 
 export function plantGeode(game: Game, hero: HeroState, x: number, z: number): boolean {
   const cfg = CAVE_KITS.geode;
-  const rt = ensureKitRuntime(game);
-  if (!hasActiveGeodes(rt)) {
-    rt.snapCount = 0;
-    syncEnemySnapshot(game, rt);
+  const kits = game.kits;
+  if (!hasActiveGeodes(kits)) {
+    kits.snapCount = 0;
+    syncEnemySnapshot(game, kits);
   }
   hero.cooldowns.e = cfg.cooldown;
   hero.attacking = false;
@@ -727,7 +859,7 @@ export function plantGeode(game: Game, hero: HeroState, x: number, z: number): b
     game.elementColor('light')
   );
   view.setProgress(1);
-  rt.geodes.push({
+  kits.geodes.push({
     ownerIndex: hero.index,
     x,
     z,
@@ -735,30 +867,33 @@ export function plantGeode(game: Game, hero: HeroState, x: number, z: number): b
     cd: 0,
     view,
     done: false,
+    volleys: 0,
+    flashSeq: 0,
+    visual: makeVisual('geode', cfg.visualRadius),
   });
   return true;
 }
 
-function syncEnemySnapshot(game: Game, rt: KitRuntime): void {
+function syncEnemySnapshot(game: Game, kits: KitState): void {
   const list = game.enemies;
-  while (rt.snapIds.length < list.length) {
-    rt.snapIds.push(0);
-    rt.snapHp.push(0);
-    rt.snapX.push(0);
-    rt.snapZ.push(0);
+  while (kits.snapIds.length < list.length) {
+    kits.snapIds.push(0);
+    kits.snapHp.push(0);
+    kits.snapX.push(0);
+    kits.snapZ.push(0);
   }
-  rt.snapCount = list.length;
+  kits.snapCount = list.length;
   for (let i = 0; i < list.length; i++) {
     const e = list[i]!;
-    rt.snapIds[i] = e.id;
-    rt.snapHp[i] = e.hp;
-    rt.snapX[i] = e.x;
-    rt.snapZ[i] = e.z;
+    kits.snapIds[i] = e.id;
+    kits.snapHp[i] = e.hp;
+    kits.snapX[i] = e.x;
+    kits.snapZ[i] = e.z;
   }
 }
 
-function findSnapById(rt: KitRuntime, id: number): number {
-  for (let i = 0; i < rt.snapCount; i++) if (rt.snapIds[i] === id) return i;
+function findSnapById(kits: KitState, id: number): number {
+  for (let i = 0; i < kits.snapCount; i++) if (kits.snapIds[i] === id) return i;
   return -1;
 }
 
@@ -767,28 +902,28 @@ function enemyStillExists(game: Game, id: number): boolean {
   return false;
 }
 
-function detectGeodeHits(game: Game, rt: KitRuntime): void {
-  if (!hasActiveGeodes(rt)) return;
+function detectGeodeHits(game: Game, kits: KitState): void {
+  if (!hasActiveGeodes(kits)) return;
   for (let i = 0; i < game.enemies.length; i++) {
     const e = game.enemies[i];
     if (!e) continue;
-    const idx = findSnapById(rt, e.id);
-    if (idx >= 0 && e.hp < rt.snapHp[idx]! - 1e-6) {
-      tryTriggerGeodes(game, rt, e.x, e.z);
+    const idx = findSnapById(kits, e.id);
+    if (idx >= 0 && e.hp < kits.snapHp[idx]! - 1e-6) {
+      tryTriggerGeodes(game, kits, e.x, e.z);
     }
   }
-  for (let i = 0; i < rt.snapCount; i++) {
-    const id = rt.snapIds[i]!;
+  for (let i = 0; i < kits.snapCount; i++) {
+    const id = kits.snapIds[i]!;
     if (!enemyStillExists(game, id)) {
-      tryTriggerGeodes(game, rt, rt.snapX[i]!, rt.snapZ[i]!);
+      tryTriggerGeodes(game, kits, kits.snapX[i]!, kits.snapZ[i]!);
     }
   }
 }
 
-function consumeGeodeShardHits(game: Game, rt: KitRuntime): boolean {
-  if (rt.geodeShardIds.size === 0) return false;
+function consumeGeodeShardHits(game: Game, kits: KitState): boolean {
+  if (kits.geodeShardIds.size === 0) return false;
   let impacted = false;
-  for (const id of rt.geodeShardIds) {
+  for (const id of kits.geodeShardIds) {
     let alive = false;
     for (let i = 0; i < game.projectiles.length; i++) {
       const p = game.projectiles[i]!;
@@ -798,27 +933,25 @@ function consumeGeodeShardHits(game: Game, rt: KitRuntime): boolean {
       }
     }
     if (!alive) {
-      rt.geodeShardIds.delete(id);
+      kits.geodeShardIds.delete(id);
       impacted = true;
     }
   }
   return impacted;
 }
 
-function tryTriggerGeodes(game: Game, rt: KitRuntime, hitX: number, hitZ: number): void {
+function tryTriggerGeodes(game: Game, kits: KitState, hitX: number, hitZ: number): void {
   const cfg = CAVE_KITS.geode;
-  for (let i = 0; i < rt.geodes.length; i++) {
-    const g = rt.geodes[i]!;
+  for (let i = 0; i < kits.geodes.length; i++) {
+    const g = kits.geodes[i]!;
     if (g.done || g.cd > 0) continue;
     if (dist(g.x, g.z, hitX, hitZ) > cfg.triggerRadius) continue;
-    fireGeodeShards(game, g, hitX, hitZ);
+    fireGeodeShards(game, kits, g, hitX, hitZ);
     g.cd = cfg.shardInterval;
   }
 }
 
-function fireGeodeShards(game: Game, g: GeodeEffect, tx: number, tz: number): void {
-  const rt = runtimes.get(game);
-  if (!rt) return;
+function fireGeodeShards(game: Game, kits: KitState, g: GeodeEffect, tx: number, tz: number): void {
   const cfg = CAVE_KITS.geode;
   let baseYaw = Math.atan2(tx - g.x, tz - g.z);
   if (!Number.isFinite(baseYaw) || (Math.abs(tx - g.x) < 1e-4 && Math.abs(tz - g.z) < 1e-4)) baseYaw = 0;
@@ -844,8 +977,12 @@ function fireGeodeShards(game: Game, g: GeodeEffect, tx: number, tz: number): vo
       maxT: cfg.shardRange / cfg.shardSpeed,
       homing: cfg.shardHoming,
     });
-    rt.geodeShardIds.add(spawned.id);
+    kits.geodeShardIds.add(spawned.id);
   }
+  g.volleys++;
+  g.flashSeq++;
+  g.visual.hits = g.volleys;
+  g.visual.flashSeq = g.flashSeq;
   game.vfx.burst('lightBurst', { x: g.x, y: y + 0.1, z: g.z } as never, {
     radius: cfg.visualRadius,
     color: game.elementColor('light'),
@@ -887,7 +1024,7 @@ function shatterGeode(game: Game, g: GeodeEffect): void {
 
 export function castSwoop(game: Game, hero: HeroState, aimX: number, aimZ: number): boolean {
   const cfg = CAVE_KITS.swoop;
-  const rt = ensureKitRuntime(game);
+  const kits = game.kits;
   let dx = aimX;
   let dz = aimZ;
   const l = Math.hypot(dx, dz);
@@ -900,7 +1037,7 @@ export function castSwoop(game: Game, hero: HeroState, aimX: number, aimZ: numbe
   }
   const travelTime = cfg.distance / cfg.speed;
   hero.cooldowns.q = cfg.cooldown;
-  hero.dashKind = 'swoop' as never;
+  hero.dashKind = 'swoop';
   hero.dashT = travelTime + cfg.hover;
   hero.dashDirX = dx;
   hero.dashDirZ = dz;
@@ -911,8 +1048,8 @@ export function castSwoop(game: Game, hero: HeroState, aimX: number, aimZ: numbe
   hero.vz = 0;
   hero.y = 0;
   hero.yaw = yawFromDir(dx, dz);
-  rt.swoopTravelLeft[hero.index] = cfg.distance;
-  rt.swoopPhase[hero.index] = 0;
+  kits.swoopTravelLeft[hero.index] = cfg.distance;
+  kits.swoopPhase[hero.index] = 0;
   setAnim(hero.anim, 'charge', travelTime);
   sfx(game, 'windCast', hero.x, hero.z, 0.85);
   game.vfx.burst('windBurst', { x: hero.x, y: game.world.heightAt(hero.x, hero.z) + 0.5, z: hero.z } as never, {
@@ -923,10 +1060,10 @@ export function castSwoop(game: Game, hero: HeroState, aimX: number, aimZ: numbe
 
 export function updateSwoop(game: Game, hero: HeroState, dt: number): void {
   const cfg = CAVE_KITS.swoop;
-  const rt = ensureKitRuntime(game);
-  const phase = rt.swoopPhase[hero.index] ?? 0;
+  const kits = game.kits;
+  const phase = kits.swoopPhase[hero.index] ?? 0;
   if (phase === 0) {
-    const left = rt.swoopTravelLeft[hero.index] ?? 0;
+    const left = kits.swoopTravelLeft[hero.index] ?? 0;
     const stepDist = Math.min(cfg.speed * dt, left);
     const ox = hero.x;
     const oz = hero.z;
@@ -935,7 +1072,7 @@ export function updateSwoop(game: Game, hero: HeroState, dt: number): void {
     hero.z = game.moveResZ;
     const moved = Math.hypot(hero.x - ox, hero.z - oz);
     const remaining = moved < stepDist * cfg.bounceThreshold ? 0 : Math.max(0, left - stepDist);
-    rt.swoopTravelLeft[hero.index] = remaining;
+    kits.swoopTravelLeft[hero.index] = remaining;
     hero.dashT = Math.max(0, hero.dashT - dt);
     const progress = clamp((cfg.distance - remaining) / cfg.distance, 0, 1);
     hero.y = Math.sin(progress * Math.PI * 0.5) * cfg.hoverHeight;
@@ -972,7 +1109,7 @@ export function updateSwoop(game: Game, hero: HeroState, dt: number): void {
     }
     game.damageCrystalsAt(hero.x, hero.z, cfg.radius + 0.2, cfg.damage * cfg.crystalFactor);
     if (remaining <= 0 || hero.dashT <= 0) {
-      rt.swoopPhase[hero.index] = 1;
+      kits.swoopPhase[hero.index] = 1;
       hero.dashT = cfg.hover;
       if (hero.dashHits.size >= cfg.refundHits) {
         hero.cooldowns.q = Math.max(0, hero.cooldowns.q - cfg.refund);
@@ -998,7 +1135,7 @@ export function updateSwoop(game: Game, hero: HeroState, dt: number): void {
 
 export function castSonar(game: Game, hero: HeroState): boolean {
   const cfg = CAVE_KITS.sonar;
-  const rt = ensureKitRuntime(game);
+  const kits = game.kits;
   hero.cooldowns.e = cfg.cooldown;
   hero.attacking = false;
   hero.vx = 0;
@@ -1015,7 +1152,7 @@ export function castSonar(game: Game, hero: HeroState): boolean {
     game.elementColor('wind')
   );
   view.setProgress(0);
-  rt.sonars.push({
+  kits.sonars.push({
     x: hero.x,
     z: hero.z,
     elapsed: 0,
@@ -1026,30 +1163,30 @@ export function castSonar(game: Game, hero: HeroState): boolean {
   return true;
 }
 
-function postTick(game: Game, rt: KitRuntime, dt: number): void {
-  postTickTidal(game, rt, dt);
-  postTickGeodes(game, rt, dt);
-  postTickSonars(game, rt, dt);
-  tickLocksPostHero(game, rt);
+function postTick(game: Game, kits: KitState, dt: number): void {
+  postTickTidal(game, kits, dt);
+  postTickGeodes(game, kits, dt);
+  postTickSonars(game, kits, dt);
+  tickLocksPostHero(game, kits);
 }
 
-function postTickTidal(game: Game, rt: KitRuntime, dt: number): void {
-  if (rt.tidal.length === 0) return;
+function postTickTidal(game: Game, kits: KitState, dt: number): void {
+  if (kits.tidal.length === 0) return;
   const cfg = CAVE_KITS.tidalShell;
   const activeHero = game.activeHero();
-  for (let i = rt.tidal.length - 1; i >= 0; i--) {
-    const e = rt.tidal[i]!;
+  for (let i = kits.tidal.length - 1; i >= 0; i--) {
+    const e = kits.tidal[i]!;
     if (e.done) {
       e.view?.destroy();
       e.view = null;
-      rt.tidal.splice(i, 1);
+      kits.tidal.splice(i, 1);
       continue;
     }
     e.timeLeft -= dt;
     if (e.timeLeft <= 0) {
       e.done = true;
       burstTidal(game, e);
-      rt.tidal.splice(i, 1);
+      kits.tidal.splice(i, 1);
       continue;
     }
     e.viewT -= dt;
@@ -1059,16 +1196,15 @@ function postTickTidal(game: Game, rt: KitRuntime, dt: number): void {
       e.view = makeBubbleView(game, activeHero.x, activeHero.z);
     }
   }
-  if (rt.tidal.length === 0) restoreHpBindings(rt);
 }
 
-function postTickGeodes(game: Game, rt: KitRuntime, dt: number): void {
-  if (rt.geodes.length === 0) return;
+function postTickGeodes(game: Game, kits: KitState, dt: number): void {
+  if (kits.geodes.length === 0) return;
   const cfg = CAVE_KITS.geode;
-  for (let i = rt.geodes.length - 1; i >= 0; i--) {
-    const g = rt.geodes[i]!;
+  for (let i = kits.geodes.length - 1; i >= 0; i--) {
+    const g = kits.geodes[i]!;
     if (g.done) {
-      rt.geodes.splice(i, 1);
+      kits.geodes.splice(i, 1);
       continue;
     }
     g.elapsed += dt;
@@ -1076,22 +1212,22 @@ function postTickGeodes(game: Game, rt: KitRuntime, dt: number): void {
     g.cd = nextCd <= 1e-6 ? 0 : nextCd;
     if (g.elapsed >= cfg.duration) {
       shatterGeode(game, g);
-      rt.geodes.splice(i, 1);
+      kits.geodes.splice(i, 1);
     }
   }
-  if (rt.geodes.length === 0) {
-    rt.snapCount = 0;
-    rt.geodeShardIds.clear();
+  if (kits.geodes.length === 0) {
+    kits.snapCount = 0;
+    kits.geodeShardIds.clear();
   }
 }
 
-function postTickSonars(game: Game, rt: KitRuntime, dt: number): void {
-  if (rt.sonars.length === 0) return;
+function postTickSonars(game: Game, kits: KitState, dt: number): void {
+  if (kits.sonars.length === 0) return;
   const cfg = CAVE_KITS.sonar;
-  for (let i = rt.sonars.length - 1; i >= 0; i--) {
-    const s = rt.sonars[i]!;
+  for (let i = kits.sonars.length - 1; i >= 0; i--) {
+    const s = kits.sonars[i]!;
     if (s.done) {
-      rt.sonars.splice(i, 1);
+      kits.sonars.splice(i, 1);
       continue;
     }
     s.elapsed += dt;
@@ -1127,7 +1263,7 @@ function postTickSonars(game: Game, rt: KitRuntime, dt: number): void {
       s.done = true;
       s.view?.destroy();
       s.view = null;
-      rt.sonars.splice(i, 1);
+      kits.sonars.splice(i, 1);
     }
   }
 }

@@ -65,6 +65,16 @@ export function buildMapSlots(cards: readonly StageCard[], current: StageId): Ma
   return slots;
 }
 
+/** Last slot the player has travelled to: the current stage or the furthest unlocked one. */
+export function mapTravelStop(slots: readonly MapSlot[]): number {
+  let stop = -1;
+  for (const slot of slots) {
+    if (slot.kind !== 'stage') continue;
+    if (slot.current || slot.unlocked) stop = Math.max(stop, slot.index);
+  }
+  return stop;
+}
+
 export function initialMapFocus(slots: readonly MapSlot[], current: StageId): number {
   const named = slots.findIndex((s) => s.kind === 'stage' && s.id === current);
   if (named >= 0) return named;

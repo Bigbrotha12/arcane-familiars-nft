@@ -29,8 +29,23 @@ interface CaveAllyState {
   eruptView: TelegraphView | null;
 }
 
+export interface AllyEruptProbe {
+  x: number;
+  z: number;
+  progress: number;
+}
+
 const allyStates = new WeakMap<AssistState, CaveAllyState>();
 const tmpPos = new Vector3();
+
+export function readAllyErupt(a: AssistState, out: AllyEruptProbe): boolean {
+  const st = allyStates.get(a);
+  if (!st || st.kind !== 'geodig' || !st.eruptActive) return false;
+  out.x = st.eruptX;
+  out.z = st.eruptZ;
+  out.progress = Math.min(1, st.eruptT / Math.max(0.001, st.eruptDelay));
+  return true;
+}
 
 function stateOf(a: AssistState): CaveAllyState {
   let s = allyStates.get(a);

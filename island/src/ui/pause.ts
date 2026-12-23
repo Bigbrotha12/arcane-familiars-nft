@@ -1,4 +1,4 @@
-import type { AimMode, Boon, ComboEntry, PlayableId, Settings } from '../core/contracts.ts';
+import type { AimMode, Boon, ComboEntry, PlayableId, Settings, StageId } from '../core/contracts.ts';
 import type { KeyMode } from './keys.ts';
 import { cloneSettings, focusableIn } from './dom.ts';
 import { createPadListener, type PadAction } from './gamepad.ts';
@@ -8,6 +8,7 @@ import { guideBackButtonMarkup, guideMarkup } from './guide.ts';
 import { STARTER_ORDER, elementInfo } from './data.ts';
 import { boonIconName, RARITY_LABEL } from './boonMeta.ts';
 import { buildComboBook, comboCountLabel } from './combo-logic.ts';
+import { pauseSubtitle } from './stage-meta.ts';
 
 type PauseResult = { action: 'resume' | 'restart' | 'title'; settings: Settings };
 
@@ -30,6 +31,7 @@ export class PauseScreen {
   private qualityBtn: HTMLButtonElement;
   private fullscreenBtn: HTMLButtonElement;
   private fullscreenLabel: HTMLElement;
+  private subEl: HTMLElement;
   private boonsList: HTMLElement;
   private pauseSide: HTMLElement;
   private combosSection: HTMLElement;
@@ -175,6 +177,7 @@ export class PauseScreen {
     this.qualityBtn = this.layer.querySelector('[data-testid="settings-quality"]') as HTMLButtonElement;
     this.fullscreenBtn = this.layer.querySelector('[data-testid="pause-fullscreen"]') as HTMLButtonElement;
     this.fullscreenLabel = this.fullscreenBtn.querySelector('.fs-label') as HTMLElement;
+    this.subEl = this.layer.querySelector('.pause-sub') as HTMLElement;
     this.boonsList = this.layer.querySelector('.pause-boon-list') as HTMLElement;
     this.pauseSide = this.layer.querySelector('.pause-side') as HTMLElement;
     this.combosSection = this.layer.querySelector('.pause-combos') as HTMLElement;
@@ -382,7 +385,8 @@ export class PauseScreen {
     settings: Settings,
     team: PlayableId[] = STARTER_ORDER,
     boons: Boon[] = [],
-    combos?: ComboEntry[]
+    combos?: ComboEntry[],
+    stage: StageId = 'meadow'
   ): Promise<PauseResult> {
     if (this.resolve) {
       const result: PauseResult = { action: 'resume', settings: cloneSettings(this.settings) };
@@ -393,6 +397,7 @@ export class PauseScreen {
     this.team = Array.isArray(team) && team.length > 0 ? team.slice(0, 3) : [...STARTER_ORDER];
     this.boons = Array.isArray(boons) ? boons.slice() : [];
     this.combos = Array.isArray(combos) ? combos.slice(0, 10) : undefined;
+    this.subEl.textContent = pauseSubtitle(stage);
     this.guideMode = this.layer.closest('.is-touch') ? 'touch' : this.settings.aim;
     this.view = 'main';
     this.viewMain.hidden = false;

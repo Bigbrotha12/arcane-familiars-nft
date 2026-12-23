@@ -49,12 +49,12 @@ describe('curio prompt wording', () => {
     expect(curioPromptSentence(text, 'mouse')).toContain('Hold F:');
     expect(curioButtonLabel('auto')).toBe('F');
   });
-  it('names the Tame button in touch mode', () => {
-    expect(curioPromptSentence(text, 'touch')).toContain('Hold Tame:');
-    expect(curioButtonLabel('touch')).toBe('Tame');
+  it('names the button in touch mode', () => {
+    expect(curioPromptSentence(text, 'touch')).toBe('Hold the button: a small familiar joins you for this run.');
+    expect(curioButtonLabel('touch')).toBe('the button');
   });
   it('adds the right button when the sentence does not mention one', () => {
     expect(curioPromptSentence('The nest hums softly.', 'auto')).toContain('Hold F');
-    expect(curioPromptSentence('The nest hums softly.', 'touch')).toContain('Hold Tame');
+    expect(curioPromptSentence('The nest hums softly.', 'touch')).toContain('Hold the button');
   });
 });

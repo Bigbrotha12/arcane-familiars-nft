@@ -822,8 +822,11 @@ export function damageHero(
   if (alive <= 1 && hero.hp < hero.maxHp * TUNING.lastStandingThreshold) {
     amount *= TUNING.lastStandingDamageMul;
   }
+  const absorbed = game.kits ? game.kits.absorb(game, amount) : 0;
+  const taken = amount - absorbed;
   game.stats.damageTakenBySource[source] = (game.stats.damageTakenBySource[source] ?? 0) + amount;
-  if (hero.hp - amount <= 0 && game.boons.has('stoneheart') && !game.stoneheartUsed) {
+  if (absorbed > 0 && taken <= 0) return 'hit';
+  if (hero.hp - taken <= 0 && game.boons.has('stoneheart') && !game.stoneheartUsed) {
     game.stoneheartUsed = true;
     hero.hp = 1;
     hero.invuln = TUNING.boons.stoneheartInvuln;
@@ -849,7 +852,7 @@ export function damageHero(
     }
     return 'stoneheart';
   }
-  hero.hp -= amount;
+  hero.hp -= taken;
   game.stats.hurtCount++;
   hero.invuln = TUNING.mercyInvuln;
   hero.hurtTimer = TUNING.hurtStagger;
@@ -859,7 +862,7 @@ export function damageHero(
   hero.anim.name = 'hurt';
   hero.anim.duration = 0.28;
   hero.anim.seq++;
-  game.vignette = Math.max(game.vignette, clamp(0.45 + amount / 45, 0.45, 1));
+  game.vignette = Math.max(game.vignette, clamp(0.45 + taken / 45, 0.45, 1));
   if (opts.knockback) {
     const dx = opts.dirX ?? 0;
     const dz = opts.dirZ ?? 0;
@@ -1115,6 +1118,8 @@ export function purifyBoss(game: Game, b: import('./entities.ts').BossState): vo
   game.shake(0.6);
   game.stage?.hitStop(200);
   reviveAllDown(game, TUNING.reviveOnClear, 'clear');
+  game.stageDef.boss.onFreed?.(game, b);
+  game.rule?.onBossFreed?.(game);
   game.events.push({ type: 'bossPurified' });
   game.mode = 'victory';
   game.finishT = 0;

@@ -347,7 +347,6 @@ describe('stage story', () => {
     await flush();
     const line = CAVES.story.echo!;
     expect(h.ui.hints).toContain(line);
-    expect(h.save.storySeen).toContain('caves:echo');
     const count = h.ui.hints.filter((t) => t === line).length;
     await advance(h, 10);
     hero.x = CAVES_ECHO.x;

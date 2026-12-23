@@ -30,6 +30,22 @@ export function stageGuardian(id: StageId | string): string {
   return stageMeta(id)?.guardian ?? `${stageDisplayName(id)} Guardian`;
 }
 
+const STAGE_PLACES: Record<string, string> = {
+  meadow: 'meadow',
+  caves: 'caves',
+  ember: 'hollow',
+  frostpeak: 'peak',
+  shadow: 'forest',
+};
+
+export function stagePlace(id: StageId | string | null | undefined): string {
+  return STAGE_PLACES[String(id ?? 'meadow')] ?? 'meadow';
+}
+
+export function pauseSubtitle(stage?: StageId | null): string {
+  return `Take a breath. The ${stagePlace(stage ?? 'meadow')} will wait.`;
+}
+
 export function guardianBefore(slotIndex: number): string {
   if (slotIndex <= 0) return STAGE_SEQUENCE[0].guardian;
   return STAGE_SEQUENCE[Math.min(slotIndex - 1, STAGE_SEQUENCE.length - 1)].guardian;

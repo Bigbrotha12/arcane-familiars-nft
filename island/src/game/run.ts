@@ -161,6 +161,9 @@ export class RunFlow {
   private unlockedThisRun: WildId[] = [];
   private arenaRemovedBase = 0;
   private bloomSent = 0;
+  /** The start islet of a dark stage stays dim until its crystal is woken. */
+  private startAwake = true;
+  private echoShown = false;
   private loadId = 0;
   private loading = false;
   private postFade: (() => void) | null = null;
@@ -662,8 +665,10 @@ export class RunFlow {
     world.reset();
     world.setBarrier(null);
     for (let i = 0; i < 5; i++) {
-      world.setIsletBloom(i, i < islet || (islet === 0 && i === 0) ? 1 : 0);
+      world.setIsletBloom(i, i < islet || (islet === 0 && i === 0 && def.startLit) ? 1 : 0);
     }
+    this.startAwake = def.startLit || islet > 0;
+    this.echoShown = false;
     stage.setMood(islet >= 4 ? def.moods.boss : def.moods.explore);
     void audio.setMusicSet(def.music);
     audio.setMusic(islet >= 4 ? 'boss' : 'explore');
@@ -700,6 +705,7 @@ export class RunFlow {
     if (wantsOpening) {
       this.mode = 'story';
       this.transitioning = false;
+      ui.showHud(false);
       this.storyTime = 0;
       if (islet > 0) {
         game.placeAtIslet(islet);
@@ -735,6 +741,7 @@ export class RunFlow {
     const done = (): void => {
       if (this.gen !== gen || this.game !== game) return;
       markStorySeen(this.deps.save, `${def.id}:opening`);
+      ui.showHud(true);
       after();
     };
     Promise.resolve()
@@ -941,6 +948,7 @@ export class RunFlow {
         (this.deps.forceStory || (!this.autopilot && !this.tutorialActive && !this.runTutorial && !this.runSkipped));
       if (showStory) {
         this.endingStoryDone = false;
+        ui.showHud(false);
         void this.playFreedStory(game, this.gen, this.stageDef);
       }
     } else {
@@ -948,6 +956,16 @@ export class RunFlow {
       ui.banner(this.stageDef.text.defeatTitle, this.stageDef.text.defeatSub, 'boss');
       audio.setMusic('defeat');
     }
+  }
+
+  /** Where the way down opens: clear of the freed guardian, on the boss islet. */
+  stairPoint(game: Game): { x: number; z: number } {
+    const isl = game.isletCenter(4);
+    const b = game.boss;
+    if (!b) return { x: isl.x, z: isl.z };
+    // Beside the guardian, towards the middle: straight in front would hide behind the speech card.
+    const side = b.x > isl.x ? -1 : 1;
+    return { x: b.x + side * 6, z: b.z + 0.8 };
   }
 
   private async playFreedStory(game: Game, gen: number, def: StageDef): Promise<void> {
@@ -1085,7 +1103,9 @@ export class RunFlow {
           .filter((def): def is NonNullable<typeof def> => !!def)
           .map(publicBoon)
       : [];
-    const res = await this.guard(ui.showPause({ ...save.settings }, this.team.slice(), boons, comboBook(save.combos)));
+    const res = await this.guard(
+      ui.showPause({ ...save.settings }, this.team.slice(), boons, comboBook(save.combos), this.stageId)
+    );
     if (this.game) this.game.paused = false;
     if (!res.ok || this.gen !== gen) return;
     const out = res.value;
@@ -1199,6 +1219,10 @@ export class RunFlow {
 
   /** Raises the islet bloom as enemies are beaten or tamed; the clear sends the full wave. */
   private updateBloomProgress(game: Game): void {
+    if (!this.startAwake && cavesRule(game)?.crystals.some((c) => c.islet === 0 && c.lit > 0)) {
+      this.startAwake = true;
+      this.deps.world.setIsletBloom(0, 1);
+    }
     let target: number;
     if (game.director.state === 'combat' && game.islet >= 1 && game.islet <= 3 && this.arenaTotal > 0) {
       const removed = game.stats.defeated + game.stats.tamed.length - this.arenaRemovedBase;
@@ -1303,12 +1327,11 @@ export class RunFlow {
 
   private checkEcho(game: Game): void {
     if (this.stageDef.id !== 'caves' || !this.stageDef.story.echo || this.tutorialActive) return;
-    const key = `${this.stageDef.id}:echo`;
-    if (this.deps.save.storySeen.includes(key)) return;
+    if (this.echoShown || game.islet !== 0) return;
     const h = game.activeHero();
     if (h.down) return;
     if (Math.hypot(h.x - CAVES_ECHO.x, h.z - CAVES_ECHO.z) <= ECHO_HINT_RANGE) {
-      markStorySeen(this.deps.save, key);
+      this.echoShown = true;
       this.queueNotice(this.stageDef.story.echo, 5.5);
     }
   }
@@ -1456,7 +1479,7 @@ export class RunFlow {
         ? 'Swap to react!'
         : `Wave ${game.director.waveIndex + 1}/${game.director.waveTotal} · defeat or tame`;
     } else if (game.director.state === 'boss') {
-      objective = this.stageDef.text.bossObjective;
+      objective = this.mode === 'ending' ? '' : this.stageDef.text.bossObjective;
     } else if (game.director.state === 'cleared') {
       objective =
         curioAvailable && curio?.kind ? `The ${curioName(curio.kind)} glows nearby` : this.stageDef.text.clearing;
@@ -1662,7 +1685,10 @@ export class RunFlow {
       // cinematic framing toward the boss
       if (this.outcomeWon && game.boss) {
         const b = game.boss;
-        this.camTarget.set(b.x, this.deps.world.heightAt(b.x, b.z) + 2.4, b.z);
+        const s = this.stageDef.id === 'meadow' ? this.stairPoint(game) : b;
+        const cx = b.x + (s.x - b.x) * 0.45;
+        const cz = b.z + (s.z - b.z) * 0.45;
+        this.camTarget.set(cx, this.deps.world.heightAt(b.x, b.z) + 2.4, cz);
         this.deps.stage.follow(this.camTarget, 1.5);
       } else if (game.boss) {
         const b = game.boss;
@@ -1700,6 +1726,11 @@ export class RunFlow {
       return null;
     }
   }
+}
+
+function cavesRule(game: Game): { crystals: readonly { islet: number; lit: number }[] } | null {
+  const rule = game.rule as { crystals?: readonly { islet: number; lit: number }[] } | null;
+  return rule?.crystals ? { crystals: rule.crystals } : null;
 }
 
 function curioOf(game: Game): {

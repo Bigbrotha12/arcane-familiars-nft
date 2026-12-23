@@ -1,8 +1,6 @@
 import * as THREE from 'three';
 import type { Game } from '../game/sim.ts';
-import type { EnemyState, HeroState } from '../game/entities.ts';
 import { CAVE_KITS } from '../game/caves/kits.ts';
-import { TUNING } from '../game/tuning.ts';
 import { mulberry32 } from '../game/util.ts';
 import {
   ColorWriter,
@@ -283,6 +281,7 @@ interface GeodeEntry {
   flash: number;
   phase: number;
   sparkT: number;
+  lastSeq: number;
 }
 
 export function createKitViews(deps: ViewDeps): StageViews {
@@ -294,10 +293,8 @@ export function createKitViews(deps: ViewDeps): StageViews {
   const uTime = { value: 0 };
   const rng = mulberry32(0x1c1175);
 
-  const geodeRadius = CAVE_KITS.geode.visualRadius;
   const geodeDuration = CAVE_KITS.geode.duration;
   const bubbleRadius = CAVE_KITS.tidalShell.bubbleRadius;
-  const allyRadius = TUNING.assist.geodig.radius;
 
   // --- burrow mounds ---
   const moundMat = new THREE.ShaderMaterial({
@@ -368,16 +365,19 @@ export function createKitViews(deps: ViewDeps): StageViews {
 
   const geodeEntries: GeodeEntry[] = [];
   for (let i = 0; i < GEODE_CAP; i++) {
-    geodeEntries.push({ active: false, x: 0, z: 0, age: 0, fade: 0, seen: false, flash: 0, phase: 0, sparkT: 0 });
+    geodeEntries.push({
+      active: false,
+      x: 0,
+      z: 0,
+      age: 0,
+      fade: 0,
+      seen: false,
+      flash: 0,
+      phase: 0,
+      sparkT: 0,
+      lastSeq: 0,
+    });
   }
-  const foundGeodeX = new Float32Array(GEODE_CAP);
-  const foundGeodeZ = new Float32Array(GEODE_CAP);
-  const foundAllyX = new Float32Array(2);
-  const foundAllyZ = new Float32Array(2);
-  const foundAllyP = new Float32Array(2);
-  let bubbleFound = false;
-  let bubbleX = 0;
-  let bubbleZ = 0;
   let bubbleFade = 0;
   let time = 0;
   let disposed = false;
@@ -426,7 +426,6 @@ export function createKitViews(deps: ViewDeps): StageViews {
       e.flash = 0;
     }
     bubbleFade = 0;
-    bubbleFound = false;
     bubble.visible = false;
     mounds.geo.instanceCount = 0;
     mounds.mesh.visible = false;
@@ -443,76 +442,29 @@ export function createKitViews(deps: ViewDeps): StageViews {
       uTime.value = time;
       root.visible = true;
 
-      // --- scan friendly VFX ground circles for kit objects ---
+      // --- kit state visuals ---
       let geodeCount = 0;
-      let allyCount = 0;
-      bubbleFound = false;
-      const vfxRoot = (game.vfx as unknown as { root?: THREE.Object3D } | undefined)?.root;
-      if (vfxRoot && vfxRoot.children) {
-        const children = vfxRoot.children;
-        for (let i = 0; i < children.length; i++) {
-          const mesh = children[i] as THREE.Mesh;
-          if (!mesh || !mesh.isMesh || !mesh.visible) continue;
-          const mat = mesh.material as THREE.ShaderMaterial;
-          const u = mat?.uniforms;
-          if (!u || !u.uMode || !u.uCenter || !u.uDims || !u.uFriendly || !u.uAlpha) continue;
-          if (u.uMode.value !== 0 || u.uFriendly.value < 0.5 || u.uAlpha.value < 0.5) continue;
-          const radius = u.uDims.value.x as number;
-          const cx = u.uCenter.value.x as number;
-          const cz = u.uCenter.value.y as number;
-          if (Math.abs(radius - geodeRadius) < 0.035) {
-            if (geodeCount < GEODE_CAP) {
-              foundGeodeX[geodeCount] = cx;
-              foundGeodeZ[geodeCount] = cz;
-              geodeCount++;
-            }
-          } else if (Math.abs(radius - bubbleRadius) < 0.035) {
-            bubbleFound = true;
-            bubbleX = cx;
-            bubbleZ = cz;
-          } else if (Math.abs(radius - allyRadius) < 0.035) {
-            if (allyCount < 2) {
-              foundAllyX[allyCount] = cx;
-              foundAllyZ[allyCount] = cz;
-              foundAllyP[allyCount] = clamp(u.uProgress?.value ?? 0.5, 0, 1);
-              allyCount++;
-            }
-          }
-        }
-      }
-
-      // --- burrow mounds ---
+      let bubbleFound = false;
+      let bubbleX = 0;
+      let bubbleZ = 0;
       moundCount = 0;
-      const heroes = game.heroes;
-      if (heroes) {
-        for (let i = 0; i < heroes.length; i++) {
-          const h = heroes[i] as HeroState;
-          if (!h || h.down) continue;
-          if ((h.leapKind as string) === 'burrow') {
-            addMound(h.x, h.z, 0.95, i * 2.17 + 0.5, 1.0);
+      const kitVisuals = game.kits?.visuals;
+      if (kitVisuals) {
+        for (let i = 0; i < kitVisuals.length; i++) {
+          const v = kitVisuals[i]!;
+          if (v.kind === 'burrowHero') {
+            addMound(v.x, v.z, 0.95, v.phase, v.strength);
+          } else if (v.kind === 'burrowEnemy') {
+            const scale = 0.82 * (v.radius / 0.65);
+            addMound(v.x, v.z, clamp(scale, 0.7, 1.3), v.phase, v.strength);
+          } else if (v.kind === 'burrowAlly') {
+            addMound(v.x, v.z, 0.86 + (1 - clamp(v.remaining, 0, 1)) * 0.26, v.phase, v.strength);
+          } else if (v.kind === 'tidalShell') {
+            bubbleFound = true;
+            bubbleX = v.x;
+            bubbleZ = v.z;
           }
         }
-      }
-      const enemies = game.enemies;
-      if (enemies) {
-        for (let i = 0; i < enemies.length; i++) {
-          const e = enemies[i] as EnemyState;
-          if (!e) continue;
-          if (e.wild === 'geodig' && e.state === 'charge' && e.attackKind === 'burrow') {
-            const scale = 0.82 * (e.radius / 0.65);
-            addMound(e.x, e.z, clamp(scale, 0.7, 1.3), e.id * 1.37, 1.05);
-          }
-        }
-      }
-      for (let i = 0; i < allyCount; i++) {
-        const p = foundAllyP[i]!;
-        addMound(
-          foundAllyX[i]!,
-          foundAllyZ[i]!,
-          0.86 + p * 0.26,
-          Math.floor((foundAllyX[i]! + foundAllyZ[i]!) * 0.5) * 0.7,
-          1.35
-        );
       }
       mounds.geo.instanceCount = moundCount;
       mounds.mesh.visible = moundCount > 0;
@@ -530,52 +482,47 @@ export function createKitViews(deps: ViewDeps): StageViews {
           e.flash = Math.max(0, e.flash - dt * 5.5);
         }
       }
-      for (let i = 0; i < geodeCount; i++) {
-        const x = foundGeodeX[i]!;
-        const z = foundGeodeZ[i]!;
-        let entry: GeodeEntry | null = null;
-        for (let k = 0; k < GEODE_CAP; k++) {
-          const e = geodeEntries[k]!;
-          if (e.active && !e.seen && Math.hypot(e.x - x, e.z - z) < 0.4) {
-            entry = e;
-            break;
-          }
-        }
-        if (!entry) {
+      if (kitVisuals) {
+        for (let i = 0; i < kitVisuals.length; i++) {
+          const v = kitVisuals[i]!;
+          if (v.kind !== 'geode') continue;
+          if (geodeCount >= GEODE_CAP) break;
+          const x = v.x;
+          const z = v.z;
+          const ordinal = geodeCount;
+          geodeCount++;
+          let entry: GeodeEntry | null = null;
           for (let k = 0; k < GEODE_CAP; k++) {
             const e = geodeEntries[k]!;
-            if (!e.active) {
+            if (e.active && !e.seen && Math.hypot(e.x - x, e.z - z) < 0.4) {
               entry = e;
-              entry.active = true;
-              entry.x = x;
-              entry.z = z;
-              entry.age = 0;
-              entry.fade = 1;
-              entry.flash = 1;
-              entry.phase = hash01(i + 3, 17) * TAU;
-              entry.sparkT = 0;
+              if (v.flashSeq !== e.lastSeq) e.flash = Math.max(e.flash, 1);
               break;
             }
           }
-        }
-        if (entry) {
-          entry.x = x;
-          entry.z = z;
-          entry.seen = true;
-          entry.fade = 1;
-        }
-      }
-      // Pulse when the geode fires shards.
-      const projectiles = game.projectiles;
-      if (projectiles) {
-        for (let p = 0; p < projectiles.length; p++) {
-          const pr = projectiles[p]!;
-          if (pr.kind !== 'shard' || pr.dead) continue;
-          if (pr.t > 0.09) continue;
-          for (let k = 0; k < GEODE_CAP; k++) {
-            const e = geodeEntries[k]!;
-            if (!e.active) continue;
-            if (Math.hypot(pr.x - e.x, pr.z - e.z) < 1.3) e.flash = Math.max(e.flash, 1);
+          if (!entry) {
+            for (let k = 0; k < GEODE_CAP; k++) {
+              const e = geodeEntries[k]!;
+              if (!e.active) {
+                entry = e;
+                entry.active = true;
+                entry.x = x;
+                entry.z = z;
+                entry.age = 0;
+                entry.fade = 1;
+                entry.flash = 1;
+                entry.phase = hash01(ordinal + 3, 17) * TAU;
+                entry.sparkT = 0;
+                break;
+              }
+            }
+          }
+          if (entry) {
+            entry.x = x;
+            entry.z = z;
+            entry.seen = true;
+            entry.fade = 1;
+            entry.lastSeq = v.flashSeq;
           }
         }
       }
@@ -639,14 +586,8 @@ export function createKitViews(deps: ViewDeps): StageViews {
       // --- tidal bubble ---
       bubbleFade = clamp(bubbleFade + (bubbleFound ? dt : -dt) / 0.14, 0, 1);
       if (bubbleFade > 0.001) {
-        const activeIndex = Number.isFinite(game.activeIndex) ? game.activeIndex : 0;
-        const hero = heroes?.[activeIndex] ?? heroes?.[0];
-        let bx = bubbleX;
-        let bz = bubbleZ;
-        if (hero) {
-          bx = hero.x;
-          bz = hero.z;
-        }
+        const bx = bubbleX;
+        const bz = bubbleZ;
         const gy = world.heightAt(bx, bz);
         const breathe = 1 + 0.012 * Math.sin(time * 2.1);
         bubble.position.set(bx, gy + 0.72, bz);

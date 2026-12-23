@@ -116,14 +116,14 @@ export interface HeroState {
   dashT: number;
   dashDirX: number;
   dashDirZ: number;
-  dashKind: 'cinderDash' | 'honeyCharge' | null;
+  dashKind: 'cinderDash' | 'honeyCharge' | 'shellSpin' | 'swoop' | null;
   dashIgniteT: number;
   dashHits: Set<number>;
   carryIds: Set<number>;
   guardT: number;
   castKind: 'blazeRing' | null;
   castT: number;
-  leapKind: 'cometDive' | 'cloverLeap' | null;
+  leapKind: 'cometDive' | 'cloverLeap' | 'burrow' | null;
   leapT: number;
   leapDur: number;
   leapStartX: number;

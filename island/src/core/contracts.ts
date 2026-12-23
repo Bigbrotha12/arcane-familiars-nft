@@ -439,7 +439,8 @@ export interface UiSystem {
     settings: Settings,
     team: PlayableId[],
     boons?: Boon[],
-    combos?: ComboEntry[]
+    combos?: ComboEntry[],
+    stage?: StageId
   ): Promise<{ action: 'resume' | 'restart' | 'title'; settings: Settings }>;
   damageVignette(strength: number): void;
   onSettingsChanged: ((settings: Settings) => void) | null;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { StageCard, StageId } from '../core/contracts.ts';
-import { MAP_SLOT_COUNT, buildMapSlots, initialMapFocus, moveMapFocus } from './map-logic.ts';
+import { MAP_SLOT_COUNT, buildMapSlots, initialMapFocus, mapTravelStop, moveMapFocus } from './map-logic.ts';
+import { pauseSubtitle } from './stage-meta.ts';
 
 const meadow: StageCard = {
   id: 'meadow',
@@ -62,6 +63,20 @@ describe('stage map slots', () => {
     expect(moveMapFocus(0, 'prev', 5)).toBe(4);
     expect(moveMapFocus(4, 'next', 5)).toBe(0);
     expect(moveMapFocus(0, 'next', 0)).toBe(-1);
+  });
+
+  it('glows the trail up to the current or furthest unlocked stage', () => {
+    const both = buildMapSlots([meadow, caves], 'meadow');
+    expect(mapTravelStop(both)).toBe(1);
+    expect(mapTravelStop(buildMapSlots([meadow, caves], 'caves'))).toBe(1);
+    expect(mapTravelStop(buildMapSlots([meadow, { ...caves, unlocked: false }], 'meadow'))).toBe(0);
+    expect(mapTravelStop(buildMapSlots([], 'meadow'))).toBe(-1);
+  });
+
+  it('names the stage in the pause subtitle', () => {
+    expect(pauseSubtitle()).toBe('Take a breath. The meadow will wait.');
+    expect(pauseSubtitle('meadow')).toBe('Take a breath. The meadow will wait.');
+    expect(pauseSubtitle('caves')).toBe('Take a breath. The caves will wait.');
   });
 
   it('only allows choosing unlocked built stages', () => {

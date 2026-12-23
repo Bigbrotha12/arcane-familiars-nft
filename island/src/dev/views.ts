@@ -11,6 +11,7 @@ import { CAVE_ISLET_DEFS, CAVES_CRYSTALS, CAVES_ECHO } from '../world/caves/layo
 import { createWorld, getWorldDev } from '../world/index.ts';
 import { ISLET_DEFS } from '../world/layout.ts';
 import { CAVE_KITS } from '../game/caves/kits.ts';
+import type { KitVisual } from '../game/caves/kits.ts';
 import { RULE_TUNING } from '../game/caves/tuning-rule.ts';
 import { TUNING } from '../game/tuning.ts';
 import type { WorldView } from '../core/contracts.ts';
@@ -152,6 +153,7 @@ function stubGame(
     enemies,
     assists: [],
     projectiles: [],
+    kits: { visuals: [] as KitVisual[] },
     boons: new Set(boons),
     vfx,
     rule: {
@@ -336,6 +338,66 @@ if (mode === 'overview' || mode === 'stalactites') {
     z: f.z + 1.6,
     t: 0.02,
   });
+  const allyX = f.x - 2.8;
+  const allyZ = f.z + 1.4;
+  const kitList = (stub.game as unknown as { kits: { visuals: KitVisual[] } }).kits.visuals;
+  kitList.push(
+    {
+      kind: 'geode',
+      x: f.x + 1.6,
+      z: f.z + 1.6,
+      radius: CAVE_KITS.geode.visualRadius,
+      remaining: 0.75,
+      hits: 0,
+      strength: 0,
+      flashSeq: 0,
+      phase: 0,
+    },
+    {
+      kind: 'tidalShell',
+      x: heroX,
+      z: heroZ,
+      radius: CAVE_KITS.tidalShell.bubbleRadius,
+      remaining: 1,
+      hits: 0,
+      strength: 1,
+      flashSeq: 0,
+      phase: 0,
+    },
+    {
+      kind: 'burrowHero',
+      x: h1.x,
+      z: h1.z,
+      radius: CAVE_KITS.burrow.radius,
+      remaining: 1 - 0.4 / 0.9,
+      hits: 0,
+      strength: 1.0,
+      flashSeq: 0,
+      phase: 1 * 2.17 + 0.5,
+    },
+    {
+      kind: 'burrowEnemy',
+      x: enemy.x,
+      z: enemy.z,
+      radius: enemy.radius,
+      remaining: 1,
+      hits: 0,
+      strength: 1.05,
+      flashSeq: 0,
+      phase: enemy.id * 1.37,
+    },
+    {
+      kind: 'burrowAlly',
+      x: allyX,
+      z: allyZ,
+      radius: TUNING.assist.geodig.radius,
+      remaining: 0.28,
+      hits: 0,
+      strength: 1.35,
+      flashSeq: 0,
+      phase: Math.floor((allyX + allyZ) * 0.5) * 0.7,
+    }
+  );
 } else {
   // stair
   stairPos = { x: focus.x + 1.6, z: focus.z + 2.0 };

@@ -47,7 +47,7 @@ export class BoonScreen {
           <div class="boon-orn top-left" aria-hidden="true">${icon('leaf')}</div>
           <div class="boon-orn top-right" aria-hidden="true">${icon('sparkle')}</div>
           <h1 class="boon-heading" id="boon-heading">Choose a Boon</h1>
-          <p class="boon-sub">Pick one gift from the meadow</p>
+          <p class="boon-sub">Pick one gift for this run</p>
           <div class="boon-pad-hint" aria-hidden="true">
             <span class="keycap tiny">1</span><span class="keycap tiny">2</span><span class="keycap tiny">3</span>
             <span class="hint-or">or</span>
@@ -92,7 +92,7 @@ export class BoonScreen {
     void this.layer.offsetWidth;
     this.layer.classList.add('is-open');
     this.openedAt = performance.now();
-    this.subEl.textContent = 'Pick one gift from the meadow';
+    this.subEl.textContent = 'Pick one gift for this run';
     this.selected = this.cards.length > 0 ? 0 : -1;
     if (this.cards[0]) {
       this.cards[0].button.classList.add('is-selected');

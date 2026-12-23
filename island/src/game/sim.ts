@@ -58,6 +58,8 @@ import {
 } from './heroes.ts';
 import { spawnEnemy, updateEnemies } from './enemies.ts';
 import { addAssist, updateAssists, allyDamageStyle } from './assist.ts';
+import { absorbHeroDamage, clearKitState, createKitState, kitStepPost, kitStepPre } from './caves/kits.ts';
+import type { KitState } from './caves/kits.ts';
 import { MEADOW } from './stages/meadow.ts';
 import type { StageDef, StageRule } from './stages/types.ts';
 import { Director } from './director.ts';
@@ -213,6 +215,7 @@ export class Game {
   private movedInit = false;
 
   team: import('../core/contracts.ts').PlayableId[] = ['cinderKit', 'cometPup', 'rippleDrake'];
+  kits: KitState;
 
   constructor(
     deps: SimDeps,
@@ -233,6 +236,7 @@ export class Game {
     this.heroes = createHeroStates(this.team);
     this.steamHandler = (x: number, z: number) => this.onWorldSteam(x, z);
     this.world.onSteam = this.steamHandler;
+    this.kits = createKitState();
     this.resetRun(seed);
   }
 
@@ -261,6 +265,7 @@ export class Game {
     this.islet = 0;
     this.arenaLocked = false;
     this.heroes = createHeroStates(this.team);
+    clearKitState(this);
     this.activeIndex = 0;
     this.assists = [];
     this.enemies = [];
@@ -349,6 +354,7 @@ export class Game {
 
   /*** deps dispose ***/
   dispose(): void {
+    clearKitState(this);
     if (this.abilityTelegraph) {
       this.abilityTelegraph.destroy();
       this.abilityTelegraph = null;
@@ -1011,7 +1017,11 @@ export class Game {
   }
 
   stepFixed(dt: number): void {
-    if (this.mode !== 'playing') return;
+    if (this.mode !== 'playing') {
+      clearKitState(this);
+      return;
+    }
+    kitStepPre(this, dt);
     // capture previous transform for render interpolation
     for (const h of this.heroes) {
       h.prevX = h.x;
@@ -1093,6 +1103,11 @@ export class Game {
     if (!this.tutorialFlags.attacked && this.activeHero().attacking) this.tutorialFlags.attacked = true;
     this.tutorial?.afterStep(dt);
     this.flushImpact();
+    if (this.mode !== 'playing') {
+      clearKitState(this);
+      return;
+    }
+    kitStepPost(this, dt);
   }
 
   private _startX = 0;
@@ -1484,9 +1499,11 @@ export class Game {
       const surf = this.world.sampleSurface(h.x, h.z);
       if (surf.burning > TUNING.surface.burningThreshold) {
         const dmg = fireHit / 3;
-        h.hp -= dmg;
+        const absorbed = absorbHeroDamage(this, h, dmg);
+        const taken = dmg - absorbed;
+        h.hp -= taken;
         this.stats.damageTakenBySource.fire = (this.stats.damageTakenBySource.fire ?? 0) + dmg;
-        this.vignette = Math.max(this.vignette, 0.12);
+        if (taken > 0) this.vignette = Math.max(this.vignette, 0.12);
         if (h.hp <= 0) {
           if (this.noHeroDown) {
             h.hp = 1;
