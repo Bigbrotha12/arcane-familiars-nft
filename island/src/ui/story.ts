@@ -1,7 +1,7 @@
 import type { StoryCard } from '../core/contracts.ts';
 import { createPadListener } from './gamepad.ts';
 import { prefersReducedMotion } from './format.ts';
-import { keysFor, type KeyMode } from './keys.ts';
+import { isKeyMode, keysFor, type KeyMode } from './keys.ts';
 import {
   STORY_CROSSFADE_MS,
   STORY_INPUT_GUARD_MS,
@@ -67,7 +67,7 @@ export class StoryScreen {
   }
 
   setAimMode(mode: KeyMode): void {
-    if (mode !== 'auto' && mode !== 'mouse' && mode !== 'touch') return;
+    if (!isKeyMode(mode)) return;
     if (this.mode === mode) return;
     this.mode = mode;
     this.renderHint();

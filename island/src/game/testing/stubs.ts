@@ -14,6 +14,7 @@ import type {
   Settings,
   SfxName,
   Stage,
+  AimMode,
   StageCard,
   StageId,
   StoryCard,
@@ -521,8 +522,8 @@ export interface StubUi extends UiSystem {
   titleOptions: { tamed: WildId[]; bestSeconds: number | null; tutorialDone: boolean }[];
   tutorialViews: (import('../../core/contracts.ts').TutorialView | null)[];
   lastTutorial: import('../../core/contracts.ts').TutorialView | null;
-  aimMode: 'auto' | 'mouse';
-  aimModes: ('auto' | 'mouse')[];
+  aimMode: AimMode;
+  aimModes: AimMode[];
   gateCalls: number;
   teamSelectCalls: number;
   teamSelectOptions: { unlocked: WildId[]; team: import('../../core/contracts.ts').PlayableId[] }[];

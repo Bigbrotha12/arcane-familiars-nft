@@ -21,6 +21,8 @@ export interface SoftLockOptions {
   moving: boolean;
   range: number;
   currentId?: number;
+  /** Foes failing this are only picked when no other is in range. */
+  clearShot?: (e: Targetable) => boolean;
 }
 
 export function isTargetable(e: Targetable): boolean {
@@ -32,6 +34,9 @@ export function preferredYawOf(heroYaw: number, moveX: number, moveZ: number): {
   if (l > 1e-4) return { yaw: yawFromDir(moveX, moveZ), moving: true };
   return { yaw: heroYaw, moving: false };
 }
+
+/** Larger than any score within range. */
+const BLOCKED_PENALTY = 100;
 
 function scoreTarget(e: Targetable, o: SoftLockOptions): number {
   const dx = e.x - o.heroX;
@@ -49,7 +54,7 @@ export function pickSoftLockTarget<T extends Targetable>(enemies: readonly T[], 
   let bestScore = Infinity;
   for (const e of enemies) {
     if (!inRange(e) || e.wavering) continue;
-    const s = scoreTarget(e, o);
+    const s = scoreTarget(e, o) + (o.clearShot && !o.clearShot(e) ? BLOCKED_PENALTY : 0);
     if (s < bestScore) {
       bestScore = s;
       best = e;
@@ -61,6 +66,34 @@ export function pickSoftLockTarget<T extends Targetable>(enemies: readonly T[], 
     const s = scoreTarget(e, o);
     if (s < bestScore) {
       bestScore = s;
+      best = e;
+    }
+  }
+  return best;
+}
+
+/** The foe the player is pointing at, or null. Never returns one outside the cone. */
+export function pickFacingTarget<T extends Targetable>(
+  enemies: readonly T[],
+  heroX: number,
+  heroZ: number,
+  yaw: number,
+  cone: number,
+  range: number
+): T | null {
+  let best: T | null = null;
+  let bestScore = Infinity;
+  for (const e of enemies) {
+    if (!isTargetable(e)) continue;
+    const dx = e.x - heroX;
+    const dz = e.z - heroZ;
+    const d = Math.hypot(dx, dz);
+    if (d > range + e.radius) continue;
+    const ang = Math.abs(angleDiff(yawFromDir(dx, dz), yaw));
+    if (ang > cone + Math.atan2(e.radius, Math.max(d, 0.01))) continue;
+    const score = d + 6 * ang;
+    if (score < bestScore) {
+      bestScore = score;
       best = e;
     }
   }

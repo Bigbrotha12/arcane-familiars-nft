@@ -799,6 +799,9 @@ export const TUNING = {
     hearthRingDps: 8,
     chainSparkRefund: 0.5,
   },
+  /** Manual aim: how far off the pressed direction a foe may be. Keys only point in eight directions. */
+  manualCone: { keys: (24 * Math.PI) / 180, stick: (12 * Math.PI) / 180 },
+  manualCastAhead: 5,
   camera: {
     lead: 1.0,
     leadFullDist: 8,

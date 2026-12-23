@@ -122,7 +122,7 @@ export function createUi(root: HTMLElement): UiWithControls {
   };
 
   const applyAim = (mode: AimMode): void => {
-    if (mode !== 'auto' && mode !== 'mouse') return;
+    if (mode !== 'auto' && mode !== 'manual' && mode !== 'mouse') return;
     currentAim = mode;
     applyMode();
   };

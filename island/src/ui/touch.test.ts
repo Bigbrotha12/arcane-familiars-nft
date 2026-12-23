@@ -109,6 +109,35 @@ describe('InputManager touch API', () => {
     expect(frame.autoAim).toBe(true);
   });
 
+  it('manual aim follows the stick, or the dragged attack button', () => {
+    const { input, poll } = setup();
+    input.aimMode = 'manual';
+    input.setTouchMode(true);
+    input.setStick(1, 0);
+    input.touchDown('attack');
+    input.setTouchAim(0.1, 0.1);
+    let frame = poll();
+    expect(frame.autoAim).toBe(false);
+    expect(frame.facingCone).toBeGreaterThan(0);
+    expect([frame.aimX, frame.aimZ]).toEqual([frame.moveX, 0]);
+    input.setTouchAim(0, -1);
+    frame = poll();
+    expect([frame.aimX, frame.aimZ]).toEqual([0, -1]);
+    expect(frame.moveX).toBeCloseTo(1, 5);
+    input.touchUp('attack');
+    expect(poll().aimX).toBeGreaterThan(0);
+  });
+
+  it('dragging the attack button changes nothing with auto-aim', () => {
+    const { input, poll } = setup();
+    input.setTouchMode(true);
+    input.touchDown('attack');
+    input.setTouchAim(0, -1);
+    const frame = poll();
+    expect(frame.autoAim).toBe(true);
+    expect(frame.facingCone).toBe(0);
+  });
+
   it('maps touch presses and picks to the shared one-shot paths', () => {
     const { input, poll } = setup();
     input.touchDown('dodge');

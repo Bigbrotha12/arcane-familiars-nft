@@ -91,6 +91,9 @@ describe('save data', () => {
     const round = loadSave();
     expect(round.tutorialDone).toBe(true);
     expect(round.settings.aim).toBe('mouse');
+    round.settings.aim = 'manual';
+    writeSave(round);
+    expect(loadSave().settings.aim).toBe('manual');
     expect(round.team).toEqual(['fernhop', 'cometPup', 'rippleDrake']);
     // corrupt data falls back cleanly
     st.setItem(SAVE_KEY, '{broken');

@@ -1,5 +1,5 @@
 import type { TutorialStepId, TutorialView } from '../core/contracts.ts';
-import { keysFor, type KeyMode } from './keys.ts';
+import { isKeyMode, keysFor, type KeyMode } from './keys.ts';
 import { clearChildren, keycapEl } from './dom.ts';
 import { clamp, progressRatio } from './format.ts';
 import { gemMarkup, icon } from './icons.ts';
@@ -74,7 +74,7 @@ export class TutorialPanel {
   }
 
   setAimMode(mode: KeyMode): void {
-    if (mode !== 'auto' && mode !== 'mouse' && mode !== 'touch') return;
+    if (!isKeyMode(mode)) return;
     if (this.aimMode === mode) return;
     this.aimMode = mode;
     this.layer.dataset.mode = mode;

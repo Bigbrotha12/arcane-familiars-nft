@@ -3,7 +3,7 @@ import { PLAYABLES, STARTER_ORDER, WILDS, elementInfo } from './data.ts';
 import { clamp, dodgePipFills, formatCooldown, prefersReducedMotion } from './format.ts';
 import { gemMarkup, icon } from './icons.ts';
 import { boonIconName, RARITY_LABEL } from './boonMeta.ts';
-import { keysFor, type KeyMode } from './keys.ts';
+import { isKeyMode, keysFor, type KeyMode } from './keys.ts';
 import { curioPromptSentence } from './curio-logic.ts';
 import type { ControlName, UiControlEvent } from './controls.ts';
 
@@ -516,7 +516,7 @@ export class HudView {
   }
 
   setAimMode(mode: KeyMode): void {
-    if (mode !== 'auto' && mode !== 'mouse' && mode !== 'touch') return;
+    if (!isKeyMode(mode)) return;
     this.aimMode = mode;
     this.applyKeyLabels(this.touchMode ? 'touch' : mode);
   }
@@ -583,6 +583,18 @@ export class HudView {
       el.classList.add('is-pressed');
       this.emit(control, 'down', e.pointerType === 'touch' ? 'touch' : 'mouse', slot);
     });
+    if (control === 'attack') {
+      let originX = 0;
+      let originY = 0;
+      el.addEventListener('pointerdown', (e) => {
+        originX = e.clientX;
+        originY = e.clientY;
+      });
+      el.addEventListener('pointermove', (e) => {
+        if (this.controlPointers.get(e.pointerId)?.el !== el) return;
+        this.emit('attack', 'move', 'touch', undefined, (e.clientX - originX) / 46, (e.clientY - originY) / 46);
+      });
+    }
     el.addEventListener('pointerup', release);
     el.addEventListener('pointercancel', release);
     el.addEventListener('lostpointercapture', (e) => {

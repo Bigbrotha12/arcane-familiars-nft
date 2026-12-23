@@ -1272,7 +1272,7 @@ export class RunFlow {
     if (game.director.state === 'boss' || game.islet >= 4) return null;
     if (game.rule && ruleHintSteps(game.rule)) return this.ruleHint(game, realDt);
     if (game.islet === 1 && game.director.state === 'combat') {
-      const auto = this.deps.save.settings.aim === 'auto';
+      const auto = this.deps.save.settings.aim !== 'mouse';
       const atk = auto ? '[J]' : '[Left Click]';
       const q = auto ? '[K]' : '[Q]';
       const e = auto ? '[L]' : '[E]';
@@ -1374,7 +1374,7 @@ export class RunFlow {
       // Lead toward the cursor by distance, so the view never flips when the cursor crosses the hero.
       let lx = 0;
       let lz = 0;
-      if (frame.autoAim) {
+      if (frame.autoAim || frame.facingCone > 0) {
         const ml = Math.hypot(frame.moveX, frame.moveZ);
         if (ml > 1e-4) {
           lx += (frame.moveX / ml) * TUNING.cameraAuto.moveLead;

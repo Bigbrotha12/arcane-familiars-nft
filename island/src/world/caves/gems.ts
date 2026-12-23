@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { focusConeGLSL, focusFadeGLSL } from '../toon.ts';
 import { CAVES_UNIFORMS, caveFunctions, caveLightUniformDecl, caveBloomUniformDecl } from './uniforms.ts';
 
 export interface GemBuf {
@@ -450,7 +451,10 @@ function gemBodyFragment(): string {
     varying float vFacet;
     varying float vFogDepth;
     ${caveFunctions}
+    ${focusFadeGLSL}
+    ${focusConeGLSL}
     void main() {
+      if (uIsletIndex >= 0 && focusConeCut(vWPos, gl_FragCoord.xy)) discard;
       float lb = uIsletIndex < 0 ? 1.0 : caveLocalBloom(vWPos.xz, uIsletIndex);
       vec3 N = normalize(vNormalW);
       vec3 V = normalize(cameraPosition - vWPos);
@@ -592,7 +596,10 @@ export function createGemEdgeMaterial(opts: GemMaterialOptions): THREE.ShaderMat
       varying float vH;
       varying float vFogDepth;
       ${caveFunctions}
+      ${focusFadeGLSL}
+      ${focusConeGLSL}
       void main() {
+        if (uIsletIndex >= 0 && focusConeCut(vWPos, gl_FragCoord.xy)) discard;
         float lb = uIsletIndex < 0 ? 1.0 : caveLocalBloom(vWPos.xz, uIsletIndex);
         float flick = 0.84 + 0.16 * sin(uTime * 1.7 + vWPos.x * 1.3 + vWPos.z * 1.1);
         vec3 live = mix(vHue, vec3(1.0, 0.98, 0.96), 0.35) * (0.42 + 0.3 * vH) * uEmissive * flick;

@@ -6,7 +6,7 @@ import { createPadListener } from './gamepad.ts';
 import { prefersReducedMotion } from './format.ts';
 import { boonBurstMarkup } from './icons.ts';
 import { boonIconName, RARITY_LABEL } from './boonMeta.ts';
-import { boonPickAria, type KeyMode } from './keys.ts';
+import { isKeyMode, boonPickAria, type KeyMode } from './keys.ts';
 import { BoonQueue } from './boon-queue.ts';
 
 /** Presses this soon after the cards appear were meant for the fight, not for a card. */
@@ -65,7 +65,7 @@ export class BoonScreen {
   }
 
   setAimMode(mode: KeyMode): void {
-    if (mode !== 'auto' && mode !== 'mouse' && mode !== 'touch') return;
+    if (!isKeyMode(mode)) return;
     if (this.keyMode === mode) return;
     this.keyMode = mode;
     this.padHintEl.innerHTML = mode === 'touch' ? 'Tap a card to choose' : this.padHintMarkup;

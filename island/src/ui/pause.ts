@@ -1,3 +1,4 @@
+import { isKeyMode } from './keys.ts';
 import type { AimMode, Boon, ComboEntry, PlayableId, Settings, StageId } from '../core/contracts.ts';
 import type { KeyMode } from './keys.ts';
 import { cloneSettings, focusableIn } from './dom.ts';
@@ -12,6 +13,16 @@ import { pauseSubtitle } from './stage-meta.ts';
 
 type PauseResult = { action: 'resume' | 'restart' | 'title'; settings: Settings };
 
+const AIM_MODES: readonly AimMode[] = ['auto', 'manual', 'mouse'];
+
+function aimNote(mode: AimMode, touch: boolean): string {
+  if (mode === 'auto') return 'Attacks turn to the best nearby foe.';
+  if (mode === 'mouse') return 'Attacks go toward the cursor.';
+  return touch
+    ? 'Face your foe, or drag Attack to aim.'
+    : 'Attacks go where you face. A gamepad’s right stick aims too.';
+}
+
 export class PauseScreen {
   readonly layer: HTMLElement;
   private card: HTMLElement;
@@ -25,8 +36,8 @@ export class PauseScreen {
   private sfx: HTMLInputElement;
   private musicVal: HTMLElement;
   private sfxVal: HTMLElement;
-  private aimAuto: HTMLButtonElement;
-  private aimMouse: HTMLButtonElement;
+  private aimBtns: Record<AimMode, HTMLButtonElement>;
+  private aimNote: HTMLElement;
   private shakeBtn: HTMLButtonElement;
   private qualityBtn: HTMLButtonElement;
   private fullscreenBtn: HTMLButtonElement;
@@ -126,8 +137,10 @@ export class PauseScreen {
               <span class="setting-label" id="af-aim-label">${icon('crosshair')} Aim</span>
               <div class="aim-toggle" role="radiogroup" aria-labelledby="af-aim-label" data-testid="settings-aim">
                 <button type="button" class="aim-btn is-on" role="radio" aria-checked="true" data-aim="auto" data-testid="settings-aim-auto">Auto</button>
+                <button type="button" class="aim-btn" role="radio" aria-checked="false" data-aim="manual" data-testid="settings-aim-manual">Manual</button>
                 <button type="button" class="aim-btn" role="radio" aria-checked="false" data-aim="mouse" data-testid="settings-aim-mouse">Mouse</button>
               </div>
+              <p class="aim-note" aria-live="polite"></p>
             </div>
             <div class="setting-row toggle-row">
               <span class="setting-label">${icon('dodge')} Screen shake</span>
@@ -171,8 +184,10 @@ export class PauseScreen {
     this.sfx = this.layer.querySelector('[data-testid="settings-sfx"]') as HTMLInputElement;
     this.musicVal = this.layer.querySelector('[data-val="music"]') as HTMLElement;
     this.sfxVal = this.layer.querySelector('[data-val="sfx"]') as HTMLElement;
-    this.aimAuto = this.layer.querySelector('[data-testid="settings-aim-auto"]') as HTMLButtonElement;
-    this.aimMouse = this.layer.querySelector('[data-testid="settings-aim-mouse"]') as HTMLButtonElement;
+    const aimBtn = (mode: AimMode): HTMLButtonElement =>
+      this.layer.querySelector(`[data-aim="${mode}"]`) as HTMLButtonElement;
+    this.aimBtns = { auto: aimBtn('auto'), manual: aimBtn('manual'), mouse: aimBtn('mouse') };
+    this.aimNote = this.layer.querySelector('.aim-note') as HTMLElement;
     this.shakeBtn = this.layer.querySelector('[data-testid="settings-shake"]') as HTMLButtonElement;
     this.qualityBtn = this.layer.querySelector('[data-testid="settings-quality"]') as HTMLButtonElement;
     this.fullscreenBtn = this.layer.querySelector('[data-testid="pause-fullscreen"]') as HTMLButtonElement;
@@ -204,8 +219,7 @@ export class PauseScreen {
       this.syncSliders();
       this.notify();
     });
-    this.aimAuto.addEventListener('click', () => this.setAim('auto'));
-    this.aimMouse.addEventListener('click', () => this.setAim('mouse'));
+    for (const mode of AIM_MODES) this.aimBtns[mode].addEventListener('click', () => this.setAim(mode));
     this.shakeBtn.addEventListener('click', () => {
       this.settings.shake = !this.settings.shake;
       this.applySettings();
@@ -241,15 +255,34 @@ export class PauseScreen {
     set(this.sfx, this.sfxVal, this.settings.sfx, '#2DD4BF');
   }
 
+  private isTouch(): boolean {
+    return !!this.layer.closest('.is-touch');
+  }
+
+  /** There is no cursor on touch, so Mouse is not offered and behaves like Auto. */
+  private shownAim(): AimMode {
+    return this.settings.aim === 'mouse' && this.isTouch() ? 'auto' : this.settings.aim;
+  }
+
   private applyAim(): void {
-    const aim = this.settings.aim === 'mouse' ? 'mouse' : 'auto';
-    const autoOn = aim === 'auto';
-    this.aimAuto.classList.toggle('is-on', autoOn);
-    this.aimAuto.setAttribute('aria-checked', String(autoOn));
-    this.aimMouse.classList.toggle('is-on', !autoOn);
-    this.aimMouse.setAttribute('aria-checked', String(!autoOn));
-    this.aimAuto.tabIndex = 0;
-    this.aimMouse.tabIndex = 0;
+    const touch = this.isTouch();
+    const aim = this.shownAim();
+    for (const mode of AIM_MODES) {
+      const btn = this.aimBtns[mode];
+      btn.classList.toggle('is-on', mode === aim);
+      btn.setAttribute('aria-checked', String(mode === aim));
+      btn.tabIndex = 0;
+      btn.hidden = mode === 'mouse' && touch;
+    }
+    this.aimNote.textContent = aimNote(aim, touch);
+  }
+
+  private stepAim(dir: -1 | 1): void {
+    const modes = AIM_MODES.filter((mode) => !this.aimBtns[mode].hidden);
+    const at = modes.indexOf(this.shownAim());
+    const mode = modes[Math.max(0, Math.min(modes.length - 1, at + dir))]!;
+    this.setAim(mode);
+    this.aimBtns[mode].focus({ preventScroll: true });
   }
 
   private applySettings(): void {
@@ -280,7 +313,7 @@ export class PauseScreen {
   }
 
   setAimMode(mode: KeyMode): void {
-    if (mode !== 'auto' && mode !== 'mouse' && mode !== 'touch') return;
+    if (!isKeyMode(mode)) return;
     if (this.guideMode === mode) return;
     this.guideMode = mode;
     if (this.view === 'guide') this.renderGuide();
@@ -453,9 +486,7 @@ export class PauseScreen {
       if (isAimBtn && (lower === 'arrowleft' || lower === 'a' || lower === 'arrowright' || lower === 'd')) {
         e.preventDefault();
         e.stopPropagation();
-        const mode: AimMode = lower === 'arrowleft' || lower === 'a' ? 'auto' : 'mouse';
-        this.setAim(mode);
-        (mode === 'auto' ? this.aimAuto : this.aimMouse).focus({ preventScroll: true });
+        this.stepAim(lower === 'arrowleft' || lower === 'a' ? -1 : 1);
         return;
       }
       const prev = lower === 'arrowup' || lower === 'arrowleft' || lower === 'w' || lower === 'a';
@@ -556,9 +587,7 @@ export class PauseScreen {
       if (active instanceof HTMLInputElement && active.type === 'range') {
         this.adjustRange(active, action === 'right' ? 5 : -5);
       } else if (active instanceof HTMLButtonElement && active.classList.contains('aim-btn')) {
-        const mode: AimMode = action === 'left' ? 'auto' : 'mouse';
-        this.setAim(mode);
-        (mode === 'auto' ? this.aimAuto : this.aimMouse).focus({ preventScroll: true });
+        this.stepAim(action === 'left' ? -1 : 1);
       } else if (active instanceof HTMLButtonElement && active.classList.contains('switch')) {
         active.click();
       }

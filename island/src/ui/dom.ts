@@ -16,7 +16,7 @@ export function clearChildren(node: Element): void {
 }
 
 export function cloneSettings(s: Settings): Settings {
-  return { music: s.music, sfx: s.sfx, shake: s.shake, quality: s.quality, aim: s.aim === 'mouse' ? 'mouse' : 'auto' };
+  return { music: s.music, sfx: s.sfx, shake: s.shake, quality: s.quality, aim: s.aim };
 }
 
 export function keycapEl(label: string, cls = ''): HTMLElement {

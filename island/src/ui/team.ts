@@ -3,7 +3,7 @@ import { PLAYABLES, PLAYABLE_ORDER, elementInfo, visiblePlayableOrder } from './
 import { createPadListener } from './gamepad.ts';
 import { emblemMarkup, gemMarkup, icon } from './icons.ts';
 import { reactionFormula, reactionsForTeam } from './lessons.ts';
-import { keysFor, type KeyMode } from './keys.ts';
+import { isKeyMode, keysFor, type KeyMode } from './keys.ts';
 import {
   assignSlot,
   canStart,
@@ -321,7 +321,7 @@ export class TeamSelectScreen {
   }
 
   setAimMode(mode: KeyMode): void {
-    if (mode !== 'auto' && mode !== 'mouse' && mode !== 'touch') return;
+    if (!isKeyMode(mode)) return;
     this.keyMode = mode;
     this.applyMode();
     this.applySelection(false);

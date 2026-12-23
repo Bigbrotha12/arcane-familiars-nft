@@ -2860,6 +2860,7 @@ export function createEmberProps(defs: readonly EmberIsletDef[], quality: 'high'
     glowAttr: true,
     glowStrength: 1.6,
     ashDust: 0.62,
+    fadeNearFocus: true,
   });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'ember_props_merged';

@@ -96,6 +96,7 @@ ui.controls.onControl = (event) => {
       break;
     case 'attack':
       if (event.phase === 'down') input.touchDown('attack');
+      else if (event.phase === 'move') input.setTouchAim(event.x ?? 0, event.z ?? 0);
       else input.touchUp('attack');
       break;
     case 'tame':
@@ -1356,6 +1357,13 @@ async function boot(): Promise<void> {
         h.vx = 0;
         h.vz = 0;
         return { x: c.x, z: c.z };
+      },
+      debugPlace(x: number, z: number): void {
+        const h = run?.game?.activeHero();
+        if (!h) return;
+        h.x = h.prevX = x;
+        h.z = h.prevZ = z;
+        h.vx = h.vz = 0;
       },
       debugReviveScene(): string {
         const g = run?.game;

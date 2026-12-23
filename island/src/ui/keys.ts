@@ -2,6 +2,10 @@ import type { AimMode } from '../core/contracts.ts';
 
 export type KeyMode = AimMode | 'touch';
 
+export function isKeyMode(mode: unknown): mode is KeyMode {
+  return mode === 'auto' || mode === 'manual' || mode === 'mouse' || mode === 'touch';
+}
+
 export interface KeyLayout {
   mode: KeyMode;
   move: string[];
@@ -72,7 +76,7 @@ const AUTO: KeyLayout = {
   },
   texts: {
     ...KEYBOARD_TEXTS,
-    controlsNote: 'Auto-aim: your familiar faces where you move — no mouse needed.',
+    controlsNote: 'Auto-aim: your familiar faces where you move — no mouse needed. Change it in the pause menu.',
     aimGuide: 'Aim is set to Auto: your familiar faces where you move and attacks lock onto the nearest foe.',
     tamePrompt: 'Hold F to tame',
     lessonMove: 'Use WASD or the arrow keys to reach the glowing markers. Familiars face where they move.',
@@ -85,6 +89,18 @@ const AUTO: KeyLayout = {
       'Hits leave an element on the enemy. Swap to a different familiar to set it off. The gem over the bar shows the element left.',
     lessonTame:
       'Weakened familiars waver, with a golden bar. Stay close and hold F. They join you as allies that fight for you, and taming brings back a fallen familiar. Clearing an islet also revives the fallen. Walk near crystals to collect them.',
+  },
+};
+
+const MANUAL: KeyLayout = {
+  ...AUTO,
+  mode: 'manual',
+  texts: {
+    ...AUTO.texts,
+    controlsNote: 'Manual aim: attacks go where your familiar faces.',
+    aimGuide:
+      'Aim is set to Manual: attacks go the way you move or last faced. On a gamepad, the right stick also aims.',
+    lessonAttack: 'Hold J to chain a three-hit combo. Your attacks go the way your familiar faces.',
   },
 };
 
@@ -156,7 +172,8 @@ const TOUCH: KeyLayout = {
     controlsNote: 'Auto-aim: your familiar faces where you move.',
     teamHelp: 'Tap a familiar to pick it · tap again to remove',
     tutorialSkip: 'Skip',
-    aimGuide: 'Aim is automatic: your familiar faces where you move and attacks lock onto the nearest foe.',
+    aimGuide:
+      'With Auto aim, attacks lock onto the nearest foe. With Manual aim, they go where you face, or drag the Attack button to aim. Change it in the pause menu.',
     tamePrompt: 'Hold to tame',
     lessonMove: 'Push the left thumb stick to reach the glowing markers. Familiars face where they move.',
     lessonAttack: 'Hold Attack to chain a three-hit combo. Auto-aim turns your familiar toward the best nearby foe.',
@@ -173,6 +190,7 @@ const TOUCH: KeyLayout = {
 
 export function keysFor(mode: KeyMode): KeyLayout {
   if (mode === 'touch') return TOUCH;
+  if (mode === 'manual') return MANUAL;
   return mode === 'mouse' ? MOUSE : AUTO;
 }
 

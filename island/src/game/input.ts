@@ -2,6 +2,7 @@ import { Vector3 } from 'three';
 import type { AimMode, Stage } from '../core/contracts.ts';
 import type { InputFrame } from './entities.ts';
 import { clearInputFrame } from './entities.ts';
+import { TUNING } from './tuning.ts';
 
 export type PressAction = 'attack' | 'dodge' | 'q' | 'e' | 'swap' | 'pause';
 
@@ -26,6 +27,8 @@ export class InputManager {
   private touchStickZ = 0;
   private touchAttack = false;
   private touchTame = false;
+  private touchAimX = 0;
+  private touchAimZ = 0;
   private lastTouchAt = -1e9;
 
   private gamepadPrev: boolean[] = [];
@@ -68,7 +71,7 @@ export class InputManager {
     this.releaseTouch();
   }
 
-  /** True while the player is using touch controls. Forces auto-aim and suppresses emulated mouse input. */
+  /** True while the player is using touch controls. Rules out mouse aim and suppresses emulated mouse input. */
   setTouchMode(on: boolean): void {
     if (!on) this.releaseTouch();
     this.touchMode = on;
@@ -117,7 +120,16 @@ export class InputManager {
   }
 
   touchUp(action: PressAction): void {
-    if (action === 'attack') this.touchAttack = false;
+    if (action !== 'attack') return;
+    this.touchAttack = false;
+    this.setTouchAim(0, 0);
+  }
+
+  /** Direction the held Attack button is dragged in, used by manual aim. */
+  setTouchAim(x: number, z: number): void {
+    const far = Math.hypot(x, z) > 0.35;
+    this.touchAimX = far ? x : 0;
+    this.touchAimZ = far ? z : 0;
   }
 
   setTameHeld(held: boolean): void {
@@ -136,6 +148,7 @@ export class InputManager {
     this.touchStickZ = 0;
     this.touchAttack = false;
     this.touchTame = false;
+    this.setTouchAim(0, 0);
   }
 
   private mouseIsEmulated(): boolean {
@@ -322,7 +335,10 @@ export class InputManager {
     }
 
     const rightStick = this.gpadAimActive && this.usingGamepad;
-    const autoAim = (this.aimMode === 'auto' || this.touchMode) && !rightStick;
+    const cursorless = this.touchMode || this.usingGamepad;
+    const manual =
+      !rightStick && (this.aimMode === 'manual' || (this.aimMode === 'mouse' && this.usingGamepad && !this.touchMode));
+    const autoAim = !rightStick && !manual && (this.aimMode === 'auto' || this.touchMode);
     if (rightStick) {
       const l = Math.hypot(this.gpadAimX, this.gpadAimZ) || 1;
       aimX = this.gpadAimX / l;
@@ -331,6 +347,14 @@ export class InputManager {
       this.lastAimZ = aimZ;
       out.cursorX = playerX + aimX * 5;
       out.cursorZ = playerZ + aimZ * 5;
+    } else if (manual) {
+      // A zero direction means "keep facing", which the sim resolves.
+      const dragged = this.touchAimX !== 0 || this.touchAimZ !== 0;
+      aimX = dragged ? this.touchAimX : mx;
+      aimZ = dragged ? this.touchAimZ : mz;
+      out.facingCone = cursorless ? TUNING.manualCone.stick : TUNING.manualCone.keys;
+      out.cursorX = playerX;
+      out.cursorZ = playerZ;
     } else if (!autoAim) {
       stage.cursorToGround(this.ndcX, this.ndcY, playerY, this.tmp);
       out.cursorX = this.tmp.x;
