@@ -891,6 +891,17 @@ const royalGuard: AbilityDef = {
     d <= TUNING.abilities.royalGuard.radius - 0.4 && (many || hero.hp < hero.maxHp * 0.75 || d <= 3.2),
 };
 
+function caveKitStub(id: AbilityId, name: string, slot: 'q' | 'e', cooldown: number, icon: string): AbilityDef {
+  return { id, name, slot, cooldown, usefulRange: 0, icon, cast: () => false };
+}
+
+const shellSpin = caveKitStub('shellSpin', 'Shell Spin', 'q', 12, 'dash');
+const tidalShell = caveKitStub('tidalShell', 'Tidal Shell', 'e', 12, 'shield');
+const burrow = caveKitStub('burrow', 'Burrow', 'q', 12, 'dive');
+const geode = caveKitStub('geode', 'Geode', 'e', 12, 'thorn');
+const swoop = caveKitStub('swoop', 'Swoop', 'q', 12, 'charge');
+const sonar = caveKitStub('sonar', 'Sonar', 'e', 12, 'ring');
+
 export const ABILITY_DEFS: Record<AbilityId, AbilityDef> = {
   cinderDash,
   blazeRing,
@@ -904,6 +915,12 @@ export const ABILITY_DEFS: Record<AbilityId, AbilityDef> = {
   whirlwind,
   honeyCharge,
   royalGuard,
+  shellSpin,
+  tidalShell,
+  burrow,
+  geode,
+  swoop,
+  sonar,
 };
 
 export function abilityDef(id: AbilityId): AbilityDef {

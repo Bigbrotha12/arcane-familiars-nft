@@ -1,4 +1,4 @@
-import type { AudioSystem, MusicState, SfxName } from '../core/contracts.ts';
+import type { AudioSystem, MusicSet, MusicState, SfxName } from '../core/contracts.ts';
 import {
   BIG_HITS,
   DEFAULT_LISTENER_REF,
@@ -19,6 +19,7 @@ export interface AudioDebugState {
   contextState: string;
   manifestLoaded: boolean;
   musicState: MusicState;
+  musicSet: MusicSet;
   currentState: MusicState;
   currentFiles: string[];
   loadedBuffers: number;
@@ -136,6 +137,7 @@ export class AudioEngine implements AudioSystemExt {
   private manifestLoaded = false;
   private manifest: AudioManifest = fallbackManifest();
   private desiredMusic: MusicState = 'title';
+  private musicSet: MusicSet = 'meadow';
   private currentState: MusicState = 'none';
   private current: ActiveTrack | null = null;
   private switchToken = 0;
@@ -380,6 +382,11 @@ export class AudioEngine implements AudioSystemExt {
     } catch (err) {
       this.recordError('setMusic', err);
     }
+  }
+
+  setMusicSet(set: MusicSet): Promise<void> {
+    this.musicSet = set;
+    return Promise.resolve();
   }
 
   private async performSwitch(state: MusicState): Promise<void> {
@@ -978,6 +985,7 @@ export class AudioEngine implements AudioSystemExt {
       contextState: ctx ? ctx.state : 'none',
       manifestLoaded: this.manifestLoaded,
       musicState: this.desiredMusic,
+      musicSet: this.musicSet,
       currentState: this.currentState,
       currentFiles: this.current ? [...this.current.entry.files] : [],
       loadedBuffers: loaded,

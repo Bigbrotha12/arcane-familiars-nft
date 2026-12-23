@@ -107,7 +107,10 @@ const HEX = (x: number, y: number, z: number): Vec3 => {
   return [x / l, y / l, z / l];
 };
 
-export const PROFILES: Record<CreatureId, CreatureProfile> = {
+const BASE_PROFILES: Record<
+  Exclude<CreatureId, 'driftshell' | 'geodig' | 'pingwing' | 'caveWarden'>,
+  CreatureProfile
+> = {
   cinderKit: {
     id: 'cinderKit',
     height: 1.5,
@@ -696,4 +699,12 @@ export const PROFILES: Record<CreatureId, CreatureProfile> = {
     blightEye: [0.95, 0.04, 0.58],
     smearColor: 0x9ff5ff,
   },
+};
+
+export const PROFILES: Record<CreatureId, CreatureProfile> = {
+  ...BASE_PROFILES,
+  driftshell: { ...BASE_PROFILES.honeyguard, id: 'driftshell' },
+  geodig: { ...BASE_PROFILES.honeyguard, id: 'geodig' },
+  pingwing: { ...BASE_PROFILES.zephyrPip, id: 'pingwing' },
+  caveWarden: { ...BASE_PROFILES.meadowGuardian, id: 'caveWarden' },
 };

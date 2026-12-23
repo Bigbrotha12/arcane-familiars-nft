@@ -7,18 +7,31 @@ import { TUNING } from './tuning.ts';
 import { dist, yawFromDir } from './util.ts';
 import { damageEnemy, sfx, showDamageNumber } from './combat.ts';
 
-const ASSIST_NAMES: Record<WildId, string> = { fernhop: 'Fernhop', zephyrPip: 'Zephyr Pip', honeyguard: 'Honeyguard' };
+const ASSIST_NAMES: Record<WildId, string> = {
+  fernhop: 'Fernhop',
+  zephyrPip: 'Zephyr Pip',
+  honeyguard: 'Honeyguard',
+  driftshell: 'Driftshell',
+  geodig: 'Geodig',
+  pingwing: 'Pingwing',
+};
 
 export const ASSIST_COLORS: Record<WildId, number> = {
   fernhop: 0x10b981,
   zephyrPip: 0x22d3ee,
   honeyguard: 0xf59e0b,
+  driftshell: 0x5fd4c4,
+  geodig: 0xffd15c,
+  pingwing: 0x7c8cf0,
 };
 
 export const ASSIST_ROLES: Record<WildId, string> = {
   fernhop: 'Joins you: pounces on your target',
   zephyrPip: 'Joins you: shoots from range',
   honeyguard: 'Joins you: draws foes to its slam',
+  driftshell: 'Joins you: spins through your target',
+  geodig: 'Joins you: erupts under your target',
+  pingwing: 'Joins you: sound rings mark foes',
 };
 
 function allyStyle(wild: WildId): string {

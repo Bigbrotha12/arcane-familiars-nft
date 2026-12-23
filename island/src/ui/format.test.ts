@@ -63,6 +63,13 @@ describe('data tables', () => {
       expect(h.q.name.length).toBeGreaterThan(2);
       expect(h.e.name.length).toBeGreaterThan(2);
     }
-    expect(WILD_ORDER.map((id) => WILDS[id].name)).toEqual(['Fernhop', 'Zephyr Pip', 'Honeyguard']);
+    expect(WILD_ORDER.map((id) => WILDS[id].name)).toEqual([
+      'Fernhop',
+      'Zephyr Pip',
+      'Honeyguard',
+      'Driftshell',
+      'Geodig',
+      'Pingwing',
+    ]);
   });
 });

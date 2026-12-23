@@ -102,7 +102,13 @@ export class RunFlow {
   private hudEnemies: HudState['enemies'] = [];
   private hudEnemyPool: HudState['enemies'] = [];
   private hudArena: NonNullable<HudState['arena']> = { index: 0, total: 3, label: '', enemiesLeft: 0 };
-  private hudBoss: NonNullable<HudState['boss']> = { name: 'Meadow Guardian', hp: 0, maxHp: 1500, phase: 1 };
+  private hudBoss: NonNullable<HudState['boss']> = {
+    name: 'Meadow Guardian',
+    hp: 0,
+    maxHp: 1500,
+    phase: 1,
+    portrait: './ui/meadowGuardian.webp',
+  };
   private hudTame: NonNullable<HudState['tamePrompt']> = { name: '', progress: 0, screenX: 0, screenY: 0 };
   private hudAssist: NonNullable<HudState['assist']> = { id: 'fernhop', name: '' };
   private hudAllies: NonNullable<HudState['allies']> = [];
@@ -637,6 +643,8 @@ export class RunFlow {
     ui.damageVignette(0);
     const seconds = Math.round(this.runRealTime);
     const summary: RunSummary = {
+      stage: 'meadow',
+      nextStage: null,
       won,
       seconds,
       defeated: game.stats.defeated,

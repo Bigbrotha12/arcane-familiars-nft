@@ -12,7 +12,14 @@ export const ISLET_NAMES = [
 ] as const;
 
 export const HERO_ORDER: readonly HeroId[] = ['cinderKit', 'cometPup', 'rippleDrake'];
-export const WILD_PLAYABLE_ORDER: readonly WildId[] = ['fernhop', 'zephyrPip', 'honeyguard'];
+export const WILD_PLAYABLE_ORDER: readonly WildId[] = [
+  'fernhop',
+  'zephyrPip',
+  'honeyguard',
+  'driftshell',
+  'geodig',
+  'pingwing',
+];
 export const PLAYABLE_ORDER: readonly PlayableId[] = [...HERO_ORDER, ...WILD_PLAYABLE_ORDER];
 export const ALL_TEAMS: readonly (readonly PlayableId[])[] = [
   ['cinderKit', 'cometPup', 'rippleDrake'],
@@ -49,7 +56,13 @@ export type AbilityId =
   | 'featherBlink'
   | 'whirlwind'
   | 'honeyCharge'
-  | 'royalGuard';
+  | 'royalGuard'
+  | 'shellSpin'
+  | 'tidalShell'
+  | 'burrow'
+  | 'geode'
+  | 'swoop'
+  | 'sonar';
 
 export const HERO_NAMES: Record<HeroId, string> = {
   cinderKit: 'Cinder Kit',
@@ -61,6 +74,9 @@ export const WILD_NAMES: Record<WildId, string> = {
   fernhop: 'Fernhop',
   zephyrPip: 'Zephyr Pip',
   honeyguard: 'Honeyguard',
+  driftshell: 'Driftshell',
+  geodig: 'Geodig',
+  pingwing: 'Pingwing',
 };
 
 export interface ComboStep {
@@ -238,6 +254,71 @@ export const HEROES: Record<PlayableId, HeroDef> = {
     attack: 'Two heavy paw swings with a wide arc.',
     preferredRange: 2.4,
     viewScale: 0.875,
+  },
+  driftshell: {
+    id: 'driftshell',
+    name: 'Driftshell',
+    element: 'water',
+    hp: 128,
+    speed: 6.2,
+    radius: 0.6,
+    height: 1.4,
+    melee: true,
+    combo: [
+      { windup: 0.16, active: 0.12, recovery: 0.52, damage: 15, range: 2.8, arc: 1.45, lunge: 0.9 },
+      { windup: 0.2, active: 0.14, recovery: 0.62, damage: 21, range: 3.0, arc: 1.65, lunge: 1.3 },
+    ],
+    q: 'Shell Spin',
+    e: 'Tidal Shell',
+    qId: 'shellSpin',
+    eId: 'tidalShell',
+    role: 'Rolling tank',
+    attack: 'Two heavy shell slams with a wide arc.',
+    preferredRange: 2.4,
+    viewScale: 1.1,
+  },
+  geodig: {
+    id: 'geodig',
+    name: 'Geodig',
+    element: 'light',
+    hp: 108,
+    speed: 6.8,
+    radius: 0.5,
+    height: 1.35,
+    melee: true,
+    combo: [
+      { windup: 0.1, active: 0.1, recovery: 0.39, damage: 12, range: 2.15, arc: 1.0, lunge: 0.9 },
+      { windup: 0.1, active: 0.1, recovery: 0.4, damage: 13, range: 2.15, arc: 1.05, lunge: 0.9 },
+      { windup: 0.16, active: 0.12, recovery: 0.5, damage: 22, range: 2.4, arc: 1.15, lunge: 1.8 },
+    ],
+    q: 'Burrow',
+    e: 'Geode',
+    qId: 'burrow',
+    eId: 'geode',
+    role: 'Ambusher',
+    attack: 'Three claw swipes; the last one lunges hard.',
+    preferredRange: 1.9,
+    viewScale: 1.15,
+  },
+  pingwing: {
+    id: 'pingwing',
+    name: 'Pingwing',
+    element: 'wind',
+    hp: 92,
+    speed: 7.8,
+    radius: 0.38,
+    height: 1.05,
+    melee: false,
+    combo: [{ windup: 0.08, active: 0.06, recovery: 0.28, damage: 0, range: 0, arc: 0, lunge: 0 }],
+    darts: { count: 2, spread: 0.2, damage: 11, speed: 18, range: 6.5, radius: 0.23, homing: 2.2 },
+    q: 'Swoop',
+    e: 'Sonar',
+    qId: 'swoop',
+    eId: 'sonar',
+    role: 'Swift scout',
+    attack: 'A short-range pair of wind darts.',
+    preferredRange: 4.3,
+    viewScale: 1.2,
   },
 };
 
@@ -446,6 +527,51 @@ export const TUNING = {
       attackCooldown: 1.7,
       chargeMinDist: 4.2,
     },
+    driftshell: {
+      hp: 150,
+      speed: 3.0,
+      radius: 0.75,
+      height: 1.2,
+      attackCooldown: 1.6,
+      spinTelegraph: 0.65,
+      spinSpeed: 14,
+      spinDamage: 16,
+      spinWidth: 1.7,
+      spinBounces: 2,
+      dizzyTime: 2.5,
+    },
+    geodig: {
+      hp: 105,
+      speed: 3.8,
+      radius: 0.65,
+      height: 1.3,
+      attackCooldown: 1.5,
+      burrowTime: 1.6,
+      eruptTelegraph: 0.6,
+      eruptRadius: 1.8,
+      eruptDamage: 15,
+      shardCount: 4,
+      shardDamage: 7,
+      shardSpeed: 11,
+    },
+    pingwing: {
+      hp: 75,
+      speed: 4.4,
+      radius: 0.5,
+      height: 1.1,
+      attackCooldown: 1.6,
+      keepDistance: 6.5,
+      ringTelegraph: 0.6,
+      ringSpeed: 9,
+      ringRadius: 7,
+      ringWidth: 0.9,
+      ringDamage: 10,
+      swoopTelegraph: 0.55,
+      swoopSpeed: 18,
+      swoopLength: 9,
+      swoopWidth: 1.6,
+      swoopDamage: 12,
+    },
   },
   boss: {
     hp: 5300,
@@ -507,6 +633,9 @@ export const TUNING = {
     fernhop: { damage: 16, radius: 1.6, cooldown: 1.25, lunge: 2.8, reach: 4.2 },
     zephyrPip: { damage: 9, speed: 15, range: 11, cooldown: 0.95, reach: 10.5 },
     honeyguard: { damage: 18, radius: 3.0, cooldown: 2.2, tauntRange: 6.5, tauntTime: 1.6, reach: 6.5 },
+    driftshell: { damage: 15, radius: 1.4, cooldown: 1.9, lunge: 5, reach: 6 },
+    geodig: { damage: 19, radius: 1.7, cooldown: 1.8, reach: 6 },
+    pingwing: { damage: 8, radius: 4, cooldown: 2.0, reach: 7 },
   },
   boons: {
     rarityWeight: { common: 6, rare: 3, epic: 1.5 } as Record<Rarity, number>,

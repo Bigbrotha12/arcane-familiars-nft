@@ -162,7 +162,7 @@ function makeBossState(base: HudState): HudState {
       { screenX: 880, screenY: 620, hp: 0.72, mark: 'wind', wavering: false, targeted: false },
       { screenX: 1050, screenY: 480, hp: 0.55, mark: 'fire', wavering: false, targeted: true },
     ],
-    boss: { name: 'Meadow Guardian', hp: 930, maxHp: 1500, phase: 2 },
+    boss: { name: 'Meadow Guardian', hp: 930, maxHp: 1500, phase: 2, portrait: './ui/meadowGuardian.webp' },
     objective: 'Turn its charge into the barrier to stun it',
   };
 }
@@ -171,6 +171,8 @@ const bossState = makeBossState(hudState);
 w.__states = { hud: hudState, boss: bossState };
 
 const summary: RunSummary = {
+  stage: 'meadow',
+  nextStage: null,
   won: true,
   seconds: 522,
   defeated: 23,
@@ -183,6 +185,8 @@ const summary: RunSummary = {
 };
 
 const lostSummary: RunSummary = {
+  stage: 'meadow',
+  nextStage: null,
   won: false,
   seconds: 388,
   defeated: 12,

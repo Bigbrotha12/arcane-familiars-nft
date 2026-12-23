@@ -1,5 +1,5 @@
 import type { WildId } from '../core/contracts.ts';
-import { WILDS, WILD_ORDER } from './data.ts';
+import { MEADOW_WILD_ORDER, WILDS, WILD_ORDER } from './data.ts';
 import { formatTime } from './format.ts';
 import { createPadListener } from './gamepad.ts';
 import { isGateKeyEvent } from './gate.ts';
@@ -195,10 +195,17 @@ export class TitleScreen {
   show(options: { tamed: WildId[]; bestSeconds: number | null; tutorialDone: boolean }): Promise<'play' | 'tutorial'> {
     if (this.resolve) this.finish('play');
     const tamed = new Set(options.tamed);
+    let visible = 0;
+    let tamedVisible = 0;
     for (const id of WILD_ORDER) {
       const slot = this.slots.get(id)!;
       const wild = WILDS[id];
       const isTamed = tamed.has(id);
+      const show = (MEADOW_WILD_ORDER as readonly WildId[]).includes(id) || isTamed;
+      slot.li.hidden = !show;
+      if (!show) continue;
+      visible++;
+      if (isTamed) tamedVisible++;
       slot.li.classList.toggle('is-tamed', isTamed);
       slot.img.src = wild.portrait;
       slot.name.textContent = isTamed ? wild.name : '???';
@@ -206,7 +213,9 @@ export class TitleScreen {
       slot.badge.innerHTML = isTamed ? icon('star') : icon('lock');
       slot.status.hidden = !isTamed;
     }
-    this.countEl.textContent = `${tamed.size} / ${WILD_ORDER.length} tamed`;
+    this.countEl.textContent = `${tamedVisible} / ${visible} tamed`;
+    const list = this.layer.querySelector('.wild-list') as HTMLElement | null;
+    list?.classList.toggle('is-many', visible > 4);
     const strong = this.bestEl.querySelector('strong') as HTMLElement;
     if (options.bestSeconds != null) {
       strong.textContent = formatTime(options.bestSeconds);

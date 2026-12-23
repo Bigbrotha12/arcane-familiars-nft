@@ -1286,4 +1286,8 @@ export const SCULPTS: Record<CreatureId, () => SculptDef> = {
   zephyrPip: zephyrPipDef,
   honeyguard: honeyguardDef,
   meadowGuardian: meadowGuardianDef,
+  driftshell: honeyguardDef,
+  geodig: honeyguardDef,
+  pingwing: zephyrPipDef,
+  caveWarden: meadowGuardianDef,
 };

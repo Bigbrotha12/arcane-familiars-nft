@@ -1,0 +1,136 @@
+# Stages: design
+
+The game becomes a journey through five stages. Each stage is its own run of 8 to 12 minutes on five islets
+(start, three arenas, boss), ends by freeing a guardian, and unlocks the next one. Power-ups last one run; tamed
+familiars, found combos, unlocked stages and best times are kept.
+
+Every stage adds one rule that changes how you fight, taught by its first arena without text.
+
+## Story
+
+Five guardians hold the sky islands up. The Blight rises from below and puts them to sleep one after another.
+Nobody knows where it starts. Each freed guardian remembers one piece and points further down.
+
+| Stage | What the guardian reveals when freed |
+| --- | --- |
+| Skybound Meadow | The blight climbed up from the caves. The Warden's lights went out, one by one. |
+| Crystal Caves | The Warden put the lights out himself, to hide from something that hunts by light. It went to the fire. |
+| Ember Hollow | The Titan burned the blight and only fed it. |
+| Frostpeak Summit | The Queen froze her peak to slow it. It speaks in words from old books. |
+| Shadow Forest, Sunken Archive | The Keeper read a sleeping spell aloud to end the storms, and could not stop it. |
+
+How it is told, always short and never in the way:
+- **Opening:** the first time a stage is entered, two or three lines over a slow camera drift. Any key skips.
+- **Freed guardian:** it turns, calms, and speaks two or three lines in a speech card with its portrait. The way to
+  the next stage opens in the world: the meadow's ground parts and a crystal stair glows below.
+- **Journey on:** the victory screen's main button continues to the next stage with the same team.
+- **Echoes:** one glowing carving per stage. Standing near it shows one line. Never required.
+
+## Crystal Caves
+
+Vast dark cavern. Rock terraces hang over a glowing underground lake; stalactites and crystal clusters all around.
+Clearing an arena relights its crystals: dim slate becomes teal, violet and pink glow. This replaces grass bloom.
+
+### The rule: lit crystals echo your combos
+- **Darkness is atmosphere.** Ground and props dim to about 45% outside lit areas (22% in the Unlit Hall). Creatures stay
+  fully lit with a cool rim, and attack warnings, marks and outlines keep full brightness. No fullscreen darkening pass.
+- **Four resonance crystals per arena** at fixed compass points, 0.55 x arena radius, and one on the start islet. They
+  replace the heal and cooldown crystals in the caves; the first lighting of each drops what that crystal would have.
+- **Lighting:** walk within 2 m or land any hit. Lit for 16 s, shown by a shrinking ground ring; any touch refreshes it.
+  A lit crystal brightens 9 m around it, the hero 7 m.
+- **Echo:** a combo within 6 m of a lit crystal is answered 0.35 s later by beams at the 2 nearest enemies within 7 m of
+  the crystal: 14 damage and the combo's element mark. 1.5 s cooldown per crystal. An echo never counts as a combo and
+  triggers no power-up.
+- **Resonance:** all four lit at once: 26 damage and 1 s stagger to every enemy on the islet. 20 s lockout.
+- Cave enemies have 10% more health to compensate.
+
+### Hazard: stalactites
+Radius 2.2, 1.1 s warning, 14 damage to heroes, 60 to enemies with a 1 s stagger. Never kills: it stops at the taming
+threshold. Every 7 s in arena 2 and 5 s in arena 3, aimed at enemies near the hero. Heavy ground slams (Comet Dive,
+Honeyguard's slam, the boss's tail) also drop one, at most every 4 s.
+Glow-moss covers about half of each arena and burns like grass, so fire abilities keep their value.
+
+### Familiars
+No armour mechanic on any of them; the boss has that. They use existing animations.
+| | Element | Wild behaviour | As an ally | Playable kit |
+| --- | --- | --- | --- | --- |
+| Driftshell | water | Telegraphed spin line, two bounces, then dizzy 2.5 s. Teaches the boss's roll | Spins through your target | Slow swing combo. Shell Spin: ricocheting dash. Tidal Shell: team bubble that bursts into puddles |
+| Geodig | light | Burrows for at most 1.6 s as a visible mound, erupts, throws shards | Erupts under your target | Claw combo. Burrow: 0.9 s untouchable, then erupt, 9 s cooldown. Geode: plants a crystal that shatters |
+| Pingwing | wind | Expanding sound ring to dodge through, swoops in a line | Sound ring that marks enemies with wind | Ranged sound pulses. Swoop: line dash. Sonar: ring that slows and marks everything it touches |
+
+### Arenas
+1. **Glimmer Landing:** Geodigs, some Fernhops. Learn crystals.
+2. **Echo Terrace:** Pingwings and Geodigs; stalactites begin.
+3. **The Unlit Hall:** all three; starts almost black; elites last.
+4. **The Warden's Seat:** boss.
+
+### Boss: the Cave Warden
+A colossal armadillo-like guardian with ice-blue crystal plates and a horned crest. 4600 HP, tuned for a 60 to 130 s fight.
+- **Plates:** three pips on his health bar, 35% less damage while any remain. A combo removes one; rolling into a lit
+  crystal, or a Resonance, removes all. Then he is stunned 3 s and unarmoured for 7 s.
+- Phase 1: roll that ricochets off the barrier, tail slam (ring wave), crystal spikes in a fan. A lit crystal stops the
+  roll.
+- Phase 2 at 60%: puts every crystal out, eight stalactites over 6 s, two Pingwings (the rain does not hurt them).
+- Phase 3 at 28%: rolls bounce three times, everything is faster.
+- Freed: every crystal in the cavern lights up at once.
+
+### Power-ups found only here
+- **Long Echo** (common): crystals stay lit twice as long.
+- **Echo Chamber** (rare): echoes hit four enemies instead of two.
+- **Cave-In** (rare): a perfect dodge drops a stalactite on the attacker.
+- **Lantern Heart** (epic): you count as a lit crystal: combos near you echo.
+
+## For all stages
+
+### Combos
+Gale (wind with anything) and Bloom (earth with fire, water or light) keep their current effects. Five pairs get their
+own name and an extra on top:
+
+| Pair | Combo | Extra |
+| --- | --- | --- |
+| fire + wind | Firestorm | Gale, and sets the ground alight, radius 2.5 |
+| water + wind | Maelstrom | Gale, and leaves water, radius 3 |
+| light + wind | Aurora | Gale, and abilities recharge 30% faster for 3 s |
+| fire + earth | Magma Burst | Bloom, and fire under the rooted enemies, radius 2.2 |
+| light + earth | Crystal Bloom | Bloom, and five shards of 8 damage that also light crystals |
+
+**Combo book** in the pause menu: ten slots, name and effect hidden until found, saved. A first discovery shows a banner.
+
+### Curios
+Caves only at first. Used by holding the tame button, one plain sentence, never a gamble that can end a run.
+- **Glowing Pool,** after arena 2: every familiar gives 20 HP (never below 1), choose one of two power-ups.
+- **Familiar Nest,** after arena 1, only when the player has no ally: a small familiar joins for this run. Does not
+  unlock it.
+
+### Stage map
+After Play, once the caves are unlocked: the five stages on a path going down through the clouds, with best time and
+found familiars; later ones are silhouettes. Players who already beat the meadow start with the caves unlocked.
+
+## Story lines
+**Caves opening:** "The stair ends. The daylight stays behind." / "These caves used to glow like a night sky. Someone
+turned the stars off." / "Wake a crystal, and see who is hiding."
+
+**Meadow Guardian, freed:** "Oh. The grass is green again. Was I asleep long?" / "It climbed up from below, little ones.
+From the caves under my roots." / "The Warden kept lights down there. I watched them go out, one by one. Will you go and
+see if he is all right?"
+
+**Cave Warden, freed:** "Who turned my lights on? ...Oh. I had forgotten how pretty they are." / "I put them out myself.
+Something down here hunts by light. I thought, if it was dark enough, it would walk past us." / "It did walk past. It
+went looking for something brighter: the fire in Ember Hollow. Go quickly. And take a little light with you."
+
+**Echo,** on the start islet's path: a carving, low on the wall, in small careful letters: "Lights out. Stay close. Hum,
+so the small ones can find you."
+
+Freed lines run during the victory pause, advance by themselves and never block the summary. The crystal stair is an
+extra prop on the meadow's boss islet, shown on victory.
+
+## Technical shape
+- Every stage has exactly five islets and four bridges: 0 start, 1 to 3 arenas, 4 boss.
+- `src/game/stages/` holds one definition per stage (arenas, boss, rule, story, texts, moods, music, world factory). The
+  flow reads the active definition, never a constant. Stage systems use their own random stream, never `game.rng`.
+- The caves are a sibling world in `src/world/caves/` implementing `WorldView`; the meadow's world modules stay as they are.
+- `src/world/host.ts` keeps one stable `WorldView` for everyone else and swaps the world behind it. The old world is
+  disposed. The title screen always uses the meadow.
+- Enemies, allies and bosses are looked up in registries; an unknown id is an error, never a fallback.
+- Progress on stages goes in a second save key; the first key keeps its exact shape.
+- The meadow's behaviour, balance and look must not change except for the five combo extras.

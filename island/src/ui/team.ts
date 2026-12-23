@@ -1,5 +1,5 @@
 import type { PlayableId, WildId } from '../core/contracts.ts';
-import { PLAYABLES, PLAYABLE_ORDER, elementInfo } from './data.ts';
+import { PLAYABLES, PLAYABLE_ORDER, elementInfo, visiblePlayableOrder } from './data.ts';
 import { createPadListener } from './gamepad.ts';
 import { emblemMarkup, gemMarkup, icon } from './icons.ts';
 import { reactionFormula, reactionsForTeam } from './lessons.ts';
@@ -42,6 +42,7 @@ export class TeamSelectScreen {
   private announceEl: HTMLElement;
   private selection: TeamSelection = makeSelection([], []);
   private unlocked: WildId[] = [];
+  private visible: PlayableId[] = [...PLAYABLE_ORDER];
   private focusKey: string = FOCUS_BACK;
   private keyMode: KeyMode = 'auto';
   private resolve: ((team: PlayableId[] | null) => void) | null = null;
@@ -175,6 +176,13 @@ export class TeamSelectScreen {
     if (this.resolve) this.cancel();
     window.clearTimeout(this.hideTimer);
     this.unlocked = Array.from(new Set((options.unlocked ?? []).filter((id) => id in PLAYABLES)));
+    this.visible = visiblePlayableOrder(this.unlocked);
+    for (const id of PLAYABLE_ORDER) {
+      const btn = this.cards.get(id)!;
+      btn.hidden = !this.visible.includes(id);
+    }
+    const grid = this.layer.querySelector('.team-cards') as HTMLElement | null;
+    grid?.classList.toggle('is-many', this.visible.length > 6);
     this.selection = makeSelection(options.team ?? [], this.unlocked);
     this.layer.hidden = false;
     this.layer.classList.remove('is-leaving');
@@ -183,7 +191,7 @@ export class TeamSelectScreen {
     this.applySelection(false);
     const startKey = canStart(this.selection)
       ? FOCUS_START
-      : (teamIds(this.selection)[0] ?? PLAYABLE_ORDER.find((id) => isUnlocked(id, this.unlocked)) ?? PLAYABLE_ORDER[0]);
+      : (teamIds(this.selection)[0] ?? this.visible.find((id) => isUnlocked(id, this.unlocked)) ?? this.visible[0]);
     this.focusKey = startKey;
     this.focusKeyEl(startKey);
 
@@ -240,7 +248,7 @@ export class TeamSelectScreen {
   }
 
   private focusableKeys(): string[] {
-    const list: string[] = [FOCUS_BACK, ...PLAYABLE_ORDER];
+    const list: string[] = [FOCUS_BACK, ...this.visible];
     if (canStart(this.selection)) list.push(FOCUS_START);
     return list;
   }
@@ -268,7 +276,7 @@ export class TeamSelectScreen {
   }
 
   private moveDir(dir: FocusDir): void {
-    this.focusKeyEl(nextFocus(this.focusKey, dir, PLAYABLE_ORDER, FOCUS_BACK, FOCUS_START, canStart(this.selection)));
+    this.focusKeyEl(nextFocus(this.focusKey, dir, this.visible, FOCUS_BACK, FOCUS_START, canStart(this.selection)));
   }
 
   private activateFocused(): void {
@@ -324,7 +332,7 @@ export class TeamSelectScreen {
 
   private applySelection(announce: boolean): void {
     const ids = teamIds(this.selection);
-    for (const id of PLAYABLE_ORDER) {
+    for (const id of this.visible) {
       const btn = this.cards.get(id)!;
       const h = PLAYABLES[id];
       const unlocked = isUnlocked(id, this.unlocked);
@@ -396,7 +404,7 @@ export class TeamSelectScreen {
       this.announceEl.textContent = `${ids.length} of 3 picked. ${ids.map((id) => PLAYABLES[id].name).join(', ')}.${ready ? ' Ready to start.' : ''}`;
     }
     if (this.focusKey === FOCUS_START && !ready) {
-      this.focusKeyEl(PLAYABLE_ORDER[PLAYABLE_ORDER.length - 1]);
+      this.focusKeyEl(this.visible[this.visible.length - 1]!);
     }
   }
 

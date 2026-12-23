@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { SurfaceSample, WorldView } from '../core/contracts.ts';
+import type { SurfaceSample, WorldLight, WorldView } from '../core/contracts.ts';
 import {
   BRIDGES,
   BRIDGE_WIDTH,
@@ -340,7 +340,10 @@ export function createWorld(quality: 'high' | 'low'): WorldView {
   };
 
   const api: WorldView = {
+    stage: 'meadow',
     root,
+    dispose(): void {},
+    setLights(_lights: readonly WorldLight[]): void {},
     islets: ISLETS,
     heightAt(x: number, z: number): number {
       for (let i = 0; i < ISLET_DEFS.length; i++) {

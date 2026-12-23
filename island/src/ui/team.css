@@ -119,6 +119,15 @@
   min-width: 0;
   perspective: 1200px;
 }
+.team-cards.is-many {
+  grid-template-rows: none;
+  grid-auto-rows: max-content;
+  align-content: start;
+  max-height: calc(100vh - 165px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 4px 5px 4px 3px;
+}
 .team-card {
   position: relative;
   appearance: none;

@@ -5,12 +5,17 @@ import type {
   Boon,
   Element,
   HudState,
+  Mood,
+  MusicSet,
   MusicState,
   ProjectileView,
   RunSummary,
   Settings,
   SfxName,
   Stage,
+  StageCard,
+  StageId,
+  StoryCard,
   SurfaceSample,
   TelegraphShape,
   TelegraphView,
@@ -105,7 +110,10 @@ export function createStubWorld(opts: { instantBridges?: boolean } = {}): StubWo
     return false;
   };
   const api: StubWorld = {
+    stage: 'meadow',
     root: new Group(),
+    dispose(): void {},
+    setLights(): void {},
     islets,
     openCount: 0,
     bridgeOpen,
@@ -358,6 +366,7 @@ export interface StubAudio extends AudioSystem {
   played: { name: SfxName; gain: number }[];
   loops: Set<string>;
   music: MusicState;
+  musicSet: MusicSet;
   volumes: { music: number; sfx: number };
   muted: boolean;
   count(name: SfxName): number;
@@ -370,6 +379,7 @@ export function createStubAudio(): StubAudio {
     played,
     loops,
     music: 'none',
+    musicSet: 'meadow',
     volumes: { music: 0.7, sfx: 0.85 },
     muted: false,
     async unlock(): Promise<void> {},
@@ -381,6 +391,10 @@ export function createStubAudio(): StubAudio {
     },
     setMusic(state: MusicState): void {
       this.music = state;
+    },
+    setMusicSet(set: MusicSet): Promise<void> {
+      this.musicSet = set;
+      return Promise.resolve();
     },
     setListener(_x: number, _z: number): void {},
     setVolumes(volumes: { music: number; sfx: number }): void {
@@ -449,7 +463,7 @@ export function createStubStage(): StubStage {
     punchZoom(amount: number): void {
       punches.push(amount);
     },
-    setMood(mood: 'title' | 'meadow' | 'boss' | 'victory'): void {
+    setMood(mood: Mood): void {
       stub.mood = mood;
     },
     cursorToGround(ndcX: number, ndcY: number, y: number, out: Vector3): Vector3 {
@@ -577,6 +591,12 @@ export function createStubUi(): StubUi {
         ui.summaryResolve = resolve;
       });
     },
+    showStory(_card: StoryCard): Promise<void> {
+      return Promise.resolve();
+    },
+    showStageMap(_stages: StageCard[], current: StageId): Promise<StageId | null> {
+      return Promise.resolve(current);
+    },
     showPause(
       settings: Settings,
       team: import('../../core/contracts.ts').PlayableId[]
@@ -603,6 +623,10 @@ export function createFreshSave(): SaveData {
     bestSeconds: null,
     tutorialDone: false,
     settings: defaultSettings(),
+    stages: {},
+    combos: [],
+    storySeen: [],
+    lastStage: 'meadow',
   };
 }
 

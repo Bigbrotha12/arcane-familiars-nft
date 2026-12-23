@@ -108,7 +108,8 @@ export interface PlayableInfo {
 }
 
 export const STARTER_ORDER: HeroId[] = ['cinderKit', 'cometPup', 'rippleDrake'];
-export const WILD_ORDER: WildId[] = ['fernhop', 'zephyrPip', 'honeyguard'];
+export const MEADOW_WILD_ORDER: WildId[] = ['fernhop', 'zephyrPip', 'honeyguard'];
+export const WILD_ORDER: WildId[] = [...MEADOW_WILD_ORDER, 'driftshell', 'geodig', 'pingwing'];
 export const PLAYABLE_ORDER: PlayableId[] = [...STARTER_ORDER, ...WILD_ORDER];
 
 export const PLAYABLES: Record<PlayableId, PlayableInfo> = {
@@ -196,6 +197,48 @@ export const PLAYABLES: Record<PlayableId, PlayableInfo> = {
     q: { name: 'Honey Charge', icon: 'charge', desc: 'A long charge that carries small foes along.' },
     e: { name: 'Royal Guard', icon: 'guard', desc: 'Draw nearby foes to you and take half damage for a moment.' },
   },
+  driftshell: {
+    id: 'driftshell',
+    name: 'Driftshell',
+    shortName: 'Drift',
+    element: 'water',
+    portrait: './ui/driftshell.webp',
+    color: '#3B9CF6',
+    role: 'Rolling tank',
+    hp: STATS.driftshell.hp,
+    speed: STATS.driftshell.speed,
+    attack: 'Two heavy shell slams with a wide arc.',
+    q: { name: 'Shell Spin', icon: 'dash', desc: 'Curl up and spin, ricocheting through nearby foes.' },
+    e: { name: 'Tidal Shell', icon: 'shield', desc: 'Bubble the team, then burst into puddles that soak and heal.' },
+  },
+  geodig: {
+    id: 'geodig',
+    name: 'Geodig',
+    shortName: 'Geodig',
+    element: 'light',
+    portrait: './ui/geodig.webp',
+    color: '#FFD15C',
+    role: 'Ambusher',
+    hp: STATS.geodig.hp,
+    speed: STATS.geodig.speed,
+    attack: 'Three claw swipes; the last one lunges hard.',
+    q: { name: 'Burrow', icon: 'dive', desc: 'Burrow untouchable, then erupt under your target.' },
+    e: { name: 'Geode', icon: 'thorn', desc: 'Plant a glowing crystal that bursts into shards.' },
+  },
+  pingwing: {
+    id: 'pingwing',
+    name: 'Pingwing',
+    shortName: 'Pingwing',
+    element: 'wind',
+    portrait: './ui/pingwing.webp',
+    color: '#22D3EE',
+    role: 'Swift scout',
+    hp: STATS.pingwing.hp,
+    speed: STATS.pingwing.speed,
+    attack: 'A short-range pair of wind darts.',
+    q: { name: 'Swoop', icon: 'charge', desc: 'Swoop in a line, striking every foe in your path.' },
+    e: { name: 'Sonar', icon: 'ring', desc: 'Send out a sound ring that slows and marks everything it touches.' },
+  },
 };
 
 /** Compatibility views over PLAYABLES for starter and wild subsets. */
@@ -236,6 +279,36 @@ export const WILDS: Record<WildId, WildInfo> = {
     portrait: PLAYABLES.honeyguard.portrait,
     color: PLAYABLES.honeyguard.color,
   },
+  driftshell: {
+    id: 'driftshell',
+    name: PLAYABLES.driftshell.name,
+    element: PLAYABLES.driftshell.element,
+    portrait: PLAYABLES.driftshell.portrait,
+    color: PLAYABLES.driftshell.color,
+  },
+  geodig: {
+    id: 'geodig',
+    name: PLAYABLES.geodig.name,
+    element: PLAYABLES.geodig.element,
+    portrait: PLAYABLES.geodig.portrait,
+    color: PLAYABLES.geodig.color,
+  },
+  pingwing: {
+    id: 'pingwing',
+    name: PLAYABLES.pingwing.name,
+    element: PLAYABLES.pingwing.element,
+    portrait: PLAYABLES.pingwing.portrait,
+    color: PLAYABLES.pingwing.color,
+  },
 };
 
 export const elementColorVar = (el: Element | null | undefined): string => elementInfo(el).color;
+
+export function visiblePlayableOrder(unlocked: readonly WildId[]): PlayableId[] {
+  return PLAYABLE_ORDER.filter(
+    (id) =>
+      (MEADOW_WILD_ORDER as PlayableId[]).includes(id) ||
+      !(WILD_ORDER as PlayableId[]).includes(id) ||
+      (unlocked as readonly PlayableId[]).includes(id)
+  );
+}

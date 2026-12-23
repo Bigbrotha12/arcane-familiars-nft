@@ -73,6 +73,9 @@ export const SFX_NAMES: SfxName[] = [
   'tutorialStep',
   'gale',
   'bloom',
+  'crystalChime',
+  'resonance',
+  'rockfall',
 ];
 
 export const SFX_VARIANTS: Record<SfxName, number> = {
@@ -119,6 +122,9 @@ export const SFX_VARIANTS: Record<SfxName, number> = {
   tutorialStep: 2,
   gale: 2,
   bloom: 2,
+  crystalChime: 2,
+  resonance: 1,
+  rockfall: 2,
 };
 
 export const SFX_GAIN: Record<SfxName, number> = {
@@ -165,6 +171,9 @@ export const SFX_GAIN: Record<SfxName, number> = {
   tutorialStep: 0.55,
   gale: 0.78,
   bloom: 0.78,
+  crystalChime: 0.78,
+  resonance: 0.85,
+  rockfall: 0.85,
 };
 
 export interface DuckSpec {

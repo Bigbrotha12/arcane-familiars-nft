@@ -5,6 +5,9 @@ import type {
   PlayableId,
   RunSummary,
   Settings,
+  StageCard,
+  StageId,
+  StoryCard,
   TutorialView,
   UiSystem,
   WildId,
@@ -167,6 +170,12 @@ export function createUi(root: HTMLElement): UiWithControls {
     },
     showSummary(runSummary: RunSummary): Promise<'retry' | 'title'> {
       return summary.show(runSummary);
+    },
+    showStory(_card: StoryCard): Promise<void> {
+      return Promise.resolve();
+    },
+    showStageMap(_stages: StageCard[], current: StageId): Promise<StageId | null> {
+      return Promise.resolve(current);
     },
     showTeamSelect(options: { unlocked: WildId[]; team: PlayableId[] }): Promise<PlayableId[] | null> {
       hud.show(false);

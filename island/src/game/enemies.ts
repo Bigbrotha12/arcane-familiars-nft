@@ -11,11 +11,21 @@ export const ENEMY_COLORS: Record<WildId, number> = {
   fernhop: 0xf7b6c8,
   zephyrPip: 0x9fd8ff,
   honeyguard: 0xd9a45b,
+  driftshell: 0x5fd4c4,
+  geodig: 0xffd15c,
+  pingwing: 0x7c8cf0,
 };
 
 export function createEnemyState(id: number, wild: WildId, x: number, z: number, elite = false): EnemyState {
   const cfg = TUNING.enemies[wild];
-  const names: Record<WildId, string> = { fernhop: 'Fernhop', zephyrPip: 'Zephyr Pip', honeyguard: 'Honeyguard' };
+  const names: Record<WildId, string> = {
+    fernhop: 'Fernhop',
+    zephyrPip: 'Zephyr Pip',
+    honeyguard: 'Honeyguard',
+    driftshell: 'Driftshell',
+    geodig: 'Geodig',
+    pingwing: 'Pingwing',
+  };
   const scale = TUNING.visual.enemyScale * (elite ? TUNING.visual.eliteScale : 1);
   const hp = cfg.hp * (elite ? TUNING.visual.eliteHpMul : 1);
   return {

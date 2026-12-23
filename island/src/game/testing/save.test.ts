@@ -1,10 +1,14 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   SAVE_KEY,
+  STAGES_KEY,
   addTamed,
   defaultSave,
+  discoverCombo,
   isPlayableTeam,
+  isStageUnlocked,
   loadSave,
+  markStorySeen,
   recordBest,
   starterTeam,
   unlockedWilds,
@@ -117,5 +121,179 @@ describe('save data', () => {
     const loaded = loadSave();
     expect(loaded.team).toEqual(['cinderKit', 'cometPup', 'rippleDrake']);
     expect(loaded.tamed).toEqual(['fernhop']);
+  });
+
+  it('loads an old save unchanged and unlocks the caves only when the meadow was beaten', () => {
+    const st = installStorage();
+    st.setItem(
+      SAVE_KEY,
+      JSON.stringify({
+        tamed: ['fernhop'],
+        team: ['fernhop', 'cinderKit', 'cometPup'],
+        bestSeconds: 412,
+        tutorialDone: true,
+        settings: { music: 0.5, sfx: 0.7, shake: true, quality: 'high', aim: 'mouse' },
+      })
+    );
+    const save = loadSave();
+    expect(save.tamed).toEqual(['fernhop']);
+    expect(save.team).toEqual(['fernhop', 'cinderKit', 'cometPup']);
+    expect(save.bestSeconds).toBe(412);
+    expect(save.tutorialDone).toBe(true);
+    expect(save.settings.aim).toBe('mouse');
+    expect(save.stages).toEqual({});
+    expect(save.combos).toEqual([]);
+    expect(save.storySeen).toEqual([]);
+    expect(save.lastStage).toBe('meadow');
+    expect(isStageUnlocked(save, 'meadow')).toBe(true);
+    expect(isStageUnlocked(save, 'caves')).toBe(true);
+
+    st.setItem(SAVE_KEY, JSON.stringify({ tamed: [], team: starterTeam(), bestSeconds: null, tutorialDone: false }));
+    const freshOld = loadSave();
+    expect(isStageUnlocked(freshOld, 'meadow')).toBe(true);
+    expect(isStageUnlocked(freshOld, 'caves')).toBe(false);
+  });
+
+  it('keeps the old key in its old shape and stores the cave team in the second key', () => {
+    const st = installStorage();
+    st.setItem(
+      SAVE_KEY,
+      JSON.stringify({
+        tamed: ['fernhop'],
+        team: ['fernhop', 'cinderKit', 'cometPup'],
+        bestSeconds: 400,
+        tutorialDone: true,
+        settings: defaultSave().settings,
+      })
+    );
+    const save = loadSave();
+    expect(addTamed(save, 'driftshell')).toBe(true);
+    expect(save.tamed).toEqual(['fernhop', 'driftshell']);
+    save.team = ['driftshell', 'cinderKit', 'fernhop'];
+    save.stages.caves = { cleared: false, bestSeconds: null };
+    save.lastStage = 'caves';
+    writeSave(save);
+    const legacy = JSON.parse(st.getItem(SAVE_KEY)!) as Record<string, unknown>;
+    expect(Object.keys(legacy).sort()).toEqual(['bestSeconds', 'settings', 'tamed', 'team', 'tutorialDone']);
+    expect(legacy.tamed).toEqual(['fernhop']);
+    expect(legacy.team).toEqual(['fernhop', 'cinderKit', 'cometPup']);
+    expect(legacy.bestSeconds).toBe(400);
+    expect(JSON.stringify(legacy)).not.toContain('driftshell');
+    const stages = JSON.parse(st.getItem(STAGES_KEY)!) as Record<string, unknown>;
+    expect(stages.tamed).toEqual(['driftshell']);
+    expect(stages.lastStage).toBe('caves');
+    expect(stages.team).toEqual(['driftshell', 'cinderKit', 'fernhop']);
+
+    writeSave({ ...save, team: ['cinderKit', 'cometPup', 'rippleDrake'] });
+    expect(JSON.parse(st.getItem(STAGES_KEY)!).team).toBeUndefined();
+    const legacy2 = JSON.parse(st.getItem(SAVE_KEY)!) as Record<string, unknown>;
+    expect(legacy2.team).toEqual(['cinderKit', 'cometPup', 'rippleDrake']);
+  });
+
+  it('keeps second-key progress when old code rewrites the first key', () => {
+    const st = installStorage();
+    const save = defaultSave();
+    save.tamed = ['fernhop', 'geodig'];
+    save.team = ['geodig', 'cinderKit', 'cometPup'];
+    save.bestSeconds = 320;
+    save.stages = {
+      meadow: { cleared: true, bestSeconds: 320 },
+      caves: { cleared: true, bestSeconds: 480 },
+    };
+    save.combos = ['steam', 'prism'];
+    save.storySeen = ['caves-open'];
+    save.lastStage = 'caves';
+    writeSave(save);
+    // An old build only knows the first key: it loads it, tweaks a setting and writes it back.
+    const legacy = JSON.parse(st.getItem(SAVE_KEY)!) as {
+      tamed: string[];
+      team: string[];
+      bestSeconds: number | null;
+      tutorialDone: boolean;
+      settings: Record<string, unknown>;
+    };
+    legacy.tutorialDone = true;
+    legacy.settings.music = 0.3;
+    st.setItem(SAVE_KEY, JSON.stringify(legacy));
+
+    const loaded = loadSave();
+    expect(loaded.tamed).toEqual(['fernhop', 'geodig']);
+    expect(loaded.team).toEqual(['geodig', 'cinderKit', 'cometPup']);
+    expect(loaded.stages).toEqual({
+      meadow: { cleared: true, bestSeconds: 320 },
+      caves: { cleared: true, bestSeconds: 480 },
+    });
+    expect(loaded.combos).toEqual(['steam', 'prism']);
+    expect(loaded.storySeen).toEqual(['caves-open']);
+    expect(loaded.lastStage).toBe('caves');
+    expect(loaded.tutorialDone).toBe(true);
+    expect(loaded.settings.music).toBe(0.3);
+  });
+
+  it('falls back cleanly when either save key holds damaged JSON', () => {
+    const st = installStorage();
+    st.setItem(SAVE_KEY, JSON.stringify({ tamed: ['fernhop'], bestSeconds: 200 }));
+    st.setItem(STAGES_KEY, '{broken');
+    const badStages = loadSave();
+    expect(badStages.tamed).toEqual(['fernhop']);
+    expect(badStages.bestSeconds).toBe(200);
+    expect(badStages.stages).toEqual({});
+    expect(badStages.combos).toEqual([]);
+    expect(badStages.lastStage).toBe('meadow');
+
+    st.setItem(SAVE_KEY, '{broken');
+    st.setItem(
+      STAGES_KEY,
+      JSON.stringify({
+        stages: { caves: { cleared: true, bestSeconds: 300 }, bogus: { cleared: true } },
+        tamed: ['pingwing', 'fernhop', 'nope'],
+        combos: ['steam', 'steam', 7],
+        storySeen: ['x', null],
+        lastStage: 'caves',
+      })
+    );
+    const badOld = loadSave();
+    expect(badOld.tamed).toEqual(['pingwing']);
+    expect(badOld.team).toEqual(starterTeam());
+    expect(badOld.bestSeconds).toBeNull();
+    expect(badOld.tutorialDone).toBe(false);
+    expect(badOld.settings.aim).toBe('auto');
+    expect(badOld.stages).toEqual({ caves: { cleared: true, bestSeconds: 300 } });
+    expect(badOld.combos).toEqual(['steam']);
+    expect(badOld.storySeen).toEqual(['x']);
+    expect(badOld.lastStage).toBe('caves');
+  });
+
+  it('marks stages cleared and bests, keeping meadow time in the old key and cave time separate', () => {
+    const st = installStorage();
+    const save = defaultSave();
+    expect(recordBest(save, 500)).toBe(true);
+    expect(save.bestSeconds).toBe(500);
+    expect(save.stages.meadow).toEqual({ cleared: true, bestSeconds: 500 });
+    expect(recordBest(save, 520)).toBe(false);
+    expect(save.stages.meadow?.cleared).toBe(true);
+    expect(isStageUnlocked(save, 'caves')).toBe(true);
+    expect(recordBest(save, 240, 'caves')).toBe(true);
+    expect(save.bestSeconds).toBe(500);
+    expect(save.stages.caves).toEqual({ cleared: true, bestSeconds: 240 });
+    const legacy = JSON.parse(st.getItem(SAVE_KEY)!) as Record<string, unknown>;
+    expect(legacy.bestSeconds).toBe(500);
+    const stored = loadSave();
+    expect(stored.bestSeconds).toBe(500);
+    expect(stored.stages.caves).toEqual({ cleared: true, bestSeconds: 240 });
+  });
+
+  it('records first-time combos and story cards once and persists them', () => {
+    installStorage();
+    const save = defaultSave();
+    expect(discoverCombo(save, 'steam')).toBe(true);
+    expect(discoverCombo(save, 'steam')).toBe(false);
+    expect(discoverCombo(save, 'prism')).toBe(true);
+    expect(markStorySeen(save, 'caves-open')).toBe(true);
+    expect(markStorySeen(save, 'caves-open')).toBe(false);
+    expect(markStorySeen(save, 'warden-freed')).toBe(true);
+    const loaded = loadSave();
+    expect(loaded.combos).toEqual(['steam', 'prism']);
+    expect(loaded.storySeen).toEqual(['caves-open', 'warden-freed']);
   });
 });
