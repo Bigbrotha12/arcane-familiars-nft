@@ -383,6 +383,15 @@ export class Effects {
       case 'summon':
         this.summon(x, y, z, scale, opt.color, opt.radius);
         break;
+      case 'crystalLight':
+        this.crystalLight(x, y, z, opt.radius ?? 9, opt.color);
+        break;
+      case 'resonance':
+        this.resonance(x, y, z, opt.radius ?? 6);
+        break;
+      case 'rockfall':
+        this.rockfall(x, y, z, opt.radius ?? 2.2);
+        break;
       default:
         break;
     }
@@ -2262,6 +2271,235 @@ export class Effects {
       COL.violetDeep,
       { drag: 0, w1: 0.75 * scale, h0: 0.3 * scale, h1: 0.75 * scale, erodeStart: 0.45, attack: 0.12 }
     );
+  }
+
+  crystalLight(x: number, y: number, z: number, radius: number, color: number | undefined): void {
+    const reach = Math.min(10, Math.max(1.5, radius));
+    const k = Math.min(1.3, Math.max(0.55, reach / 6));
+    const base = color !== undefined ? rgb(color) : rgb(0x3fe9d4);
+    const ice = mixRGB(base, [0.86, 0.98, 1], 0.55);
+    const soft = hdr(base, 1.16);
+    const hot = hdr(ice, 1.3);
+    const groundCol = color ?? 0x5ff5e4;
+    // A wide, thin wake pulse across the floor plus a close halo around the cluster.
+    const waveR = Math.min(6.2, 1.4 + reach * 0.5);
+    this.shock(x, z, 0.3, waveR, 0.14, groundCol, 0.66);
+    this.ringBillboard(x, y + 0.2, z, 0.35 * k, 2.45 * k, COL.white, hot, soft, 0.48, 0.42, { thin: 0.22 });
+    // Faceted shards and motes lift off the crystal as it wakes.
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2 + this.r(-0.28, 0.28);
+      const d = this.r(0.28, 0.95) * k;
+      const spd = this.r(0.9, 2.0) * k;
+      this.c.particles.spawn({
+        shape: SHAPE_SHARD,
+        x: x + Math.sin(a) * d,
+        y: y + this.r(0.1, 1.25),
+        z: z + Math.cos(a) * d,
+        vx: Math.sin(a) * spd,
+        vy: this.r(1.5, 3.3),
+        vz: Math.cos(a) * spd,
+        drag: 1.5,
+        ay: -1.4,
+        life: this.r(0.55, 0.92),
+        w0: this.r(0.11, 0.2) * k,
+        h0: this.r(0.2, 0.34) * k,
+        w1: 0.09 * k,
+        h1: 0.17 * k,
+        rot: this.r(0, Math.PI * 2),
+        spin: this.r(-5, 5),
+        a: hdr(rgb(0xe8fffb), 1.3),
+        b: hot,
+        c: hdr(mixRGB(base, PAL.ink, 0.3), 1.0),
+        erodeStart: 0.62,
+        erodeMax: 1.2,
+        attack: 0.18,
+        delay: this.r(0, 0.08),
+      });
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = this.r(0, Math.PI * 2);
+      const d = this.r(0.25, 1.9) * k;
+      this.spark(
+        x + Math.sin(a) * d,
+        y + this.r(0.25, 1.9),
+        z + Math.cos(a) * d,
+        0,
+        this.r(0.5, 1.5),
+        0,
+        this.r(0.07, 0.13) * k,
+        this.r(0.55, 0.95),
+        COL.white,
+        hot,
+        soft,
+        { drag: 0.9, erodeStart: 0.42, delay: this.r(0, 0.18) }
+      );
+    }
+    this.spark(x, y + 0.85, z, 0, 0, 0, 0.4 * k, 0.26, COL.white, hot, soft, {
+      drag: 0,
+      w1: 1.1 * k,
+      h0: 0.4 * k,
+      h1: 1.1 * k,
+      erodeStart: 0.45,
+      attack: 0.12,
+    });
+  }
+
+  resonance(x: number, y: number, z: number, radius: number): void {
+    const R = Math.max(1.5, radius);
+    const width = Math.max(0.26, R * 0.052);
+    // Two floor rings sweep the whole terrace: a broad mint band and a bright thin crest.
+    this.shock(x, z, 0.6, R, width, 0x5ff0e2, 0.98);
+    this.shock(x, z, 0.4, R * 0.97, Math.max(0.1, width * 0.42), 0xc8fff4, 0.82);
+    this.ringBillboard(
+      x,
+      y + 0.35,
+      z,
+      0.5,
+      Math.min(4.5, R * 0.72),
+      COL.white,
+      COL.mintHot,
+      hdr(PAL.violetLight, 1.06),
+      0.66,
+      0.42,
+      { thin: 0.14 }
+    );
+    this.spark(x, y + 0.8, z, 0, 0, 0, 0.65, 0.34, COL.white, COL.mintHot, hdr(PAL.violetLight, 1.12), {
+      drag: 0,
+      w1: 2.4,
+      h0: 0.65,
+      h1: 2.4,
+      erodeStart: 0.42,
+      attack: 0.1,
+    });
+    const shardN = 22;
+    for (let i = 0; i < shardN; i++) {
+      const a = (i / shardN) * Math.PI * 2 + this.r(-0.16, 0.16);
+      const d = R * this.r(0.16, 0.62);
+      const spd = this.r(3.0, 5.4);
+      const w0 = this.r(0.14, 0.24);
+      this.c.particles.spawn({
+        shape: SHAPE_SHARD,
+        x: x + Math.sin(a) * d,
+        y: y + this.r(0.15, 0.85),
+        z: z + Math.cos(a) * d,
+        vx: Math.sin(a) * spd,
+        vy: this.r(1.5, 3.4),
+        vz: Math.cos(a) * spd,
+        drag: 1.4,
+        ay: -1.1,
+        life: this.r(0.62, 0.98),
+        w0,
+        h0: w0 * 1.65,
+        w1: w0 * 0.8,
+        h1: w0 * 1.3,
+        rot: a,
+        spin: this.r(-4, 4),
+        a: hdr(rgb(0xeafffb), 1.32),
+        b: i % 3 === 0 ? hdr(PAL.violetLight, 1.24) : COL.mintHot,
+        c: COL.tealDeep,
+        erodeStart: 0.66,
+        erodeMax: 1.2,
+        attack: 0.18,
+        delay: this.r(0, 0.1),
+      });
+    }
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2 + this.r(-0.25, 0.25);
+      const d = R * this.r(0.25, 0.9);
+      this.spark(
+        x + Math.sin(a) * d,
+        y + this.r(0.3, 1.9),
+        z + Math.cos(a) * d,
+        0,
+        this.r(0.6, 1.6),
+        0,
+        this.r(0.09, 0.16),
+        this.r(0.6, 1.05),
+        COL.white,
+        COL.mintHot,
+        hdr(PAL.violetLight, 1.1),
+        { drag: 0.8, erodeStart: 0.42, delay: this.r(0.02, 0.26) }
+      );
+    }
+  }
+
+  rockfall(x: number, y: number, z: number, radius: number): void {
+    const R = Math.max(1.1, radius);
+    const k = Math.min(1.18, Math.max(0.55, R / 2.2));
+    this.shock(x, z, R * 0.24, R * 1.06, 0.2, 0xb8b2dd, 0.46);
+    this.ringBillboard(x, y + 0.24, z, R * 0.3, R * 0.86, COL.cream, rgb(0xb9b2dc), rgb(0x625c92), 0.38, 0.44, {
+      thin: 0.2,
+    });
+    const a0 = this.r(0, Math.PI * 2);
+    const dustN = 7;
+    for (let i = 0; i < dustN; i++) {
+      const a = a0 + (i / dustN) * Math.PI * 2 + this.r(-0.24, 0.24);
+      const d = R * this.r(0.5, 0.88);
+      this.softPuff(
+        x + Math.sin(a) * d,
+        y + this.r(0.12, 0.32),
+        z + Math.cos(a) * d,
+        Math.sin(a) * this.r(0.9, 1.8),
+        this.r(0.5, 1.15),
+        Math.cos(a) * this.r(0.9, 1.8),
+        this.r(0.34, 0.52) * k,
+        this.r(0.4, 0.58),
+        hdr(rgb(0xf2edff), 1.04),
+        rgb(0xa9a3cf),
+        rgb(0x6a6498),
+        { end: 0.55, drag: 2.2, delay: this.r(0, 0.04) }
+      );
+    }
+    const rockN = 13;
+    for (let i = 0; i < rockN; i++) {
+      const a = a0 + (i / rockN) * Math.PI * 2 + this.r(-0.22, 0.22);
+      const d = R * this.r(0.14, 0.46);
+      const w0 = this.r(0.16, 0.31) * k;
+      const shade = i % 3;
+      this.c.particles.spawn({
+        shape: SHAPE_ROCK,
+        x: x + Math.sin(a) * d,
+        y: y + this.r(0.12, 0.32),
+        z: z + Math.cos(a) * d,
+        vx: Math.sin(a) * this.r(2.2, 5.2) * k,
+        vy: this.r(4.2, 7.4) * k,
+        vz: Math.cos(a) * this.r(2.2, 5.2) * k,
+        ay: -15.5,
+        drag: 0.16,
+        life: this.r(0.55, 0.86),
+        w0,
+        h0: w0 * 0.84,
+        w1: w0 * 0.96,
+        h1: w0 * 0.8,
+        rot: this.r(0, Math.PI * 2),
+        spin: this.r(-7, 7),
+        a: shade === 0 ? rgb(0xcac5ea) : rgb(0x9e98c8),
+        b: shade === 0 ? rgb(0x8a84b6) : rgb(0x7772a4),
+        c: rgb(0x4a4478),
+        erodeStart: 0.82,
+        erodeMax: 1.1,
+        attack: 0.16,
+        delay: this.r(0, 0.04),
+      });
+    }
+    for (let i = 0; i < 10; i++) {
+      const a = this.r(0, Math.PI * 2);
+      const d = R * this.r(0.2, 0.75);
+      this.spark(
+        x + Math.sin(a) * d,
+        y + this.r(0.2, 0.55),
+        z + Math.cos(a) * d,
+        Math.sin(a) * this.r(1.4, 3.0),
+        this.r(2.0, 4.2),
+        Math.cos(a) * this.r(1.4, 3.0),
+        this.r(0.06, 0.11),
+        this.r(0.3, 0.5),
+        hdr(rgb(0xf5f0ff), 1.15),
+        rgb(0xb4aed6),
+        rgb(0x6a6498),
+        { drag: 1.8, ay: -11, erodeStart: 0.5 }
+      );
+    }
   }
 
   projectileBurst(element: Element, x: number, y: number, z: number, radius: number): void {
