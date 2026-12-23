@@ -398,7 +398,7 @@ describe('Ember wild familiars', () => {
 });
 
 describe('Ember stage ring', () => {
-  it('sets the Ember Titan as boss and matches the caves arena totals with the right roster', () => {
+  it('sets the Ember Titan as boss and has the right roster and arena totals', () => {
     const total = (def: { waves: { entries: { count: number }[] }[] }): number => {
       let n = 0;
       for (const w of def.waves) for (const e of w.entries) n += e.count;
@@ -408,7 +408,8 @@ describe('Ember stage ring', () => {
     expect(EMBER.boss.id).toBe('emberTitan');
     for (const islet of [1, 2, 3] as const) {
       expect(EMBER.arenas[islet].waves).toHaveLength(islet === 3 ? 6 : 5);
-      expect(total(EMBER.arenas[islet])).toBe(total(CAVES.arenas[islet]));
+      const inCaves = total(CAVES.arenas[islet]);
+      expect(total(EMBER.arenas[islet])).toBe(islet === 3 ? inCaves - 5 : inCaves);
     }
     const wildsOf = (islet: 1 | 2 | 3): Set<string> => {
       const set = new Set<string>();

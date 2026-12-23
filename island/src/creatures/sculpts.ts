@@ -2,6 +2,7 @@ import type { CreatureId } from '../core/contracts.ts';
 import type { BoneDef, PaintDef, PartDef, Quat, SculptDef, Shape, Vec3 } from './sdf.ts';
 import { qFromAxis, qMul } from './sdf.ts';
 import { WARDEN_ARCH_THETA, WARDEN_BAND_HALF_Z, WARDEN_BAND_THICK, WARDEN_BANDS, wardenArch } from './wardenShape.ts';
+import { TITAN_PIPES } from './titanShape.ts';
 
 export interface PartOpts {
   bone: string;
@@ -23,6 +24,16 @@ interface Builder {
   torus(R: number, r: number, pos: Vec3, o: PartOpts): void;
   box(pos: Vec3, r: Vec3, bevel: number, o: PartOpts): void;
   cyl(pos: Vec3, r: number, h: number, bevel: number, o: PartOpts): void;
+  shell(
+    pos: Vec3,
+    halfX: number,
+    halfZ: number,
+    archR: number,
+    halfT: number,
+    bevel: number,
+    chips: Vec3[] | undefined,
+    o: PartOpts
+  ): void;
   pEll(pos: Vec3, r: Vec3, color: number, o?: { rot?: Quat; scale?: Vec3; edge?: number; mirror?: boolean }): void;
   pCone(a: Vec3, b: Vec3, r1: number, r2: number, color: number, o?: { edge?: number; mirror?: boolean }): void;
   pBox(
@@ -134,6 +145,28 @@ export function makeBuilder(bones: BoneDef[]): Builder {
       mirror: o.mirror,
     });
   };
+  const shell = (
+    pos: Vec3,
+    halfX: number,
+    halfZ: number,
+    archR: number,
+    halfT: number,
+    bevel: number,
+    chips: Vec3[] | undefined,
+    o: PartOpts
+  ) => {
+    const shape: Shape = { kind: 'shell', halfX, halfZ, archR, halfT, bevel, chips };
+    parts.push({
+      shape,
+      pos,
+      rot: o.rot,
+      scale: o.scale,
+      bone: o.bone,
+      color: o.color,
+      k: o.k ?? 0.05,
+      mirror: o.mirror,
+    });
+  };
   const pEll = (
     pos: Vec3,
     r: Vec3,
@@ -180,7 +213,7 @@ export function makeBuilder(bones: BoneDef[]): Builder {
   const bone = (name: string, parent: string | null, rest: Vec3) => {
     bones.push({ name, parent, rest });
   };
-  return { parts, paints, bones, ell, cone, cap, bent, torus, box, cyl, pEll, pCone, pBox, bone };
+  return { parts, paints, bones, ell, cone, cap, bent, torus, box, cyl, shell, pEll, pCone, pBox, bone };
 }
 
 function rotVec(q: Quat, v: Vec3): Vec3 {
@@ -2586,15 +2619,10 @@ function emberTitanDef(): SculptDef {
   const IRON = 0x484c5b;
   const IRON_DARK = 0x2a2c37;
   const IRON_LIGHT = 0x6c7385;
-  const COPPER = 0x8f552a;
-  const COPPER_LIGHT = 0xb97b42;
-  const COPPER_DARK = 0x62361b;
-  const EMBER = 0xff5a10;
-  const MOSS = 0x4a8438;
-  const MOSS_DARK = 0x356b2c;
-  const MOSS_LIGHT = 0x77ab50;
+  const COPPER = 0x7c553b;
+  const COPPER_LIGHT = 0xa07a58;
+  const COPPER_DARK = 0x50362a;
   const VISOR = 0x0a090f;
-  const SOOT = 0x161014;
 
   const addv = (a: Vec3, c: Vec3): Vec3 => [a[0] + c[0], a[1] + c[1], a[2] + c[2]];
   const mulv = (a: Vec3, k: number): Vec3 => [a[0] * k, a[1] * k, a[2] * k];
@@ -2687,46 +2715,16 @@ function emberTitanDef(): SculptDef {
   b.ell([0, 3.25, -0.25], [0.95, 0.55, 0.55], { bone: 'chest', color: BASALT_DARK, k: 0.1 });
   b.ell([0, 3.32, 0.32], [0.4, 0.36, 0.42], { bone: 'neck', color: BASALT_DARK, k: 0.08 });
 
-  b.ell([0, 2.02, -0.04], [0.63, 0.075, 0.57], { bone: 'spine', color: EMBER, k: 0.025 });
-  b.ell([0, 3.3, 0.33], [0.34, 0.06, 0.34], { bone: 'neck', color: EMBER, k: 0.025 });
-  b.box([0, 3.16, 0.5], [0.045, 0.2, 0.08], 0.02, { bone: 'chest', color: EMBER, k: 0.02 });
-  b.bent([0, 1.96, -0.69], [0, 2.55, -0.67], [0, 3.02, -0.72], 0.048, 0.044, {
-    bone: 'spine',
-    color: EMBER,
-    k: 0.03,
-  });
-  b.bent([0, 3.02, -0.72], [0, 3.3, -0.78], [0, 3.58, -0.62], 0.044, 0.036, {
-    bone: 'chest',
-    color: EMBER,
-    k: 0.03,
-  });
-  b.box([0, 2.9, -0.69], [0.3, 0.038, 0.045], 0.02, { bone: 'chest', color: EMBER, k: 0.02 });
   for (const s of [1, -1]) {
     const side = s > 0 ? 'L' : 'R';
-    // dark joint fillers cover the cavities; thin ember rings sit in the plate gaps
-    b.ell([1.34 * s, 3.24, 0.08], [0.56, 0.48, 0.58], { bone: 'chest', color: BASALT_DARK, k: 0.09 });
-    b.ell([1.32 * s, 3.02, 0.12], [0.34, 0.32, 0.35], { bone: 'chest', color: BASALT_DARK, k: 0.05 });
-    b.torus(0.27, 0.03, [1.34 * s, 2.91, 0.15], {
-      bone: `fore${side}Upper`,
-      color: EMBER,
-      k: 0.02,
-      rot: qE(0, 0, 0.25 * s),
-    });
+    // dark joint fillers cover the cavities under the curved shoulder plates
+    b.ell([1.3 * s, 3.04, 0.1], [0.34, 0.36, 0.4], { bone: 'chest', color: BASALT_DARK, k: 0.05 });
     b.ell([1.52 * s, 2.04, 0.42], [0.26, 0.23, 0.26], { bone: `fore${side}Upper`, color: BASALT_DARK, k: 0.05 });
-    b.torus(0.24, 0.032, [1.52 * s, 2.08, 0.43], { bone: `fore${side}Upper`, color: EMBER, k: 0.02 });
     b.ell([1.5 * s, 1.42, 0.58], [0.28, 0.38, 0.28], { bone: `fore${side}Lower`, color: BASALT_DARK, k: 0.05 });
     b.ell([1.46 * s, 0.92, 0.84], [0.34, 0.22, 0.34], { bone: `fore${side}Lower`, color: BASALT_DARK, k: 0.05 });
     b.ell([0.7 * s, 1.5, -0.06], [0.23, 0.22, 0.23], { bone: `hind${side}Upper`, color: BASALT_DARK, k: 0.04 });
-    b.torus(0.185, 0.028, [0.72 * s, 1.51, -0.04], {
-      bone: `hind${side}Upper`,
-      color: EMBER,
-      k: 0.02,
-      rot: qE(0, 0, 0.2 * s),
-    });
     b.ell([0.78 * s, 0.86, 0.02], [0.19, 0.19, 0.19], { bone: `hind${side}Lower`, color: BASALT_DARK, k: 0.04 });
-    b.torus(0.155, 0.026, [0.78 * s, 0.87, 0.04], { bone: `hind${side}Lower`, color: EMBER, k: 0.02 });
     b.ell([0.82 * s, 0.34, 0.1], [0.16, 0.15, 0.16], { bone: `hind${side}Paw`, color: BASALT_DARK, k: 0.04 });
-    b.torus(0.13, 0.024, [0.82 * s, 0.35, 0.12], { bone: `hind${side}Paw`, color: EMBER, k: 0.02 });
   }
 
   // ---- Torso: cast-iron furnace belly with riveted rim ----
@@ -2739,7 +2737,7 @@ function emberTitanDef(): SculptDef {
     const p = addv(addv(F_C, mulv(F_N, 0.085)), addv(mulv(F_U, Math.cos(a) * 0.8), mulv(F_V, Math.sin(a) * 0.8)));
     b.ell(p, [0.068, 0.045, 0.068], {
       bone: 'spine',
-      color: i % 3 === 0 ? COPPER_LIGHT : STEEL_LIGHT,
+      color: i % 3 === 0 ? COPPER : STEEL_LIGHT,
       k: 0.02,
       rot: F_Q,
     });
@@ -2747,7 +2745,7 @@ function emberTitanDef(): SculptDef {
 
   // Pelvis and small waist band
   const pelvis = plate([0, 1.63, 0.28], [0.6, 0.2, 0.34], qE(0.42, 0, 0), 'hips', BASALT);
-  rimStuds(pelvis, [-1, 1], [-1, 1], 0.05, COPPER_LIGHT);
+  rimStuds(pelvis, [-1, 1], [-1, 1], 0.05, COPPER);
   for (const s of [1, -1]) {
     plate([0.34 * s, 1.37, 0.36], [0.25, 0.16, 0.26], qE(0.78, 0, 0.08 * s), 'hips', BASALT_DARK, STEEL_DARK);
     const hip = plate(
@@ -2765,7 +2763,7 @@ function emberTitanDef(): SculptDef {
   // Chest plates around the furnace
   for (const s of [1, -1]) {
     const upper = plate([0.48 * s, 3.17, 0.42], [0.4, 0.19, 0.33], qE(0.82, 0, -0.16 * s), 'chest', BASALT);
-    rimStuds(upper, [-1, 1], [-1, 1], 0.052, COPPER_LIGHT);
+    rimStuds(upper, [-1, 1], [-1, 1], 0.052, COPPER);
     const flank = plate(
       [0.96 * s, 2.56, 0.2],
       [0.54, 0.18, 0.56],
@@ -2783,127 +2781,26 @@ function emberTitanDef(): SculptDef {
     });
   }
 
-  // Back slabs with a glowing spine seam, seen from the overhead camera
-  for (const s of [1, -1]) {
-    const bu = plate([0.54 * s, 3.34, -0.53], [0.45, 0.16, 0.5], qE(-0.78, 0, -0.06 * s), 'backPlate', BASALT);
-    rimStuds(bu, [-1, 1], [-1, 1], 0.058, COPPER_LIGHT);
-    const bm = plate(
-      [0.5 * s, 2.62, -0.66],
-      [0.4, 0.15, 0.44],
-      qE(-0.95, 0, -0.06 * s),
-      'spine',
-      BASALT_DARK,
-      STEEL_DARK
-    );
-    rimStuds(bm, [-1, 1], [-1, 1], 0.052, STEEL_LIGHT);
-  }
-
-  // ---- Shoulders: two overlapping slabs each ----
-  for (const s of [1, -1]) {
-    const side = s > 0 ? 'L' : 'R';
-    const pbone = s > 0 ? 'pauldronL' : 'pauldronR';
-    const upper = plate([1.43 * s, 3.55, 0.1], [0.9, 0.36, 0.76], qE(0.12, -0.14 * s, -0.46 * s), pbone, BASALT);
-    rimStuds(upper, [-1, 1], [-1, 1], 0.068, COPPER_LIGHT);
-    rimStuds(upper, [-1, 1], [0], 0.058, STEEL_LIGHT);
-    // copper trim lip along the front edge
-    b.box(
-      addv(addv(upper.pos, mulv(upper.n, upper.half[1] * 0.36)), mulv(upper.ez, upper.half[2] * 0.95)),
-      [0.74, 0.035, 0.055],
-      0.03,
-      { bone: pbone, color: COPPER, k: 0.02, rot: upper.q }
-    );
-    const lower = plate(
-      [1.88 * s, 2.99, 0.1],
-      [0.46, 0.3, 0.62],
-      qE(0.1, -0.1 * s, -1.02 * s),
-      `fore${side}Upper`,
-      BASALT_DARK
-    );
-    rimStuds(lower, [-1, 1], [-1, 1], 0.055, STEEL_LIGHT);
-  }
-
-  // One tuft of green moss on the left shoulder
-  {
-    const up = qE(0.12, -0.14, -0.46);
-    const n = rotVec(up, [0, 1, 0]);
-    const ex = rotVec(up, [1, 0, 0]);
-    const ez = rotVec(up, [0, 0, 1]);
-    const top = addv(addv([1.43, 3.55, 0.1], mulv(n, 0.36 * 1.44)), addv(mulv(ex, -0.06), mulv(ez, 0.28)));
-    b.ell(addv(top, [0.02, 0.0, 0.0]), [0.27, 0.12, 0.23], { bone: 'pauldronL', color: MOSS, k: 0.055 });
-    b.ell(addv(top, [0.21, -0.02, -0.14]), [0.2, 0.1, 0.19], { bone: 'pauldronL', color: MOSS_DARK, k: 0.05 });
-    b.ell(addv(top, [-0.13, 0.03, 0.04]), [0.16, 0.085, 0.14], { bone: 'pauldronL', color: MOSS_LIGHT, k: 0.04 });
-    b.ell(addv(top, [0.04, 0.02, 0.16]), [0.13, 0.07, 0.11], { bone: 'pauldronL', color: MOSS_LIGHT, k: 0.035 });
-    b.bent(addv(top, [0.16, -0.06, 0.08]), addv(top, [0.21, -0.22, 0.08]), addv(top, [0.22, -0.4, 0.06]), 0.07, 0.028, {
-      bone: 'pauldronL',
-      color: MOSS,
-      k: 0.035,
-    });
-    b.bent(
-      addv(top, [-0.1, -0.05, 0.12]),
-      addv(top, [-0.14, -0.2, 0.14]),
-      addv(top, [-0.14, -0.33, 0.14]),
-      0.06,
-      0.025,
-      {
-        bone: 'pauldronL',
-        color: MOSS_DARK,
-        k: 0.03,
-      }
-    );
-    b.bent(
-      addv(top, [0.02, -0.04, -0.12]),
-      addv(top, [0.03, -0.18, -0.15]),
-      addv(top, [0.02, -0.32, -0.15]),
-      0.055,
-      0.022,
-      {
-        bone: 'pauldronL',
-        color: MOSS_DARK,
-        k: 0.03,
-      }
-    );
-    b.bent(addv(top, [0.22, -0.04, 0.18]), addv(top, [0.29, -0.2, 0.22]), addv(top, [0.3, -0.42, 0.22]), 0.065, 0.025, {
-      bone: 'pauldronL',
-      color: MOSS_LIGHT,
-      k: 0.035,
-    });
-    b.bent(
-      addv(top, [-0.02, -0.03, 0.2]),
-      addv(top, [-0.04, -0.16, 0.26]),
-      addv(top, [-0.05, -0.32, 0.27]),
-      0.055,
-      0.022,
-      {
-        bone: 'pauldronL',
-        color: MOSS,
-        k: 0.03,
-      }
-    );
-  }
-
   // ---- Two fat copper chimney pipes rising from the back of the shoulders ----
-  for (const s of [1, -1]) {
-    const pq = qE(-0.14, 0, 0.07 * s);
-    const pc: Vec3 = [1.0 * s, 4.06, -0.56];
+  for (const pipe of TITAN_PIPES) {
+    const pq = pipe.quat;
+    const pc: Vec3 = [pipe.x, pipe.y, pipe.z];
     const up = rotVec(pq, [0, 1, 0]);
     b.cyl(pc, 0.3, 0.6, 0.07, { bone: 'chest', color: COPPER, k: 0.04, rot: pq });
-    // copper collar and bands
     const base = addv(pc, mulv(up, -0.44));
     b.torus(0.34, 0.085, base, { bone: 'chest', color: COPPER_DARK, k: 0.035, rot: pq });
-    b.torus(0.315, 0.055, addv(pc, mulv(up, 0.02)), { bone: 'chest', color: COPPER_LIGHT, k: 0.03, rot: pq });
+    b.torus(0.315, 0.055, addv(pc, mulv(up, 0.02)), { bone: 'chest', color: COPPER, k: 0.03, rot: pq });
     b.torus(0.315, 0.045, addv(pc, mulv(up, 0.33)), { bone: 'chest', color: COPPER_DARK, k: 0.03, rot: pq });
     const top = addv(pc, mulv(up, 0.6));
     b.torus(0.33, 0.09, top, { bone: 'chest', color: COPPER_LIGHT, k: 0.035, rot: pq });
-    // dark opening with an ember ring that lights up with heat
-    b.ell(addv(top, mulv(up, 0.04)), [0.24, 0.035, 0.24], { bone: 'chest', color: EMBER, k: 0.02, rot: pq });
-    b.ell(addv(top, mulv(up, 0.065)), [0.155, 0.03, 0.155], { bone: 'chest', color: SOOT, k: 0.015, rot: pq });
+    b.torus(0.25, 0.032, addv(top, mulv(up, -0.015)), { bone: 'chest', color: IRON_DARK, k: 0.022, rot: pq });
     for (const a of [0.4, 2.3, 4.2]) {
       const side = addv(
         mulv(rotVec(pq, [1, 0, 0]), Math.cos(a) * 0.32),
         mulv(rotVec(pq, [0, 0, 1]), Math.sin(a) * 0.32)
       );
       const p = addv(addv(pc, mulv(up, 0.3)), side);
-      b.ell(p, [0.05, 0.065, 0.05], { bone: 'chest', color: STEEL_LIGHT, k: 0.02, rot: pq });
+      b.ell(p, [0.05, 0.065, 0.05], { bone: 'chest', color: STEEL_LIGHT, k: 0.02, rot: pq, mirror: false });
     }
   }
 
@@ -2958,7 +2855,7 @@ function emberTitanDef(): SculptDef {
       k: 0.035,
       rot: qE(0, 0, 0.18 * s),
     });
-    b.pEll([1.87 * s, 2.0, 0.35], [0.06, 0.09, 0.09], COPPER_LIGHT, { edge: 0.03 });
+    b.pEll([1.87 * s, 2.0, 0.35], [0.06, 0.09, 0.09], COPPER, { edge: 0.03 });
 
     // anvil forearm: two stacks, each wider towards the wrist
     const f1 = plate(
@@ -2970,7 +2867,7 @@ function emberTitanDef(): SculptDef {
       STEEL,
       0.1
     );
-    rimStuds(f1, [-1, 1], [-1, 1], 0.055, COPPER_LIGHT);
+    rimStuds(f1, [-1, 1], [-1, 1], 0.055, COPPER);
     const f2 = plate(
       [1.5 * s, 1.3, 0.68],
       [0.64, 0.22, 0.44],
@@ -3037,15 +2934,15 @@ function emberTitanDef(): SculptDef {
       k: 0.035,
     });
     // gauntlet copper rivets
-    b.pEll([1.08 * s, 0.86, 1.31], [0.065, 0.065, 0.04], COPPER_LIGHT, { edge: 0.028 });
-    b.pEll([1.82 * s, 0.86, 1.31], [0.065, 0.065, 0.04], COPPER_LIGHT, { edge: 0.028 });
+    b.pEll([1.08 * s, 0.86, 1.31], [0.065, 0.065, 0.04], COPPER, { edge: 0.028 });
+    b.pEll([1.82 * s, 0.86, 1.31], [0.065, 0.065, 0.04], COPPER, { edge: 0.028 });
   }
 
   // ---- Short armoured legs ----
   for (const s of [1, -1]) {
     const side = s > 0 ? 'L' : 'R';
     const thigh = plate([0.74 * s, 1.28, 0.0], [0.31, 0.16, 0.33], qE(0.82, 0, -0.05 * s), `hind${side}Upper`, BASALT);
-    rimStuds(thigh, [-1, 1], [-1, 1], 0.05, COPPER_LIGHT);
+    rimStuds(thigh, [-1, 1], [-1, 1], 0.05, COPPER);
     // knee cop
     b.box([0.78 * s, 0.86, 0.12], [0.24, 0.19, 0.23], 0.09, {
       bone: `hind${side}Lower`,
@@ -3083,8 +2980,9 @@ function emberTitanDef(): SculptDef {
     weightSigma: 0.13,
     height: 4.4,
     radius: 2.2,
-    bakeCell: 0.095,
+    bakeCell: 0.075,
     colorEdge: 0.024,
+    decimateTo: 13400,
   };
 }
 

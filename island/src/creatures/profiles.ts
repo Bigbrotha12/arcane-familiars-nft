@@ -1,6 +1,8 @@
 import type { CreatureId } from '../core/contracts.ts';
 import type { Quat, Vec3 } from './sdf.ts';
 import { qFromAxis, qMul } from './sdf.ts';
+import { titanHeatSeams } from './titanShape.ts';
+import type { TitanSeam } from './titanShape.ts';
 import {
   WARDEN_BALL_CENTER_Y,
   WARDEN_BALL_RADIUS,
@@ -167,6 +169,8 @@ export interface CreatureProfile {
   crownFlame?: { anchor: Vec3; scale: number };
   pendants?: PendantSpec[];
   glowCracks?: GlowCrackSpec[];
+  /** Crisp glowing seams, rings and discs; uses the heat-seam material. */
+  heatSeams?: TitanSeam[];
   /** Glow line material follows the furnace heat uniform. */
   heatGlow?: boolean;
   furnace?: FurnaceSpec;
@@ -1889,6 +1893,7 @@ const BASE_PROFILES: Record<CreatureId, CreatureProfile> = {
     blightPose: true,
     blightEye: [0.95, 0.04, 0.58],
     heatGlow: true,
+    heatSeams: titanHeatSeams(),
     crownFlame: { anchor: [0, 4.0, 0.6], scale: 0.9 },
     furnace: { bone: 'spine', center: [0, 2.36, 0.92], radius: 0.8, tilt: -0.68 },
     smearColor: 0xffb066,

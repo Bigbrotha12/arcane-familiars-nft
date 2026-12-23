@@ -1,3 +1,4 @@
+import { buildTitanArmorGeometry } from './titanArmor.ts';
 import * as THREE from 'three';
 import type { CreatureId } from '../core/contracts.ts';
 import type { Vec3, Quat } from './sdf.ts';
@@ -40,6 +41,7 @@ export type ExtraRole =
   | 'rollBallCrystals'
   | 'pendants'
   | 'glowCracks'
+  | 'heatSeams'
   | 'crownFlame'
   | 'furnaceFire'
   | 'furnaceDoor';
@@ -1080,6 +1082,78 @@ function buildGlowCracksGeometry(profile: CreatureProfile, asset: CreatureAsset)
   return mergeSkinned(parts, asset);
 }
 
+function buildHeatSeamsGeometry(profile: CreatureProfile, asset: CreatureAsset): THREE.BufferGeometry {
+  const parts: SkinnedPart[] = [];
+  const up = new THREE.Vector3(0, 1, 0);
+  const fwd = new THREE.Vector3(0, 0, 1);
+  for (const seam of profile.heatSeams ?? []) {
+    if (seam.kind === 'ring') {
+      const geo = new THREE.CylinderGeometry(seam.radius, seam.radius, seam.width, 28, 1, true);
+      const axis = new THREE.Vector3(seam.axis[0], seam.axis[1], seam.axis[2]).normalize();
+      const q = new THREE.Quaternion().setFromUnitVectors(up, axis);
+      const m = new THREE.Matrix4().compose(
+        new THREE.Vector3(seam.center[0], seam.center[1], seam.center[2]),
+        q,
+        new THREE.Vector3(1, 1, 1)
+      );
+      parts.push({ geo, matrix: m, color: seam.color, bone: seam.bone });
+      geo.dispose();
+    } else if (seam.kind === 'disc') {
+      const geo = new THREE.CircleGeometry(seam.radius, 32);
+      const normal = new THREE.Vector3(seam.normal[0], seam.normal[1], seam.normal[2]).normalize();
+      const q = new THREE.Quaternion().setFromUnitVectors(fwd, normal);
+      const m = new THREE.Matrix4().compose(
+        new THREE.Vector3(seam.center[0], seam.center[1], seam.center[2]),
+        q,
+        new THREE.Vector3(1, 1, 1)
+      );
+      parts.push({ geo, matrix: m, color: seam.color, bone: seam.bone });
+      geo.dispose();
+    } else if (seam.points.length > 1) {
+      const n = seam.points.length;
+      const pts = seam.points.map((p) => new THREE.Vector3(p[0], p[1], p[2]));
+      const nrms = seam.normals.map((p) => new THREE.Vector3(p[0], p[1], p[2]).normalize());
+      const left: THREE.Vector3[] = [];
+      const right: THREE.Vector3[] = [];
+      for (let i = 0; i < n; i++) {
+        const a = pts[Math.max(0, i - 1)];
+        const b = pts[Math.min(n - 1, i + 1)];
+        const tangent = b.clone().sub(a).normalize();
+        const side = new THREE.Vector3()
+          .crossVectors(nrms[i], tangent)
+          .normalize()
+          .multiplyScalar(seam.width * 0.5);
+        left.push(pts[i].clone().sub(side));
+        right.push(pts[i].clone().add(side));
+      }
+      const pos: number[] = [];
+      const pushTri = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, normal: THREE.Vector3) => {
+        const ab = b.clone().sub(a);
+        const ac = c.clone().sub(a);
+        const cr = new THREE.Vector3().crossVectors(ab, ac);
+        if (cr.dot(normal) < 0) {
+          pos.push(a.x, a.y, a.z, c.x, c.y, c.z, b.x, b.y, b.z);
+        } else {
+          pos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+        }
+      };
+      for (let i = 0; i < n - 1; i++) {
+        const nrm = nrms[i]
+          .clone()
+          .add(nrms[i + 1])
+          .normalize();
+        pushTri(left[i], right[i], right[i + 1], nrm);
+        pushTri(left[i], right[i + 1], left[i + 1], nrm);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      parts.push({ geo, matrix: new THREE.Matrix4(), color: seam.color, bone: seam.bone });
+      geo.dispose();
+    }
+  }
+  return mergeSkinned(parts, asset);
+}
+
 function appendColored(
   out: { pos: number[]; col: number[] },
   geo: THREE.BufferGeometry,
@@ -1371,7 +1445,10 @@ function buildRollBallGeometries(spec: RollBallSpec): { shell: THREE.BufferGeome
 function buildResources(id: CreatureId, loaded: LoadedCreature): SpeciesResources {
   const asset = loaded.asset;
   const profile = loaded.profile;
-  const bodyGeo = buildCombinedGeometry(loaded.geometry);
+  const rawGeo = id === 'emberTitan' ? buildTitanArmorGeometry(loaded.geometry, asset) : loaded.geometry;
+  const rawIndexCount = rawGeo.index ? rawGeo.index.count : 0;
+  const bodyGeo = buildCombinedGeometry(rawGeo);
+  if (rawGeo !== loaded.geometry) rawGeo.dispose();
   const bodyMat = createBodyMaterial({
     height: profile.height,
     cracks: profile.blightCracks,
@@ -1598,6 +1675,11 @@ function buildResources(id: CreatureId, loaded: LoadedCreature): SpeciesResource
     );
     extras.push({ kind: 'skinned', role: 'glowCracks', geo, mat });
   }
+  if (profile.heatSeams?.length) {
+    const geo = addGeo(buildHeatSeamsGeometry(profile, asset));
+    const mat = addMat(createHeatSeamMaterial({ emissive: 1.3, pulse: 0.1 }));
+    extras.push({ kind: 'skinned', role: 'heatSeams', geo, mat });
+  }
 
   const smearGeo = buildSmearGeometry();
   const smearMat = createSmearMaterial(profile.smearColor ?? 0xfff0c0);
@@ -1618,7 +1700,7 @@ function buildResources(id: CreatureId, loaded: LoadedCreature): SpeciesResource
     extras,
     smearGeo,
     smearMat,
-    bodyIndexCount: loaded.geometry.index ? loaded.geometry.index.count : 0,
+    bodyIndexCount: rawIndexCount,
     smearScale,
     dispose(): void {
       for (const g of allGeos) g.dispose();

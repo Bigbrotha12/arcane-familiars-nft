@@ -271,11 +271,15 @@ void main() {
   float foot = smoothstep(0.0, 0.26, vBindY / max(uHeight, 0.001));
   base *= mix(0.78, 1.0, foot);
 
+  // Dark furnace armour takes a lighter tint so its plates stay readable.
+  bool furnace = uHeatGlow > 0.5;
+  float tint = uBlight * (furnace ? 0.3 : 1.0);
+
   // blight: sickly violet desaturation
   float lum = dot(base, vec3(0.3, 0.5, 0.2));
   vec3 sick = mix(vec3(lum), base, 0.4) * vec3(1.12, 0.62, 0.98) + vec3(0.09, 0.0, 0.07);
-  base = mix(base, sick, clamp(uBlight, 0.0, 1.0));
-  if (uCracks > 0.5) base = mix(base, mix(vec3(0.06, 0.03, 0.17), base * vec3(0.5, 0.3, 0.62), 0.45), clamp(uBlight, 0.0, 1.0));
+  base = mix(base, sick, clamp(tint, 0.0, 1.0));
+  if (uCracks > 0.5) base = mix(base, mix(vec3(0.06, 0.03, 0.17), base * vec3(0.5, 0.3, 0.62), 0.45), clamp(tint, 0.0, 1.0));
 
   // guardian blight: glowing violet cracks crawling over the body
   float crackMask = 0.0;
@@ -285,6 +289,7 @@ void main() {
     float n2 = vnoise(vBindPos * 4.6 + 9.0);
     float fine = abs(n2 - 0.5) * 2.0;
     float line = (1.0 - smoothstep(0.0, 0.075, ridge)) + 0.5 * (1.0 - smoothstep(0.0, 0.05, fine));
+    if (furnace) line = 0.85 * (1.0 - smoothstep(0.0, 0.034, ridge));
     crackMask = clamp(line, 0.0, 1.0) * smoothstep(0.06, 0.7, uBlight);
     base = mix(base, vec3(0.035, 0.01, 0.075), crackMask * 0.9);
   }
@@ -310,9 +315,9 @@ void main() {
   float sunSide = smoothstep(-0.25, 0.55, dot(N, normalize(L + vec3(0.0, 0.25, 0.0))));
   col += uRimColor * fres * (0.2 + 0.55 * sunSide) * uRimMul;
 
-  col += vec3(1.0, 0.2, 0.62) * uBlight * fres * 0.55;
-  col += vec3(0.5, 0.1, 0.42) * uBlight * (0.12 + 0.08 * sin(uTime * 3.2 + vWorldPos.y * 3.0)) * (0.45 + fres);
-  col += vec3(1.0, 0.16, 0.72) * crackMask * (1.5 + 0.4 * sin(uTime * 3.4 + vBindPos.y * 4.0 + vBindPos.z * 3.0));
+  col += vec3(1.0, 0.2, 0.62) * tint * fres * 0.55;
+  col += vec3(0.5, 0.1, 0.42) * tint * (0.12 + 0.08 * sin(uTime * 3.2 + vWorldPos.y * 3.0)) * (0.45 + fres);
+  col += (furnace ? vec3(0.62, 0.14, 0.95) : vec3(1.0, 0.16, 0.72)) * crackMask * (1.5 + 0.4 * sin(uTime * 3.4 + vBindPos.y * 4.0 + vBindPos.z * 3.0));
 
   if (uHeatGlow > 0.5) {
     float er = vColor.r / max(vColor.g, 0.001);

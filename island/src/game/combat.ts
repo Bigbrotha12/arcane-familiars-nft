@@ -709,6 +709,7 @@ export function staggerEnemy(game: Game, e: EnemyState, seconds: number): void {
   if (e.isBoss) {
     const b = e as import('./entities.ts').BossState;
     if (b.state === 'purified' || b.state === 'dead') return;
+    if (game.stageDef.boss.steadfast) return;
   }
   if (e.state === 'dead' || e.state === 'purified') return;
   cancelEnemyAttack(game, e);

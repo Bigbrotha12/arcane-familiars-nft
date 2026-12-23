@@ -7,8 +7,9 @@ import path from 'node:path';
 
 const pw = createRequire(import.meta.url)(process.env.PLAYWRIGHT_DIR ?? 'playwright');
 const [base, prefix] = process.argv.slice(2);
-const cavesStage = process.env.STAGE === 'caves';
-const stageQuery = cavesStage ? '&stage=caves' : '';
+const stageName = process.env.STAGE === 'caves' || process.env.STAGE === 'ember' ? process.env.STAGE : '';
+const multiStage = stageName !== '';
+const stageQuery = stageName ? `&stage=${stageName}` : '';
 const cache = path.join(os.homedir(), '.cache/ms-playwright');
 const dir = fs
   .readdirSync(cache)
@@ -33,6 +34,21 @@ async function run(kind) {
       ? { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true }
       : { viewport: { width: 1280, height: 720 } }
   );
+  await context.addInitScript(() => {
+    class QuietWebSocket extends window.EventTarget {
+      constructor(url) {
+        super();
+        this.url = url;
+        this.readyState = 1;
+        setTimeout(() => this.dispatchEvent(new window.Event('open')), 0);
+      }
+      send() {}
+      close() {
+        this.readyState = 3;
+      }
+    }
+    Object.defineProperty(window, 'WebSocket', { value: QuietWebSocket, writable: true, configurable: true });
+  });
   const page = await context.newPage();
   const ok = (name, pass, info = '') => {
     console.log(`${kind} ${pass ? 'PASS' : 'FAIL'} ${name} ${info}`);
@@ -74,7 +90,7 @@ async function run(kind) {
     const have = await boons();
     ok(
       `boon ${n} picked`,
-      have.includes(want) && (cavesStage ? have.length >= n : have.length === n),
+      have.includes(want) && (multiStage ? have.length >= n : have.length === n),
       `${want} -> [${have}]`
     );
     if (!have.includes(want)) return;
@@ -88,7 +104,7 @@ async function run(kind) {
   );
   const owned = await boons();
   ok(
-    cavesStage ? 'pause lists every owned boon' : 'pause lists all three owned boons',
+    multiStage ? 'pause lists every owned boon' : 'pause lists all three owned boons',
     pauseBoonIds.length === owned.length && owned.every((id) => pauseBoonIds.includes(id)),
     `[${pauseBoonIds}]`
   );

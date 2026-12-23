@@ -5,7 +5,18 @@ import type { ArenaDef } from '../tuning.ts';
 import { EMBER_TITAN } from '../ember/titan.ts';
 import '../ember/enemies.ts';
 import { createEmberRule } from '../ember/rule.ts';
+import type { EmberRule } from '../ember/rule.ts';
 import type { StageDef } from './types.ts';
+
+function createEmberRuleWithHints(): EmberRule {
+  const rule = createEmberRule();
+  return Object.assign(rule, {
+    hintSteps: () => [
+      { text: 'React near lava: it turns to glass', done: rule.pools.some((p) => p.seq >= 1) },
+      { text: 'React again to shatter it', done: rule.pools.some((p) => p.seq >= 2) },
+    ],
+  });
+}
 
 const EMBER_ARENAS: Record<1 | 2 | 3, ArenaDef> = {
   1: {
@@ -109,7 +120,7 @@ const EMBER_ARENAS: Record<1 | 2 | 3, ArenaDef> = {
       {
         formation: 'ring',
         entries: [
-          { wild: 'foxfire', count: 4, gap: 0.5, delay: 0.8 },
+          { wild: 'foxfire', count: 3, gap: 0.5, delay: 0.8 },
           { wild: 'kettletoad', count: 3, gap: 0.55, delay: 1.1 },
           { wild: 'basaltusk', count: 2, gap: 0.6, delay: 1.4 },
         ],
@@ -128,16 +139,16 @@ const EMBER_ARENAS: Record<1 | 2 | 3, ArenaDef> = {
         formation: 'ring',
         entries: [
           { wild: 'foxfire', count: 3, gap: 0.5, delay: 0.8 },
-          { wild: 'kettletoad', count: 4, gap: 0.55, delay: 1.1 },
-          { wild: 'basaltusk', count: 3, gap: 0.6, delay: 1.4 },
+          { wild: 'kettletoad', count: 3, gap: 0.55, delay: 1.1 },
+          { wild: 'basaltusk', count: 2, gap: 0.6, delay: 1.4 },
         ],
       },
       {
         formation: 'random',
         entries: [
           { wild: 'foxfire', count: 3, gap: 0.5, delay: 0.8 },
-          { wild: 'kettletoad', count: 4, gap: 0.55, delay: 1.1 },
-          { wild: 'basaltusk', count: 3, gap: 0.6, delay: 1.4 },
+          { wild: 'kettletoad', count: 3, gap: 0.55, delay: 1.1 },
+          { wild: 'basaltusk', count: 2, gap: 0.6, delay: 1.4 },
         ],
       },
     ],
@@ -161,7 +172,7 @@ const EMBER_DEF: StageDef = {
   startLit: true,
   startPuddles: false,
   boons: ['slowGlass', 'bigBang', 'fireWalker', 'glassblower'],
-  createRule: createEmberRule,
+  createRule: createEmberRuleWithHints,
   moods: { explore: 'ember', boss: 'emberBoss' },
   music: 'ember',
   story: {

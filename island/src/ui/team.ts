@@ -187,6 +187,7 @@ export class TeamSelectScreen {
     }
     const grid = this.layer.querySelector('.team-cards') as HTMLElement | null;
     grid?.classList.toggle('is-many', this.visible.length > 6);
+    grid?.classList.toggle('is-dozen', this.visible.length > 9);
     this.selection = makeSelection(options.team ?? [], this.unlocked);
     this.layer.hidden = false;
     this.layer.classList.remove('is-leaving');

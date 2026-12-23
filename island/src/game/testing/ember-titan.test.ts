@@ -167,12 +167,20 @@ class EmptyRule implements StageRule {
   update(): void {}
 }
 
+function placeInFront(
+  b: { x: number; z: number; attackDir: number },
+  hero: { x: number; z: number }
+): void {
+  hero.x = b.x + Math.sin(b.attackDir) * TITAN_TUNING.slam.fistReach;
+  hero.z = b.z + Math.cos(b.attackDir) * TITAN_TUNING.slam.fistReach;
+}
+
 describe('Ember Titan', () => {
   it('spawns with the design stats, no plates or armour, and plain view state', () => {
     const h = makeTitan(77);
     const b = h.boss as TitanBoss;
-    expect(b.maxHp).toBe(6500);
-    expect(b.hp).toBe(6500);
+    expect(b.maxHp).toBe(TITAN_TUNING.hp);
+    expect(b.hp).toBe(TITAN_TUNING.hp);
     expect(b.wild).toBe('emberTitan');
     expect(b.name).toBe('Ember Titan');
     expect(EMBER_TITAN.plates).toBeUndefined();
@@ -184,8 +192,7 @@ describe('Ember Titan', () => {
     expect(EMBER_TITAN.damageFactor!(h.game, b)).toBeCloseTo(1, 5);
     readyBoss(h);
     b.phase = 3;
-    expect(EMBER_TITAN.damageFactor!(h.game, b)).toBeLessThanOrEqual(1.15);
-    expect(EMBER_TITAN.damageFactor!(h.game, b)).toBeCloseTo(1.15, 5);
+    expect(EMBER_TITAN.damageFactor!(h.game, b)).toBeCloseTo(1, 5);
   });
 
   it('slam telegraphs two fists and a ring wave: hits inside, misses outside, dodge avoids', () => {
@@ -201,8 +208,7 @@ describe('Ember Titan', () => {
     expect(st.fistViewB).not.toBeNull();
     expect(st.ringView).not.toBeNull();
     const hero = h.game.activeHero();
-    hero.x = b.x;
-    hero.z = b.z;
+    placeInFront(b, hero);
     armHero(h);
     const left = b.attackDur - b.attackT;
     step(h.game, left + 0.03);
@@ -229,8 +235,7 @@ describe('Ember Titan', () => {
     forceAttack(h3, 'slam');
     const b3 = h3.boss;
     const hero3 = h3.game.activeHero();
-    hero3.x = b3.x;
-    hero3.z = b3.z;
+    placeInFront(b3, hero3);
     armHero(h3);
     step(h3.game, Math.max(0, b3.attackDur - b3.attackT - 0.12));
     hero3.dodgeActive = true;
@@ -239,14 +244,14 @@ describe('Ember Titan', () => {
     expect(h3.game.stats.damageTakenBySource.slam ?? 0).toBe(0);
   });
 
-  it('ring wave reaches 16 m, hits once and stops at its edge', () => {
+  it('ring wave reaches its radius, hits once and stops at its edge', () => {
     const h = makeTitan(84);
     readyBoss(h);
     centerBoss(h);
     forceAttack(h, 'slam');
     const b = h.boss;
     const hero = h.game.activeHero();
-    hero.x = b.x + 10;
+    hero.x = b.x + 8;
     hero.z = b.z;
     armHero(h);
     step(h.game, b.attackDur - b.attackT + 0.03);
@@ -443,8 +448,7 @@ describe('Ember Titan', () => {
         expect(st.coalRadius).toBeCloseTo(1.9, 4);
       }
       if (kind === 'slam') {
-        heroNow.x = b.x;
-        heroNow.z = b.z;
+        placeInFront(b, heroNow);
       } else if (kind === 'bellows') {
         heroNow.x = b.x + Math.sin(b.attackDir) * 2;
         heroNow.z = b.z + Math.cos(b.attackDir) * 2;
@@ -643,7 +647,7 @@ describe('Ember Titan', () => {
     step(h.game, TITAN_TUNING.transitionTime + 0.1);
     expect(b.phase).toBe(3);
     expect(st.drinkTimer).toBeLessThanOrEqual(TITAN_TUNING.drink.intervalPhase3 + 0.01);
-    expect(EMBER_TITAN.damageFactor!(h.game, b)).toBeCloseTo(1.15, 5);
+    expect(EMBER_TITAN.damageFactor!(h.game, b)).toBeCloseTo(1, 5);
     st.drinkTimer = 999;
     st.mode = 'idle';
     b.hp = b.maxHp * 0.27;
@@ -651,8 +655,7 @@ describe('Ember Titan', () => {
     expect(b.attackDur).toBeCloseTo(TITAN_TUNING.slam.telegraph * TITAN_TUNING.phase3TimeFactor, 2);
     expect(b.attackDur).toBeLessThan(TITAN_TUNING.slam.telegraph);
     const hero = h.game.activeHero();
-    hero.x = b.x;
-    hero.z = b.z;
+    placeInFront(b, hero);
     armHero(h);
     step(h.game, b.attackDur - b.attackT + 0.03);
     const taken = h.game.stats.damageTakenBySource.slam!;

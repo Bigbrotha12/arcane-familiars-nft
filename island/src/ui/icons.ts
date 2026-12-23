@@ -64,7 +64,11 @@ export type IconName =
   | 'boonStoneheart'
   | 'boonBramblePact'
   | 'boonPrismHeart'
-  | 'boonChainSpark';
+  | 'boonChainSpark'
+  | 'boonSlowGlass'
+  | 'boonBigBang'
+  | 'boonFireWalker'
+  | 'boonGlassblower';
 
 const PATHS: Record<IconName, string> = {
   play: '<path d="M8.2 5.1v13.8c0 .9 1 1.5 1.8 1L20 13c.8-.5.8-1.6 0-2.1L10 4.1c-.8-.5-1.8.1-1.8 1z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>',
@@ -179,6 +183,14 @@ const PATHS: Record<IconName, string> = {
     '<path d="M12 20.2s-7-4.1-7-9.1A4.1 4.1 0 0 1 12 8.4a4.1 4.1 0 0 1 7 2.7c0 5-7 9.1-7 9.1z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 10.2l2.2 3.2L12 16.6l-2.2-3.2z" fill="#FFF8F0"/><path d="M3 4.2l2.3 2.3M21 4.2l-2.3 2.3M12 1.6v2.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
   boonChainSpark:
     '<path d="M9.2 14.8l5.6-5.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M7.8 16.2l-1.7 1.7a3.1 3.1 0 0 1-4.4-4.4l3.2-3.2a3.1 3.1 0 0 1 4.4 0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" transform="translate(1.8 0)"/><path d="M16.2 7.8l1.7-1.7a3.1 3.1 0 0 1 4.4 4.4l-3.2 3.2a3.1 3.1 0 0 1-4.4 0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" transform="translate(-1.8 0)"/><path d="M12.4 3.8l-2.8 5.4h3.1l-1 4.9 3.9-6.1h-3.1l1.1-4.2z" fill="currentColor" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/>',
+  boonSlowGlass:
+    '<path d="M6.4 2.8h11.2v2.4c0 2.1-2.2 4-5.6 6.2 3.4 2.2 5.6 4.1 5.6 6.2v2.6H6.4v-2.6c0-2.1 2.2-4 5.6-6.2-3.4-2.2-5.6-4.1-5.6-6.2V2.8z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M9.2 5.4h5.6c-.9 1.4-2.8 2.6-2.8 4.1 0 1.3 1.9 2.5 2.8 3.9H9.2c.9-1.4 2.8-2.6 2.8-3.9 0-1.5-1.9-2.7-2.8-4.1z" fill="#FFF8F0" opacity=".82"/><path d="M12 7.2v2.6l1.7 1" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 14.2l1.4 2.2 2.2 1.1-2.4.5-1.2 1.6-1.1-1.8-1.8-.6 1.8-.8z" fill="currentColor" opacity=".8"/>',
+  boonBigBang:
+    '<path d="M12 1.8l2.3 5.3 5.7-1.5-2.3 5.1 4.5 3.5-5.8 1.2 1.1 5.7-5.5-2.7-5.5 2.7 1.1-5.7-5.8-1.2 4.5-3.5-2.3-5.1 5.7 1.5z" fill="currentColor" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><circle cx="12" cy="11" r="3.2" fill="#FFF8F0" opacity=".9"/><path d="M12 8.2l1 2.1 2.2.4-1.6 1.5.4 2.2-2-1.1-2 1.1.4-2.2-1.6-1.5 2.2-.4z" fill="currentColor"/><path d="M4.4 4.2l1.6 1.6M19.6 4.2l-1.6 1.6M2.6 12.8l1.8-.4M21.4 12.8l-1.8-.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".75"/>',
+  boonFireWalker:
+    '<path d="M10.4 3.6h4.4v5.6c0 1.2.6 1.9 2 2.4 2 .7 3 1.7 3 3.3v1.5H8.8v-1.5c0-1.2.6-2 1.6-2.8.8-.7 1.2-1.4 1.2-2.4V3.6z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M10.2 16.4h9.1" stroke="#FFF8F0" stroke-width="1.5" stroke-linecap="round" opacity=".8"/><path d="M4.2 9.2c.4 2 2.2 2.8 2.2 4.8 0 1.4-1 2.4-2.4 2.4-1.4 0-2.4-1-2.4-2.5 0-1.4.9-2 1.3-3.2.5.8.9 1 1.3.9-.1-.8-.1-1.5 0-2.4z" fill="currentColor" opacity=".78"/><path d="M3.4 20.6c1.6-1.1 3.2-1.1 4.8 0 1.6-1.1 3.2-1.1 4.8 0 1.6-1.1 3.2-1.1 4.8 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" opacity=".65"/>',
+  boonGlassblower:
+    '<path d="M3.4 20.4l8.2-8.2" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M10.4 11.4l2.6 2.6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="16.2" cy="7.8" r="5.4" fill="currentColor" opacity=".3"/><circle cx="16.2" cy="7.8" r="5.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13.6 7.6a2.8 2.8 0 0 1 2.6-2.1" fill="none" stroke="#FFF8F0" stroke-width="1.8" stroke-linecap="round"/><path d="M19.4 14.6c.3 1.3.9 1.9 2.2 2.2-1.3.3-1.9.9-2.2 2.2-.3-1.3-.9-1.9-2.2-2.2 1.3-.3 1.9-.9 2.2-2.2z" fill="currentColor" opacity=".85"/><path d="M4.6 15.6c.3 1.1.8 1.6 1.9 1.9-1.1.3-1.6.8-1.9 1.9-.3-1.1-.8-1.6-1.9-1.9 1.1-.3 1.6-.8 1.9-1.9z" fill="currentColor" opacity=".6"/>',
   paw: '<ellipse cx="6.4" cy="10.2" rx="2.1" ry="2.8" fill="currentColor"/><ellipse cx="17.6" cy="10.2" rx="2.1" ry="2.8" fill="currentColor"/><ellipse cx="9.8" cy="6.2" rx="2.1" ry="2.8" fill="currentColor"/><ellipse cx="14.2" cy="6.2" rx="2.1" ry="2.8" fill="currentColor"/><path d="M12 11.4c2.8 0 5.4 2.4 5.4 5 0 2-1.6 3.2-3.6 3.2-1 0-1.4-.4-1.8-.4s-.8.4-1.8.4c-2 0-3.6-1.2-3.6-3.2 0-2.6 2.6-5 5.4-5z" fill="currentColor"/>',
 };
 

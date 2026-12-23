@@ -51,8 +51,17 @@ export interface ShapeCylinder {
   h: number;
   bevel?: number;
 }
+export interface ShapeShell {
+  kind: 'shell';
+  halfX: number;
+  halfZ: number;
+  archR: number;
+  halfT: number;
+  bevel: number;
+  chips?: Vec3[];
+}
 export type Shape =
-  ShapeEllipsoid | ShapeRoundCone | ShapeCapsule | ShapeTorus | ShapeBentCone | ShapeBox | ShapeCylinder;
+  ShapeEllipsoid | ShapeRoundCone | ShapeCapsule | ShapeTorus | ShapeBentCone | ShapeBox | ShapeCylinder | ShapeShell;
 
 export interface PartDef {
   shape: Shape;
@@ -84,6 +93,8 @@ export interface SculptDef {
   radius: number;
   bakeCell: number;
   colorEdge?: number;
+  /** Optional vertex target for the baker's hidden-face decimation pass. */
+  decimateTo?: number;
 }
 
 export interface AnchorQuery {
@@ -157,7 +168,7 @@ interface Seg {
 }
 
 interface CShape {
-  kind: number; // 0 ell, 1 roundCone, 2 capsule, 3 torus, 4 bentCone, 5 box
+  kind: number; // 0 ell, 1 roundCone, 2 capsule, 3 torus, 4 bentCone, 5 box, 6 cylinder, 7 shell
   p: number[];
   segs?: Seg[];
   bmin: [number, number, number];
@@ -256,6 +267,14 @@ function compileShape(shape: Shape): CShape {
     p.push(shape.r, shape.h, bevel);
     bmin = [-shape.r, -shape.h, -shape.r];
     bmax = [shape.r, shape.h, shape.r];
+  } else if (shape.kind === 'shell') {
+    kind = 7;
+    const chips = shape.chips ?? [];
+    p.push(shape.halfX, shape.halfZ, shape.archR, shape.halfT, shape.bevel, chips.length);
+    for (const c of chips) p.push(c[0], c[1], c[2]);
+    const sag = shape.archR - Math.sqrt(Math.max(0, shape.archR * shape.archR - shape.halfZ * shape.halfZ));
+    bmin = [-shape.halfX, -sag - shape.halfT, -shape.halfZ];
+    bmax = [shape.halfX, shape.halfT, shape.halfZ];
   } else {
     kind = 4;
     const steps = shape.steps ?? 8;
@@ -345,6 +364,34 @@ function shapeLocal(shape: CShape, x: number, y: number, z: number): number {
         r = shape.p[1];
       const qx = Math.sqrt(x * x + z * z) - R;
       return Math.sqrt(qx * qx + y * y) - r;
+    }
+    case 7: {
+      const halfX = shape.p[0],
+        halfZ = shape.p[1],
+        R = shape.p[2],
+        halfT = shape.p[3],
+        bevel = shape.p[4],
+        nChips = shape.p[5];
+      const yy = y + R;
+      const rho = Math.sqrt(yy * yy + z * z);
+      const theta = Math.atan2(z, yy);
+      const dx = Math.abs(x) - (halfX - bevel);
+      const dr = Math.abs(rho - R) - (halfT - bevel);
+      const ds = Math.abs(theta) * R - (halfZ - bevel);
+      const ox = Math.max(dx, 0),
+        oy = Math.max(dr, 0),
+        oz = Math.max(ds, 0);
+      let d = Math.sqrt(ox * ox + oy * oy + oz * oz) + Math.min(Math.max(dx, Math.max(dr, ds)), 0) - bevel;
+      for (let i = 0; i < nChips; i++) {
+        const cx = shape.p[6 + i * 3],
+          cz = shape.p[7 + i * 3],
+          cr = shape.p[8 + i * 3];
+        const sx = x - cx,
+          sz = z - cz;
+        const sd = Math.sqrt(sx * sx + y * y + sz * sz) - cr;
+        if (-sd > d) d = -sd;
+      }
+      return d;
     }
     case 5: {
       const bevel = shape.p[3];

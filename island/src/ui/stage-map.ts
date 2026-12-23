@@ -93,33 +93,47 @@ const SCENE_ART: readonly string[] = [
   `<svg class="map-art-svg" viewBox="0 0 240 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <defs>
       <linearGradient id="mapArt2Sky" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#4b1e56"/><stop offset=".55" stop-color="#b53c2a"/><stop offset="1" stop-color="#fdba74"/>
+        <stop offset="0" stop-color="#6b2d5c"/><stop offset=".38" stop-color="#c2534c"/><stop offset=".72" stop-color="#f6a56b"/><stop offset="1" stop-color="#ffe2a8"/>
       </linearGradient>
-      <linearGradient id="mapArt2Cone" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#4c1d3f"/><stop offset="1" stop-color="#1f102e"/>
+      <linearGradient id="mapArt2Hollow" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#3a2038"/><stop offset="1" stop-color="#1c0f24"/>
       </linearGradient>
-      <linearGradient id="mapArt2Lava" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#fef08a"/><stop offset=".5" stop-color="#fb923c"/><stop offset="1" stop-color="#dc2626"/>
+      <linearGradient id="mapArt2Lava" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#ffb347"/><stop offset=".5" stop-color="#ffe27a"/><stop offset="1" stop-color="#ff8a3c"/>
       </linearGradient>
+      <radialGradient id="mapArt2Glow" cx=".5" cy=".5" r=".5">
+        <stop offset="0" stop-color="#fff6cf"/><stop offset=".45" stop-color="#ffc46b" stop-opacity=".9"/><stop offset="1" stop-color="#ff7a3c" stop-opacity="0"/>
+      </radialGradient>
     </defs>
     <rect width="240" height="120" fill="url(#mapArt2Sky)"/>
-    <circle cx="54" cy="30" r="16" fill="#fda4af" opacity=".55"/>
-    <g fill="#3b1745" opacity=".8">
-      <ellipse cx="132" cy="18" rx="18" ry="9"/><ellipse cx="150" cy="12" rx="13" ry="7"/><ellipse cx="116" cy="26" rx="12" ry="6"/>
+    <ellipse cx="120" cy="34" rx="76" ry="26" fill="#ffe4b5" opacity=".35"/>
+    <circle cx="120" cy="22" r="13" fill="#fff3d0" opacity=".9"/>
+    <circle cx="120" cy="22" r="20" fill="#ffd27a" opacity=".28"/>
+    <path d="M0 54L34 22l18 16 16-12 20 20 16-10 16 10 20-22 18 18 22-16 30 30v18H0z" fill="#4a2a44" opacity=".65"/>
+    <path d="M0 62c24-12 44-16 70-12 28 4 46-8 74-8 26 0 44 12 68 8 12-2 20-2 28 0v70H0z" fill="url(#mapArt2Hollow)"/>
+    <ellipse cx="120" cy="70" rx="92" ry="22" fill="url(#mapArt2Glow)" opacity=".9"/>
+    <path d="M22 74c26-10 42-14 68-10 20 4 36 8 56 2 22-6 40-4 62 8v12c-26-8-44-10-66-4-22 6-40 4-62-2-22-4-38 0-58 8z" fill="#231428" stroke="#120a1c" stroke-width="2"/>
+    <path d="M52 84c24-6 40-6 62-2 24 4 42 2 66-4v10c-24 6-44 8-68 4-22-4-38-4-60 2z" fill="#2e1a32"/>
+    <ellipse cx="92" cy="76" rx="17" ry="4.5" fill="url(#mapArt2Lava)"/>
+    <ellipse cx="152" cy="82" rx="21" ry="5" fill="url(#mapArt2Lava)"/>
+    <ellipse cx="124" cy="90" rx="12" ry="3.2" fill="#ffcf6e" opacity=".9"/>
+    <g fill="none" stroke="#ffb347" stroke-width="1.6" stroke-linecap="round" opacity=".8">
+      <path d="M60 70l16-4 14 5"/><path d="M116 70l14 2 12-6"/><path d="M172 72l14-2 12 4"/>
     </g>
-    <path d="M0 120l52-34 28 12 20-40 20 40 30-13 42 35z" fill="#2b123c" opacity=".55"/>
-    <path d="M36 120L98 38c3-4 7-6 12-6h20c5 0 9 2 12 6l62 82z" fill="url(#mapArt2Cone)" stroke="#1e1b4b" stroke-width="2.4" stroke-linejoin="round"/>
-    <path d="M98 38l10-6h24l10 6c-6 6-14 8-22 8s-16-2-22-8z" fill="#1a0d28" stroke="#1e1b4b" stroke-width="2"/>
-    <ellipse cx="120" cy="37" rx="20" ry="5.5" fill="#fdba74" opacity=".75"/>
-    <ellipse cx="120" cy="37" rx="11" ry="3" fill="#fef9c3"/>
-    <g fill="none" stroke="url(#mapArt2Lava)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M112 42c-7 12-10 20-24 30"/><path d="M128 42c8 14 13 22 30 34"/><path d="M120 43c-1 12 4 20 4 30"/>
+    <g fill="#1a0e22" stroke="#0f0818" stroke-width="1.4" stroke-linejoin="round">
+      <path d="M28 58h9l3 22h-14z"/><path d="M40 62h7l2 18h-11z"/>
+      <path d="M188 56h10l4 24h-16z"/><path d="M202 62h7l2 18h-11z"/>
     </g>
-    <path d="M115 43c0 12 5 20 5 32" fill="none" stroke="#fef08a" stroke-width="1.8" stroke-linecap="round" opacity=".8"/>
-    <g fill="#fde68a">
-      <circle cx="158" cy="46" r="2"/><circle cx="176" cy="60" r="1.6"/><circle cx="84" cy="54" r="1.8"/><circle cx="66" cy="70" r="1.4"/><circle cx="140" cy="30" r="1.6"/>
+    <path d="M156 56h10l2-26h-14z" fill="#1b0f24" stroke="#0f0818" stroke-width="1.6"/>
+    <ellipse cx="161" cy="30" rx="7" ry="3" fill="#ff9d4d"/>
+    <g fill="#ffd27a">
+      <circle cx="158" cy="24" r="1.6" opacity=".9"/><circle cx="166" cy="19" r="1.3" opacity=".75"/>
+      <circle cx="154" cy="17" r="1.1" opacity=".7"/><circle cx="170" cy="14" r="1" opacity=".55"/>
+      <circle cx="60" cy="44" r="1.4" opacity=".8"/><circle cx="84" cy="32" r="1.1" opacity=".6"/><circle cx="196" cy="42" r="1.2" opacity=".65"/>
     </g>
-    <path d="M0 120V106c26-8 52-10 78-6 28 4 56 2 84-2s52-2 78 6v16z" fill="#1f102e" stroke="#1e1b4b" stroke-width="2.4"/>
+    <g fill="#7bd389"><path d="M72 68c-2-5 1-9 4-10 0 4 1 7-4 10z"/><path d="M126 64c-1-5 2-8 5-9 0 4 0 7-5 9z"/></g>
+    <circle cx="104" cy="66" r="2.2" fill="#ffd1dc"/><circle cx="144" cy="66" r="2" fill="#ffd1dc"/>
+    <path d="M0 120v-12c28-8 58-9 88-4 30 5 62 5 92-1 22-4 42-2 60 5v12z" fill="#140b1c"/>
   </svg>`,
   `<svg class="map-art-svg" viewBox="0 0 240 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <defs>

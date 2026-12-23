@@ -30,6 +30,439 @@ const ALL: CreatureId[] = [
   'emberTitan',
 ];
 
+interface CollapseItem {
+  cost: number;
+  u: number;
+  v: number;
+  vu: number;
+  vv: number;
+  x: number;
+  y: number;
+  z: number;
+}
+
+class CollapseHeap {
+  private items: CollapseItem[] = [];
+  get size(): number {
+    return this.items.length;
+  }
+  push(item: CollapseItem): void {
+    const a = this.items;
+    a.push(item);
+    let i = a.length - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (a[p].cost <= a[i].cost) break;
+      const tmp = a[p];
+      a[p] = a[i];
+      a[i] = tmp;
+      i = p;
+    }
+  }
+  pop(): CollapseItem | null {
+    const a = this.items;
+    if (a.length === 0) return null;
+    const top = a[0];
+    const last = a.pop()!;
+    if (a.length > 0) {
+      a[0] = last;
+      let i = 0;
+      for (;;) {
+        const l = i * 2 + 1;
+        const r = l + 1;
+        let m = i;
+        if (l < a.length && a[l].cost < a[m].cost) m = l;
+        if (r < a.length && a[r].cost < a[m].cost) m = r;
+        if (m === i) break;
+        const tmp = a[m];
+        a[m] = a[i];
+        a[i] = tmp;
+        i = m;
+      }
+    }
+    return top;
+  }
+}
+
+function decimateMesh(
+  posIn: number[],
+  nrmIn: number[],
+  colIn: number[],
+  jntIn: number[],
+  wgtIn: number[],
+  trisIn: number[],
+  sculpt: Sculpt,
+  target: number
+): { pos: number[]; nrm: number[]; col: number[]; jnt: number[]; wgt: number[]; tris: number[] } {
+  const n = posIn.length / 3;
+  const px = new Float64Array(n);
+  const py = new Float64Array(n);
+  const pz = new Float64Array(n);
+  const col = new Float64Array(n * 3);
+  const jnt = new Uint8Array(n * 4);
+  const wgt = new Uint8Array(n * 4);
+  const hidden = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    px[i] = posIn[i * 3];
+    py[i] = posIn[i * 3 + 1];
+    pz[i] = posIn[i * 3 + 2];
+    col[i * 3] = colIn[i * 3];
+    col[i * 3 + 1] = colIn[i * 3 + 1];
+    col[i * 3 + 2] = colIn[i * 3 + 2];
+    for (let k = 0; k < 4; k++) {
+      jnt[i * 4 + k] = jntIn[i * 4 + k];
+      wgt[i * 4 + k] = wgtIn[i * 4 + k];
+    }
+    const d = sculpt.distance(
+      px[i] + nrmIn[i * 3] * 0.11,
+      py[i] + nrmIn[i * 3 + 1] * 0.11,
+      pz[i] + nrmIn[i * 3 + 2] * 0.11
+    );
+    hidden[i] = d < 0.058 ? 1 : 0;
+  }
+
+  const tri = new Int32Array(trisIn);
+  const triAlive = new Uint8Array(tri.length / 3).fill(1);
+  const vertTris: Set<number>[] = Array.from({ length: n }, () => new Set<number>());
+  for (let t = 0; t < tri.length / 3; t++) {
+    vertTris[tri[t * 3]].add(t);
+    vertTris[tri[t * 3 + 1]].add(t);
+    vertTris[tri[t * 3 + 2]].add(t);
+  }
+
+  const Q = new Float64Array(n * 10);
+  const addPlane = (v: number, a: number, b: number, c: number, d: number, w: number) => {
+    const o = v * 10;
+    Q[o] += w * a * a;
+    Q[o + 1] += w * a * b;
+    Q[o + 2] += w * a * c;
+    Q[o + 3] += w * a * d;
+    Q[o + 4] += w * b * b;
+    Q[o + 5] += w * b * c;
+    Q[o + 6] += w * b * d;
+    Q[o + 7] += w * c * c;
+    Q[o + 8] += w * c * d;
+    Q[o + 9] += w * d * d;
+  };
+  for (let t = 0; t < tri.length / 3; t++) {
+    const ia = tri[t * 3],
+      ib = tri[t * 3 + 1],
+      ic = tri[t * 3 + 2];
+    const ax = px[ia],
+      ay = py[ia],
+      az = pz[ia];
+    const ux = px[ib] - ax,
+      uy = py[ib] - ay,
+      uz = pz[ib] - az;
+    const vx = px[ic] - ax,
+      vy = py[ic] - ay,
+      vz = pz[ic] - az;
+    const nx = uy * vz - uz * vy,
+      ny = uz * vx - ux * vz,
+      nz = ux * vy - uy * vx;
+    const area = 0.5 * Math.hypot(nx, ny, nz);
+    if (area < 1e-12) {
+      triAlive[t] = 0;
+      continue;
+    }
+    const a = nx / (area * 2),
+      b = ny / (area * 2),
+      c = nz / (area * 2);
+    const d = -(a * ax + b * ay + c * az);
+    addPlane(ia, a, b, c, d, area);
+    addPlane(ib, a, b, c, d, area);
+    addPlane(ic, a, b, c, d, area);
+  }
+
+  const quadError = (q: Float64Array, o: number, x: number, y: number, z: number): number => {
+    const q0 = q[o],
+      q1 = q[o + 1],
+      q2 = q[o + 2],
+      q3 = q[o + 3],
+      q4 = q[o + 4],
+      q5 = q[o + 5],
+      q6 = q[o + 6],
+      q7 = q[o + 7],
+      q8 = q[o + 8],
+      q9 = q[o + 9];
+    return (
+      q0 * x * x + q4 * y * y + q7 * z * z + 2 * (q1 * x * y + q2 * x * z + q5 * y * z + q3 * x + q6 * y + q8 * z) + q9
+    );
+  };
+
+  const comb = new Float64Array(10);
+  const evaluateEdge = (u: number, v: number): CollapseItem => {
+    const ou = u * 10,
+      ov = v * 10;
+    for (let k = 0; k < 10; k++) comb[k] = Q[ou + k] + Q[ov + k];
+    const q0 = comb[0],
+      q1 = comb[1],
+      q2 = comb[2],
+      q3 = comb[3],
+      q4 = comb[4],
+      q5 = comb[5],
+      q6 = comb[6],
+      q7 = comb[7],
+      q8 = comb[8];
+    const det = q0 * (q4 * q7 - q5 * q5) - q1 * (q1 * q7 - q5 * q2) + q2 * (q1 * q5 - q4 * q2);
+    const mx = (px[u] + px[v]) * 0.5,
+      my = (py[u] + py[v]) * 0.5,
+      mz = (pz[u] + pz[v]) * 0.5;
+    const edgeLen = Math.hypot(px[u] - px[v], py[u] - py[v], pz[u] - pz[v]);
+    let bx = mx,
+      by = my,
+      bz = mz;
+    let bestErr = quadError(comb, 0, mx, my, mz);
+    const test = (x: number, y: number, z: number) => {
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return;
+      if (Math.hypot(x - mx, y - my, z - mz) > edgeLen * 2.2) return;
+      const e = quadError(comb, 0, x, y, z);
+      if (e < bestErr) {
+        bestErr = e;
+        bx = x;
+        by = y;
+        bz = z;
+      }
+    };
+    if (Math.abs(det) > 1e-12) {
+      const x = (-q3 * (q4 * q7 - q5 * q5) - q1 * (-q6 * q7 + q5 * q8) + q2 * (-q6 * q5 + q4 * q8)) / det;
+      const y = (q0 * (-q6 * q7 + q5 * q8) + q3 * (q1 * q7 - q5 * q2) + q2 * (-q1 * q8 + q6 * q2)) / det;
+      const z = (q0 * (-q4 * q8 + q5 * q6) - q1 * (-q1 * q8 + q2 * q6) - q3 * (q1 * q5 - q4 * q2)) / det;
+      if (Math.hypot(x - mx, y - my, z - mz) <= edgeLen * 0.55) test(x, y, z);
+    }
+    test(mx, my, mz);
+    test(px[u], py[u], pz[u]);
+    test(px[v], py[v], pz[v]);
+    let cdiff = 0;
+    for (let k = 0; k < 3; k++) cdiff = Math.max(cdiff, Math.abs(col[u * 3 + k] - col[v * 3 + k]));
+    let wdiff = 0;
+    for (let k = 0; k < 4; k++) {
+      const wu = wgt[u * 4 + k] / 255,
+        wv = wgt[v * 4 + k] / 255;
+      if (jnt[u * 4 + k] !== jnt[v * 4 + k]) wdiff = Math.max(wdiff, Math.max(wu, wv));
+      else wdiff = Math.max(wdiff, Math.abs(wu - wv));
+    }
+    const penalty = cdiff * cdiff * 0.4 + wdiff * wdiff * 0.2;
+    const factor = hidden[u] && hidden[v] ? 0.08 : hidden[u] || hidden[v] ? 0.35 : 1;
+    const cost = (Math.max(0, bestErr) + penalty + edgeLen * 1e-7) * factor;
+    return { cost, u, v, vu: ver[u], vv: ver[v], x: bx, y: by, z: bz };
+  };
+
+  const ver = new Int32Array(n);
+  const heap = new CollapseHeap();
+  const seen = new Set<number>();
+  for (let t = 0; t < tri.length / 3; t++) {
+    if (!triAlive[t]) continue;
+    for (let e = 0; e < 3; e++) {
+      const a = tri[t * 3 + e],
+        b = tri[t * 3 + ((e + 1) % 3)];
+      const lo = Math.min(a, b),
+        hi = Math.max(a, b);
+      const key = lo * n + hi;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      heap.push(evaluateEdge(lo, hi));
+    }
+  }
+  const vertAlive = new Uint8Array(n).fill(1);
+  let aliveCount = n;
+  let iterations = 0;
+  const maxIterations = Math.max(200000, n * 6);
+  while (aliveCount > target && heap.size > 0 && iterations < maxIterations) {
+    iterations++;
+    const it = heap.pop()!;
+    const u = it.u,
+      v = it.v;
+    if (!vertAlive[u] || !vertAlive[v] || ver[u] !== it.vu || ver[v] !== it.vv) continue;
+    const triNormal = (a: number, b: number, c: number, upx: number, upy: number, upz: number) => {
+      const ax = a === u ? upx : px[a],
+        ay = a === u ? upy : py[a],
+        az = a === u ? upz : pz[a];
+      const bx = b === u ? upx : px[b],
+        by = b === u ? upy : py[b],
+        bz = b === u ? upz : pz[b];
+      const cx = c === u ? upx : px[c],
+        cy = c === u ? upy : py[c],
+        cz = c === u ? upz : pz[c];
+      const ux = bx - ax,
+        uy = by - ay,
+        uz = bz - az;
+      const vx = cx - ax,
+        vy = cy - ay,
+        vz = cz - az;
+      return [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+    };
+    let flip = false;
+    for (let side = 0; side < 2 && !flip; side++) {
+      const src = side === 0 ? u : v;
+      for (const t of vertTris[src]) {
+        if (!triAlive[t]) continue;
+        const i0 = tri[t * 3],
+          i1 = tri[t * 3 + 1],
+          i2 = tri[t * 3 + 2];
+        const n0 = i0 === v ? u : i0,
+          n1 = i1 === v ? u : i1,
+          n2 = i2 === v ? u : i2;
+        if (n0 === n1 || n1 === n2 || n2 === n0) continue;
+        const o = triNormal(i0, i1, i2, px[u], py[u], pz[u]);
+        const n = triNormal(n0, n1, n2, it.x, it.y, it.z);
+        const ol = Math.hypot(o[0], o[1], o[2]);
+        const nl = Math.hypot(n[0], n[1], n[2]);
+        if (nl < 1e-12) {
+          flip = true;
+          break;
+        }
+        if (ol > 1e-12 && o[0] * n[0] + o[1] * n[1] + o[2] * n[2] < ol * nl * 0.12) {
+          flip = true;
+          break;
+        }
+      }
+    }
+    if (flip) continue;
+    const oldUx = px[u],
+      oldUy = py[u],
+      oldUz = pz[u];
+    const oldVx = px[v],
+      oldVy = py[v],
+      oldVz = pz[v];
+    if (Math.hypot(it.x - oldVx, it.y - oldVy, it.z - oldVz) < Math.hypot(it.x - oldUx, it.y - oldUy, it.z - oldUz)) {
+      col[u * 3] = col[v * 3];
+      col[u * 3 + 1] = col[v * 3 + 1];
+      col[u * 3 + 2] = col[v * 3 + 2];
+      for (let k = 0; k < 4; k++) {
+        jnt[u * 4 + k] = jnt[v * 4 + k];
+        wgt[u * 4 + k] = wgt[v * 4 + k];
+      }
+    }
+    px[u] = it.x;
+    py[u] = it.y;
+    pz[u] = it.z;
+    for (let k = 0; k < 10; k++) Q[u * 10 + k] += Q[v * 10 + k];
+    hidden[u] = hidden[u] && hidden[v] ? 1 : 0;
+    const list = vertTris[v];
+    for (const t of list) {
+      if (!triAlive[t]) continue;
+      const i0 = tri[t * 3],
+        i1 = tri[t * 3 + 1],
+        i2 = tri[t * 3 + 2];
+      if (i0 !== v && i1 !== v && i2 !== v) continue;
+      const n0 = i0 === v ? u : i0,
+        n1 = i1 === v ? u : i1,
+        n2 = i2 === v ? u : i2;
+      if (n0 === n1 || n1 === n2 || n2 === n0) {
+        triAlive[t] = 0;
+        vertTris[i0].delete(t);
+        vertTris[i1].delete(t);
+        vertTris[i2].delete(t);
+        continue;
+      }
+      tri[t * 3] = n0;
+      tri[t * 3 + 1] = n1;
+      tri[t * 3 + 2] = n2;
+      vertTris[u].add(t);
+      vertTris[n0].add(t);
+      vertTris[n1].add(t);
+      vertTris[n2].add(t);
+    }
+    vertTris[v].clear();
+    vertAlive[v] = 0;
+    ver[u]++;
+    ver[v]++;
+    aliveCount--;
+    const neighbours = new Set<number>();
+    for (const t of vertTris[u]) {
+      if (!triAlive[t]) continue;
+      const i0 = tri[t * 3],
+        i1 = tri[t * 3 + 1],
+        i2 = tri[t * 3 + 2];
+      if (i0 !== u) neighbours.add(i0);
+      if (i1 !== u) neighbours.add(i1);
+      if (i2 !== u) neighbours.add(i2);
+    }
+    for (const w of neighbours) {
+      if (!vertAlive[w] || w === u) continue;
+      heap.push(evaluateEdge(Math.min(u, w), Math.max(u, w)));
+    }
+  }
+
+  const remap = new Int32Array(n).fill(-1);
+  let outV = 0;
+  for (let t = 0; t < tri.length / 3; t++) {
+    if (!triAlive[t]) continue;
+    for (let k = 0; k < 3; k++) {
+      const v = tri[t * 3 + k];
+      if (remap[v] < 0) remap[v] = outV++;
+    }
+  }
+  const outPos = new Array<number>(outV * 3);
+  const outNrm = new Array<number>(outV * 3).fill(0);
+  const outCol = new Array<number>(outV * 3);
+  const outJnt = new Array<number>(outV * 4);
+  const outWgt = new Array<number>(outV * 4);
+  for (let v = 0; v < n; v++) {
+    const ni = remap[v];
+    if (ni < 0) continue;
+    outPos[ni * 3] = px[v];
+    outPos[ni * 3 + 1] = py[v];
+    outPos[ni * 3 + 2] = pz[v];
+    outCol[ni * 3] = col[v * 3];
+    outCol[ni * 3 + 1] = col[v * 3 + 1];
+    outCol[ni * 3 + 2] = col[v * 3 + 2];
+    for (let k = 0; k < 4; k++) {
+      outJnt[ni * 4 + k] = jnt[v * 4 + k];
+      outWgt[ni * 4 + k] = wgt[v * 4 + k];
+    }
+  }
+  const outTris: number[] = [];
+  for (let t = 0; t < tri.length / 3; t++) {
+    if (!triAlive[t]) continue;
+    const a = remap[tri[t * 3]],
+      b = remap[tri[t * 3 + 1]],
+      c = remap[tri[t * 3 + 2]];
+    const ax = outPos[a * 3],
+      ay = outPos[a * 3 + 1],
+      az = outPos[a * 3 + 2];
+    const bx = outPos[b * 3],
+      by = outPos[b * 3 + 1],
+      bz = outPos[b * 3 + 2];
+    const cx = outPos[c * 3],
+      cy = outPos[c * 3 + 1],
+      cz = outPos[c * 3 + 2];
+    const ux = bx - ax,
+      uy = by - ay,
+      uz = bz - az;
+    const vx = cx - ax,
+      vy = cy - ay,
+      vz = cz - az;
+    const nx = uy * vz - uz * vy,
+      ny = uz * vx - ux * vz,
+      nz = ux * vy - uy * vx;
+    if (Math.hypot(nx, ny, nz) < 1e-12) continue;
+    outTris.push(a, b, c);
+    outNrm[a * 3] += nx;
+    outNrm[a * 3 + 1] += ny;
+    outNrm[a * 3 + 2] += nz;
+    outNrm[b * 3] += nx;
+    outNrm[b * 3 + 1] += ny;
+    outNrm[b * 3 + 2] += nz;
+    outNrm[c * 3] += nx;
+    outNrm[c * 3 + 1] += ny;
+    outNrm[c * 3 + 2] += nz;
+  }
+  for (let i = 0; i < outV; i++) {
+    const nx = outNrm[i * 3],
+      ny = outNrm[i * 3 + 1],
+      nz = outNrm[i * 3 + 2];
+    const l = Math.hypot(nx, ny, nz);
+    if (l > 1e-9) {
+      outNrm[i * 3] = nx / l;
+      outNrm[i * 3 + 1] = ny / l;
+      outNrm[i * 3 + 2] = nz / l;
+    }
+  }
+  return { pos: outPos, nrm: outNrm, col: outCol, jnt: outJnt, wgt: outWgt, tris: outTris };
+}
+
 function bakeCreature(id: CreatureId): void {
   const t0 = performance.now();
   const def = SCULPTS[id]();
@@ -192,11 +625,11 @@ function bakeCreature(id: CreatureId): void {
     }
   }
 
-  const posArr: number[] = [];
-  const nrmArr: number[] = [];
-  const colArr: number[] = [];
-  const jntArr: number[] = [];
-  const wgtArr: number[] = [];
+  let posArr: number[] = [];
+  let nrmArr: number[] = [];
+  let colArr: number[] = [];
+  let jntArr: number[] = [];
+  let wgtArr: number[] = [];
   const gtmp: Vec3 = [0, 0, 0];
   const wj = [0, 0, 0, 0];
   const ww = [0, 0, 0, 0];
@@ -295,32 +728,53 @@ function bakeCreature(id: CreatureId): void {
       Math.abs(colArr[a * 3 + 1] - colArr[b * 3 + 1]),
       Math.abs(colArr[a * 3 + 2] - colArr[b * 3 + 2])
     );
-  for (let pass = 0; pass < 2; pass++) {
+  for (let pass = 0; pass < 2 && !def.decimateTo; pass++) {
     const nTri = triList.length / 3;
     const marked = new Uint8Array(nTri);
     let markedCount = 0;
-    for (let t = 0; t < nTri; t++) {
-      const a = triList[t * 3],
-        b2 = triList[t * 3 + 1],
-        c = triList[t * 3 + 2];
-      const d = Math.max(colDiff(a, b2), colDiff(b2, c), colDiff(c, a));
-      if (d > 0.14) {
-        const ax = posArr[a * 3],
-          ay = posArr[a * 3 + 1],
-          az = posArr[a * 3 + 2];
-        const bx = posArr[b2 * 3],
-          by = posArr[b2 * 3 + 1],
-          bz = posArr[b2 * 3 + 2];
-        const cx = posArr[c * 3],
-          cy = posArr[c * 3 + 1],
-          cz = posArr[c * 3 + 2];
-        const area2 =
-          Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx) +
-          Math.hypot(by * cz - bz * cy, bz * cx - bx * cz, bx * cy - by * cx) +
-          Math.hypot(cy * az - cz * ay, cz * ax - cx * az, cx * ay - cy * ax);
-        if (area2 > 0.00004) {
-          marked[t] = 1;
+    const edgeMarked = new Set<number>();
+    if (def.decimateTo) {
+      for (let t = 0; t < nTri; t++) {
+        const a = triList[t * 3],
+          b2 = triList[t * 3 + 1],
+          c = triList[t * 3 + 2];
+        if (colDiff(a, b2) > 0.12) {
+          edgeMarked.add(edgeKey(a, b2));
           markedCount++;
+        }
+        if (colDiff(b2, c) > 0.12) {
+          edgeMarked.add(edgeKey(b2, c));
+          markedCount++;
+        }
+        if (colDiff(c, a) > 0.12) {
+          edgeMarked.add(edgeKey(c, a));
+          markedCount++;
+        }
+      }
+    } else {
+      for (let t = 0; t < nTri; t++) {
+        const a = triList[t * 3],
+          b2 = triList[t * 3 + 1],
+          c = triList[t * 3 + 2];
+        const d = Math.max(colDiff(a, b2), colDiff(b2, c), colDiff(c, a));
+        if (d > 0.14) {
+          const ax = posArr[a * 3],
+            ay = posArr[a * 3 + 1],
+            az = posArr[a * 3 + 2];
+          const bx = posArr[b2 * 3],
+            by = posArr[b2 * 3 + 1],
+            bz = posArr[b2 * 3 + 2];
+          const cx = posArr[c * 3],
+            cy = posArr[c * 3 + 1],
+            cz = posArr[c * 3 + 2];
+          const area2 =
+            Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx) +
+            Math.hypot(by * cz - bz * cy, bz * cx - bx * cz, bx * cy - by * cx) +
+            Math.hypot(cy * az - cz * ay, cz * ax - cx * az, cx * ay - cy * ax);
+          if (area2 > 0.00004) {
+            marked[t] = 1;
+            markedCount++;
+          }
         }
       }
     }
@@ -330,15 +784,16 @@ function bakeCreature(id: CreatureId): void {
       saveCol = colArr.length,
       saveJnt = jntArr.length,
       saveWgt = wgtArr.length;
-    const edgeMarked = new Set<number>();
-    for (let t = 0; t < nTri; t++) {
-      if (!marked[t]) continue;
-      const a = triList[t * 3],
-        b2 = triList[t * 3 + 1],
-        c = triList[t * 3 + 2];
-      edgeMarked.add(edgeKey(a, b2));
-      edgeMarked.add(edgeKey(b2, c));
-      edgeMarked.add(edgeKey(c, a));
+    if (!def.decimateTo) {
+      for (let t = 0; t < nTri; t++) {
+        if (!marked[t]) continue;
+        const a = triList[t * 3],
+          b2 = triList[t * 3 + 1],
+          c = triList[t * 3 + 2];
+        edgeMarked.add(edgeKey(a, b2));
+        edgeMarked.add(edgeKey(b2, c));
+        edgeMarked.add(edgeKey(c, a));
+      }
     }
     const next: number[] = [];
     const handle = (a: number, b2: number, c: number): void => {
@@ -390,7 +845,7 @@ function bakeCreature(id: CreatureId): void {
     for (let t = 0; t < nTri; t++) {
       handle(triList[t * 3], triList[t * 3 + 1], triList[t * 3 + 2]);
     }
-    if (next.length / 3 > MAX_TRIS) {
+    if (next.length / 3 > (def.decimateTo ? 240000 : MAX_TRIS)) {
       posArr.length = savePos;
       nrmArr.length = saveNrm;
       colArr.length = saveCol;
@@ -399,6 +854,16 @@ function bakeCreature(id: CreatureId): void {
       break;
     }
     triList = next;
+  }
+
+  if (def.decimateTo) {
+    const dec = decimateMesh(posArr, nrmArr, colArr, jntArr, wgtArr, triList, sculpt, def.decimateTo);
+    posArr = dec.pos;
+    nrmArr = dec.nrm;
+    colArr = dec.col;
+    jntArr = dec.jnt;
+    wgtArr = dec.wgt;
+    triList = dec.tris;
   }
 
   const vCount = posArr.length / 3;

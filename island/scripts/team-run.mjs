@@ -28,11 +28,27 @@ setTimeout(() => {
   process.exit(2);
 }, 85000).unref();
 const errors = [];
-const stageLead = process.env.STAGE === 'caves' ? 'stage=caves' : '';
+const stageLead = process.env.STAGE === 'caves' || process.env.STAGE === 'ember' ? `stage=${process.env.STAGE}` : '';
 const withStage = (q) => `index.html?${[stageLead, q].filter(Boolean).join('&')}`;
 const t0 = Date.now();
 async function part(run) {
-  const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  await context.addInitScript(() => {
+    class QuietWebSocket extends window.EventTarget {
+      constructor(url) {
+        super();
+        this.url = url;
+        this.readyState = 1;
+        setTimeout(() => this.dispatchEvent(new window.Event('open')), 0);
+      }
+      send() {}
+      close() {
+        this.readyState = 3;
+      }
+    }
+    Object.defineProperty(window, 'WebSocket', { value: QuietWebSocket, writable: true, configurable: true });
+  });
+  const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text().slice(0, 200)));
   const id = (t) => page.locator(`[data-testid="${t}"]`);

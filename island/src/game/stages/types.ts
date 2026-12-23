@@ -34,6 +34,8 @@ export interface BossDef {
   name: string;
   subtitle: string;
   portrait: string;
+  /** Reactions and blows never stun or interrupt this boss; only its own weakness does. */
+  steadfast?: boolean;
   create(game: Game, x: number, z: number): BossState;
   update(game: Game, boss: BossState, dt: number): void;
   /** Multiplies incoming damage; 1 when absent. */

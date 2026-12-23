@@ -8,6 +8,24 @@ import type { CaveThreatOut, CrystalTargetOut } from './caves/bot-caves.ts';
 import { isCaveEnemy } from './caves/enemies.ts';
 import { emberThreatForEnemy } from './ember/bot-kits.ts';
 import type { EmberThreatOut } from './ember/bot-kits.ts';
+import {
+  emberBlocksRegularAbility,
+  emberCurioAllowed,
+  emberHoldForDrink,
+  emberMonoElement,
+  emberNearPool,
+  emberTeamHasWater,
+  emberPlan,
+  emberPrepareCast,
+  emberSafeDodge,
+  emberSafeDodgeX,
+  emberSafeDodgeZ,
+  emberSteerMovement,
+  emberSteeredMoveX,
+  emberSteeredMoveZ,
+  emberTitanThreat,
+  emberUpdatePlan,
+} from './ember/bot-ember.ts';
 
 const caveThreatScratch: CaveThreatOut = { time: Infinity, dirX: 0, dirZ: 1, sub: 0 };
 const emberThreatScratch: EmberThreatOut = { time: Infinity, dirX: 0, dirZ: 1, sub: 0 };
@@ -53,6 +71,7 @@ export interface BotState {
   tempThreat: Threat;
   wantsBoon: string[];
   orbitT: number;
+  emberSeen: Map<number, number>;
 }
 
 export function createBot(seed: number, autoAim = false): BotState {
@@ -82,6 +101,7 @@ export function createBot(seed: number, autoAim = false): BotState {
     tempThreat: { time: Infinity, dirX: 0, dirZ: 1, key: '' },
     wantsBoon: [],
     orbitT: 0,
+    emberSeen: new Map(),
   };
 }
 
@@ -125,6 +145,13 @@ function evaluateThreats(game: Game, hero: HeroState, bot: BotState): void {
   for (const e of game.enemies) {
     if (e.state === 'dead' || e.state === 'purified') continue;
     const keyBase = `${e.id}:${e.attackSeq}`;
+    if (e.isBoss && e.wild === 'emberTitan') {
+      if (emberTitanThreat(game, e as import('./entities.ts').BossState, hero, emberThreatScratch)) {
+        const key = emberThreatScratch.sub ? `${keyBase}:${emberThreatScratch.sub}` : keyBase;
+        addThreat(bot, emberThreatScratch.time, emberThreatScratch.dirX, emberThreatScratch.dirZ, key);
+      }
+      continue;
+    }
     if (isCaveEnemy(e)) {
       if (caveThreatForEnemy(game, e, hero, caveThreatScratch)) {
         const key = caveThreatScratch.sub ? `${keyBase}:${caveThreatScratch.sub}` : keyBase;
@@ -290,6 +317,7 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
   if (game.mode !== 'playing') return;
   const hero = game.activeHero();
   if (hero.down) return;
+  const ember = game.stageDef.id === 'ember';
   bot.swapHoldT = Math.max(0, bot.swapHoldT - dt);
   bot.aimErrorT -= dt;
   if (bot.aimErrorT <= 0) {
@@ -414,63 +442,94 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
     if (decision === 'dodge' && reacting) {
       if (threat.time <= bot.dodgeLead) {
         if (canDodge(hero)) {
-          bot.decisions.set(key, 'done');
-          frame.dodgePressed = true;
-          frame.moveX = threat.dirX;
-          frame.moveZ = threat.dirZ;
-          dodgingNow = true;
+          if (ember) {
+            bot.decisions.set(key, 'done');
+            if (emberSafeDodge(game, hero, threat.dirX, threat.dirZ)) {
+              frame.dodgePressed = true;
+              frame.moveX = emberSafeDodgeX();
+              frame.moveZ = emberSafeDodgeZ();
+              dodgingNow = true;
+            }
+          } else {
+            bot.decisions.set(key, 'done');
+            frame.dodgePressed = true;
+            frame.moveX = threat.dirX;
+            frame.moveZ = threat.dirZ;
+            dodgingNow = true;
+          }
         }
       }
     }
+  }
+
+  if (ember) {
+    emberUpdatePlan(game, hero, bot, frame, dt, !braceForDodge && !dodgingNow);
   }
 
   // swap logic
   let desiredSwap = -1;
   const canSwapNow = !hero.dodgeActive && hero.leapDur <= 0 && hero.dashT <= 0 && hero.castKind === null;
   if (canSwapNow && !dodgingNow) {
-    // reaction swap: enemy marked with the active element -> swap to a different element to detonate it
-    let reactTarget: EnemyState | null = null;
-    let reactD = Infinity;
-    for (const e of game.enemies) {
-      if (e.state === 'dead' || e.state === 'purified' || e.graceT > 0) continue;
-      if (!e.mark || e.mark !== hero.element) continue;
-      const d = dist(e.x, e.z, hero.x, hero.z);
-      if (d <= 3.0 + e.radius && d < reactD) {
-        reactD = d;
-        reactTarget = e;
+    if (
+      ember &&
+      emberPlan.active &&
+      emberPlan.swapHero >= 0 &&
+      emberPlan.swapHero !== hero.index &&
+      !taming &&
+      (bot.swapHoldT <= 0 || (emberPlan.kind === 'titan' && !emberTeamHasWater(game)))
+    ) {
+      frame.pickHero = emberPlan.swapHero;
+      frame.attackHeld = false;
+      bot.swapHoldT = TUNING.bot.swapInterval;
+    } else if (!(
+      ember &&
+      (emberPlan.active ||
+        (!emberMonoElement(game) && game.islet > 0 && game.islet < 4 && emberNearPool(game, hero, target)))
+    )) {
+      // reaction swap: enemy marked with the active element -> swap to a different element to detonate it
+      let reactTarget: EnemyState | null = null;
+      let reactD = Infinity;
+      for (const e of game.enemies) {
+        if (e.state === 'dead' || e.state === 'purified' || e.graceT > 0) continue;
+        if (!e.mark || e.mark !== hero.element) continue;
+        const d = dist(e.x, e.z, hero.x, hero.z);
+        if (d <= 3.0 + e.radius && d < reactD) {
+          reactD = d;
+          reactTarget = e;
+        }
       }
-    }
-    if (reactTarget) {
-      let bestCand = -1;
-      for (const h of game.heroes) {
-        if (h.down || h.index === hero.index || h.cooldowns.swap > 0) continue;
-        if (h.element === reactTarget.mark) continue;
-        if (bestCand < 0) bestCand = h.index;
-      }
-      if (bestCand >= 0) desiredSwap = bestCand;
-    }
-    if (desiredSwap < 0 && !taming) {
-      // Teams with two familiars of one element (the two earth wilds) would otherwise leave one benched forever.
-      const hasDuplicate = game.heroes.some((a, i) => game.heroes.some((b, j) => j > i && a.element === b.element));
-      if (hasDuplicate) {
-        let alt: HeroState | null = null;
+      if (reactTarget) {
+        let bestCand = -1;
         for (const h of game.heroes) {
-          if (h.down || h.index === hero.index || h.cooldowns.swap > 0 || h.element !== hero.element) continue;
-          if (!alt || h.hp / h.maxHp > alt.hp / alt.maxHp) alt = h;
+          if (h.down || h.index === hero.index || h.cooldowns.swap > 0) continue;
+          if (h.element === reactTarget.mark) continue;
+          if (bestCand < 0) bestCand = h.index;
         }
-        const bothCooling = hero.cooldowns.q > 0.2 && hero.cooldowns.e > 0.2;
-        const lowHp = hero.hp < hero.maxHp * 0.62;
-        if (alt && (lowHp || bothCooling || alt.hp / alt.maxHp > hero.hp / hero.maxHp + 0.18)) {
-          desiredSwap = alt.index;
+        if (bestCand >= 0) desiredSwap = bestCand;
+      }
+      if (desiredSwap < 0 && !taming) {
+        // Teams with two familiars of one element (the two earth wilds) would otherwise leave one benched forever.
+        const hasDuplicate = game.heroes.some((a, i) => game.heroes.some((b, j) => j > i && a.element === b.element));
+        if (hasDuplicate) {
+          let alt: HeroState | null = null;
+          for (const h of game.heroes) {
+            if (h.down || h.index === hero.index || h.cooldowns.swap > 0 || h.element !== hero.element) continue;
+            if (!alt || h.hp / h.maxHp > alt.hp / alt.maxHp) alt = h;
+          }
+          const bothCooling = hero.cooldowns.q > 0.2 && hero.cooldowns.e > 0.2;
+          const lowHp = hero.hp < hero.maxHp * 0.62;
+          if (alt && (lowHp || bothCooling || alt.hp / alt.maxHp > hero.hp / hero.maxHp + 0.18)) {
+            desiredSwap = alt.index;
+          }
         }
       }
-    }
-    if (desiredSwap >= 0 && bot.swapHoldT <= 0) {
-      // don't swap into a wavering tame target
-      if (!taming) {
-        frame.pickHero = desiredSwap;
-        frame.attackHeld = false;
-        bot.swapHoldT = TUNING.bot.swapInterval;
+      if (desiredSwap >= 0 && bot.swapHoldT <= 0) {
+        // don't swap into a wavering tame target
+        if (!taming) {
+          frame.pickHero = desiredSwap;
+          frame.attackHeld = false;
+          bot.swapHoldT = TUNING.bot.swapInterval;
+        }
       }
     }
   }
@@ -481,9 +540,21 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
   let crystalWalking = false;
   let curioWalking = false;
   let curioHold = false;
+  let emberPlanCast = false;
   const curio = (game.rule as unknown as { curio?: CurioState } | null)?.curio;
-  if (!dodgingNow && !taming && !target && curio && curio.kind && !curio.used && curio.islet === game.islet) {
-    const allowed = curio.kind === 'nest' || game.heroes.every((h) => !h.down && h.hp > CURIO_POOL_MIN_HP);
+  if (
+    !dodgingNow &&
+    !taming &&
+    !target &&
+    !(ember && emberPlan.active) &&
+    curio &&
+    curio.kind &&
+    !curio.used &&
+    curio.islet === game.islet
+  ) {
+    const allowed = ember
+      ? emberCurioAllowed(game, curio.kind)
+      : curio.kind === 'nest' || game.heroes.every((h) => !h.down && h.hp > CURIO_POOL_MIN_HP);
     if (allowed) {
       const dx = curio.x - hero.x;
       const dz = curio.z - hero.z;
@@ -499,7 +570,15 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
       }
     }
   }
-  if (!dodgingNow && !taming && !curioWalking && !curioHold && game.stageDef.id === 'caves' && nearestEnemyD > 10) {
+  if (
+    !dodgingNow &&
+    !taming &&
+    !curioWalking &&
+    !curioHold &&
+    !(ember && emberPlan.active) &&
+    game.stageDef.id === 'caves' &&
+    nearestEnemyD > 10
+  ) {
     if (caveCrystalTarget(game, hero, 14, crystalScratch)) {
       const cdx = crystalScratch.x - hero.x;
       const cdz = crystalScratch.z - hero.z;
@@ -517,6 +596,9 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
     // already set from threat dir
     moveX = frame.moveX;
     moveZ = frame.moveZ;
+  } else if (ember && emberPlan.active) {
+    moveX = emberPlan.moveX;
+    moveZ = emberPlan.moveZ;
   } else if (curioWalking || curioHold) {
     // walking to a curio, or holding the tame button on it
   } else if (crystalWalking) {
@@ -529,7 +611,7 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
     const nz = dz / d;
     const pdef = PLAYABLES[hero.id];
     const isRanged = !!pdef.bolt || !!pdef.darts;
-    const desired = taming ? 1.9 : target.isBoss && !isRanged ? 2.7 : pdef.preferredRange;
+    const desired = taming ? 1.9 : target.isBoss && !isRanged ? (ember ? 3.05 : 2.7) : pdef.preferredRange;
     bot.strafeT -= 1 / 60;
     if (bot.strafeT <= 0) {
       bot.strafeT = 1.2 + bot.rng() * 1.4;
@@ -573,16 +655,26 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
       const cdQ = hero.cooldowns.q;
       const cdE = hero.cooldowns.e;
       // abilities pressed mid-swing sit in the input buffer until the recovery starts
-      const canAct =
-        !hero.dodgeActive && hero.leapDur <= 0 && hero.dashT <= 0 && hero.castKind === null && !braceForDodge;
-      if (canAct) {
+      const canActBase = !hero.dodgeActive && hero.leapDur <= 0 && hero.dashT <= 0 && hero.castKind === null;
+      if (canActBase) {
         const bossThreat = !!(game.boss && game.boss.state !== 'purified' && game.boss.state !== 'stunned');
         const many = game.enemies.length >= 2;
         const botCtx = { game, hero, target, d, bossThreat, many };
         const qDef = ABILITY_DEFS[pdef.qId];
         const eDef = ABILITY_DEFS[pdef.eId];
-        if (cdQ <= 0 && qDef.botUse?.(botCtx)) frame.qPressed = true;
-        if (cdE <= 0 && eDef.botUse?.(botCtx)) frame.ePressed = true;
+        const grasp =
+          ember &&
+          hero.element !== 'water' &&
+          ((!emberMonoElement(game) && emberBlocksRegularAbility(game, hero, target)) || emberHoldForDrink(game));
+        const poolHoldQ = grasp;
+        const poolHoldE = grasp;
+        const qUse = !poolHoldQ && !!qDef.botUse?.(botCtx);
+        const eUse =
+          !poolHoldE && (ember && eDef.id === 'healingSpring' ? hero.hp < hero.maxHp * 0.12 : !!eDef.botUse?.(botCtx));
+        const qGuard = ember && qDef.id === 'cinderCloak';
+        const eGuard = ember && (eDef.id === 'basaltHide' || eDef.id === 'royalGuard' || eDef.id === 'starGuard');
+        if (cdQ <= 0 && qUse && (!braceForDodge || qGuard)) frame.qPressed = true;
+        if (cdE <= 0 && eUse && (!braceForDodge || eGuard)) frame.ePressed = true;
       }
     }
   } else {
@@ -638,9 +730,32 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
       moveZ = ox * Math.sin(0.9) + oz * Math.cos(0.9);
     }
   }
+  if (ember && !dodgingNow && game.boss && game.boss.state === 'telegraph' && game.boss.attackKind === 'slam') {
+    // The Titan's facing is fixed during the slam windup; standing still keeps a front-lined hero between the fists.
+    moveX = 0;
+    moveZ = 0;
+  }
+  if (ember && !dodgingNow && (moveX !== 0 || moveZ !== 0)) {
+    let ahead = 1.4;
+    if (emberPlan.active) {
+      ahead = Math.min(1.4, Math.hypot(emberPlan.standX - hero.x, emberPlan.standZ - hero.z) + 0.02);
+    }
+    emberSteerMovement(game, hero, bot, moveX, moveZ, ahead);
+    moveX = emberSteeredMoveX();
+    moveZ = emberSteeredMoveZ();
+    if (moveX === 0 && moveZ === 0) {
+      // stand point reached: nothing to walk this frame
+    }
+  }
   frame.moveX = moveX;
   frame.moveZ = moveZ;
   if (curioHold) frame.tameHeld = true;
+  if (ember && !dodgingNow && emberPlan.castSlot !== 0) {
+    emberPrepareCast(game, hero, frame, emberPlan.poolIndex, emberPlan.castSlot);
+    if (emberPlan.castSlot === 1) frame.qPressed = true;
+    else frame.ePressed = true;
+    emberPlanCast = true;
+  }
 
   // apply stuck check on movement toward objective
   const moved = Math.hypot(hero.x - bot.lastX, hero.z - bot.lastZ);
@@ -656,7 +771,7 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
   }
   bot.lastX = hero.x;
   bot.lastZ = hero.z;
-  if (bot.autoAim) {
+  if (bot.autoAim && !emberPlanCast) {
     frame.cursorX = hero.x;
     frame.cursorZ = hero.z;
     frame.aimX = 0;

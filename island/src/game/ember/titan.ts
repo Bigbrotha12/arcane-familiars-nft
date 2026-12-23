@@ -291,9 +291,7 @@ function createTitanBossState(game: Game, x: number, z: number): BossState {
 
 function titanDamageFactor(_game: Game, b: BossState): number {
   const st = stateOf(b);
-  let mul = b.phase === 3 ? TITAN_TUNING.phase3DamageFactor : 1;
-  if (st && st.deniedBonusT > 0) mul *= TITAN_TUNING.drink.denyDamageFactor;
-  return mul;
+  return st && st.deniedBonusT > 0 ? TITAN_TUNING.drink.denyDamageFactor : 1;
 }
 
 function clearSummoned(game: Game, st: TitanAliveState): void {
@@ -385,10 +383,13 @@ function startSlam(game: Game, b: BossState, st: TitanAliveState, sizeMul: numbe
   const px = Math.cos(facingYaw);
   const pz = -Math.sin(facingYaw);
   st.slamRadius = radius;
-  st.fistAX = b.x + px * off;
-  st.fistAZ = b.z + pz * off;
-  st.fistBX = b.x - px * off;
-  st.fistBZ = b.z - pz * off;
+  const reach = S.fistReach * sizeMul;
+  const cx = b.x + Math.sin(facingYaw) * reach;
+  const cz = b.z + Math.cos(facingYaw) * reach;
+  st.fistAX = cx + px * off;
+  st.fistAZ = cz + pz * off;
+  st.fistBX = cx - px * off;
+  st.fistBZ = cz - pz * off;
   b.telegraph = game.vfx.telegraph({ kind: 'circle', x: st.fistAX, z: st.fistAZ, radius }, true);
   b.telegraph.setProgress(0);
   st.fistViewB = game.vfx.telegraph({ kind: 'circle', x: st.fistBX, z: st.fistBZ, radius }, true);
@@ -1123,6 +1124,7 @@ export const EMBER_TITAN: BossDef = {
   name: 'Ember Titan',
   subtitle: 'Free the heart of the forge',
   portrait: './ui/emberTitan.webp',
+  steadfast: true,
   create: createTitanBossState,
   update: updateTitanBoss,
   damageFactor: titanDamageFactor,
