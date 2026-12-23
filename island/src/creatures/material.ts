@@ -399,14 +399,20 @@ attribute vec3 aColor;
 attribute float aEye;
 attribute vec3 aEyeC;
 uniform float uEyeOpen;
+varying float vShut;
 varying vec2 vUv;
 varying vec3 vColor;
 varying float vEye;
 varying vec3 vLocal;
 void main() {
   vec3 p = position;
+  vShut = 0.0;
   if (aEye > 0.5) {
-    p.y = aEyeC.y + (p.y - aEyeC.y) * uEyeOpen;
+    float shut = 1.0 - smoothstep(0.04, 0.2, uEyeOpen);
+    float across = uv.x * 2.0 - 1.0;
+    p.y = aEyeC.y + (p.y - aEyeC.y) * max(uEyeOpen, 0.12 * shut);
+    p.y -= shut * (0.045 * (1.0 - across * across) - 0.012);
+    vShut = shut;
   }
   vec3 transformed = p;
   #include <skinbase_vertex>
@@ -433,6 +439,7 @@ uniform float uGlow;
 uniform vec3 uFlashColor;
 uniform vec3 uBlightA;
 uniform vec3 uBlightB;
+varying float vShut;
 varying vec2 vUv;
 varying vec3 vColor;
 varying float vEye;
@@ -451,6 +458,7 @@ void main() {
     float lum = dot(col, vec3(0.3, 0.5, 0.2));
     vec3 bl = mix(uBlightA, uBlightB, smoothstep(0.25, 0.8, lum));
     col = mix(col, bl * (0.95 + 0.18 * sin(uTime * 4.0)), clamp(uBlight, 0.0, 1.0));
+    col = mix(col, vec3(0.03, 0.02, 0.06), vShut);
   } else {
     col = vColor;
     col = mix(col, col * vec3(0.72, 0.52, 1.0) + vec3(0.09, 0.03, 0.22), clamp(uBlight * 0.75, 0.0, 1.0));

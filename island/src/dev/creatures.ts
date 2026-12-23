@@ -26,6 +26,8 @@ const ANIM_DURATIONS: Record<AnimName, number> = {
   stun: 1.4,
   happy: 1.15,
   faint: 1.0,
+  sleep: 1.0,
+  sit: 1.0,
 };
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });

@@ -255,6 +255,23 @@ export class CreatureViewImpl implements CreatureView {
         }
       }
       this.animator.setGroundSamples(sp, sj, sw, footCount);
+      const poseStride = Math.max(1, Math.floor(total / 1000));
+      const poseCount = Math.ceil(total / poseStride);
+      const psp = new Float32Array(poseCount * 3);
+      const psj = new Uint16Array(poseCount * 4);
+      const psw = new Float32Array(poseCount * 4);
+      let pi = 0;
+      for (let i = 0; i < total; i += poseStride) {
+        psp[pi * 3] = posAttr.getX(i);
+        psp[pi * 3 + 1] = posAttr.getY(i);
+        psp[pi * 3 + 2] = posAttr.getZ(i);
+        for (let k = 0; k < 4; k++) {
+          psj[pi * 4 + k] = jAttr.getComponent(i, k);
+          psw[pi * 4 + k] = wAttr.getComponent(i, k);
+        }
+        pi++;
+      }
+      this.animator.setPoseGroundSamples(psp, psj, psw);
     }
 
     const headIdx = boneMap.get('head')!;
@@ -366,6 +383,10 @@ export class CreatureViewImpl implements CreatureView {
 
   setLocomotion(speed01: number, turn: number): void {
     this.animator.setLocomotion(speed01, turn);
+  }
+
+  setLook(yaw: number, pitch: number, weight: number): void {
+    this.animator.setLook(yaw, pitch, weight);
   }
 
   play(anim: AnimName, durationSec: number): void {

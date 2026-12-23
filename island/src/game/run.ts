@@ -11,6 +11,7 @@ import type {
   WorldView,
   VfxSystem,
 } from '../core/contracts.ts';
+import { selectTitleView } from './title-scene.ts';
 import { BOON_BY_ID, ISLET_NAMES, PLAYABLES, TITLE_ORBIT_SPEED, TUNING, ARENAS, WILD_NAMES } from './tuning.ts';
 import { Game } from './sim.ts';
 import type { InputFrame } from './entities.ts';
@@ -887,8 +888,9 @@ export class RunFlow {
     const t = this.titleTime;
     const isl = this.deps.world.islets[0] ?? { x: 0, z: 0, radius: 12 };
     const ang = t * TITLE_ORBIT_SPEED;
-    const tx = isl.x + 0.3 + Math.sin(ang) * 1.3;
-    const tz = isl.z + 0.7 + Math.cos(ang) * 1.2;
+    const view = selectTitleView(window.innerWidth, window.innerHeight);
+    const tx = isl.x + 0.3 + view.camX + Math.sin(ang) * 0.8;
+    const tz = isl.z + 0.7 + view.camZ + Math.cos(ang) * 0.6;
     this.titleCenter.set(tx, this.deps.world.heightAt(tx, tz) + 1.05, tz);
     this.deps.stage.follow(this.titleCenter, TUNING.camera.titleZoom);
   }

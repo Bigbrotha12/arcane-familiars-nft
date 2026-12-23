@@ -551,6 +551,9 @@ function evalShape(
   return shapeLocal(shape, lx, ly, lz) * pl.dscale;
 }
 
+const HEAD_BONE = /^(neck|head|jaw|ear)/;
+const TAIL_BONE = /^tail[2-9]/;
+
 export class Sculpt {
   readonly parts: CPart[];
   readonly paints: CPaint[];
@@ -667,12 +670,24 @@ export class Sculpt {
       if (di < best[p.bone]) best[p.bone] = di;
     }
     let dmin = 1e9;
-    for (let i = 0; i < nb; i++) if (best[i] < dmin) dmin = best[i];
+    let nearest = 0;
+    for (let i = 0; i < nb; i++) {
+      if (best[i] < dmin) {
+        dmin = best[i];
+        nearest = i;
+      }
+    }
+    // A tail that curls up beside the head must not share weights with it, or skin stretches between them.
+    const apart = HEAD_BONE.test(this.bones[nearest].name)
+      ? TAIL_BONE
+      : TAIL_BONE.test(this.bones[nearest].name)
+        ? HEAD_BONE
+        : null;
     const sigma = this.weightSigma;
     const idx: number[] = [];
     const w: number[] = [];
     for (let i = 0; i < nb; i++) {
-      if (best[i] > 1e8) continue;
+      if (best[i] > 1e8 || apart?.test(this.bones[i].name)) continue;
       const wi = Math.exp(-(best[i] - dmin) / sigma);
       if (wi > 0.002) {
         idx.push(i);

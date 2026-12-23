@@ -36,6 +36,9 @@ export interface AnimatorBones {
   boneIndices: Map<string, number>;
 }
 
+const SLEEP_HIPS = 0.15;
+const SLEEP_TAIL_TURN = [0.9, 1.5, 2.1, 2.6, 2.9];
+
 export class Animator {
   private readonly style: CreatureStyle;
   private readonly height: number;
@@ -49,7 +52,14 @@ export class Animator {
   private readonly targetQ: THREE.Quaternion;
   private readonly euler: THREE.Euler;
   private blendT = 1;
+  private blendDur = 0.08;
   private blending = false;
+  private poseBlend = false;
+  private waking = false;
+  private lookYaw = 0;
+  private lookPitch = 0;
+  private targetLookYaw = 0;
+  private targetLookPitch = 0;
 
   private rigPos = new THREE.Vector3();
   private rigEuler = new THREE.Vector3();
@@ -58,6 +68,9 @@ export class Animator {
   private startPos = new THREE.Vector3();
   private startScale = new THREE.Vector3(1, 1, 1);
   private startRigQuat = new THREE.Quaternion();
+  private lastRigPos = new THREE.Vector3();
+  private lastRigQuat = new THREE.Quaternion();
+  private lastRigScale = new THREE.Vector3(1, 1, 1);
 
   private time = 0;
   private speed = 0;
@@ -85,6 +98,12 @@ export class Animator {
   private sampleWeights: Float32Array<ArrayBufferLike> = new Float32Array(0);
   private sampleCount = 0;
   private sampleFootCount = 0;
+  private poseSamplePos: Float32Array<ArrayBufferLike> = new Float32Array(0);
+  private poseSampleJoints: Uint16Array<ArrayBufferLike> = new Uint16Array(0);
+  private poseSampleWeights: Float32Array<ArrayBufferLike> = new Float32Array(0);
+  private poseSampleCount = 0;
+  private plantPose = false;
+  private readonly sleepTail: THREE.Euler[] = [];
 
   // springs
   private tailBones: number[] = [];
@@ -176,6 +195,7 @@ export class Animator {
       }
       this.restWorld.push([x, y, z]);
     }
+    this.solveSleepTail();
     const foreIdx = this.idx.get('foreLUpper');
     const hindIdx = this.idx.get('hindLUpper');
     const fy = foreIdx !== undefined ? this.restWorld[foreIdx][1] : 0.45;
@@ -197,6 +217,17 @@ export class Animator {
     this.sampleFootCount = footCount;
   }
 
+  setPoseGroundSamples(
+    pos: Float32Array<ArrayBufferLike>,
+    joints: Uint16Array<ArrayBufferLike>,
+    weights: Float32Array<ArrayBufferLike>
+  ): void {
+    this.poseSamplePos = pos;
+    this.poseSampleJoints = joints;
+    this.poseSampleWeights = weights;
+    this.poseSampleCount = Math.floor(pos.length / 3);
+  }
+
   private rand(): number {
     this.rngState = (this.rngState * 1664525 + 1013904223) >>> 0;
     return this.rngState / 4294967296;
@@ -211,15 +242,32 @@ export class Animator {
     this.blight = clamp01(amount);
   }
 
+  setLook(yaw: number, pitch: number, weight: number): void {
+    const w = clamp01(weight);
+    this.targetLookYaw = clamp(yaw, -0.9, 0.9) * w;
+    this.targetLookPitch = clamp(pitch, -0.5, 0.5) * w;
+  }
+
   play(name: AnimName, durationSec: number): void {
+    const prev = this.action ? this.action.name : null;
     this.action = { name, time: 0, duration: Math.max(0.05, durationSec) };
     this.captureBlend();
+    this.waking = prev === 'sleep' && name !== 'sleep';
+    if (name === 'sleep') this.blendDur = 0.9;
+    else if (name === 'sit') this.blendDur = 0.55;
+    else if (prev === 'sleep' || prev === 'sit') this.blendDur = 0.5;
+    else this.blendDur = 0.08;
+    this.poseBlend = this.blendDur > 0.08;
   }
 
   stopAnim(): void {
     if (this.action) {
+      const prev = this.action.name;
       this.action = null;
       this.captureBlend();
+      this.waking = prev === 'sleep';
+      this.blendDur = prev === 'sleep' || prev === 'sit' ? 0.5 : 0.08;
+      this.poseBlend = this.blendDur > 0.08;
     }
   }
 
@@ -229,10 +277,10 @@ export class Animator {
 
   private captureBlend(): void {
     for (let i = 0; i < this.nb; i++) this.startQ[i].copy(this.bones[i].quaternion);
-    this.startPos.set(this.rigPos.x, this.rigPos.y, this.rigPos.z);
-    this.startScale.set(this.rigScale.x, this.rigScale.y, this.rigScale.z);
+    this.startPos.copy(this.lastRigPos);
+    this.startScale.copy(this.lastRigScale);
     // store current composed quat
-    this.startRigQuat.copy(this.rigQuat);
+    this.startRigQuat.copy(this.lastRigQuat);
     this.blendT = 0;
     this.blending = true;
   }
@@ -262,15 +310,23 @@ export class Animator {
     this.speed += (this.targetSpeed - this.speed) * sm;
     this.turn += (this.targetTurn - this.turn) * (1 - Math.exp(-dt * 8));
     if (Math.abs(this.speed) < 0.002) this.speed = 0;
+    const smLook = 1 - Math.exp(-dt * 6.5);
+    this.lookYaw += (this.targetLookYaw - this.lookYaw) * smLook;
+    this.lookPitch += (this.targetLookPitch - this.lookPitch) * smLook;
+    if (Math.abs(this.targetLookYaw) < 1e-7 && Math.abs(this.lookYaw) < 1e-4) this.lookYaw = 0;
+    if (Math.abs(this.targetLookPitch) < 1e-7 && Math.abs(this.lookPitch) < 1e-4) this.lookPitch = 0;
 
     if (this.action) {
       this.action.time += dt;
       const a = this.action;
       const looping = a.name === 'charge' || a.name === 'stun';
-      const held = a.name === 'windup' || a.name === 'faint';
+      const held = a.name === 'windup' || a.name === 'faint' || a.name === 'sleep' || a.name === 'sit';
       if (!looping && !held && a.time >= a.duration) {
         this.action = null;
         this.captureBlend();
+        this.waking = false;
+        this.blendDur = 0.08;
+        this.poseBlend = false;
       }
     }
     this.actionName = this.action ? this.action.name : null;
@@ -289,9 +345,16 @@ export class Animator {
     this.eyeOpen = 1;
     this.plantMode = 'soles';
     this.plantLift = 0;
+    this.plantPose = false;
 
-    this.computeBasePose(dt);
-    if (this.action) this.computeAction(this.action, dt);
+    if (this.action && this.action.name === 'sleep') {
+      this.sleepPose(this.action);
+    } else if (this.action && this.action.name === 'sit') {
+      this.sitPose();
+    } else {
+      this.computeBasePose(dt);
+      if (this.action) this.computeAction(this.action, dt);
+    }
     this.updateSprings(dt);
     this.finalize(dt, rigRoot);
 
@@ -448,6 +511,13 @@ export class Animator {
         break;
       }
     }
+    this.applyLook();
+  }
+
+  private applyLook(): void {
+    if (this.lookYaw === 0 && this.lookPitch === 0) return;
+    this.rot('neck', -this.lookPitch * 0.35, this.lookYaw * 0.4, 0);
+    this.rot('head', -this.lookPitch * 0.65, this.lookYaw * 0.6, 0);
   }
 
   private computeHopBase(sp: number): void {
@@ -525,6 +595,98 @@ export class Animator {
     this.rot('hindRLower', 0.28, 0, 0);
     const sq = 0.015 * Math.sin(this.wingPhase * 2) * (0.4 + sp);
     this.rigScale.y *= 1 + sq;
+  }
+
+  // ---- held title poses ------------------------------------------------
+
+  private sleepPose(a: ActionState): void {
+    const t = this.time;
+    this.plantMode = 'mesh';
+    this.plantPose = true;
+    const breath = Math.sin(t * 1.45);
+    this.rigScale.y *= 1 + 0.028 * breath;
+    this.rigScale.x *= 1 - 0.008 * breath;
+    this.rigScale.z *= 1 - 0.008 * breath;
+    this.rigEuler.y -= 0.55;
+    this.rot('hips', SLEEP_HIPS, 0, 0);
+    this.rot('spine', 0.4, 0.2, 0);
+    this.rot('chest', 0.35 + 0.015 * breath, 0.2, 0);
+    this.rot('neck', 0.25, 0.25, 0);
+    this.rot('head', -0.85, 0.3, 0.2);
+    this.rot('jaw', 0.08, 0, 0);
+    for (let li = 0; li < 2; li++) {
+      const side = li === 0 ? 'L' : 'R';
+      const sg = li === 0 ? 1 : -1;
+      this.rot(`fore${side}Upper`, -2.15, 0, 0);
+      this.rot(`fore${side}Lower`, -0.1, 0, 0);
+      this.rot(`fore${side}Paw`, 1.2, 0, 0);
+      this.rot(`hind${side}Upper`, -1.35, 0, sg * 0.25);
+      this.rot(`hind${side}Lower`, 0, 0, 0);
+      this.rot(`hind${side}Paw`, 1.2, 0, 0);
+    }
+    for (let k = 0; k < this.tailBones.length; k++) {
+      const e = this.sleepTail[k];
+      this.rotIdx(this.tailBones[k], e.x, e.y, e.z);
+    }
+    this.eyeOpen = 1 - 0.96 * ss(0, 0.5, a.time);
+  }
+
+  /** Tail rotations that lay it flat around the left flank, whatever the rest shape is. */
+  private solveSleepTail(): void {
+    const n = this.tailBones.length;
+    const parent = new THREE.Quaternion().setFromEuler(new THREE.Euler(SLEEP_HIPS, 0, 0));
+    const from = new THREE.Vector3();
+    const to = new THREE.Vector3();
+    for (let k = 0; k < n; k++) {
+      if (k < n - 1) {
+        const p = this.restWorld[this.tailBones[k]];
+        const c = this.restWorld[this.tailBones[k + 1]];
+        from.set(c[0] - p[0], c[1] - p[1], c[2] - p[2]).normalize();
+      }
+      const around = SLEEP_TAIL_TURN[Math.min(k, SLEEP_TAIL_TURN.length - 1)];
+      to.set(Math.sin(around), k === 0 ? -0.35 : -0.08, -Math.cos(around)).normalize();
+      const world = new THREE.Quaternion().setFromUnitVectors(from, to);
+      const local = parent.clone().invert().multiply(world);
+      this.sleepTail[k] = new THREE.Euler().setFromQuaternion(local, 'XYZ');
+      parent.copy(world);
+    }
+  }
+
+  private sitPose(): void {
+    const style = this.style;
+    const t = this.time;
+    const isDrake = style === 'drake';
+    this.plantMode = 'mesh';
+    this.plantPose = true;
+    const breath = Math.sin(t * 1.75);
+    const sway = Math.sin(t * 1.35);
+    const tilt = (isDrake ? 0.92 : 1.0) * (style === 'stag' ? 1.06 : 1);
+    this.rigEuler.x -= tilt;
+    this.rigPos.z += 0.24;
+    this.rigScale.y *= 1 + 0.008 * breath;
+    this.rigScale.x *= 1 - 0.003 * breath;
+    this.rigScale.z *= 1 - 0.003 * breath;
+    this.rot('spine', 0.06 + 0.007 * breath, 0, 0);
+    this.rot('chest', 0.05 + 0.009 * breath, 0, 0);
+    this.rot('neck', 0.62, sway * 0.06, 0);
+    this.rot('head', 0.12 + 0.008 * breath, sway * 0.09, -sway * 0.025);
+    for (let li = 0; li < 2; li++) {
+      const side = li === 0 ? 'L' : 'R';
+      const sg = li === 0 ? 1 : -1;
+      this.rot(`fore${side}Upper`, isDrake ? 0.5 : 0.55, 0, sg * 0.04);
+      this.rot(`fore${side}Lower`, 0, 0, 0);
+      this.rot(`fore${side}Paw`, 0.28, 0, 0);
+      this.rot(`hind${side}Upper`, isDrake ? -0.78 : -0.86, 0, sg * 0.24);
+      this.rot(`hind${side}Lower`, isDrake ? 1.62 : 1.74, 0, 0);
+      this.rot(`hind${side}Paw`, -0.46, 0, 0);
+    }
+    const n = this.tailBones.length;
+    for (let k = 0; k < n; k++) {
+      const rx = -0.1 - 0.03 * k;
+      const ry = (k === 0 ? -0.85 : k === 1 ? -0.55 : k === 2 ? -0.42 : k === 3 ? -0.3 : -0.2) + sway * 0.12;
+      this.rotIdx(this.tailBones[k], rx, ry, 0.04);
+    }
+    this.applyLook();
   }
 
   // ---- actions -----------------------------------------------------------
@@ -1163,6 +1325,9 @@ export class Animator {
     const t = this.time;
     const sp = this.speed;
     const style = this.style;
+    const pose = this.action ? this.action.name : null;
+    const sleeping = pose === 'sleep';
+    const sitting = pose === 'sit';
     // vertical velocity of the rig (m/s), clamp for stability
     const rawVel = (this.rigPos.y - this.prevRigY) / Math.max(dt, 0.001);
     this.velY += (clamp(rawVel, -4, 4) - this.velY) * (1 - Math.exp(-dt * 22));
@@ -1171,13 +1336,24 @@ export class Animator {
 
     // tail chain
     const nt = this.tailBones.length;
-    const tailAmpX = style === 'hop' ? 0.05 : style === 'stag' ? 0.05 : 0.07;
-    const tailAmpY = style === 'hop' ? 0.1 : style === 'stag' ? 0.09 : style === 'biped' ? 0.14 : 0.16;
-    const freq = 1.15 + sp * 0.6;
+    const tailAmpX = sleeping ? 0.012 : sitting ? 0.025 : style === 'hop' ? 0.05 : style === 'stag' ? 0.05 : 0.07;
+    const tailAmpY = sleeping
+      ? 0.025
+      : sitting
+        ? 0.15
+        : style === 'hop'
+          ? 0.1
+          : style === 'stag'
+            ? 0.09
+            : style === 'biped'
+              ? 0.14
+              : 0.16;
+    const freq = sitting ? 1.05 : sleeping ? 0.7 : 1.15 + sp * 0.6;
+    const tailSp = sleeping || sitting ? 1 : 0.65 + 0.7 * sp;
     for (let k = 0; k < nt; k++) {
       const frac = (k + 1) / nt;
-      const wx = tailAmpX * Math.sin(t * (1.35 + sp * 1.2) - k * 0.55) * (0.7 + 0.6 * sp);
-      const wy = tailAmpY * Math.sin(t * freq * 1.15 - k * 0.62 + 0.5) * (0.65 + 0.7 * sp);
+      const wx = tailAmpX * Math.sin(t * (sleeping ? 0.8 : 1.35 + sp * 1.2) - k * 0.55) * tailSp;
+      const wy = tailAmpY * Math.sin(t * freq * 1.15 - k * 0.62 + 0.5) * tailSp;
       this.tailWave[k] = wx;
       this.tailWaveY[k] = wy;
       const targetX =
@@ -1207,19 +1383,24 @@ export class Animator {
       // random idle twitch
       this.earTwitchT[e] -= dt;
       if (this.earTwitchT[e] <= 0) {
-        this.earTwitchT[e] = 1.8 + this.rand() * 3.4;
-        const strength = (0.7 + this.rand() * 0.7) * (1 - 0.5 * sp);
+        this.earTwitchT[e] = sleeping ? 2.6 + this.rand() * 3.0 : 1.8 + this.rand() * 3.4;
+        const strength = (sleeping ? 0.55 + this.rand() * 0.5 : 0.7 + this.rand() * 0.7) * (1 - 0.5 * sp);
         const dir = this.rand() > 0.5 ? 1 : -1;
         this.earVZ[e * 2] += dir * strength * 3.2;
         this.earVX[e * 2] += (this.rand() - 0.5) * strength * 1.4;
       }
       const flop = style === 'hop' ? 1.5 : style === 'float' ? 0.3 : 1.0;
       const blightDroop = style === 'stag' ? this.blight * 0.62 : 0;
-      const baseX = (style === 'float' ? 0 : -0.2 * sp) - clamp(velY * 0.45, -0.5, 0.5) * 0.8 * flop + blightDroop;
+      const baseX =
+        (style === 'float' ? 0 : -0.2 * sp) -
+        clamp(velY * 0.45, -0.5, 0.5) * 0.8 * flop +
+        blightDroop +
+        (sleeping ? 0.22 : 0);
       const baseZ =
         (style === 'float' ? 0.06 : -0.05 - 0.06 * sp) * side +
         clamp(turn * 0.12, -0.35, 0.35) * side +
-        blightDroop * 0.5 * side;
+        blightDroop * 0.5 * side +
+        (sleeping ? 0.34 * side : 0);
       for (let b = 0; b < 2; b++) {
         const i = e * 2 + b;
         let targetX = b === 0 ? baseX : baseX * 0.6 + this.earX[i - 1] * 0.65;
@@ -1254,8 +1435,18 @@ export class Animator {
     let alpha = 1;
     if (this.blending) {
       this.blendT += dt;
-      alpha = ss(0, 1, clamp01(this.blendT / 0.08));
-      if (this.blendT >= 0.08) this.blending = false;
+      alpha = ss(0, 1, clamp01(this.blendT / this.blendDur));
+      if (this.blendT >= this.blendDur) {
+        this.blending = false;
+        this.poseBlend = false;
+      }
+    }
+    if (this.waking) {
+      if (this.blending) {
+        this.eyeOpen = 0.04 + 0.96 * ss(0, 1, clamp01(this.blendT / this.blendDur));
+      } else {
+        this.waking = false;
+      }
     }
 
     for (let i = 0; i < this.nb; i++) {
@@ -1291,11 +1482,12 @@ export class Animator {
       rigRoot.quaternion.identity();
       rigRoot.scale.set(1, 1, 1);
       rigRoot.updateMatrixWorld(true);
+      const soft = this.poseBlend && this.blending;
       const [qx, qy, qz, qw] = [q.x, q.y, q.z, q.w];
       const r10 = 2 * (qx * qy + qz * qw);
       const r11 = 1 - 2 * (qx * qx + qz * qz);
       const r12 = 2 * (qy * qz - qx * qw);
-      if (this.plantMode === 'soles' && this.soleBones.length > 0) {
+      if (!soft && this.plantMode === 'soles' && this.soleBones.length > 0) {
         let minY = Infinity;
         for (const sb of this.soleBones) {
           const m = this.bones[sb.bone].matrixWorld.elements;
@@ -1310,8 +1502,17 @@ export class Animator {
           p.y = this.rigPos.y;
         }
       }
-      const limit = this.plantMode === 'mesh' ? this.sampleCount : Math.min(this.sampleCount, this.sampleFootCount);
-      if (limit > 0) {
+      const limit = soft
+        ? this.sampleCount
+        : this.plantMode === 'mesh'
+          ? this.sampleCount
+          : Math.min(this.sampleCount, this.sampleFootCount);
+      const poseLimit = soft
+        ? this.poseSampleCount
+        : this.plantMode === 'mesh' && this.plantPose
+          ? this.poseSampleCount
+          : 0;
+      if (limit > 0 || poseLimit > 0) {
         let minY = Infinity;
         const sp = this.samplePos,
           sj = this.sampleJoints,
@@ -1337,9 +1538,37 @@ export class Animator {
           const wy = r10 * (lx * s.x) + r11 * (ly * s.y) + r12 * (lz * s.z) + p.y;
           if (wy < minY) minY = wy;
         }
+        if (poseLimit > 0) {
+          const pp = this.poseSamplePos,
+            pj = this.poseSampleJoints,
+            pw = this.poseSampleWeights;
+          for (let i = 0; i < poseLimit; i++) {
+            let lx = 0,
+              ly = 0,
+              lz = 0;
+            const o = i * 4;
+            for (let k = 0; k < 4; k++) {
+              const w = pw[o + k];
+              if (w === 0) continue;
+              const ji = pj[o + k];
+              const m = this.bones[ji].matrixWorld.elements;
+              const rw = this.restWorld[ji];
+              const bx = pp[i * 3] - rw[0];
+              const by = pp[i * 3 + 1] - rw[1];
+              const bz = pp[i * 3 + 2] - rw[2];
+              lx += w * (m[0] * bx + m[4] * by + m[8] * bz + m[12]);
+              ly += w * (m[1] * bx + m[5] * by + m[9] * bz + m[13]);
+              lz += w * (m[2] * bx + m[6] * by + m[10] * bz + m[14]);
+            }
+            const wy = r10 * (lx * s.x) + r11 * (ly * s.y) + r12 * (lz * s.z) + p.y;
+            if (wy < minY) minY = wy;
+          }
+        }
         if (Number.isFinite(minY)) {
-          if (this.plantMode === 'mesh') {
-            this.rigPos.y -= minY;
+          if (soft) {
+            p.y -= minY;
+          } else if (this.plantMode === 'mesh') {
+            this.rigPos.y -= minY - (this.plantPose ? 0.005 : 0);
             p.y = this.rigPos.y;
           } else if (minY < 0) {
             this.rigPos.y -= minY;
@@ -1347,10 +1576,17 @@ export class Animator {
           }
         }
       }
-      rigRoot.position.copy(this.rigPos);
+      if (soft) {
+        rigRoot.position.copy(p);
+      } else {
+        rigRoot.position.copy(this.rigPos);
+      }
       rigRoot.quaternion.copy(q);
       rigRoot.scale.copy(s);
     }
+    this.lastRigPos.copy(rigRoot.position);
+    this.lastRigQuat.copy(rigRoot.quaternion);
+    this.lastRigScale.copy(rigRoot.scale);
   }
 
   private readonly tmpRigQ = new THREE.Quaternion();
