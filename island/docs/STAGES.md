@@ -11,15 +11,16 @@ Every stage adds one rule that changes how you fight, taught by its first arena 
 Five guardians hold the sky islands up. The Blight rises from below and puts them to sleep one after another.
 Nobody knows where it starts. Each freed guardian remembers one piece and points further down.
 
-| Stage | What the guardian reveals when freed |
-| --- | --- |
-| Skybound Meadow | The blight climbed up from the caves. The Warden's lights went out, one by one. |
-| Crystal Caves | The Warden put the lights out himself, to hide from something that hunts by light. It went to the fire. |
-| Ember Hollow | The Titan burned the blight and only fed it. |
-| Frostpeak Summit | The Queen froze her peak to slow it. It speaks in words from old books. |
-| Shadow Forest, Sunken Archive | The Keeper read a sleeping spell aloud to end the storms, and could not stop it. |
+| Stage                         | What the guardian reveals when freed                                                                    |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Skybound Meadow               | The blight climbed up from the caves. The Warden's lights went out, one by one.                         |
+| Crystal Caves                 | The Warden put the lights out himself, to hide from something that hunts by light. It went to the fire. |
+| Ember Hollow                  | The Titan burned the blight and only fed it.                                                            |
+| Frostpeak Summit              | The Queen froze her peak to slow it. It speaks in words from old books.                                 |
+| Shadow Forest, Sunken Archive | The Keeper read a sleeping spell aloud to end the storms, and could not stop it.                        |
 
 How it is told, always short and never in the way:
+
 - **Opening:** the first time a stage is entered, two or three lines over a slow camera drift. Any key skips.
 - **Freed guardian:** it turns, calms, and speaks two or three lines in a speech card with its portrait. The way to
   the next stage opens in the world: the meadow's ground parts and a crystal stair glows below.
@@ -32,6 +33,7 @@ Vast dark cavern. Rock terraces hang over a glowing underground lake; stalactite
 Clearing an arena relights its crystals: dim slate becomes teal, violet and pink glow. This replaces grass bloom.
 
 ### The rule: lit crystals echo your combos
+
 - **Darkness is atmosphere.** Ground and props dim to about 45% outside lit areas (22% in the Unlit Hall). Creatures stay
   fully lit with a cool rim, and attack warnings, marks and outlines keep full brightness. No fullscreen darkening pass.
 - **Four resonance crystals per arena** at fixed compass points, 0.55 x arena radius, and one on the start islet. They
@@ -39,33 +41,39 @@ Clearing an arena relights its crystals: dim slate becomes teal, violet and pink
 - **Lighting:** walk within 2 m or land any hit. Lit for 16 s, shown by a shrinking ground ring; any touch refreshes it.
   A lit crystal brightens 9 m around it, the hero 7 m.
 - **Echo:** a combo within 6 m of a lit crystal is answered 0.35 s later by beams at the 2 nearest enemies within 7 m of
-  the crystal: 14 damage and the combo's element mark. 1.5 s cooldown per crystal. An echo never counts as a combo and
+  the crystal: 20 damage and the combo's element mark. 1.5 s cooldown per crystal. An echo never counts as a combo and
   triggers no power-up.
 - **Resonance:** all four lit at once: 26 damage and 1 s stagger to every enemy on the islet. 20 s lockout.
 - Cave enemies have 10% more health to compensate.
 
 ### Hazard: stalactites
+
 Radius 2.2, 1.1 s warning, 14 damage to heroes, 60 to enemies with a 1 s stagger. Never kills: it stops at the taming
 threshold. Every 7 s in arena 2 and 5 s in arena 3, aimed at enemies near the hero. Heavy ground slams (Comet Dive,
 Honeyguard's slam, the boss's tail) also drop one, at most every 4 s.
 Glow-moss covers about half of each arena and burns like grass, so fire abilities keep their value.
 
 ### Familiars
+
 No armour mechanic on any of them; the boss has that. They use existing animations.
-| | Element | Wild behaviour | As an ally | Playable kit |
-| --- | --- | --- | --- | --- |
-| Driftshell | water | Telegraphed spin line, two bounces, then dizzy 2.5 s. Teaches the boss's roll | Spins through your target | Slow swing combo. Shell Spin: ricocheting dash. Tidal Shell: team bubble that bursts into puddles |
-| Geodig | light | Burrows for at most 1.6 s as a visible mound, erupts, throws shards | Erupts under your target | Claw combo. Burrow: 0.9 s untouchable, then erupt, 9 s cooldown. Geode: plants a crystal that shatters |
-| Pingwing | wind | Expanding sound ring to dodge through, swoops in a line | Sound ring that marks enemies with wind | Ranged sound pulses. Swoop: line dash. Sonar: ring that slows and marks everything it touches |
+
+|            | Element | Wild behaviour                                                                | As an ally                              | Playable kit                                                                                           |
+| ---------- | ------- | ----------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Driftshell | water   | Telegraphed spin line, two bounces, then dizzy 2.5 s. Teaches the boss's roll | Spins through your target               | Slow swing combo. Shell Spin: ricocheting dash. Tidal Shell: team bubble that bursts into puddles      |
+| Geodig     | light   | Burrows for at most 1.6 s as a visible mound, erupts, throws shards           | Erupts under your target                | Claw combo. Burrow: 0.9 s untouchable, then erupt, 9 s cooldown. Geode: plants a crystal that shatters |
+| Pingwing   | wind    | Expanding sound ring to dodge through, swoops in a line                       | Sound ring that marks enemies with wind | Ranged sound pulses. Swoop: line dash. Sonar: ring that slows and marks everything it touches          |
 
 ### Arenas
+
 1. **Glimmer Landing:** Geodigs, some Fernhops. Learn crystals.
 2. **Echo Terrace:** Pingwings and Geodigs; stalactites begin.
 3. **The Unlit Hall:** all three; starts almost black; elites last.
 4. **The Warden's Seat:** boss.
 
 ### Boss: the Cave Warden
+
 A colossal armadillo-like guardian with ice-blue crystal plates and a horned crest. 6800 HP, tuned for a 60 to 130 s fight.
+
 - **Plates:** three pips on his health bar, 35% less damage while any remain. A combo removes one; rolling into a lit
   crystal, or a Resonance, removes all. Then he is stunned 3 s and unarmoured for 7 s.
 - Phase 1: roll that ricochets off the barrier, tail slam (ring wave), crystal spikes in a fan. A lit crystal stops the
@@ -75,38 +83,128 @@ A colossal armadillo-like guardian with ice-blue crystal plates and a horned cre
 - Freed: every crystal in the cavern lights up at once.
 
 ### Power-ups found only here
+
 - **Long Echo** (common): crystals stay lit twice as long.
 - **Echo Chamber** (rare): echoes hit four enemies instead of two.
 - **Cave-In** (rare): a perfect dodge drops a stalactite on the attacker.
 - **Lantern Heart** (epic): you count as a lit crystal: combos near you echo.
 
+## Ember Hollow
+
+A caldera at the bottom of the caves. Black basalt terraces with glowing seams, slow lava rivers far below, ash drifting
+upward, a red-gold sky seen through the crater mouth. Bright and warm where the caves were dark and cool. Clearing an arena
+does not add more fire: the lava calms to amber, hot springs steam and small green shoots and fire-lilies open in the ash.
+
+### The rule: lava, glass, burst
+
+One reaction turns lava to glass, the next one shatters it.
+
+- **Lava pools:** two in arena 1, three in arenas 2, 3 and the boss arena, one on the start islet. Fixed places, radius 2.4,
+  always walkable. A hero inside takes 5 damage every 0.5 s (dodging passes over it unhurt). Allies ignore lava.
+- **To glass:** a reaction within 3.5 m of the edge or any water ability touching it hardens it at once. Any other ability
+  touching it cools it by a third, shown as a crust growing in from the rim, so every team can do it.
+- **Glass** lasts 10 s, is safe floor, and enemies on it are knocked back 2.5 times as far.
+- **Burst:** a reaction, an ability or a heavy slam on glass at least 0.6 s old shatters it: 34 damage and 1 s stagger to
+  enemies within 5 m, never to heroes, never below the taming threshold. Basic attacks never shatter. When glass runs out
+  with an enemy on it, it bursts by itself; otherwise it sinks back. Lava returns 4 s after a burst.
+- **Enemies and lava:** they steer around pools. Knocked in, they take 20 damage and a 0.6 s stagger once, then hop out.
+  Foxfire and Basaltusk are immune but never stop inside a pool.
+- **Readability:** lava has a dark basalt rim and slow bright flow; glass is pale cyan-white with a shrinking ring; no other
+  large orange areas on the ground. The ground cover here does not burn.
+- Bursts are never reactions: they count for no combo, no power-up and no other pool.
+
+### Hazard: surges
+
+Arena 2 every 13 s, arena 3 every 9 s: a fixed channel between two pools glows for 1.4 s, then lava runs along it for 2.5 s,
+width 2, same damage as a pool. If an end is glass, the surge bursts that glass.
+
+### Familiars
+
+|            | Element | Wild behaviour                                                                                                    | As an ally                                                 | Playable kit                                                                                                         |
+| ---------- | ------- | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Foxfire    | fire    | Keeps its distance, lobs a fireball at a marked spot, blinks away when cornered (4 s cooldown)                    | Lobs fireballs at your target                              | Ranged fire bolts. Foxfire Trio: three seeking wisps. Cinder Cloak: vanish 1.2 s, the next hit burns and hits double |
+| Basaltusk  | earth   | Armoured charge in a line. Charging onto glass shatters it under him: stunned 2.5 s. Teaches the Titan's weakness | Charges your target                                        | Slow heavy bites. Tusk Rush: charge that carries small foes. Basalt Hide: 50% less damage for 3 s, then a shockwave  |
+| Kettletoad | water   | Hops, swells and whistles for 1.2 s, then a steam ring to dodge through                                           | Steam puff that slows; hardens the nearest pool every 12 s | Tongue lash that pulls. Boil Over: a steam cloud that follows you. Big Hop: leap and slam that leaves a puddle       |
+
+### Arenas
+
+0. **The Warm Stair:** start. The pool lies across the path; any one ability near it hardens it (this pool only) and
+   the bridge grows. Walking past it is possible: the bridge also opens after 12 s.
+1. **Cinder Steps:** Foxfires and some Fernhops. Learn glass.
+2. **Kettle Springs:** Kettletoads and Foxfires; surges begin.
+3. **The Slag Run:** all three; Basaltusks; elites last.
+4. **The Titan's Hearth:** boss.
+
+### Boss: the Ember Titan
+
+A hulking furnace golem on its knuckles, basalt armour with glowing seams, a crown of flame, a barred furnace door in his
+belly. No armour, no pips. About 6500 HP, tuned for a 60 to 130 s fight.
+
+- **He drinks.** Every 18 s he turns to a lava pool, walks there with a clear line on the ground, and drinks for 2.5 s.
+  - **Denied:** if the pool is glass when he bites, his furnace door springs open: stunned 4 s, 30% more damage for 6 s.
+    Shattering glass under or beside him at any time deals 250 and never happens twice within 5 s.
+  - **Not denied:** his next three attacks are half again as large and leave him glowing white-hot. No healing.
+- Phase 1: double fist slam with a ring wave, bellows cone, three lobbed coals.
+- Phase 2 at 60%: surges cross the arena; two Foxfires join.
+- Phase 3 at 28%: he drinks every 12 s and attacks faster.
+- Freed: the fire in his belly turns from red to soft gold and hot springs rise.
+
+### Power-ups found only here
+
+- **Slow Glass** (common): glass lasts twice as long.
+- **Big Bang** (rare): bursts reach 7 m.
+- **Fire Walker** (rare): dodging through lava turns it to glass.
+- **Glassblower** (epic): perfect dodges harden the nearest pool within 8 m and mark enemies near it with water.
+
+### Curios
+
+- **Old Brazier,** after arena 1: the active familiar gives 25 HP (never below 1), the team deals 15% more damage in the next
+  arena.
+- **Hot Spring,** after arena 2: everyone heals 40%.
+
+### Story lines
+
+**Opening:** "It is warm down here. Too warm." / "The forge used to sing. Now it only roars." / "Fire feeds what followed you.
+Cool the ground, and be quick."
+
+**Ember Titan, freed:** "...The roaring stopped. Was that me?" / "It came looking for light, so I gave it fire. I burned it, and
+burned it, and it only grew. It was eating." / "When my hearth had nothing left it climbed on, up to the snow. The Queen of
+Frostpeak is patient, but the cold is not a wall. It is only slow. Take my warmth with you."
+
+**Echo,** scratched into cooled slag: "Day 40. More fire. Day 41. More fire. Day 42. It likes the fire."
+
 ## For all stages
 
 ### Combos
+
 Gale (wind with anything) and Bloom (earth with fire, water or light) keep their current effects. Five pairs get their
 own name and an extra on top:
 
-| Pair | Combo | Extra |
-| --- | --- | --- |
-| fire + wind | Firestorm | Gale, and burns every enemy it catches |
-| water + wind | Maelstrom | Gale, and leaves water, radius 3 |
-| light + wind | Aurora | Gale, and abilities recharge 30% faster for 3 s |
-| fire + earth | Magma Burst | Bloom, and the rooted enemies burn |
+| Pair          | Combo         | Extra                                                            |
+| ------------- | ------------- | ---------------------------------------------------------------- |
+| fire + wind   | Firestorm     | Gale, and burns every enemy it catches                           |
+| water + wind  | Maelstrom     | Gale, and leaves water, radius 3                                 |
+| light + wind  | Aurora        | Gale, and abilities recharge 30% faster for 3 s                  |
+| fire + earth  | Magma Burst   | Bloom, and the rooted enemies burn                               |
 | light + earth | Crystal Bloom | Bloom, and five shards that hit other enemies and light crystals |
 
 **Combo book** in the pause menu: ten slots, name and effect hidden until found, saved. A first discovery shows a banner.
 
 ### Curios
+
 Caves only at first. Used by holding the tame button, one plain sentence, never a gamble that can end a run.
+
 - **Glowing Pool,** after arena 2: every familiar gives 20 HP (never below 1), choose one of two power-ups.
 - **Familiar Nest,** after arena 1, only when the player has no ally: a small familiar joins for this run. Does not
   unlock it.
 
 ### Stage map
+
 After Play, once the caves are unlocked: the five stages on a path going down through the clouds, with best time and
 found familiars; later ones are silhouettes. Players who already beat the meadow start with the caves unlocked.
 
 ## Story lines
+
 **Caves opening:** "The stair ends. The daylight stays behind." / "These caves used to glow like a night sky. Someone
 turned the stars off." / "Wake a crystal, and see who is hiding."
 
@@ -125,6 +223,7 @@ Freed lines run during the victory pause, advance by themselves and never block 
 extra prop on the meadow's boss islet, shown on victory.
 
 ## Technical shape
+
 - Every stage has exactly five islets and four bridges: 0 start, 1 to 3 arenas, 4 boss.
 - `src/game/stages/` holds one definition per stage (arenas, boss, rule, story, texts, moods, music, world factory). The
   flow reads the active definition, never a constant. Stage systems use their own random stream, never `game.rng`.
