@@ -26,13 +26,31 @@ export interface MossView {
 
 function makeTuftGeometry(): THREE.BufferGeometry {
   const geo = new THREE.BufferGeometry();
-  const a = new Float32Array([-0.5, 0, 0, 0.5, 0, 0, 0.34, 0.52, 0.06, -0.34, 0.52, 0.08, 0, 1, 0.22]);
-  const b = new Float32Array([0, 0, -0.5, 0, 0, 0.5, 0.06, 0.52, 0.34, 0.08, 0.52, -0.34, 0.22, 1, 0]);
-  const pos = new Float32Array(30);
-  pos.set(a, 0);
-  pos.set(b, 15);
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setIndex([0, 1, 2, 0, 2, 3, 3, 2, 4, 5, 6, 7, 5, 7, 8, 8, 7, 9]);
+  const blade = [
+    [-0.5, 0, 0],
+    [0.5, 0, 0],
+    [0.36, 0.5, 0.08],
+    [-0.36, 0.5, 0.11],
+    [0, 1, 0.26],
+  ] as const;
+  const pos: number[] = [];
+  const idx: number[] = [];
+  const blades = 3;
+  for (let b = 0; b < blades; b++) {
+    const a = (b / blades) * Math.PI;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const base = b * 5;
+    for (let v = 0; v < 5; v++) {
+      const p = blade[v]!;
+      const x = p[0];
+      const z = p[2];
+      pos.push(x * ca + z * sa, p[1], -x * sa + z * ca);
+    }
+    idx.push(base, base + 1, base + 2, base, base + 2, base + 3, base + 3, base + 2, base + 4);
+  }
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
   return geo;
 }
 
@@ -105,7 +123,7 @@ function createMossMaterial(def: CaveIsletDef, field: SurfaceField, texture: THR
         float sway = sin(uTime * 1.5 + root.x * 0.9 + root.z * 0.7) * 0.05
           + sin(uTime * 2.6 + root.x * 1.8 - root.z * 1.3) * 0.025;
         float gust = smoothstep(0.45, 0.96, sin(dot(root.xz, vec2(0.31, 0.27)) - uTime * 2.1));
-        disp += vec2(0.78, 0.5) * (0.02 + gust * 0.11 + sway * (0.6 + gust));
+        disp += vec2(0.78, 0.5) * (0.03 + gust * 0.15 + sway * (0.7 + gust));
         for (int i = 0; i < 12; i++) {
           if (i >= uPusherCount) break;
           vec4 p = uPushers[i];
@@ -121,16 +139,19 @@ function createMossMaterial(def: CaveIsletDef, field: SurfaceField, texture: THR
         wp.xz += disp * hbend;
         wp.y -= min(0.1, length(disp) * 0.22) * hFrac * hFrac;
 
-        vec3 deadBase = ${glslHex(0x465773)};
-        vec3 aliveDeep = ${glslHex(0x146e76)};
-        vec3 aliveMid = ${glslHex(0x2dd4bf)};
-        vec3 aliveTip = ${glslHex(0x92f2cc)};
+        vec3 deadBase = ${glslHex(0x3c4c68)};
+        vec3 deadTip = ${glslHex(0x8090b0)};
+        vec3 aliveDeep = ${glslHex(0x0c5060)};
+        vec3 aliveMid = ${glslHex(0x27c7ae)};
+        vec3 aliveTip = ${glslHex(0xcaffdf)};
         float n = caveNoise(root.xz * 2.3 + 5.0);
-        vec3 rootCol = mix(deadBase, mix(aliveDeep, aliveMid, 0.35 + 0.4 * n), lb);
-        vec3 tipCol = mix(mix(deadBase, ${glslHex(0x6d7e99)}, 0.4), mix(aliveMid, aliveTip, 0.45 + 0.45 * n), lb);
-        float tipAmt = smoothstep(0.2, 1.0, hFrac) * (0.55 + 0.35 * seed) + gust * 0.12 * hFrac;
-        vec3 col = mix(rootCol, tipCol, clamp(tipAmt, 0.0, 0.92));
-        col *= 0.9 + (seed - 0.5) * 0.16 * smoothstep(0.3, 1.0, hFrac);
+        vec3 rootCol = mix(deadBase, mix(aliveDeep, aliveMid, 0.35 + 0.42 * n), lb);
+        vec3 tipCol = mix(mix(deadBase, deadTip, 0.55), mix(aliveMid, aliveTip, 0.55 + 0.42 * n), lb);
+        float tipAmt = smoothstep(0.08, 0.92, hFrac) * (0.68 + 0.3 * seed) + gust * 0.16 * hFrac;
+        vec3 col = mix(rootCol, tipCol, clamp(tipAmt, 0.0, 0.96));
+        col *= 0.92 + (seed - 0.5) * 0.12 * smoothstep(0.3, 1.0, hFrac);
+        float bladeEdge = smoothstep(0.14, 0.5, abs(position.x));
+        col *= 1.0 - 0.22 * bladeEdge;
 
         float wetMask = smoothstep(0.22, 0.55, wet);
         col = mix(col, col * vec3(0.62, 0.76, 0.86), wetMask * 0.75);
@@ -182,7 +203,7 @@ export function createCaveMoss(
   const root = new THREE.Group();
   root.name = 'cave_moss';
   const tuftGeo = makeTuftGeometry();
-  const totalTarget = quality === 'high' ? 13500 : 6200;
+  const totalTarget = quality === 'high' ? 33000 : 14500;
   const weights = defs.map((d) => d.radius * d.radius);
   const weightSum = weights.reduce((a, b) => a + b, 0);
   const rnd = mulberry32(9173);
@@ -200,7 +221,7 @@ export function createCaveMoss(
     let blades = 0;
     const half = def.radius * 1.16;
     const grassArea = Math.PI * def.radius * def.radius * 0.9;
-    const maxClumps = Math.ceil(target / 5.2) + 500;
+    const maxClumps = Math.ceil(target / 8.4) + 800;
     const spacing = Math.sqrt(grassArea / maxClumps) * 0.9;
     const cols = Math.ceil((half * 2) / spacing) + 1;
     const rows = Math.ceil((half * 2) / spacing) + 1;
@@ -266,17 +287,17 @@ export function createCaveMoss(
       const accept = pathFactor * pathFactor * arenaFactor * viewFactor;
       if (rnd() > accept) continue;
       const inArena = dC < def.clearRadius;
-      const clumpCount = 5 + Math.floor(rnd() * 3);
+      const clumpCount = 8 + Math.floor(rnd() * 4);
       for (let b = 0; b < clumpCount && blades < target; b++) {
         const a = rnd() * Math.PI * 2;
-        const rr = 0.02 + rnd() * 0.13;
+        const rr = 0.03 + rnd() * 0.17;
         const bx = cx + Math.cos(a) * rr;
         const bz = cz + Math.sin(a) * rr;
         if (!isMossAt(i, bx, bz)) continue;
         const by = heightAtIslet(i, bx, bz) - 0.02;
         const height =
-          (0.23 + rnd() * 0.16) * (inArena ? 0.6 : 1.0) * (1 - 0.15 * Math.min(1, Math.max(0, 1 - pathD / 1.6)));
-        const width = 0.1 + rnd() * 0.04;
+          (0.34 + rnd() * 0.22) * (inArena ? 0.56 : 1.0) * (1 - 0.17 * Math.min(1, Math.max(0, 1 - pathD / 1.6)));
+        const width = 0.1 + rnd() * 0.055;
         dummy.position.set(bx, by, bz);
         dummy.rotation.set((rnd() - 0.5) * 0.2, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.18);
         dummy.scale.set(width, height, width);

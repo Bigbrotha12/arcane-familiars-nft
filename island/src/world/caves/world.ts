@@ -23,8 +23,9 @@ import { createCaveBridges } from './bridge.ts';
 import { createCaveBarriers } from './barrier.ts';
 import { createCaveEnvironment } from './environment.ts';
 import { clamp } from '../noise.ts';
+import { setWorldAtmosphere } from '../atmosphere.ts';
 
-export const CAVE_LAKE_Y = -20;
+export const CAVE_LAKE_Y = -24;
 
 export interface CavesWorldDev {
   setBridgeProgress(index: number, progress: number, open: boolean): void;
@@ -108,7 +109,15 @@ export function createCavesWorld(quality: 'high' | 'low'): WorldView {
   const terrain: CaveTerrainView[] = [];
   for (let i = 0; i < CAVE_ISLET_DEFS.length; i++) {
     const def = CAVE_ISLET_DEFS[i]!;
-    const t = createCaveTerrain(def, fields[i]!, quality, props.collidersByIslet[i] ?? [], def.waterfall, CAVE_LAKE_Y);
+    const t = createCaveTerrain(
+      def,
+      fields[i]!,
+      quality,
+      props.collidersByIslet[i] ?? [],
+      def.waterfall,
+      CAVE_LAKE_Y,
+      props.glowSpotsByIslet[i] ?? []
+    );
     root.add(t.ground, t.lip, t.rock, t.vines);
     if (t.waterfall) root.add(t.waterfall);
     terrain.push(t);
@@ -141,12 +150,8 @@ export function createCavesWorld(quality: 'high' | 'low'): WorldView {
   let time = 0;
   let simAccumulator = 0;
   const wasActive = fields.map(() => false);
-  let sceneAttached = false;
-  let savedFog: THREE.Fog | THREE.FogExp2 | null = null;
-  let savedBackground: THREE.Color | THREE.Texture | null = null;
-  let savedScene: THREE.Scene | null = null;
-  let hadFog = false;
-  let hadBackground = false;
+  let standaloneScene: THREE.Scene | null = null;
+  let disposed = false;
 
   const syncBloomUniform = (): void => {
     const arr = CAVES_UNIFORMS.uBloom.value;
@@ -164,21 +169,18 @@ export function createCavesWorld(quality: 'high' | 'low'): WorldView {
     CAVES_UNIFORMS.uLightCount.value = 1 + poolCount;
   };
 
-  const attachScene = (): void => {
-    if (sceneAttached) return;
+  const applyStandaloneAtmosphere = (): void => {
+    if (standaloneScene) return;
     let top: THREE.Object3D = root;
     while (top.parent) top = top.parent;
-    if ((top as THREE.Scene).isScene) {
-      const scene = top as THREE.Scene;
-      savedScene = scene;
-      hadFog = scene.fog !== null && scene.fog !== undefined;
-      savedFog = scene.fog ?? null;
-      hadBackground = scene.background !== null && scene.background !== undefined;
-      savedBackground = (scene.background as THREE.Color | THREE.Texture | null) ?? null;
-      scene.fog = fog;
-      scene.background = bgColor;
-      sceneAttached = true;
+    if (!(top as THREE.Scene).isScene) return;
+    for (let node = root.parent; node && node !== top; node = node.parent) {
+      if (node.userData.worldHost) return;
     }
+    const scene = top as THREE.Scene;
+    scene.fog = fog;
+    if (!scene.background) scene.background = bgColor;
+    standaloneScene = scene;
   };
 
   const packField = (i: number, forceUpload: boolean): void => {
@@ -369,9 +371,12 @@ export function createCavesWorld(quality: 'high' | 'low'): WorldView {
   };
 
   const disposeImpl = (): void => {
-    if (sceneAttached && savedScene) {
-      savedScene.fog = hadFog ? savedFog : null;
-      savedScene.background = hadBackground ? savedBackground : null;
+    if (disposed) return;
+    disposed = true;
+    if (standaloneScene) {
+      if (standaloneScene.fog === fog) standaloneScene.fog = null;
+      if (standaloneScene.background === bgColor) standaloneScene.background = null;
+      standaloneScene = null;
     }
     root.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
@@ -382,20 +387,21 @@ export function createCavesWorld(quality: 'high' | 'low'): WorldView {
       } else if (mat) {
         mat.dispose();
       }
+      if ((obj as THREE.InstancedMesh).isInstancedMesh) (obj as THREE.InstancedMesh).dispose();
     });
     for (const t of terrain) {
       t.surfaceTexture.dispose();
       t.mossTexture.dispose();
     }
     if (sun.shadow.map) {
-      sun.shadow.map.dispose();
+      sun.shadow.dispose();
       sun.shadow.map = null;
+      sun.shadow.mapPass = null;
     }
     sun.dispose();
     hemi.dispose();
     if (root.parent) root.parent.remove(root);
     DEV_HOOKS.delete(api);
-    sceneAttached = false;
   };
 
   const api: WorldView = {
@@ -529,7 +535,8 @@ export function createCavesWorld(quality: 'high' | 'low'): WorldView {
       }
     },
     update(dt: number, focus: THREE.Vector3): void {
-      attachScene();
+      if (disposed) return;
+      applyStandaloneAtmosphere();
       const d = Math.min(Math.max(dt, 0), 0.1);
       time += d;
       CAVES_UNIFORMS.uTime.value = time;
@@ -613,6 +620,7 @@ export function createCavesWorld(quality: 'high' | 'low'): WorldView {
     },
   };
   DEV_HOOKS.set(api, dev);
+  setWorldAtmosphere(api, { fog, background: bgColor });
 
   syncBloomUniform();
   for (let i = 0; i < fields.length; i++) packField(i, true);

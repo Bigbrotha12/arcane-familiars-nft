@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { CAVE_ISLET_DEFS, CAVES_BRIDGES, boundaryRadius } from './layout.ts';
 import { CAVES_UNIFORMS, cavesNoiseGLSL } from './uniforms.ts';
 import { distToSegment, mulberry32 } from '../noise.ts';
-import { createCaveToonMaterial } from './toon.ts';
 import { getGradientMap } from '../toon.ts';
+import { appendGemCluster, appendGemShard, createGemMeshes, newGemBuf } from './gems.ts';
+import { CAVE_ACCENTS } from './uniforms.ts';
 
 export interface CaveEnvironmentView {
   root: THREE.Group;
@@ -160,6 +161,87 @@ function hashf(a: number, b: number): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
+function makeEnvShaft(
+  x: number,
+  z: number,
+  baseY: number,
+  height: number,
+  rBot: number,
+  rTop: number,
+  colorHex: number,
+  alpha: number,
+  seed: number
+): THREE.Mesh {
+  const geo = new THREE.CylinderGeometry(rTop, rBot, height, 20, 6, true);
+  geo.translate(0, height * 0.5, 0);
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    uniforms: {
+      uTime: CAVES_UNIFORMS.uTime,
+      uColor: { value: new THREE.Color(colorHex) },
+      uAlpha: { value: alpha },
+      uSeed: { value: seed * 3.17 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWPos;
+      varying vec3 vNormalW;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWPos = wp.xyz;
+        vNormalW = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform vec3 uColor;
+      uniform float uAlpha;
+      uniform float uSeed;
+      varying vec2 vUv;
+      varying vec3 vWPos;
+      varying vec3 vNormalW;
+      float h21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+      float nz(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+      void main() {
+        float y = vUv.y;
+        float rays = nz(vec2(vUv.x * 13.0 + uSeed, y * 2.2 - uTime * 0.22)) * 0.6
+          + nz(vec2(vUv.x * 29.0 - uSeed + 4.0, y * 3.4 - uTime * 0.34)) * 0.4;
+        vec3 N = normalize(vNormalW);
+        vec3 V = normalize(cameraPosition - vWPos);
+        float facing = pow(abs(dot(N, V)), 1.5);
+        float fadeY = smoothstep(0.0, 0.16, y) * (1.0 - smoothstep(0.55, 0.96, y));
+        float pulse = 0.72 + 0.28 * sin(y * 11.0 - uTime * 0.5 + uSeed);
+        float a = facing * fadeY * (0.42 + 0.58 * rays) * pulse * uAlpha;
+        if (a < 0.003) discard;
+        gl_FragColor = vec4(uColor * (0.85 + 0.5 * rays), a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  mat.customProgramCacheKey = () => 'caves_env_shaft';
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(x, baseY, z);
+  mesh.rotation.set((hashf(seed, 3) - 0.5) * 0.16, 0, (hashf(seed, 7) - 0.5) * 0.16);
+  mesh.renderOrder = 4;
+  mesh.name = `cave_env_shaft_${seed}`;
+  return mesh;
+}
+
 export function createCaveEnvironment(quality: 'high' | 'low', lakeY: number): CaveEnvironmentView {
   const root = new THREE.Group();
   root.name = 'cave_environment';
@@ -192,36 +274,36 @@ export function createCaveEnvironment(quality: 'high' | 'low', lakeY: number): C
       uniform float uBloom[5];
       varying vec3 vWPos;
       ${cavesNoiseGLSL}
-      const vec3 cDeep = ${glslHex(0x0a3550)};
-      const vec3 cMid = ${glslHex(0x136a83)};
-      const vec3 cTeal = ${glslHex(0x27c8bc)};
-      const vec3 cBright = ${glslHex(0xa8fbe8)};
+      const vec3 cDeep = ${glslHex(0x06172b)};
+      const vec3 cMid = ${glslHex(0x0a2c42)};
+      const vec3 cTeal = ${glslHex(0x146873)};
+      const vec3 cBright = ${glslHex(0x6bc8bf)};
       const vec3 cFog = ${glslHex(0x17123f)};
       void main() {
         vec2 p = vWPos.xz;
-        vec2 q = p * 0.055;
-        q += 0.18 * vec2(sin(q.y * 1.7 + uTime * 0.11), cos(q.x * 1.3 - uTime * 0.09));
-        float w1 = caveNoise(q * 2.2 + vec2(uTime * 0.07, 0.0));
-        float w2 = caveNoise(caveRot2(q * 3.1) + vec2(0.0, -uTime * 0.05));
-        float caust = pow(1.0 - abs(w1 * 2.0 - 1.0), 4.0);
-        float caust2 = pow(1.0 - abs(w2 * 2.0 - 1.0), 5.0);
-        float swirl = caveFbm(q * 0.8 + vec2(uTime * 0.02, 0.0));
-        vec3 col = mix(cDeep, cMid, smoothstep(0.25, 0.78, swirl));
-        col = mix(col, cTeal, caust * 0.5 + caust2 * 0.32);
-        col += cBright * pow(caust * caust2, 1.4) * 0.5;
-        col += cBright * smoothstep(0.92, 0.985, caveNoise(p * 0.9 + vec2(uTime * 0.12))) * 0.16;
-        float motion = 0.85 + 0.15 * sin(uTime * 0.5 + p.x * 0.1 + p.y * 0.08);
+        vec2 q = p * 0.034;
+        q += 0.2 * vec2(sin(q.y * 1.5 + uTime * 0.06), cos(q.x * 1.2 - uTime * 0.05));
+        float w1 = caveNoise(q * 2.1 + vec2(uTime * 0.035, 0.0));
+        float w2 = caveNoise(caveRot2(q * 3.0) + vec2(0.0, -uTime * 0.028));
+        float caust = pow(1.0 - abs(w1 * 2.0 - 1.0), 5.0);
+        float caust2 = pow(1.0 - abs(w2 * 2.0 - 1.0), 6.0);
+        float swirl = caveFbm(q * 0.8 + vec2(uTime * 0.012, 0.0));
+        vec3 col = mix(cDeep, cMid, smoothstep(0.28, 0.78, swirl));
+        col = mix(col, cTeal, caust * 0.22 + caust2 * 0.14);
+        col += cBright * pow(caust * caust2, 1.8) * 0.14;
+        col += cBright * smoothstep(0.96, 0.992, caveNoise(p * 0.55 + vec2(uTime * 0.05))) * 0.08;
+        float motion = 0.9 + 0.1 * sin(uTime * 0.35 + p.x * 0.07 + p.y * 0.06);
         col *= motion;
         for (int i = 0; i < 5; i++) {
           float d = distance(p, uCenter[i]);
           float R = uIsletRadius[i];
           float inside = 1.0 - smoothstep(R * 0.8, R * 1.18, d);
-          col *= mix(1.0, 0.42, inside);
-          float halo = (1.0 - smoothstep(R * 1.08, R * 1.75, d)) * smoothstep(R * 0.98, R * 1.16, d);
-          col += mix(cTeal, cBright, 0.3) * halo * (0.2 + 0.15 * sin(uTime * 0.7 + float(i))) * (0.5 + 0.5 * uBloom[i]);
+          col *= mix(1.0, 0.45, inside);
+          float halo = (1.0 - smoothstep(R * 1.05, R * 1.6, d)) * smoothstep(R * 0.98, R * 1.16, d);
+          col += mix(cTeal, cBright, 0.25) * halo * (0.06 + 0.035 * sin(uTime * 0.5 + float(i))) * (0.45 + 0.55 * uBloom[i]);
         }
         float dist = distance(cameraPosition, vWPos);
-        float fogF = smoothstep(75.0, 260.0, dist);
+        float fogF = smoothstep(42.0, 150.0, dist);
         col = mix(col, cFog, fogF);
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
@@ -260,13 +342,13 @@ export function createCaveEnvironment(quality: 'high' | 'low', lakeY: number): C
       const vec3 mistB = ${glslHex(0x8d86e8)};
       void main() {
         vec2 p = vWPos.xz * 0.028;
-        vec2 drift = vec2(uTime * 0.018, uTime * 0.011);
+        vec2 drift = vec2(uTime * 0.012, uTime * 0.008);
         float n = caveFbm(p * 1.3 + drift) * 0.62 + caveFbm(caveRot2(p * 2.4) - drift * 1.7) * 0.38;
         float n2 = caveFbm(p * 0.75 - drift * 0.6 + vec2(4.0, 2.0));
-        float cloud = smoothstep(0.44, 0.8, n * 0.7 + n2 * 0.3);
+        float cloud = smoothstep(0.46, 0.82, n * 0.7 + n2 * 0.3);
         float distC = distance(vWPos.xz, vec2(${ROUTE_CX.toFixed(1)}, ${ROUTE_CZ.toFixed(1)}));
-        float regionFade = 1.0 - smoothstep(60.0, 175.0, distC);
-        float a = cloud * 0.23 * regionFade;
+        float regionFade = 1.0 - smoothstep(65.0, 180.0, distC);
+        float a = cloud * 0.24 * regionFade;
         vec3 col = mix(mistA, mistB, smoothstep(0.3, 0.8, n2));
         col *= 0.7 + 0.3 * cloud;
         if (a < 0.004) discard;
@@ -280,6 +362,51 @@ export function createCaveEnvironment(quality: 'high' | 'low', lakeY: number): C
   mist.name = 'cave_mist';
   mist.renderOrder = 1;
   root.add(mist);
+
+  // higher, slower mist sheet between the lake and the terraces
+  const mist2Geo = new THREE.PlaneGeometry(420, 420, 1, 1);
+  mist2Geo.rotateX(-Math.PI / 2);
+  mist2Geo.translate(ROUTE_CX, lakeY + 10.5, ROUTE_CZ);
+  const mist2Mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    uniforms: { uTime: CAVES_UNIFORMS.uTime },
+    vertexShader: /* glsl */ `
+      varying vec3 vWPos;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      varying vec3 vWPos;
+      ${cavesNoiseGLSL}
+      const vec3 mistA = ${glslHex(0x7f9fd8)};
+      const vec3 mistB = ${glslHex(0x8a78d8)};
+      void main() {
+        vec2 p = vWPos.xz * 0.02;
+        vec2 drift = vec2(uTime * 0.008, -uTime * 0.006);
+        float n = caveFbm(caveRot2(p * 1.4) + drift) * 0.6 + caveFbm(p * 2.7 - drift * 1.2) * 0.4;
+        float cloud = smoothstep(0.5, 0.86, n);
+        float distC = distance(vWPos.xz, vec2(${ROUTE_CX.toFixed(1)}, ${ROUTE_CZ.toFixed(1)}));
+        float regionFade = 1.0 - smoothstep(50.0, 155.0, distC);
+        float a = cloud * 0.15 * regionFade;
+        vec3 col = mix(mistA, mistB, smoothstep(0.3, 0.8, n));
+        if (a < 0.004) discard;
+        gl_FragColor = vec4(col, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  mist2Mat.customProgramCacheKey = () => 'caves_mist_high';
+  const mist2 = new THREE.Mesh(mist2Geo, mist2Mat);
+  mist2.name = 'cave_mist_high';
+  mist2.renderOrder = 1;
+  root.add(mist2);
 
   // ---------------- background columns and stalactites ----------------
   const bpos: number[] = [];
@@ -554,71 +681,17 @@ varying vec3 vWPos;`
   bgMesh.frustumCulled = false;
   root.add(bgMesh);
 
-  // ---------------- crystals clinging to the near backdrop columns ----------------
-  const cp: number[] = [];
-  const cc: number[] = [];
-  const ci: number[] = [];
-  const crystalHues = [0x2fe6d0, 0x9578ff, 0xff6fc0, 0xc8f0ff] as const;
-  const appendEnvShard = (
-    x: number,
-    y: number,
-    z: number,
-    rad: number,
-    h: number,
-    tx: number,
-    tz: number,
-    rotY: number,
-    hex: number,
-    seed: number
-  ): void => {
-    const base = new THREE.Color(hex).multiplyScalar(0.8);
-    const mat = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(tx, rotY, tz, 'YXZ'));
-    const origin = new THREE.Vector3(x, y, z);
-    const ringA: THREE.Vector3[] = [];
-    const ringB: THREE.Vector3[] = [];
-    const tip = new THREE.Vector3(0, h, 0).applyMatrix4(mat).add(origin);
-    const v3 = new THREE.Vector3();
-    const sd = 5;
-    for (let s = 0; s < sd; s++) {
-      const ang = (s / sd) * Math.PI * 2 + seed * 0.6;
-      const r0 = rad * (0.7 + 0.1 * hashf(seed, s));
-      const r1 = rad * (0.96 + 0.1 * hashf(seed + 3, s));
-      v3.set(Math.cos(ang) * r0, 0, Math.sin(ang) * r0)
-        .applyMatrix4(mat)
-        .add(origin);
-      ringA.push(v3.clone());
-      v3.set(Math.cos(ang) * r1, h * 0.55, Math.sin(ang) * r1)
-        .applyMatrix4(mat)
-        .add(origin);
-      ringB.push(v3.clone());
-    }
-    const tmp = new THREE.Color();
-    const addTri = (
-      p0: THREE.Vector3,
-      p1: THREE.Vector3,
-      p2: THREE.Vector3,
-      s0: number,
-      s1: number,
-      s2: number
-    ): void => {
-      const start = cp.length / 3;
-      cp.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
-      tmp.copy(base).multiplyScalar(s0);
-      cc.push(tmp.r, tmp.g, tmp.b);
-      tmp.copy(base).multiplyScalar(s1);
-      cc.push(tmp.r, tmp.g, tmp.b);
-      tmp.copy(base).multiplyScalar(s2);
-      cc.push(tmp.r, tmp.g, tmp.b);
-      ci.push(start, start + 1, start + 2);
-    };
-    for (let s = 0; s < sd; s++) {
-      const s1 = (s + 1) % sd;
-      const sh = 0.86 + 0.22 * hashf(seed + 7, s);
-      addTri(ringA[s]!, ringB[s]!, ringA[s1]!, 0.55 * sh, 0.86 * sh, 0.55 * sh);
-      addTri(ringA[s1]!, ringB[s]!, ringB[s1]!, 0.55 * sh, 0.86 * sh, 0.86 * sh);
-      addTri(ringB[s]!, tip, ringB[s1]!, 0.95 * sh, 1.32 * sh, 0.95 * sh);
-    }
+  // ---------------- glowing crystals on columns, seams and distant giants ----------------
+  const envGem = newGemBuf();
+  const crystalHues = [0x1fd8c4, 0x7c5cfc, 0xf062b8, 0x6fc0ff, 0xf5b83c];
+  const colDriftAt = (c: NearCol, y: number, out: { dx: number; dz: number }): void => {
+    const baseY = lakeY - 2;
+    const span = c.topY - baseY;
+    const t = Math.min(1, Math.max(0, (y - baseY) / (span || 1)));
+    out.dx = Math.sin(t * 2.2 + c.seed * 1.7) * c.r * 0.5;
+    out.dz = Math.cos(t * 1.9 + c.seed * 2.3) * c.r * 0.5;
   };
+  const driftTmp = { dx: 0, dz: 0 };
   for (let k = 0; k < nearCols.length; k++) {
     const c = nearCols[k]!;
     let faceAng = 0;
@@ -630,51 +703,132 @@ varying vec3 vWPos;`
         faceAng = Math.atan2(cam.z - c.z, cam.x - c.x);
       }
     }
-    if (hashf(k * 7 + 3, 11) > 0.86) continue;
+    const seamCount = quality === 'high' ? 2 + Math.floor(hashf(k * 5, 3) * 2) : 1 + Math.floor(hashf(k * 5, 3) * 2);
+    for (let s = 0; s < seamCount; s++) {
+      const sa = faceAng + (hashf(k * 17 + s * 7, 5) - 0.5) * 2.8;
+      const off = c.r * (0.82 + 0.05 * hashf(k + s, 13));
+      const by = -18 + hashf(k * 3 + s * 11, 21) * 22;
+      colDriftAt(c, by, driftTmp);
+      const bx = c.x + driftTmp.dx + Math.cos(sa) * off;
+      const bz = c.z + driftTmp.dz + Math.sin(sa) * off;
+      const hue = crystalHues[Math.floor(hashf(k + s * 3, 31) * crystalHues.length)]!;
+      appendGemShard(
+        envGem,
+        bx,
+        by,
+        bz,
+        0.2 + hashf(k + s, 5) * 0.16,
+        3.2 + hashf(k * 2 + s, 9) * 4.4,
+        Math.cos(sa),
+        Math.sin(sa),
+        0.06 + hashf(s + k, 7) * 0.1,
+        hashf(k * 4 + s, 11) * Math.PI * 2,
+        hue,
+        k * 19 + s * 5,
+        6
+      );
+    }
+    if (hashf(k * 7 + 3, 11) > 0.9) continue;
     const clusters = hashf(k, 17) > 0.35 ? 2 : 1;
     for (let q = 0; q < clusters; q++) {
       const sa = faceAng + (hashf(k * 5 + q * 11, 7) - 0.5) * 1.5;
-      const cy = -12 + hashf(k * 3 + q * 5, 23) * (q === 0 ? 11 : 14);
-      const off = c.r * (0.86 + 0.08 * hashf(k, q));
-      const bx = c.x + Math.cos(sa) * off;
-      const bz = c.z + Math.sin(sa) * off;
+      const cy = -10 + hashf(k * 3 + q * 5, 23) * (q === 0 ? 5 : 8);
+      const off = c.r * (0.84 + 0.07 * hashf(k, q));
+      colDriftAt(c, cy, driftTmp);
+      const bx = c.x + driftTmp.dx + Math.cos(sa) * off;
+      const bz = c.z + driftTmp.dz + Math.sin(sa) * off;
       const hue = crystalHues[Math.floor(hashf(k + q * 3, 31) * crystalHues.length)]!;
-      const shards = 2 + Math.floor(hashf(k + q * 7, 41) * 3);
+      const shards = 5 + Math.floor(hashf(k + q * 7, 41) * 4);
+      const perpX = -Math.sin(sa);
+      const perpZ = Math.cos(sa);
       for (let s = 0; s < shards; s++) {
-        const a2 = sa + (hashf(k * 11 + q * 3 + s, 13) - 0.5) * 1.1;
-        appendEnvShard(
-          bx + Math.cos(a2) * 0.35 * s,
-          cy + hashf(s + k, 2) * 1.2,
-          bz + Math.sin(a2) * 0.35 * s,
-          0.28 + hashf(k + s, 5) * 0.34,
-          1.2 + hashf(q * 3 + s, 9) * 1.9,
-          Math.cos(a2) * (0.35 + hashf(s, 6) * 0.35),
-          Math.sin(a2) * (0.35 + hashf(s, 7) * 0.35),
-          a2,
-          s === 0 ? hue : crystalHues[Math.floor(hashf(k + q + s, 19) * crystalHues.length)]!,
-          k * 17 + q * 5 + s
+        const lat = (hashf(k * 11 + q * 3 + s, 13) - 0.5) * 2.2;
+        const yJit = (hashf(k * 7 + q * 5 + s, 29) - 0.5) * 1.8;
+        const a2 = sa + (hashf(k * 13 + s, 17) - 0.5) * 0.9;
+        appendGemShard(
+          envGem,
+          bx + perpX * lat + Math.cos(sa) * 0.14,
+          cy + yJit,
+          bz + perpZ * lat + Math.sin(sa) * 0.14,
+          0.26 + hashf(k + s, 5) * 0.32,
+          1.3 + hashf(q * 3 + s, 9) * 2.1,
+          Math.cos(a2),
+          Math.sin(a2),
+          0.62 + hashf(s, 6) * 0.42,
+          hashf(k + q + s, 19) * Math.PI * 2,
+          s === 0 ? hue : crystalHues[Math.floor(hashf(k + q + s, 21) * crystalHues.length)]!,
+          k * 17 + q * 5 + s,
+          6
         );
       }
     }
   }
-  if (cp.length > 0) {
-    const cgeo = new THREE.BufferGeometry();
-    cgeo.setAttribute('position', new THREE.Float32BufferAttribute(cp, 3));
-    cgeo.setAttribute('color', new THREE.Float32BufferAttribute(cc, 3));
-    cgeo.setIndex(ci);
-    cgeo.computeVertexNormals();
-    const cmat = createCaveToonMaterial({
-      vertexColors: true,
-      flatShading: true,
-      islet: -1,
-      crystal: true,
-      emissiveStrength: 0.85,
-      rim: 0.16,
+  // a few huge glowing crystals far out in the haze
+  const hugeCount = quality === 'high' ? 9 : 5;
+  for (let k = 0; k < hugeCount; k++) {
+    const a = (k / hugeCount) * Math.PI * 2 + 0.4 + (rnd() - 0.5) * 0.35;
+    const rad = 118 + rnd() * 52;
+    const x = ROUTE_CX + Math.cos(a) * rad;
+    const z = ROUTE_CZ + Math.sin(a) * rad;
+    if (blockedByIslets(x, z, 8) || blockedByCameras(x, z, 34)) continue;
+    const hues = [crystalHues[(k % 3) + 0]!, crystalHues[(k + 2) % 3]!];
+    appendGemCluster(envGem, x, lakeY - 1, z, 2.6 + rnd() * 1.4, 22 + rnd() * 8, rnd, hues, {
+      minShards: 5,
+      maxShards: 8,
+      seed: 9000 + k * 37,
     });
-    const cmesh = new THREE.Mesh(cgeo, cmat);
-    cmesh.name = 'cave_far_crystals';
-    cmesh.frustumCulled = false;
-    root.add(cmesh);
+  }
+  // giant crystals rising out of the chasm behind each terrace, clear of every terrace
+  for (const def of CAVE_ISLET_DEFS) {
+    const accent = CAVE_ACCENTS[def.index]!;
+    const want = quality === 'high' ? 2 : 1;
+    let placed = 0;
+    for (let t = 0; t < 18 && placed < want; t++) {
+      const a = -Math.PI / 2 + (rnd() * 2 - 1) * 1.2;
+      const dist = boundaryRadius(def.index, a) + 16 + rnd() * 12;
+      const x = def.x + Math.cos(a) * dist;
+      const z = def.z + Math.sin(a) * dist;
+      if (blockedByIslets(x, z, 10)) continue;
+      if (blockedByBridges(x, z, 5)) continue;
+      if (blockedByCameras(x, z, 26)) continue;
+      const hues = [accent.crystalHues[0]!, accent.crystalHues[1]!];
+      appendGemCluster(envGem, x, lakeY - 1, z, 1.6 + rnd() * 0.9, 16 + rnd() * 7, rnd, hues, {
+        minShards: 5,
+        maxShards: 8,
+        seed: 9500 + def.index * 71 + placed * 19,
+      });
+      placed++;
+    }
+  }
+  const envCrystals = createGemMeshes(envGem, -1, 'cave_far_crystals', 'cave_far_crystal_edges', {
+    islet: -1,
+    emissive: 0.72,
+    edgeEmissive: 0.7,
+    edgeOpacity: 0.34,
+    tipWhite: 0.12,
+    dimExempt: true,
+    fog: true,
+  });
+  if (envCrystals) {
+    envCrystals.body.frustumCulled = false;
+    envCrystals.edge.frustumCulled = false;
+    root.add(envCrystals.body, envCrystals.edge);
+  }
+
+  // soft volumetric shafts of light falling onto the terraces
+  const shaftDefs: readonly [number, number, number, number, number, number, number, number][] = [
+    [0, 6, 0.5, 38, 6.2, 2.4, 0xffe6b8, 0.18],
+    [36, -13, -0.5, 38, 6.6, 2.6, 0x8ff5e0, 0.13],
+    [4, -46, -0.5, 38, 6.6, 2.6, 0x9fd0ff, 0.13],
+    [-42, -36, -0.5, 38, 6.6, 2.6, 0xc0a8ff, 0.13],
+    [-60, 14, -0.5, 43, 8.0, 3.2, 0xd8e8ff, 0.13],
+    [-10, -10, -10.0, 46, 9.0, 3.4, 0x9fb8ff, 0.09],
+  ];
+  for (let k = 0; k < shaftDefs.length; k++) {
+    if (quality === 'low' && k === shaftDefs.length - 1) break;
+    const [sx, sz, sy, sh, rBot, rTop, colHex, alpha] = shaftDefs[k]!;
+    const shaft = makeEnvShaft(sx, sz, sy, sh, rBot, rTop, colHex, alpha, k);
+    root.add(shaft);
   }
 
   // ---------------- far crystal stars ----------------

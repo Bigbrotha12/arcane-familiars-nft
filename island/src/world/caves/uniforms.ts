@@ -35,6 +35,59 @@ export const CAVE_COLORS = {
   glowWarm: 0xd9e6ff,
 } as const;
 
+export interface CaveAccent {
+  readonly glow: number;
+  readonly glow2: number;
+  readonly rimDot: number;
+  readonly crystalHues: readonly number[];
+  readonly crystalWeights: readonly number[];
+  readonly mushColors: readonly number[];
+}
+
+/** Per-terrace accent: 0 daylight gold and teal, 1 teal, 2 blue, 3 violet, 4 ice blue and pink. */
+export const CAVE_ACCENTS: readonly CaveAccent[] = [
+  {
+    glow: 0xffd166,
+    glow2: 0x2fe6d0,
+    rimDot: 0xffe29a,
+    crystalHues: [0x2fe6d0, 0xffd166, 0x9ff5e6, 0xffe9a8],
+    crystalWeights: [0.35, 0.3, 0.2, 0.15],
+    mushColors: [0xffd166, 0x2fe0c8, 0xfff0c0, 0x7ff0d0],
+  },
+  {
+    glow: 0x2fe6d0,
+    glow2: 0x5ff5d6,
+    rimDot: 0x9ffbe2,
+    crystalHues: [0x2fe6d0, 0x5ff5d6, 0x62e8ff, 0xa8ffde],
+    crystalWeights: [0.38, 0.26, 0.2, 0.16],
+    mushColors: [0x3fe0c8, 0x62e8ff, 0x8ff5d6, 0xd0fff0],
+  },
+  {
+    glow: 0x4aa8ff,
+    glow2: 0x4de0ff,
+    rimDot: 0x9fd8ff,
+    crystalHues: [0x4aa8ff, 0x4de0ff, 0x7d8cff, 0xa8d8ff],
+    crystalWeights: [0.34, 0.28, 0.2, 0.18],
+    mushColors: [0x5ab8ff, 0x62e8ff, 0x8fd0ff, 0xc8ecff],
+  },
+  {
+    glow: 0x9d7cff,
+    glow2: 0xb07cff,
+    rimDot: 0xd0b8ff,
+    crystalHues: [0x9d7cff, 0xb07cff, 0xcf7cff, 0xd8c8ff],
+    crystalWeights: [0.38, 0.24, 0.2, 0.18],
+    mushColors: [0xa98cff, 0xcf7cff, 0xb8a0ff, 0xe0d0ff],
+  },
+  {
+    glow: 0x9fe4ff,
+    glow2: 0xff82c8,
+    rimDot: 0xffc8e8,
+    crystalHues: [0x9fe4ff, 0xff82c8, 0xd6f4ff, 0xffa8dc],
+    crystalWeights: [0.34, 0.3, 0.2, 0.16],
+    mushColors: [0xff82c8, 0x9fe4ff, 0xffb8dc, 0xd6f4ff],
+  },
+];
+
 export const MAX_CAVE_LIGHTS = 9;
 export const MAX_FIRE_LIGHTS = 6;
 
