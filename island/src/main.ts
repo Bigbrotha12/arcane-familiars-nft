@@ -28,6 +28,8 @@ import { wrapAngle } from './game/util.ts';
 import { ASSIST_COLORS } from './game/assist.ts';
 import { damageEnemy, damageHero, downHero, reviveLongestDown } from './game/combat.ts';
 import { purifyEnemy } from './game/heroes.ts';
+import { TitleScene, selectTitleArea } from './game/title-scene.ts';
+import { createTitleProps, type TitleProps } from './vfx/title-props.ts';
 
 const params = new URLSearchParams(location.search);
 const seedParam = params.get('seed');
@@ -324,11 +326,14 @@ const removeEnemyIds: number[] = [];
 const removeAssistIds: number[] = [];
 let lastGeneration = -1;
 let titleHeroReady = false;
-const titleSpots = [
-  { x: 3.25, z: 0.5, yaw: 0.25 },
-  { x: 4.45, z: 1.0, yaw: -0.1 },
-  { x: 2.15, z: 1.3, yaw: 0.45 },
-];
+let titleScene: TitleScene | null = null;
+let titleProps: TitleProps | null = null;
+let titleActive = false;
+let titleViewW = 0;
+let titleViewH = 0;
+const titleAnimSeqs = [-1, -1, -1];
+const reducedMotionQuery =
+  typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 
 function clearEnemyViews(): void {
   for (const entry of enemyViews.values()) entry.view.dispose();
@@ -394,33 +399,115 @@ function updateCreatureView(view: CreatureView, dt: number): void {
   r.scale.set(sx, sy, sz);
 }
 
+function leaveTitleScene(): void {
+  if (!titleActive) return;
+  titleActive = false;
+  if (titleProps) titleProps.setVisible(false);
+  for (let i = 0; i < 3; i++) {
+    const id = HERO_ORDER[i]!;
+    const view = heroViews.get(id);
+    if (!view) continue;
+    view.stopAnim();
+    view.setLook(0, 0, 0);
+    view.setLocomotion(0, 0);
+    view.root.rotation.y = 0;
+    view.root.scale.setScalar(PLAYABLES[id].viewScale);
+    heroLastAnim.set(id, -1);
+    titleAnimSeqs[i] = -1;
+  }
+}
+
 function updateTitleHeroes(realDt: number): void {
   if (heroRing) heroRing.visible = false;
-  const shown = new Set<PlayableId>(HERO_ORDER);
   for (const [id, view] of heroViews) {
-    if (!shown.has(id)) view.root.visible = false;
+    let keep = false;
+    for (let i = 0; i < 3; i++) if (HERO_ORDER[i] === id) keep = true;
+    if (!keep) view.root.visible = false;
   }
+  if (!titleProps) {
+    titleProps = createTitleProps();
+    titleProps.setVisible(false);
+    stage.scene.add(titleProps.root);
+  }
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const reduced = !!reducedMotionQuery?.matches;
+  if (!titleScene) {
+    titleScene = new TitleScene(world, {
+      seed: seed ^ 0x9e3779b9,
+      area: selectTitleArea(w, h),
+      reducedMotion: reduced,
+    });
+  }
+  if (!titleHeroReady) {
+    titleScene.setReducedMotion(reduced);
+    titleScene.reset(selectTitleArea(w, h));
+    titleViewW = w;
+    titleViewH = h;
+    for (let i = 0; i < 3; i++) titleAnimSeqs[i] = -1;
+    titleHeroReady = true;
+  } else {
+    if (reduced !== titleScene.reducedMotion) titleScene.setReducedMotion(reduced);
+    if (w !== titleViewW || h !== titleViewH) {
+      titleViewW = w;
+      titleViewH = h;
+      titleScene.setViewport(w, h);
+    }
+  }
+  titleScene.update(realDt);
+  titleActive = true;
+  let sleepMax = 0;
+  let sleeperX = 0;
+  let sleeperY = 0;
+  let sleeperZ = 0;
+  let sleeperYaw = 0;
   for (let i = 0; i < 3; i++) {
     const id = HERO_ORDER[i]!;
     const view = heroView(id);
+    const s = titleScene.familiars[i]!;
+    const y = world.heightAt(s.x, s.z);
     view.root.scale.setScalar(PLAYABLES[id].viewScale);
     view.root.visible = true;
-    const spot = titleSpots[i]!;
-    const y = world.heightAt(spot.x, spot.z);
-    if (!titleHeroReady) {
-      view.root.position.set(spot.x, y, spot.z);
-      view.root.rotation.y = spot.yaw;
-      view.stopAnim();
-    }
-    view.root.position.set(spot.x, y, spot.z);
-    view.root.rotation.y = spot.yaw;
+    view.root.position.set(s.x, y, s.z);
+    view.root.rotation.y = s.yaw;
     view.setBlight(0);
     view.setDissolve(0);
     view.setOutline(null);
-    view.setLocomotion(0, 0);
+    view.setLocomotion(s.speed01, s.turnRate);
+    view.setLook(s.lookYaw, s.lookPitch, s.lookWeight);
+    if (s.animSeq !== titleAnimSeqs[i]) {
+      titleAnimSeqs[i] = s.animSeq;
+      if (s.anim === null) view.stopAnim();
+      else if (s.anim === 'sleep') view.play('sleep', 4);
+      else if (s.anim === 'sit') view.play('sit', 4);
+      else if (s.anim === 'leap') view.play('leap', 0.55);
+      else view.play('happy', 0.55);
+    }
     updateCreatureView(view, realDt);
+    if (s.sleepAmount > sleepMax) {
+      sleepMax = s.sleepAmount;
+      sleeperX = s.x;
+      sleeperY = y;
+      sleeperZ = s.z;
+      sleeperYaw = s.yaw;
+    }
   }
-  titleHeroReady = true;
+  if (titleProps) {
+    titleProps.setVisible(true);
+    const bf = titleScene.butterfly;
+    titleProps.update(
+      titleScene.time,
+      bf.x,
+      bf.y,
+      bf.z,
+      bf.visible,
+      sleeperX,
+      sleeperY,
+      sleeperZ,
+      sleeperYaw,
+      sleepMax
+    );
+  }
 }
 
 function syncGameViews(game: RunFlow['game'], realDt: number, alpha: number): void {
@@ -1115,10 +1202,13 @@ async function boot(): Promise<void> {
         entry.ring.visible = false;
       }
       updateTitleHeroes(rawDt);
-    } else if (run.game) {
-      const alpha = run.game.alpha;
-      syncGameViews(run.game, rawDt, alpha);
-      syncPickupViews(run.game, rawDt, performance.now() / 1000);
+    } else {
+      leaveTitleScene();
+      if (run.game) {
+        const alpha = run.game.alpha;
+        syncGameViews(run.game, rawDt, alpha);
+        syncPickupViews(run.game, rawDt, performance.now() / 1000);
+      }
     }
 
     updateWorldAndAudio(rawDt, frame);

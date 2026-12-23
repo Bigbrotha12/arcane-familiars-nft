@@ -214,7 +214,7 @@ export const PROFILES: Record<CreatureId, CreatureProfile> = {
     },
     muzzle: [0, 0.85, 0.53],
     mouthInterior: { center: [0, 0.8, 0.43], radii: [0.085, 0.05, 0.05], color: 0x8f2f52 },
-    crescent: { anchor: [0.35, 1.37, 0.03], scale: 0.95 },
+    crescent: { anchor: [0.44, 1.42, -0.06], scale: 0.95 },
     chestStar: { anchor: [0, 0.67, 0.375], scale: 0.15, color: 0x4fd2ff },
     starMarks: [
       { pos: [0, 1.13, 0.385], normal: [0, 0.45, 0.9], size: 0.11, bone: 'head' },

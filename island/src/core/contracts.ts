@@ -27,7 +27,9 @@ export type AnimName =
   | 'hurt'
   | 'stun' // stun loops until stopAnim
   | 'happy' // joyful hop + spin, used for taming and victory
-  | 'faint';
+  | 'faint'
+  | 'sleep' // held curl-up nap pose until another anim plays or stopAnim
+  | 'sit'; // held sitting pose until another anim plays or stopAnim
 
 /** Ground plane is XZ, Y up, creatures face +Z at rotation.y = 0. 1 unit = 1 metre-ish; Cinder Kit is ~1.5 tall. */
 export interface CreatureView {
@@ -39,6 +41,8 @@ export interface CreatureView {
   muzzle(out: Vector3): Vector3;
   /** 0 = idle, 1 = full run. turn is signed yaw rate in rad/s, used for body lean. */
   setLocomotion(speed01: number, turn: number): void;
+  /** Head look offset relative to the body (radians): yaw positive turns left, pitch positive looks up. Eased and clamped, weight 0 = off. */
+  setLook(yaw: number, pitch: number, weight: number): void;
   play(anim: AnimName, durationSec: number): void;
   stopAnim(): void;
   flash(color: number, seconds: number): void;

@@ -417,8 +417,8 @@ function cometPupDef(): SculptDef {
   b.ell([0.16, 0.72, -0.41], [0.18, 0.19, 0.17], { bone: 'tail2', color: COAT, k: 0.08 });
   b.ell([0.32, 0.95, -0.46], [0.195, 0.2, 0.175], { bone: 'tail3', color: COAT, k: 0.08 });
   b.ell([0.4, 1.16, -0.37], [0.16, 0.17, 0.145], { bone: 'tail4', color: COAT, k: 0.08 });
-  b.ell([0.37, 1.3, -0.19], [0.115, 0.125, 0.115], { bone: 'tail5', color: COAT, k: 0.07 });
-  b.cone([0.37, 1.32, -0.14], [0.33, 1.34, -0.01], 0.085, 0.032, { bone: 'tail5', color: COAT, k: 0.045 });
+  b.ell([0.4, 1.3, -0.23], [0.115, 0.125, 0.115], { bone: 'tail5', color: COAT, k: 0.07 });
+  b.cone([0.41, 1.33, -0.19], [0.45, 1.41, -0.12], 0.085, 0.032, { bone: 'tail5', color: COAT, k: 0.045 });
   // pale blue tail shading
   b.pEll([0.36, 1.34, -0.09], [0.13, 0.15, 0.14], PALE_BLUE, { edge: 0.016 });
   b.pEll([0.32, 0.96, -0.46], [0.15, 0.13, 0.14], SHADE, { edge: 0.026 });
