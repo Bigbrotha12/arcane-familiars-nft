@@ -37,6 +37,9 @@ export interface CreatureRenderState {
   smear: number;
   /** Crystal armour brightness for the Cave Warden, 1 = lit. */
   plates: number;
+  /** Roll cross-fade 0..1 (Warden ball) and crystal shimmer 0..1. */
+  roll: number;
+  shimmer: number;
 }
 
 export function makeRenderState(): CreatureRenderState {
@@ -52,6 +55,8 @@ export function makeRenderState(): CreatureRenderState {
     eyeOpen: 1,
     smear: 0,
     plates: 1,
+    roll: 0,
+    shimmer: 0,
   };
 }
 
@@ -202,6 +207,7 @@ uniform float uDissolve;
 uniform vec3 uDissolveColor;
 uniform float uTime;
 uniform float uHeight;
+uniform float uRoll;
 uniform float uCracks;
 uniform vec3 uOutlineColor;
 uniform vec3 uOutlineGlow;
@@ -217,6 +223,11 @@ varying float vOutline;
 ${NOISE_GLSL}
 
 void main() {
+  if (uRoll > 0.001) {
+    if (uRoll >= 0.999) discard;
+    float rn = fbm3(vLocalPos * 3.1 + 4.3);
+    if (rn < uRoll * 1.04) discard;
+  }
   float noise = fbm3(vLocalPos * 5.2 + 1.7);
   float threshold = uDissolve * 1.02;
   if (uDissolve > 0.001 && noise < threshold) discard;
@@ -325,6 +336,7 @@ export function createBodyMaterial(opts: BodyMaterialOpts): THREE.ShaderMaterial
     uCracks: { value: opts.cracks ? 1 : 0 },
     uOutlineColor: { value: new THREE.Color(0x1e1b4b) },
     uOutlineGlow: { value: new THREE.Color(0xc9a6ff) },
+    uRoll: { value: 0 },
     uWidthPx: { value: 2.5 },
     uResolution: { value: new THREE.Vector2(1280, 720) },
     ...FOG_UNIFORMS(),
@@ -341,6 +353,7 @@ export function createBodyMaterial(opts: BodyMaterialOpts): THREE.ShaderMaterial
     (u.uFlashColor.value as THREE.Color).copy(st.flashColor);
     u.uBlight.value = st.blight;
     u.uDissolve.value = st.dissolve;
+    u.uRoll.value = st.roll;
     u.uTime.value = st.time;
     (u.uOutlineColor.value as THREE.Color).copy(st.outlineColor);
     (u.uResolution.value as THREE.Vector2).set(Math.max(1, st.viewW), Math.max(1, st.viewH));
@@ -503,6 +516,7 @@ uniform float uFlash;
 uniform float uDissolve;
 uniform float uTime;
 uniform float uGlow;
+uniform float uRoll;
 uniform float uFaceMul;
 uniform vec3 uFaceTint;
 uniform vec3 uFlashColor;
@@ -515,6 +529,11 @@ varying float vEye;
 varying vec3 vLocal;
 ${NOISE_GLSL}
 void main() {
+  if (uRoll > 0.001) {
+    if (uRoll >= 0.999) discard;
+    float rn = fbm3(vLocal * 3.1 + 4.3);
+    if (rn < uRoll * 1.04) discard;
+  }
   if (uDissolve > 0.001) {
     float n = fbm3(vLocal * 5.2 + 1.7);
     if (n < uDissolve * 1.02) discard;
@@ -562,6 +581,7 @@ export function createFaceMaterial(opts: FaceMaterialOpts): {
     uFlash: { value: 0 },
     uDissolve: { value: 0 },
     uTime: { value: 0 },
+    uRoll: { value: 0 },
     uGlow: { value: opts.glow ?? 0 },
     uEyeOpen: { value: 1 },
     uFaceMul: LIGHT_UNIFORMS.uFaceMul,
@@ -582,6 +602,7 @@ export function createFaceMaterial(opts: FaceMaterialOpts): {
     u.uFlash.value = st.flash;
     (u.uFlashColor.value as THREE.Color).copy(st.flashColor);
     u.uDissolve.value = st.dissolve;
+    u.uRoll.value = st.roll;
     u.uTime.value = st.time;
     u.uEyeOpen.value = st.eyeOpen;
   });
@@ -756,11 +777,17 @@ uniform float uTime;
 uniform float uPropMul;
 uniform vec3 uPropTint;
 uniform float uPlates;
+uniform float uRoll;
 uniform vec3 uFlashColor;
 varying vec3 vColor;
 varying vec3 vLocal;
 ${NOISE_GLSL}
 void main() {
+  if (uRoll > 0.001) {
+    if (uRoll >= 0.999) discard;
+    float rn = fbm3(vLocal * 3.1 + 4.3);
+    if (rn < uRoll * 1.04) discard;
+  }
   if (uDissolve > 0.001) {
     float n = fbm3(vLocal * 5.2 + 1.7);
     if (n < uDissolve * 1.02) discard;
@@ -796,6 +823,7 @@ export function createSkinnedPropMaterial(opts: SkinPropMaterialOpts = {}): THRE
     uPropMul: LIGHT_UNIFORMS.uPropMul,
     uPropTint: LIGHT_UNIFORMS.uPropTint,
     uPlates: { value: 1 },
+    uRoll: { value: 0 },
     uFlashColor: { value: new THREE.Color(0xffffff) },
     ...FOG_UNIFORMS(),
   };
@@ -811,6 +839,7 @@ export function createSkinnedPropMaterial(opts: SkinPropMaterialOpts = {}): THRE
     u.uBlight.value = st.blight;
     u.uDissolve.value = st.dissolve;
     u.uTime.value = st.time;
+    u.uRoll.value = st.roll;
     if (opts.plates) u.uPlates.value = st.plates;
     if (opts.growByBlight) u.uGrow.value = clamp01Local(st.blight * 1.15);
   });
@@ -945,6 +974,318 @@ export function createSmearMaterial(color: number): THREE.ShaderMaterial {
   });
   bindState(mat, (u, st) => {
     u.uOpacity.value = clamp01Local(st.smear);
+  });
+  return mat;
+}
+
+// ---------------------------------------------------------------------------
+// Cave Warden crystal armour, glow halo and rolling ball
+// ---------------------------------------------------------------------------
+
+const CRYSTAL_SKIN_VERTEX = /* glsl */ `
+#include <common>
+#include <skinning_pars_vertex>
+#include <fog_pars_vertex>
+attribute vec3 aColor;
+attribute vec3 aBase;
+varying vec3 vColor;
+varying vec3 vLocal;
+void main() {
+  vec3 transformed = position;
+  #include <skinbase_vertex>
+  #include <skinning_vertex>
+  vColor = aColor;
+  vLocal = position;
+  vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}
+`;
+
+const CRYSTAL_MESH_VERTEX = /* glsl */ `
+#include <common>
+#include <fog_pars_vertex>
+attribute vec3 aColor;
+varying vec3 vColor;
+varying vec3 vLocal;
+void main() {
+  vColor = aColor;
+  vLocal = position;
+  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}
+`;
+
+const CRYSTAL_ARMOR_FRAGMENT = /* glsl */ `
+#include <common>
+#include <fog_pars_fragment>
+uniform float uFlash;
+uniform float uBlight;
+uniform float uDissolve;
+uniform float uTime;
+uniform float uPropMul;
+uniform vec3 uPropTint;
+uniform float uPlates;
+uniform float uShimmer;
+uniform float uRoll;
+uniform float uReveal;
+uniform vec3 uFlashColor;
+varying vec3 vColor;
+varying vec3 vLocal;
+${NOISE_GLSL}
+void main() {
+  if (uReveal > 0.5) {
+    if (uRoll <= 0.001) discard;
+    if (uRoll < 0.999) {
+      float rn = fbm3(vLocal * 3.1 + 4.3);
+      if (rn > uRoll * 1.02 - 0.01) discard;
+    }
+  } else if (uRoll > 0.001) {
+    if (uRoll >= 0.999) discard;
+    float rn = fbm3(vLocal * 3.1 + 4.3);
+    if (rn < uRoll * 1.04) discard;
+  }
+  if (uDissolve > 0.001) {
+    float n = fbm3(vLocal * 5.2 + 1.7);
+    if (n < uDissolve * 1.02) discard;
+  }
+  float lit = clamp(uPlates, 0.0, 1.0);
+  float pulse = 1.0 + 0.075 * sin(uTime * 2.8 + vLocal.y * 4.0 + vLocal.x * 2.5);
+  vec3 bright = vColor * (1.16 * pulse);
+  bright += vec3(0.025, 0.07, 0.11) * pulse;
+  float spark = 0.5 + 0.5 * sin(vLocal.y * 31.0 + vLocal.x * 23.0 + vLocal.z * 19.0 + uTime * 13.0);
+  bright += vec3(0.3, 0.62, 0.95) * uShimmer * (0.22 + 0.6 * spark);
+  bright *= 1.0 + 0.16 * uShimmer;
+
+  vec3 lumaV = vec3(dot(vColor, vec3(0.3, 0.5, 0.2)));
+  vec3 dull = mix(lumaV, vColor, 0.14) * vec3(0.62, 0.65, 0.7) * (0.78 + 0.2 * pulse);
+  float c1 = 1.0 - smoothstep(0.0, 0.09, abs(fbm3(vLocal * 3.4 + 2.0) - 0.5) * 2.0);
+  float c2 = 1.0 - smoothstep(0.0, 0.055, abs(vnoise(vLocal * 9.0 + 5.0) - 0.5) * 2.0);
+  float crack = clamp(c1 + 0.55 * c2, 0.0, 1.0);
+  dull = mix(dull, vec3(0.03, 0.035, 0.05), crack * 0.88);
+
+  vec3 col = mix(dull, bright, smoothstep(0.0, 1.0, lit));
+  col *= uPropMul * uPropTint;
+  col = mix(col, col * vec3(0.75, 0.55, 1.05) + vec3(0.04, 0.01, 0.1), clamp(uBlight * 0.45, 0.0, 1.0));
+  col = mix(col, uFlashColor * 1.5 + col * 0.3, clamp(uFlash, 0.0, 1.0));
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}
+`;
+
+interface CrystalMaterialOpts {
+  skinned?: boolean;
+  reveal?: boolean;
+}
+
+export function createCrystalArmorMaterial(opts: CrystalMaterialOpts = {}): THREE.ShaderMaterial {
+  const skinned = opts.skinned !== false;
+  const uniforms: Record<string, THREE.IUniform> = {
+    uFlash: { value: 0 },
+    uBlight: { value: 0 },
+    uDissolve: { value: 0 },
+    uTime: { value: 0 },
+    uPropMul: LIGHT_UNIFORMS.uPropMul,
+    uPropTint: LIGHT_UNIFORMS.uPropTint,
+    uPlates: { value: 1 },
+    uShimmer: { value: 0 },
+    uRoll: { value: 0 },
+    uReveal: { value: opts.reveal ? 1 : 0 },
+    uFlashColor: { value: new THREE.Color(0xffffff) },
+    ...FOG_UNIFORMS(),
+  };
+  const mat = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: skinned ? CRYSTAL_SKIN_VERTEX : CRYSTAL_MESH_VERTEX,
+    fragmentShader: CRYSTAL_ARMOR_FRAGMENT,
+    fog: true,
+  });
+  bindState(mat, (u, st) => {
+    u.uFlash.value = st.flash;
+    (u.uFlashColor.value as THREE.Color).copy(st.flashColor);
+    u.uBlight.value = st.blight;
+    u.uDissolve.value = st.dissolve;
+    u.uTime.value = st.time;
+    u.uPlates.value = st.plates;
+    u.uShimmer.value = st.shimmer;
+    u.uRoll.value = st.roll;
+  });
+  return mat;
+}
+
+const CRYSTAL_HALO_FRAGMENT = /* glsl */ `
+#include <common>
+uniform float uPlates;
+uniform float uShimmer;
+uniform float uRoll;
+uniform float uTime;
+uniform float uDissolve;
+uniform vec3 uHaloColor;
+varying vec3 vColor;
+varying vec3 vLocal;
+${NOISE_GLSL}
+void main() {
+  if (uRoll > 0.001) {
+    if (uRoll >= 0.999) discard;
+    float rn = fbm3(vLocal * 3.1 + 4.3);
+    if (rn < uRoll * 1.04) discard;
+  }
+  if (uDissolve > 0.001) {
+    float n = fbm3(vLocal * 5.2 + 1.7);
+    if (n < uDissolve * 1.02) discard;
+  }
+  float lit = clamp(uPlates, 0.0, 1.0);
+  float pulse = 0.72 + 0.28 * sin(uTime * 2.2 + vLocal.y * 2.6 + vLocal.x * 1.8);
+  float spark = 0.5 + 0.5 * sin(vLocal.y * 27.0 + vLocal.x * 21.0 + vLocal.z * 17.0 + uTime * 12.0);
+  float a = lit * (0.16 * pulse + uShimmer * (0.16 + 0.2 * spark));
+  gl_FragColor = vec4(uHaloColor * (0.45 + 0.55 * pulse + 0.4 * uShimmer * spark), a);
+}
+`;
+
+export function createCrystalHaloMaterial(): THREE.ShaderMaterial {
+  const uniforms: Record<string, THREE.IUniform> = {
+    uPlates: { value: 1 },
+    uShimmer: { value: 0 },
+    uRoll: { value: 0 },
+    uTime: { value: 0 },
+    uDissolve: { value: 0 },
+    uHaloColor: { value: new THREE.Color(0x58c8ff) },
+  };
+  const mat = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: CRYSTAL_SKIN_VERTEX,
+    fragmentShader: CRYSTAL_HALO_FRAGMENT,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.BackSide,
+    blending: THREE.AdditiveBlending,
+    fog: false,
+  });
+  bindState(mat, (u, st) => {
+    u.uPlates.value = st.plates;
+    u.uShimmer.value = st.shimmer;
+    u.uRoll.value = st.roll;
+    u.uTime.value = st.time;
+    u.uDissolve.value = st.dissolve;
+  });
+  return mat;
+}
+
+const BALL_SHELL_VERTEX = /* glsl */ `
+#include <common>
+#include <fog_pars_vertex>
+attribute vec3 aColor;
+varying vec3 vColor;
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+varying vec3 vLocal;
+void main() {
+  vColor = aColor;
+  vLocal = position;
+  vNormalW = normalize(mat3(modelMatrix) * normal);
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  vec4 mvPosition = viewMatrix * wp;
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}
+`;
+
+const BALL_SHELL_FRAGMENT = /* glsl */ `
+#include <common>
+#include <fog_pars_fragment>
+uniform vec3 uSunDir;
+uniform vec3 uSunColor;
+uniform vec3 uSkyFill;
+uniform vec3 uGroundBounce;
+uniform vec3 uRimColor;
+uniform float uShadeMul;
+uniform float uFillMul;
+uniform float uRimMul;
+uniform float uPropMul;
+uniform vec3 uPropTint;
+uniform float uRoll;
+uniform float uTime;
+uniform float uDissolve;
+uniform float uFlash;
+uniform float uBlight;
+uniform vec3 uFlashColor;
+varying vec3 vColor;
+varying vec3 vNormalW;
+varying vec3 vWorldPos;
+varying vec3 vLocal;
+${NOISE_GLSL}
+void main() {
+  if (uRoll <= 0.001) discard;
+  if (uRoll < 0.999) {
+    float rn = fbm3(vLocal * 3.1 + 4.3);
+    if (rn > uRoll * 1.02 - 0.01) discard;
+  }
+  if (uDissolve > 0.001) {
+    float n = fbm3(vLocal * 5.2 + 1.7);
+    if (n < uDissolve * 1.02) discard;
+  }
+  vec3 N = normalize(vNormalW);
+  vec3 L = normalize(uSunDir);
+  vec3 base = vColor * uPropMul * uPropTint;
+  float d = dot(N, L);
+  float t1 = smoothstep(-0.2, -0.02, d);
+  float t2 = smoothstep(0.2, 0.32, d);
+  float t3 = smoothstep(0.6, 0.72, d);
+  vec3 col = mix(base * vec3(0.55, 0.45, 0.78) * uShadeMul, base * vec3(0.86, 0.79, 0.94) * uShadeMul, t1);
+  col = mix(col, base * uSunColor, t2);
+  col = mix(col, base * uSunColor * 1.09 + vec3(0.01, 0.005, 0.0), t3);
+  vec3 fill = mix(uGroundBounce, uSkyFill, clamp(0.5 + 0.5 * N.y, 0.0, 1.0));
+  col += base * fill * uFillMul;
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.6);
+  float sunSide = smoothstep(-0.25, 0.55, dot(N, normalize(L + vec3(0.0, 0.25, 0.0))));
+  col += uRimColor * fres * (0.2 + 0.55 * sunSide) * uRimMul * 0.7;
+  col = mix(col, col * vec3(0.75, 0.55, 1.05) + vec3(0.04, 0.01, 0.1), clamp(uBlight * 0.45, 0.0, 1.0));
+  col = mix(col, uFlashColor * 1.5 + col * 0.3, clamp(uFlash, 0.0, 1.0));
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}
+`;
+
+export function createBallShellMaterial(): THREE.ShaderMaterial {
+  const uniforms: Record<string, THREE.IUniform> = {
+    uSunDir: LIGHT_UNIFORMS.uSunDir,
+    uSunColor: LIGHT_UNIFORMS.uSunColor,
+    uSkyFill: LIGHT_UNIFORMS.uSkyFill,
+    uGroundBounce: LIGHT_UNIFORMS.uGroundBounce,
+    uRimColor: LIGHT_UNIFORMS.uRimColor,
+    uShadeMul: LIGHT_UNIFORMS.uShadeMul,
+    uFillMul: LIGHT_UNIFORMS.uFillMul,
+    uRimMul: LIGHT_UNIFORMS.uRimMul,
+    uPropMul: LIGHT_UNIFORMS.uPropMul,
+    uPropTint: LIGHT_UNIFORMS.uPropTint,
+    uRoll: { value: 0 },
+    uTime: { value: 0 },
+    uDissolve: { value: 0 },
+    uFlash: { value: 0 },
+    uBlight: { value: 0 },
+    uFlashColor: { value: new THREE.Color(0xffffff) },
+    ...FOG_UNIFORMS(),
+  };
+  const mat = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: BALL_SHELL_VERTEX,
+    fragmentShader: BALL_SHELL_FRAGMENT,
+    fog: true,
+  });
+  bindState(mat, (u, st) => {
+    u.uRoll.value = st.roll;
+    u.uTime.value = st.time;
+    u.uDissolve.value = st.dissolve;
+    u.uFlash.value = st.flash;
+    (u.uFlashColor.value as THREE.Color).copy(st.flashColor);
+    u.uBlight.value = st.blight;
   });
   return mat;
 }

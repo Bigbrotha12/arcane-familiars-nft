@@ -75,6 +75,7 @@ export class CreatureViewImpl implements CreatureView {
   private readonly animator: Animator;
   private readonly res: SpeciesResources;
   private readonly state: CreatureRenderState = makeRenderState();
+  private readonly bodyMesh: THREE.SkinnedMesh;
   private readonly faceMesh: THREE.SkinnedMesh;
   private readonly extras: ExtraInstance[] = [];
   private readonly muzzleAnchor: THREE.Object3D;
@@ -151,6 +152,7 @@ export class CreatureViewImpl implements CreatureView {
     body.bind(this.skeleton, new THREE.Matrix4());
     body.userData.creatureState = this.state;
     this.rigRoot.add(body);
+    this.bodyMesh = body;
 
     this.animator = new Animator(this.profile.style, this.height, bones, boneMap);
     {
@@ -300,8 +302,7 @@ export class CreatureViewImpl implements CreatureView {
         mesh.frustumCulled = false;
         mesh.castShadow = false;
         mesh.userData.creatureState = this.state;
-        const bName = def.bone ?? 'head';
-        const bIdx = this.boneMap.get(bName);
+        const bIdx = def.bone !== undefined ? this.boneMap.get(def.bone) : undefined;
         const basePos = new THREE.Vector3();
         if (bIdx !== undefined) {
           this.bones[bIdx].add(mesh);
@@ -479,6 +480,11 @@ export class CreatureViewImpl implements CreatureView {
     this.time += dt;
     this.state.time = this.time;
     this.animator.update(dt, this.rigRoot);
+    this.state.roll = this.id === 'caveWarden' ? this.animator.rollBlend : 0;
+    this.state.shimmer = this.animator.crystalShimmer;
+    this.bodyMesh.visible = this.state.roll < 0.999;
+    this.bodyMesh.castShadow = this.state.roll < 0.5;
+    this.faceMesh.visible = this.state.roll < 0.999;
 
     // blink
     if (this.blinkPhase >= 0) {
@@ -537,6 +543,14 @@ export class CreatureViewImpl implements CreatureView {
         ex.mesh.scale.setScalar(ex.baseScale * pulse);
       } else if (ex.role === 'thorns') {
         ex.mesh.visible = this.blight > 0.06;
+      } else if (ex.role === 'rollBallShell' || ex.role === 'rollBallCrystals') {
+        const show = this.state.roll > 0.002;
+        ex.mesh.visible = show;
+        ex.mesh.castShadow = ex.role === 'rollBallShell' && this.state.roll > 0.5;
+      } else if (ex.role === 'crystalArmor') {
+        ex.mesh.visible = this.state.roll < 0.999;
+      } else if (ex.role === 'crystalHalo') {
+        ex.mesh.visible = this.state.roll < 0.999 && this.state.plates > 0.02;
       }
     }
 

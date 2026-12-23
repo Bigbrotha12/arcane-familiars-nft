@@ -175,11 +175,16 @@ let gameRadius = 0;
 
 function setupCamera(single: boolean): void {
   if (portraitMode) {
+    const warden = creatures[0]?.id === 'caveWarden';
     const yaw = parseFloat(params.get('yaw') ?? '0.42');
     const elev = THREE.MathUtils.degToRad(parseFloat(params.get('elev') ?? '10'));
-    const dist = parseFloat(params.get('dist') ?? '10.2') * zoom;
+    const dist = parseFloat(params.get('dist') ?? (warden ? '7.4' : '10.2')) * zoom;
     cameraYaw = yaw;
-    camTarget.set(0, 2.18, -0.3);
+    camTarget.set(
+      parseFloat(params.get('tx') ?? '0'),
+      parseFloat(params.get('ty') ?? (warden ? '2.8' : '2.18')),
+      parseFloat(params.get('tz') ?? (warden ? '1.6' : '-0.3'))
+    );
     camDist = dist * Math.cos(elev);
     camHeight = dist * Math.sin(elev);
     gameRadius = 0;
@@ -549,6 +554,14 @@ async function boot(): Promise<void> {
   }
   resetCreatures();
   layoutCreatures();
+  if (params.get('silhouette') === '1') {
+    const grey = new THREE.MeshBasicMaterial({ color: 0x9aa4b4 });
+    for (const c of creatures) {
+      c.root.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = grey;
+      });
+    }
+  }
   if (!allMode) {
     const c = creatures[0];
     const isStag = c.id === 'meadowGuardian';

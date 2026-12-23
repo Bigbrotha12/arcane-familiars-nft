@@ -130,7 +130,7 @@ describe('new creatures assets', () => {
     for (const id of NEW_IDS) {
       const asset = JSON.parse(readFileSync(assetPath(id, 'json'), 'utf8')) as CreatureAsset;
       const bytes = statSync(assetPath(id, 'bin')).size + statSync(assetPath(id, 'json')).size;
-      const budget = id === 'caveWarden' ? 550 * 1024 : 350 * 1024;
+      const budget = id === 'caveWarden' ? 650 * 1024 : 350 * 1024;
       expect(bytes).toBeLessThan(budget);
       expect(asset.triangleCount).toBeGreaterThan(8000);
       const names = new Set(asset.bones.map((b) => b.name));
@@ -150,7 +150,8 @@ describe('new creatures assets', () => {
     expect(PROFILES.pingwing.style).toBe('bat');
     expect(PROFILES.caveWarden.style).toBe('warden');
     expect(PROFILES.caveWarden.blightCracks).toBe(true);
-    expect(PROFILES.caveWarden.armorPlates?.length).toBeGreaterThan(10);
+    expect(PROFILES.caveWarden.armorCrystals?.length).toBeGreaterThan(20);
+    expect(PROFILES.caveWarden.rollBall?.bands).toBe(7);
   });
 });
 
