@@ -1271,6 +1271,7 @@ async function boot(): Promise<void> {
       const h = run.game.activeHero();
       input.poll(rawDt, h.x, world.heightAt(h.x, h.z), h.z, stage, frame);
     } else {
+      input.trackPad();
       // clear one-shot fields without stomping bot output
       frame.autoAim = false;
       frame.attackPressed = false;

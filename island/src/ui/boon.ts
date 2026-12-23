@@ -52,8 +52,8 @@ export class BoonScreen {
           <div class="boon-pad-hint" aria-hidden="true">
             <span class="keycap tiny">1</span><span class="keycap tiny">2</span><span class="keycap tiny">3</span>
             <span class="hint-or">or</span>
-            <span class="mini-pad">${icon('gamepad')}</span>
-            <span class="hint-or">pick</span>
+            <span class="mini-pad">${icon('gamepad')}</span><span class="keycap tiny">A</span>
+            <span class="hint-or">to choose</span>
           </div>
         </header>
         <div class="boon-cards" role="group" aria-label="Power-up choices"></div>
@@ -149,7 +149,7 @@ export class BoonScreen {
       else if (a === 'right' || a === 'down') this.moveSelection(1);
       else if (a === 'lb') this.moveSelection(-1);
       else if (a === 'rb') this.moveSelection(1);
-      else if (a === 'select' || a === 'start') {
+      else if (this.settled()) {
         const idx = this.selected >= 0 ? this.selected : 0;
         this.pickIndex(idx);
       }

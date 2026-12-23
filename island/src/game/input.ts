@@ -241,6 +241,11 @@ export class InputManager {
     return null;
   }
 
+  /** Tracks held pad buttons while a menu is open, so the press that closes it is not also a dodge. */
+  trackPad(): void {
+    this.gamepadPrev = (this.readGamepad()?.buttons ?? []).map((b) => b.pressed);
+  }
+
   poll(realDt: number, playerX: number, playerY: number, playerZ: number, stage: Stage, out: InputFrame): InputFrame {
     clearInputFrame(out);
     if (!this.enabled) {
