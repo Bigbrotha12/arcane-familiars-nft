@@ -18,13 +18,16 @@ export function rollBoonChoices(
   owned: readonly string[],
   rng: Rng,
   count = TUNING.boons.offerCount,
-  team: readonly PlayableId[] = HERO_ORDER
+  team: readonly PlayableId[] = HERO_ORDER,
+  stageBoons: readonly string[] = []
 ): Boon[] {
   const taken = new Set(owned);
   const result: Boon[] = [];
   const rarities: Rarity[] = ['common', 'rare', 'epic'];
   while (result.length < count) {
-    const pool = BOON_DEFS.filter((b) => !taken.has(b.id) && boonUsefulForTeam(b.id, team));
+    const pool = BOON_DEFS.filter(
+      (b) => !taken.has(b.id) && boonUsefulForTeam(b.id, team) && (!b.stage || stageBoons.includes(b.id))
+    );
     if (pool.length === 0) break;
     const byRarity = rarities.map((r) => pool.filter((b) => b.rarity === r)).filter((list) => list.length > 0);
     if (byRarity.length === 0) break;

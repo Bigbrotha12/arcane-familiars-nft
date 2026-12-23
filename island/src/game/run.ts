@@ -6,13 +6,14 @@ import type {
   RunSummary,
   Settings,
   Stage,
+  StageId,
   UiSystem,
   WildId,
   WorldView,
   VfxSystem,
 } from '../core/contracts.ts';
 import { selectTitleView } from './title-scene.ts';
-import { BOON_BY_ID, ISLET_NAMES, PLAYABLES, TITLE_ORBIT_SPEED, TUNING, ARENAS, WILD_NAMES } from './tuning.ts';
+import { BOON_BY_ID, PLAYABLES, TITLE_ORBIT_SPEED, TUNING, WILD_NAMES } from './tuning.ts';
 import { Game } from './sim.ts';
 import type { InputFrame } from './entities.ts';
 import { createInputFrame } from './entities.ts';
@@ -35,7 +36,10 @@ import { damp, mulberry32 } from './util.ts';
 import { healHero } from './combat.ts';
 import { BOON_PREFS } from './tuning.ts';
 import { Tutorial } from './tutorial.ts';
-import { ASSIST_ROLES } from './assist.ts';
+import { allyRole } from './assist.ts';
+import { MEADOW } from './stages/meadow.ts';
+import { stageById } from './stages/index.ts';
+import type { StageDef } from './stages/types.ts';
 
 export type RunMode = 'title' | 'playing' | 'transition' | 'paused' | 'ending' | 'summary';
 
@@ -76,6 +80,8 @@ export class RunFlow {
   outcomeDelay = 0;
   generation = 0;
   debugGod = false;
+  stageId: StageId = 'meadow';
+  private stageDef: StageDef = MEADOW;
   team: PlayableId[] = ['cinderKit', 'cometPup', 'rippleDrake'];
   metrics = {
     arenaStarts: [0, -1, -1, -1, -1] as number[],
@@ -103,11 +109,11 @@ export class RunFlow {
   private hudEnemyPool: HudState['enemies'] = [];
   private hudArena: NonNullable<HudState['arena']> = { index: 0, total: 3, label: '', enemiesLeft: 0 };
   private hudBoss: NonNullable<HudState['boss']> = {
-    name: 'Meadow Guardian',
+    name: '',
     hp: 0,
-    maxHp: 1500,
+    maxHp: 1,
     phase: 1,
-    portrait: './ui/meadowGuardian.webp',
+    portrait: '',
   };
   private hudTame: NonNullable<HudState['tamePrompt']> = { name: '', progress: 0, screenX: 0, screenY: 0 };
   private hudAssist: NonNullable<HudState['assist']> = { id: 'fernhop', name: '' };
@@ -180,9 +186,16 @@ export class RunFlow {
     this.enterTitle();
   }
 
-  initForRun(opts: { islet?: number; autopilot?: boolean; tutorial?: boolean; team?: PlayableId[] } = {}): void {
+  initForRun(
+    opts: { islet?: number; autopilot?: boolean; tutorial?: boolean; team?: PlayableId[]; stage?: StageId } = {}
+  ): void {
     this.wireSettings();
     this.startRun(opts);
+  }
+
+  async enterStage(id: StageId): Promise<void> {
+    this.stageDef = stageById(id);
+    this.stageId = id;
   }
 
   async boot(
@@ -311,6 +324,8 @@ export class RunFlow {
     }
     this.bot = null;
     this.mode = 'title';
+    this.stageId = 'meadow';
+    this.stageDef = MEADOW;
     this.boonOpen = false;
     this.transitioning = false;
     this.titleTime = 0;
@@ -363,7 +378,13 @@ export class RunFlow {
   }
 
   /*** start / restart ***/
-  startRun(opts: { islet?: number; autopilot?: boolean; tutorial?: boolean; team?: PlayableId[] } = {}): void {
+  /** Entry point for starting a run. World loading and music-set swapping live in enterStage. */
+  startRun(
+    opts: { islet?: number; autopilot?: boolean; tutorial?: boolean; team?: PlayableId[]; stage?: StageId } = {}
+  ): void {
+    if (opts.stage !== undefined) this.stageId = opts.stage;
+    void this.enterStage(this.stageId);
+    const def = this.stageDef;
     const islet = Math.max(0, Math.min(4, Math.floor(opts.islet ?? 0)));
     const wantTutorial = !!opts.tutorial && islet === 0;
     if (opts.autopilot !== undefined) this.autopilot = opts.autopilot;
@@ -384,7 +405,7 @@ export class RunFlow {
         : validTeamForUnlocked(save.team, save.tamed);
     this.team = chosenTeam;
     this.unlockedThisRun = [];
-    const game = new Game({ world, vfx: this.deps.vfx, audio, stage }, runSeed, chosenTeam);
+    const game = new Game({ world, vfx: this.deps.vfx, audio, stage }, runSeed, chosenTeam, def);
     this.game = game;
     this.bot = createBot(runSeed, save.settings.aim === 'auto');
     this.boonRng = mulberry32((runSeed ^ 0x51ed270b) >>> 0);
@@ -430,7 +451,8 @@ export class RunFlow {
     for (let i = 0; i < 5; i++) {
       world.setIsletBloom(i, i < islet || (islet === 0 && i === 0) ? 1 : 0);
     }
-    stage.setMood(islet >= 4 ? 'boss' : 'meadow');
+    stage.setMood(islet >= 4 ? def.moods.boss : def.moods.explore);
+    void audio.setMusicSet(def.music);
     audio.setMusic(islet >= 4 ? 'boss' : 'explore');
 
     if (islet === 0) {
@@ -498,7 +520,7 @@ export class RunFlow {
           this.notices = this.notices.filter((n) => !n.text.includes(' is down.'));
           this.notices.unshift({ text: `New familiar unlocked: ${nm}. Pick it before your next run.`, dur: 4.5 });
         }
-        this.deps.ui.banner(`${ev.name ?? 'Familiar'} Tamed!`, ASSIST_ROLES[ev.wild] ?? 'Joins you as an ally', 'tame');
+        this.deps.ui.banner(`${ev.name ?? 'Familiar'} Tamed!`, allyRole(ev.wild), 'tame');
       } else if (ev.type === 'arenaCleared') {
         if (this.clearedHandledFor !== (ev.islet ?? -1)) {
           this.clearedHandledFor = ev.islet ?? -1;
@@ -530,22 +552,24 @@ export class RunFlow {
     world.setBarrier(i);
     audio.setMusic('battle');
     audio.play('barrier', { gain: 0.55 });
-    stage.setMood('meadow');
-    ui.banner(ARENAS[i]?.label ?? ISLET_NAMES[i], `Arena ${i} of 3`, 'arena');
+    stage.setMood(this.stageDef.moods.explore);
+    const arena = i === 1 || i === 2 || i === 3 ? game.stageDef.arenas[i] : undefined;
+    ui.banner(arena?.label ?? game.stageDef.isletNames[i], `Arena ${i} of 3`, 'arena');
     if (i >= 1 && i <= 3) this.metrics.arenaStarts[i] = this.runRealTime;
-    this.arenaTotal = arenaEnemyTotal(i);
+    this.arenaTotal = arenaEnemyTotal(game.stageDef, i);
     this.arenaRemovedBase = game.stats.defeated + game.stats.tamed.length;
     this.bloomSent = 0;
   }
 
-  private onBossStarted(_game: Game): void {
+  private onBossStarted(game: Game): void {
     this.bloomSent = 0;
     const { world, audio, ui, stage } = this.deps;
+    const boss = game.stageDef.boss;
     world.setBarrier(4);
     audio.setMusic('boss');
     audio.play('bossRoar', { gain: 0.85 });
-    stage.setMood('boss');
-    ui.banner('Meadow Guardian', 'Free the blighted stag', 'boss');
+    stage.setMood(this.stageDef.moods.boss);
+    ui.banner(boss.name, boss.subtitle, 'boss');
     this.metrics.bossStart = this.runRealTime;
   }
 
@@ -564,7 +588,7 @@ export class RunFlow {
     world.setIsletBloom(islet, 1);
     audio.setMusic('explore');
     audio.play('arenaClear', { gain: 0.85 });
-    ui.banner('Arena Clear!', `${ISLET_NAMES[islet]} blooms anew`, 'clear');
+    ui.banner('Arena Clear!', this.stageDef.text.arenaClear(this.stageDef.isletNames[islet]), 'clear');
     for (const h of game.heroes) {
       if (!h.down) healHero(h, h.maxHp * TUNING.interWaveHeal);
     }
@@ -579,7 +603,13 @@ export class RunFlow {
     if (!up1.ok || this.gen !== gen || this.game !== game) return;
     this.mode = 'transition';
     this.metrics.firstBoonAt = this.metrics.firstBoonAt < 0 ? this.runRealTime : this.metrics.firstBoonAt;
-    const choices = rollBoonChoices(Array.from(game.boons), this.boonRng, TUNING.boons.offerCount, this.team);
+    const choices = rollBoonChoices(
+      Array.from(game.boons),
+      this.boonRng,
+      TUNING.boons.offerCount,
+      this.team,
+      this.stageDef.boons
+    );
     if (choices.length > 0) {
       if (this.autopilot) {
         const wait2 = await this.guard(this.delay(TUNING.bot.boonReadTime));
@@ -600,7 +630,11 @@ export class RunFlow {
     if (!up2.ok || this.gen !== gen || this.game !== game) return;
     audio.play('bridge', { gain: 0.5 });
     const next = islet + 1;
-    ui.banner('Bridge of Light', next >= 4 ? 'The Guardian awaits' : `${ISLET_NAMES[next]} awaits`, 'clear');
+    ui.banner(
+      'Bridge of Light',
+      next >= 4 ? this.stageDef.text.guardianAwaits : `${this.stageDef.isletNames[next]} awaits`,
+      'clear'
+    );
     this.mode = 'playing';
     this.transitioning = false;
     this.hintText = null;
@@ -622,10 +656,10 @@ export class RunFlow {
       world.setBarrier(null);
       for (let i = 0; i < 5; i++) world.setIsletBloom(i, 1);
       audio.play('arenaClear', { gain: 0.7 });
-      ui.banner('Meadow Freed!', 'The Guardian returns to the light', 'clear');
+      ui.banner(this.stageDef.text.victoryTitle, this.stageDef.text.victorySub, 'clear');
     } else {
       world.setBarrier(null);
-      ui.banner('The Meadow Sleeps', 'The blight takes hold...', 'boss');
+      ui.banner(this.stageDef.text.defeatTitle, this.stageDef.text.defeatSub, 'boss');
       audio.setMusic('defeat');
     }
     void game;
@@ -642,9 +676,10 @@ export class RunFlow {
     ui.showHud(false);
     ui.damageVignette(0);
     const seconds = Math.round(this.runRealTime);
+    const nextStage = won ? this.registeredNextStage() : null;
     const summary: RunSummary = {
-      stage: 'meadow',
-      nextStage: null,
+      stage: this.stageId,
+      nextStage,
       won,
       seconds,
       defeated: game.stats.defeated,
@@ -656,7 +691,7 @@ export class RunFlow {
       unlocked: this.unlockedThisRun.slice(),
     };
     if (won) {
-      recordBest(save, seconds);
+      recordBest(save, seconds, this.stageId);
       stage.setMood('victory');
       audio.setMusic('victory');
     } else {
@@ -665,6 +700,10 @@ export class RunFlow {
     writeSave(save);
     const res = await this.guard(ui.showSummary(summary));
     if (!res.ok || this.gen !== gen) return;
+    if (res.value === 'next' && nextStage) {
+      this.startRun({ stage: nextStage, team: this.team.slice() });
+      return;
+    }
     if (res.value !== 'retry') {
       this.enterTitle();
       return;
@@ -1002,6 +1041,10 @@ export class RunFlow {
       this.hudBoss.hp = Math.max(0, game.boss.hp);
       this.hudBoss.maxHp = game.boss.maxHp;
       this.hudBoss.phase = game.boss.phase;
+      this.hudBoss.portrait = game.stageDef.boss.portrait;
+      const plates = game.stageDef.boss.plates?.(game.boss);
+      if (plates) this.hudBoss.plates = plates;
+      else delete this.hudBoss.plates;
     } else {
       this.hud.boss = null;
     }
@@ -1009,7 +1052,7 @@ export class RunFlow {
       this.hud.arena = this.hudArena;
       this.hudArena.index = game.islet - 1;
       this.hudArena.total = 3;
-      this.hudArena.label = game.director.arenaLabel || ISLET_NAMES[game.islet];
+      this.hudArena.label = game.director.arenaLabel || game.stageDef.isletNames[game.islet];
       this.hudArena.enemiesLeft = game.enemies.length;
     } else {
       this.hud.arena = null;
@@ -1022,16 +1065,16 @@ export class RunFlow {
     } else if (game.director.state === 'idle') {
       if (game.islet < 4) {
         const next = game.islet + 1;
-        objective = `Cross the bridge to ${ISLET_NAMES[next]}`;
+        objective = `Cross the bridge to ${this.stageDef.isletNames[next]}`;
       }
     } else if (game.director.state === 'combat') {
       objective = this.swapWouldReact(game)
         ? 'Swap to react!'
         : `Wave ${game.director.waveIndex + 1}/${game.director.waveTotal} · defeat or tame`;
     } else if (game.director.state === 'boss') {
-      objective = '';
+      objective = this.stageDef.text.bossObjective;
     } else if (game.director.state === 'cleared') {
-      objective = 'The meadow blooms...';
+      objective = this.stageDef.text.clearing;
     }
     this.hud.objective = objective;
 
@@ -1204,7 +1247,7 @@ export class RunFlow {
     if (this.mode === 'ending') {
       game.frame = this.blankFrame;
       game.advance(dt, realDt);
-      // cinematic framing toward the guardian
+      // cinematic framing toward the boss
       if (this.outcomeWon && game.boss) {
         const b = game.boss;
         this.camTarget.set(b.x, this.deps.world.heightAt(b.x, b.z) + 2.4, b.z);
@@ -1234,12 +1277,24 @@ export class RunFlow {
   skipTo(islet: number): void {
     this.startRun({ islet, autopilot: this.autopilot });
   }
+
+  private registeredNextStage(): StageId | null {
+    const next = this.stageDef.next;
+    if (!next) return null;
+    try {
+      stageById(next);
+      return next;
+    } catch {
+      return null;
+    }
+  }
 }
 
-function arenaEnemyTotal(islet: number): number {
-  const def = ARENAS[islet];
-  if (!def) return 0;
+function arenaEnemyTotal(def: StageDef, islet: number): number {
+  if (islet !== 1 && islet !== 2 && islet !== 3) return 0;
+  const arena = def.arenas[islet];
+  if (!arena) return 0;
   let n = 0;
-  for (const w of def.waves) for (const e of w.entries) n += e.count;
+  for (const w of arena.waves) for (const e of w.entries) n += e.count;
   return n;
 }

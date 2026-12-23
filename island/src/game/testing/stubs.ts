@@ -34,9 +34,9 @@ import type { Islet } from '../../core/contracts.ts';
 
 const BRIDGE_RIM = 1.6;
 
-function bridgeInfo(i: number): { ax: number; az: number; bx: number; bz: number } | null {
-  const a = DEFAULT_ISLETS[i];
-  const b = DEFAULT_ISLETS[i + 1];
+function bridgeInfo(i: number, islets: readonly Islet[]): { ax: number; az: number; bx: number; bz: number } | null {
+  const a = islets[i];
+  const b = islets[i + 1];
   if (!a || !b) return null;
   const dx = b.x - a.x;
   const dz = b.z - a.z;
@@ -79,16 +79,24 @@ interface StubWetPatch {
   chargeT: number;
 }
 
-export function createStubWorld(opts: { instantBridges?: boolean } = {}): StubWorld {
+export function createStubWorld(opts?: { instantBridges?: boolean; layout?: readonly Islet[] }): StubWorld;
+export function createStubWorld(layout: readonly Islet[]): StubWorld;
+export function createStubWorld(
+  optsOrLayout: { instantBridges?: boolean; layout?: readonly Islet[] } | readonly Islet[] = {}
+): StubWorld {
+  const opts =
+    optsOrLayout && (Array.isArray(optsOrLayout) || typeof optsOrLayout !== 'object')
+      ? { layout: optsOrLayout as readonly Islet[] }
+      : (optsOrLayout as { instantBridges?: boolean; layout?: readonly Islet[] });
   const instant = opts.instantBridges ?? true;
   const bridgeOpen = [false, false, false, false];
   const bloom = [1, 0, 0, 0, 0];
-  const islets: readonly Islet[] = DEFAULT_ISLETS;
+  const islets: readonly Islet[] = opts.layout ?? DEFAULT_ISLETS;
   const burns: StubBurnPatch[] = [];
   const wets: StubWetPatch[] = [];
   let steamCd = 0;
   const pointOnBridge = (x: number, z: number, i: number): boolean => {
-    const b = bridgeInfo(i);
+    const b = bridgeInfo(i, islets);
     if (!b) return false;
     const dx = b.bx - b.ax;
     const dz = b.bz - b.az;
@@ -502,9 +510,9 @@ export interface StubUi extends UiSystem {
   pauseTeams: import('../../core/contracts.ts').PlayableId[][];
   assistAttacks: number;
   gateResolve: (() => void) | null;
-  summaryResult: 'retry' | 'title' | 'pending';
+  summaryResult: 'retry' | 'title' | 'next' | 'pending';
   titleResolve: ((r?: 'play' | 'tutorial') => void) | null;
-  summaryResolve: ((v: 'retry' | 'title') => void) | null;
+  summaryResolve: ((v: 'retry' | 'title' | 'next') => void) | null;
   pauseQueue: { action: 'resume' | 'restart' | 'title'; settings: Settings }[];
   boonPick: ((choices: Boon[]) => string) | null;
 }
@@ -585,9 +593,9 @@ export function createStubUi(): StubUi {
     hint(text: string | null): void {
       ui.hints.push(text);
     },
-    showSummary(summary: RunSummary): Promise<'retry' | 'title'> {
+    showSummary(summary: RunSummary): Promise<'retry' | 'title' | 'next'> {
       ui.summaries.push(summary);
-      return new Promise<'retry' | 'title'>((resolve) => {
+      return new Promise<'retry' | 'title' | 'next'>((resolve) => {
         ui.summaryResolve = resolve;
       });
     },

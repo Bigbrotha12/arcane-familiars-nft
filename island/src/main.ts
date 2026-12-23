@@ -25,7 +25,7 @@ import type { InputFrame } from './game/entities.ts';
 import { FIXED_DT, HERO_ORDER, PLAYABLES, TITLE_ORBIT_SPEED, TUNING } from './game/tuning.ts';
 import { isPlayableTeam, loadSave } from './game/save.ts';
 import { wrapAngle } from './game/util.ts';
-import { ASSIST_COLORS } from './game/assist.ts';
+import { allyColor, allyHoverY } from './game/assist.ts';
 import { damageEnemy, damageHero, downHero, reviveLongestDown } from './game/combat.ts';
 import { purifyEnemy } from './game/heroes.ts';
 import { TitleScene, selectTitleArea } from './game/title-scene.ts';
@@ -699,7 +699,7 @@ function syncGameViews(game: RunFlow['game'], realDt: number, alpha: number): vo
       const ring = new Mesh(
         assistRingGeo,
         new MeshBasicMaterial({
-          color: ASSIST_COLORS[a.wild],
+          color: allyColor(a.wild),
           transparent: true,
           opacity: 0.85,
           side: DoubleSide,
@@ -715,7 +715,7 @@ function syncGameViews(game: RunFlow['game'], realDt: number, alpha: number): vo
     const view = entry.view;
     const x = a.prevX + (a.x - a.prevX) * alpha;
     const z = a.prevZ + (a.z - a.prevZ) * alpha;
-    const floatY = a.wild === 'zephyrPip' ? 0.35 : 0;
+    const floatY = allyHoverY(a.wild);
     const ringScale = Math.max(0.55, TUNING.enemies[a.wild].radius * 1.65);
     const ringPulse = 1 + Math.sin(game.time * 4 + a.id) * 0.05;
     entry.ring.visible = true;

@@ -3,50 +3,47 @@ import type { WildId } from '../core/contracts.ts';
 import type { Game } from './sim.ts';
 import type { AssistState, EnemyState } from './entities.ts';
 import { makeAnim, setAnim } from './entities.ts';
-import { TUNING } from './tuning.ts';
+import { TUNING, WILD_NAMES } from './tuning.ts';
+import type { AllyBehaviour } from './stages/types.ts';
 import { dist, yawFromDir } from './util.ts';
 import { damageEnemy, sfx, showDamageNumber } from './combat.ts';
 
-const ASSIST_NAMES: Record<WildId, string> = {
-  fernhop: 'Fernhop',
-  zephyrPip: 'Zephyr Pip',
-  honeyguard: 'Honeyguard',
-  driftshell: 'Driftshell',
-  geodig: 'Geodig',
-  pingwing: 'Pingwing',
-};
+export const ALLY_BEHAVIOURS: Partial<Record<WildId, AllyBehaviour>> = {};
 
-export const ASSIST_COLORS: Record<WildId, number> = {
-  fernhop: 0x10b981,
-  zephyrPip: 0x22d3ee,
-  honeyguard: 0xf59e0b,
-  driftshell: 0x5fd4c4,
-  geodig: 0xffd15c,
-  pingwing: 0x7c8cf0,
-};
+export function registerAlly(id: WildId, behaviour: AllyBehaviour): void {
+  ALLY_BEHAVIOURS[id] = behaviour;
+}
 
-export const ASSIST_ROLES: Record<WildId, string> = {
-  fernhop: 'Joins you: pounces on your target',
-  zephyrPip: 'Joins you: shoots from range',
-  honeyguard: 'Joins you: draws foes to its slam',
-  driftshell: 'Joins you: spins through your target',
-  geodig: 'Joins you: erupts under your target',
-  pingwing: 'Joins you: sound rings mark foes',
-};
+export function allyBehaviour(id: WildId): AllyBehaviour {
+  const behaviour = ALLY_BEHAVIOURS[id];
+  if (!behaviour) throw new Error(`Unknown ally id: ${String(id)}`);
+  return behaviour;
+}
 
-function allyStyle(wild: WildId): string {
-  if (wild === 'fernhop') return 'allyFernhop';
-  if (wild === 'zephyrPip') return 'allyZephyrPip';
-  return 'allyHoneyguard';
+export function allyRole(id: WildId): string {
+  return allyBehaviour(id).role;
+}
+
+export function allyColor(id: WildId): number {
+  return allyBehaviour(id).color;
+}
+
+export function allyHoverY(id: WildId): number {
+  return allyBehaviour(id).hoverY;
+}
+
+export function allyDamageStyle(id: WildId): string {
+  return `ally${id.charAt(0).toUpperCase()}${id.slice(1)}`;
 }
 
 function spawnAssist(game: Game, wild: WildId, orbit: number): AssistState {
+  allyBehaviour(wild);
   const h = game.activeHero();
   const onLeft = orbit >= 0;
   const a: AssistState = {
     id: game.nextId++,
     wild: wild as AssistState['wild'],
-    name: ASSIST_NAMES[wild],
+    name: WILD_NAMES[wild],
     x: h.x + (onLeft ? -1.6 : 1.6),
     z: h.z + 1.2,
     prevX: h.x,
@@ -95,6 +92,7 @@ function levelAssist(game: Game, a: AssistState): boolean {
 }
 
 export function addAssist(game: Game, wild: WildId): AssistState {
+  allyBehaviour(wild);
   const same = game.assists.filter((a) => a.wild === wild);
   if (!game.boons.has('kindred')) {
     const existing = same[0];
@@ -142,18 +140,12 @@ function assistCooldownMul(game: Game): number {
   return game.boons.has('bramblePact') ? TUNING.boons.brambleCooldownMul : 1;
 }
 
-function reachFor(wild: WildId): number {
-  if (wild === 'fernhop') return TUNING.assist.fernhop.reach;
-  if (wild === 'zephyrPip') return TUNING.assist.zephyrPip.reach;
-  return TUNING.assist.honeyguard.reach;
-}
-
 function isAliveTarget(e: EnemyState): boolean {
   return e.state !== 'dead' && e.state !== 'purified' && e.state !== 'spawn' && e.graceT <= 0;
 }
 
 export function chooseAllyTarget(game: Game, a: AssistState): EnemyState | null {
-  const reach = reachFor(a.wild);
+  const reach = TUNING.assist[a.wild].reach;
   const hero = game.activeHero();
   const candidates: { e: EnemyState; d: number }[] = [];
   for (const e of game.enemies) {
@@ -173,7 +165,7 @@ export function chooseAllyTarget(game: Game, a: AssistState): EnemyState | null 
 function spawnAllyNumber(game: Game, wild: WildId, e: EnemyState, amount: number): void {
   if (!(amount > 0)) return;
   const pos = new Vector3(e.x, e.y + e.height + 0.35, e.z);
-  showDamageNumber(game, pos, `${Math.round(amount)}`, allyStyle(wild));
+  showDamageNumber(game, pos, `${Math.round(amount)}`, allyDamageStyle(wild));
 }
 
 function strike(
@@ -226,8 +218,8 @@ function contactLunge(game: Game, a: AssistState): void {
   if (a.lungeKind === 'pounce') {
     const C = TUNING.assist.fernhop;
     const pos = { x: a.x, y: game.world.heightAt(a.x, a.z) + 0.7, z: a.z };
-    game.vfx.burst('slash', pos as never, { dir: a.yaw, radius: 1.4, color: ASSIST_COLORS.fernhop });
-    game.vfx.burst('earthBurst', pos as never, { radius: C.radius * 0.7, color: ASSIST_COLORS.fernhop });
+    game.vfx.burst('slash', pos as never, { dir: a.yaw, radius: 1.4, color: allyColor('fernhop') });
+    game.vfx.burst('earthBurst', pos as never, { radius: C.radius * 0.7, color: allyColor('fernhop') });
     sfx(game, 'hit', a.x, a.z, 0.28, 1.25);
     for (const e of game.enemies.slice()) {
       if (!isAliveTarget(e)) continue;
@@ -243,10 +235,11 @@ function contactLunge(game: Game, a: AssistState): void {
     const py = game.world.heightAt(a.x, a.z);
     game.vfx.burst('earthBurst', { x: a.x, y: py + 0.2, z: a.z } as never, {
       radius: C.radius,
-      color: ASSIST_COLORS.honeyguard,
+      color: allyColor('honeyguard'),
     });
     game.vfx.burst('dust', { x: a.x, y: py + 0.2, z: a.z } as never, { radius: C.radius });
     sfx(game, 'earthSlam', a.x, a.z, 0.35, 1.1);
+    game.rule?.onHeavySlam?.(game, a.x, a.z);
     for (const e of game.enemies.slice()) {
       if (!isAliveTarget(e)) continue;
       const d = dist(e.x, e.z, a.x, a.z);
@@ -317,6 +310,86 @@ function separateAllies(game: Game): void {
   }
 }
 
+function startAllyAttack(game: Game, a: AssistState): EnemyState | null {
+  if (a.attackCd > 0) return null;
+  const target = chooseAllyTarget(game, a);
+  if (!target) return null;
+  a.attackCd = TUNING.assist[a.wild].cooldown * assistCooldownMul(game);
+  if (game.boons.has('bramblePact')) game.boonProc('bramblePact');
+  a.attackSeq++;
+  a.yaw = yawFromDir(target.x - a.x, target.z - a.z);
+  return target;
+}
+
+function updateFernhopAlly(game: Game, a: AssistState): void {
+  const target = startAllyAttack(game, a);
+  if (!target) return;
+  const C = TUNING.assist.fernhop;
+  const d = dist(a.x, a.z, target.x, target.z);
+  const travel = Math.min(C.lunge, Math.max(0, d - target.radius - 0.5));
+  beginLunge(game, a, target, travel, 'pounce');
+  setAnim(a.anim, 'attack1', 0.3);
+}
+
+function updateZephyrAlly(game: Game, a: AssistState): void {
+  const target = startAllyAttack(game, a);
+  if (!target) return;
+  const C = TUNING.assist.zephyrPip;
+  const lvlMul = Math.pow(TUNING.assist.levelDamageScale, a.level - 1);
+  const dx = target.x - a.x;
+  const dz = target.z - a.z;
+  const l = Math.hypot(dx, dz) || 1;
+  setAnim(a.anim, 'cast', 0.3);
+  sfx(game, 'windCast', a.x, a.z, 0.35);
+  game.spawnProjectile({
+    kind: 'assistBolt',
+    element: 'wind',
+    owner: 'hero',
+    source: 'assist',
+    x: a.x + (dx / l) * 0.5,
+    y: game.world.heightAt(a.x, a.z) + 0.9,
+    z: a.z + (dz / l) * 0.5,
+    dirX: dx / l,
+    dirZ: dz / l,
+    speed: C.speed,
+    radius: 0.32,
+    damage: C.damage * lvlMul,
+    maxT: C.range / C.speed,
+    homing: 2.0,
+    assistWild: 'zephyrPip',
+  });
+}
+
+function updateHoneyguardAlly(game: Game, a: AssistState): void {
+  const target = startAllyAttack(game, a);
+  if (!target) return;
+  const d = dist(a.x, a.z, target.x, target.z);
+  const travel = Math.min(3.0, Math.max(0, d - 1.2));
+  beginLunge(game, a, target, travel, 'slam');
+  setAnim(a.anim, 'attack1', 0.42);
+}
+
+registerAlly('fernhop', {
+  color: 0x10b981,
+  role: 'Joins you: pounces on your target',
+  hoverY: 0,
+  update: updateFernhopAlly,
+});
+
+registerAlly('zephyrPip', {
+  color: 0x22d3ee,
+  role: 'Joins you: shoots from range',
+  hoverY: 0.35,
+  update: updateZephyrAlly,
+});
+
+registerAlly('honeyguard', {
+  color: 0xf59e0b,
+  role: 'Joins you: draws foes to its slam',
+  hoverY: 0,
+  update: updateHoneyguardAlly,
+});
+
 export function updateAssists(game: Game, dt: number): void {
   if (game.assists.length === 0) return;
   const h = game.activeHero();
@@ -348,55 +421,7 @@ export function updateAssists(game: Game, dt: number): void {
       a.yaw = h.yaw;
     }
 
-    if (a.attackCd > 0) continue;
-    const target = chooseAllyTarget(game, a);
-    if (!target) continue;
-    a.attackCd = assistCooldown(a.wild) * assistCooldownMul(game);
-    if (game.boons.has('bramblePact')) game.boonProc('bramblePact');
-    a.attackSeq++;
-    const d = dist(a.x, a.z, target.x, target.z);
-    a.yaw = yawFromDir(target.x - a.x, target.z - a.z);
-    const lvlMul = Math.pow(TUNING.assist.levelDamageScale, a.level - 1);
-    if (a.wild === 'fernhop') {
-      const C = TUNING.assist.fernhop;
-      const travel = Math.min(C.lunge, Math.max(0, d - target.radius - 0.5));
-      beginLunge(game, a, target, travel, 'pounce');
-      setAnim(a.anim, 'attack1', 0.3);
-    } else if (a.wild === 'zephyrPip') {
-      const C = TUNING.assist.zephyrPip;
-      const dx = target.x - a.x;
-      const dz = target.z - a.z;
-      const l = Math.hypot(dx, dz) || 1;
-      setAnim(a.anim, 'cast', 0.3);
-      sfx(game, 'windCast', a.x, a.z, 0.35);
-      game.spawnProjectile({
-        kind: 'assistBolt',
-        element: 'wind',
-        owner: 'hero',
-        source: 'assist',
-        x: a.x + (dx / l) * 0.5,
-        y: game.world.heightAt(a.x, a.z) + 0.9,
-        z: a.z + (dz / l) * 0.5,
-        dirX: dx / l,
-        dirZ: dz / l,
-        speed: C.speed,
-        radius: 0.32,
-        damage: C.damage * lvlMul,
-        maxT: C.range / C.speed,
-        homing: 2.0,
-        assistWild: 'zephyrPip',
-      });
-    } else {
-      const travel = Math.min(3.0, Math.max(0, d - 1.2));
-      beginLunge(game, a, target, travel, 'slam');
-      setAnim(a.anim, 'attack1', 0.42);
-    }
+    allyBehaviour(a.wild).update(game, a, dt);
   }
   separateAllies(game);
-}
-
-function assistCooldown(wild: WildId): number {
-  if (wild === 'fernhop') return TUNING.assist.fernhop.cooldown;
-  if (wild === 'zephyrPip') return TUNING.assist.zephyrPip.cooldown;
-  return TUNING.assist.honeyguard.cooldown;
 }

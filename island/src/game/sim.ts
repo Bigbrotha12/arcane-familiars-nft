@@ -30,8 +30,8 @@ import type {
   SimDeps,
   WaveEffect,
 } from './entities.ts';
-import { DEFAULT_ISLETS, clearInputFrame, createInputFrame } from './entities.ts';
-import { BOON_BY_ID, FIXED_DT, TUNING, tokensForIslet } from './tuning.ts';
+import { clearInputFrame, createInputFrame } from './entities.ts';
+import { BOON_BY_ID, FIXED_DT, TUNING, tokensForStage } from './tuning.ts';
 import { clamp, dist, elementBurst, mulberry32, wrapAngle, yawFromDir } from './util.ts';
 import type { Rng } from './util.ts';
 import {
@@ -57,8 +57,10 @@ import {
   healHeroById,
 } from './heroes.ts';
 import { spawnEnemy, updateEnemies } from './enemies.ts';
-import { createBossState, startBossPhase } from './boss.ts';
-import { addAssist, updateAssists } from './assist.ts';
+import { startBossPhase as startMeadowBossPhase } from './boss.ts';
+import { addAssist, updateAssists, allyDamageStyle } from './assist.ts';
+import { MEADOW } from './stages/meadow.ts';
+import type { StageDef, StageRule } from './stages/types.ts';
 import { Director } from './director.ts';
 import { HitStopBudget, ImpactAccumulator } from './impact.ts';
 import type { Tutorial } from './tutorial.ts';
@@ -83,6 +85,7 @@ export interface SpawnProjectileParams {
   homing: number;
   assistWild?: import('../core/contracts.ts').WildId;
   ignoreHero?: boolean;
+  ownerId?: number | null;
 }
 
 export class Game {
@@ -92,6 +95,8 @@ export class Game {
   vfx: SimDeps['vfx'];
   audio: SimDeps['audio'];
   stage: SimDeps['stage'];
+  stageDef: StageDef;
+  rule: StageRule | null;
 
   mode: 'playing' | 'victory' | 'defeat' = 'playing';
   time = 0;
@@ -212,12 +217,15 @@ export class Game {
   constructor(
     deps: SimDeps,
     seed: number,
-    team: readonly import('../core/contracts.ts').PlayableId[] = ['cinderKit', 'cometPup', 'rippleDrake']
+    team: readonly import('../core/contracts.ts').PlayableId[] = ['cinderKit', 'cometPup', 'rippleDrake'],
+    stageDef: StageDef = MEADOW
   ) {
     this.world = deps.world;
     this.vfx = deps.vfx;
     this.audio = deps.audio;
     this.stage = deps.stage;
+    this.stageDef = stageDef;
+    this.rule = stageDef.createRule ? stageDef.createRule() : null;
     this.seed = seed;
     this.rng = mulberry32(seed);
     this.team = team.slice(0, 3);
@@ -335,6 +343,7 @@ export class Game {
     this.abilityTelegraph = null;
     this.setIsletGeometry(0);
     this.initCrystals();
+    this.rule?.reset(this);
   }
 
   /*** deps dispose ***/
@@ -414,7 +423,7 @@ export class Game {
   }
 
   islets(): readonly Islet[] {
-    return this.world.islets.length >= 5 ? this.world.islets : DEFAULT_ISLETS;
+    return this.world.islets.length >= 5 ? this.world.islets : this.stageDef.layout;
   }
 
   isletCenter(i: number): Islet {
@@ -589,7 +598,9 @@ export class Game {
     this.moveEntity(isl.x, isl.z, bx - isl.x, bz - isl.z, TUNING.boss.radius * TUNING.visual.enemyScale);
     bx = this.moveResX;
     bz = this.moveResZ;
-    const b = createBossState(this, bx, bz);
+    const b = this.stageDef.boss.create(this, bx, bz);
+    b.name = this.stageDef.boss.name;
+    b.wild = this.stageDef.boss.id;
     this.boss = b;
     this.enemies.push(b);
     this.arenaLocked = true;
@@ -600,7 +611,8 @@ export class Game {
   }
 
   startBossPhase(b: BossState, phase: 2 | 3): void {
-    startBossPhase(this, b, phase);
+    if (b.wild !== 'meadowGuardian') return;
+    startMeadowBossPhase(this, b, phase);
     if (phase === 2 && !this.vineTelegraph) {
       const r = TUNING.boss.vineTargetRadius;
       this.vineTelegraph = this.vfx.telegraph(
@@ -690,7 +702,7 @@ export class Game {
   }
 
   onWaveStarted(islet: number, _waveIndex: number): void {
-    if (islet === 2) {
+    if (this.stageDef.startPuddles && islet === 2) {
       const c = this.isletCenter(2);
       this.world.soak(c.x, c.z, 4.5);
       this.vfx.burst('waterBurst', { x: c.x, y: this.world.heightAt(c.x, c.z) + 0.3, z: c.z } as never, {
@@ -732,7 +744,8 @@ export class Game {
   }
 
   initCrystals(): void {
-    const counts = TUNING.crystals.perIslet;
+    if (this.stageDef.crystals.kind !== 'pickup') return;
+    const counts = this.stageDef.crystals.perIslet;
     for (let islIdx = 0; islIdx < 5; islIdx++) {
       const count = counts[islIdx] ?? 4;
       const isl = this.isletCenter(islIdx);
@@ -815,6 +828,7 @@ export class Game {
       surfaceT: 0,
       assistWild: p.assistWild ?? null,
       ignoreHero: !!p.ignoreHero,
+      ownerId: p.ownerId ?? null,
     };
     const view: ProjectileView = this.vfx.projectile(p.element, p.radius);
     view.setPosition(p.x, p.y, p.z);
@@ -1056,6 +1070,7 @@ export class Game {
     this.updateHeroAbilityZones(dt);
     this.updateReactionFx(dt);
     this.updateStarGuard(dt);
+    this.rule?.update(this, dt);
 
     // tutorial flags feed the arena hints
     if (!this.tutorialFlags.moved) {
@@ -1187,8 +1202,7 @@ export class Game {
             });
             if (isAssist && dealt > 0) {
               const wild = p.assistWild ?? 'zephyrPip';
-              const style =
-                wild === 'fernhop' ? 'allyFernhop' : wild === 'honeyguard' ? 'allyHoneyguard' : 'allyZephyrPip';
+              const style = allyDamageStyle(wild);
               showDamageNumber(this, new Vector3(e.x, e.y + e.height + 0.35, e.z), `${Math.round(dealt)}`, style);
             }
             hit = true;
@@ -1243,7 +1257,12 @@ export class Game {
             sfx(this, 'lightCast', p.x, p.z, 0.55);
           } else {
             const l = Math.hypot(p.vx, p.vz) || 1;
-            damageHero(this, h, p.damage, 'projectile', { dirX: p.vx / l, dirZ: p.vz / l, knockback: 1.4 });
+            damageHero(this, h, p.damage, 'projectile', {
+              dirX: p.vx / l,
+              dirZ: p.vz / l,
+              knockback: 1.4,
+              attackerId: p.ownerId,
+            });
             this.removeProjectile(p, i, true);
           }
         }
@@ -1850,7 +1869,7 @@ export class Game {
     this.arenaLocked = true;
     this.arenaRadius = this.arenaBaseRadius;
     this.stoneheartUsed = false;
-    this.maxTokens = tokensForIslet(islet);
+    this.maxTokens = tokensForStage(this.stageDef, islet);
     this.tokenHolders.clear();
   }
 

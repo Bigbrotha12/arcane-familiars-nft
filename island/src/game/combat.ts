@@ -78,9 +78,13 @@ export function damageEnemy(
   if (game.bondedT > 0 && (heroHit || opts.reaction)) {
     dmg *= TUNING.enemies.bondedDamageMul;
   }
+  if (e.isBoss) {
+    const factor = game.stageDef.boss.damageFactor?.(game, e as import('./entities.ts').BossState) ?? 1;
+    if (factor !== 1) dmg *= factor;
+  }
 
   let frontArmored = false;
-  if (!e.isBoss && e.wild === 'honeyguard' && (heroHit || opts.dirX !== undefined || opts.dirZ !== undefined)) {
+  if (!e.isBoss && e.armorFactor < 1 && (heroHit || opts.dirX !== undefined || opts.dirZ !== undefined)) {
     const h = game.activeHero();
     let ax = h.x;
     let az = h.z;
@@ -95,8 +99,8 @@ export function damageEnemy(
       const fx = Math.sin(e.yaw);
       const fz = Math.cos(e.yaw);
       const dot = (tx / len) * fx + (tz / len) * fz;
-      if (dot >= TUNING.enemies.honeyguard.frontalDot) {
-        dmg *= TUNING.enemies.honeyguard.armorFactor;
+      if (dot >= e.frontalDot) {
+        dmg *= e.armorFactor;
         frontArmored = true;
       }
     }
@@ -230,6 +234,8 @@ export function triggerReaction(
   game.stats.reactions++;
   game.tutorialFlags.reacted = true;
   game.onReaction?.(target);
+  const comboElement = nextElement ?? prevElement;
+  if (comboElement) game.rule?.onReaction?.(game, target.x, target.z, comboElement);
   const center = enemyHitPos(game, target, new Vector3());
   const r = TUNING.react;
   if (kind === 'steam') {
@@ -694,6 +700,7 @@ export interface HeroDamageOpts {
   dirX?: number;
   dirZ?: number;
   knockback?: number;
+  attackerId?: number | null;
 }
 
 export type HeroDamageResult = 'hit' | 'dodged' | 'perfect' | 'immune' | 'stoneheart' | 'down';
@@ -710,7 +717,7 @@ export function damageHero(
   if (hero.invuln > 0) return 'immune';
   if (hero.dodgeActive && hero.dodgeT < TUNING.dodge.invuln) {
     if (hero.dodgeT <= TUNING.dodge.perfectWindow && !hero.dodgePerfectDone) {
-      perfectDodge(game, hero);
+      perfectDodge(game, hero, opts.attackerId ?? null);
       return 'perfect';
     }
     return 'dodged';
@@ -778,7 +785,11 @@ export function damageHero(
   return 'hit';
 }
 
-export function perfectDodge(game: Game, hero: import('./entities.ts').HeroState): void {
+export function perfectDodge(
+  game: Game,
+  hero: import('./entities.ts').HeroState,
+  attackerId: number | null = null
+): void {
   hero.dodgePerfectDone = true;
   hero.flashSeq++;
   hero.flashColor = 0xfff3c4;
@@ -788,6 +799,7 @@ export function perfectDodge(game: Game, hero: import('./entities.ts').HeroState
   game.slowmoReturn = 0;
   game.nextCrit = true;
   game.perfectDodges++;
+  game.rule?.onPerfectDodge?.(game, attackerId);
   const py = game.world.heightAt(hero.x, hero.z);
   game.addFxRing(hero.x, hero.z, game.elementColor(hero.element), 0.55, 1.5, 0.32);
   showDamageNumber(game, new Vector3(hero.x, py + 2.2, hero.z), 'PERFECT', 'perfect');

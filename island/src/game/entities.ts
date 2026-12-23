@@ -1,4 +1,4 @@
-import type { AnimName, Element, Islet, PlayableId, VfxName, WildId } from '../core/contracts.ts';
+import type { AnimName, BossId, Element, Islet, PlayableId, VfxName, WildId } from '../core/contracts.ts';
 import type { TelegraphView, ProjectileView } from '../core/contracts.ts';
 
 export interface InputFrame {
@@ -143,13 +143,17 @@ export interface HeroState {
 
 export interface EnemyState {
   id: number;
-  wild: WildId | 'meadowGuardian';
+  wild: WildId | BossId;
   name: string;
   hp: number;
   maxHp: number;
   radius: number;
   height: number;
   speed: number;
+  armorFactor: number;
+  frontalDot: number;
+  rootImmune: boolean;
+  carryImmune: boolean;
   x: number;
   y: number;
   z: number;
@@ -224,7 +228,7 @@ export type EnemyStateName =
   | 'dead';
 
 export interface BossState extends EnemyState {
-  wild: 'meadowGuardian';
+  wild: BossId;
   isBoss: true;
   phase: 1 | 2 | 3;
   invulnT: number;
@@ -313,6 +317,7 @@ export interface ProjectileState {
   surfaceT: number;
   assistWild: WildId | null;
   ignoreHero: boolean;
+  ownerId: number | null;
 }
 
 export interface FireZone {
@@ -556,7 +561,7 @@ export function setAnim(anim: AnimState, name: AnimName, duration: number): void
   anim.seq++;
 }
 
-export const DEFAULT_ISLETS: readonly Islet[] = [
+export const DEFAULT_ISLETS: readonly [Islet, Islet, Islet, Islet, Islet] = [
   { x: 0, z: 0, radius: 12 },
   { x: 0, z: -38, radius: 16 },
   { x: 34, z: -66, radius: 17 },

@@ -55,6 +55,8 @@ export interface StageRule {
 
 export interface StageText {
   arenaClear(isletName: string): string;
+  /** Objective line while the islet comes back to life. */
+  clearing: string;
   guardianAwaits: string;
   bossObjective: string;
   victoryTitle: string;

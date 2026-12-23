@@ -1,4 +1,5 @@
-import type { Boon, Element, HeroId, PlayableId, Rarity, WildId } from '../core/contracts.ts';
+import type { Boon, Element, HeroId, PlayableId, Rarity, StageId, WildId } from '../core/contracts.ts';
+import type { StageDef } from './stages/types.ts';
 
 export const FIXED_DT = 1 / 60;
 export const TITLE_ORBIT_SPEED = 0.11;
@@ -810,6 +811,11 @@ export const TUNING = {
 } as const;
 
 /** How many enemies may commit to an attack at once: gentle in the first arena, rising after. */
+export function tokensForStage(def: StageDef, islet: number): number {
+  if (islet === 1 || islet === 2 || islet === 3) return def.tokens[islet - 1];
+  return TUNING.enemyMaxTokens;
+}
+
 export function tokensForIslet(islet: number): number {
   if (islet === 2) return TUNING.enemyMaxTokensArena2;
   if (islet === 3) return TUNING.enemyMaxTokensArena3;
@@ -862,7 +868,7 @@ export interface ArenaDef {
   waves: WaveDef[];
 }
 
-export const ARENAS: Record<number, ArenaDef> = {
+export const ARENAS: Record<1 | 2 | 3, ArenaDef> = {
   1: {
     label: ISLET_NAMES[1],
     waves: [
@@ -952,6 +958,8 @@ export const ARENAS: Record<number, ArenaDef> = {
 
 export interface BoonDef extends Boon {
   description: string;
+  /** Set for power-ups only offered when the active stage lists them. */
+  stage?: StageId;
 }
 
 export const BOON_DEFS: BoonDef[] = [
