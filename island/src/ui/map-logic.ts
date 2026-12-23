@@ -1,5 +1,5 @@
 import type { StageCard, StageId, WildId } from '../core/contracts.ts';
-import { guardianBefore } from './stage-meta.ts';
+import { guardianBefore, STAGE_SEQUENCE } from './stage-meta.ts';
 
 export const MAP_SLOT_COUNT = 5;
 
@@ -24,26 +24,25 @@ export function mapSlotCount(cards: readonly StageCard[]): number {
 
 export function buildMapSlots(cards: readonly StageCard[], current: StageId): MapSlot[] {
   const total = mapSlotCount(cards);
-  const caves = cards.find((card) => card.id === 'caves');
-  const cavesCleared = !!caves && caves.bestSeconds != null;
   const slots: MapSlot[] = [];
   for (let i = 0; i < total; i++) {
     const card = cards[i] ?? null;
     if (!card) {
-      const ember = i === 2 && cavesCleared;
+      const prev = i > 0 ? (cards[i - 1] ?? null) : null;
+      const named = !!prev && prev.bestSeconds != null && i < STAGE_SEQUENCE.length;
       slots.push({
         index: i,
         kind: 'silhouette',
         id: null,
         card: null,
-        name: ember ? 'Ember Hollow' : '',
+        name: named ? STAGE_SEQUENCE[i]!.name : '',
         unlocked: false,
         canChoose: false,
         current: false,
         bestSeconds: null,
         wilds: [],
         found: [],
-        lockText: ember ? 'Still asleep. More soon.' : 'Not yet awake',
+        lockText: named ? 'Still asleep. More soon.' : 'Not yet awake',
       });
       continue;
     }

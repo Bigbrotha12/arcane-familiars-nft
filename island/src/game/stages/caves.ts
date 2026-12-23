@@ -1,5 +1,5 @@
 import type { WorldView } from '../../core/contracts.ts';
-import { CAVES_ISLETS } from '../../world/caves/layout.ts';
+import { CAVES_ECHO, CAVES_ISLETS } from '../../world/caves/layout.ts';
 import type { ArenaDef } from '../tuning.ts';
 import { CAVE_WARDEN } from '../caves/warden.ts';
 import { createCavesRule } from '../caves/rule.ts';
@@ -142,7 +142,18 @@ const CAVE_ARENAS: Record<1 | 2 | 3, ArenaDef> = {
   },
 };
 
-export const CAVES: StageDef = {
+function createCaveRuleWithHints() {
+  const rule = createCavesRule();
+  return Object.assign(rule, {
+    hintSteps: () => [
+      { text: 'Touch a grey crystal to wake it', done: rule.hints.touched },
+      { text: 'Reactions near a lit crystal echo', done: rule.hints.echoed },
+      { text: 'Light all four at once', done: rule.hints.resonated },
+    ],
+  });
+}
+
+const CAVES_DEF: StageDef = {
   id: 'caves',
   name: 'Crystal Caves',
   next: null,
@@ -159,7 +170,7 @@ export const CAVES: StageDef = {
   startLit: false,
   startPuddles: false,
   boons: ['longEcho', 'echoChamber', 'caveIn', 'lanternHeart'],
-  createRule: () => createCavesRule(),
+  createRule: () => createCaveRuleWithHints(),
   moods: { explore: 'caves', boss: 'cavesBoss' },
   music: 'caves',
   story: {
@@ -189,4 +200,9 @@ export const CAVES: StageDef = {
     const mod = await import('../../world/caves/world.ts');
     return (quality) => mod.createCavesWorld(quality);
   },
+};
+
+export const CAVES: StageDef & { echoSpot: { x: number; z: number } } = {
+  ...CAVES_DEF,
+  echoSpot: { x: CAVES_ECHO.x, z: CAVES_ECHO.z },
 };

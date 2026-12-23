@@ -205,6 +205,7 @@ function updateCinderDash(game: Game, hero: HeroState, dt: number): void {
   hero.x = game.moveResX;
   hero.z = game.moveResZ;
   hero.y = 0;
+  game.abilityArea(hero.x, hero.z, cfg.radius, 'fire');
   hero.dashIgniteT -= dt;
   if (hero.dashIgniteT <= 0) {
     hero.dashIgniteT = 0.045;
@@ -285,6 +286,7 @@ function updateBlazeRing(game: Game, hero: HeroState, dt: number): void {
     });
     sfx(game, 'fireBurst', cx, cz, 0.9);
     game.shake(0.3);
+    game.abilityArea(cx, cz, cfg.radius, 'fire');
     game.igniteFire(cx, cz, cfg.radius);
     game.damageCrystalsAt(cx, cz, cfg.radius, cfg.damage);
     const list = game.enemies.slice();
@@ -363,6 +365,7 @@ function updateCometDive(game: Game, hero: HeroState, dt: number): void {
     sfx(game, 'lightBurst', hero.x, hero.z, 0.9);
     sfx(game, 'earthSlam', hero.x, hero.z, 0.55);
     game.shake(0.3);
+    game.abilityArea(hero.x, hero.z, ab.radius, 'light');
     game.rule?.onHeavySlam?.(game, hero.x, hero.z, true);
     const list = game.enemies.slice();
     for (const e of list) {
@@ -451,6 +454,7 @@ function updateCloverLeap(game: Game, hero: HeroState, dt: number): void {
     });
     sfx(game, 'earthSlam', hero.x, hero.z, 0.8);
     game.shake(0.25);
+    game.abilityArea(hero.x, hero.z, cfg.radius, 'earth');
     game.rule?.onHeavySlam?.(game, hero.x, hero.z, true);
     const list = game.enemies.slice();
     for (const e of list) {
@@ -508,6 +512,7 @@ const starGuard: AbilityDef = {
     game.vfx.burst('swapIn', { x: hero.x, y: game.world.heightAt(hero.x, hero.z) + 0.9, z: hero.z } as never, {
       color: 0xfff3c4,
     });
+    game.abilityArea(hero.x, hero.z, 2.5, 'light');
     return true;
   },
   botUse: ({ hero, bossThreat, many }) => bossThreat || many || hero.hp < hero.maxHp * 0.65,
@@ -572,7 +577,8 @@ const healingSpring: AbilityDef = {
     hero.vz = 0;
     setAnim(hero.anim, 'cast', 0.35);
     game.addHealPool(hero.x, hero.z, h.radius, h.duration, h.healPerSec);
-    game.world.soak(hero.x, hero.z, h.radius);
+    game.soak(hero.x, hero.z, h.radius);
+    game.abilityArea(hero.x, hero.z, h.radius, 'water');
     sfx(game, 'waterCast', hero.x, hero.z, 0.85);
     sfx(game, 'heal', hero.x, hero.z, 0.45, 1.1);
     game.vfx.burst('heal', { x: hero.x, y: game.world.heightAt(hero.x, hero.z) + 0.7, z: hero.z } as never, {
@@ -626,6 +632,7 @@ const thornGarden: AbilityDef = {
       color: 0x10b981,
     });
     sfx(game, 'earthSlam', p.x, p.z, 0.45, 1.2);
+    game.abilityArea(p.x, p.z, cfg.radius, 'earth');
     return true;
   },
   botUse: ({ d }) => d <= TUNING.abilities.thornGarden.range - 0.2 && d >= 1.2,
@@ -691,6 +698,7 @@ const featherBlink: AbilityDef = {
       color: 0x22d3ee,
     });
     sfx(game, 'windCast', ox, oz, 0.8);
+    game.abilityArea(ox, oz, cfg.radius, 'wind');
     return true;
   },
   botUse: ({ d }) => d > 0.5 && d <= 4.2,
@@ -733,6 +741,7 @@ const whirlwind: AbilityDef = {
     const py = game.world.heightAt(p.x, p.z);
     game.vfx.burst('windBurst', { x: p.x, y: py + 0.5, z: p.z } as never, { radius: cfg.radius, color: 0x22d3ee });
     sfx(game, 'windCast', p.x, p.z, 0.85);
+    game.abilityArea(p.x, p.z, cfg.radius, 'wind');
     return true;
   },
   botUse: ({ d }) => d <= TUNING.abilities.whirlwind.range - 0.2 && d >= 1.5,
@@ -783,6 +792,7 @@ function updateHoneyCharge(game: Game, hero: HeroState, dt: number): void {
   hero.x = game.moveResX;
   hero.z = game.moveResZ;
   hero.y = 0;
+  game.abilityArea(hero.x, hero.z, cfg.radius, 'earth');
   hero.dashIgniteT -= dt;
   if (hero.dashIgniteT <= 0) {
     hero.dashIgniteT = 0.06;
@@ -902,11 +912,286 @@ const royalGuard: AbilityDef = {
     });
     sfx(game, 'earthSlam', hero.x, hero.z, 0.55, 1.15);
     if (taunted > 0) sfx(game, 'warn', hero.x, hero.z, 0.35, 1.3);
+    game.abilityArea(hero.x, hero.z, cfg.radius, 'earth');
     game.rule?.onHeavySlam?.(game, hero.x, hero.z, true);
     return true;
   },
   botUse: ({ hero, d, many }) =>
     d <= TUNING.abilities.royalGuard.radius - 0.4 && (many || hero.hp < hero.maxHp * 0.75 || d <= 3.2),
+};
+
+const foxfireTrio: AbilityDef = {
+  id: 'foxfireTrio',
+  name: 'Foxfire Trio',
+  slot: 'q',
+  cooldown: 9,
+  usefulRange: 7,
+  icon: 'swoop',
+  cast(game, hero, ctx) {
+    hero.cooldowns.q = 9;
+    hero.attacking = false;
+    hero.vx = 0;
+    hero.vz = 0;
+    setAnim(hero.anim, 'cast', 0.3);
+    const baseYaw = Math.atan2(ctx.aimX, ctx.aimZ);
+    const y = game.world.heightAt(hero.x, hero.z) + 0.9;
+    for (let i = 0; i < 3; i++) {
+      const yaw = baseYaw + (i - 1) * 0.42;
+      const dx = Math.sin(yaw);
+      const dz = Math.cos(yaw);
+      game.spawnProjectile({
+        kind: 'heroBolt',
+        element: 'fire',
+        owner: 'hero',
+        source: 'ability',
+        x: hero.x + dx * 0.6,
+        y,
+        z: hero.z + dz * 0.6,
+        dirX: dx,
+        dirZ: dz,
+        speed: 15,
+        radius: 0.28,
+        damage: 13,
+        maxT: 8 / 15,
+        homing: 3.2,
+      });
+    }
+    sfx(game, 'fireCast', hero.x, hero.z, 0.85);
+    game.vfx.burst('fireBurst', { x: hero.x, y: y - 0.3, z: hero.z } as never, { radius: 1.2 });
+    return true;
+  },
+  botUse: ({ d }) => d > 1.5 && d <= 7,
+};
+
+const cinderCloak: AbilityDef = {
+  id: 'cinderCloak',
+  name: 'Cinder Cloak',
+  slot: 'e',
+  cooldown: 13,
+  usefulRange: 0,
+  icon: 'blink',
+  cast(game, hero) {
+    hero.cooldowns.e = 13;
+    hero.attacking = false;
+    hero.vx = 0;
+    hero.vz = 0;
+    hero.invuln = Math.max(hero.invuln, 1.2);
+    setAnim(hero.anim, 'cast', 0.3);
+    sfx(game, 'fireCast', hero.x, hero.z, 0.8, 1.1);
+    game.vfx.burst('fireBurst', { x: hero.x, y: game.world.heightAt(hero.x, hero.z) + 0.6, z: hero.z } as never, {
+      radius: 1.4,
+    });
+    return true;
+  },
+  botUse: ({ hero }) => hero.hp < hero.maxHp * 0.75,
+};
+
+const tuskRush: AbilityDef = {
+  id: 'tuskRush',
+  name: 'Tusk Rush',
+  slot: 'q',
+  cooldown: 9,
+  usefulRange: 8,
+  icon: 'charge',
+  cast(game, hero, ctx) {
+    hero.cooldowns.q = 9;
+    hero.dashKind = 'honeyCharge';
+    hero.dashT = 8 / 18;
+    hero.dashDirX = ctx.aimX;
+    hero.dashDirZ = ctx.aimZ;
+    hero.dashIgniteT = 0;
+    hero.dashHits.clear();
+    hero.carryIds.clear();
+    hero.attacking = false;
+    hero.vx = 0;
+    hero.vz = 0;
+    hero.invuln = Math.max(hero.invuln, 0.15);
+    hero.yaw = yawFromDir(ctx.aimX, ctx.aimZ);
+    setAnim(hero.anim, 'charge', hero.dashT);
+    sfx(game, 'earthSlam', hero.x, hero.z, 0.6, 0.85);
+    game.vfx.burst('earthBurst', { x: hero.x, y: game.world.heightAt(hero.x, hero.z) + 0.4, z: hero.z } as never, {
+      scale: 0.45,
+      color: 0xc98a4b,
+    });
+    return true;
+  },
+  update(game, hero, dt) {
+    const cfg = { speed: 18, radius: 1.5, damage: 24, knockback: 1.4 };
+    hero.dashT = Math.max(0, hero.dashT - dt);
+    game.moveEntity(hero.x, hero.z, hero.dashDirX * cfg.speed * dt, hero.dashDirZ * cfg.speed * dt, hero.radius);
+    hero.x = game.moveResX;
+    hero.z = game.moveResZ;
+    hero.y = 0;
+    game.abilityArea(hero.x, hero.z, cfg.radius, 'earth');
+    for (const e of game.enemies.slice()) {
+      if (e.state === 'dead' || e.graceT > 0 || hero.dashHits.has(e.id)) continue;
+      if (dist(e.x, e.z, hero.x, hero.z) > cfg.radius + e.radius) continue;
+      hero.dashHits.add(e.id);
+      const dx = e.x - hero.x;
+      const dz = e.z - hero.z;
+      const l = Math.hypot(dx, dz) || 1;
+      damageEnemy(game, e, cfg.damage, 'earth', 'ability', {
+        heroHit: true,
+        heavy: true,
+        knockback: cfg.knockback,
+        dirX: dx / l,
+        dirZ: dz / l,
+      });
+    }
+    game.damageCrystalsAt(hero.x, hero.z, cfg.radius, cfg.damage * 0.5);
+    if (hero.dashT <= 0) {
+      hero.dashKind = null;
+      if (hero.anim.name === 'charge') {
+        hero.anim.name = null;
+        hero.anim.seq++;
+      }
+    }
+  },
+  botUse: ({ d }) => d >= 1.5 && d <= 7.5,
+};
+
+const basaltHide: AbilityDef = {
+  id: 'basaltHide',
+  name: 'Basalt Hide',
+  slot: 'e',
+  cooldown: 14,
+  usefulRange: 0,
+  icon: 'guard',
+  cast(game, hero) {
+    hero.cooldowns.e = 14;
+    hero.attacking = false;
+    hero.vx = 0;
+    hero.vz = 0;
+    hero.guardT = Math.max(hero.guardT, 3);
+    setAnim(hero.anim, 'cast', 0.3);
+    sfx(game, 'earthSlam', hero.x, hero.z, 0.6, 1.1);
+    game.vfx.burst('earthBurst', { x: hero.x, y: game.world.heightAt(hero.x, hero.z) + 0.4, z: hero.z } as never, {
+      radius: 1.4,
+      color: 0xc98a4b,
+    });
+    game.strikes.push({
+      x: hero.x,
+      z: hero.z,
+      radius: 3.5,
+      delay: 3,
+      t: 0,
+      damage: 26,
+      element: 'earth',
+      source: 'ability',
+      knockback: 1.5,
+      friendly: true,
+      done: false,
+      vfx: 'earthBurst',
+    });
+    return true;
+  },
+  botUse: ({ hero, many }) => many || hero.hp < hero.maxHp * 0.7,
+};
+
+const bigHop: AbilityDef = {
+  id: 'bigHop',
+  name: 'Big Hop',
+  slot: 'q',
+  cooldown: 9,
+  usefulRange: 6,
+  icon: 'clover',
+  cast(game, hero, ctx) {
+    const cfg = { range: 6, radius: 2.5, damage: 24, knockback: 1.2, puddleR: 2 };
+    hero.cooldowns.q = 9;
+    hero.attacking = false;
+    let tx: number;
+    let tz: number;
+    if (ctx.target) {
+      tx = ctx.target.x;
+      tz = ctx.target.z;
+    } else {
+      tx = hero.x + ctx.aimX * cfg.range;
+      tz = hero.z + ctx.aimZ * cfg.range;
+    }
+    const dx = tx - hero.x;
+    const dz = tz - hero.z;
+    const d = Math.hypot(dx, dz);
+    if (d > cfg.range && d > 1e-4) {
+      tx = hero.x + (dx / d) * cfg.range;
+      tz = hero.z + (dz / d) * cfg.range;
+    }
+    game.moveEntity(hero.x, hero.z, tx - hero.x, tz - hero.z, hero.radius);
+    hero.x = game.moveResX;
+    hero.z = game.moveResZ;
+    hero.prevX = hero.x;
+    hero.prevZ = hero.z;
+    hero.y = 0;
+    hero.vx = 0;
+    hero.vz = 0;
+    setAnim(hero.anim, 'leap', 0.3);
+    sfx(game, 'waterBurst', hero.x, hero.z, 0.8);
+    game.vfx.burst('landing', { x: hero.x, y: game.world.heightAt(hero.x, hero.z) + 0.1, z: hero.z } as never, {
+      radius: cfg.radius,
+    });
+    game.vfx.burst('waterBurst', { x: hero.x, y: game.world.heightAt(hero.x, hero.z) + 0.4, z: hero.z } as never, {
+      radius: cfg.radius,
+    });
+    game.abilityArea(hero.x, hero.z, cfg.radius, 'water');
+    game.addPuddle(hero.x, hero.z, cfg.puddleR);
+    for (const e of game.enemies.slice()) {
+      if (e.state === 'dead' || e.graceT > 0) continue;
+      if (dist(e.x, e.z, hero.x, hero.z) > cfg.radius + e.radius) continue;
+      const ex = e.x - hero.x;
+      const ez = e.z - hero.z;
+      const l = Math.hypot(ex, ez) || 1;
+      damageEnemy(game, e, cfg.damage, 'water', 'ability', {
+        heroHit: true,
+        heavy: true,
+        knockback: cfg.knockback,
+        dirX: ex / l,
+        dirZ: ez / l,
+      });
+    }
+    game.damageCrystalsAt(hero.x, hero.z, cfg.radius, cfg.damage * 0.5);
+    return true;
+  },
+  botUse: ({ d }) => d >= 1.5 && d <= 5.8,
+};
+
+const boilOver: AbilityDef = {
+  id: 'boilOver',
+  name: 'Boil Over',
+  slot: 'e',
+  cooldown: 14,
+  usefulRange: 0,
+  icon: 'spring',
+  cast(game, hero) {
+    const cfg = { radius: 2.8, duration: 4, tick: 0.5, damage: 7, slowFactor: 0.7, slowDur: 0.6 };
+    hero.cooldowns.e = 14;
+    hero.attacking = false;
+    hero.vx = 0;
+    hero.vz = 0;
+    setAnim(hero.anim, 'cast', 0.3);
+    const view = game.vfx.telegraph({ kind: 'circle', x: hero.x, z: hero.z, radius: cfg.radius }, false, 0x4fb7c9);
+    view.setProgress(1);
+    game.thorns.push({
+      id: game.nextId++,
+      x: hero.x,
+      z: hero.z,
+      radius: cfg.radius,
+      t: 0,
+      dur: cfg.duration,
+      tick: 0,
+      tickInterval: cfg.tick,
+      damage: cfg.damage,
+      slowFactor: cfg.slowFactor,
+      slowDur: cfg.slowDur,
+      element: 'water',
+      view,
+    });
+    game.abilityArea(hero.x, hero.z, cfg.radius, 'water');
+    sfx(game, 'waterCast', hero.x, hero.z, 0.8);
+    game.vfx.burst('steam', { x: hero.x, y: game.world.heightAt(hero.x, hero.z) + 0.5, z: hero.z } as never, {
+      radius: cfg.radius,
+    });
+    return true;
+  },
+  botUse: ({ d }) => d <= 3.2,
 };
 
 const shellSpin: AbilityDef = {
@@ -1013,6 +1298,12 @@ export const ABILITY_DEFS: Record<AbilityId, AbilityDef> = {
   geode,
   swoop,
   sonar,
+  foxfireTrio,
+  cinderCloak,
+  tuskRush,
+  basaltHide,
+  bigHop,
+  boilOver,
 };
 
 export function abilityDef(id: AbilityId): AbilityDef {

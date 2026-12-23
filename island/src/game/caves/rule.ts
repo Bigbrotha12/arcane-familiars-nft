@@ -40,6 +40,7 @@ export interface CavesRule extends StageRule {
   onPerfectDodge(game: Game, attackerId: number | null): void;
   onHeavySlam(game: Game, x: number, z: number, friendly?: boolean): void;
   onArenaCleared(game: Game, islet: number): void;
+  startGateOpen(game: Game): boolean;
   litCrystalAt(x: number, z: number, r: number): boolean;
   snuffAll(): void;
   rain(count: number, seconds: number): void;
@@ -118,6 +119,13 @@ class CavesRuleImpl implements CavesRule {
     this.curios.reset();
     this.lights.length = 0;
     game.world.setLights(this.lights);
+  }
+
+  startGateOpen(_game: Game): boolean {
+    for (let i = 0; i < this.crystals.length; i++) {
+      if (this.crystals[i]!.islet === 0 && this.litT[i]! > 0) return true;
+    }
+    return false;
   }
 
   dispose(game: Game): void {

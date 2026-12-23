@@ -576,6 +576,7 @@ export function castTidalShell(game: Game, hero: HeroState): boolean {
     visual: makeVisual('tidalShell', cfg.bubbleRadius),
   };
   kits.tidal.push(effect);
+  game.abilityArea(hero.x, hero.z, cfg.bubbleRadius, 'water');
   return true;
 }
 
@@ -690,6 +691,7 @@ export function updateShellSpin(game: Game, hero: HeroState, dt: number): void {
     });
   }
   hero.yaw = yawFromDir(hero.dashDirX, hero.dashDirZ);
+  game.abilityArea(hero.x, hero.z, cfg.radius, 'water');
   hero.guardT = Math.max(hero.guardT, hero.dashT);
   hero.dashIgniteT -= dt;
   if (hero.dashIgniteT <= 0) {
@@ -832,6 +834,7 @@ function eruptBurrow(game: Game, hero: HeroState): void {
   }
   game.electrifyAt(hero.x, hero.z, cfg.electrifyRadius);
   game.damageCrystalsAt(hero.x, hero.z, cfg.radius, cfg.damage * cfg.crystalFactor);
+  game.abilityArea(hero.x, hero.z, cfg.radius, 'light');
   game.rule?.onHeavySlam?.(game, hero.x, hero.z, true);
 }
 
@@ -859,6 +862,7 @@ export function plantGeode(game: Game, hero: HeroState, x: number, z: number): b
     game.elementColor('light')
   );
   view.setProgress(1);
+  game.abilityArea(x, z, cfg.visualRadius, 'light');
   kits.geodes.push({
     ownerIndex: hero.index,
     x,
@@ -1020,6 +1024,7 @@ function shatterGeode(game: Game, g: GeodeEffect): void {
   }
   game.electrifyAt(g.x, g.z, cfg.shatterRadius);
   game.damageCrystalsAt(g.x, g.z, cfg.shatterRadius, cfg.shatterDamage * cfg.crystalFactor);
+  game.abilityArea(g.x, g.z, cfg.shatterRadius, 'light');
 }
 
 export function castSwoop(game: Game, hero: HeroState, aimX: number, aimZ: number): boolean {
@@ -1075,6 +1080,7 @@ export function updateSwoop(game: Game, hero: HeroState, dt: number): void {
     kits.swoopTravelLeft[hero.index] = remaining;
     hero.dashT = Math.max(0, hero.dashT - dt);
     const progress = clamp((cfg.distance - remaining) / cfg.distance, 0, 1);
+    game.abilityArea(hero.x, hero.z, cfg.radius, 'wind');
     hero.y = Math.sin(progress * Math.PI * 0.5) * cfg.hoverHeight;
     hero.dashIgniteT -= dt;
     if (hero.dashIgniteT <= 0) {
@@ -1152,6 +1158,7 @@ export function castSonar(game: Game, hero: HeroState): boolean {
     game.elementColor('wind')
   );
   view.setProgress(0);
+  game.abilityArea(hero.x, hero.z, cfg.radius, 'wind');
   kits.sonars.push({
     x: hero.x,
     z: hero.z,

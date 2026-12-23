@@ -20,6 +20,9 @@ export const WILD_PLAYABLE_ORDER: readonly WildId[] = [
   'driftshell',
   'geodig',
   'pingwing',
+  'foxfire',
+  'basaltusk',
+  'kettletoad',
 ];
 export const PLAYABLE_ORDER: readonly PlayableId[] = [...HERO_ORDER, ...WILD_PLAYABLE_ORDER];
 export const ALL_TEAMS: readonly (readonly PlayableId[])[] = [
@@ -63,7 +66,13 @@ export type AbilityId =
   | 'burrow'
   | 'geode'
   | 'swoop'
-  | 'sonar';
+  | 'sonar'
+  | 'foxfireTrio'
+  | 'cinderCloak'
+  | 'tuskRush'
+  | 'basaltHide'
+  | 'bigHop'
+  | 'boilOver';
 
 export const HERO_NAMES: Record<HeroId, string> = {
   cinderKit: 'Cinder Kit',
@@ -78,6 +87,9 @@ export const WILD_NAMES: Record<WildId, string> = {
   driftshell: 'Driftshell',
   geodig: 'Geodig',
   pingwing: 'Pingwing',
+  foxfire: 'Foxfire',
+  basaltusk: 'Basaltusk',
+  kettletoad: 'Kettletoad',
 };
 
 export interface ComboStep {
@@ -320,6 +332,75 @@ export const HEROES: Record<PlayableId, HeroDef> = {
     attack: 'A short-range pair of wind darts.',
     preferredRange: 4.3,
     viewScale: 1.2,
+  },
+  foxfire: {
+    id: 'foxfire',
+    name: 'Foxfire',
+    element: 'fire',
+    hp: 96,
+    speed: 7.4,
+    radius: 0.42,
+    height: 1.3,
+    melee: false,
+    combo: [
+      { windup: 0.14, active: 0.06, recovery: 0.49, damage: 10, range: 0, arc: 0, lunge: 0 },
+      { windup: 0.14, active: 0.06, recovery: 0.49, damage: 10, range: 0, arc: 0, lunge: 0 },
+      { windup: 0.14, active: 0.06, recovery: 0.49, damage: 17, range: 0, arc: 0, lunge: 0 },
+    ],
+    bolt: { damage: 10, speed: 19, range: 11.5, homing: 2.4, radius: 0.32 },
+    q: 'Foxfire Trio',
+    e: 'Cinder Cloak',
+    qId: 'foxfireTrio',
+    eId: 'cinderCloak',
+    role: 'Sly mage',
+    attack: 'Three ranged fire bolts; the last one burns hotter.',
+    preferredRange: 6.4,
+    viewScale: 1.35,
+  },
+  basaltusk: {
+    id: 'basaltusk',
+    name: 'Basaltusk',
+    element: 'earth',
+    hp: 134,
+    speed: 6.2,
+    radius: 0.6,
+    height: 1.4,
+    melee: true,
+    combo: [
+      { windup: 0.16, active: 0.12, recovery: 0.52, damage: 16, range: 2.8, arc: 1.45, lunge: 0.9 },
+      { windup: 0.2, active: 0.14, recovery: 0.62, damage: 23, range: 3.0, arc: 1.65, lunge: 1.3 },
+    ],
+    q: 'Tusk Rush',
+    e: 'Basalt Hide',
+    qId: 'tuskRush',
+    eId: 'basaltHide',
+    role: 'Armoured charger',
+    attack: 'Two heavy bites; the second hits much harder.',
+    preferredRange: 2.4,
+    viewScale: 1.1,
+  },
+  kettletoad: {
+    id: 'kettletoad',
+    name: 'Kettletoad',
+    element: 'water',
+    hp: 120,
+    speed: 6.5,
+    radius: 0.55,
+    height: 1.2,
+    melee: true,
+    combo: [
+      { windup: 0.1, active: 0.1, recovery: 0.39, damage: 11, range: 3.1, arc: 0.8, lunge: 0.5 },
+      { windup: 0.1, active: 0.1, recovery: 0.4, damage: 11, range: 3.1, arc: 0.8, lunge: 0.5 },
+      { windup: 0.16, active: 0.12, recovery: 0.5, damage: 18, range: 3.4, arc: 0.9, lunge: 1.2 },
+    ],
+    q: 'Big Hop',
+    e: 'Boil Over',
+    qId: 'bigHop',
+    eId: 'boilOver',
+    role: 'Steamy support',
+    attack: 'A long three-lash tongue combo that pulls in a light foe.',
+    preferredRange: 2.4,
+    viewScale: 1.15,
   },
 };
 
@@ -573,6 +654,47 @@ export const TUNING = {
       swoopWidth: 1.6,
       swoopDamage: 12,
     },
+    foxfire: {
+      hp: 80,
+      speed: 4.6,
+      radius: 0.5,
+      height: 1.2,
+      attackCooldown: 1.7,
+      keepDistance: 7,
+      lobTelegraph: 0.8,
+      lobRadius: 1.7,
+      lobDamage: 13,
+      blinkRange: 2.6,
+      blinkDistance: 6,
+      blinkCooldown: 4,
+    },
+    basaltusk: {
+      hp: 155,
+      speed: 3.2,
+      radius: 0.75,
+      height: 1.35,
+      attackCooldown: 1.7,
+      chargeTelegraph: 0.7,
+      chargeSpeed: 15,
+      chargeLength: 11,
+      chargeWidth: 1.8,
+      chargeDamage: 17,
+      frontalDot: 0.3,
+      armorFactor: 0.5,
+      glassStun: 2.5,
+    },
+    kettletoad: {
+      hp: 110,
+      speed: 3.6,
+      radius: 0.65,
+      height: 1.15,
+      attackCooldown: 1.6,
+      swellTime: 1.2,
+      ringSpeed: 8,
+      ringRadius: 6,
+      ringWidth: 1,
+      ringDamage: 12,
+    },
   },
   boss: {
     hp: 5300,
@@ -637,6 +759,9 @@ export const TUNING = {
     driftshell: { damage: 15, radius: 1.4, cooldown: 1.9, lunge: 5, reach: 6 },
     geodig: { damage: 19, radius: 1.7, cooldown: 1.8, reach: 6 },
     pingwing: { damage: 8, radius: 4, cooldown: 2.0, reach: 7 },
+    foxfire: { damage: 15, radius: 1.5, cooldown: 1.8, reach: 7 },
+    basaltusk: { damage: 18, radius: 1.4, cooldown: 2.0, lunge: 5, reach: 6 },
+    kettletoad: { damage: 8, radius: 3, cooldown: 2.0, reach: 6, hardenEvery: 12 },
   },
   boons: {
     rarityWeight: { common: 6, rare: 3, epic: 1.5 } as Record<Rarity, number>,

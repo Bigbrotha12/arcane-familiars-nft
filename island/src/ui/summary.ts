@@ -1,6 +1,6 @@
-import type { Boon, PlayableId, RunSummary, WildId } from '../core/contracts.ts';
+import type { Boon, PlayableId, RunSummary, StageId, WildId } from '../core/contracts.ts';
 import { PLAYABLES, STARTER_ORDER, WILDS, elementInfo } from './data.ts';
-import { stageDisplayName } from './stage-meta.ts';
+import { stageDisplayName, stageSummaryCopy } from './stage-meta.ts';
 import { clearChildren } from './dom.ts';
 import { createPadListener } from './gamepad.ts';
 import { formatTime, prefersReducedMotion } from './format.ts';
@@ -133,26 +133,15 @@ export class SummaryScreen {
     this.layer.classList.remove('is-leaving');
     this.layer.classList.toggle('is-won', summary.won);
     this.layer.classList.toggle('is-lost', !summary.won);
-    const stage = summary.stage === 'caves' ? 'caves' : (summary.stage ?? 'meadow');
-    const caves = stage === 'caves';
-    this.kickerEl.textContent = caves
-      ? summary.won
-        ? 'The crystals wake'
-        : 'The dark holds on'
-      : summary.won
-        ? 'The meadow blooms'
-        : 'The blight lingers';
+    const stage: StageId = summary.stage ?? 'meadow';
+    const copy = stageSummaryCopy(stage);
+    this.kickerEl.textContent = summary.won ? copy.kickerWon : copy.kickerLost;
     this.headingEl.textContent = summary.won ? 'Victory!' : 'Brave Try!';
-    this.storyEl.textContent = caves
-      ? summary.won
-        ? 'The Cave Warden shines once more, the blight slips back into the dark, and the crystals glow for the familiars again.'
-        : 'The familiars rest among the dim crystals. The caves remember your courage and will glow when you return.'
-      : summary.won
-        ? 'The Guardian blooms with light, the blight melts into wildflowers, and the sky belongs to the familiars once more.'
-        : 'The familiars rest beneath the violet mist. The meadow remembers your courage and will bloom when you return.';
-    this.moreEl.hidden = !(caves && summary.won);
+    this.storyEl.textContent = summary.won ? copy.storyWon : copy.storyLost;
+    if (copy.moreSoon !== null) this.moreEl.textContent = copy.moreSoon;
+    this.moreEl.hidden = !(summary.won && summary.nextStage === null && copy.moreSoon !== null);
     this.sealText.textContent = stageDisplayName(stage);
-    const sealEmblem = caves ? emblemMarkup('light') : emblemMarkup('earth');
+    const sealEmblem = emblemMarkup(copy.emblem);
     if (this.sealRing.dataset.stage !== stage) {
       this.sealRing.dataset.stage = stage;
       this.sealRing.innerHTML = sealEmblem;

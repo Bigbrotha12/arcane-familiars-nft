@@ -15,7 +15,7 @@ import { ELEMENT_COLOR } from './core/contracts.ts';
 import { loadCreatures, ensureCreatures, createCreature, setCreatureLighting } from './creatures/index.ts';
 import { createWorld, createWorldHost } from './world/index.ts';
 import type { StageDef } from './game/stages/types.ts';
-import type { StageViews } from './view/common.ts';
+import type { StageViews, ViewDeps } from './view/common.ts';
 import type { CrystalStair } from './view/stair.ts';
 import { createStage } from './stage/index.ts';
 import { createVfx } from './vfx/index.ts';
@@ -26,7 +26,8 @@ import { InputManager } from './game/input.ts';
 import { createInputFrame } from './game/entities.ts';
 import type { InputFrame } from './game/entities.ts';
 import { FIXED_DT, HERO_ORDER, PLAYABLE_ORDER, PLAYABLES, TITLE_ORBIT_SPEED, TUNING } from './game/tuning.ts';
-import { isPlayableTeam, loadSave } from './game/save.ts';
+import { isPlayableTeam, isStageId, loadSave } from './game/save.ts';
+import { isStageReleased } from './game/stages/index.ts';
 import { wrapAngle } from './game/util.ts';
 import { allyColor, allyHoverY } from './game/assist.ts';
 import { damageEnemy, damageHero, downHero, reviveLongestDown } from './game/combat.ts';
@@ -47,7 +48,8 @@ const skipTo =
     ? Math.max(0, Math.min(4, Math.floor(Number(skipParam))))
     : null;
 const stageParam = params.get('stage');
-const bootStage: StageId = stageParam === 'caves' ? 'caves' : 'meadow';
+const bootStage: StageId =
+  isStageId(stageParam) && (import.meta.env.DEV || isStageReleased(stageParam)) ? stageParam : 'meadow';
 const forceStory = params.get('story') === '1';
 const teamParam = params.get('team');
 const urlTeamRaw = teamParam
@@ -794,15 +796,28 @@ function updateWorldAndAudio(realDt: number, frameIn: InputFrame): void {
 }
 
 // --- stage swapping ---
-let cavesViews: StageViews | null = null;
+interface StageLightingSetter {
+  setLighting(mode: StageDef['lighting']): void;
+}
+const lightingSetter: StageLightingSetter = { setLighting: setCreatureLighting };
+type StageViewFactory = (deps: ViewDeps) => StageViews;
+const STAGE_VIEW_FACTORIES: Record<StageId, (() => Promise<StageViewFactory | null>) | null> = {
+  meadow: null,
+  caves: async () => {
+    const mod = await import('./view/caves.ts');
+    return (deps) => mod.createCavesViews(deps);
+  },
+  ember: null,
+};
+let stageViews: StageViews | null = null;
 let kitViews: StageViews | null = null;
 let stair: CrystalStair | null = null;
 let stairShown = false;
 let prepareToken = 0;
 
 function disposeStageViews(): void {
-  cavesViews?.dispose();
-  cavesViews = null;
+  stageViews?.dispose();
+  stageViews = null;
   kitViews?.dispose();
   kitViews = null;
   stair?.dispose();
@@ -857,12 +872,12 @@ async function prepareStage(def: StageDef, signal?: AbortSignal): Promise<void> 
   }
   disposeStageViews();
   world.swap(next);
-  setCreatureLighting(def.id === 'caves' ? 'cave' : 'day');
-  if (def.id === 'caves') {
-    const viewDeps = { scene: stage.scene, world, quality };
-    const cavesMod = await import('./view/caves.ts');
+  lightingSetter.setLighting(def.lighting);
+  const loadViews = STAGE_VIEW_FACTORIES[def.id];
+  if (loadViews) {
+    const factory = await loadViews();
     if (stale()) return;
-    cavesViews = cavesMod.createCavesViews(viewDeps);
+    if (factory) stageViews = factory({ scene: stage.scene, world, quality });
   }
   await createSharedViews(def.id, token);
   if (stale()) return;
@@ -1297,7 +1312,7 @@ async function boot(): Promise<void> {
       if (run.game) {
         for (const g of run.game.gone) goneById.set(g.id, { kind: g.kind, x: g.x, z: g.z, yaw: g.yaw });
       }
-      cavesViews?.clear();
+      stageViews?.clear();
       kitViews?.clear();
       stage.snap();
     }
@@ -1311,7 +1326,7 @@ async function boot(): Promise<void> {
     const titleNow = run.mode === 'title';
     if (titleNow) {
       if (!wasTitle) {
-        cavesViews?.clear();
+        stageViews?.clear();
         kitViews?.clear();
         if (stair) {
           stair.hide();
@@ -1333,10 +1348,10 @@ async function boot(): Promise<void> {
         const alpha = run.game.alpha;
         syncGameViews(run.game, rawDt, alpha);
         syncPickupViews(run.game, rawDt, nowSec);
-        cavesViews?.sync(run.game, rawDt, nowSec);
+        stageViews?.sync(run.game, rawDt, nowSec);
         kitViews?.sync(run.game, rawDt, nowSec);
       } else {
-        cavesViews?.clear();
+        stageViews?.clear();
         kitViews?.clear();
       }
       if (stair) {

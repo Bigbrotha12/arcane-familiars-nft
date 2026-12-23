@@ -219,7 +219,8 @@ export function damageEnemy(
 
   const kb = opts.knockback ?? 0;
   if (kb > 0) {
-    const mul = e.isBoss ? TUNING.impact.knockbackBossMul : frontArmored ? 0.5 : 1;
+    const terrain = game.rule?.knockbackFactor?.(game, e.x, e.z) ?? 1;
+    const mul = (e.isBoss ? TUNING.impact.knockbackBossMul : frontArmored ? 0.5 : 1) * terrain;
     const speed = (kb * mul) / TUNING.impact.knockbackTau;
     e.vx += kx * speed;
     e.vz += kz * speed;

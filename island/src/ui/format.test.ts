@@ -70,6 +70,9 @@ describe('data tables', () => {
       'Driftshell',
       'Geodig',
       'Pingwing',
+      'Foxfire',
+      'Basaltusk',
+      'Kettletoad',
     ]);
   });
 });
