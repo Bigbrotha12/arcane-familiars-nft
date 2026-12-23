@@ -195,7 +195,7 @@ export class CreatureViewImpl implements CreatureView {
         for (let i = 0; i < Math.min(byX.length, 4); i++) pick.push(byX[byX.length - 1 - i]);
       }
       const footCount = pick.length;
-      const strideTarget = this.profile.height > 2 ? 480 : 240;
+      const strideTarget = this.profile.height > 2 ? 1600 : 480;
       const step = Math.max(1, Math.floor(total / strideTarget));
       for (let i = 0; i < total; i += step) pick.push(i);
       let minX = Infinity,
@@ -255,7 +255,7 @@ export class CreatureViewImpl implements CreatureView {
         }
       }
       this.animator.setGroundSamples(sp, sj, sw, footCount);
-      const poseStride = Math.max(1, Math.floor(total / 1000));
+      const poseStride = Math.max(1, Math.floor(total / 2200));
       const poseCount = Math.ceil(total / poseStride);
       const psp = new Float32Array(poseCount * 3);
       const psj = new Uint16Array(poseCount * 4);
@@ -418,6 +418,10 @@ export class CreatureViewImpl implements CreatureView {
 
   setOutline(color: number | null): void {
     this.state.outlineColor.setHex(color === null ? 0x1e1b4b : color);
+  }
+
+  setPlates(lit01: number): void {
+    this.state.plates = Math.min(1, Math.max(0, lit01));
   }
 
   private updateViewport(): void {

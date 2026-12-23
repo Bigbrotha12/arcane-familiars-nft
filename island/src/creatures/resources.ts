@@ -24,7 +24,10 @@ export type ExtraRole =
   | 'runes'
   | 'thorns'
   | 'vines'
-  | 'blossoms';
+  | 'blossoms'
+  | 'plates'
+  | 'crystals'
+  | 'sonar';
 
 export interface ExtraDef {
   kind: 'boneMesh' | 'skinned';
@@ -363,7 +366,12 @@ function mergeSkinned(parts: SkinnedPart[], asset: CreatureAsset): THREE.BufferG
       v.fromBufferAttribute(p, i).applyMatrix4(part.matrix);
       pos.push(v.x, v.y, v.z);
       if (cAttr) {
-        col.push(cAttr.getX(i), cAttr.getY(i), cAttr.getZ(i));
+        if (part.color !== undefined) {
+          const t = linearTriple(part.color);
+          col.push(cAttr.getX(i) * t[0], cAttr.getY(i) * t[1], cAttr.getZ(i) * t[2]);
+        } else {
+          col.push(cAttr.getX(i), cAttr.getY(i), cAttr.getZ(i));
+        }
       } else if (part.colors && part.colors[i]) {
         col.push(part.colors[i][0], part.colors[i][1], part.colors[i][2]);
       } else {
@@ -870,6 +878,176 @@ function buildSmearGeometry(): THREE.BufferGeometry {
 }
 
 // ---------------------------------------------------------------------------
+// Crystal plates, pointed crystals and sonar rings
+// ---------------------------------------------------------------------------
+
+/** Unit faceted crystal along +Y: base radius 1 at y=0, apex at y=1. aColor is a linear shade. */
+function buildUnitCrystalGeo(sides: number): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const col: number[] = [];
+  const pushTri = (a: number[], b: number[], c: number[], shade: number) => {
+    pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+    col.push(shade, shade, shade, shade, shade, shade, shade, shade, shade);
+  };
+  const topY = 0.66;
+  const topR = 0.74;
+  for (let i = 0; i < sides; i++) {
+    const a0 = (i / sides) * Math.PI * 2;
+    const a1 = ((i + 1) / sides) * Math.PI * 2;
+    const mid = (a0 + a1) * 0.5;
+    const shade = 0.58 + 0.48 * (0.5 + 0.5 * Math.cos(mid - 0.9));
+    const b0 = [Math.cos(a0), 0, Math.sin(a0)];
+    const b1 = [Math.cos(a1), 0, Math.sin(a1)];
+    const t0 = [Math.cos(a0) * topR, topY, Math.sin(a0) * topR];
+    const t1 = [Math.cos(a1) * topR, topY, Math.sin(a1) * topR];
+    const apex = [0, 1, 0];
+    pushTri(b0, t1, b1, shade);
+    pushTri(b0, t0, t1, shade);
+    pushTri(t0, apex, t1, 1.14);
+    pushTri(b0, b1, [0, -0.02, 0], 0.34);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('aColor', new THREE.Float32BufferAttribute(col, 3));
+  return geo;
+}
+
+/** Unit faceted hex plate: faces +Y, rim radius 1, thickness 1 around y=0. */
+function buildUnitPlateGeo(sides: number): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const col: number[] = [];
+  const pushTri = (a: number[], b: number[], c: number[], shade: number) => {
+    pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+    col.push(shade, shade, shade, shade, shade, shade, shade, shade, shade);
+  };
+  const topR = 0.76;
+  const mid = [0, 0.68, 0];
+  const bottom = [0, -0.6, 0];
+  for (let i = 0; i < sides; i++) {
+    const a0 = (i / sides) * Math.PI * 2;
+    const a1 = ((i + 1) / sides) * Math.PI * 2;
+    const am = (a0 + a1) * 0.5;
+    const shade = 0.68 + 0.4 * (0.5 + 0.5 * Math.cos(am - 0.9));
+    const b0 = [Math.cos(a0), -0.5, Math.sin(a0)];
+    const b1 = [Math.cos(a1), -0.5, Math.sin(a1)];
+    const t0 = [Math.cos(a0) * topR, 0.5, Math.sin(a0) * topR];
+    const t1 = [Math.cos(a1) * topR, 0.5, Math.sin(a1) * topR];
+    pushTri(b0, t1, b1, shade * 0.86);
+    pushTri(b0, t0, t1, shade * 0.86);
+    pushTri(t0, mid, t1, 1.12);
+    pushTri(b0, b1, bottom, 0.32);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('aColor', new THREE.Float32BufferAttribute(col, 3));
+  return geo;
+}
+
+function buildArmorGeometry(profile: CreatureProfile, asset: CreatureAsset): THREE.BufferGeometry {
+  const parts: SkinnedPart[] = [];
+  const unitPlates = new Map<number, THREE.BufferGeometry>();
+  const unitCrystals = new Map<number, THREE.BufferGeometry>();
+  const getPlate = (sides: number) => {
+    let g = unitPlates.get(sides);
+    if (!g) {
+      g = buildUnitPlateGeo(sides);
+      unitPlates.set(sides, g);
+    }
+    return g;
+  };
+  const getCrystal = (sides: number) => {
+    let g = unitCrystals.get(sides);
+    if (!g) {
+      g = buildUnitCrystalGeo(sides);
+      unitCrystals.set(sides, g);
+    }
+    return g;
+  };
+  const yAxis = new THREE.Vector3(0, 1, 0);
+  for (const pl of profile.armorPlates ?? []) {
+    const n = new THREE.Vector3(pl.dir[0], pl.dir[1], pl.dir[2]).normalize();
+    const q = new THREE.Quaternion().setFromUnitVectors(yAxis, n);
+    if (pl.twist) q.multiply(new THREE.Quaternion().setFromAxisAngle(yAxis, pl.twist));
+    const m = new THREE.Matrix4().compose(
+      new THREE.Vector3(pl.pos[0], pl.pos[1], pl.pos[2]),
+      q,
+      new THREE.Vector3(pl.radius * (pl.stretch ?? 1), pl.thickness, pl.radius)
+    );
+    const sides = pl.sides ?? 6;
+    parts.push({ geo: getPlate(sides), matrix: m, color: pl.color, bone: pl.bone });
+  }
+  for (const cr of [...(profile.armorCrystals ?? []), ...(profile.crystals ?? [])]) {
+    const n = new THREE.Vector3(cr.dir[0], cr.dir[1], cr.dir[2]).normalize();
+    const q = new THREE.Quaternion().setFromUnitVectors(yAxis, n);
+    const m = new THREE.Matrix4().compose(
+      new THREE.Vector3(cr.pos[0], cr.pos[1], cr.pos[2]),
+      q,
+      new THREE.Vector3(cr.radius, cr.length, cr.radius)
+    );
+    const sides = cr.sides ?? 6;
+    parts.push({ geo: getCrystal(sides), matrix: m, color: cr.color, bone: cr.bone });
+  }
+  const geo = mergeSkinned(parts, asset);
+  for (const g of unitPlates.values()) g.dispose();
+  for (const g of unitCrystals.values()) g.dispose();
+  return geo;
+}
+
+function buildGeometryForCrystals(crystals: CrystalSpecLike[] | undefined, asset: CreatureAsset): THREE.BufferGeometry {
+  const parts: SkinnedPart[] = [];
+  const units = new Map<number, THREE.BufferGeometry>();
+  for (const cr of crystals ?? []) {
+    const sides = cr.sides ?? 6;
+    let unit = units.get(sides);
+    if (!unit) {
+      unit = buildUnitCrystalGeo(sides);
+      units.set(sides, unit);
+    }
+    const n = new THREE.Vector3(cr.dir[0], cr.dir[1], cr.dir[2]).normalize();
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
+    const m = new THREE.Matrix4().compose(
+      new THREE.Vector3(cr.pos[0], cr.pos[1], cr.pos[2]),
+      q,
+      new THREE.Vector3(cr.radius, cr.length, cr.radius)
+    );
+    parts.push({ geo: unit, matrix: m, color: cr.color, bone: cr.bone });
+  }
+  const geo = mergeSkinned(parts, asset);
+  for (const g of units.values()) g.dispose();
+  return geo;
+}
+
+type CrystalSpecLike = {
+  bone: string;
+  pos: Vec3;
+  dir: Vec3;
+  length: number;
+  radius: number;
+  color: number;
+  sides?: number;
+};
+
+function buildSonarGeometry(profile: CreatureProfile, asset: CreatureAsset): THREE.BufferGeometry {
+  const parts: SkinnedPart[] = [];
+  for (const ring of profile.sonarRings ?? []) {
+    const n = new THREE.Vector3(ring.normal[0], ring.normal[1], ring.normal[2]).normalize();
+    const q = ring.rot
+      ? new THREE.Quaternion(ring.rot[0], ring.rot[1], ring.rot[2], ring.rot[3])
+      : normalQuat([n.x, n.y, n.z]);
+    const center = new THREE.Vector3(ring.center[0], ring.center[1], ring.center[2]);
+    for (const r of ring.rings) {
+      const inner = Math.max(0.001, (r.r - r.w * 0.5) * 1);
+      const outer = r.r + r.w * 0.5;
+      const g = new THREE.RingGeometry(inner, outer, 28);
+      const m = new THREE.Matrix4().compose(center, q, new THREE.Vector3(ring.rx, ring.ry, 1));
+      parts.push({ geo: g, matrix: m, color: r.color, bone: ring.bone });
+      g.dispose();
+    }
+  }
+  return mergeSkinned(parts, asset);
+}
+
+// ---------------------------------------------------------------------------
 
 function buildResources(id: CreatureId, loaded: LoadedCreature): SpeciesResources {
   const asset = loaded.asset;
@@ -973,6 +1151,28 @@ function buildResources(id: CreatureId, loaded: LoadedCreature): SpeciesResource
     const geo = addGeo(buildThornsGeometry(profile, asset));
     const mat = addMat(createSkinnedPropMaterial({ emissive: 1.35, pulse: 0.2, growByBlight: true }));
     extras.push({ kind: 'skinned', role: 'thorns', geo, mat });
+  }
+
+  if (profile.armorPlates?.length || profile.armorCrystals?.length) {
+    const geo = addGeo(buildArmorGeometry(profile, asset));
+    const mat = addMat(
+      createSkinnedPropMaterial({
+        emissive: profile.armorDim ? 1.0 : 0.98,
+        pulse: profile.armorDim ? 0.08 : 0,
+        plates: !!profile.armorDim,
+      })
+    );
+    extras.push({ kind: 'skinned', role: profile.armorDim ? 'plates' : 'static', geo, mat });
+  }
+  if (profile.crystals?.length) {
+    const geo = addGeo(buildGeometryForCrystals(profile.crystals, asset));
+    const mat = addMat(createSkinnedPropMaterial({ emissive: 1.0, pulse: 0.12 }));
+    extras.push({ kind: 'skinned', role: 'crystals', geo, mat });
+  }
+  if (profile.sonarRings?.length) {
+    const geo = addGeo(buildSonarGeometry(profile, asset));
+    const mat = addMat(createSkinnedPropMaterial({ emissive: 1.15, pulse: 0.18 }));
+    extras.push({ kind: 'skinned', role: 'sonar', geo, mat });
   }
 
   const smearGeo = buildSmearGeometry();

@@ -1,14 +1,24 @@
 import * as THREE from 'three';
 import type { AnimName, CreatureId, CreatureView } from '../core/contracts.ts';
-import { createCreature, ensureCreature, loadCreatures, CREATURE_IDS } from '../creatures/index.ts';
+import {
+  createCreature,
+  ensureCreature,
+  ensureCreatures,
+  CREATURE_IDS,
+  setCreatureLighting,
+  setCreaturePlates,
+} from '../creatures/index.ts';
 import { speciesResourceCount } from '../creatures/resources.ts';
 
 const params = new URLSearchParams(location.search);
 const allMode = params.get('all') === '1';
+const lineupMode = params.get('lineup') === '1';
+const portraitMode = params.get('portrait') === '1';
+const LINEUP_IDS: CreatureId[] = ['cinderKit', 'driftshell', 'geodig', 'pingwing', 'meadowGuardian', 'caveWarden'];
 const gameCam = params.get('cam') === 'game';
 const idParam = (params.get('id') ?? 'cinderKit') as CreatureId;
 const countParam = Math.max(1, Math.min(12, parseInt(params.get('count') ?? '1', 10) || 1));
-const yawParam = parseFloat(params.get('yaw') ?? (allMode ? '0' : gameCam ? '0.55' : '0.5'));
+const yawParam = parseFloat(params.get('yaw') ?? (lineupMode ? '0.12' : allMode ? '0' : gameCam ? '0.55' : '0.5'));
 const zoomParam = parseFloat(params.get('zoom') ?? '1');
 const animParam = params.get('anim');
 const GAME_ELEV = THREE.MathUtils.degToRad(50);
@@ -30,7 +40,7 @@ const ANIM_DURATIONS: Record<AnimName, number> = {
   sit: 1.0,
 };
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -57,6 +67,25 @@ function makeSkyTexture(): THREE.Texture {
   g.addColorStop(0.55, '#a9b6f4');
   g.addColorStop(0.64, '#4F7BE8');
   g.addColorStop(1.0, '#3563d8');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 8, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  return tex;
+}
+
+function makeCaveSkyTexture(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = 8;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0.0, '#0b1020');
+  g.addColorStop(0.4, '#16213a');
+  g.addColorStop(0.5, '#263a55');
+  g.addColorStop(0.62, '#121d33');
+  g.addColorStop(1.0, '#080d18');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 8, 256);
   const tex = new THREE.CanvasTexture(c);
@@ -145,6 +174,17 @@ let camHeight = 0.4;
 let gameRadius = 0;
 
 function setupCamera(single: boolean): void {
+  if (portraitMode) {
+    const yaw = parseFloat(params.get('yaw') ?? '0.42');
+    const elev = THREE.MathUtils.degToRad(parseFloat(params.get('elev') ?? '10'));
+    const dist = parseFloat(params.get('dist') ?? '10.2') * zoom;
+    cameraYaw = yaw;
+    camTarget.set(0, 2.18, -0.3);
+    camDist = dist * Math.cos(elev);
+    camHeight = dist * Math.sin(elev);
+    gameRadius = 0;
+    return;
+  }
   if (gameCam && single) {
     const c = creatures[0];
     const h = Math.max(...creatures.map((cr) => cr.height));
@@ -165,11 +205,12 @@ function setupCamera(single: boolean): void {
   if (single && creatures.length === 1) {
     const c = creatures[0];
     const isStag = c.id === 'meadowGuardian';
-    const centerY = isStag ? 3.45 : c.height * 0.46;
-    camTarget.set(0, centerY, isStag ? 0.45 : 0.15);
-    camDist = c.height * (isStag ? 3.55 : 2.75) * zoom;
+    const isWarden = c.id === 'caveWarden';
+    const centerY = isStag ? 3.45 : isWarden ? 1.95 : c.height * 0.46;
+    camTarget.set(0, centerY, isStag ? 0.45 : isWarden ? -0.15 : 0.15);
+    camDist = c.height * (isStag ? 3.55 : isWarden ? 2.9 : 2.75) * zoom;
     camHeight = camDist * Math.tan(THREE.MathUtils.degToRad(18));
-  } else if (!allMode && creatures.length > 1) {
+  } else if (!allMode && !lineupMode && creatures.length > 1) {
     const c = creatures[0];
     const n = creatures.length;
     const cols = Math.min(n, 4);
@@ -179,6 +220,10 @@ function setupCamera(single: boolean): void {
     camTarget.set(0, c.height * 0.42, (rows - 1) * sz * 0.2);
     camDist = Math.max(4.5, cols * sx * 1.4 + rows * sz * 0.5 + c.height * 1.5) * zoom;
     camHeight = camDist * Math.tan(THREE.MathUtils.degToRad(18));
+  } else if (lineupMode) {
+    camTarget.set(-0.75, 2.25, -0.25);
+    camDist = 15.8 * zoom;
+    camHeight = 3.5 * zoom;
   } else {
     camTarget.set(-0.7, 1.9, -0.3);
     camDist = 21 * zoom;
@@ -227,7 +272,9 @@ function stepSim(t: number): void {
 
 function resetCreatures(): void {
   for (const c of creatures) c.dispose();
-  if (allMode) {
+  if (lineupMode) {
+    creatures = LINEUP_IDS.map((id) => createCreature(id));
+  } else if (allMode) {
     creatures = CREATURE_IDS.map((id) => createCreature(id));
   } else {
     const n = countParam;
@@ -240,6 +287,22 @@ function layoutCreatures(): void {
   if (creatures.length === 1) {
     creatures[0].root.position.set(0, 0, 0);
     creatures[0].root.rotation.y = 0;
+    return;
+  }
+  if (lineupMode) {
+    const spots: Record<string, [number, number, number]> = {
+      cinderKit: [-4.35, 0, 1.55],
+      driftshell: [-2.45, 0, 1.85],
+      geodig: [-0.4, 0, 1.65],
+      pingwing: [1.45, 0, 1.85],
+      meadowGuardian: [-3.55, 0, -2.45],
+      caveWarden: [2.55, 0, -2.0],
+    };
+    for (const c of creatures) {
+      const p = spots[c.id] ?? [0, 0, 0];
+      c.root.position.set(p[0], p[1], p[2]);
+      c.root.rotation.y = 0;
+    }
     return;
   }
   if (!allMode) {
@@ -265,6 +328,10 @@ function layoutCreatures(): void {
     cometPup: [-4.4, 0, 2.3],
     fernhop: [-2.1, 0, 2.5],
     zephyrPip: [0.3, 0, 2.4],
+    driftshell: [5.2, 0, 0.6],
+    geodig: [4.0, 0, 3.1],
+    pingwing: [2.0, 0, 4.1],
+    caveWarden: [-4.9, 0, 5.6],
   };
   for (const c of creatures) {
     const p = layout[c.id] ?? [0, 0, 0];
@@ -275,10 +342,12 @@ function layoutCreatures(): void {
 
 function updateHud(): void {
   if (creatures.length === 0) {
-    hud.innerHTML = `<b>${allMode ? 'All creatures' : idParam}</b><br>loading…`;
+    hud.innerHTML = `<b>${lineupMode ? 'Lineup' : allMode ? 'All creatures' : idParam}</b><br>loading…`;
     return;
   }
-  if (allMode) {
+  if (lineupMode) {
+    hud.innerHTML = `<b>Lineup</b><br>${state.anim ? state.anim : state.loco[0] > 0 ? 'run' : 'idle'}`;
+  } else if (allMode) {
     hud.innerHTML = `<b>All creatures</b><br>${state.anim ? state.anim : state.loco[0] > 0 ? 'run' : 'idle'}${state.frozen ? ` · frozen ${state.frozenT.toFixed(2)}s` : ''}`;
   } else {
     const c = creatures[0];
@@ -348,6 +417,14 @@ const viewApi = {
   },
   setOutline(color: number | null): void {
     for (const c of creatures) c.setOutline(color);
+    renderer.render(scene, camera);
+  },
+  setLighting(mode: 'day' | 'cave'): void {
+    setCreatureLighting(mode);
+    renderer.render(scene, camera);
+  },
+  setPlates(lit: number): void {
+    for (const c of creatures) setCreaturePlates(c, lit);
     renderer.render(scene, camera);
   },
   flash(color: number, seconds: number): void {
@@ -457,13 +534,16 @@ declare global {
 window.__view = viewApi;
 
 async function boot(): Promise<void> {
-  if (!allMode && !CREATURE_IDS.includes(idParam)) {
+  if (!lineupMode && !allMode && !CREATURE_IDS.includes(idParam)) {
     hud.textContent = `Unknown creature id: ${idParam}`;
     return;
   }
-  if (allMode) {
-    await loadCreatures();
-    setGroundRadius(6.2);
+  if (lineupMode) {
+    await ensureCreatures(LINEUP_IDS);
+    setGroundRadius(8.4);
+  } else if (allMode) {
+    await ensureCreatures(CREATURE_IDS);
+    setGroundRadius(7.6);
   } else {
     await ensureCreature(idParam);
   }
@@ -493,6 +573,34 @@ async function boot(): Promise<void> {
   applyStateToCreatures();
   if (params.has('blight')) state.blight = parseFloat(params.get('blight')!);
   applyStateToCreatures();
+  if (params.get('lighting') === 'cave') {
+    setCreatureLighting('cave');
+    scene.background = makeCaveSkyTexture();
+    (scene.fog as THREE.Fog).color.setHex(0x101a2c);
+    grassMat.color.setHex(0x2f4a4e);
+    rimMat.color.setHex(0x1c2f36);
+    ringMat.color.setHex(0x28414a);
+    sun.color.setHex(0xa9c2f2);
+    sun.intensity = 1.5;
+    hemi.color.setHex(0x46d6cf);
+    hemi.groundColor.setHex(0x7b62ff);
+    hemi.intensity = 0.8;
+  }
+  if (params.has('plates')) {
+    const v = parseFloat(params.get('plates')!);
+    for (const c of creatures) setCreaturePlates(c, v);
+  }
+  if (portraitMode) {
+    hud.style.display = 'none';
+    ground.visible = false;
+    scene.background = null;
+    scene.fog = null;
+    renderer.setClearColor(0x000000, 0);
+    renderer.shadowMap.enabled = false;
+    sun.castShadow = false;
+    document.documentElement.style.background = 'transparent';
+    document.body.style.background = 'transparent';
+  }
   updateHud();
 
   // initial settling step so first frame is posed
