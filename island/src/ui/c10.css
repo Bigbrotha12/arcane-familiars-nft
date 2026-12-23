@@ -2325,3 +2325,22 @@
     animation: none !important;
   }
 }
+
+/* ---- phone: keep the boss name, the ally badge and the summary buttons in view ---- */
+.af-ui.is-touch .boss-hp-text {
+  display: none;
+}
+@media (max-height: 520px) {
+  /* Right of the thumb stick, below the portraits and the power-up tray. */
+  .af-ui.is-touch .hud-allies {
+    left: calc(env(safe-area-inset-left, 0px) + 122px);
+    top: calc(env(safe-area-inset-top, 0px) + 118px);
+  }
+  .af-ui.is-touch .summary-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    padding: 6px 0 4px;
+    background: linear-gradient(180deg, rgba(255, 243, 226, 0) 0%, #fff3e2 22%);
+  }
+}

@@ -1,5 +1,6 @@
 // Title -> stage map -> Crystal Caves with the autopilot -> summary -> title, three round trips.
 // node scripts/flow-run.mjs <dev-server-url> [screenshot-prefix]
+// SIZE=832x312 plays on a touch screen of that size, ROUNDS=1 shortens the run.
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -9,6 +10,9 @@ const require = createRequire(import.meta.url);
 const pw = require(process.env.PLAYWRIGHT_DIR ?? 'playwright');
 const base = (process.argv[2] ?? process.env.BASE ?? 'http://localhost:5180').replace(/\/+$/, '');
 const prefix = process.argv[3] ?? '.cache/flow/flow';
+const touch = !!process.env.SIZE;
+const [width, height] = (process.env.SIZE ?? '1280x720').split('x').map(Number);
+const rounds = Number(process.env.ROUNDS ?? 3);
 
 const cache = path.join(os.homedir(), '.cache/ms-playwright');
 const dir = fs
@@ -36,7 +40,12 @@ const timeoutId = setTimeout(() => {
 timeoutId.unref();
 
 const errors = [];
-const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+const context = await browser.newContext({
+  viewport: { width, height },
+  isMobile: touch,
+  hasTouch: touch,
+  deviceScaleFactor: touch ? 2 : 1,
+});
 // Keep the dev server's HMR from reloading the page while other files are being edited.
 await context.addInitScript(() => {
   class QuietWebSocket extends window.EventTarget {
@@ -65,6 +74,7 @@ page.on('response', (r) => {
   if (r.status() >= 400) errors.push(`http ${r.status()}: ${r.url()}`);
 });
 
+const press = (locator) => (touch ? locator.tap() : locator.click());
 const sleep = (ms) => page.waitForTimeout(ms);
 let shot = 0;
 const snap = async (name) => {
@@ -127,25 +137,26 @@ try {
   await page.reload();
   await page.locator('[data-testid="gate-screen"]').waitFor({ state: 'visible', timeout: 45000 });
   await sleep(700);
-  await page.keyboard.press('KeyX');
+  if (touch) await page.touchscreen.tap(width / 2, height / 2);
+  else await page.keyboard.press('KeyX');
   await page.locator('[data-testid="title-play"]').waitFor({ state: 'visible', timeout: 30000 });
   await sleep(900);
   await snap('title');
 
   const roundTrips = [];
-  for (let round = 0; round < 3; round++) {
+  for (let round = 0; round < rounds; round++) {
     const startRound = Date.now();
-    await page.locator('[data-testid="title-play"]').click();
+    await press(page.locator('[data-testid="title-play"]'));
     await page.locator('[data-testid="stage-map"]').waitFor({ state: 'visible', timeout: 15000 });
     await sleep(500);
     if (round === 0) await snap('stage-map');
-    await page.locator('[data-testid="map-node-caves"]').click();
+    await press(page.locator('[data-testid="map-node-caves"]'));
     await sleep(350);
     if (await page.locator('[data-testid="team-screen"]').isVisible()) {
       const startBtn = page.locator('[data-testid="team-start"]');
       if (await startBtn.isEnabled()) {
         if (round === 1) await snap('team-select');
-        await startBtn.click();
+        await press(startBtn);
       }
     }
     await page
@@ -156,7 +167,12 @@ try {
     if (storyShown) {
       await sleep(500);
       await snap('opening-story');
-      await page.keyboard.press('Escape');
+      if (touch) {
+        for (let i = 0; i < 10 && (await page.locator('[data-testid="story-screen"]').isVisible()); i++) {
+          await page.touchscreen.tap(width / 2, height / 2);
+          await sleep(600);
+        }
+      } else await page.keyboard.press('Escape');
     }
     await waitState((s) => s.mode === 'playing' && s.stage === 'caves', 30000, 'caves playing');
     await waitState((s) => s.bridgeOpen?.[0] === true || s.director === 'combat', 6000, 'bridge open').catch(() => {});
@@ -205,7 +221,7 @@ try {
     );
     await snap(`summary-${round + 1}`);
     const mem = await memory();
-    await page.locator('[data-testid="summary-title"]').click();
+    await press(page.locator('[data-testid="summary-title"]'));
     await page.locator('[data-testid="title-play"]').waitFor({ state: 'visible', timeout: 30000 });
     await sleep(900);
     const t = await state();
