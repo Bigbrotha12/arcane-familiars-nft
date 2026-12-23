@@ -162,7 +162,7 @@ export function createUi(root: HTMLElement): UiWithControls {
     chooseBoon(choices: Boon[]): Promise<string> {
       return boon.choose(choices);
     },
-    banner(titleText: string, subtitle: string, tone: 'arena' | 'clear' | 'boss' | 'tame'): void {
+    banner(titleText: string, subtitle: string, tone: 'arena' | 'clear' | 'boss' | 'tame' | 'combo'): void {
       banner.show(titleText, subtitle, tone);
     },
     hint(text: string | null): void {
@@ -170,6 +170,9 @@ export function createUi(root: HTMLElement): UiWithControls {
     },
     showSummary(runSummary: RunSummary): Promise<'retry' | 'title'> {
       return summary.show(runSummary);
+    },
+    fade(_covered: boolean): Promise<void> {
+      return Promise.resolve();
     },
     showStory(_card: StoryCard): Promise<void> {
       return Promise.resolve();

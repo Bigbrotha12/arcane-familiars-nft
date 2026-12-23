@@ -1,12 +1,13 @@
 import { icon, type IconName } from './icons.ts';
 
-type Tone = 'arena' | 'clear' | 'boss' | 'tame';
+type Tone = 'arena' | 'clear' | 'boss' | 'tame' | 'combo';
 
 const TONE_ICONS: Record<Tone, IconName> = {
   arena: 'sword',
   clear: 'sparkle',
   boss: 'flame',
   tame: 'heart',
+  combo: 'sparkle',
 };
 
 const TONE_ICONS_LEFT: Record<Tone, IconName> = {
@@ -14,6 +15,7 @@ const TONE_ICONS_LEFT: Record<Tone, IconName> = {
   clear: 'leaf',
   boss: 'flame',
   tame: 'sparkle',
+  combo: 'sparkle',
 };
 
 export class BannerView {

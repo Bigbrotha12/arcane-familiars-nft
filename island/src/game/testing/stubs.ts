@@ -599,6 +599,9 @@ export function createStubUi(): StubUi {
         ui.summaryResolve = resolve;
       });
     },
+    fade(_covered: boolean): Promise<void> {
+      return Promise.resolve();
+    },
     showStory(_card: StoryCard): Promise<void> {
       return Promise.resolve();
     },

@@ -321,6 +321,8 @@ export interface HudState {
     plates?: { left: number; total: number };
   } | null;
   tamePrompt: { name: string; progress: number; screenX: number; screenY: number } | null;
+  /** A curio in reach: what holding the tame button does, 0..1 progress. */
+  curioPrompt?: { name: string; text: string; progress: number; screenX: number; screenY: number } | null;
   enemies: {
     screenX: number;
     screenY: number;
@@ -394,6 +396,15 @@ export interface StageCard {
   wilds: readonly WildId[];
 }
 
+/** One slot of the combo book. Name and description are shown only once found. */
+export interface ComboEntry {
+  id: string;
+  name: string;
+  elements: readonly [Element, Element];
+  description: string;
+  found: boolean;
+}
+
 export interface UiSystem {
   /** "Press any key" screen, so the browser lets sound start before the title. Resolves on the first key, click or pad button. */
   showGate(): Promise<void>;
@@ -414,18 +425,21 @@ export interface UiSystem {
   updateHud(state: HudState): void;
   /** Resolves with the picked boon id. */
   chooseBoon(choices: Boon[]): Promise<string>;
-  banner(title: string, subtitle: string, tone: 'arena' | 'clear' | 'boss' | 'tame'): void;
+  banner(title: string, subtitle: string, tone: 'arena' | 'clear' | 'boss' | 'tame' | 'combo'): void;
   hint(text: string | null): void;
   showSummary(summary: RunSummary): Promise<'retry' | 'title' | 'next'>;
   /** Lines that advance by themselves; any key or tap moves on. Resolves when finished or skipped. */
   showStory(card: StoryCard): Promise<void>;
   /** Resolves null when the player goes back. */
   showStageMap(stages: StageCard[], current: StageId): Promise<StageId | null>;
+  /** Covers the whole view in indigo, or uncovers it. Resolves when the fade is over. */
+  fade(covered: boolean): Promise<void>;
   /** Toggles the pause and settings menu; resolves when it closes. */
   showPause(
     settings: Settings,
     team: PlayableId[],
-    boons?: Boon[]
+    boons?: Boon[],
+    combos?: ComboEntry[]
   ): Promise<{ action: 'resume' | 'restart' | 'title'; settings: Settings }>;
   damageVignette(strength: number): void;
   onSettingsChanged: ((settings: Settings) => void) | null;
