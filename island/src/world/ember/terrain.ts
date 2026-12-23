@@ -2,9 +2,14 @@ import * as THREE from 'three';
 import type { ChannelDef, EmberIsletDef, PathSeg, PoolSpot, SpringSpot } from './layout.ts';
 import {
   EMBER_CHANNELS,
+  EMBER_CURIO,
+  EMBER_ECHO,
+  EMBER_FORGE_SPOTS,
+  EMBER_HEARTH,
   EMBER_PATHS,
   EMBER_POOLS,
   EMBER_SPRINGS,
+  EMBER_STAIR,
   PATH_WIDTH,
   boundaryRadius,
   pathSegmentsFor,
@@ -25,8 +30,9 @@ export interface EmberTerrainView {
 }
 
 function buildGroundGeometry(def: EmberIsletDef, quality: 'high' | 'low'): THREE.BufferGeometry {
-  const segs = quality === 'high' ? 128 : 72;
-  const rings = quality === 'high' ? 3 : 2;
+  const spacing = quality === 'high' ? 0.72 : 1.24;
+  const segs = Math.min(240, Math.max(44, Math.ceil((Math.PI * 2 * def.radius) / spacing)));
+  const rings = Math.min(52, Math.max(8, Math.ceil((def.radius * 1.14) / spacing)));
   const verts: number[] = [0, 0, 0];
   const indices: number[] = [];
   for (let r = 1; r <= rings; r++) {
@@ -34,7 +40,7 @@ function buildGroundGeometry(def: EmberIsletDef, quality: 'high' | 'low'): THREE
     for (let s = 0; s < segs; s++) {
       const ang = (s / segs) * Math.PI * 2;
       const R = boundaryRadius(def.index, ang);
-      const rr = R * Math.pow(rf, 0.78);
+      const rr = R * rf;
       verts.push(Math.cos(ang) * rr, 0, Math.sin(ang) * rr);
     }
   }
@@ -68,17 +74,16 @@ function buildLipGeometry(def: EmberIsletDef, quality: 'high' | 'low'): THREE.Bu
   const idx: number[] = [];
   const rnd = mulberry32(4100 + def.index * 97);
   const circ = Math.PI * 2 * def.radius;
-  const colW = quality === 'high' ? 1.02 : 1.5;
-  const nCols = Math.max(24, Math.round(circ / colW));
-  const cTopA = new THREE.Color(0x6b5058);
-  const cTopB = new THREE.Color(0x8a655e);
-  const cTopC = new THREE.Color(0x4c3a45);
-  const cFaceA = new THREE.Color(0x4c3945);
-  const cFaceB = new THREE.Color(0x382a37);
-  const cFaceDeep = new THREE.Color(0x2b202d);
-  const cRimGlow = new THREE.Color(0x9a6c5e);
-  const cSkirtA = new THREE.Color(0x3b2a36);
-  const cSkirtB = new THREE.Color(0x261c28);
+  const colW = quality === 'high' ? 0.78 : 1.35;
+  const nCols = Math.max(28, Math.round(circ / colW));
+  const cTopLit = new THREE.Color(0x8a6d78);
+  const cTopMid = new THREE.Color(0x6b5564);
+  const cTopDark = new THREE.Color(0x514152);
+  const cFaceA = new THREE.Color(0x4a3b4c);
+  const cFaceB = new THREE.Color(0x372d3f);
+  const cFaceDeep = new THREE.Color(0x292134);
+  const cSkirtA = new THREE.Color(0x332941);
+  const cSkirtB = new THREE.Color(0x231c30);
   const tmp = new THREE.Color();
 
   const pushQuad = (
@@ -143,67 +148,52 @@ function buildLipGeometry(def: EmberIsletDef, quality: 'high' | 'low'): THREE.Bu
   for (let k = 0; k < nCols; k++) {
     const a0 = (k / nCols) * Math.PI * 2;
     const a1 = ((k + 1) / nCols) * Math.PI * 2;
-    const pad = (a1 - a0) * 0.08;
-    const aL = a0 - pad;
-    const aR = a1 + pad;
     const ac = (a0 + a1) * 0.5;
     const r1 = rnd();
     const r2 = rnd();
     const r3 = rnd();
-    const r4 = rnd();
-    const r5 = rnd();
-    const tall = r5 > 0.86 ? 0.2 + r2 * 0.2 : 0;
-    const topH = 0.03 + r1 * 0.13 + tall;
-    const bulge = r4 > 0.84 ? 0.16 + r2 * 0.12 : -0.02 + r3 * 0.08;
-    const bottomY = -1.35 - r3 * 0.55;
-    const RL = boundaryRadius(def.index, aL);
-    const RR = boundaryRadius(def.index, aR);
-    const rimDepth = 0.012 + r2 * 0.05;
+    const RL = boundaryRadius(def.index, a0);
+    const RR = boundaryRadius(def.index, a1);
+    const RM = boundaryRadius(def.index, ac);
+    const topH = 0.015 + r1 * 0.075;
+    const shoulder = 1.028 + r2 * 0.04;
+    const drop = 0.7 + r3 * 0.5;
     const p = {
-      inL: pt(aL, RL * 0.935, -0.03),
-      inR: pt(aR, RR * 0.935, -0.03),
-      tiL: pt(aL, RL * 0.962, topH + 0.015),
-      tiR: pt(aR, RR * 0.962, topH + 0.015),
-      toL: pt(aL, RL * 1.018 + bulge, topH + rimDepth),
-      toR: pt(aR, RR * 1.018 + bulge, topH + rimDepth),
-      chL: pt(aL, RL * 1.062 + bulge + 0.05, topH * 0.5 - 0.03),
-      chR: pt(aR, RR * 1.062 + bulge + 0.05, topH * 0.5 - 0.03),
-      boL: pt(aL, RL * 1.045 + bulge * 0.8, bottomY - r1 * 0.2),
-      boR: pt(aR, RR * 1.045 + bulge * 0.8, bottomY - r1 * 0.2),
+      tiL: pt(a0, RL * 0.992, topH),
+      tiR: pt(a1, RR * 0.992, topH),
+      toL: pt(a0, RL * shoulder, topH - 0.035),
+      toR: pt(a1, RR * shoulder, topH - 0.035),
+      soL: pt(a0, RL * (shoulder + 0.035), topH - drop * 0.5),
+      soR: pt(a1, RR * (shoulder + 0.035), topH - drop * 0.5),
+      boL: pt(a0, RM * (shoulder + 0.016), topH - drop),
+      boR: pt(a1, RM * (shoulder + 0.016), topH - drop),
     };
-
     tmp
-      .copy(cTopC)
-      .lerp(cTopA, 0.3 + 0.6 * r1)
-      .lerp(cTopB, Math.max(0, r2 - 0.55) * 0.7);
-    const topShift = 0.86 + 0.28 * r3;
-    const topIn = tmp.clone().multiplyScalar(0.82);
-    const topOut = tmp.clone().multiplyScalar(1.04 * topShift);
-    const topCh = tmp.clone().lerp(cFaceA, 0.5).multiplyScalar(0.9);
+      .copy(cTopDark)
+      .lerp(cTopMid, r2)
+      .lerp(cTopLit, Math.max(0, r3 - 0.5) * 0.9);
+    const topIn = tmp.clone().multiplyScalar(0.88);
+    const topOut = tmp.clone().multiplyScalar(1.03);
     const faceTop = cFaceA
       .clone()
-      .lerp(cFaceB, r2)
-      .multiplyScalar(0.88 + 0.22 * r3);
-    const faceBot = cFaceDeep.clone().lerp(cFaceB, r1 * 0.6);
-    const ch0 = topCh;
-    const ch1 = faceTop.clone().lerp(cRimGlow, 0.22 * r4);
-
-    pushQuad(p.inL, p.tiL, p.tiR, p.inR, topIn, topIn, topIn, topIn);
+      .lerp(cFaceB, r1)
+      .multiplyScalar(0.9 + 0.22 * r2);
+    const faceMid = cFaceB.clone().lerp(cFaceDeep, r3 * 0.7);
+    const faceBot = cFaceDeep.clone().multiplyScalar(0.85 + 0.25 * r1);
     pushQuad(p.tiL, p.toL, p.toR, p.tiR, topIn, topOut, topOut, topIn);
-    pushQuad(p.toL, p.chL, p.chR, p.toR, topOut, ch0, ch1, topOut);
-    pushQuad(p.chL, p.boL, p.boR, p.chR, ch1, faceBot, faceBot, ch1);
-    void ac;
+    pushQuad(p.toL, p.soL, p.soR, p.toR, topOut, faceTop, faceTop, topOut);
+    pushQuad(p.soL, p.boL, p.boR, p.soR, faceMid, faceBot, faceBot, faceMid);
   }
 
-  // inward-tapering under-skirt joining the column bases to the hanging rock
+  // inward-tapering under-skirt joining the faceted rim wall to the hanging rock
   const skirtRows: [number, number, number][] = [
-    [1.04, 0.0, 0],
-    [1.02, -1.55, 1],
-    [0.955, -2.45, 2],
-    [0.84, -3.1, 3],
+    [1.036, -0.95, 0],
+    [1.0, -1.75, 1],
+    [0.94, -2.5, 2],
+    [0.84, -3.15, 3],
   ];
   const segs = quality === 'high' ? 72 : 40;
-  const skirtCols = [cFaceB, cSkirtA, cSkirtB, cSkirtB];
+  const skirtCols = [cFaceDeep, cSkirtA, cSkirtB, cSkirtB];
   for (let r = 0; r < skirtRows.length - 1; r++) {
     const [m0, y0] = skirtRows[r]!;
     const [m1, y1] = skirtRows[r + 1]!;
@@ -212,8 +202,8 @@ function buildLipGeometry(def: EmberIsletDef, quality: 'high' | 'low'): THREE.Bu
       const a1 = ((s + 1) / segs) * Math.PI * 2;
       const R0 = boundaryRadius(def.index, a0);
       const R1 = boundaryRadius(def.index, a1);
-      const wob0 = 1 + 0.03 * Math.sin(a0 * 7 + def.phase * 2);
-      const wob1 = 1 + 0.03 * Math.sin(a1 * 7 + def.phase * 2);
+      const wob0 = 1 + 0.035 * Math.sin(a0 * 7 + def.phase * 2);
+      const wob1 = 1 + 0.035 * Math.sin(a1 * 7 + def.phase * 2);
       const p0: [number, number, number] = [Math.cos(a0) * R0 * m0 * wob0, y0, Math.sin(a0) * R0 * m0 * wob0];
       const p1: [number, number, number] = [Math.cos(a1) * R1 * m0 * wob1, y0, Math.sin(a1) * R1 * m0 * wob1];
       const p2: [number, number, number] = [Math.cos(a0) * R0 * m1 * wob0, y1, Math.sin(a0) * R0 * m1 * wob0];
@@ -396,6 +386,19 @@ function createGroundMaterial(
     const s: SpringSpot | undefined = EMBER_SPRINGS[def.index]?.[k];
     springs.push(s ? new THREE.Vector3(s.x, s.z, s.r) : new THREE.Vector3(0, 0, 0));
   }
+  const driftSpots: { x: number; z: number; r: number }[] = [];
+  for (const f of EMBER_FORGE_SPOTS) if (f.islet === def.index) driftSpots.push({ x: f.x, z: f.z, r: f.radius });
+  for (const c of EMBER_CURIO) if (c.islet === def.index) driftSpots.push({ x: c.x, z: c.z, r: 1.5 });
+  if (def.index === 0) {
+    driftSpots.push({ x: EMBER_ECHO.x, z: EMBER_ECHO.z, r: 1.5 });
+    driftSpots.push({ x: EMBER_STAIR.x, z: EMBER_STAIR.z, r: 2.0 });
+  }
+  if (def.index === 4) driftSpots.push({ x: EMBER_HEARTH.x, z: EMBER_HEARTH.z, r: 5.0 });
+  const drifts: THREE.Vector3[] = [];
+  for (let k = 0; k < 10; k++) {
+    const d = driftSpots[k];
+    drifts.push(d ? new THREE.Vector3(d.x, d.z, d.r) : new THREE.Vector3(0, 0, 0));
+  }
 
   const mat = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: getGradientMap() });
   const uniforms: Record<string, THREE.IUniform> = {
@@ -420,6 +423,7 @@ function createGroundMaterial(
     uChannelCount: { value: EMBER_CHANNELS[def.index]?.length ?? 0 },
     uSprings: { value: springs },
     uSpringCount: { value: EMBER_SPRINGS[def.index]?.length ?? 0 },
+    uDrifts: { value: drifts },
   };
 
   mat.onBeforeCompile = (shader) => {
@@ -428,7 +432,30 @@ function createGroundMaterial(
       .replace(
         '#include <common>',
         `#include <common>
-varying vec3 vWPos;`
+varying vec3 vWPos;
+${emberNoiseGLSL}
+float emberGroundLift(vec2 p) {
+  vec2 hq = emberRot2(p) * 0.62 + vec2(0.37, 0.11);
+  vec2 hs = vec2(1.0, 1.7320508);
+  vec2 ha = mod(hq, hs) - hs * 0.5;
+  vec2 hb = mod(hq - vec2(0.5, 0.8660254), hs) - hs * 0.5;
+  vec2 gv = dot(ha, ha) < dot(hb, hb) ? ha : hb;
+  vec2 hcell = floor(hq - gv + 0.5);
+  float r1 = emberHash21(hcell + 2.3);
+  float r2 = emberHash21(hcell + 8.1);
+  float lift = (r1 - 0.5) * 0.055;
+  lift += smoothstep(0.76, 0.92, r2) * 0.032;
+  lift -= smoothstep(0.76, 0.92, 1.0 - r2) * 0.028;
+  return lift;
+}`
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+{
+  vec2 gp = (modelMatrix * vec4(transformed, 1.0)).xz;
+  transformed.y += emberGroundLift(gp);
+}`
       )
       .replace(
         '#include <project_vertex>',
@@ -461,6 +488,7 @@ uniform vec4 uChannels[3];
 uniform int uChannelCount;
 uniform vec3 uSprings[3];
 uniform int uSpringCount;
+uniform vec3 uDrifts[10];
 varying vec3 vWPos;
 vec3 emberGroundGlow = vec3(0.0);
 ${emberNoiseGLSL}
@@ -540,20 +568,24 @@ vec3 emberGround(vec2 p, out vec3 glow) {
   float lb = smoothstep(0.06, 0.94, lbRaw * 1.08 + spreadN * 0.24);
   float calm = smoothstep(uClearR * 0.42, uClearR * 1.1, dc);
 
-  const vec3 cAshDark = ${glslHex(0x3c3747)};
-  const vec3 cAshMid = ${glslHex(0x524b60)};
-  const vec3 cAshLight = ${glslHex(0x6b6379)};
-  const vec3 cAshEdge = ${glslHex(0x8e8499)};
-  const vec3 cHealDark = ${glslHex(0x26222d)};
-  const vec3 cHealMid = ${glslHex(0x3a2d37)};
-  const vec3 cHealLight = ${glslHex(0x513c46)};
-  const vec3 cHealEdge = ${glslHex(0x73565a)};
-  const vec3 cJointB = ${glslHex(0x393446)};
-  const vec3 cJointH = ${glslHex(0x19131d)};
-  const vec3 cSeamRed = ${glslHex(0xa83426)};
-  const vec3 cSeamRedGlow = ${glslHex(0xd0422a)};
+  const vec3 cAshDark = ${glslHex(0x373346)};
+  const vec3 cAshMid = ${glslHex(0x4a455c)};
+  const vec3 cAshLight = ${glslHex(0x635e78)};
+  const vec3 cAshEdge = ${glslHex(0x938ba4)};
+  const vec3 cAshShadow = ${glslHex(0x292637)};
+  const vec3 cHealDark = ${glslHex(0x252034)};
+  const vec3 cHealMid = ${glslHex(0x322b3f)};
+  const vec3 cHealLight = ${glslHex(0x443a4f)};
+  const vec3 cHealEdge = ${glslHex(0x77616f)};
+  const vec3 cHealPlum = ${glslHex(0x2b213a)};
+  const vec3 cJointB = ${glslHex(0x272333)};
+  const vec3 cJointH = ${glslHex(0x15111c)};
+  const vec3 cSeamMaroon = ${glslHex(0x5c2e49)};
+  const vec3 cSeamMaroonGlow = ${glslHex(0x894268)};
   const vec3 cSeamAmber = ${glslHex(0xffb04a)};
   const vec3 cSeamGold = ${glslHex(0xffd27a)};
+  const vec3 cMossDark = ${glslHex(0x2e5943)};
+  const vec3 cMossLight = ${glslHex(0x79b163)};
 
   // ---- hexagonal basalt columns ----
   vec2 hq = emberRot2(p) * 0.62 + vec2(0.37, 0.11);
@@ -567,55 +599,110 @@ vec3 emberGround(vec2 p, out vec3 glow) {
   float hrand3 = emberHash21(hcell + 17.5);
   float hd = max(abs(gv.x), abs(gv.x) * 0.5 + abs(gv.y) * 0.8660254);
   float edge = 0.5 - hd;
-  float bevel = smoothstep(0.0, 0.085, edge);
-  float topLift = smoothstep(0.012, 0.105, edge);
-  float facet = clamp(0.5 + (gv.x * 0.5 + gv.y * 0.45) * 1.4, 0.0, 1.0);
+  float fw = fwidth(edge);
+  vec2 sun2 = vec2(-0.628, 0.778);
+  vec2 edgeDir = normalize(gv + vec2(1e-5, 0.0));
+  float litSide = clamp(0.5 + dot(edgeDir, sun2) * 0.95, 0.0, 1.0);
+  float facet = clamp(0.5 + dot(gv, sun2) * 1.45, 0.0, 1.0);
+  float bevel = smoothstep(0.0, 0.06, edge);
+  float bevelBand = smoothstep(0.025, 0.07, edge) * (1.0 - smoothstep(0.07, 0.14, edge));
+  float innerShade = (1.0 - smoothstep(0.0, 0.05, edge)) * 0.42;
+  float liftTone = (smoothstep(0.62, 0.86, hrand2) - smoothstep(0.62, 0.86, 1.0 - hrand2)) * 0.13;
 
-  vec3 healCol = mix(cHealDark, cHealMid, smoothstep(0.1, 0.74, hrand));
-  healCol = mix(healCol, cHealLight, smoothstep(0.55, 0.95, hrand2) * 0.62);
-  healCol = mix(healCol, ${glslHex(0x2f2a3b)}, (1.0 - smoothstep(0.25, 0.8, hrand)) * 0.24);
-  healCol *= 0.86 + 0.24 * hrand3;
-  healCol *= 0.84 + 0.3 * facet;
-  healCol = mix(healCol, cHealEdge, topLift * (0.16 + 0.22 * hrand2));
-  healCol *= 0.94 + 0.12 * bevel;
+  vec3 healCol = mix(cHealDark, cHealMid, smoothstep(0.05, 0.85, hrand));
+  healCol = mix(healCol, cHealLight, smoothstep(0.5, 0.95, hrand3) * 0.58);
+  healCol = mix(healCol, cHealPlum, smoothstep(0.5, 0.95, hrand2) * 0.36);
+  healCol *= 0.84 + 0.26 * hrand3 + liftTone;
+  healCol *= 0.8 + 0.32 * facet;
+  healCol = mix(healCol, cHealDark * 0.68, innerShade);
+  healCol = mix(healCol, cHealEdge, bevelBand * (0.2 + 0.5 * litSide) * (0.55 + 0.45 * hrand2));
+  healCol *= 0.95 + 0.1 * bevel;
 
-  vec3 ashCol = mix(cAshDark, cAshMid, smoothstep(0.1, 0.74, hrand));
-  ashCol = mix(ashCol, cAshLight, smoothstep(0.55, 0.95, hrand2) * 0.58);
-  ashCol *= 0.87 + 0.22 * hrand3;
-  ashCol *= 0.86 + 0.26 * facet;
-  ashCol = mix(ashCol, cAshEdge, topLift * (0.15 + 0.2 * hrand2));
-  float ashDrift = smoothstep(0.4, 0.74, n1 * 0.62 + n2 * 0.38);
-  vec3 driftCol = mix(${glslHex(0x6e6780)}, ${glslHex(0x9e95a8)}, smoothstep(0.25, 0.82, n3 * 0.45 + n2 * 0.55));
-  ashCol = mix(ashCol, driftCol, ashDrift * 0.66);
+  vec3 ashCol = mix(cAshDark, cAshMid, smoothstep(0.05, 0.85, hrand));
+  ashCol = mix(ashCol, cAshLight, smoothstep(0.5, 0.95, hrand3) * 0.56);
+  ashCol = mix(ashCol, cAshShadow, smoothstep(0.55, 0.95, 1.0 - hrand2) * 0.35);
+  ashCol *= 0.85 + 0.25 * hrand3 + liftTone;
+  ashCol *= 0.8 + 0.34 * facet;
+  ashCol = mix(ashCol, cAshShadow * 0.8, innerShade);
+  ashCol = mix(ashCol, cAshEdge, bevelBand * (0.2 + 0.5 * litSide) * (0.55 + 0.45 * hrand2));
+  ashCol *= 0.95 + 0.1 * bevel;
+
+  // soft ash drifts in the lee of props
+  float driftMask = 0.0;
+  vec2 leeDir = vec2(0.628, -0.778);
+  vec2 leePerp = vec2(0.778, 0.628);
+  for (int k = 0; k < 10; k++) {
+    vec3 dr = uDrifts[k];
+    if (dr.z <= 0.01) continue;
+    vec2 rel = p - dr.xy;
+    float al = dot(rel, leeDir);
+    float pe = dot(rel, leePerp);
+    vec2 el = vec2(al / (dr.z * 1.65 + 0.9), pe / (dr.z * 0.95 + 0.55));
+    float dd = length(el);
+    float dn = 0.72 + 0.52 * n3;
+    driftMask = max(driftMask, 1.0 - smoothstep(0.25, 1.15, dd / dn));
+  }
+  driftMask *= 0.5 + 0.5 * emberNoise(p * 1.7 + vec2(1.3, 4.2));
+  vec3 driftBl = mix(${glslHex(0x716b85)}, ${glslHex(0x9892a8)}, smoothstep(0.25, 0.82, n3 * 0.45 + n2 * 0.55));
+  vec3 driftHl = mix(${glslHex(0x746470)}, ${glslHex(0xa69097)}, smoothstep(0.25, 0.82, n3 * 0.45 + n2 * 0.55));
+  float ashDrift = smoothstep(0.42, 0.76, n1 * 0.62 + n2 * 0.38);
+  ashCol = mix(ashCol, driftBl, max(ashDrift * 0.5, driftMask * 0.72));
+  healCol = mix(healCol, driftHl, driftMask * 0.58);
 
   vec3 col = mix(ashCol, healCol, lb);
 
-  // ---- dark joints and sparse glowing fissures ----
-  float fw = fwidth(edge);
+  // ---- dark joints and connected glowing seam runs ----
   float seam = 1.0 - smoothstep(0.0, 0.022 + fw * 0.85, edge);
-  col = mix(col, mix(cJointB, cJointH, lb), seam * 0.86);
+  col = mix(col, mix(cJointB, cJointH, lb), seam * 0.9);
 
-  float glowLine = 1.0 - smoothstep(0.0, 0.012 + fw * 0.7, edge);
-  float crackField = abs(emberFbm(emberRot2(p * 0.52) + vec2(5.0, 1.0)) * 2.0 - 1.0);
-  float crack = 1.0 - smoothstep(0.006, 0.024 + fwidth(crackField) * 0.7, crackField);
-  float crackMask = smoothstep(0.5, 0.78, n2 + 0.12);
+  float nearPool = 0.0;
+  for (int k = 0; k < 3; k++) {
+    if (k >= uPoolCount) break;
+    vec3 pl = uPools[k];
+    float d = distance(p, pl.xy);
+    nearPool = max(nearPool, 1.0 - smoothstep(pl.z + 0.3, pl.z + 2.9, d));
+  }
+  float nearChannel = 0.0;
+  for (int k = 0; k < 3; k++) {
+    if (k >= uChannelCount) break;
+    vec4 ch = uChannels[k];
+    vec2 ba = ch.zw - ch.xy;
+    float h = clamp(dot(p - ch.xy, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0);
+    float dist = length(p - (ch.xy + ba * h));
+    nearChannel = max(nearChannel, 1.0 - smoothstep(1.05, 2.4, dist));
+  }
+  float rimZone = smoothstep(0.58, 0.94, dc / max(uIsletRadius[ii], 1.0));
+  float springZone = 0.0;
+  for (int k = 0; k < 3; k++) {
+    if (k >= uSpringCount) break;
+    vec3 sp = uSprings[k];
+    springZone = max(springZone, 1.0 - smoothstep(sp.z, sp.z + 2.1, distance(p, sp.xy)));
+  }
+  float clusterF = emberFbm(emberRot2(p * 0.33) + vec2(6.1, 2.7));
+  float node = nearPool * 1.35 + nearChannel * 0.7 + rimZone * 0.95 + (clusterF - 0.5) * 0.58 - 0.62;
+  float cellLit = smoothstep(0.02, 0.2, node + (hrand2 - 0.5) * 0.18);
+  float glowLine = 1.0 - smoothstep(0.0, 0.014 + fw * 0.7, edge);
+  float glowHalo = 1.0 - smoothstep(0.0, 0.075 + fw * 0.5, edge);
+  float litMask = cellLit * mix(0.86, 1.0, hrand3);
+  float pulseB = 0.68 + 0.32 * sin(uTime * 0.85 + p.x * 0.31 + p.y * 0.27 + clusterF * 5.0);
+  float pulseH = 0.74 + 0.26 * sin(uTime * 1.35 + p.x * 0.42 + p.y * 0.23 + clusterF * 4.0);
 
-  // blighted: angry dark-red seams in a few places
-  float redSel = smoothstep(0.46, 0.8, n1 * 0.55 + hrand3 * 0.45);
-  float pulseB = 0.62 + 0.38 * sin(uTime * 2.2 + p.x * 0.37 + p.y * 0.29 + n1 * 5.0);
-  float redLine = max(glowLine * redSel, crack * smoothstep(0.42, 0.74, n2 + 0.12) * 0.9) * mix(0.2, 1.0, calm);
-  col = mix(col, ${glslHex(0x471b25)}, glowLine * redSel * (1.0 - lb) * 0.8 * mix(0.3, 1.0, calm));
-  col = mix(col, cSeamRed, redLine * (1.0 - lb) * 0.82);
-  glow += cSeamRedGlow * redLine * (1.0 - lb) * pulseB * 0.55;
+  col = mix(col, cSeamMaroon * 0.72, glowHalo * litMask * (1.0 - lb) * 0.2);
+  col = mix(col, cSeamMaroon, glowLine * litMask * (1.0 - lb) * 0.86);
+  glow += cSeamMaroonGlow * glowLine * litMask * (1.0 - lb) * pulseB * 0.24;
 
-  // healed: thin amber seams
-  float ambSel = smoothstep(0.55, 0.85, emberFbm(emberRot2(p * 0.3) + vec2(8.0, 2.0)) * 0.55 + hrand3 * 0.45);
-  float pulseH = 0.76 + 0.24 * sin(uTime * 1.5 + p.x * 0.5 + n1 * 4.0);
-  float ambLine = max(glowLine * ambSel, crack * crackMask * (0.55 + 0.45 * hrand2)) * mix(0.18, 1.0, calm);
-  col = mix(col, ${glslHex(0x6a3e2c)}, glowLine * ambSel * lb * 0.55 * mix(0.3, 1.0, calm));
-  col = mix(col, cSeamAmber, ambLine * lb * 0.72);
-  col = mix(col, cSeamGold, crack * lb * smoothstep(0.55, 0.85, hrand2) * 0.35 * calm);
-  glow += cSeamAmber * ambLine * lb * pulseH * 0.44;
+  col = mix(col, ${glslHex(0x8a5636)} * 0.72, glowHalo * litMask * lb * 0.17);
+  col = mix(col, mix(cSeamAmber, cSeamGold, smoothstep(0.55, 0.95, hrand2)), glowLine * litMask * lb * 0.86);
+  col = mix(col, cSeamGold, glowLine * litMask * lb * smoothstep(0.6, 0.9, hrand3) * 0.32);
+  glow += cSeamAmber * (glowLine * 0.85 + glowHalo * 0.12) * litMask * lb * pulseH * 0.42;
+
+  // moss creeping along healed joints near the rim and springs
+  float mossN = emberFbm(emberRot2(p * 0.52) + vec2(11.0, 3.0));
+  float mossMask = smoothstep(0.43, 0.7, mossN * 0.62 + rimZone * 0.5 + springZone * 0.5) * smoothstep(0.22, 0.75, lb);
+  float mossEdge = 1.0 - smoothstep(0.0, 0.11 + fw, edge);
+  vec3 mossCol = mix(cMossDark, cMossLight, smoothstep(0.3, 0.85, emberNoise(p * 2.7)));
+  col = mix(col, mossCol, mossMask * max(mossEdge, 0.0) * 0.86);
+  col = mix(col, mossCol * 0.78, mossMask * smoothstep(0.72, 0.88, mossN) * 0.32);
 
   // tiny mica flecks and warm sparks
   vec2 fg = emberRot2(p) * 2.75;
@@ -626,8 +713,8 @@ vec3 emberGround(vec2 p, out vec3 glow) {
   float fd = length(ff - fpos);
   float fAA = fwidth(fd) * 1.1 + 0.01;
   float fleck = (1.0 - smoothstep(0.022, 0.055 + fAA, fd)) * step(0.92, fh);
-  col = mix(col, mix(${glslHex(0x9e96ad)}, ${glslHex(0xffd28a)}, lb), fleck * 0.42);
-  glow += ${glslHex(0xffb85a)} * fleck * lb * 0.3;
+  col = mix(col, mix(${glslHex(0xa39bb4)}, ${glslHex(0xffd28a)}, lb), fleck * 0.4);
+  glow += ${glslHex(0xffb85a)} * fleck * lb * 0.28;
 
   // ---- worn stone path ----
   float pAlong;
@@ -654,8 +741,8 @@ vec3 emberGround(vec2 p, out vec3 glow) {
   vec3 stoneB = mix(${glslHex(0x6e667c)}, ${glslHex(0x9a91a6)}, stoneH);
   stoneB = mix(stoneB, ${glslHex(0xbdb3c2)}, innerBevel * 0.3);
   stoneB *= 0.94 + 0.1 * emberNoise(p * 3.1 + stoneH * 7.0);
-  vec3 stoneHv = mix(${glslHex(0x544049)}, ${glslHex(0x7c5d58)}, stoneH);
-  stoneHv = mix(stoneHv, ${glslHex(0xa57d68)}, innerBevel * 0.42);
+  vec3 stoneHv = mix(${glslHex(0x3f3448)}, ${glslHex(0x5c4c60)}, stoneH);
+  stoneHv = mix(stoneHv, ${glslHex(0x8a6f7c)}, innerBevel * 0.42);
   vec3 stoneCol = mix(stoneB, stoneHv, lb);
   vec3 jointCol = mix(${glslHex(0x3e394c)}, ${glslHex(0x231b25)}, lb);
   float border = smoothstep(halfW - 0.24, halfW - 0.04, edgeD);
@@ -839,6 +926,11 @@ vec3 emberGround(vec2 p, out vec3 glow) {
     col = mix(col, water, puddle * 0.94);
   }
 
+  float basinSpill = nearPool * (1.0 - max(poolIn, groove));
+  col = mix(col, col * 1.08 + ${glslHex(0xffbd86)} * 0.1, basinSpill * 0.55);
+  glow += ${glslHex(0xffa45c)} * nearPool * nearPool * 0.03 * (1.0 - max(poolIn, groove));
+  float coolShade = smoothstep(0.3, 0.75, emberFbm(emberRot2(p * 0.21) + vec2(2.4, 9.3)));
+  col = mix(col, col * vec3(0.86, 0.84, 1.08), coolShade * 0.35);
   float edgeAO = smoothstep(0.8, 1.02, dc / max(uIsletRadius[ii], 1.0)) * 0.24;
   col *= 1.0 - edgeAO * (0.7 + 0.3 * n1);
   return col;

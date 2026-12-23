@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { EMBER_CENTER_X, EMBER_CENTER_Z, EMBER_CURIO, EMBER_ISLET_DEFS, EMBER_SPRINGS } from './layout.ts';
 import { EMBER_UNIFORMS, emberBloomUniformDecl, emberFunctions, emberNoiseGLSL, glslHex } from './uniforms.ts';
 import { mulberry32 } from '../noise.ts';
+import { getGradientMap } from '../toon.ts';
 
 export const EMBER_LAVA_Y = -20;
 
@@ -264,7 +265,15 @@ function createLavaSea(fallBases: THREE.Vector3[]): THREE.Mesh {
   return mesh;
 }
 
-function createMistSheet(y: number, colorA: number, colorB: number, alpha: number, scale: number): THREE.Mesh {
+function createMistSheet(
+  y: number,
+  colorA: number,
+  colorB: number,
+  alpha: number,
+  scale: number,
+  driftSpeed = 0.014,
+  seed = 0
+): THREE.Mesh {
   const geo = new THREE.PlaneGeometry(520, 520, 1, 1);
   geo.rotateX(-Math.PI / 2);
   geo.translate(EMBER_CENTER_X, y, EMBER_CENTER_Z);
@@ -273,7 +282,13 @@ function createMistSheet(y: number, colorA: number, colorB: number, alpha: numbe
     depthWrite: false,
     side: THREE.DoubleSide,
     fog: false,
-    uniforms: { uTime: EMBER_UNIFORMS.uTime, uAlpha: { value: alpha }, uScale: { value: scale } },
+    uniforms: {
+      uTime: EMBER_UNIFORMS.uTime,
+      uAlpha: { value: alpha },
+      uScale: { value: scale },
+      uDrift: { value: driftSpeed },
+      uSeed: { value: seed },
+    },
     vertexShader: /* glsl */ `
       varying vec3 vWPos;
       void main() {
@@ -286,13 +301,15 @@ function createMistSheet(y: number, colorA: number, colorB: number, alpha: numbe
       uniform float uTime;
       uniform float uAlpha;
       uniform float uScale;
+      uniform float uDrift;
+      uniform float uSeed;
       varying vec3 vWPos;
       ${emberNoiseGLSL}
       const vec3 cA = ${glslHex(colorA)};
       const vec3 cB = ${glslHex(colorB)};
       void main() {
-        vec2 p = vWPos.xz * uScale;
-        vec2 drift = vec2(uTime * 0.014, uTime * 0.007);
+        vec2 p = vWPos.xz * uScale + vec2(uSeed * 3.7, uSeed * 1.9);
+        vec2 drift = vec2(uTime * uDrift, uTime * uDrift * 0.52);
         vec2 heat = vec2(sin(p.y * 7.0 + uTime * 1.3), sin(p.x * 6.0 - uTime * 1.1)) * 0.02;
         float n = emberFbm(emberRot2(p + heat) * 1.2 + drift) * 0.6 + emberFbm(p * 2.3 - drift * 1.5) * 0.4;
         float cloud = smoothstep(0.46, 0.82, n);
@@ -460,7 +477,7 @@ function createAshAndSparks(quality: 'high' | 'low'): { ash: THREE.Points; spark
   return { ash, sparks };
 }
 
-function createSpringSteam(): THREE.Mesh {
+function createSpringSteam(quality: 'high' | 'low'): THREE.Mesh {
   const centers: { x: number; y: number; z: number; islet: number; r: number; always: number }[] = [];
   for (let i = 0; i < EMBER_SPRINGS.length; i++) {
     for (const s of EMBER_SPRINGS[i]!) {
@@ -470,7 +487,7 @@ function createSpringSteam(): THREE.Mesh {
   for (const cur of EMBER_CURIO) {
     if (cur.kind === 'spring') centers.push({ x: cur.x, y: 0.1, z: cur.z, islet: cur.islet, r: 1.15, always: 1 });
   }
-  const puffs = 4;
+  const puffs = quality === 'high' ? 6 : 4;
   const total = centers.length * puffs;
   const pos = new Float32Array(total * 4 * 3);
   const corner = new Float32Array(total * 4 * 2);
@@ -525,7 +542,7 @@ function createSpringSteam(): THREE.Mesh {
         float bloom = aMeta.w > 0.5 ? 1.0 : emberLocalBloom(position.xz, idx);
         float phase = aMeta.y;
         float t = fract(uTime * 0.075 + phase);
-        float size = (0.62 + t * 1.75) * (1.2 + aMeta.z * 0.5);
+        float size = (0.5 + t * 1.4) * (1.15 + aMeta.z * 0.5);
         vec3 center = position + vec3(sin(t * 3.0 + aMeta.z * 9.0) * 0.35, 0.25 + t * 2.3, cos(t * 2.6 + aMeta.z * 7.0) * 0.3);
         vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
         vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
@@ -547,9 +564,9 @@ function createSpringSteam(): THREE.Mesh {
         float d = length(q * vec2(1.0, 1.15));
         float n = emberFbm(vUv * 3.2 + vec2(vSeed * 5.0, -uTime * 0.22));
         float puff = (1.0 - smoothstep(0.12, 0.5, d)) * smoothstep(0.22, 0.68, n);
-        float a = puff * vAlpha * 1.35;
+        float a = puff * vAlpha * 0.58;
         if (a < 0.008) discard;
-        vec3 col = mix(${glslHex(0xe8fff8)}, ${glslHex(0xfff1e2)}, smoothstep(0.3, 0.8, n));
+        vec3 col = mix(${glslHex(0xcdece4)}, ${glslHex(0xf3e4d6)}, smoothstep(0.3, 0.8, n));
         gl_FragColor = vec4(col, a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -564,6 +581,120 @@ function createSpringSteam(): THREE.Mesh {
   return mesh;
 }
 
+function createDarkIslands(quality: 'high' | 'low'): THREE.Mesh {
+  const rnd = mulberry32(8842);
+  const pos: number[] = [];
+  const cols: number[] = [];
+  const cBase = new THREE.Color(0x241d2c);
+  const cMid = new THREE.Color(0x392d3b);
+  const cTop = new THREE.Color(0x56414a);
+  const cWarm = new THREE.Color(0x8a5340);
+  const cCool = new THREE.Color(0x40354f);
+  const count = quality === 'high' ? 16 : 8;
+  const seeds: { x: number; z: number; R: number }[] = [];
+  const offsets = [-0.55, 0.55, 0, -1.05, 1.05];
+  for (const d of EMBER_ISLET_DEFS) {
+    for (let k = 0; k < (quality === 'high' ? 2 : 1); k++) {
+      for (let t = 0; t < 6; t++) {
+        const ang = -Math.PI / 2 + offsets[(k * 2 + t) % offsets.length]! + (rnd() - 0.5) * 0.18;
+        const dist = d.radius + 5 + rnd() * 8;
+        const x = d.x + Math.cos(ang) * dist;
+        const z = d.z + Math.sin(ang) * dist;
+        const R = 1.8 + rnd() * 2.6;
+        let ok = true;
+        for (const o of EMBER_ISLET_DEFS) {
+          if (Math.hypot(x - o.x, z - o.z) < o.radius * 1.02 + R + 1.0) {
+            ok = false;
+            break;
+          }
+        }
+        if (ok) {
+          seeds.push({ x, z, R });
+          break;
+        }
+      }
+    }
+  }
+  for (let i = 0; i < 28 && seeds.length < count; i++) {
+    const ang = rnd() * Math.PI * 2;
+    const rad = 14 + Math.pow(rnd(), 0.8) * 36;
+    const x = EMBER_CENTER_X + Math.cos(ang) * rad;
+    const z = EMBER_CENTER_Z + Math.sin(ang) * rad;
+    const R = 2.1 + rnd() * 3.2;
+    let ok = true;
+    for (const d of EMBER_ISLET_DEFS) {
+      if (Math.hypot(x - d.x, z - d.z) < d.radius * 1.02 + R + 1.2) {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) seeds.push({ x, z, R });
+  }
+  for (const sd of seeds) {
+    const x = sd.x;
+    const z = sd.z;
+    const R = sd.R;
+    const h = 0.45 + rnd() * 1.15;
+    const sides = 9;
+    const seed = rnd() * 9;
+    const ringA: [number, number, number][] = [];
+    const ringB: [number, number, number][] = [];
+    const ringC: [number, number, number][] = [];
+    for (let s = 0; s < sides; s++) {
+      const a = (s / sides) * Math.PI * 2 + seed;
+      const lump = 1 + 0.14 * Math.sin(a * 3 + seed) + 0.08 * Math.sin(a * 5 - seed);
+      ringA.push([x + Math.cos(a) * R * lump, EMBER_LAVA_Y - 0.45, z + Math.sin(a) * R * lump]);
+      ringB.push([
+        x + Math.cos(a + 0.18) * R * 0.78 * lump,
+        EMBER_LAVA_Y + h * 0.62,
+        z + Math.sin(a + 0.18) * R * 0.78 * lump,
+      ]);
+      ringC.push([
+        x + Math.cos(a + 0.32) * R * 0.42 * lump,
+        EMBER_LAVA_Y + h,
+        z + Math.sin(a + 0.32) * R * 0.42 * lump,
+      ]);
+    }
+    const peak: [number, number, number] = [
+      x + Math.cos(seed) * R * 0.1,
+      EMBER_LAVA_Y + h * 1.06,
+      z + Math.sin(seed) * R * 0.1,
+    ];
+    const pushTri = (
+      a: [number, number, number],
+      b: [number, number, number],
+      c: [number, number, number],
+      col: THREE.Color
+    ): void => {
+      const shade = 0.86 + 0.22 * Math.sin(seed + pos.length * 0.07);
+      const cc = col.clone().multiplyScalar(shade);
+      pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+      for (let k = 0; k < 3; k++) cols.push(cc.r, cc.g, cc.b);
+    };
+    for (let s = 0; s < sides; s++) {
+      const s1 = (s + 1) % sides;
+      const mid = cBase.clone().lerp(cMid, 0.35 + 0.4 * rnd());
+      const top = cMid.clone().lerp(rnd() < 0.25 ? cWarm : cTop, 0.55 + 0.3 * rnd());
+      if (rnd() < 0.2) mid.lerp(cCool, 0.45);
+      pushTri(ringA[s]!, ringA[s1]!, ringB[s1]!, mid);
+      pushTri(ringA[s]!, ringB[s1]!, ringB[s]!, mid);
+      pushTri(ringB[s]!, ringB[s1]!, ringC[s1]!, top);
+      pushTri(ringB[s]!, ringC[s1]!, ringC[s]!, top);
+      pushTri(ringC[s]!, ringC[s1]!, peak, top);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: getGradientMap() });
+  (mat as THREE.MeshToonMaterial & { flatShading: boolean }).flatShading = true;
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = 'ember_dark_islands';
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
 export function createEmberEnvironment(quality: 'high' | 'low'): EmberEnvironmentView {
   const root = new THREE.Group();
   root.name = 'ember_environment';
@@ -574,14 +705,21 @@ export function createEmberEnvironment(quality: 'high' | 'low'): EmberEnvironmen
   const lava = createLavaSea(fallBases);
   root.add(lava);
 
-  const mistLow = createMistSheet(EMBER_LAVA_Y + 3.2, 0xf6b29a, 0xffe0bc, 0.2, 0.03);
-  const mistHigh = createMistSheet(-6.5, 0xe9a7b0, 0xffd9c2, 0.08, 0.022);
+  const islands = createDarkIslands(quality);
+  root.add(islands);
+
+  const mistLow = createMistSheet(EMBER_LAVA_Y + 3.2, 0xf6b29a, 0xffe0bc, 0.2, 0.03, 0.014, 0.4);
+  const mistHigh = createMistSheet(-6.5, 0xe9a7b0, 0xffd9c2, 0.08, 0.022, 0.02, 1.1);
   root.add(mistLow, mistHigh);
+  if (quality === 'high') {
+    const smoke = createMistSheet(EMBER_LAVA_Y + 6.4, 0x705768, 0xe2a48c, 0.15, 0.048, 0.036, 2.3);
+    root.add(smoke);
+  }
 
   const { ash, sparks } = createAshAndSparks(quality);
   root.add(ash, sparks);
 
-  const steam = createSpringSteam();
+  const steam = createSpringSteam(quality);
   root.add(steam);
 
   return { root };

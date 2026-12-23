@@ -56,12 +56,19 @@ const C = {
   ironMid: 0x544655,
   ironLight: 0x6b5863,
   copper: 0xb36c3f,
-  copperLight: 0xd88c54,
+  copperLight: 0xe09a5c,
   copperDark: 0x7a4831,
+  copperBright: 0xf0b374,
   bronze: 0x94603c,
+  bronzeLight: 0xc88752,
   brass: 0xdfa55f,
+  steel: 0x9c93a8,
+  steelLight: 0xc8bfd0,
   slag: 0x2c2433,
   slagMid: 0x3c3146,
+  slagAmber: 0xe48434,
+  slagGold: 0xffbe62,
+  slagDeep: 0x8a4d2e,
   ashMound: 0x6f687e,
   ashMoundLight: 0x8c8499,
   coal: 0x341c20,
@@ -71,6 +78,23 @@ const C = {
   crystalDeep: 0x534a8c,
   crystalGlow: 0x8ff0e0,
 } as const;
+
+interface EmberLandmark {
+  readonly islet: number;
+  readonly kind: 'rack' | 'kettles' | 'chimney';
+  readonly x: number;
+  readonly z: number;
+  readonly radius: number;
+}
+
+const EMBER_LANDMARKS: readonly EmberLandmark[] = [
+  { islet: 1, kind: 'rack', x: 27.7, z: -12.34, radius: 3.4 },
+  { islet: 2, kind: 'kettles', x: 42.91, z: -62.92, radius: 3.7 },
+  { islet: 3, kind: 'chimney', x: -7.5, z: -78.5, radius: 3.5 },
+];
+
+const HEARTH_ANVIL = { x: -56.2, z: -48.2, radius: 2.5 };
+const HEARTH_HAMMER = { x: -35.4, z: -52.2, radius: 2.1 };
 
 const colCache = new Map<number, THREE.Color>();
 function col(hex: number): THREE.Color {
@@ -209,7 +233,8 @@ function pushPrism(
   seed: number,
   glow = 0,
   capTop = true,
-  capBottom = false
+  capBottom = false,
+  ringSegments = 3
 ): void {
   const dx = bx - ax;
   const dy = by - ay;
@@ -233,7 +258,7 @@ function pushPrism(
   const bodyA = new THREE.Color(bodyHex);
   const bodyB = bodyA.clone().multiplyScalar(0.8);
   const topC = new THREE.Color(topHex);
-  const rings = 3;
+  const rings = ringSegments;
   const ringPts: V3[][] = [];
   for (let k = 0; k <= rings; k++) {
     const t = k / rings;
@@ -1270,7 +1295,7 @@ function buildCoil(buf: PropBuf, x: number, z: number, yaw: number, scale: numbe
   colliders.push({ x, z, r: 1.25 * scale });
 }
 
-function buildHearth(buf: PropBuf, colliders: PropCollider[]): void {
+function buildHearthRaw(buf: PropBuf, colliders: PropCollider[]): void {
   const x = EMBER_HEARTH.x;
   const z = EMBER_HEARTH.z;
   // front faces south (toward +z)
@@ -1366,12 +1391,287 @@ function buildHearth(buf: PropBuf, colliders: PropCollider[]): void {
   colliders.push({ x, z: z - 0.3, r: 2.3 });
 }
 
+function buildHearth(buf: PropBuf, colliders: PropCollider[]): void {
+  const local = newBuf();
+  const localCols: PropCollider[] = [];
+  buildHearthRaw(local, localCols);
+  const hx = EMBER_HEARTH.x;
+  const hz = EMBER_HEARTH.z;
+  const sx = 1.32;
+  const sy = 1.36;
+  const base = buf.pos.length / 3;
+  for (let i = 0; i < local.pos.length; i += 3) {
+    const px = local.pos[i]!;
+    const py = local.pos[i + 1]!;
+    const pz = local.pos[i + 2]!;
+    buf.pos.push(hx + (px - hx) * sx, py * sy, hz + (pz - hz) * sx);
+    buf.col.push(local.col[i]!, local.col[i + 1]!, local.col[i + 2]!);
+    buf.glow.push(local.glow[i / 3]!);
+  }
+  for (const idx of local.idx) buf.idx.push(base + idx);
+  for (const c of localCols) {
+    colliders.push({ x: hx + (c.x - hx) * sx, z: hz + (c.z - hz) * sx, r: c.r * sx });
+  }
+}
+
+function sm01(a: number, b: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
+function rimBlockedPoints(def: EmberIsletDef): { x: number; z: number; r: number }[] {
+  const blocked: { x: number; z: number; r: number }[] = [];
+  for (const b of EMBER_BRIDGES) {
+    if (b.from === def.index) blocked.push({ x: b.startX, z: b.startZ, r: 2.9 });
+    if (b.to === def.index) blocked.push({ x: b.endX, z: b.endZ, r: 2.9 });
+  }
+  if (def.index === 0) {
+    const dx = Math.cos(EMBER_STAIR.angle);
+    const dz = Math.sin(EMBER_STAIR.angle);
+    for (let k = 0; k <= 11; k++) {
+      const s = k * 0.85;
+      blocked.push({ x: EMBER_STAIR.x + dx * s, z: EMBER_STAIR.z + dz * s, r: 2.2 });
+    }
+  }
+  for (const lm of EMBER_LANDMARKS) {
+    if (lm.islet === def.index) blocked.push({ x: lm.x, z: lm.z, r: lm.radius + 1.3 });
+  }
+  if (def.index === 4) {
+    blocked.push({ x: EMBER_HEARTH.x, z: EMBER_HEARTH.z, r: 7.0 });
+    blocked.push({ x: HEARTH_ANVIL.x, z: HEARTH_ANVIL.z, r: 3.4 });
+    blocked.push({ x: HEARTH_HAMMER.x, z: HEARTH_HAMMER.z, r: 2.8 });
+  }
+  return blocked;
+}
+
+function buildCauseway(
+  buf: PropBuf,
+  def: EmberIsletDef,
+  quality: 'high' | 'low',
+  rnd: () => number,
+  boss: boolean
+): void {
+  const blocked = rimBlockedPoints(def);
+  const bodyPalette = [C.basaltDark, C.basaltMid, C.basaltCool, 0x3d3245, 0x463a4c];
+  const topPalette = [0xb08d88, 0xa18188, 0xbc9c92, 0x917688, 0xa88a86];
+  const rows =
+    quality === 'high'
+      ? [
+          { off: 0.66, base: -1.0, spacing: 0.88 },
+          { off: 1.4, base: -2.2, spacing: 0.92 },
+          { off: 2.1, base: -3.4, spacing: 0.98 },
+        ]
+      : [
+          { off: 0.68, base: -1.1, spacing: 1.2 },
+          { off: 1.46, base: -2.4, spacing: 1.3 },
+        ];
+  for (let row = 0; row < rows.length; row++) {
+    const cfg = rows[row]!;
+    const rowR0 = boundaryRadius(def.index, 0) + cfg.off;
+    const slots = Math.max(12, Math.round((Math.PI * 2 * rowR0) / cfg.spacing));
+    let runLeft = 0;
+    let inCluster = false;
+    let clusterSeed = 0;
+    const gapChance = row === 0 ? 0.17 : row === 1 ? 0.25 : 0.36;
+    for (let s = 0; s < slots; s++) {
+      const ang = ((s + 0.5) / slots) * Math.PI * 2;
+      if (runLeft <= 0) {
+        if (rnd() < gapChance) {
+          runLeft = 1 + Math.floor(rnd() * 2);
+          inCluster = false;
+        } else {
+          runLeft = 3 + Math.floor(rnd() * 4);
+          inCluster = true;
+          clusterSeed = rnd();
+        }
+      }
+      runLeft--;
+      if (!inCluster) continue;
+      const R = boundaryRadius(def.index, ang);
+      const rr = R + cfg.off + (rnd() - 0.5) * 0.12;
+      const cx = def.x + Math.cos(ang) * rr;
+      const cz = def.z + Math.sin(ang) * rr;
+      const rad = (0.4 + rnd() * 0.11) * (row === 2 ? 0.88 : 1);
+      if (row === 0) {
+        let near = false;
+        for (const bp of blocked) {
+          if (Math.hypot(cx - bp.x, cz - bp.z) < bp.r + rad) {
+            near = true;
+            break;
+          }
+        }
+        if (near) continue;
+      }
+      const sinA = Math.sin(ang);
+      const cam = sm01(0.55, -0.65, sinA);
+      const levelRaw = 0.5 + 0.5 * Math.sin(s * 2.1 + row * 1.7 + def.index * 2.3 + clusterSeed * 9.0);
+      const q = Math.round((0.25 + 0.75 * levelRaw) * 5) / 5;
+      let topY: number;
+      if (row === 0) {
+        const nearTop = 0.06 + q * 0.17;
+        const farTop = 0.24 + q * 0.64;
+        topY = nearTop + (farTop - nearTop) * cam;
+        if (boss) topY *= 1.16;
+        if (cam > 0.7 && rnd() < 0.07) topY += 0.22 + rnd() * 0.2;
+      } else if (row === 1) {
+        const nearTop = -0.4 + q * 0.1;
+        const farTop = -0.06 + q * 0.5;
+        topY = nearTop + (farTop - nearTop) * cam;
+      } else {
+        const nearTop = -1.05 + q * 0.18;
+        const farTop = -0.48 + q * 0.38;
+        topY = nearTop + (farTop - nearTop) * cam;
+      }
+      const broken = rnd() < 0.16;
+      if (broken) topY -= 0.13 + rnd() * 0.18;
+      let leanX = 0;
+      let leanZ = 0;
+      if (rnd() < 0.2) {
+        const amt = 0.14 + rnd() * 0.32;
+        const tx = -Math.sin(ang);
+        const tz = Math.cos(ang);
+        const radOut = rnd() < 0.6 ? 1 : -0.45;
+        const side = (rnd() - 0.5) * 0.9;
+        leanX = (Math.cos(ang) * radOut + tx * side) * amt;
+        leanZ = (Math.sin(ang) * radOut + tz * side) * amt;
+      }
+      const bodyHex = bodyPalette[Math.floor(rnd() * bodyPalette.length)]!;
+      const topHex = topPalette[Math.floor(rnd() * topPalette.length)]!;
+      pushPrism(
+        buf,
+        cx,
+        cfg.base,
+        cz,
+        cx + leanX,
+        topY,
+        cz + leanZ,
+        rad * 1.02,
+        rad * 0.86,
+        6,
+        bodyHex,
+        topHex,
+        s * 1.9 + row * 8.3 + def.index * 3.1 + clusterSeed * 5.0,
+        0,
+        true,
+        false,
+        1
+      );
+      if (broken) {
+        pushRock(
+          buf,
+          cx + leanX + (rnd() - 0.5) * 0.2,
+          topY + 0.08,
+          cz + leanZ + (rnd() - 0.5) * 0.2,
+          rad * 0.55,
+          rad * 0.28,
+          rad * 0.52,
+          s * 2.3 + row,
+          C.basaltDark,
+          0x9a7e80
+        );
+      }
+    }
+  }
+}
+
+function buildSideColumns(
+  buf: PropBuf,
+  def: EmberIsletDef,
+  quality: 'high' | 'low',
+  rnd: () => number,
+  boss: boolean
+): void {
+  const blocked = rimBlockedPoints(def);
+  const R0 = boundaryRadius(def.index, 0);
+  const slots = Math.max(10, Math.round((Math.PI * 2 * R0) / (quality === 'high' ? 1.9 : 3.2)));
+  for (let s = 0; s < slots; s++) {
+    if (rnd() < (quality === 'high' ? 0.26 : 0.45)) continue;
+    const ang = ((s + 0.5) / slots) * Math.PI * 2 + (rnd() - 0.5) * 0.03;
+    const R = boundaryRadius(def.index, ang);
+    const rad = 0.4 + rnd() * 0.32;
+    const rr = R * 1.02 + rad * 0.45 + rnd() * 0.35;
+    const cx = def.x + Math.cos(ang) * rr;
+    const cz = def.z + Math.sin(ang) * rr;
+    let near = false;
+    for (const bp of blocked) {
+      if (Math.hypot(cx - bp.x, cz - bp.z) < bp.r + rad * 0.5) {
+        near = true;
+        break;
+      }
+    }
+    if (near) continue;
+    const topY = -0.3 - rnd() * 0.9;
+    const len = 1.5 + rnd() * 3.6 + (boss ? 1.2 : 0);
+    const tx = -Math.sin(ang);
+    const tz = Math.cos(ang);
+    const drift = (rnd() - 0.5) * 0.4;
+    const bottomX = cx + (Math.cos(ang) * 0.18 + tx * drift) * len * 0.3;
+    const bottomZ = cz + (Math.sin(ang) * 0.18 + tz * drift) * len * 0.3;
+    const bodyHex = rnd() < 0.5 ? C.basaltMid : C.basaltDark;
+    pushPrism(
+      buf,
+      cx,
+      topY,
+      cz,
+      bottomX,
+      topY - len,
+      bottomZ,
+      rad,
+      rad * 0.55,
+      6,
+      bodyHex,
+      C.slagMid,
+      s * 2.7 + def.index * 1.3,
+      0,
+      true,
+      false,
+      1
+    );
+  }
+}
+
+function buildHangingChains(buf: PropBuf, def: EmberIsletDef, quality: 'high' | 'low', rnd: () => number): void {
+  const blocked = rimBlockedPoints(def);
+  const want = quality === 'high' ? 3 : 1;
+  let placed = 0;
+  for (let t = 0; t < 36 && placed < want; t++) {
+    const ang = rnd() * Math.PI * 2;
+    const R = boundaryRadius(def.index, ang);
+    const ax = def.x + Math.cos(ang) * (R + 0.85);
+    const az = def.z + Math.sin(ang) * (R + 0.85);
+    let near = false;
+    for (const bp of blocked) {
+      if (Math.hypot(ax - bp.x, az - bp.z) < bp.r + 0.8) {
+        near = true;
+        break;
+      }
+    }
+    if (near) continue;
+    const len = 3.6 + rnd() * 2.8;
+    const pts: V3[] = [];
+    const segs = 5;
+    for (let k = 0; k <= segs; k++) {
+      const u = k / segs;
+      const outward = 0.04 + u * u * 0.62;
+      pts.push([
+        ax + Math.cos(ang) * outward + Math.sin(ang) * Math.sin(u * 4.0 + t) * 0.07,
+        0.04 - u * len,
+        az + Math.sin(ang) * outward - Math.cos(ang) * Math.sin(u * 4.0 + t) * 0.07,
+      ]);
+    }
+    addChain(buf, pts, 0.82, 0.5, 0.095, placed % 2 === 0 ? C.copper : C.bronze);
+    pushRing(buf, ax, 0.09, az, [0.1, 1, 0.05], 0.24, 0.065, C.brass, 0, 10, 5);
+    placed++;
+  }
+}
+
 function buildRimColumns(
   buf: PropBuf,
   def: EmberIsletDef,
   colliders: PropCollider[],
   rnd: () => number,
-  boss: boolean
+  boss: boolean,
+  quality: 'high' | 'low'
 ): void {
   if (boss) {
     const count = 20;
@@ -1388,7 +1688,6 @@ function buildRimColumns(
       for (let p = 0; p < poolAngles.length; p++) {
         const pa = poolAngles[p]!;
         if (Math.abs(Math.atan2(Math.sin(ang - pa), Math.cos(ang - pa))) < 0.16) {
-          // still allowed beside pools but keep radius outside the pool rim
           const R = boundaryRadius(def.index, ang);
           const dist = R - 1.35;
           if (
@@ -1426,7 +1725,7 @@ function buildRimColumns(
         rad * 0.78,
         6,
         C.basaltMid,
-        C.basaltTop,
+        0x98797c,
         k * 2.3 + 1.1,
         0,
         true,
@@ -1447,45 +1746,48 @@ function buildRimColumns(
       );
       colliders.push({ x: bx, z: bz, r: rad + 0.35 });
     }
-    return;
+  } else {
+    const n = def.index === 0 ? 3 : 4;
+    let placed = 0;
+    for (let t = 0; t < 50 && placed < n; t++) {
+      const ang = rnd() * Math.PI * 2;
+      const R = boundaryRadius(def.index, ang);
+      const rr = R - 1.45 - rnd() * 0.5;
+      const bx = def.x + Math.cos(ang) * rr;
+      const bz = def.z + Math.sin(ang) * rr;
+      if (!isClear.of(def.index)!(bx, bz, 1.1)) continue;
+      const h = 1.0 + rnd() * 1.9;
+      const rad = 0.42 + rnd() * 0.22;
+      const tilt = 0.14 + rnd() * 0.2;
+      const out = rnd() > 0.45 ? 1 : -1;
+      const side = (rnd() - 0.5) * 0.3;
+      const tx = -Math.sin(ang);
+      const tz = Math.cos(ang);
+      pushPrism(
+        buf,
+        bx,
+        -0.25,
+        bz,
+        bx + (Math.cos(ang) * out + tx * side) * tilt,
+        h,
+        bz + (Math.sin(ang) * out + tz * side) * tilt,
+        rad,
+        rad * 0.8,
+        6,
+        C.basaltMid,
+        0x98797c,
+        t * 1.9 + def.index,
+        0,
+        true,
+        true
+      );
+      colliders.push({ x: bx, z: bz, r: rad + 0.25 });
+      placed++;
+    }
   }
-  const n = def.index === 0 ? 3 : 4;
-  let placed = 0;
-  for (let t = 0; t < 50 && placed < n; t++) {
-    const ang = rnd() * Math.PI * 2;
-    const R = boundaryRadius(def.index, ang);
-    const rr = R - 1.45 - rnd() * 0.5;
-    const bx = def.x + Math.cos(ang) * rr;
-    const bz = def.z + Math.sin(ang) * rr;
-    if (!isClear.of(def.index)!(bx, bz, 1.1)) continue;
-    const h = 1.0 + rnd() * 1.9;
-    const rad = 0.42 + rnd() * 0.22;
-    const tilt = 0.14 + rnd() * 0.2;
-    const out = rnd() > 0.45 ? 1 : -1;
-    const side = (rnd() - 0.5) * 0.3;
-    const tx = -Math.sin(ang);
-    const tz = Math.cos(ang);
-    pushPrism(
-      buf,
-      bx,
-      -0.25,
-      bz,
-      bx + (Math.cos(ang) * out + tx * side) * tilt,
-      h,
-      bz + (Math.sin(ang) * out + tz * side) * tilt,
-      rad,
-      rad * 0.8,
-      6,
-      C.basaltMid,
-      C.basaltTop,
-      t * 1.9 + def.index,
-      0,
-      true,
-      true
-    );
-    colliders.push({ x: bx, z: bz, r: rad + 0.25 });
-    placed++;
-  }
+  buildCauseway(buf, def, quality, rnd, boss);
+  buildSideColumns(buf, def, quality, rnd, boss);
+  buildHangingChains(buf, def, quality, rnd);
 }
 
 // shared clearance test hooked up by createEmberProps
@@ -1726,6 +2028,740 @@ function addDecorativeChains(buf: PropBuf, defs: readonly EmberIsletDef[]): void
   }
 }
 
+function buildGiantRack(
+  buf: PropBuf,
+  x: number,
+  z: number,
+  yaw: number,
+  scale: number,
+  colliders: PropCollider[]
+): void {
+  const cyw = Math.cos(yaw);
+  const syw = Math.sin(yaw);
+  const u: V3 = [cyw, 0, syw];
+  const v: V3 = [0, 1, 0];
+  const w: V3 = [-syw, 0, cyw];
+  const S = scale;
+  const put = (lu: number, lv: number, lw: number): V3 => [x + u[0] * lu + w[0] * lw, lv, z + u[2] * lu + w[2] * lw];
+  const obb = (
+    lu: number,
+    lv: number,
+    lw: number,
+    hu: number,
+    hv: number,
+    hw: number,
+    color: number,
+    glow = 0
+  ): void => {
+    const p = put(lu, lv, lw);
+    pushOBB(buf, p[0], p[1], p[2], u, v, w, hu, hv, hw, col(color), glow);
+  };
+  pushRock(buf, x, 0.04, z, 3.2 * S, 0.22 * S, 2.3 * S, 4.1, C.ashMound, C.ashMoundLight);
+  // iron trestle
+  for (const lu of [-2.35, 2.35]) {
+    for (const lw of [-0.86, 0.86]) {
+      obb(lu * S, 0.58 * S, lw * S, 0.14 * S, 0.58 * S, 0.14 * S, C.ironDark);
+      obb(lu * S, 0.14 * S, lw * S, 0.22 * S, 0.14 * S, 0.22 * S, C.copperDark);
+    }
+  }
+  for (const lw of [-0.86, 0.86]) {
+    obb(0, 1.16 * S, lw * S, 2.8 * S, 0.14 * S, 0.16 * S, C.ironMid);
+    obb(0, 1.33 * S, lw * S, 2.78 * S, 0.045 * S, 0.19 * S, C.copper, 0.03);
+  }
+  for (const lu of [-2.15, -0.72, 0.72, 2.15]) {
+    obb(lu * S, 1.05 * S, 0, 0.085 * S, 0.075 * S, 0.92 * S, C.bronze);
+  }
+  // giant half-finished swords
+  const swordSpecs = [
+    { lu: -1.3, lw: 0.22, len: 3.5, wid: 0.62, broken: false },
+    { lu: 0.78, lw: -0.18, len: 2.75, wid: 0.56, broken: true },
+    { lu: 2.65, lw: 0.35, len: 2.0, wid: 0.5, broken: false },
+  ];
+  for (let si = 0; si < swordSpecs.length; si++) {
+    const sp = swordSpecs[si]!;
+    const len = sp.len * S;
+    const wid = sp.wid * S;
+    const th = 0.1 * S;
+    const by = 1.52 * S;
+    const start = -len * 0.42;
+    const tipEnd = len * 0.5;
+    const segs = sp.broken
+      ? [
+          { a: start, b: start + (tipEnd - start) * 0.5, ww: wid },
+          { a: start + (tipEnd - start) * 0.5, b: start + (tipEnd - start) * 0.68, ww: wid * 0.78 },
+        ]
+      : [
+          { a: start, b: start + len * 0.36, ww: wid },
+          { a: start + len * 0.36, b: start + len * 0.7, ww: wid * 0.78 },
+          { a: start + len * 0.7, b: tipEnd, ww: wid * 0.42 },
+        ];
+    for (let k = 0; k < segs.length; k++) {
+      const sg = segs[k]!;
+      const mid = (sg.a + sg.b) * 0.5;
+      const hu = (sg.b - sg.a) * 0.5;
+      const bladeCol = k === 0 ? C.steel : k === 1 ? C.steelLight : C.steel;
+      const p = put(sp.lu * S + mid, by, sp.lw * S);
+      pushOBB(buf, p[0], p[1], p[2], u, v, w, hu, th * 0.5, sg.ww * 0.5, col(bladeCol), 0);
+      const pe = put(sp.lu * S + mid, by + th * 0.5 + 0.012, sp.lw * S - sg.ww * 0.44);
+      pushOBB(buf, pe[0], pe[1], pe[2], u, v, w, hu * 0.96, 0.02 * S, 0.035 * S, col(C.copperLight), 0.28);
+    }
+    if (sp.broken) {
+      const pe = put(sp.lu * S + start + (tipEnd - start) * 0.7, by, sp.lw * S);
+      pushRock(buf, pe[0], pe[1], pe[2], wid * 0.36, th * 0.75, wid * 0.3, si * 3.1 + 0.7, C.steel, C.steelLight);
+    }
+    // crossguard, grip and pommel
+    obb(sp.lu * S + start - 0.06 * S, by + 0.01, sp.lw * S, 0.09 * S, 0.18 * S, wid * 0.95, C.copper, 0.04);
+    obb(sp.lu * S + start - 0.28 * S, by - 0.02, sp.lw * S, 0.22 * S, 0.09 * S, 0.12 * S, C.bronze);
+    obb(sp.lu * S + start - 0.55 * S, by - 0.02, sp.lw * S, 0.07 * S, 0.12 * S, 0.12 * S, C.brass, 0.04);
+  }
+  // giant horseshoe hanging over the near rail
+  const hsC = put(1.25 * S, 2.2 * S, -0.92 * S);
+  const arcPts: V3[] = [];
+  for (let k = 0; k <= 8; k++) {
+    const a = -1.95 + (k / 8) * 3.9;
+    const lx = Math.sin(a) * 0.92 * S;
+    const ly = -Math.cos(a) * 0.92 * S;
+    arcPts.push([hsC[0] + u[0] * lx, hsC[1] + ly, hsC[2] + u[2] * lx]);
+  }
+  for (let k = 0; k < arcPts.length - 1; k++) {
+    pushTube(
+      buf,
+      arcPts[k]![0],
+      arcPts[k]![1],
+      arcPts[k]![2],
+      arcPts[k + 1]![0],
+      arcPts[k + 1]![1],
+      arcPts[k + 1]![2],
+      0.21 * S,
+      8,
+      k % 2 === 0 ? C.copper : C.bronze,
+      0.05,
+      false
+    );
+  }
+  for (const end of [arcPts[0]!, arcPts[arcPts.length - 1]!]) {
+    pushRock(buf, end[0], end[1], end[2], 0.24 * S, 0.24 * S, 0.24 * S, 2.1, C.copperLight, C.brass);
+  }
+  for (const lu of [-1.7, 0, 1.7]) {
+    const p = put(lu * S, 0, 0);
+    colliders.push({ x: p[0], z: p[2], r: 1.35 * S });
+  }
+}
+
+function addKettle(
+  buf: PropBuf,
+  frame: { x: number; z: number; u: V3; w: V3 },
+  lu: number,
+  lw: number,
+  yaw: number,
+  S: number
+): { x: number; z: number; r: number } {
+  const cx = frame.x + frame.u[0] * lu + frame.w[0] * lw;
+  const cz = frame.z + frame.u[2] * lu + frame.w[2] * lw;
+  const profile: [number, number][] = [
+    [0.16, 0.5],
+    [0.62, 0.92],
+    [1.24, 1.1],
+    [1.84, 1.02],
+    [2.24, 0.86],
+  ];
+  for (let i = 0; i < profile.length - 1; i++) {
+    const [y0, r0] = profile[i]!;
+    const [y1, r1] = profile[i + 1]!;
+    pushPrism(
+      buf,
+      cx,
+      y0 * S,
+      cz,
+      cx,
+      y1 * S,
+      cz,
+      r0 * S,
+      r1 * S,
+      12,
+      i === 0 ? C.copperDark : i === 1 ? C.copper : i === 2 ? C.copperLight : C.copper,
+      C.copper,
+      i * 2.3 + lu,
+      0,
+      false,
+      false
+    );
+  }
+  pushRing(buf, cx, 2.26 * S, cz, [0, 1, 0], 0.9 * S, 0.11 * S, C.brass, 0.05, 16, 6);
+  pushRing(buf, cx, 1.24 * S, cz, [0, 1, 0], 1.1 * S, 0.085 * S, C.bronze, 0, 16, 5);
+  pushRing(buf, cx, 0.62 * S, cz, [0, 1, 0], 0.94 * S, 0.075 * S, C.copperDark, 0, 14, 5);
+  pushTube(buf, cx, 2.2 * S, cz, cx, 2.27 * S, cz, 0.82 * S, 12, C.ironDark, 0, true);
+  pushTube(buf, cx, 2.26 * S, cz, cx, 2.29 * S, cz, 0.72 * S, 12, 0x2eaeb0, 0, true);
+  // tripod legs
+  for (let k = 0; k < 3; k++) {
+    const a = (k / 3) * Math.PI * 2 + yaw;
+    const lx = cx + Math.cos(a) * 0.62 * S;
+    const lz = cz + Math.sin(a) * 0.62 * S;
+    pushBox(buf, lx, 0.22 * S, lz, a, 0.13 * S, 0.24 * S, 0.13 * S, col(C.ironDark));
+  }
+  // arched handle over the mouth
+  const handlePts: V3[] = [];
+  for (let k = 0; k <= 8; k++) {
+    const t = k / 8;
+    const a = t * Math.PI;
+    const side = Math.cos(a) * 0.96 * S;
+    const yy = 2.24 * S + Math.sin(a) * 1.05 * S;
+    handlePts.push([cx + Math.cos(yaw) * side, yy, cz + Math.sin(yaw) * side]);
+  }
+  for (let k = 0; k < handlePts.length - 1; k++) {
+    pushTube(
+      buf,
+      handlePts[k]![0],
+      handlePts[k]![1],
+      handlePts[k]![2],
+      handlePts[k + 1]![0],
+      handlePts[k + 1]![1],
+      handlePts[k + 1]![2],
+      0.085 * S,
+      8,
+      C.copperLight,
+      0,
+      false
+    );
+  }
+  return { x: cx, z: cz, r: 1.25 * S };
+}
+
+function buildGiantKettles(
+  buf: PropBuf,
+  x: number,
+  z: number,
+  yaw: number,
+  scale: number,
+  colliders: PropCollider[]
+): void {
+  const cyw = Math.cos(yaw);
+  const syw = Math.sin(yaw);
+  const u: V3 = [cyw, 0, syw];
+  const w: V3 = [-syw, 0, cyw];
+  const frame = { x, z, u, w };
+  const S = scale;
+  const put = (lu: number, lv: number, lw: number): V3 => [x + u[0] * lu + w[0] * lw, lv, z + u[2] * lu + w[2] * lw];
+  pushRock(buf, x, 0.04, z, 3.5 * S, 0.24 * S, 2.8 * S, 1.9, C.ashMound, C.ashMoundLight);
+  colliders.push(addKettle(buf, frame, -1.3 * S, 0.1 * S, yaw, 1.0 * S));
+  colliders.push(addKettle(buf, frame, 1.42 * S, 0.28 * S, yaw + 0.4, 0.76 * S));
+  // copper pipes running outward over the rim toward the springs
+  const pipePts: V3[] = [
+    put(-0.3 * S, 0.72 * S, -1.02 * S),
+    put(-0.3 * S, 1.12 * S, -1.7 * S),
+    put(-0.3 * S, 1.12 * S, -2.5 * S),
+    put(-0.3 * S, 0.65 * S, -3.0 * S),
+    put(-0.3 * S, 0.22 * S, -3.75 * S),
+    put(-0.3 * S, -0.35 * S, -4.35 * S),
+  ];
+  const pipeR = 0.27 * S;
+  for (let k = 0; k < pipePts.length - 1; k++) {
+    const a = pipePts[k]!;
+    const b = pipePts[k + 1]!;
+    pushTube(buf, a[0], a[1], a[2], b[0], b[1], b[2], pipeR, 10, k === 1 ? C.copperLight : C.copper, 0, false);
+    if (k > 0) {
+      const dx = b[0] - a[0];
+      const dy = b[1] - a[1];
+      const dz = b[2] - a[2];
+      const len = Math.hypot(dx, dy, dz) || 1;
+      const fx = a[0] + (dx / len) * 0.05;
+      const fy = a[1] + (dy / len) * 0.05;
+      const fz = a[2] + (dz / len) * 0.05;
+      pushTube(
+        buf,
+        fx - (dx / len) * 0.09,
+        fy - (dy / len) * 0.09,
+        fz - (dz / len) * 0.09,
+        fx + (dx / len) * 0.09,
+        fy + (dy / len) * 0.09,
+        fz + (dz / len) * 0.09,
+        pipeR * 1.18,
+        10,
+        C.brass,
+        0,
+        true
+      );
+    }
+  }
+  const elbow = put(-0.3 * S, 1.14 * S, -2.5 * S);
+  pushRing(
+    buf,
+    elbow[0] + u[0] * 0.55 * S,
+    elbow[1],
+    elbow[2] + u[2] * 0.55 * S,
+    [u[0], 0, u[2]],
+    0.42 * S,
+    0.075 * S,
+    C.brass,
+    0,
+    12,
+    5
+  );
+  const valve = put(0.55 * S, 1.38 * S, -1.35 * S);
+  pushTube(buf, valve[0], valve[1] - 0.35 * S, valve[2], valve[0], valve[1] + 0.2 * S, valve[2], 0.08 * S, 6, C.brass);
+  pushRing(buf, valve[0], valve[1] + 0.28 * S, valve[2], [0.12, 1, 0.08], 0.34 * S, 0.06 * S, C.brass, 0, 12, 5);
+  // second smaller pipe between kettles
+  const smallPts: V3[] = [
+    put(0.15 * S, 1.3 * S, -0.25 * S),
+    put(0.35 * S, 1.5 * S, 0.1 * S),
+    put(0.55 * S, 1.1 * S, 0.35 * S),
+  ];
+  for (let k = 0; k < smallPts.length - 1; k++) {
+    const a = smallPts[k]!;
+    const b = smallPts[k + 1]!;
+    pushTube(buf, a[0], a[1], a[2], b[0], b[1], b[2], 0.17 * S, 8, C.bronze, 0, false);
+  }
+}
+
+function buildToppledChimney(
+  buf: PropBuf,
+  def: EmberIsletDef,
+  x: number,
+  z: number,
+  scale: number,
+  colliders: PropCollider[]
+): void {
+  const outAng = Math.atan2(z - def.z, x - def.x);
+  const yaw = outAng - Math.PI / 2;
+  const cyw = Math.cos(yaw);
+  const syw = Math.sin(yaw);
+  const u: V3 = [cyw, 0, syw];
+  const w: V3 = [Math.cos(outAng), 0, Math.sin(outAng)];
+  const S = scale;
+  const put = (lu: number, lv: number, lw: number): V3 => [x + u[0] * lu + w[0] * lw, lv, z + u[2] * lu + w[2] * lw];
+  const Rbound = boundaryRadius(def.index, outAng);
+  const distLand = Math.hypot(x - def.x, z - def.z);
+  const rimW = Math.max(1.8, Rbound - distLand);
+  pushRock(buf, x, 0.05, z, 3.6 * S, 0.24 * S, 2.7 * S, 2.4, C.ashMound, C.ashMoundLight);
+  const w0 = -1.45 * S;
+  const w1 = rimW + 2.1 * S;
+  const nSeg = 8;
+  const axisPts: V3[] = [];
+  for (let k = 0; k <= nSeg; k++) {
+    const t = k / nSeg;
+    const ww = w0 + (w1 - w0) * t;
+    let yy: number;
+    if (ww <= rimW - 0.4) {
+      const tt = (ww - w0) / Math.max(0.01, rimW - 0.4 - w0);
+      yy = 0.5 + 0.55 * Math.sin(Math.min(1, Math.max(0, tt)) * Math.PI * 0.62);
+    } else {
+      yy = 1.03 - (ww - (rimW - 0.4)) * 0.92;
+    }
+    axisPts.push(put(0, yy, ww));
+  }
+  for (let k = 0; k < nSeg; k++) {
+    const a = axisPts[k]!;
+    const b = axisPts[k + 1]!;
+    const r0 = (0.92 - k * 0.032) * S;
+    const r1 = (0.92 - (k + 1) * 0.032) * S;
+    const bodyHex = k % 2 === 0 ? C.basaltMid : C.basaltDark;
+    pushPrism(
+      buf,
+      a[0],
+      a[1],
+      a[2],
+      b[0],
+      b[1],
+      b[2],
+      r0,
+      r1,
+      8,
+      bodyHex,
+      0x866a78,
+      k * 2.1 + 0.7,
+      0,
+      k === nSeg - 1,
+      false
+    );
+    if (k > 0 && k < nSeg - 1) {
+      const dx = b[0] - a[0];
+      const dy = b[1] - a[1];
+      const dz = b[2] - a[2];
+      const len = Math.hypot(dx, dy, dz) || 1;
+      pushRing(
+        buf,
+        a[0],
+        a[1],
+        a[2],
+        [dx / len, dy / len, dz / len],
+        r0 * 1.07,
+        0.095 * S,
+        k % 2 === 0 ? C.copper : C.bronze,
+        0.03,
+        12,
+        5
+      );
+    }
+  }
+  const mouth = axisPts[nSeg]!;
+  pushRock(buf, mouth[0], mouth[1], mouth[2], 0.55 * S, 0.5 * S, 0.55 * S, 1.3, C.obsidian, C.ironDark);
+  pushRock(buf, mouth[0], mouth[1], mouth[2], 0.28 * S, 0.26 * S, 0.28 * S, 2.6, C.slagDeep, C.slagGold, 0.5);
+  // broken masonry at the foot of the toppled stack
+  const rnd = mulberry32(9412);
+  for (let k = 0; k < 4; k++) {
+    const p = put((rnd() - 0.5) * 2.4 * S, 0.24 + rnd() * 0.2, w0 + (rnd() - 0.5) * 1.0);
+    pushRock(
+      buf,
+      p[0],
+      p[1],
+      p[2],
+      (0.45 + rnd() * 0.3) * S,
+      (0.28 + rnd() * 0.2) * S,
+      (0.45 + rnd() * 0.25) * S,
+      rnd() * 9,
+      C.basaltDark,
+      0x8e727e
+    );
+  }
+  // frozen slag river caught mid-leap over the rim
+  const uOff = 2.3 * S;
+  const flowSpec: { w: number; y: number; r: number }[] = [
+    { w: rimW - 1.35, y: 0.07, r: 0.32 },
+    { w: rimW - 0.75, y: 0.12, r: 0.4 },
+    { w: rimW - 0.18, y: 0.55, r: 0.46 },
+    { w: rimW + 0.26, y: 0.86, r: 0.48 },
+    { w: rimW + 0.68, y: 0.8, r: 0.4 },
+    { w: rimW + 1.04, y: 0.2, r: 0.32 },
+    { w: rimW + 1.3, y: -1.0, r: 0.22 },
+    { w: rimW + 1.42, y: -2.35, r: 0.12 },
+  ];
+  const flowPts = flowSpec.map((f, i) => put(uOff + Math.sin(i * 0.8) * 0.14 * S, f.y, f.w));
+  const flowCols = [C.slagDeep, C.slagAmber, C.slagGold, C.slagGold, C.slagGold, C.slagAmber, C.slagAmber, C.slagDeep];
+  for (let k = 0; k < flowPts.length - 1; k++) {
+    const a = flowPts[k]!;
+    const b = flowPts[k + 1]!;
+    pushTube(buf, a[0], a[1], a[2], b[0], b[1], b[2], flowSpec[k]!.r * S, 8, flowCols[k]!, 0.38, false);
+    if (k > 0 && k < flowSpec.length - 1) {
+      const p = put(uOff + Math.sin(k * 0.8) * 0.14 * S, flowSpec[k]!.y, flowSpec[k]!.w);
+      pushRing(buf, p[0], p[1], p[2], [w[0], 0.1, w[2]], flowSpec[k]!.r * 1.02 * S, 0.06 * S, C.slagGold, 0.3, 10, 4);
+    }
+    if (k < 2) {
+      const p = put(uOff + (k % 2 === 0 ? 0.42 : -0.4) * S, 0.09, (flowSpec[k]!.w + flowSpec[k + 1]!.w) * 0.5);
+      pushRock(buf, p[0], p[1], p[2], 0.24 * S, 0.1 * S, 0.36 * S, k * 2.2 + 0.6, C.slagDeep, C.slagAmber, 0.28);
+    }
+  }
+  // frozen droplets and splash beads alongside the fall
+  for (let k = 0; k < 7; k++) {
+    const f = flowSpec[3 + (k % 4)]!;
+    const p = put(
+      uOff + (k % 2 === 0 ? 1 : -1) * (0.36 + 0.08 * k) * S,
+      f.y + 0.28 - (k % 2) * 0.55,
+      f.w + 0.18 * (k % 2 === 0 ? 1 : -1)
+    );
+    pushRock(
+      buf,
+      p[0],
+      p[1],
+      p[2],
+      (0.11 + 0.045 * k) * S,
+      (0.12 + 0.045 * k) * S,
+      (0.11 + 0.04 * k) * S,
+      k * 1.7 + 0.4,
+      C.slagDeep,
+      C.slagGold,
+      0.36
+    );
+  }
+  const c0 = put(0, 0, w0 + 0.6 * S);
+  const c1 = put(0, 0, Math.min(rimW - 1.1, 0.5 * S));
+  colliders.push({ x: c0[0], z: c0[2], r: 1.5 * S });
+  colliders.push({ x: c1[0], z: c1[2], r: 1.3 * S });
+}
+
+function buildStairBasalt(buf: PropBuf, colliders: PropCollider[]): void {
+  const ang = EMBER_STAIR.angle;
+  const dx = Math.cos(ang);
+  const dz = Math.sin(ang);
+  const tx = -dz;
+  const tz = dx;
+  const tops = [0x9a7c7e, 0x8a6f7a, 0xa08682];
+  for (const side of [-1, 1]) {
+    for (let k = 0; k < 3; k++) {
+      const along = 0.15 + k * 0.85;
+      const off = side * (2.0 + (k % 2) * 0.22);
+      const cx = EMBER_STAIR.x + dx * along + tx * off;
+      const cz = EMBER_STAIR.z + dz * along + tz * off;
+      const rad = 0.42 + (k % 2) * 0.1;
+      const h = [1.0, 1.65, 2.3][(k + (side > 0 ? 1 : 0)) % 3]! * (0.9 + 0.1 * ((k * 7 + side) % 3));
+      const lean = 0.12 + 0.08 * k;
+      pushPrism(
+        buf,
+        cx,
+        -0.25,
+        cz,
+        cx + (tx * side * 0.6 + dx * 0.2) * lean,
+        h,
+        cz + (tz * side * 0.6 + dz * 0.2) * lean,
+        rad,
+        rad * 0.82,
+        6,
+        k % 2 === 0 ? C.basaltDark : C.basaltMid,
+        tops[k % tops.length]!,
+        k * 1.9 + side * 0.8 + 1.1,
+        0,
+        true,
+        false
+      );
+      if (k === 1) {
+        pushRock(buf, cx, h + 0.08, cz, rad * 0.6, rad * 0.32, rad * 0.58, k + 1.3, C.basaltDark, 0x9a7c7e);
+      }
+      if (k < 2) colliders.push({ x: cx, z: cz, r: rad + 0.2 });
+    }
+  }
+  // low basalt plinth meeting the lowest crystal step
+  const px = EMBER_STAIR.x - dx * 0.3;
+  const pz = EMBER_STAIR.z - dz * 0.3;
+  pushBox(buf, px, 0.12, pz, ang, 1.7, 0.14, 0.75, col(C.basaltMid));
+  pushBox(buf, px - dx * 0.35, 0.05, pz - dz * 0.35, ang, 1.4, 0.08, 0.9, col(C.basaltDark));
+}
+
+function buildGiantHammer(
+  buf: PropBuf,
+  x: number,
+  z: number,
+  yaw: number,
+  scale: number,
+  colliders: PropCollider[]
+): void {
+  const cyw = Math.cos(yaw);
+  const syw = Math.sin(yaw);
+  const u: V3 = [cyw, 0, syw];
+  const v: V3 = [0, 1, 0];
+  const w: V3 = [-syw, 0, cyw];
+  const S = scale;
+  const put = (lu: number, lv: number, lw: number): V3 => [x + u[0] * lu + w[0] * lw, lv, z + u[2] * lu + w[2] * lw];
+  pushRock(buf, x, 0.04, z, 2.5 * S, 0.2 * S, 1.9 * S, 2.1, C.ashMound, C.ashMoundLight);
+  const headC = put(0, 0.62 * S, 0);
+  pushOBB(buf, headC[0], headC[1], headC[2], u, v, w, 0.62 * S, 0.56 * S, 1.05 * S, col(C.ironMid));
+  pushOBB(
+    buf,
+    headC[0],
+    headC[1] - 0.56 * S + 0.09 * S,
+    headC[2],
+    u,
+    v,
+    w,
+    0.66 * S,
+    0.12 * S,
+    1.09 * S,
+    col(C.ironDark)
+  );
+  pushOBB(buf, headC[0], headC[1] + 0.5 * S, headC[2], u, v, w, 0.66 * S, 0.1 * S, 1.09 * S, col(C.copper));
+  const bandA = put(-0.3 * S, 0.62 * S, 0);
+  pushOBB(buf, bandA[0], bandA[1], bandA[2], u, v, w, 0.09 * S, 0.59 * S, 1.1 * S, col(C.copperLight), 0.05);
+  const bandB = put(0.3 * S, 0.62 * S, 0);
+  pushOBB(buf, bandB[0], bandB[1], bandB[2], u, v, w, 0.09 * S, 0.59 * S, 1.1 * S, col(C.brass), 0.05);
+  const h0 = put(0.6 * S, 0.56 * S, 0);
+  const h1 = put(3.5 * S, 0.17 * S, 0.12 * S);
+  pushPrism(buf, h0[0], h0[1], h0[2], h1[0], h1[1], h1[2], 0.2 * S, 0.15 * S, 8, C.bronze, C.copperLight, 1.9, 0);
+  for (const t of [0.12, 0.55, 0.92]) {
+    const bx = h0[0] + (h1[0] - h0[0]) * t;
+    const by = h0[1] + (h1[1] - h0[1]) * t;
+    const bz = h0[2] + (h1[2] - h0[2]) * t;
+    pushRing(buf, bx, by, bz, [h1[0] - h0[0], h1[1] - h0[1], h1[2] - h0[2]], 0.2 * S, 0.05 * S, C.brass, 0, 10, 5);
+  }
+  pushRock(buf, h1[0], h1[1], h1[2], 0.26 * S, 0.24 * S, 0.26 * S, 3.2, C.copperDark, C.brass);
+  colliders.push({ x: headC[0], z: headC[2], r: 1.45 * S });
+  const mid = put(2.1 * S, 0, 0.08 * S);
+  colliders.push({ x: mid[0], z: mid[2], r: 0.9 * S });
+}
+
+function addSmallGear(buf: PropBuf, x: number, z: number, yaw: number, scale: number, glow = 0): void {
+  const cyw = Math.cos(yaw);
+  const syw = Math.sin(yaw);
+  pushTube(buf, x, 0.03, z, x, 0.16 * scale, z, 0.34 * scale, 10, C.bronze, glow, true);
+  pushTube(buf, x, 0.15 * scale, z, x, 0.17 * scale, z, 0.13 * scale, 8, C.obsidian, 0, true);
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2;
+    const tx = x + Math.cos(a) * 0.4 * scale;
+    const tz = z + Math.sin(a) * 0.4 * scale;
+    pushBox(buf, tx, 0.11 * scale, tz, yaw + a, 0.11 * scale, 0.07 * scale, 0.075 * scale, col(C.copper), glow);
+  }
+  void cyw;
+  void syw;
+}
+
+function addBucket(buf: PropBuf, x: number, z: number, scale: number): void {
+  pushPrism(
+    buf,
+    x,
+    0.02,
+    z,
+    x,
+    0.5 * scale,
+    z,
+    0.28 * scale,
+    0.4 * scale,
+    10,
+    C.copper,
+    C.bronze,
+    x + z,
+    0,
+    false,
+    false
+  );
+  pushTube(buf, x, 0.49 * scale, z, x, 0.52 * scale, z, 0.34 * scale, 10, C.ironDark, 0, true);
+  pushRing(buf, x, 0.53 * scale, z, [0, 1, 0], 0.4 * scale, 0.04 * scale, C.brass, 0.04, 12, 5);
+  pushRing(buf, x, 0.68 * scale, z, [0.3, 0.2, 1], 0.34 * scale, 0.03 * scale, C.bronze, 0, 10, 4);
+}
+
+function addTongs(buf: PropBuf, x: number, z: number, yaw: number, scale: number): void {
+  for (const side of [-1, 1]) {
+    const a = yaw + side * 0.22;
+    const x1 = x + Math.cos(a) * 0.62 * scale;
+    const z1 = z + Math.sin(a) * 0.62 * scale;
+    const x2 = x - Math.cos(a) * 0.62 * scale;
+    const z2 = z - Math.sin(a) * 0.62 * scale;
+    pushBox(
+      buf,
+      (x1 + x2) * 0.5 + side * 0.04,
+      0.12,
+      (z1 + z2) * 0.5,
+      a,
+      0.62 * scale,
+      0.045 * scale,
+      0.055 * scale,
+      col(side < 0 ? C.ironMid : C.copper)
+    );
+  }
+  pushRock(buf, x, 0.14, z, 0.09 * scale, 0.07 * scale, 0.09 * scale, 1.3, C.brass, C.copperLight);
+}
+
+function addIngots(buf: PropBuf, x: number, z: number, yaw: number, scale: number, rnd: () => number): void {
+  const colMap = [C.copper, C.bronze, C.bronzeLight, C.brass];
+  const n = 3 + Math.floor(rnd() * 2);
+  for (let k = 0; k < n; k++) {
+    const layer = k === 3 ? 1 : 0;
+    const ox = [0, 0.44, -0.4, 0.04][k % 4]! * scale;
+    const oz = (k === 3 ? 0 : (k - 1) * 0.23) * scale;
+    const cx = x + Math.cos(yaw) * ox - Math.sin(yaw) * oz;
+    const cz = z + Math.sin(yaw) * ox + Math.cos(yaw) * oz;
+    pushBox(
+      buf,
+      cx,
+      (0.1 + layer * 0.21) * scale,
+      cz,
+      yaw + (k % 2 === 0 ? 0.04 : -0.06),
+      0.24 * scale,
+      0.1 * scale,
+      0.16 * scale,
+      col(colMap[k % colMap.length]!),
+      0.02
+    );
+  }
+}
+
+function addCoalHeap(buf: PropBuf, x: number, z: number, scale: number, rnd: () => number): void {
+  pushRock(buf, x, 0.08 * scale, z, 0.5 * scale, 0.3 * scale, 0.46 * scale, 1.1, C.coal, C.ironDark);
+  for (let k = 0; k < 4; k++) {
+    const a = rnd() * Math.PI * 2;
+    const rr = rnd() * 0.34 * scale;
+    pushRock(
+      buf,
+      x + Math.cos(a) * rr,
+      (0.2 + rnd() * 0.14) * scale,
+      z + Math.sin(a) * rr,
+      (0.14 + rnd() * 0.07) * scale,
+      (0.11 + rnd() * 0.05) * scale,
+      (0.14 + rnd() * 0.06) * scale,
+      rnd() * 9,
+      C.coal,
+      C.slagDeep,
+      0.18 + rnd() * 0.16
+    );
+  }
+}
+
+function addChainPile(buf: PropBuf, x: number, z: number, yaw: number, scale: number): void {
+  const pts: V3[] = [];
+  for (let k = 0; k <= 4; k++) {
+    const t = k / 4;
+    pts.push([
+      x + Math.cos(yaw) * (t - 0.5) * 1.5 * scale + Math.sin(t * Math.PI * 2) * 0.24 * scale,
+      0.13 * scale + Math.sin(t * Math.PI) * 0.12 * scale,
+      z + Math.sin(yaw) * (t - 0.5) * 1.5 * scale + Math.cos(t * Math.PI * 2) * 0.24 * scale,
+    ]);
+  }
+  addChain(buf, pts, 0.52 * scale, 0.32 * scale, 0.065 * scale, C.copper);
+}
+
+function buildSmallClusters(
+  buf: PropBuf,
+  defs: readonly EmberIsletDef[],
+  quality: 'high' | 'low',
+  rnd: () => number
+): void {
+  for (let i = 0; i < defs.length; i++) {
+    const def = defs[i]!;
+    const pools = EMBER_POOLS[i]!;
+    const channels = EMBER_CHANNELS[i]!;
+    const springs = EMBER_SPRINGS[i]!;
+    const bridges = EMBER_BRIDGES.filter((b) => b.from === i || b.to === i);
+    const forges = EMBER_FORGE_SPOTS.filter((f) => f.islet === i);
+    const curios = EMBER_CURIO.filter((c) => c.islet === i);
+    const want = quality === 'high' ? 7 : 3;
+    let placed = 0;
+    for (let t = 0; t < 220 && placed < want; t++) {
+      const ang = rnd() * Math.PI * 2;
+      const R = boundaryRadius(i, ang);
+      const rr = R * (0.68 + rnd() * 0.19);
+      const x = def.x + Math.cos(ang) * rr;
+      const z = def.z + Math.sin(ang) * rr;
+      if (!insideIslet(i, x, z, 0.9)) continue;
+      if (pathDistanceAt(i, x, z) < 1.35) continue;
+      let ok = true;
+      for (const p of pools) if (Math.hypot(x - p.x, z - p.z) < p.r + POOL_RIM + 1.0) ok = false;
+      for (const c of channels) if (channelDistance(c, x, z) < c.w * 0.5 + 1.1) ok = false;
+      for (const s of springs) if (Math.hypot(x - s.x, z - s.z) < s.r + 1.1) ok = false;
+      for (const f of forges) if (Math.hypot(x - f.x, z - f.z) < f.radius + 1.0) ok = false;
+      for (const c of curios) if (Math.hypot(x - c.x, z - c.z) < 2.0) ok = false;
+      for (const b of bridges) {
+        const hx = b.from === i ? b.startX : b.endX;
+        const hz = b.from === i ? b.startZ : b.endZ;
+        if (Math.hypot(x - hx, z - hz) < 3.2) ok = false;
+      }
+      if (i === 0) {
+        if (Math.hypot(x - EMBER_ECHO.x, z - EMBER_ECHO.z) < 2.4) ok = false;
+        if (Math.hypot(x - EMBER_STAIR.x, z - EMBER_STAIR.z) < 3.0) ok = false;
+      }
+      if (i === 4 && Math.hypot(x - EMBER_HEARTH.x, z - EMBER_HEARTH.z) < 7.4) ok = false;
+      for (const lm of EMBER_LANDMARKS)
+        if (lm.islet === i && Math.hypot(x - lm.x, z - lm.z) < lm.radius + 1.3) ok = false;
+      if (
+        i === 4 &&
+        (Math.hypot(x - HEARTH_ANVIL.x, z - HEARTH_ANVIL.z) < 3.6 ||
+          Math.hypot(x - HEARTH_HAMMER.x, z - HEARTH_HAMMER.z) < 3.0)
+      )
+        ok = false;
+      if (!ok) continue;
+      const yaw = rnd() * Math.PI * 2;
+      const scale = 0.85 + rnd() * 0.28;
+      const kinds: string[] = ['ingots', 'gear', 'bucket', 'coal', 'tongs', 'chain'];
+      for (let s = kinds.length - 1; s > 0; s--) {
+        const j = Math.floor(rnd() * (s + 1));
+        const tmp = kinds[s]!;
+        kinds[s] = kinds[j]!;
+        kinds[j] = tmp;
+      }
+      const count = 2 + Math.floor(rnd() * 2);
+      for (let k = 0; k < count; k++) {
+        const oa = rnd() * Math.PI * 2;
+        const orr = k === 0 ? 0 : (0.55 + rnd() * 0.35) * scale;
+        const ix = x + Math.cos(oa) * orr;
+        const iz = z + Math.sin(oa) * orr;
+        const kind = kinds[k]!;
+        if (kind === 'ingots') addIngots(buf, ix, iz, yaw + rnd() * 0.6, scale * 0.95, rnd);
+        else if (kind === 'gear') addSmallGear(buf, ix, iz, yaw, scale * 0.9);
+        else if (kind === 'bucket') addBucket(buf, ix, iz, scale * 0.9);
+        else if (kind === 'coal') addCoalHeap(buf, ix, iz, scale * 0.85, rnd);
+        else if (kind === 'tongs') addTongs(buf, ix, iz, yaw + rnd() * 0.8, scale * 0.9);
+        else addChainPile(buf, ix, iz, yaw + rnd() * 0.9, scale * 0.9);
+      }
+      placed++;
+    }
+  }
+}
+
 export function createEmberProps(defs: readonly EmberIsletDef[], quality: 'high' | 'low'): EmberPropsView {
   const root = new THREE.Group();
   root.name = 'ember_props';
@@ -1778,17 +2814,37 @@ export function createEmberProps(defs: readonly EmberIsletDef[], quality: 'high'
 
   buildPoolRims(buf, defs);
   buildEchoWall(buf, colliders);
+  buildStairBasalt(buf, colliders);
   buildHearth(buf, colliders);
+  for (const lm of EMBER_LANDMARKS) {
+    const def = defs[lm.islet]!;
+    const outAng = Math.atan2(lm.z - def.z, lm.x - def.x);
+    const yaw = outAng - Math.PI / 2;
+    if (lm.kind === 'rack') buildGiantRack(buf, lm.x, lm.z, yaw, 0.85, colliders);
+    else if (lm.kind === 'kettles') buildGiantKettles(buf, lm.x, lm.z, yaw, 0.95, colliders);
+    else buildToppledChimney(buf, def, lm.x, lm.z, 0.95, colliders);
+  }
+  const bossDef = defs[4]!;
+  buildAnvil(
+    buf,
+    HEARTH_ANVIL.x,
+    HEARTH_ANVIL.z,
+    Math.atan2(bossDef.z - HEARTH_ANVIL.z, bossDef.x - HEARTH_ANVIL.x),
+    1.65,
+    colliders
+  );
+  buildGiantHammer(buf, HEARTH_HAMMER.x, HEARTH_HAMMER.z, 0.9, 1.35, colliders);
   for (const spot of EMBER_FORGE_SPOTS) buildForgeSpot(buf, spot, colliders);
   for (const cur of EMBER_CURIO) {
     if (cur.kind === 'brazier') buildBrazier(buf, cur.x, cur.z, colliders);
     else buildCurioSpringRing(buf, cur.x, cur.z, colliders);
   }
   for (let i = 0; i < defs.length; i++) {
-    buildRimColumns(buf, defs[i]!, colliders, mulberry32(3300 + i * 71), i === 4);
+    buildRimColumns(buf, defs[i]!, colliders, mulberry32(3300 + i * 71), i === 4, quality);
   }
   addDecorativeChains(buf, defs);
   buildScatterRocks(buf, defs, quality, colliders);
+  buildSmallClusters(buf, defs, quality, mulberry32(5501));
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(buf.pos, 3));

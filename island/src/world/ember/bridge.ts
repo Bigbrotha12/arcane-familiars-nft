@@ -5,6 +5,7 @@ import { EMBER_UNIFORMS, glslHex } from './uniforms.ts';
 
 const RISE_DURATION = 2.5;
 const RISE_TILE_DUR = 0.3;
+const SLAB_RADIUS = 0.58;
 
 export interface EmberBridgeView {
   root: THREE.Group;
@@ -18,19 +19,17 @@ export interface EmberBridgeView {
 interface TileDef {
   x: number;
   z: number;
-  kind: 0 | 1;
+  yaw: number;
+  scale: number;
   delay: number;
   phase: number;
-  lane: number;
   idx: number;
 }
 
 interface BridgeState {
   def: BridgeDef;
-  mesh0: THREE.InstancedMesh;
-  mesh1: THREE.InstancedMesh;
-  tiles0: TileDef[];
-  tiles1: TileDef[];
+  mesh: THREE.InstancedMesh;
+  tiles: TileDef[];
   open: boolean;
   progress: number;
   animating: boolean;
@@ -38,35 +37,62 @@ interface BridgeState {
 }
 
 function makeSlabGeometry(): THREE.BufferGeometry {
-  const geo = new THREE.CylinderGeometry(0.8, 0.72, 0.22, 6, 1);
-  geo.translate(0, 0.11, 0);
+  const sides = 6;
+  const height = 0.12;
+  const innerR = SLAB_RADIUS * 0.78;
+  const topInnerY = height * 0.56;
+  const topOuterY = height * 0.3;
+  const bottomY = -height * 0.44;
+  const pos: number[] = [];
+  const nrm: number[] = [];
+  const edge: number[] = [];
+  const ring = (r: number, y: number): [number, number, number][] => {
+    const out: [number, number, number][] = [];
+    for (let s = 0; s < sides; s++) {
+      const a = (s / sides) * Math.PI * 2;
+      out.push([Math.sin(a) * r, y, Math.cos(a) * r]);
+    }
+    return out;
+  };
+  const topOuter = ring(SLAB_RADIUS, topOuterY);
+  const topInner = ring(innerR, topInnerY);
+  const bottom = ring(SLAB_RADIUS * 0.94, bottomY);
+  const pushTri = (
+    a: [number, number, number],
+    b: [number, number, number],
+    c: [number, number, number],
+    n: [number, number, number],
+    ea: number,
+    eb: number,
+    ec: number
+  ): void => {
+    pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+    nrm.push(n[0], n[1], n[2], n[0], n[1], n[2], n[0], n[1], n[2]);
+    edge.push(ea, eb, ec);
+  };
+  const up: [number, number, number] = [0, 1, 0];
+  const centerTop: [number, number, number] = [0, topInnerY, 0];
+  for (let s = 0; s < sides; s++) {
+    const s1 = (s + 1) % sides;
+    pushTri(centerTop, topInner[s]!, topInner[s1]!, up, 0, 0, 0);
+    pushTri(topInner[s]!, topOuter[s]!, topOuter[s1]!, up, 0, 1, 1);
+    pushTri(topInner[s]!, topOuter[s1]!, topInner[s1]!, up, 0, 1, 0);
+    const tx = Math.sin(((s + 0.5) / sides) * Math.PI * 2);
+    const tz = Math.cos(((s + 0.5) / sides) * Math.PI * 2);
+    const sideN: [number, number, number] = [tx, 0.16, tz];
+    pushTri(topOuter[s]!, bottom[s]!, bottom[s1]!, sideN, 0.92, 0.16, 0.16);
+    pushTri(topOuter[s]!, bottom[s1]!, topOuter[s1]!, sideN, 0.92, 0.16, 0.92);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  geo.setAttribute('aEdge', new THREE.Float32BufferAttribute(edge, 1));
+  geo.computeBoundingSphere();
   return geo;
 }
 
-function makeGearGeometry(): THREE.BufferGeometry {
-  const shape = new THREE.Shape();
-  const teeth = 8;
-  const outer = 0.82;
-  const inner = 0.62;
-  for (let i = 0; i < teeth * 2; i++) {
-    const r = i % 2 === 0 ? outer : inner;
-    const a = (i / (teeth * 2)) * Math.PI * 2 + Math.PI * 0.5;
-    const x = Math.cos(a) * r;
-    const y = Math.sin(a) * r;
-    if (i === 0) shape.moveTo(x, y);
-    else shape.lineTo(x, y);
-  }
-  shape.closePath();
-  const g = new THREE.ExtrudeGeometry(shape, { depth: 0.14, bevelEnabled: false, curveSegments: 1 });
-  g.rotateX(-Math.PI / 2);
-  g.translate(0, 0.1, 0);
-  g.computeVertexNormals();
-  return g;
-}
-
-function createTileMaterial(kind: 0 | 1, def: BridgeDef): THREE.ShaderMaterial {
+function createSlabMaterial(def: BridgeDef): THREE.ShaderMaterial {
   const mat = new THREE.ShaderMaterial({
-    transparent: true,
     side: THREE.DoubleSide,
     uniforms: {
       uTime: EMBER_UNIFORMS.uTime,
@@ -76,9 +102,12 @@ function createTileMaterial(kind: 0 | 1, def: BridgeDef): THREE.ShaderMaterial {
       uRipple: { value: 0 },
     },
     vertexShader: /* glsl */ `
+      attribute float aEdge;
       varying vec3 vWorld;
       varying vec3 vNormalW;
+      varying float vEdge;
       void main() {
+        vEdge = aEdge;
         vec4 lp = vec4(position, 1.0);
         vec3 ln = normal;
         #ifdef USE_INSTANCING
@@ -99,6 +128,7 @@ function createTileMaterial(kind: 0 | 1, def: BridgeDef): THREE.ShaderMaterial {
       uniform float uRipple;
       varying vec3 vWorld;
       varying vec3 vNormalW;
+      varying float vEdge;
       float eh(vec2 p) {
         p = fract(p * vec2(123.34, 456.21));
         p += dot(p, p + 45.32);
@@ -106,30 +136,32 @@ function createTileMaterial(kind: 0 | 1, def: BridgeDef): THREE.ShaderMaterial {
       }
       void main() {
         vec3 N = normalize(vNormalW);
-        vec3 V = normalize(cameraPosition - vWorld);
-        float fres = pow(1.0 - abs(dot(N, V)), 2.2);
-        float topFace = smoothstep(0.3, 0.8, abs(N.y));
-        float grain = eh(floor(vWorld.xz * 2.3));
-        vec3 edgeCol = ${kind === 0 ? glslHex(0x2a1f29) : glslHex(0x5e3524)};
-        vec3 coreCol = ${kind === 0 ? glslHex(0x4b353d) : glslHex(0x9a5c38)};
-        vec3 hiCol = ${kind === 0 ? glslHex(0x6e5054) : glslHex(0xc8824e)};
-        vec3 glowCol = ${kind === 0 ? glslHex(0xff9c42) : glslHex(0xffcf72)};
-        vec3 col = mix(edgeCol, mix(coreCol, hiCol, grain * 0.55), topFace * 0.72 + 0.16);
-        col += glowCol * fres * 0.16;
+        vec3 lightDir = normalize(vec3(-0.42, 0.74, 0.52));
+        float diff = max(dot(N, lightDir), 0.0);
+        float topFace = smoothstep(0.35, 0.8, N.y);
+        float grain = eh(floor(vWorld.xz * 2.7) + 1.3);
+        float slabHue = eh(floor(vWorld.xz * 0.42));
+        vec3 coreCol = mix(${glslHex(0x2c2538)}, ${glslHex(0x3d3348)}, slabHue);
+        vec3 hiCol = mix(${glslHex(0x4b405a)}, ${glslHex(0x5d5068)}, grain);
+        vec3 col = mix(coreCol, hiCol, topFace * (0.35 + 0.3 * grain));
+        col *= 0.72 + 0.34 * diff + 0.12;
+        float bevel = smoothstep(0.12, 0.5, vEdge) * topFace;
+        col = mix(col, ${glslHex(0x6c5a70)}, bevel * 0.28);
+        float edgeBand = smoothstep(0.45, 0.95, vEdge);
+        vec3 amber = mix(${glslHex(0xff9c3e)}, ${glslHex(0xffd07a)}, 0.35 + 0.35 * grain);
+        col = mix(col, amber * (0.7 + 0.35 * diff), edgeBand * 0.82);
         float prog = dot(vWorld.xz - uStart, uDir) / max(uLen, 0.01);
-        float wave = 1.0 - smoothstep(0.0, 0.2, abs(prog - uRipple));
-        col += glowCol * wave * 0.3;
-        float shimmer = 0.5 + 0.5 * sin(uTime * 2.2 + prog * 9.0 + grain * 3.0);
-        col += glowCol * shimmer * 0.04;
-        float seam = 1.0 - smoothstep(0.02, 0.06, abs(fract(vWorld.x * 0.7 + vWorld.z * 0.7) - 0.5));
-        col += glowCol * seam * 0.06 * topFace;
-        gl_FragColor = vec4(col, 0.96);
+        float wave = 1.0 - smoothstep(0.0, 0.16, abs(prog - uRipple));
+        col += ${glslHex(0xffc76a)} * wave * (0.35 + 0.35 * edgeBand);
+        float shimmer = 0.5 + 0.5 * sin(uTime * 1.7 + prog * 7.0 + slabHue * 4.0);
+        col += amber * edgeBand * shimmer * 0.08;
+        gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
     `,
   });
-  mat.customProgramCacheKey = () => `ember_bridge_${kind}`;
+  mat.customProgramCacheKey = () => 'ember_bridge_slab';
   return mat;
 }
 
@@ -144,77 +176,69 @@ export function createEmberBridges(defs: readonly BridgeDef[]): EmberBridgeView 
   const root = new THREE.Group();
   root.name = 'ember_bridges';
   const slabGeo = makeSlabGeometry();
-  const gearGeo = makeGearGeometry();
   const states: BridgeState[] = [];
   const dummy = new THREE.Object3D();
 
   for (const def of defs) {
-    const tiles0: TileDef[] = [];
-    const tiles1: TileDef[] = [];
-    const rows = Math.max(4, Math.round(def.length / 1.22));
-    let c0 = 0;
-    let c1 = 0;
+    const tiles: TileDef[] = [];
+    const rowStep = 1.27;
+    const rows = Math.max(4, Math.round(def.length / rowStep) + 1);
+    const lanes = [-1.34, 0, 1.34];
+    let idx = 0;
     for (let r = 0; r < rows; r++) {
       const t = rows === 1 ? 0.5 : r / (rows - 1);
-      for (let lane = -1; lane <= 1; lane++) {
-        const lateral = lane * 1.33;
-        const x = def.startX + def.dirX * (t * def.length) + def.nx * lateral;
-        const z = def.startZ + def.dirZ * (t * def.length) + def.nz * lateral;
-        const kind: 0 | 1 = lane === 0 ? (r % 2 === 0 ? 0 : 1) : (r + lane + 3) % 2 === 0 ? 0 : 1;
-        const idx = kind === 0 ? c0++ : c1++;
-        const delay = t * 0.65 + Math.abs(lane) * 0.045 + (r % 2) * 0.015;
-        const tile: TileDef = { x, z, kind, delay, phase: r * 0.7 + lane * 1.3, lane, idx };
-        if (kind === 0) tiles0.push(tile);
-        else tiles1.push(tile);
+      for (let li = 0; li < lanes.length; li++) {
+        const lane = lanes[li]!;
+        const jitter = Math.sin(r * 2.17 + li * 4.13 + def.index * 1.7);
+        const x = def.startX + def.dirX * (t * def.length) + def.nx * lane;
+        const z = def.startZ + def.dirZ * (t * def.length) + def.nz * lane;
+        const delay = t * 0.62 + Math.abs(lane) * 0.04 + ((r + li) % 2) * 0.012;
+        tiles.push({
+          x,
+          z,
+          yaw: def.index * 0.37 + jitter * 0.09,
+          scale: 0.94 + jitter * 0.035,
+          delay,
+          phase: r * 0.73 + li * 1.57 + def.index * 0.6,
+          idx: idx++,
+        });
       }
     }
-    const mat0 = createTileMaterial(0, def);
-    const mat1 = createTileMaterial(1, def);
-    const mesh0 = new THREE.InstancedMesh(slabGeo, mat0, Math.max(1, c0));
-    const mesh1 = new THREE.InstancedMesh(gearGeo, mat1, Math.max(1, c1));
-    mesh0.count = c0;
-    mesh1.count = c1;
-    mesh0.frustumCulled = false;
-    mesh1.frustumCulled = false;
-    mesh0.visible = false;
-    mesh1.visible = false;
-    mesh0.renderOrder = 2;
-    mesh1.renderOrder = 2;
-    mesh0.name = `ember_bridge_slab_${def.index}`;
-    mesh1.name = `ember_bridge_gear_${def.index}`;
-    root.add(mesh0, mesh1);
-    states.push({ def, mesh0, mesh1, tiles0, tiles1, open: false, progress: 0, animating: false, resolvers: [] });
+    const mat = createSlabMaterial(def);
+    const mesh = new THREE.InstancedMesh(slabGeo, mat, tiles.length);
+    mesh.count = tiles.length;
+    mesh.frustumCulled = false;
+    mesh.visible = false;
+    mesh.renderOrder = 2;
+    mesh.name = `ember_bridge_slabs_${def.index}`;
+    root.add(mesh);
+    states.push({ def, mesh, tiles, open: false, progress: 0, animating: false, resolvers: [] });
   }
 
   const updateBridge = (st: BridgeState, time: number): void => {
     const active = st.open || st.progress > 0;
-    st.mesh0.visible = active;
-    st.mesh1.visible = active;
+    st.mesh.visible = active;
     if (!active) return;
-    for (let kind = 0; kind < 2; kind++) {
-      const mesh = kind === 0 ? st.mesh0 : st.mesh1;
-      const tiles = kind === 0 ? st.tiles0 : st.tiles1;
-      for (const tile of tiles) {
-        const localT = st.open ? 1 : Math.max(0, Math.min(1, (st.progress - tile.delay) / RISE_TILE_DUR));
-        const eased = localT <= 0 ? 0 : easeOutBack(localT);
-        const hover = Math.sin(time * 1.8 + tile.phase) * 0.07;
-        const y = localT <= 0 ? -5.4 : -5.0 + (BRIDGE_DECK_Y + 5.0) * eased + hover * localT;
-        const scale = localT <= 0 ? 0.001 : 0.55 + 0.45 * eased;
-        dummy.position.set(tile.x, y, tile.z);
-        dummy.rotation.set(
-          Math.sin(time * 1.1 + tile.phase) * 0.03,
-          Math.sin(time * 0.7 + tile.phase) * 0.1 + tile.lane * 0.2,
-          Math.cos(time * 0.9 + tile.phase) * 0.028
-        );
-        dummy.scale.set(scale, scale, scale);
-        dummy.updateMatrix();
-        mesh.setMatrixAt(tile.idx, dummy.matrix);
-      }
-      mesh.instanceMatrix.needsUpdate = true;
-      const mat = mesh.material as THREE.ShaderMaterial;
-      if (st.open) mat.uniforms.uRipple!.value = ((time * 0.22) % 1.3) - 0.15;
-      else mat.uniforms.uRipple!.value = st.progress * 1.15;
+    for (const tile of st.tiles) {
+      const localT = st.open ? 1 : Math.max(0, Math.min(1, (st.progress - tile.delay) / RISE_TILE_DUR));
+      const eased = localT <= 0 ? 0 : easeOutBack(localT);
+      const hover = Math.sin(time * 1.45 + tile.phase) * 0.045 * localT;
+      const y = localT <= 0 ? -5.6 : -5.2 + (BRIDGE_DECK_Y + 5.2) * eased + hover;
+      const scale = localT <= 0 ? 0.001 : (0.6 + 0.4 * eased) * tile.scale;
+      dummy.position.set(tile.x, y, tile.z);
+      dummy.rotation.set(
+        Math.sin(time * 0.9 + tile.phase) * 0.018,
+        tile.yaw + Math.sin(time * 0.62 + tile.phase) * 0.045,
+        Math.cos(time * 0.8 + tile.phase) * 0.018
+      );
+      dummy.scale.set(scale, scale, scale);
+      dummy.updateMatrix();
+      st.mesh.setMatrixAt(tile.idx, dummy.matrix);
     }
+    st.mesh.instanceMatrix.needsUpdate = true;
+    const mat = st.mesh.material as THREE.ShaderMaterial;
+    if (st.open) mat.uniforms.uRipple!.value = ((time * 0.22) % 1.3) - 0.15;
+    else mat.uniforms.uRipple!.value = st.progress * 1.15;
   };
 
   return {
@@ -243,8 +267,7 @@ export function createEmberBridges(defs: readonly BridgeDef[]): EmberBridgeView 
         st.open = false;
         st.progress = 0;
         st.animating = false;
-        st.mesh0.visible = false;
-        st.mesh1.visible = false;
+        st.mesh.visible = false;
         const rs = st.resolvers.splice(0);
         for (const r of rs) r();
       }

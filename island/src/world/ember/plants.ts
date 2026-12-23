@@ -129,10 +129,13 @@ function addPetal(
   addTri(buf, m0, m1, tip);
 }
 
-const SHOOT_BASE = new THREE.Color(0x246b44);
-const SHOOT_MID = new THREE.Color(0x4fb45c);
-const SHOOT_TIP = new THREE.Color(0xc6ef72);
-const SHOOT_TIP_DARK = new THREE.Color(0x88d666);
+const SHOOT_BASE = new THREE.Color(0x226245);
+const SHOOT_MID = new THREE.Color(0x4bb15f);
+const SHOOT_TIP = new THREE.Color(0xcdf27a);
+const SHOOT_TIP_DARK = new THREE.Color(0x80cf64);
+const FERN_BASE = new THREE.Color(0x1d5641);
+const FERN_MID = new THREE.Color(0x3f9a5c);
+const FERN_TIP = new THREE.Color(0xa6dd76);
 const LILY_BASE = new THREE.Color(0xd94a2c);
 const LILY_MID = new THREE.Color(0xff7d40);
 const LILY_TIP = new THREE.Color(0xffcf6a);
@@ -140,18 +143,125 @@ const LILY_CENTER = new THREE.Color(0xffe08a);
 
 function addShootClump(buf: PlantBuf, rnd: () => number, x: number, z: number, scale: number): void {
   const phase = rnd();
-  const blades = 6 + Math.floor(rnd() * 4);
+  const blades = 9 + Math.floor(rnd() * 6);
   for (let b = 0; b < blades; b++) {
     const a = rnd() * Math.PI * 2;
-    const rr = 0.03 + rnd() * 0.24;
+    const rr = 0.03 + rnd() * 0.28;
     const bx = x + Math.cos(a) * rr;
     const bz = z + Math.sin(a) * rr;
-    const ang = a + (rnd() - 0.5) * 0.9;
-    const height = (0.38 + rnd() * 0.46) * scale;
-    const width = 0.12 + rnd() * 0.08;
-    const bend = (0.07 + rnd() * 0.2) * scale;
-    const tip = rnd() > 0.4 ? SHOOT_TIP : SHOOT_TIP_DARK;
+    const ang = a + (rnd() - 0.5) * 0.95;
+    const height = (0.32 + rnd() * 0.46) * scale;
+    const width = 0.14 + rnd() * 0.12;
+    const bend = (0.08 + rnd() * 0.22) * scale;
+    const tip = rnd() > 0.42 ? SHOOT_TIP : SHOOT_TIP_DARK;
     addBlade(buf, bx, bz, ang, height, width, bend, SHOOT_BASE, SHOOT_MID, tip, phase, 0.05);
+  }
+}
+
+function addLeaf(
+  buf: PlantBuf,
+  bx: number,
+  by: number,
+  bz: number,
+  angle: number,
+  len: number,
+  width: number,
+  lift: number,
+  baseC: THREE.Color,
+  midC: THREE.Color,
+  tipC: THREE.Color,
+  rootX: number,
+  rootZ: number,
+  phase: number,
+  glow: number
+): void {
+  const dx = Math.cos(angle);
+  const dz = Math.sin(angle);
+  const px = -dz;
+  const pz = dx;
+  const w = width * 0.5;
+  const mx = bx + dx * len * 0.55;
+  const mz = bz + dz * len * 0.55;
+  const my = by + lift * 0.7;
+  const b = pushVert(buf, bx, by, bz, baseC, rootX, rootZ, phase, glow);
+  const l = pushVert(buf, mx - px * w, my, mz - pz * w, midC, rootX, rootZ, phase, glow);
+  const r = pushVert(buf, mx + px * w, my, mz + pz * w, midC, rootX, rootZ, phase, glow);
+  const tip = pushVert(buf, bx + dx * len, by + lift + len * 0.08, bz + dz * len, tipC, rootX, rootZ, phase, glow);
+  addTri(buf, b, l, tip);
+  addTri(buf, b, tip, r);
+}
+
+function addFern(buf: PlantBuf, rnd: () => number, x: number, z: number, scale: number): void {
+  const phase = rnd();
+  const fronds = 5 + Math.floor(rnd() * 2);
+  for (let f = 0; f < fronds; f++) {
+    const yaw = (f / fronds) * Math.PI * 2 + (rnd() - 0.5) * 0.5;
+    const dx = Math.cos(yaw);
+    const dz = Math.sin(yaw);
+    const px = -dz;
+    const pz = dx;
+    const len = (0.52 + rnd() * 0.28) * scale;
+    const arch = (0.28 + rnd() * 0.16) * scale;
+    const bx = x + dx * 0.04;
+    const bz = z + dz * 0.04;
+    // thin arched rachis
+    const midX = bx + dx * len * 0.55;
+    const midZ = bz + dz * len * 0.55;
+    const midY = 0.06 + arch * 0.82;
+    const tipX = bx + dx * len;
+    const tipZ = bz + dz * len;
+    const tipY = 0.07 + arch * 0.5;
+    const rw = 0.055 * scale;
+    const r0 = pushVert(buf, bx - px * rw, 0.02, bz - pz * rw, FERN_BASE, x, z, phase, 0.05);
+    const r1 = pushVert(buf, bx + px * rw, 0.02, bz + pz * rw, FERN_BASE, x, z, phase, 0.05);
+    const rm0 = pushVert(buf, midX - px * rw * 0.75, midY, midZ - pz * rw * 0.75, FERN_MID, x, z, phase, 0.05);
+    const rm1 = pushVert(buf, midX + px * rw * 0.75, midY, midZ + pz * rw * 0.75, FERN_MID, x, z, phase, 0.05);
+    const rt = pushVert(buf, tipX, tipY, tipZ, FERN_TIP, x, z, phase, 0.06);
+    addTri(buf, r0, r1, rm1);
+    addTri(buf, r0, rm1, rm0);
+    addTri(buf, rm0, rm1, rt);
+    // paired broad leaflets
+    const pairs = 5;
+    for (let k = 0; k < pairs; k++) {
+      const t = 0.14 + (k / (pairs - 1)) * 0.76;
+      const fx = bx + dx * len * t;
+      const fz = bz + dz * len * t;
+      const fy = 0.05 + arch * (Math.sin(Math.min(1, t) * Math.PI * 0.72) + t * 0.35);
+      const leafLen = (0.38 - 0.22 * t) * scale * (0.9 + rnd() * 0.2);
+      const leafW = (0.2 - 0.06 * t) * scale;
+      for (const side of [-1, 1]) {
+        const la = yaw + side * (0.95 - 0.28 * t) + (rnd() - 0.5) * 0.1;
+        addLeaf(
+          buf,
+          fx,
+          fy,
+          fz,
+          la,
+          leafLen,
+          leafW,
+          0.07 * scale,
+          FERN_BASE,
+          FERN_MID,
+          side * t > 0 ? FERN_TIP : FERN_MID,
+          x,
+          z,
+          phase,
+          0.05
+        );
+      }
+    }
+  }
+}
+
+function addLilyGroup(buf: PlantBuf, rnd: () => number, x: number, z: number, scale: number): void {
+  const count = 3 + Math.floor(rnd() * 3);
+  const baseAng = rnd() * Math.PI * 2;
+  for (let k = 0; k < count; k++) {
+    const a = baseAng + (k / count) * Math.PI * 2 + (rnd() - 0.5) * 0.5;
+    const rr = k === 0 ? 0.05 : (0.34 + rnd() * 0.22) * scale;
+    const lx = x + Math.cos(a) * rr;
+    const lz = z + Math.sin(a) * rr;
+    addLily(buf, rnd, lx, lz, scale * (0.8 + rnd() * 0.22));
   }
 }
 
@@ -325,6 +435,7 @@ export function createEmberPlants(
   const root = new THREE.Group();
   root.name = 'ember_plants';
   const density = quality === 'high' ? 0.95 : 0.45;
+  const densityScale = quality === 'high' ? 1 : 0.72;
   let totalClumps = 0;
   let totalShoots = 0;
 
@@ -332,7 +443,7 @@ export function createEmberPlants(
     const def = defs[i]!;
     const rnd = mulberry32(6100 + i * 197);
     const buf = newPlantBuf();
-    const target = Math.max(50, Math.round(def.radius * def.radius * density));
+    const target = Math.max(18, Math.round(def.radius * def.radius * density * 0.36));
     const springs = EMBER_SPRINGS[i] ?? [];
     const pools = EMBER_POOLS[i] ?? [];
     const channels = EMBER_CHANNELS[i] ?? [];
@@ -420,13 +531,30 @@ export function createEmberPlants(
       const accept = outer * rimBoost * (0.66 + 0.34 * patch);
       if (rnd() > accept) continue;
 
-      const lilyChance = 0.16 + 0.08 * Math.sin(x * 0.23 + z * 0.19 + i);
+      const lilyChance = 0.17 + 0.07 * Math.sin(x * 0.23 + z * 0.19 + i);
       if (rnd() < lilyChance) {
-        addLily(buf, rnd, x, z, 0.95 + rnd() * 0.32);
-        totalShoots += 2;
+        addLilyGroup(buf, rnd, x, z, 0.95 + rnd() * 0.28);
+        totalShoots += 5;
       } else {
-        addShootClump(buf, rnd, x, z, 0.82 + rnd() * 0.4);
-        totalShoots += 7;
+        const fernPatch = rnd() < 0.36;
+        const sub = fernPatch ? 2 + Math.floor(rnd() * 2) : 3 + Math.floor(rnd() * 3);
+        for (let s = 0; s < sub; s++) {
+          const a = rnd() * Math.PI * 2;
+          const rr = s === 0 ? 0 : (0.38 + rnd() * 0.46) * densityScale;
+          const px = x + Math.cos(a) * rr;
+          const pz = z + Math.sin(a) * rr;
+          if (fernPatch && s < Math.max(1, sub - 1)) {
+            addFern(buf, rnd, px, pz, 0.82 + rnd() * 0.36);
+            totalShoots += 2;
+          } else {
+            addShootClump(buf, rnd, px, pz, 0.8 + rnd() * 0.42);
+            totalShoots += 8;
+          }
+        }
+        if (fernPatch && rnd() < 0.6) {
+          addShootClump(buf, rnd, x + (rnd() - 0.5) * 0.55, z + (rnd() - 0.5) * 0.55, 0.75 + rnd() * 0.3);
+          totalShoots += 6;
+        }
       }
       clumps++;
     }

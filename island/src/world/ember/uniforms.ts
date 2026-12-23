@@ -16,8 +16,8 @@ export const EMBER_COLORS = {
   ash: 0x6c6578,
   ashLight: 0x928a9c,
   ashDark: 0x4a4458,
-  seamRed: 0x8f2a22,
-  seamRedHot: 0xd04028,
+  seamRed: 0x5a2c46,
+  seamRedHot: 0x7d3a5c,
   amber: 0xffa63d,
   amberBright: 0xffd27a,
   copper: 0xc07a45,
@@ -97,7 +97,7 @@ vec3 emberTint(vec3 c, float lb) {
 }
 
 vec3 emberGlowColor(float lb) {
-  vec3 cold = ${glslHex(0x9e2a1c)};
+  vec3 cold = ${glslHex(0x6a2d49)};
   vec3 warm = ${glslHex(0xffa63d)};
   vec3 hot = ${glslHex(0xffd27a)};
   return mix(mix(cold, warm, smoothstep(0.0, 0.85, lb)), hot, smoothstep(0.72, 1.0, lb) * 0.45);
