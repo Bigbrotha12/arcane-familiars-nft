@@ -17,6 +17,8 @@ export interface TitanAliveState {
   drinkTimer: number;
   drinkPoolIndex: number;
   drinkPoolR: number;
+  /** The pool he is walking to turned to glass on the way; shattering it still denies the drink. */
+  drinkGlassed: boolean;
   drinkTX: number;
   drinkTZ: number;
   walkT: number;
@@ -45,6 +47,7 @@ export interface TitanAliveState {
   ringActive: boolean;
   ringR: number;
   ringMax: number;
+  ringMin: number;
   ringWidth: number;
   ringSpeed: number;
   ringHit: boolean;
@@ -242,6 +245,7 @@ function createTitanBossState(game: Game, x: number, z: number): BossState {
     drinkTimer: T.drink.interval,
     drinkPoolIndex: -1,
     drinkPoolR: 0,
+    drinkGlassed: false,
     drinkTX: 0,
     drinkTZ: 0,
     walkT: 0,
@@ -270,6 +274,7 @@ function createTitanBossState(game: Game, x: number, z: number): BossState {
     ringActive: false,
     ringR: 0,
     ringMax: 0,
+    ringMin: 0,
     ringWidth: T.slam.ringWidth,
     ringSpeed: T.slam.ringSpeed,
     ringHit: false,
@@ -475,7 +480,7 @@ function beginAttack(game: Game, b: BossState, st: TitanAliveState, kind: string
   b.lastAttack = kind;
   b.attackCount++;
   const tb = b as TitanBoss;
-  tb.heat01 = st.empowered > 0 ? 1 : 0;
+  tb.heat01 = sizeMul > 1 ? 1 : 0;
   st.heat = tb.heat01;
 }
 
@@ -519,6 +524,7 @@ function resolveSlam(game: Game, b: BossState, st: TitanAliveState, sizeMul: num
   st.ringActive = true;
   st.ringR = S.ringStart * sizeMul;
   st.ringMax = S.ringRadius * sizeMul;
+  st.ringMin = S.ringStart * sizeMul;
   st.ringWidth = S.ringWidth * sizeMul;
   st.ringSpeed = S.ringSpeed;
   st.ringHit = false;
@@ -697,6 +703,7 @@ function startDrinkWalk(game: Game, b: TitanBoss, st: TitanAliveState, index: nu
   st.mode = 'drinkWalk';
   st.drinkPoolIndex = index;
   st.drinkPoolR = pool.r;
+  st.drinkGlassed = false;
   st.drinkTX = pool.x;
   st.drinkTZ = pool.z;
   st.walkT = 0;
@@ -740,6 +747,7 @@ function finishDrink(game: Game, b: TitanBoss, st: TitanAliveState): void {
 function updateDrinkWalk(game: Game, b: TitanBoss, st: TitanAliveState, dt: number): void {
   const D = TITAN_TUNING.drink;
   st.walkT += dt;
+  if (poolsOf(game)[st.drinkPoolIndex]?.state === 'glass') st.drinkGlassed = true;
   const dx = st.drinkTX - b.x;
   const dz = st.drinkTZ - b.z;
   const d = Math.hypot(dx, dz);
@@ -768,7 +776,7 @@ function beginBite(game: Game, b: TitanBoss, st: TitanAliveState): void {
   const pool = pools[st.drinkPoolIndex];
   st.walkT = TITAN_TUNING.drink.maxWalk;
   if (!pool || pool.state !== 'lava') {
-    if (pool && pool.state === 'glass') {
+    if (pool && (pool.state === 'glass' || st.drinkGlassed)) {
       denyDrink(game, b, st);
       return;
     }
@@ -828,12 +836,8 @@ export function titanBurstHit(game: Game, x: number, z: number, radius: number):
     if (b.hp <= 0) continue;
     if (dist(x, z, b.x, b.z) > radius + b.radius) continue;
     if (st.burstCd > 0) continue;
-    st.burstCd = TITAN_TUNING.drink.burstCooldown;
-    damageEnemy(game, b, TITAN_TUNING.drink.burstDamage, null, 'burst', {
-      silentNumber: true,
-      silentSound: true,
-      noImpact: true,
-    });
+    const dealt = damageEnemy(game, b, TITAN_TUNING.drink.burstDamage, null, 'burst', { crit: true });
+    if (dealt > 0) st.burstCd = TITAN_TUNING.drink.burstCooldown;
   }
 }
 
@@ -865,7 +869,7 @@ function updateTitanBoss(game: Game, b: BossState, dt: number): void {
   if (b.state !== 'spawn' && b.state !== 'phase') {
     if (st.drinkTimer > 0) st.drinkTimer = Math.max(0, st.drinkTimer - dt);
   }
-  if (b.hp > 0 && b.state !== 'phase' && b.state !== 'spawn') {
+  if (b.hp > 0 && b.state !== 'phase' && b.state !== 'spawn' && b.state !== 'stunned') {
     const ratio = b.hp / b.maxHp;
     if (b.phase === 1 && ratio <= T.phase2At) startTitanPhase(game, b, 2);
     else if (b.phase === 2 && ratio <= T.phase3At) startTitanPhase(game, b, 3);
@@ -1041,7 +1045,8 @@ function updateRing(game: Game, b: BossState, st: TitanAliveState, dt: number): 
   const h = game.activeHero();
   if (!st.ringHit && !h.down) {
     const d = dist(h.x, h.z, b.x, b.z);
-    if (Math.abs(d - st.ringR) <= st.ringWidth * 0.5 + h.radius * 0.5) {
+    const inDrawnBand = d >= st.ringMin && d <= st.ringMax;
+    if (inDrawnBand && Math.abs(d - st.ringR) <= st.ringWidth * 0.5 + h.radius * 0.5) {
       st.ringHit = true;
       const dx = h.x - b.x;
       const dz = h.z - b.z;

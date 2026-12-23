@@ -50,9 +50,16 @@ describe('Ember Hollow hints and flow details', () => {
   it('teaches the two lava reactions in order and marks each done once', () => {
     const { game, rule } = emberGame();
     const before = rule.hintSteps();
-    expect(before.map((s) => s.text)).toEqual(['React near lava: it turns to glass', 'React again to shatter it']);
+    expect(before.map((s) => s.text)).toEqual([
+      'React near lava: it turns to glass',
+      'React beside the glass to shatter it',
+    ]);
     expect(before.every((s) => !s.done)).toBe(true);
     expect(before.every((s) => s.text.length <= 40)).toBe(true);
+    const practice = rule.pools.findIndex((p) => p.islet === 0);
+    expect(rule.hardenPool(game, practice)).toBe(true);
+    expect(rule.burstPool(game, practice)).toBe(true);
+    expect(rule.hintSteps().every((s) => !s.done)).toBe(true);
     const index = rule.pools.findIndex((p) => p.islet === 1);
     expect(index).toBeGreaterThanOrEqual(0);
     expect(rule.hardenPool(game, index)).toBe(true);

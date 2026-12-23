@@ -20,6 +20,9 @@ export type EmberCurioView = CurioView<EmberCurioKind>;
 
 export interface EmberRule extends StageRule {
   readonly pools: PoolView[];
+  /** Pools turned to glass and shattered in the arenas (the start islet's practice pool is not counted). */
+  readonly arenaGlassed: number;
+  readonly arenaShattered: number;
   readonly surges: SurgeView[];
   readonly curio: EmberCurioView;
   onReaction(game: Game, x: number, z: number, element: Element): void;
@@ -46,6 +49,8 @@ export interface EmberRule extends StageRule {
 
 class EmberRuleImpl implements EmberRule, SurgeHost {
   readonly pools: PoolView[] = [];
+  arenaGlassed = 0;
+  arenaShattered = 0;
   readonly surgeSys = new Surges();
   readonly surges: SurgeView[] = this.surgeSys.views;
   readonly curio: EmberCurioView;
@@ -240,6 +245,7 @@ class EmberRuleImpl implements EmberRule, SurgeHost {
     this.glassDur[index] = this.glassDuration(game);
     this.emptyT[index] = 0;
     if (p.islet === 0) this.gateOpen = true;
+    else this.arenaGlassed++;
     const y = game.world.heightAt(p.x, p.z);
     this.tmpPos.set(p.x, y + 0.25, p.z);
     game.vfx.burst('crystalLight', this.tmpPos, { radius: p.r, color: 0xbff8ff });
@@ -260,6 +266,7 @@ class EmberRuleImpl implements EmberRule, SurgeHost {
     this.glassDur[index] = 0;
     this.emptyT[index] = RULE_TUNING.glass.respawnDelay;
     this.lastToken[index] = -1;
+    if (p.islet > 0) this.arenaShattered++;
     const y = game.world.heightAt(p.x, p.z);
     this.tmpPos.set(p.x, y + 0.3, p.z);
     game.vfx.burst('crystalLight', this.tmpPos, { radius: this.burstRadius(game), color: 0xe6ffff });
@@ -292,7 +299,6 @@ class EmberRuleImpl implements EmberRule, SurgeHost {
       if (amount > 0) {
         damageEnemy(game, e, amount, null, 'glassBurst', {
           stagger: g.burstStagger,
-          silentNumber: true,
           silentSound: true,
           silentDeath: true,
           suppressBoon: true,
@@ -396,11 +402,9 @@ class EmberRuleImpl implements EmberRule, SurgeHost {
     for (let i = 0; i < this.pools.length; i++) {
       const p = this.pools[i]!;
       const d = dist(x, z, p.x, p.z);
-      if (p.state === 'lava') {
-        if (d <= p.r + RULE_TUNING.pool.reactionRange) this.hardenPool(game, i);
-      } else if (p.state === 'glass') {
-        if (this.glassAge[i]! >= RULE_TUNING.glass.minBurstAge && d <= p.r) this.burstPool(game, i);
-      }
+      if (d > p.r + RULE_TUNING.pool.reactionRange) continue;
+      if (p.state === 'lava') this.hardenPool(game, i);
+      else if (p.state === 'glass' && this.glassAge[i]! >= RULE_TUNING.glass.minBurstAge) this.burstPool(game, i);
     }
   }
 

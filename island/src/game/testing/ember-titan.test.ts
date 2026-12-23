@@ -16,6 +16,7 @@ import type { TitanAliveState, TitanBoss } from '../ember/titan.ts';
 import { TITAN_TUNING } from '../ember/tuning-enemies.ts';
 import { registerEmberFamiliars } from '../ember/enemies.ts';
 import { createEmberRule } from '../ember/rule.ts';
+import type { EmberRule } from '../ember/rule.ts';
 import { burstPool, hardenPool } from '../ember/shared.ts';
 
 function emberBossStage(ruleFactory: () => StageRule): StageDef {
@@ -167,10 +168,7 @@ class EmptyRule implements StageRule {
   update(): void {}
 }
 
-function placeInFront(
-  b: { x: number; z: number; attackDir: number },
-  hero: { x: number; z: number }
-): void {
+function placeInFront(b: { x: number; z: number; attackDir: number }, hero: { x: number; z: number }): void {
   hero.x = b.x + Math.sin(b.attackDir) * TITAN_TUNING.slam.fistReach;
   hero.z = b.z + Math.cos(b.attackDir) * TITAN_TUNING.slam.fistReach;
 }
@@ -661,6 +659,60 @@ describe('Ember Titan', () => {
     const taken = h.game.stats.damageTakenBySource.slam!;
     expect(taken).toBeCloseTo(TITAN_TUNING.slam.damage * 1.15, 3);
     expect(taken).toBeLessThanOrEqual(TITAN_TUNING.slam.damage * 1.15 + 1e-6);
+  });
+
+  it('a phase change waits for the denied stun to end', () => {
+    const h = makeTitan(171);
+    readyBoss(h);
+    centerBoss(h);
+    const b = h.boss;
+    b.state = 'stunned';
+    b.stunT = 1;
+    b.hp = b.maxHp * 0.5;
+    step(h.game, 0.5);
+    expect(b.state).toBe('stunned');
+    expect(b.phase).toBe(1);
+    step(h.game, 0.7);
+    expect(b.phase).toBe(2);
+  });
+
+  it('shattering the pool he walks to still denies the drink', () => {
+    const h = makeTitan(172);
+    const st = readyBoss(h);
+    const b = h.boss as TitanBoss;
+    centerBoss(h);
+    st.drinkTimer = 0;
+    for (let i = 0; i < 300 && st.mode !== 'drinkWalk'; i++) h.game.stepFixed(1 / 60);
+    expect(st.mode).toBe('drinkWalk');
+    const rule = h.game.rule as EmberRule;
+    const index = st.drinkPoolIndex;
+    expect(rule.hardenPool(h.game, index)).toBe(true);
+    step(h.game, 0.1);
+    expect(rule.burstPool(h.game, index)).toBe(true);
+    for (let i = 0; i < 300 && st.mode === 'drinkWalk'; i++) h.game.stepFixed(1 / 60);
+    expect(b.state).toBe('stunned');
+  });
+
+  it('the ring wave only hits inside its drawn band', () => {
+    const { ringStart, ringRadius } = TITAN_TUNING.slam;
+    for (const [distance, hits] of [
+      [ringStart - 0.4, false],
+      [ringStart + 0.3, true],
+      [ringRadius - 0.3, true],
+      [ringRadius + 0.4, false],
+    ] as const) {
+      const h = makeTitan(173);
+      readyBoss(h);
+      centerBoss(h);
+      forceAttack(h, 'slam');
+      const b = h.boss;
+      const hero = h.game.activeHero();
+      hero.x = b.x - Math.sin(b.attackDir) * distance;
+      hero.z = b.z - Math.cos(b.attackDir) * distance;
+      armHero(h);
+      step(h.game, b.attackDur - b.attackT + 0.6);
+      expect((h.game.stats.damageTakenBySource.ringWave ?? 0) > 0).toBe(hits);
+    }
   });
 
   it('everything he owns is gone the moment he is freed and on dispose', () => {

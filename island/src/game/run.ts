@@ -127,6 +127,8 @@ export class RunFlow {
   private seedCounter = 0;
   private bootSeed: number;
   private hintText: string | null = null;
+  /** Seconds until the boss goal shows as a hint, after the boss banner has left. */
+  private bossGoalDelay = 0;
   private lastVignette = 0;
   private hud: HudStateExt;
   private hudHeroes: HudHeroObj[];
@@ -677,6 +679,7 @@ export class RunFlow {
     this.clearedHandledFor = -1;
     this.boonOpen = false;
     this.hintShownT = { react: 0, tame: 0 };
+    this.bossGoalDelay = 0;
     this.camLeadX = 0;
     this.camLeadZ = 0;
     this.allyAttackSeqs.clear();
@@ -900,6 +903,7 @@ export class RunFlow {
     audio.play('bossRoar', { gain: 0.85 });
     stage.setMood(this.stageDef.moods.boss);
     ui.banner(boss.name, boss.subtitle, 'boss');
+    this.bossGoalDelay = 3.2;
     this.metrics.bossStart = this.runRealTime;
   }
 
@@ -1219,6 +1223,11 @@ export class RunFlow {
   }
 
   private currentHint(game: Game, realDt: number): string | null {
+    if (this.bossGoalDelay > 0) {
+      this.bossGoalDelay -= realDt;
+      const goal = this.stageDef.text.bossObjective;
+      if (this.bossGoalDelay <= 0 && goal && game.islet === 4) this.queueNotice(goal, 7);
+    }
     if (this.noticeText !== null) {
       this.noticeT -= realDt;
       if (this.noticeT <= 0) this.noticeText = null;

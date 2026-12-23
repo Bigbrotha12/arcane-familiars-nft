@@ -104,13 +104,13 @@ One reaction turns lava to glass, the next one shatters it.
 - **To glass:** a reaction within 3.5 m of the edge or any water ability touching it hardens it at once. Any other ability
   touching it cools it by a third, shown as a crust growing in from the rim, so every team can do it.
 - **Glass** lasts 10 s, is safe floor, and enemies on it are knocked back 2.5 times as far.
-- **Burst:** a reaction, an ability or a heavy slam on glass at least 0.6 s old shatters it: 34 damage and 1 s stagger to
+- **Burst:** a reaction within 3.5 m of the edge, or an ability or heavy slam on the glass, shatters it once it is 0.6 s old: 34 damage and 1 s stagger to
   enemies within 5 m, never to heroes, never below the taming threshold. Basic attacks never shatter. When glass runs out
   with an enemy on it, it bursts by itself; otherwise it sinks back. Lava returns 4 s after a burst.
 - **Enemies and lava:** they steer around pools. Knocked in, they take 20 damage and a 0.6 s stagger once, then hop out.
   Foxfire and Basaltusk are immune but never stop inside a pool.
 - **Readability:** lava has a dark basalt rim and slow bright flow; glass is pale cyan-white with a shrinking ring; no other
-  large orange areas on the ground. The ground cover here does not burn.
+  large orange areas on the ground: hero fire here is charred ground with thin embers and flames.
 - Bursts are never reactions: they count for no combo, no power-up and no other pool.
 
 ### Hazard: surges
@@ -138,15 +138,15 @@ width 2, same damage as a pool. If an end is glass, the surge bursts that glass.
 ### Boss: the Ember Titan
 
 A hulking furnace golem on its knuckles, basalt armour with glowing seams, a crown of flame, a barred furnace door in his
-belly. No armour, no pips. About 6500 HP, tuned for a 60 to 130 s fight.
+belly. No armour, no pips, and combos never stagger him: only a denied drink does. 7600 HP, about 105 s.
 
 - **He drinks.** Every 18 s he turns to a lava pool, walks there with a clear line on the ground, and drinks for 2.5 s.
-  - **Denied:** if the pool is glass when he bites, his furnace door springs open: stunned 4 s, 30% more damage for 6 s.
-    Shattering glass under or beside him at any time deals 250 and never happens twice within 5 s.
+  - **Denied:** if the pool is glass when he bites, or was shattered while he walked to it, his furnace door springs open: stunned 4 s, 30% more damage for 6 s.
+    Shattering glass under or beside him at any time deals 150 and never happens twice within 5 s.
   - **Not denied:** his next three attacks are half again as large and leave him glowing white-hot. No healing.
-- Phase 1: double fist slam with a ring wave, bellows cone, three lobbed coals.
+- Phase 1: double fist slam in front of him with a ring wave (5 to 9 m), bellows cone, three lobbed coals.
 - Phase 2 at 60%: surges cross the arena; two Foxfires join.
-- Phase 3 at 28%: he drinks every 12 s and attacks faster.
+- Phase 3 at 28%: he drinks every 12 s and attacks faster. A phase change waits until a denied stun has ended.
 - Freed: the fire in his belly turns from red to soft gold and hot springs rise.
 
 ### Power-ups found only here
@@ -164,8 +164,8 @@ belly. No armour, no pips. About 6500 HP, tuned for a 60 to 130 s fight.
 
 ### Story lines
 
-**Opening:** "It is warm down here. Too warm." / "The forge used to sing. Now it only roars." / "Fire feeds what followed you.
-Cool the ground, and be quick."
+**Opening:** "It is warm down here. Too warm." / "The forge used to sing. Now it only roars." / "Fire feeds what you followed
+here. Cool the ground, and be quick."
 
 **Ember Titan, freed:** "...The roaring stopped. Was that me?" / "It came looking for light, so I gave it fire. I burned it, and
 burned it, and it only grew. It was eating." / "When my hearth had nothing left it climbed on, up to the snow. The Queen of

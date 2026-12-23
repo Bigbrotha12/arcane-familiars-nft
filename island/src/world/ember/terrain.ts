@@ -877,20 +877,21 @@ vec3 emberGround(vec2 p, out vec3 glow) {
   vec3 scorch = mix(col, ${glslHex(0x261f2e)} * (0.7 + 0.5 * emberNoise(p * 2.6)), 0.72);
   col = mix(col, scorch, charMask * 0.8);
 
-  float rimFlick = 0.72 + 0.28 * sin(uTime * 7.2 + p.x * 3.1 + p.y * 2.7 + emberFbm(emberRot2(p)) * 5.0);
-  float hotRim = smoothstep(0.34, 0.5, burning) * (1.0 - smoothstep(0.5, 0.68, burning));
-  col = mix(col, ${glslHex(0xff7a1f)}, hotRim * rimFlick * 0.82);
-  glow += ${glslHex(0xff8a2a)} * hotRim * rimFlick * 0.72;
-
   float heat = smoothstep(0.42, 0.85, burning);
   vec2 fq = emberRot2(p) * 0.95;
   fq += 0.55 * vec2(sin(fq.y * 1.7 + uTime * 1.3), sin(fq.x * 1.9 - uTime * 1.1));
   fq += 0.28 * vec2(sin(fq.y * 3.7 - uTime * 1.9), cos(fq.x * 3.3 + uTime * 1.6));
   float fireVein = 1.0 - abs(emberNoise(fq + vec2(0.0, -uTime * 0.35)) * 2.0 - 1.0);
-  vec3 molten = mix(${glslHex(0xb22a12)}, ${glslHex(0xf26a18)}, smoothstep(0.35, 0.7, fireVein));
-  molten = mix(molten, ${glslHex(0xffc45a)}, smoothstep(0.86, 0.96, fireVein) * 0.9);
-  col = mix(col, molten, heat * 0.5);
-  glow += molten * heat * 0.58;
+  float rimFlick = 0.72 + 0.28 * sin(uTime * 7.2 + p.x * 3.1 + p.y * 2.7 + emberFbm(emberRot2(p)) * 5.0);
+  float hotRim = smoothstep(0.34, 0.5, burning) * (1.0 - smoothstep(0.5, 0.68, burning)) * smoothstep(0.5, 0.92, fireVein);
+  col = mix(col, ${glslHex(0xc8402e)}, hotRim * rimFlick * 0.7);
+  glow += ${glslHex(0xd8503a)} * hotRim * rimFlick * 0.4;
+
+  // Hero fire is charred ground with thin embers: only pools and surges may be solid orange.
+  float ember = smoothstep(0.84, 0.97, fireVein);
+  col = mix(col, ${glslHex(0x2a1420)}, heat * 0.72);
+  col = mix(col, ${glslHex(0xd84a34)}, ember * heat * 0.8);
+  glow += ${glslHex(0xd84a34)} * ember * heat * 0.5;
 
   float wetWob = wet + (emberNoise(emberRot2(p * 1.4) + vec2(3.0, 7.0)) - 0.5) * 0.08;
   float puddle = smoothstep(0.25, 0.33, wetWob);

@@ -1,4 +1,5 @@
 import guardian from '@/assets/landing/skybound/guardian.webp';
+import titan from '@/assets/landing/skybound/titan.webp';
 import warden from '@/assets/landing/skybound/warden.webp';
 import { ISLET_PATH, JOURNEY_STEPS } from './skyboundData';
 
@@ -75,6 +76,33 @@ function Journey(): JSX.Element {
             <img
               src={warden}
               alt="The Cave Warden, a huge armoured guardian covered in crystals, in a dark blue cavern"
+              width={1280}
+              height={720}
+              loading="lazy"
+              decoding="async"
+              className="w-full rounded-lg border border-border shadow-card-hover"
+            />
+          </div>
+        </div>
+
+        <div className="mt-3xl grid items-center gap-2xl lg:grid-cols-12 lg:gap-xl">
+          <div className="lg:col-span-6">
+            <h2 className="font-display text-[2rem] font-semibold leading-tight text-text-primary">
+              Below the caves, Ember Hollow burns.
+            </h2>
+            <p className="mt-md max-w-[52ch] font-body text-base leading-relaxed text-text-secondary">
+              The ground is half lava. Mix two elements beside a pool and it hardens to glass. Do it again and the glass
+              shatters under whoever is standing on it.
+            </p>
+            <p className="mt-md max-w-[52ch] font-body text-base leading-relaxed text-text-secondary">
+              Foxfire, Basaltusk and Kettletoad can be tamed here. The Ember Titan drinks from the pools to grow
+              stronger, so cool them before he gets there.
+            </p>
+          </div>
+          <div className="lg:col-span-6">
+            <img
+              src={titan}
+              alt="The Ember Titan, a hulking furnace guardian with a crown of flame, beside a pool of lava"
               width={1280}
               height={720}
               loading="lazy"

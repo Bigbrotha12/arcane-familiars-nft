@@ -28,7 +28,7 @@ export function stageOrder(): StageDef[] {
   return out;
 }
 
-export const RELEASED_STAGES: readonly StageId[] = ['meadow', 'caves'];
+export const RELEASED_STAGES: readonly StageId[] = ['meadow', 'caves', 'ember'];
 
 export function isStageReleased(id: StageId): boolean {
   for (const released of RELEASED_STAGES) if (released === id) return true;

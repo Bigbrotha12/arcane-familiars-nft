@@ -12,8 +12,8 @@ function createEmberRuleWithHints(): EmberRule {
   const rule = createEmberRule();
   return Object.assign(rule, {
     hintSteps: () => [
-      { text: 'React near lava: it turns to glass', done: rule.pools.some((p) => p.seq >= 1) },
-      { text: 'React again to shatter it', done: rule.pools.some((p) => p.seq >= 2) },
+      { text: 'React near lava: it turns to glass', done: rule.arenaGlassed > 0 },
+      { text: 'React beside the glass to shatter it', done: rule.arenaShattered > 0 },
     ],
   });
 }
@@ -179,7 +179,7 @@ const EMBER_DEF: StageDef = {
     opening: [
       'It is warm down here. Too warm.',
       'The forge used to sing. Now it only roars.',
-      'Fire feeds what followed you. Cool the ground, and be quick.',
+      'Fire feeds what you followed here. Cool the ground, and be quick.',
     ],
     freed: [
       '...The roaring stopped. Was that me?',
