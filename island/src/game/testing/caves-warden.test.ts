@@ -134,8 +134,8 @@ describe('Cave Warden', () => {
   it('spawns with the design stats, plates and damage factor', () => {
     const h = makeWarden(77);
     const b = h.boss;
-    expect(b.maxHp).toBe(4600);
-    expect(b.hp).toBe(4600);
+    expect(b.maxHp).toBe(WARDEN_TUNING.hp);
+    expect(b.hp).toBe(WARDEN_TUNING.hp);
     expect(b.wild).toBe('caveWarden');
     expect(CAVE_WARDEN.plates!(b)).toEqual({ left: 3, total: 3 });
     expect(CAVE_WARDEN.damageFactor!(h.game, b)).toBeCloseTo(0.65, 5);
@@ -217,6 +217,34 @@ describe('Cave Warden', () => {
     h3.game.god = false;
     step(h3.game, 0.14);
     expect(h3.game.stats.damageTakenBySource.roll ?? 0).toBe(0);
+  });
+
+  it('keeps every hit within the balance caps and the phase 3 multiplier at 1.15', () => {
+    expect(WARDEN_TUNING.roll.damage).toBeLessThanOrEqual(44);
+    expect(WARDEN_TUNING.tailSlam.damage).toBeLessThanOrEqual(36);
+    expect(WARDEN_TUNING.spikes.damage).toBeLessThanOrEqual(30);
+    expect(WARDEN_TUNING.phase3DamageFactor).toBeCloseTo(1.15, 5);
+    expect(WARDEN_TUNING.hp).toBeGreaterThanOrEqual(4600);
+  });
+
+  it('keeps every phase 3 warning at 0.55 s or longer and idle gaps at 0.45 s or longer', () => {
+    for (const [k, kind] of (['roll', 'tailSlam', 'spikes'] as const).entries()) {
+      const h = makeWarden(91 + k * 7);
+      readyBoss(h);
+      h.boss.phase = 3;
+      forceAttack(h, kind, 60);
+      expect(h.boss.attackDur).toBeGreaterThanOrEqual(0.549);
+    }
+    const h = makeWarden(92);
+    readyBoss(h);
+    forceAttack(h, 'tailSlam');
+    const b = h.boss;
+    for (let i = 0; i < 60 * 10; i++) {
+      h.game.stepFixed(1 / 60);
+      if (b.state === 'idle' && b.attackCd > 0) break;
+    }
+    expect(b.state).toBe('idle');
+    expect(b.attackCd).toBeGreaterThanOrEqual(0.43);
   });
 
   it('roll bounces once in phases 1 and 2, three times in phase 3 with 0.45 s leg telegraphs', () => {
@@ -410,10 +438,10 @@ describe('Cave Warden', () => {
 
     forceAttack(h, 'tailSlam');
     expect(b.attackDur).toBeCloseTo(
-      Math.max(0.45, WARDEN_TUNING.tailSlam.telegraph * WARDEN_TUNING.phase3TimeFactor),
+      Math.max(0.55, WARDEN_TUNING.tailSlam.telegraph * WARDEN_TUNING.phase3TimeFactor),
       2
     );
-    expect(b.attackDur).toBeLessThan(WARDEN_TUNING.tailSlam.telegraph);
+    expect(b.attackDur).toBeLessThanOrEqual(WARDEN_TUNING.tailSlam.telegraph);
     const hero = h.game.activeHero();
     hero.maxHp = 999;
     hero.hp = 999;

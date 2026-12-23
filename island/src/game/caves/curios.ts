@@ -4,6 +4,7 @@ import { ALLY_BEHAVIOURS, allyBehaviour } from '../assist.ts';
 import type { WildId } from '../../core/contracts.ts';
 import { sfx } from '../combat.ts';
 import { dist } from '../util.ts';
+import { CAVES_BRIDGES, CAVES_CRYSTALS, insideIslet, pathDistanceAt, PATH_WIDTH } from '../../world/caves/layout.ts';
 import { CURIO_PROMPTS, RULE_TUNING } from './tuning-rule.ts';
 
 export type CurioKind = 'pool' | 'nest';
@@ -32,6 +33,8 @@ export class Curios {
   };
   private nestHandled = false;
   private poolHandled = false;
+  private heldPrev = false;
+  private holdArmed = false;
 
   reset(): void {
     const s = this.state;
@@ -44,6 +47,8 @@ export class Curios {
     s.used = false;
     this.nestHandled = false;
     this.poolHandled = false;
+    this.heldPrev = false;
+    this.holdArmed = false;
   }
 
   onArenaCleared(game: Game, islet: number): void {
@@ -57,14 +62,41 @@ export class Curios {
   }
 
   private place(game: Game, kind: CurioKind, islet: number): void {
-    const isl = game.isletCenter(islet);
-    const angle = islet * 1.7 + 0.8;
-    const off = RULE_TUNING.curio.offset;
-    let x = isl.x + Math.cos(angle) * off;
-    let z = isl.z + Math.sin(angle) * off;
-    if (!game.world.isWalkable(x, z)) {
-      x = isl.x;
-      z = isl.z;
+    const b = CAVES_BRIDGES[islet];
+    const cfg = RULE_TUNING.curio;
+    const tries: [number, number][] = [
+      [cfg.bridgeLateral, cfg.bridgeInset],
+      [cfg.bridgeLateral, cfg.bridgeFallbackInset[0]],
+      [cfg.bridgeLateral, cfg.bridgeFallbackInset[1]],
+      [cfg.bridgeLateral, cfg.bridgeFallbackInset[2]],
+      [cfg.bridgeLateral, cfg.bridgeFallbackInset[3]],
+      [cfg.bridgeFallbackLateral[1], cfg.bridgeInset],
+      [cfg.bridgeFallbackLateral[2], cfg.bridgeInset],
+      [cfg.bridgeFallbackLateral[3], cfg.bridgeInset],
+    ];
+    let x = b ? b.startX - b.dirX * cfg.bridgeInset : game.isletCenter(islet).x;
+    let z = b ? b.startZ - b.dirZ * cfg.bridgeInset : game.isletCenter(islet).z;
+    if (b) {
+      let found = false;
+      for (const side of [1, -1]) {
+        for (const [lat, inset] of tries) {
+          const cx = b.startX - b.dirX * inset + b.nx * lat * side;
+          const cz = b.startZ - b.dirZ * inset + b.nz * lat * side;
+          if (!insideIslet(islet, cx, cz, 1.0)) continue;
+          if (!game.world.isWalkable(cx, cz)) continue;
+          if (pathDistanceAt(islet, cx, cz) < PATH_WIDTH * 0.5 + 0.9) continue;
+          let nearCrystal = false;
+          for (const c of CAVES_CRYSTALS[islet] ?? []) {
+            if (dist(cx, cz, c.x, c.z) < 2.2) nearCrystal = true;
+          }
+          if (nearCrystal) continue;
+          x = cx;
+          z = cz;
+          found = true;
+          break;
+        }
+        if (found) break;
+      }
     }
     const s = this.state;
     s.kind = kind;
@@ -74,27 +106,35 @@ export class Curios {
     s.prompt = CURIO_PROMPTS[kind];
     s.progress = 0;
     s.used = false;
+    this.holdArmed = false;
   }
 
   update(game: Game, hero: HeroState, held: boolean, dt: number): void {
     const s = this.state;
-    if (s.kind === null) {
-      if (s.progress > 0) s.progress = Math.max(0, s.progress - dt * 2.5);
-      return;
+    const active = s.kind !== null && !s.used;
+    if (!held) {
+      this.heldPrev = false;
+      this.holdArmed = false;
+    } else {
+      if (!this.heldPrev) {
+        this.holdArmed = active && !hero.down && dist(hero.x, hero.z, s.x, s.z) <= RULE_TUNING.curio.range;
+      }
+      this.heldPrev = true;
     }
-    if (s.used) return;
-    if (hero.down) {
-      s.progress = Math.max(0, s.progress - dt * 2.5);
+    if (!active || hero.down) {
+      this.holdArmed = false;
+      if (!s.used && s.progress > 0) s.progress = Math.max(0, s.progress - dt * 2.5);
       return;
     }
     const inRange = dist(hero.x, hero.z, s.x, s.z) <= RULE_TUNING.curio.range;
-    if (held && inRange) {
+    if (held && this.holdArmed && inRange) {
       s.progress += dt / RULE_TUNING.curio.holdTime;
       if (s.progress >= 1) {
         s.progress = 1;
         this.complete(game);
       }
     } else {
+      if (!inRange) this.holdArmed = false;
       s.progress = Math.max(0, s.progress - dt * 2.5);
     }
   }

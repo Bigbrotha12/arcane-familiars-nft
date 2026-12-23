@@ -162,7 +162,10 @@ describe('team selection flow', () => {
     const g2 = h.run.game!;
     g2.events.push({ type: 'bossPurified' });
     g2.mode = 'victory';
-    for (let i = 0; i < 200 && h.ui.summaries.length < 2; i++) h.run.update(h.frame, 1 / 60, 1 / 60);
+    for (let i = 0; i < 200 && h.ui.summaries.length < 2; i++) {
+      h.run.update(h.frame, 1 / 60, 1 / 60);
+      await flush(2);
+    }
     h.ui.summaryResolve?.('retry');
     await flush(20);
     expect(h.ui.teamSelectCalls).toBe(1);

@@ -239,7 +239,7 @@ function contactLunge(game: Game, a: AssistState): void {
     });
     game.vfx.burst('dust', { x: a.x, y: py + 0.2, z: a.z } as never, { radius: C.radius });
     sfx(game, 'earthSlam', a.x, a.z, 0.35, 1.1);
-    game.rule?.onHeavySlam?.(game, a.x, a.z);
+    game.rule?.onHeavySlam?.(game, a.x, a.z, true);
     for (const e of game.enemies.slice()) {
       if (!isAliveTarget(e)) continue;
       const d = dist(e.x, e.z, a.x, a.z);

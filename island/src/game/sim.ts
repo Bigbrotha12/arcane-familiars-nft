@@ -58,6 +58,7 @@ import {
 } from './heroes.ts';
 import { spawnEnemy, updateEnemies } from './enemies.ts';
 import { addAssist, updateAssists, allyDamageStyle } from './assist.ts';
+import { disposeCaveAllies } from './caves/allies.ts';
 import { absorbHeroDamage, clearKitState, createKitState, kitStepPost, kitStepPre } from './caves/kits.ts';
 import type { KitState } from './caves/kits.ts';
 import { MEADOW } from './stages/meadow.ts';
@@ -213,6 +214,7 @@ export class Game {
   private pocketDirX = 0;
   private pocketDirZ = 0;
   private movedInit = false;
+  private disposed = false;
 
   team: import('../core/contracts.ts').PlayableId[] = ['cinderKit', 'cometPup', 'rippleDrake'];
   kits: KitState;
@@ -354,6 +356,8 @@ export class Game {
 
   /*** deps dispose ***/
   dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
     clearKitState(this);
     if (this.abilityTelegraph) {
       this.abilityTelegraph.destroy();
@@ -385,6 +389,9 @@ export class Game {
     for (const e of this.enemies) {
       cancelEnemyAttack(this, e);
     }
+    this.stageDef.boss.dispose?.(this);
+    this.rule?.dispose?.(this);
+    disposeCaveAllies(this);
     for (const p of this.projectiles) {
       p.view?.destroy(false);
       p.view = null;

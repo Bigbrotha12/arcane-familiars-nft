@@ -144,6 +144,32 @@ describe('element marks and reactions', () => {
     expect(h.game.stats.reactions).toBe(1);
   });
 
+  it('Gale pull beams follow the dragged enemies as they move', () => {
+    const h = makeGame();
+    const target = addDummyEnemy(h, 'honeyguard', 3, 0);
+    target.hp = 300;
+    target.maxHp = 320;
+    target.waverUsed = true;
+    const near = addDummyEnemy(h, 'fernhop', 5.0, 0);
+    near.hp = 200;
+    near.maxHp = 200;
+    near.waverUsed = true;
+    hitEnemy(h, target, 'wind', 5);
+    hitEnemy(h, target, 'fire', 5);
+    expect(h.vfx.stats.beamCalls.length).toBe(1);
+    const beam = h.vfx.stats.beamCalls[0]!;
+    expect(beam.to().x).toBeCloseTo(target.x, 5);
+    expect(beam.from().x).toBeCloseTo(near.x, 5);
+    near.x += 2.5;
+    near.z -= 1.2;
+    target.x -= 0.7;
+    target.z += 1.4;
+    expect(beam.from().x).toBeCloseTo(near.x, 5);
+    expect(beam.from().z).toBeCloseTo(near.z, 5);
+    expect(beam.to().x).toBeCloseTo(target.x, 5);
+    expect(beam.to().z).toBeCloseTo(target.z, 5);
+  });
+
   it('earth + fire/water/light triggers Bloom: area damage, ~1.2 s hold, and a small active-hero heal', () => {
     for (const other of ['fire', 'water', 'light'] as const) {
       const h = makeGame();

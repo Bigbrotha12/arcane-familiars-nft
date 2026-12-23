@@ -13,7 +13,14 @@ import { MEADOW } from '../stages/meadow.ts';
 import type { StageDef } from '../stages/types.ts';
 import { createCavesRule } from '../caves/rule.ts';
 import type { CavesRule } from '../caves/rule.ts';
-import { CAVES_CRYSTALS, CAVES_ISLETS } from '../../world/caves/layout.ts';
+import {
+  CAVES_BRIDGES,
+  CAVES_CRYSTALS,
+  CAVES_ISLETS,
+  CAVE_ISLET_DEFS,
+  PATH_WIDTH,
+  pathDistanceAt,
+} from '../../world/caves/layout.ts';
 import { RULE_TUNING } from '../caves/tuning-rule.ts';
 import { ALLY_BEHAVIOURS, registerAlly } from '../assist.ts';
 import { WILD_BEHAVIOURS, registerWild } from '../enemies.ts';
@@ -306,7 +313,7 @@ describe('caves rule: resonance crystals', () => {
     expect(boss.stunT).toBeGreaterThanOrEqual(1);
   });
 
-  it('echo: 0.35 s later beams hit the 2 nearest enemies within 7 m for 14 damage and the element mark, with 1.5 s cooldown per crystal', () => {
+  it('echo: 0.35 s later beams hit the 2 nearest enemies within 7 m for 20 damage and the element mark, with 1.5 s cooldown per crystal', () => {
     const h = makeCaves();
     const c = h.rule.crystals.find((x) => x.islet === 1)!;
     const hero = h.game.activeHero();
@@ -332,17 +339,21 @@ describe('caves rule: resonance crystals', () => {
     expect(e2.hp).toBe(1000);
     expect(e3.hp).toBe(1000);
     const beamsBefore = h.vfx.stats.beams;
+    const chimesBefore = h.audio.count('crystalChime');
     step(h.game, 0.1);
     const echoTargets = [e1, e2, e3].filter((e) => e.hp < 1000);
     expect(echoTargets).toHaveLength(2);
     for (const e of echoTargets) {
-      expect(e.hp).toBe(1000 - 14);
+      expect(e.hp).toBe(1000 - 20);
       expect(e.mark).toBe('earth');
       expect(e.markT).toBeCloseTo(TUNING.markDuration, 1);
     }
     expect(outOfRange.hp).toBe(1000);
     expect(e1.mark).toBe('earth');
     expect(h.vfx.stats.beams - beamsBefore).toBe(2);
+    expect(h.audio.count('crystalChime') - chimesBefore).toBe(2);
+    expect(h.vfx.stats.beamWidths.slice(-2).every((w) => (w ?? 0) > 0.32)).toBe(true);
+    expect(h.vfx.stats.numberTexts).toContain('ECHO');
     expect(h.game.combo).toBe(comboBefore);
     expect(h.game.stats.reactions).toBe(reactionsBefore);
     expect(h.game.events.length).toBe(eventsBefore);
@@ -362,7 +373,7 @@ describe('caves rule: resonance crystals', () => {
     hitEnemy(h, target, 'water', 5);
     hitEnemy(h, target, 'earth', 5);
     step(h.game, 0.4);
-    expect(echoTargets[0]!.hp).toBe(hpBeforeSecond - 14);
+    expect(echoTargets[0]!.hp).toBe(hpBeforeSecond - 20);
   });
 
   it('Echo Chamber hits four enemies instead of two', () => {
@@ -378,7 +389,7 @@ describe('caves rule: resonance crystals', () => {
     step(h.game, 0.45);
     const hit = foes.filter((e) => e.hp < 1000);
     expect(hit).toHaveLength(4);
-    for (const e of hit) expect(e.hp).toBe(1000 - 14);
+    for (const e of hit) expect(e.hp).toBe(1000 - 20);
   });
 
   it('an echo never counts as a combo, chains, or triggers a power-up', () => {
@@ -407,8 +418,8 @@ describe('caves rule: resonance crystals', () => {
     const eventsBefore = h.game.events.length;
     const fxBefore = h.game.reactionFx.length;
     step(h.game, 0.45);
-    expect([e1, e2].some((e) => e.hp === 1000 - 14)).toBe(true);
-    expect(e1.hp === 1000 - 14 || e2.hp === 1000 - 14).toBe(true);
+    expect([e1, e2].some((e) => e.hp === 1000 - 20)).toBe(true);
+    expect(e1.hp === 1000 - 20 || e2.hp === 1000 - 20).toBe(true);
     expect(h.game.combo).toBe(comboBefore);
     expect(h.game.stats.reactions).toBe(reactionsBefore);
     expect(h.game.events.length).toBe(eventsBefore);
@@ -437,7 +448,7 @@ describe('caves rule: resonance crystals', () => {
     step(h.game, 0.45);
     const hit = [e1, e2, e3].filter((e) => e.hp < 1000);
     expect(hit).toHaveLength(2);
-    for (const e of hit) expect(e.hp).toBe(1000 - 14);
+    for (const e of hit) expect(e.hp).toBe(1000 - 20);
     expect(h.vfx.stats.beams - beamsBefore).toBe(2);
     expect(h.rule.crystals.every((c) => c.lit === 0)).toBe(true);
   });
@@ -487,6 +498,81 @@ describe('caves rule: resonance crystals', () => {
   });
 });
 
+describe('caves rule: resonance needs a target', () => {
+  it('does not trigger resonance on an empty islet and answers once an enemy is there', () => {
+    const h = makeCaves();
+    vi.mocked(breakPlates).mockClear();
+    const arena = h.rule.crystals.filter((x) => x.islet === 1);
+    for (const c of arena) light(h, c.x, c.z);
+    h.rule.update(h.game, 0.01);
+    expect(vi.mocked(breakPlates)).not.toHaveBeenCalled();
+    expect(h.vfx.stats.burstNames.get('resonance') ?? 0).toBe(0);
+    const isl = h.game.isletCenter(1);
+    const foe = dummy(h, 'fernhop', isl.x + 1, isl.z, 1000, 'idle');
+    h.rule.update(h.game, 0.01);
+    expect(vi.mocked(breakPlates)).toHaveBeenCalledWith(h.game, 'all');
+    expect(foe.hp).toBe(1000 - RULE_TUNING.crystal.resonanceDamage);
+    expect(h.vfx.stats.numberTexts).toContain('RESONANCE!');
+  });
+
+  it('ignores dead, purified and out-of-islet enemies', () => {
+    const h = makeCaves();
+    const arena = h.rule.crystals.filter((x) => x.islet === 1);
+    for (const c of arena) light(h, c.x, c.z);
+    const isl = h.game.isletCenter(1);
+    const other = h.game.isletCenter(2);
+    const far = dummy(h, 'fernhop', other.x + 1, other.z, 1000, 'idle');
+    const dead = dummy(h, 'fernhop', isl.x, isl.z + 1, 1000, 'dead');
+    h.rule.update(h.game, 0.01);
+    expect(far.hp).toBe(1000);
+    expect(dead.hp).toBe(1000);
+    expect(h.vfx.stats.burstNames.get('resonance') ?? 0).toBe(0);
+  });
+});
+
+describe('caves rule: friendly stalactites', () => {
+  it('hero-caused stalactites use the friendly decal and never hurt heroes', () => {
+    const h = makeCaves();
+    const hero = h.game.activeHero();
+    hero.x = 0;
+    hero.z = 0;
+    hero.hp = 100;
+    const near = dummy(h, 'honeyguard', 1, 0, 500, 'idle');
+    h.rule.onHeavySlam(h.game, 0, 0);
+    expect(h.vfx.stats.telegraphHostile.at(-1)).toBe(false);
+    h.rule.update(h.game, 1.2);
+    expect(hero.hp).toBe(100);
+    expect(near.hp).toBe(500 - 60);
+  });
+
+  it('Cave-In stalactites use the friendly decal and never hurt heroes', () => {
+    const h = makeCaves();
+    h.game.giveBoon('caveIn');
+    const hero = h.game.activeHero();
+    hero.x = 10;
+    hero.z = 10;
+    hero.hp = 100;
+    const e = dummy(h, 'fernhop', 10, 10, 500);
+    h.rule.onPerfectDodge(h.game, e.id);
+    expect(h.rule.stalactites).toHaveLength(1);
+    expect(h.vfx.stats.telegraphHostile.at(-1)).toBe(false);
+    h.rule.update(h.game, 1.2);
+    expect(hero.hp).toBe(100);
+  });
+
+  it('enemy and boss slams stay hostile, red and hurt heroes', () => {
+    const h = makeCaves();
+    const hero = h.game.activeHero();
+    hero.x = 0;
+    hero.z = 0;
+    hero.hp = 100;
+    h.rule.onHeavySlam(h.game, 0, 0, false);
+    expect(h.vfx.stats.telegraphHostile.at(-1)).toBe(true);
+    h.rule.update(h.game, 1.2);
+    expect(hero.hp).toBe(100 - RULE_TUNING.stalactite.heroDamage);
+  });
+});
+
 describe('caves rule: stalactites', () => {
   it('warn for 1.1 s, radius 2.2, deal 14 to heroes and 60 with 1 s stagger to enemies', () => {
     const h = makeCaves();
@@ -496,7 +582,7 @@ describe('caves rule: stalactites', () => {
     hero.hp = 100;
     const near = dummy(h, 'honeyguard', 1, 0, 500, 'idle');
     const far = dummy(h, 'fernhop', 4.5, 0, 500, 'idle');
-    h.rule.onHeavySlam(h.game, 0, 0);
+    h.rule.onHeavySlam(h.game, 0, 0, false);
     expect(h.rule.stalactites).toHaveLength(1);
     const s = h.rule.stalactites[0]!;
     expect(s.warn).toBe(true);
@@ -525,7 +611,7 @@ describe('caves rule: stalactites', () => {
     hero.z = 0;
     const floor = hero.maxHp * TUNING.enemies.tameThreshold;
     hero.hp = floor + 3;
-    h.rule.onHeavySlam(h.game, 0, 0);
+    h.rule.onHeavySlam(h.game, 0, 0, false);
     h.rule.update(h.game, 1.2);
     expect(hero.hp).toBeGreaterThanOrEqual(floor - 1e-6);
     expect(hero.hp).toBeCloseTo(floor, 4);
@@ -535,7 +621,7 @@ describe('caves rule: stalactites', () => {
     hero2.x = 0;
     hero2.z = 0;
     hero2.hp = 5;
-    h2.rule.onHeavySlam(h2.game, 0, 0);
+    h2.rule.onHeavySlam(h2.game, 0, 0, false);
     h2.rule.update(h2.game, 1.2);
     expect(hero2.hp).toBe(5);
     expect(hero2.down).toBe(false);
@@ -547,7 +633,7 @@ describe('caves rule: stalactites', () => {
     const e = dummy(h3, 'fernhop', 0, 0, 50, 'idle');
     e.maxHp = 150;
     const eFloor = e.maxHp * TUNING.enemies.tameThreshold;
-    h3.rule.onHeavySlam(h3.game, 0, 0);
+    h3.rule.onHeavySlam(h3.game, 0, 0, false);
     h3.rule.update(h3.game, 1.2);
     expect(e.hp).toBeGreaterThanOrEqual(eFloor - 1e-6);
     expect(e.hp).toBeCloseTo(eFloor, 4);
@@ -558,7 +644,7 @@ describe('caves rule: stalactites', () => {
     hero4.z = 1000;
     const low = dummy(h4, 'fernhop', 0, 0, 20, 'idle');
     low.maxHp = 150;
-    h4.rule.onHeavySlam(h4.game, 0, 0);
+    h4.rule.onHeavySlam(h4.game, 0, 0, false);
     h4.rule.update(h4.game, 1.2);
     expect(low.hp).toBe(20);
     expect(low.state).not.toBe('dead');
@@ -600,12 +686,12 @@ describe('caves rule: stalactites', () => {
 
   it('heavy ground slams also drop one, at most every 4 s', () => {
     const h = makeCaves();
-    h.rule.onHeavySlam(h.game, 0, 0);
+    h.rule.onHeavySlam(h.game, 0, 0, false);
     expect(h.rule.stalactites).toHaveLength(1);
-    h.rule.onHeavySlam(h.game, 1, 1);
+    h.rule.onHeavySlam(h.game, 1, 1, false);
     expect(h.rule.stalactites).toHaveLength(1);
     h.rule.update(h.game, 4.1);
-    h.rule.onHeavySlam(h.game, 2, 2);
+    h.rule.onHeavySlam(h.game, 2, 2, false);
     expect(h.rule.stalactites).toHaveLength(1);
     expect(h.rule.stalactites[0]!.x).toBe(2);
   });
@@ -725,8 +811,15 @@ describe('caves rule: curios', () => {
     h.frame.tameHeld = true;
     step(h.game, 0.5, h.frame);
     expect(curio.progress).toBe(0);
+    // the hold began out of range, so walking in while still holding does not count
     hero.x = curio.x + 2.1;
     hero.z = curio.z;
+    step(h.game, 0.3, h.frame);
+    expect(curio.progress).toBe(0);
+    h.frame.tameHeld = false;
+    step(h.game, 0.1, h.frame);
+    // a fresh hold that starts in range does count
+    h.frame.tameHeld = true;
     step(h.game, 0.3, h.frame);
     expect(curio.progress).toBeGreaterThan(0.1);
     h.frame.tameHeld = false;
@@ -745,12 +838,50 @@ describe('caves rule: curios', () => {
   });
 });
 
+describe('caves rule: curio placement and hold start', () => {
+  it('stands beside the exit bridge, off the path and never in the centre', () => {
+    for (const islet of [1, 2]) {
+      const h = makeCaves(101, islet);
+      h.rule.onArenaCleared(h.game, islet);
+      const curio = h.rule.curio;
+      expect(curio.kind).not.toBeNull();
+      const def = CAVE_ISLET_DEFS[islet]!;
+      expect(Math.hypot(curio.x - def.x, curio.z - def.z)).toBeGreaterThan(3);
+      const b = CAVES_BRIDGES[islet]!;
+      expect(Math.hypot(curio.x - b.startX, curio.z - b.startZ)).toBeLessThan(6.5);
+      expect(pathDistanceAt(islet, curio.x, curio.z)).toBeGreaterThan(PATH_WIDTH * 0.5 + 0.9);
+      expect(h.world.isWalkable(curio.x, curio.z)).toBe(true);
+    }
+  });
+
+  it('a hold that began before the curio existed does not count', () => {
+    const h = makeCaves(101, 1);
+    const hero = h.game.activeHero();
+    hero.hp = 100;
+    h.frame.tameHeld = true;
+    step(h.game, 0.2, h.frame);
+    h.rule.onArenaCleared(h.game, 1);
+    const curio = h.rule.curio;
+    expect(curio.kind).toBe('nest');
+    hero.x = curio.x;
+    hero.z = curio.z;
+    step(h.game, 1.3, h.frame);
+    expect(curio.used).toBe(false);
+    expect(curio.progress).toBe(0);
+    h.frame.tameHeld = false;
+    step(h.game, 0.1, h.frame);
+    h.frame.tameHeld = true;
+    step(h.game, 1.3, h.frame);
+    expect(curio.used).toBe(true);
+  });
+});
+
 describe('caves rule: reset', () => {
   it('clears crystals, stalactites, lights and curio on a new run', () => {
     const h = makeCaves(101, 1);
     const c = h.rule.crystals.find((x) => x.islet === 1)!;
     light(h, c.x, c.z);
-    h.rule.onHeavySlam(h.game, 0, 0);
+    h.rule.onHeavySlam(h.game, 0, 0, false);
     h.rule.onArenaCleared(h.game, 1);
     expect(h.rule.stalactites.length).toBe(1);
     h.rule.reset(h.game);

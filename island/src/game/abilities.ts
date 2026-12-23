@@ -363,7 +363,7 @@ function updateCometDive(game: Game, hero: HeroState, dt: number): void {
     sfx(game, 'lightBurst', hero.x, hero.z, 0.9);
     sfx(game, 'earthSlam', hero.x, hero.z, 0.55);
     game.shake(0.3);
-    game.rule?.onHeavySlam?.(game, hero.x, hero.z);
+    game.rule?.onHeavySlam?.(game, hero.x, hero.z, true);
     const list = game.enemies.slice();
     for (const e of list) {
       if (e.state === 'dead' || e.graceT > 0) continue;
@@ -451,7 +451,7 @@ function updateCloverLeap(game: Game, hero: HeroState, dt: number): void {
     });
     sfx(game, 'earthSlam', hero.x, hero.z, 0.8);
     game.shake(0.25);
-    game.rule?.onHeavySlam?.(game, hero.x, hero.z);
+    game.rule?.onHeavySlam?.(game, hero.x, hero.z, true);
     const list = game.enemies.slice();
     for (const e of list) {
       if (e.state === 'dead' || e.graceT > 0) continue;
@@ -902,7 +902,7 @@ const royalGuard: AbilityDef = {
     });
     sfx(game, 'earthSlam', hero.x, hero.z, 0.55, 1.15);
     if (taunted > 0) sfx(game, 'warn', hero.x, hero.z, 0.35, 1.3);
-    game.rule?.onHeavySlam?.(game, hero.x, hero.z);
+    game.rule?.onHeavySlam?.(game, hero.x, hero.z, true);
     return true;
   },
   botUse: ({ hero, d, many }) =>

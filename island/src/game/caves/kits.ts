@@ -832,7 +832,7 @@ function eruptBurrow(game: Game, hero: HeroState): void {
   }
   game.electrifyAt(hero.x, hero.z, cfg.electrifyRadius);
   game.damageCrystalsAt(hero.x, hero.z, cfg.radius, cfg.damage * cfg.crystalFactor);
-  game.rule?.onHeavySlam?.(game, hero.x, hero.z);
+  game.rule?.onHeavySlam?.(game, hero.x, hero.z, true);
 }
 
 export function plantGeode(game: Game, hero: HeroState, x: number, z: number): boolean {

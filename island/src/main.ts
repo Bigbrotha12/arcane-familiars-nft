@@ -836,8 +836,9 @@ async function createSharedViews(id: StageId, token: number): Promise<void> {
   if (stairMod) stair = stairMod.createCrystalStair(viewDeps);
 }
 
-async function prepareStage(def: StageDef): Promise<void> {
+async function prepareStage(def: StageDef, signal?: AbortSignal): Promise<void> {
   const token = ++prepareToken;
+  const stale = (): boolean => token !== prepareToken || !!signal?.aborted;
   const ids = new Set<CreatureId>();
   for (const w of def.wilds) ids.add(w);
   ids.add('fernhop');
@@ -846,11 +847,11 @@ async function prepareStage(def: StageDef): Promise<void> {
   for (const w of save.tamed) ids.add(w);
   for (const id of save.team) ids.add(id);
   await ensureCreatures(Array.from(ids));
-  if (token !== prepareToken) return;
+  if (stale()) return;
   const factory = await def.loadWorld();
-  if (token !== prepareToken) return;
+  if (stale()) return;
   const next = factory(quality);
-  if (token !== prepareToken) {
+  if (stale()) {
     next.dispose();
     return;
   }
@@ -860,13 +861,12 @@ async function prepareStage(def: StageDef): Promise<void> {
   if (def.id === 'caves') {
     const viewDeps = { scene: stage.scene, world, quality };
     const cavesMod = await import('./view/caves.ts');
-    if (token !== prepareToken) return;
+    if (stale()) return;
     cavesViews = cavesMod.createCavesViews(viewDeps);
   }
   await createSharedViews(def.id, token);
-  if (token !== prepareToken) return;
-  await audio.setMusicSet(def.music);
-  if (token !== prepareToken) return;
+  if (stale()) return;
+  void audio.setMusicSet(def.music);
   await warmShaders();
 }
 
@@ -1251,6 +1251,10 @@ async function boot(): Promise<void> {
   let wasTitle = false;
   const loop = (now: number): void => {
     requestAnimationFrame(loop);
+    if (typeof document !== 'undefined' && document.hidden) {
+      last = now;
+      return;
+    }
     const rawDt = Math.min(0.05, Math.max(0, (now - last) / 1000));
     last = now;
     const simDt = stage.begin(rawDt);

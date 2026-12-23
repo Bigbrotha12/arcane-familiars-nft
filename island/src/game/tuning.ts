@@ -1151,7 +1151,7 @@ export const BOON_DEFS: BoonDef[] = [
     element: 'light',
     rarity: 'epic',
     stage: 'caves',
-    description: 'You count as a lit crystal: combos near you echo through the dark.',
+    description: 'You count as a lit crystal: reactions near you echo through the dark.',
   },
 ];
 

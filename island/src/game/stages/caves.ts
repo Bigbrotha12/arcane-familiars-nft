@@ -177,10 +177,10 @@ export const CAVES: StageDef = {
     arenaClear: (isletName) => `${isletName} lights up`,
     clearing: 'The crystals wake...',
     guardianAwaits: 'The Warden awaits',
-    bossObjective: "Break the Warden's plates and wake the crystals",
+    bossObjective: 'Reactions crack his plates. A lit crystal stops his roll.',
     victoryTitle: 'Caves Rekindled!',
     victorySub: 'The Warden returns to the light',
-    defeatTitle: 'The Caves Go Dark',
+    defeatTitle: 'The Dark Wins, For Now',
     defeatSub: 'The blight spreads in silence...',
   },
   async loadWorld(): Promise<(quality: 'high' | 'low') => WorldView> {

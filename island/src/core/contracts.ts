@@ -170,7 +170,7 @@ export interface VfxSystem {
   /** Ground decal that fills up as progress goes 0 -> 1. hostile = red-magenta, friendly = element colour. */
   telegraph(shape: TelegraphShape, hostile: boolean, color?: number): TelegraphView;
   /** Glow line between two moving points (taming tether, prism chains). */
-  beam(from: () => Vector3, to: () => Vector3, color: number, seconds: number): void;
+  beam(from: () => Vector3, to: () => Vector3, color: number, seconds: number, width?: number): void;
   damageNumber(position: Vector3, text: string, style: 'normal' | 'crit' | 'reaction' | 'heal' | 'hurt'): void;
   update(dt: number, camera: PerspectiveCamera): void;
 }
@@ -320,6 +320,8 @@ export interface HudState {
     /** Armour pips, when the boss has any. */
     plates?: { left: number; total: number };
   } | null;
+  /** Resonance crystals of the current cave arena or boss fight. */
+  crystals?: { lit: number; total: number } | null;
   tamePrompt: { name: string; progress: number; screenX: number; screenY: number } | null;
   /** A curio in reach: what holding the tame button does, 0..1 progress. */
   curioPrompt?: { name: string; text: string; progress: number; screenX: number; screenY: number } | null;

@@ -307,8 +307,13 @@ export interface VfxStats {
   lastNumber: string | null;
   lastNumberStyle: string | null;
   lastNumberY: number;
+  numberTexts: string[];
   destroyedProjectiles: number;
   destroyedTelegraphs: number;
+  activeTelegraphs: number;
+  telegraphHostile: boolean[];
+  beamWidths: (number | undefined)[];
+  beamCalls: { from: () => Vector3; to: () => Vector3; color: number; seconds: number; width?: number }[];
   burstNames: Map<string, number>;
 }
 
@@ -327,8 +332,13 @@ export function createStubVfx(): StubVfx {
     lastNumber: null,
     lastNumberStyle: null,
     lastNumberY: 0,
+    numberTexts: [],
     destroyedProjectiles: 0,
     destroyedTelegraphs: 0,
+    activeTelegraphs: 0,
+    telegraphHostile: [],
+    beamWidths: [],
+    beamCalls: [],
     burstNames: new Map(),
   };
   return {
@@ -348,21 +358,31 @@ export function createStubVfx(): StubVfx {
         },
       };
     },
-    telegraph(shape: TelegraphShape, _hostile: boolean, _color?: number): TelegraphView {
+    telegraph(shape: TelegraphShape, hostile: boolean, color?: number): TelegraphView {
       stats.telegraphs++;
+      stats.activeTelegraphs++;
+      stats.telegraphHostile.push(hostile);
       void shape;
+      void color;
+      let destroyed = false;
       return {
         setProgress(_t: number): void {},
         destroy(): void {
+          if (destroyed) return;
+          destroyed = true;
           stats.destroyedTelegraphs++;
+          stats.activeTelegraphs--;
         },
       };
     },
-    beam(_from: () => Vector3, _to: () => Vector3, _color: number, _seconds: number): void {
+    beam(from: () => Vector3, to: () => Vector3, color: number, seconds: number, width?: number): void {
       stats.beams++;
+      stats.beamWidths.push(width);
+      stats.beamCalls.push({ from, to, color, seconds, width });
     },
     damageNumber(position: Vector3, text: string, style: string): void {
       stats.numbers++;
+      stats.numberTexts.push(text);
       stats.lastNumber = text;
       stats.lastNumberStyle = style;
       stats.lastNumberY = position.y;

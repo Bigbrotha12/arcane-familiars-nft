@@ -1,11 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { RunFlow } from '../run.ts';
 import type { RunDeps } from '../run.ts';
 import { Game } from '../sim.ts';
 import { botThink, createBot } from '../bot.ts';
 import { createInputFrame } from '../entities.ts';
 import type { InputFrame } from '../entities.ts';
-import type { PlayableId, StageId, WildId } from '../../core/contracts.ts';
+import type { Boon, PlayableId, StageId, WildId } from '../../core/contracts.ts';
 import { CAVES } from '../stages/caves.ts';
 import { CAVES_ECHO, CAVES_ISLETS } from '../../world/caves/layout.ts';
 import { COMBO_BOOK, comboBook } from '../combo-book.ts';
@@ -43,7 +43,15 @@ function setWorldStage(world: StubWorld, stage: StageId): void {
   (world as unknown as { stage: StageId }).stage = stage;
 }
 
-function makeRun(opts: { prepare?: boolean; forceStory?: boolean; autoPrepare?: boolean } = {}): Harness & {
+function makeRun(
+  opts: {
+    prepare?: boolean;
+    forceStory?: boolean;
+    autoPrepare?: boolean;
+    delayScale?: number;
+    prepareTimeoutMs?: number;
+  } = {}
+): Harness & {
   prepares: StageId[];
   resolvePrepare: () => void;
   rejectPrepare: (err: unknown) => void;
@@ -66,7 +74,8 @@ function makeRun(opts: { prepare?: boolean; forceStory?: boolean; autoPrepare?: 
     ui,
     save,
     seed: 4101,
-    delayScale: 0,
+    delayScale: opts.delayScale ?? 0,
+    prepareTimeoutMs: opts.prepareTimeoutMs,
     forceStory: opts.forceStory,
   };
   if (opts.prepare) {
@@ -214,7 +223,7 @@ describe('stage swap and title flow', () => {
     expect(h.run.game).toBeNull();
     expect(h.ui.fadeCalls).toEqual([true, false]);
     expect(h.ui.titleCalls).toBe(titles + 1);
-    expect(h.ui.hints).toContain('Could not load the caves. Check your connection and try again.');
+    expect(h.ui.hints).toContain('Could not load the next place. Check your connection and try again.');
   });
 
   it('leaving the caves for the title swaps the meadow back in', async () => {
@@ -341,11 +350,17 @@ describe('stage story', () => {
     await flush();
     const g = h.run.game!;
     const hero = g.activeHero();
+    const line = `Carved in the wall: "${CAVES.story.echo!}"`;
+    await advance(h, 2);
+    expect(h.ui.hints).not.toContain(line);
+    hero.x = CAVES_ECHO.x + 2.2;
+    hero.z = CAVES_ECHO.z;
+    await advance(h, 2);
+    expect(h.ui.hints).not.toContain(line);
     hero.x = CAVES_ECHO.x;
     hero.z = CAVES_ECHO.z;
     h.run.update(h.frame, 1 / 60, 1 / 60);
     await flush();
-    const line = CAVES.story.echo!;
     expect(h.ui.hints).toContain(line);
     const count = h.ui.hints.filter((t) => t === line).length;
     await advance(h, 10);
@@ -588,5 +603,307 @@ describe('combos, curios and summary flow', () => {
     expect(h.run.game?.stageDef.id).toBe('caves');
     expect(h.run.team).toEqual(STARTERS);
     expect(h.run.mode).toBe('playing');
+  });
+});
+
+describe('package 15 review fixes', () => {
+  const lastHint = (h: Harness): string | null => {
+    for (let i = h.ui.hints.length - 1; i >= 0; i--) {
+      const v = h.ui.hints[i];
+      if (typeof v === 'string') return v;
+    }
+    return null;
+  };
+
+  it('queues the pool power-up behind the arena clear power-up and blocks input under both', async () => {
+    const h = makeRun({ delayScale: 0.02 });
+    h.save.storySeen = ['caves:opening'];
+    h.run.startRun({ stage: 'caves', islet: 2, team: STARTERS });
+    await flush(30);
+    expect(h.run.mode).toBe('playing');
+    const g = h.run.game!;
+    g.god = true;
+    h.run.autopilot = false;
+    let guard = 0;
+    while (g.director.state !== 'cleared' && guard++ < 4000) {
+      if (g.enemies.length > 0) g.killAll();
+      g.stepFixed(1 / 60);
+    }
+    expect(g.director.state).toBe('cleared');
+    h.run.update(h.frame, 1 / 60, 1 / 60);
+    await flush();
+    const rule = g.rule as CavesRule;
+    expect(rule.curio.kind).toBe('pool');
+    expect((h.run as unknown as { arenaBoonBusy: boolean }).arenaBoonBusy).toBe(true);
+
+    const open: { choices: Boon[]; resolve: (id: string) => void }[] = [];
+    h.ui.chooseBoon = (choices) => {
+      h.ui.boonsShown.push(choices);
+      return new Promise<string>((resolve) => open.push({ choices, resolve }));
+    };
+    for (const hh of g.heroes) hh.hp = 80;
+    const hero = g.activeHero();
+    hero.x = rule.curio.x;
+    hero.z = rule.curio.z;
+    hero.prevX = hero.x;
+    hero.prevZ = hero.z;
+    h.frame.tameHeld = true;
+    for (let i = 0; i < 80; i++) {
+      h.run.update(h.frame, 1 / 60, 1 / 60);
+      await flush(2);
+    }
+    h.frame.tameHeld = false;
+    expect(rule.curio.used).toBe(true);
+    expect(open.length).toBe(0);
+
+    await new Promise((r) => setTimeout(r, 80));
+    await flush(20);
+    expect(open.length).toBe(1);
+    expect(open[0]!.choices.length).toBe(3);
+    expect(h.run.mode).toBe('transition');
+    expect(h.run.acceptsInput).toBe(false);
+    for (let i = 0; i < 20; i++) {
+      h.run.update(h.frame, 1 / 60, 1 / 60);
+      await flush(2);
+    }
+    expect(open.length).toBe(1);
+    expect(h.run.acceptsInput).toBe(false);
+
+    const arenaPick = open[0]!.choices[0]!.id;
+    open[0]!.resolve(arenaPick);
+    await flush(30);
+    h.run.update(h.frame, 1 / 60, 1 / 60);
+    await flush(10);
+    expect(open.length).toBe(2);
+    expect(open[1]!.choices.length).toBe(2);
+    expect(h.run.boonOpen).toBe(true);
+    expect(h.run.acceptsInput).toBe(false);
+    open[1]!.resolve(open[1]!.choices[0]!.id);
+    await flush(30);
+    for (let i = 0; i < 5; i++) {
+      h.run.update(h.frame, 1 / 60, 1 / 60);
+      await flush(2);
+    }
+    expect(h.run.mode).toBe('playing');
+    expect(h.run.boonOpen).toBe(false);
+    expect(h.run.acceptsInput).toBe(true);
+    expect(g.boons.has(arenaPick)).toBe(true);
+    expect(g.boons.size).toBe(2);
+  });
+
+  it('records the best time and saves when the guardian is freed, before the freed story ends', async () => {
+    const h = makeRun({ forceStory: true });
+    h.save.storySeen = ['caves:opening'];
+    h.run.startRun({ stage: 'caves', islet: 4, team: STARTERS });
+    await flush(30);
+    expect(h.run.mode).toBe('playing');
+    const g = h.run.game!;
+    g.god = true;
+    let resolveStory: () => void = () => {};
+    h.ui.showStory = (card) => {
+      h.ui.storyCards.push(card);
+      return new Promise<void>((res) => {
+        resolveStory = res;
+      });
+    };
+    for (let i = 0; i < 20; i++) h.run.update(h.frame, 1 / 60, 0.1);
+    g.events.push({ type: 'bossPurified' });
+    g.mode = 'victory';
+    h.run.update(h.frame, 1 / 60, 0.1);
+    expect(h.run.mode).toBe('ending');
+    expect(h.ui.storyCards.length).toBe(1);
+    const best = h.save.stages.caves?.bestSeconds;
+    expect(h.save.stages.caves?.cleared).toBe(true);
+    expect(best).toBe(Math.round(h.run.runRealTime));
+    expect(h.ui.summaries.length).toBe(0);
+    await advance(h, 30, 0.1);
+    expect(h.ui.summaries.length).toBe(0);
+    resolveStory();
+    await flush();
+    await advance(h, 5, 0.1);
+    expect(h.ui.summaries.length).toBe(1);
+    expect(h.save.stages.caves?.bestSeconds).toBe(best);
+  });
+
+  it('gives up on a stage that takes more than its preparation limit', async () => {
+    const h = makeRun({ prepare: true, prepareTimeoutMs: 25 });
+    h.save.stages.meadow = { cleared: true, bestSeconds: 120 };
+    h.ui.mapResult = 'caves';
+    h.run.init();
+    const titles = h.ui.titleCalls;
+    h.ui.titleResolve?.('play');
+    await flush();
+    expect(h.prepares).toEqual(['caves']);
+    await new Promise((r) => setTimeout(r, 60));
+    await flush(40);
+    expect(h.run.mode).toBe('title');
+    expect(h.run.game).toBeNull();
+    expect(h.ui.titleCalls).toBe(titles + 1);
+    expect(h.ui.hints).toContain('Could not load the next place. Check your connection and try again.');
+  });
+
+  it('does not wait for stage music before starting', async () => {
+    const h = makeRun({ prepare: true, autoPrepare: true });
+    h.audio.setMusicSet = () => new Promise<void>(() => {});
+    h.run.startRun({ stage: 'caves', islet: 1, team: STARTERS });
+    await flush(40);
+    expect(h.run.mode).toBe('playing');
+    expect(h.run.stageId).toBe('caves');
+    expect(h.run.game).not.toBeNull();
+  });
+
+  it('teaches the first cave arena with three hints, each until done or 12 s', async () => {
+    const h = makeRun();
+    h.save.storySeen = ['caves:opening'];
+    h.run.startRun({ stage: 'caves', islet: 1, team: STARTERS });
+    await flush(30);
+    const g = h.run.game!;
+    g.god = true;
+    const rule = g.rule as CavesRule;
+    h.run.update(h.frame, 1 / 60, 1 / 60);
+    expect(lastHint(h)).toBe('Touch a grey crystal to wake it');
+    rule.hints.touched = true;
+    h.run.update(h.frame, 1 / 60, 1 / 60);
+    expect(lastHint(h)).toBe('Reactions near a lit crystal echo');
+    rule.hints.echoed = true;
+    h.run.update(h.frame, 1 / 60, 1 / 60);
+    expect(lastHint(h)).toBe('Light all four at once');
+    rule.hints.resonated = true;
+    h.run.update(h.frame, 1 / 60, 1 / 60);
+    expect(h.ui.hints.at(-1)).toBeNull();
+
+    const h2 = makeRun();
+    h2.save.storySeen = ['caves:opening'];
+    h2.run.startRun({ stage: 'caves', islet: 1, team: STARTERS });
+    await flush(30);
+    const g2 = h2.run.game!;
+    g2.god = true;
+    for (let i = 0; i < 730; i++) h2.run.update(h2.frame, 1 / 60, 1 / 60);
+    expect(lastHint(h2)).toBe('Reactions near a lit crystal echo');
+    for (let i = 0; i < 730; i++) h2.run.update(h2.frame, 1 / 60, 1 / 60);
+    expect(lastHint(h2)).toBe('Light all four at once');
+    for (let i = 0; i < 730; i++) h2.run.update(h2.frame, 1 / 60, 1 / 60);
+    expect(h2.ui.hints.at(-1)).toBeNull();
+  });
+
+  it('keeps the caves start bridge shut until the start crystal wakes and the bot manages it', async () => {
+    const h = makeRun();
+    h.save.storySeen = ['caves:opening'];
+    h.run.startRun({ stage: 'caves', islet: 0, team: STARTERS });
+    await flush(30);
+    expect(h.run.mode).toBe('playing');
+    const g = h.run.game!;
+    expect(h.world.bridgeOpen[0]).toBe(false);
+    expect(h.world.openCount).toBe(0);
+    h.run.update(h.frame, 1 / 60, 1 / 60);
+    expect(h.ui.lastHud?.objective).toBe('Wake the crystal');
+    const c = (g.rule as CavesRule).crystals.find((x) => x.islet === 0)!;
+    g.damageCrystalsAt(c.x, c.z, 0.1, 1);
+    h.run.update(h.frame, 1 / 60, 1 / 60);
+    expect(h.world.bridgeOpen[0]).toBe(true);
+    expect(h.ui.lastHud?.objective).not.toBe('Wake the crystal');
+
+    const h2 = makeRun();
+    h2.save.storySeen = ['caves:opening'];
+    h2.run.startRun({ stage: 'caves', islet: 0, autopilot: true, team: STARTERS });
+    await flush(30);
+    expect(h2.world.bridgeOpen[0]).toBe(false);
+    for (let i = 0; i < 60 * 10 && !h2.world.bridgeOpen[0]; i++) {
+      h2.run.update(h2.frame, 1 / 60, 1 / 60);
+      if (i % 10 === 0) await flush(2);
+    }
+    expect(h2.world.bridgeOpen[0]).toBe(true);
+  });
+
+  it('reports cave crystal progress on the HUD in arenas and the boss fight only', async () => {
+    const h = makeRun();
+    h.save.storySeen = ['caves:opening'];
+    h.run.startRun({ stage: 'caves', islet: 1, team: STARTERS });
+    await flush(30);
+    const g = h.run.game!;
+    g.god = true;
+    h.run.update(h.frame, 1 / 60, 1 / 60);
+    expect(h.ui.lastHud?.crystals).toEqual({ lit: 0, total: 4 });
+    const c = (g.rule as CavesRule).crystals.find((x) => x.islet === 1)!;
+    g.damageCrystalsAt(c.x, c.z, 0.1, 1);
+    h.run.update(h.frame, 1 / 60, 1 / 60);
+    expect(h.ui.lastHud?.crystals).toEqual({ lit: 1, total: 4 });
+
+    h.run.startRun({ stage: 'caves', islet: 4, team: STARTERS });
+    await flush(40);
+    expect(h.run.mode).toBe('playing');
+    h.run.update(h.frame, 1 / 60, 1 / 60);
+    expect(h.ui.lastHud?.crystals).toEqual({ lit: 0, total: 4 });
+
+    h.run.startRun({ stage: 'meadow', islet: 1, team: STARTERS });
+    await flush(40);
+    h.run.update(h.frame, 1 / 60, 1 / 60);
+    expect(h.ui.lastHud?.crystals).toBeNull();
+  });
+
+  it('Back from the team select after the stage map returns to the stage map', async () => {
+    const h = makeRun({ prepare: true });
+    h.save.tutorialDone = true;
+    h.save.stages.meadow = { cleared: true, bestSeconds: 200 };
+    h.save.tamed = ['geodig'];
+    h.ui.mapResult = 'caves';
+    h.run.init();
+    h.ui.titleResolve?.('play');
+    await flush();
+    expect(h.ui.mapCalls.length).toBe(1);
+    expect(h.ui.teamSelectCalls).toBe(1);
+    h.ui.teamSelectResolve?.(null);
+    await flush();
+    expect(h.ui.mapCalls.length).toBe(2);
+    expect(h.ui.teamSelectCalls).toBe(2);
+    expect(h.run.mode).toBe('title');
+    expect(h.prepares.length).toBe(0);
+    h.ui.mapResult = null;
+    h.ui.teamSelectResolve?.(null);
+    await flush();
+    expect(h.ui.mapCalls.length).toBe(3);
+    expect(h.ui.titleCalls).toBe(2);
+    expect(h.run.mode).toBe('title');
+  });
+
+  it('freezes story time and simulation time while the tab is hidden', async () => {
+    const h = makeRun();
+    h.save.storySeen = [];
+    let resolveStory: () => void = () => {};
+    h.ui.showStory = (card) => {
+      h.ui.storyCards.push(card);
+      return new Promise<void>((res) => {
+        resolveStory = res;
+      });
+    };
+    h.run.startRun({ stage: 'caves', islet: 0, team: STARTERS });
+    await flush();
+    expect(h.run.mode).toBe('story');
+    vi.stubGlobal('document', { hidden: true });
+    const storyTime = (): number => (h.run as unknown as { storyTime: number }).storyTime;
+    const storyBefore = storyTime();
+    for (let i = 0; i < 20; i++) h.run.update(h.frame, 1 / 60, 1 / 60);
+    expect(storyTime()).toBe(storyBefore);
+    vi.stubGlobal('document', { hidden: false });
+    h.run.update(h.frame, 1 / 60, 1 / 60);
+    expect(storyTime()).toBeGreaterThan(storyBefore);
+    resolveStory();
+    await flush(20);
+
+    h.save.storySeen = ['caves:opening'];
+    h.run.startRun({ stage: 'caves', islet: 1, team: STARTERS });
+    await flush(30);
+    const g = h.run.game!;
+    const tBefore = g.time;
+    const realBefore = h.run.runRealTime;
+    vi.stubGlobal('document', { hidden: true });
+    for (let i = 0; i < 20; i++) h.run.update(h.frame, 1 / 60, 1 / 60);
+    expect(g.time).toBe(tBefore);
+    expect(h.run.runRealTime).toBe(realBefore);
+    vi.stubGlobal('document', { hidden: false });
+    h.run.update(h.frame, 1 / 60, 1 / 60);
+    expect(g.time).toBeGreaterThan(tBefore);
+    expect(h.run.runRealTime).toBeGreaterThan(realBefore);
+    vi.unstubAllGlobals();
   });
 });

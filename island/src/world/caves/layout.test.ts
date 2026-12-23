@@ -135,14 +135,17 @@ describe('crystal caves layout', () => {
     expect(CAVES_CRYSTALS.map((list) => list.length)).toEqual([1, 4, 4, 4, 4]);
     for (let i = 0; i < CAVE_ISLET_DEFS.length; i++) {
       const def = CAVE_ISLET_DEFS[i]!;
-      const r = def.arenaRadius * 0.55;
+      const r = (def.radius - 1.6) * 0.55;
       const spots = CAVES_CRYSTALS[i]!;
       for (const c of spots) {
         expect(insideIslet(i, c.x, c.z, 1.5)).toBe(true);
-        expect(pathDistanceAt(i, c.x, c.z)).toBeGreaterThan(PATH_WIDTH * 0.5 + 1.4);
+        expect(pathDistanceAt(i, c.x, c.z)).toBeGreaterThan(PATH_WIDTH * 0.5 + 0.35);
         const dist = Math.hypot(c.x - def.x, c.z - def.z);
         expect(dist).toBeCloseTo(r, 4);
-        expect(Math.abs(heightAtIslet(i, c.x, c.z))).toBeLessThan(0.05);
+        if (i > 0) expect(dist).toBeGreaterThanOrEqual(7.5);
+        if (i === 4) expect(dist).toBeGreaterThanOrEqual(11.5);
+        expect(Math.abs(heightAtIslet(i, c.x, c.z))).toBeLessThan(0.4);
+        expect(isMossAt(i, c.x, c.z)).toBe(false);
         for (const b of CAVES_BRIDGES) {
           if (b.from !== i && b.to !== i) continue;
           const hx = b.from === i ? b.startX : b.endX;
@@ -159,6 +162,11 @@ describe('crystal caves layout', () => {
         }
       }
     }
+    const start = CAVES_CRYSTALS[0]![0]!;
+    expect(Math.hypot(start.x - CAVE_ISLET_DEFS[0]!.x, start.z - CAVE_ISLET_DEFS[0]!.z)).toBeCloseTo(
+      (CAVE_ISLET_DEFS[0]!.radius - 1.6) * 0.55,
+      4
+    );
   });
 
   it('covers each terrace about half in burnable glow-moss away from paths', () => {

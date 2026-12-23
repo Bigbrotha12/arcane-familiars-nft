@@ -517,7 +517,7 @@ function resolveBossAttack(game: Game, b: BossState): void {
     });
     sfx(game, 'earthSlam', b.x, b.z, 1);
     game.shake(0.5);
-    game.rule?.onHeavySlam?.(game, b.x, b.z);
+    game.rule?.onHeavySlam?.(game, b.x, b.z, false);
     b.state = 'recovery';
     b.stateT = cfg.stompRecovery * tf(b) * (b.phase === 3 ? cfg.recoveryPhase3 : 1);
     b.attackKind = null;

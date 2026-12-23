@@ -18,6 +18,7 @@ interface StalactiteEntry {
   view: StalactiteView;
   telegraph: import('../../core/contracts.ts').TelegraphView | null;
   fromRain: boolean;
+  friendly: boolean;
 }
 
 export type StalactiteProtector = (enemy: EnemyState) => boolean;
@@ -57,12 +58,12 @@ export class Stalactites {
     this.rainActive = false;
   }
 
-  spawn(game: Game, x: number, z: number, fromRain: boolean): void {
-    const telegraph = game.vfx.telegraph({ kind: 'circle', x, z, radius: RULE_TUNING.stalactite.radius }, true);
+  spawn(game: Game, x: number, z: number, fromRain: boolean, friendly = false): void {
+    const telegraph = game.vfx.telegraph({ kind: 'circle', x, z, radius: RULE_TUNING.stalactite.radius }, !friendly);
     telegraph.setProgress(0);
     const view: StalactiteView = { x, z, t: 0, warn: true, fallen: false };
     this.list.push(view);
-    this.entries.push({ view, telegraph, fromRain });
+    this.entries.push({ view, telegraph, fromRain, friendly });
   }
 
   rain(game: Game, count: number, seconds: number): void {
@@ -135,7 +136,7 @@ export class Stalactites {
             entry.telegraph.destroy();
             entry.telegraph = null;
           }
-          this.impact(game, view.x, view.z);
+          this.impact(game, view.x, view.z, entry.friendly);
         }
       }
       if (view.fallen && view.t >= warnTime + linger) {
@@ -174,7 +175,7 @@ export class Stalactites {
     this.spawn(game, cx + Math.cos(a) * rr, cz + Math.sin(a) * rr, true);
   }
 
-  private impact(game: Game, x: number, z: number): void {
+  private impact(game: Game, x: number, z: number, friendly: boolean): void {
     const st = RULE_TUNING.stalactite;
     const py = game.world.heightAt(x, z);
     game.vfx.burst('rockfall', { x, y: py + 0.2, z } as never, { radius: st.radius });
@@ -182,23 +183,25 @@ export class Stalactites {
     game.shake(0.28);
     const threshold = TUNING.enemies.tameThreshold;
     let heroHit = false;
-    for (const h of game.heroes) {
-      if (h.down) continue;
-      if (dist(h.x, h.z, x, z) > st.radius + h.radius * 0.5) continue;
-      const floor = h.maxHp * threshold;
-      if (h.hp <= floor) continue;
-      const amount = Math.min(st.heroDamage, h.hp - floor);
-      if (amount <= 0) continue;
-      const dx = h.x - x;
-      const dz = h.z - z;
-      const l = Math.hypot(dx, dz) || 1;
-      const res = damageHero(game, h, amount, 'stalactite', {
-        dirX: dx / l,
-        dirZ: dz / l,
-        knockback: 1.3,
-        silentSound: true,
-      });
-      if (res === 'hit') heroHit = true;
+    if (!friendly) {
+      for (const h of game.heroes) {
+        if (h.down) continue;
+        if (dist(h.x, h.z, x, z) > st.radius + h.radius * 0.5) continue;
+        const floor = h.maxHp * threshold;
+        if (h.hp <= floor) continue;
+        const amount = Math.min(st.heroDamage, h.hp - floor);
+        if (amount <= 0) continue;
+        const dx = h.x - x;
+        const dz = h.z - z;
+        const l = Math.hypot(dx, dz) || 1;
+        const res = damageHero(game, h, amount, 'stalactite', {
+          dirX: dx / l,
+          dirZ: dz / l,
+          knockback: 1.3,
+          silentSound: true,
+        });
+        if (res === 'hit') heroHit = true;
+      }
     }
     if (heroHit) sfx(game, 'hurt', x, z, 0.75, 1);
     for (let i = game.enemies.length - 1; i >= 0; i--) {

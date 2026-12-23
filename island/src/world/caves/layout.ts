@@ -331,6 +331,9 @@ function mossThreshold(def: CaveIsletDef, x: number, z: number): number {
 export function isMossAt(i: number, x: number, z: number): boolean {
   if (!insideIslet(i, x, z, 0.22)) return false;
   if (pathDistanceAt(i, x, z) < PATH_WIDTH * 0.62) return false;
+  for (const sp of CAVES_CRYSTALS[i] ?? []) {
+    if (Math.hypot(x - sp.x, z - sp.z) < 1.6) return false;
+  }
   return mossValue(i, x, z) > mossThreshold(CAVE_ISLET_DEFS[i]!, x, z);
 }
 
@@ -338,17 +341,6 @@ export interface CrystalSpot {
   readonly x: number;
   readonly z: number;
 }
-
-export const CAVES_CRYSTALS: readonly (readonly CrystalSpot[])[] = CAVE_ISLET_DEFS.map((def, i) => {
-  const r = def.arenaRadius * 0.55;
-  const rot = def.phase * 0.41 + 0.3;
-  if (i === 0) {
-    return [circlePoint(def, 0.35, r)];
-  }
-  const out: CrystalSpot[] = [];
-  for (let k = 0; k < 4; k++) out.push(circlePoint(def, rot + (k * Math.PI) / 2, r));
-  return out;
-});
 
 export interface EchoSpot {
   readonly x: number;
@@ -363,6 +355,75 @@ export const CAVES_ECHO: EchoSpot = (() => {
   const p = circlePoint(def, angle, 5.3 - 1.35);
   return { x: p.x, z: p.z, angle };
 })();
+
+const CRYSTAL_CLEARANCE = 1.5;
+
+function crystalRingClear(index: number, radius: number, rot: number, count: number): number | null {
+  let minPath = Infinity;
+  for (let k = 0; k < count; k++) {
+    const p = circlePoint(CAVE_ISLET_DEFS[index]!, rot + (k * Math.PI * 2) / count, radius);
+    if (!insideIslet(index, p.x, p.z, CRYSTAL_CLEARANCE)) return null;
+    const pd = pathDistanceAt(index, p.x, p.z);
+    if (pd < minPath) minPath = pd;
+    for (const b of CAVES_BRIDGES) {
+      if (b.from !== index && b.to !== index) continue;
+      const hx = b.from === index ? b.startX : b.endX;
+      const hz = b.from === index ? b.startZ : b.endZ;
+      if (Math.hypot(p.x - hx, p.z - hz) < 3) return null;
+    }
+  }
+  return minPath;
+}
+
+function chooseCrystalRing(index: number, radius: number, count: number, preferred: number): CrystalSpot[] {
+  let bestRot = preferred;
+  let bestClear = -Infinity;
+  const steps = 720;
+  for (let s = 0; s < steps; s++) {
+    const rot = (s / steps) * Math.PI * 2;
+    const clear = crystalRingClear(index, radius, rot, count);
+    if (clear === null || clear <= bestClear + 1e-6) continue;
+    bestClear = clear;
+    bestRot = rot;
+  }
+  const out: CrystalSpot[] = [];
+  for (let k = 0; k < count; k++)
+    out.push(circlePoint(CAVE_ISLET_DEFS[index]!, bestRot + (k * Math.PI * 2) / count, radius));
+  return out;
+}
+
+function chooseStartCrystal(radius: number): CrystalSpot {
+  const def = CAVE_ISLET_DEFS[0]!;
+  let bestAngle = 0;
+  let bestClear = -Infinity;
+  const steps = 720;
+  for (let s = 0; s < steps; s++) {
+    const angle = (s / steps) * Math.PI * 2;
+    const p = circlePoint(def, angle, radius);
+    if (!insideIslet(0, p.x, p.z, CRYSTAL_CLEARANCE)) continue;
+    const pd = pathDistanceAt(0, p.x, p.z);
+    if (pd < PATH_WIDTH * 0.5 + 1) continue;
+    if (Math.hypot(p.x - CAVES_ECHO.x, p.z - CAVES_ECHO.z) < 4) continue;
+    let bridgeNear = false;
+    for (const b of CAVES_BRIDGES) {
+      if (b.from !== 0) continue;
+      if (Math.hypot(p.x - b.startX, p.z - b.startZ) < 3) bridgeNear = true;
+    }
+    if (bridgeNear) continue;
+    if (pd > bestClear + 1e-6) {
+      bestClear = pd;
+      bestAngle = angle;
+    }
+  }
+  return circlePoint(def, bestAngle, radius);
+}
+
+export const CAVES_CRYSTALS: readonly (readonly CrystalSpot[])[] = CAVE_ISLET_DEFS.map((def, i) => {
+  const r = (def.radius - 1.6) * 0.55;
+  if (i === 0) return [chooseStartCrystal(r)];
+  const preferred = def.phase * 0.41 + 0.3;
+  return chooseCrystalRing(i, r, 4, preferred);
+});
 
 export function clampToRange(x: number, lo: number, hi: number): number {
   return clamp(x, lo, hi);

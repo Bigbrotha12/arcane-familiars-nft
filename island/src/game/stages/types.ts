@@ -45,6 +45,8 @@ export interface BossDef {
   onReaction?(game: Game, boss: BossState): void;
   /** The boss was just freed; its own warnings and leftovers go here. */
   onFreed?(game: Game, boss: BossState): void;
+  /** Destroys any warning views the boss still owns. */
+  dispose?(game: Game): void;
 }
 
 /** Systems only one stage has. Everything random in here uses its own stream, never game.rng. */
@@ -53,11 +55,13 @@ export interface StageRule {
   update(game: Game, dt: number): void;
   /** A combo went off. `element` is the mark it was triggered with. */
   onReaction?(game: Game, x: number, z: number, element: Element): void;
-  /** A hero, enemy or boss slammed the ground hard. */
-  onHeavySlam?(game: Game, x: number, z: number): void;
+  /** A hero, enemy or boss slammed the ground hard. Hits from the heroes' side never hurt heroes. */
+  onHeavySlam?(game: Game, x: number, z: number, friendly?: boolean): void;
   onPerfectDodge?(game: Game, attackerId: number | null): void;
   onArenaCleared?(game: Game, islet: number): void;
   onBossFreed?(game: Game): void;
+  /** Destroys any warning views and leftovers the rule still owns. */
+  dispose?(game: Game): void;
 }
 
 export interface StageText {

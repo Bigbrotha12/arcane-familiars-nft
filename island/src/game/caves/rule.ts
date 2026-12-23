@@ -35,9 +35,10 @@ export interface CavesRule extends StageRule {
   readonly stalactites: StalactiteView[];
   readonly lights: WorldLight[];
   readonly curio: CurioView;
+  readonly hints: { touched: boolean; echoed: boolean; resonated: boolean };
   onReaction(game: Game, x: number, z: number, element: Element): void;
   onPerfectDodge(game: Game, attackerId: number | null): void;
-  onHeavySlam(game: Game, x: number, z: number): void;
+  onHeavySlam(game: Game, x: number, z: number, friendly?: boolean): void;
   onArenaCleared(game: Game, islet: number): void;
   litCrystalAt(x: number, z: number, r: number): boolean;
   snuffAll(): void;
@@ -45,6 +46,7 @@ export interface CavesRule extends StageRule {
   unlitCrystalNear(x: number, z: number, maxDist?: number): CrystalView | null;
   damageCrystalsAt(game: Game, x: number, z: number, r: number, damage: number): void;
   curioInteraction(game: Game, hero: HeroState, held: boolean, dt: number): void;
+  dispose(game: Game): void;
 }
 
 class CavesRuleImpl implements CavesRule {
@@ -54,6 +56,7 @@ class CavesRuleImpl implements CavesRule {
   readonly lights: WorldLight[] = [];
   readonly curios = new Curios();
   readonly curio: CurioView = this.curios.state;
+  readonly hints = { touched: false, echoed: false, resonated: false };
   private litT: number[] = [];
   private litMax: number[] = [];
   private echoCd: number[] = [];
@@ -107,11 +110,23 @@ class CavesRuleImpl implements CavesRule {
     this.resonanceLock = 0;
     this.heroEchoCd = 0;
     this.echoes.length = 0;
+    this.hints.touched = false;
+    this.hints.echoed = false;
+    this.hints.resonated = false;
     this.populateCrystals();
     this.hazards.reset();
     this.curios.reset();
     this.lights.length = 0;
     game.world.setLights(this.lights);
+  }
+
+  dispose(game: Game): void {
+    this.hazards.reset();
+    this.echoes.length = 0;
+    this.lights.length = 0;
+    this.curios.reset();
+    game.world.setLights(this.lights);
+    this.gameRef = null;
   }
 
   private lightDuration(game: Game): number {
@@ -126,6 +141,7 @@ class CavesRuleImpl implements CavesRule {
     this.litT[i] = dur;
     this.litMax[i] = dur;
     c.lit = 1;
+    if (game.islet === 1) this.hints.touched = true;
     if (!wasLit || (flash && this.time - this.lastFlash[i]! > 0.15)) {
       c.flashSeq++;
       this.lastFlash[i] = this.time;
@@ -222,16 +238,16 @@ class CavesRuleImpl implements CavesRule {
     for (const e of game.enemies) {
       if (e.id !== attackerId) continue;
       if (e.state === 'dead' || e.state === 'purified') return;
-      this.hazards.spawn(game, e.x, e.z, false);
+      this.hazards.spawn(game, e.x, e.z, false, true);
       game.boonProc('caveIn');
       return;
     }
   }
 
-  onHeavySlam(game: Game, x: number, z: number): void {
+  onHeavySlam(game: Game, x: number, z: number, friendly = true): void {
     if (this.hazards.slamCd > 0) return;
     this.hazards.slamCd = RULE_TUNING.stalactite.slamCooldown;
-    this.hazards.spawn(game, x, z, false);
+    this.hazards.spawn(game, x, z, false, friendly);
   }
 
   onArenaCleared(game: Game, islet: number): void {
@@ -278,16 +294,19 @@ class CavesRuleImpl implements CavesRule {
       targets.push(best);
     }
     if (targets.length === 0) return;
+    if (game.islet === 1) this.hints.echoed = true;
     const color = game.elementColor(echo.element);
-    sfx(game, 'crystalChime', echo.x, echo.z, 0.65, 1.2);
+    game.vfx.damageNumber(new Vector3(echo.x, game.world.heightAt(echo.x, echo.z) + 0.9, echo.z), 'ECHO', 'reaction');
     for (const e of targets) {
+      sfx(game, 'crystalChime', echo.x, echo.z, 0.65, 1.2);
       const from = new Vector3(echo.x, game.world.heightAt(echo.x, echo.z) + 0.7, echo.z);
       const to = new Vector3(e.x, game.world.heightAt(e.x, e.z) + e.height * 0.6, e.z);
       game.vfx.beam(
         () => from,
         () => to,
         color,
-        0.32
+        0.32,
+        0.6
       );
       damageEnemy(game, e, c.echoDamage, null, 'echo', {
         silentSound: true,
@@ -305,6 +324,8 @@ class CavesRuleImpl implements CavesRule {
     const c = RULE_TUNING.crystal;
     this.resonanceLock = c.resonanceLockout;
     const isl = game.isletCenter(islet);
+    if (islet === 1) this.hints.resonated = true;
+    game.vfx.damageNumber(new Vector3(isl.x, game.world.heightAt(isl.x, isl.z) + 0.8, isl.z), 'RESONANCE!', 'reaction');
     game.vfx.burst('resonance', { x: isl.x, y: game.world.heightAt(isl.x, isl.z) + 0.8, z: isl.z } as never, {
       radius: isl.radius,
     });
@@ -318,10 +339,21 @@ class CavesRuleImpl implements CavesRule {
       damageEnemy(game, e, c.resonanceDamage, null, 'resonance', {
         stagger: c.resonanceStagger,
         heavy: true,
+        silentNumber: true,
         silentSound: true,
         silentDeath: true,
       });
     }
+  }
+
+  private hasResonanceTarget(game: Game, islet: number): boolean {
+    const isl = game.isletCenter(islet);
+    for (const e of game.enemies) {
+      if (e.state === 'dead' || e.state === 'purified' || e.graceT > 0) continue;
+      if (e.isBoss && (e as import('../entities.ts').BossState).invulnT > 0) continue;
+      if (dist(e.x, e.z, isl.x, isl.z) <= isl.radius) return true;
+    }
+    return false;
   }
 
   private checkResonance(game: Game): void {
@@ -336,7 +368,7 @@ class CavesRuleImpl implements CavesRule {
       count++;
       if (this.litT[i]! > 0) lit++;
     }
-    if (count === 4 && lit === 4) this.triggerResonance(game, islet);
+    if (count === 4 && lit === 4 && this.hasResonanceTarget(game, islet)) this.triggerResonance(game, islet);
   }
 
   private updateLights(game: Game): void {

@@ -37,6 +37,19 @@ function tf(b: BossState): number {
   return b.phase === 3 ? WARDEN_TUNING.phase3TimeFactor : 1;
 }
 
+const MIN_ATTACK_GAP = 0.45;
+const MIN_TELEGRAPH = 0.45;
+const PHASE3_MIN_TELEGRAPH = 0.55;
+
+function telegraphTime(b: BossState, base: number): number {
+  const floor = b.phase === 3 ? PHASE3_MIN_TELEGRAPH : MIN_TELEGRAPH;
+  return Math.max(floor, base * tf(b));
+}
+
+function attackGap(b: BossState, base: number): number {
+  return Math.max(MIN_ATTACK_GAP, base * tf(b));
+}
+
 function damageMul(b: BossState): number {
   return b.phase === 3 ? WARDEN_TUNING.phase3DamageFactor : 1;
 }
@@ -325,7 +338,7 @@ function startRollTelegraph(game: Game, b: BossState, dir: number, len: number, 
   b.attackDir = dir;
   b.yaw = dir;
   b.attackT = 0;
-  b.attackDur = Math.max(0.45, dur);
+  b.attackDur = Math.max(b.phase === 3 ? PHASE3_MIN_TELEGRAPH : MIN_TELEGRAPH, dur);
   b.attackSeq++;
   b.attackDone = false;
   b.state = 'telegraph';
@@ -362,7 +375,7 @@ function startWardenAttack(game: Game, b: BossState, kind: string): void {
     startRollTelegraph(game, b, yaw, len, W.roll.telegraph * t);
   } else if (kind === 'tailSlam') {
     b.state = 'telegraph';
-    b.attackDur = Math.max(0.45, W.tailSlam.telegraph * t);
+    b.attackDur = telegraphTime(b, W.tailSlam.telegraph);
     b.telegraph = game.vfx.telegraph({ kind: 'ring', x: b.x, z: b.z, inner: 0.8, outer: W.tailSlam.radius }, true);
     b.telegraph.setProgress(0);
     setAnim(b.anim, 'windup', b.attackDur);
@@ -370,7 +383,7 @@ function startWardenAttack(game: Game, b: BossState, kind: string): void {
   } else if (kind === 'spikes') {
     const S = W.spikes;
     b.state = 'telegraph';
-    b.attackDur = Math.max(0.45, S.telegraph * t);
+    b.attackDur = telegraphTime(b, S.telegraph);
     for (let i = 0; i < S.count; i++) {
       const dir = yaw + spikeOffset(i);
       const view = game.vfx.telegraph({ kind: 'line', x: b.x, z: b.z, dir, length: S.length, width: S.width }, true);
@@ -381,8 +394,8 @@ function startWardenAttack(game: Game, b: BossState, kind: string): void {
     sfx(game, 'bossRoar', b.x, b.z, 0.5, 1.2);
   } else {
     b.state = 'telegraph';
-    b.attackDur = 0.5;
-    setAnim(b.anim, 'windup', 0.5);
+    b.attackDur = Math.max(b.phase === 3 ? PHASE3_MIN_TELEGRAPH : MIN_TELEGRAPH, 0.5);
+    setAnim(b.anim, 'windup', b.attackDur);
   }
 }
 
@@ -445,7 +458,7 @@ function resolveWardenAttack(game: Game, b: BossState): void {
     game.vfx.burst('dust', { x: b.x, y: py + 0.2, z: b.z } as never, { radius: S.radius });
     sfx(game, 'earthSlam', b.x, b.z, 1);
     game.shake(0.5);
-    game.rule?.onHeavySlam?.(game, b.x, b.z);
+    game.rule?.onHeavySlam?.(game, b.x, b.z, false);
     b.state = 'recovery';
     b.stateT = S.recovery * tf(b) * (b.phase === 3 ? W.recoveryPhase3 : 1);
     b.attackKind = null;
@@ -700,7 +713,7 @@ function updateCaveBoss(game: Game, b: BossState, dt: number): void {
     if (b.stateT <= 0) {
       b.state = 'idle';
       b.attackKind = null;
-      b.attackCd = W.attackCooldown[b.phase] * tf(b);
+      b.attackCd = attackGap(b, W.attackCooldown[b.phase]);
       if (b.anim.name) {
         b.anim.name = null;
         b.anim.seq++;
@@ -718,7 +731,7 @@ function updateCaveBoss(game: Game, b: BossState, dt: number): void {
       b.state = 'idle';
       b.stunnedFromWall = false;
       b.attackKind = null;
-      b.attackCd = 0.4;
+      b.attackCd = MIN_ATTACK_GAP;
       if (b.anim.name) {
         b.anim.name = null;
         b.anim.seq++;
@@ -738,7 +751,7 @@ function updateCaveBoss(game: Game, b: BossState, dt: number): void {
         b.anim.name = null;
         b.anim.seq++;
       }
-      b.attackCd = W.attackCooldown[b.phase] * tf(b) * (0.85 + st.rng() * 0.3);
+      b.attackCd = attackGap(b, W.attackCooldown[b.phase] * (0.85 + st.rng() * 0.3));
     }
     return;
   }
@@ -807,6 +820,33 @@ export function startWardenPhase(game: Game, b: BossState, phase: 2 | 3): void {
   startCavePhase(game, b, phase);
 }
 
+function disposeCaveWarden(game: Game): void {
+  const seen = new Set<BossState>();
+  const list: (BossState | null)[] = [game.boss, ...(game.enemies as BossState[])];
+  for (const b of list) {
+    if (!b || seen.has(b)) continue;
+    seen.add(b);
+    if ((b.wild as string) !== 'caveWarden') continue;
+    const st = wardenStates.get(b);
+    if (st) {
+      clearSpikes(st);
+      st.snuffPending = false;
+      st.rainPending = false;
+    }
+    if (b.telegraph) {
+      b.telegraph.destroy();
+      b.telegraph = null;
+    }
+    for (const r of b.roots) {
+      if (r.telegraph) {
+        r.telegraph.destroy();
+        r.telegraph = null;
+      }
+    }
+    b.roots.length = 0;
+  }
+}
+
 export const CAVE_WARDEN: BossDef = {
   id: 'caveWarden',
   name: 'Cave Warden',
@@ -832,5 +872,8 @@ export const CAVE_WARDEN: BossDef = {
     cancelEnemyAttack(game, b);
     st.snuffPending = false;
     st.rainPending = false;
+  },
+  dispose(game: Game): void {
+    disposeCaveWarden(game);
   },
 };

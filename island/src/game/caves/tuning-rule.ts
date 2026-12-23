@@ -12,7 +12,7 @@ export const RULE_TUNING = {
     echoTargets: 2,
     echoChamberTargets: 4,
     echoCrystalRange: 7,
-    echoDamage: 14,
+    echoDamage: 20,
     echoCooldown: 1.5,
     resonanceDamage: 26,
     resonanceStagger: 1,
@@ -36,11 +36,14 @@ export const RULE_TUNING = {
     poolHp: 20,
     minHp: 1,
     poolChoices: 2,
-    offset: 0,
+    bridgeInset: 3,
+    bridgeLateral: 3.2,
+    bridgeFallbackInset: [4, 2.4, 5, 3.4] as readonly number[],
+    bridgeFallbackLateral: [3.2, 2.8, 3.6, 2.4] as readonly number[],
   },
 } as const;
 
 export const CURIO_PROMPTS = {
-  pool: 'Hold the tame button: every familiar gives 20 HP, never below 1, and you choose one of two power-ups.',
+  pool: 'Each familiar pays 20 HP (never below 1). Choose one of two power-ups.',
   nest: 'Hold the tame button: a small familiar joins you for this run.',
 } as const;

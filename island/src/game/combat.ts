@@ -513,7 +513,14 @@ export function triggerReaction(
       const odz = target.z - other.z;
       const ol = Math.hypot(odx, odz) || 1;
       if (other !== target) {
-        beamFixed(game, other.x, other.z, 0.7, target.x, target.z, 0.9, color, 0.3);
+        const src = other;
+        const dst = target;
+        game.vfx.beam(
+          () => new Vector3(src.x, game.world.heightAt(src.x, src.z) + 0.7, src.z),
+          () => new Vector3(dst.x, game.world.heightAt(dst.x, dst.z) + 0.9, dst.z),
+          color,
+          0.3
+        );
         const pull = g.pullSpeed * (other.isBoss ? g.bossPullMul : 1);
         other.vx += (odx / ol) * pull;
         other.vz += (odz / ol) * pull;

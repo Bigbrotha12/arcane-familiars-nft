@@ -15,7 +15,7 @@ import {
   createStubWorld,
 } from './stubs.ts';
 
-const SEEDS = Number(process.env.CAVES_FULLRUN_SEEDS ?? 20);
+const SEEDS = Number(process.env.CAVES_FULLRUN_SEEDS ?? 40);
 const START_SEED = Number(process.env.CAVES_FULLRUN_START ?? 2001);
 
 interface RunResult {
@@ -102,7 +102,7 @@ function median(values: number[]): number {
   return arr.length % 2 === 1 ? arr[m]! : (arr[m - 1]! + arr[m]!) / 2;
 }
 
-test('headless caves full run: starter team bot wins 45-75% over 20 seeds', async () => {
+test('headless caves full run: starter team bot wins 45-75% over 40 seeds with a 60-130 s boss', async () => {
   const results: RunResult[] = [];
   const lines: string[] = [];
   for (let i = 0; i < SEEDS; i++) {
@@ -157,4 +157,7 @@ test('headless caves full run: starter team bot wins 45-75% over 20 seeds', asyn
   expect(finished.length).toBe(SEEDS);
   expect(winRate).toBeGreaterThanOrEqual(0.45);
   expect(winRate).toBeLessThanOrEqual(0.75);
+  const medianBoss = median(wins.map((r) => r.bossDuration));
+  expect(medianBoss).toBeGreaterThanOrEqual(60);
+  expect(medianBoss).toBeLessThanOrEqual(130);
 }, 600000);

@@ -214,7 +214,7 @@ function updateGeodigAlly(game: Game, a: AssistState, dt: number): void {
       });
       game.vfx.burst('dust', { x: ex, y: py + 0.2, z: ez } as never, { radius: C.radius });
       sfx(game, 'earthSlam', ex, ez, 0.6, 1.1);
-      game.rule?.onHeavySlam?.(game, ex, ez);
+      game.rule?.onHeavySlam?.(game, ex, ez, true);
       const amount = C.damage * levelMul(a);
       for (let i = game.enemies.length - 1; i >= 0; i--) {
         const e = game.enemies[i]!;
@@ -298,3 +298,15 @@ export const CAVE_ALLY_BEHAVIOURS: Record<'driftshell' | 'geodig' | 'pingwing', 
     update: (game, a, dt) => updatePingwingAlly(game, a, dt),
   },
 };
+
+export function disposeCaveAllies(game: Game): void {
+  for (const a of game.assists) {
+    const st = allyStates.get(a);
+    if (!st) continue;
+    if (st.eruptView) {
+      st.eruptView.destroy();
+      st.eruptView = null;
+    }
+    st.eruptActive = false;
+  }
+}

@@ -44,15 +44,16 @@ import { Tutorial } from './tutorial.ts';
 import { allyRole } from './assist.ts';
 import { MEADOW } from './stages/meadow.ts';
 import { stageById, stageOrder } from './stages/index.ts';
-import type { StageDef } from './stages/types.ts';
+import type { StageDef, StageRule } from './stages/types.ts';
 import { CAVES_ECHO } from '../world/caves/layout.ts';
 import { RULE_TUNING } from './caves/tuning-rule.ts';
 import { comboBook, comboDef } from './combo-book.ts';
 
 export type RunMode = 'title' | 'playing' | 'transition' | 'story' | 'paused' | 'ending' | 'summary';
 
-const LOAD_FAIL_HINT = 'Could not load the caves. Check your connection and try again.';
-const ECHO_HINT_RANGE = 3.5;
+const LOAD_FAIL_HINT = 'Could not load the next place. Check your connection and try again.';
+const ECHO_HINT_RANGE = 1.8;
+const PREPARE_TIMEOUT_MS = 25000;
 
 export interface RunDeps {
   stage: Stage;
@@ -66,7 +67,9 @@ export interface RunDeps {
   delayScale?: number;
   onSettingsApplied?: (settings: Settings) => void;
   /** Loads creatures and the stage world, swaps the world host, sets music and views, warms shaders. */
-  prepareStage?: (def: StageDef) => Promise<void>;
+  prepareStage?: (def: StageDef, signal?: AbortSignal) => Promise<void>;
+  /** Test hook: override the 25 s stage preparation limit. */
+  prepareTimeoutMs?: number;
   /** `?story=1`: show story cards even in autopilot, tutorial and skip runs. */
   forceStory?: boolean;
 }
@@ -123,6 +126,7 @@ export class RunFlow {
   private hudEnemies: HudState['enemies'] = [];
   private hudEnemyPool: HudState['enemies'] = [];
   private hudArena: NonNullable<HudState['arena']> = { index: 0, total: 3, label: '', enemiesLeft: 0 };
+  private hudCrystals: NonNullable<HudState['crystals']> = { lit: 0, total: 0 };
   private hudBoss: NonNullable<HudState['boss']> = {
     name: '',
     hp: 0,
@@ -175,6 +179,9 @@ export class RunFlow {
   private curioQueue: number[] = [];
   private curioResumeMode: RunMode | null = null;
   private arenaBoonBusy = false;
+  private startCrystalWait = false;
+  private caveHintIndex = 0;
+  private caveHintT = 0;
 
   private delayScale: number;
 
@@ -201,6 +208,7 @@ export class RunFlow {
       combo: 0,
       arena: null,
       boss: null,
+      crystals: null,
       tamePrompt: null,
       curioPrompt: null,
       enemies: this.hudEnemies,
@@ -387,7 +395,7 @@ export class RunFlow {
     try {
       await ui.fade(true);
       if (this.loadId !== loadId) return;
-      await this.deps.prepareStage!(MEADOW);
+      await this.prepareStageTimed(MEADOW);
       if (this.loadId !== loadId) return;
       await ui.fade(false);
       if (this.loadId !== loadId) return;
@@ -451,16 +459,24 @@ export class RunFlow {
         this.startRun({ islet: 0, tutorial: true, stage: 'meadow' });
         return;
       }
-      const picked = await this.chooseTitleStage(gen);
-      if (picked === undefined || this.gen !== gen || this.mode !== 'title') return;
-      if (picked === null) {
-        this.enterTitle();
-        return;
+      for (;;) {
+        const picked = await this.chooseTitleStage(gen);
+        if (picked === undefined || this.gen !== gen || this.mode !== 'title') return;
+        if (picked === null) {
+          this.enterTitle();
+          return;
+        }
+        const team = await this.chooseTeam();
+        if (team === undefined || this.gen !== gen || this.mode !== 'title') return;
+        if (team) {
+          this.startRun({ islet: 0, team, stage: picked });
+          return;
+        }
+        if (!isStageUnlocked(save, 'caves')) {
+          this.enterTitle();
+          return;
+        }
       }
-      const team = await this.chooseTeam();
-      if (team === undefined || this.gen !== gen || this.mode !== 'title') return;
-      if (team) this.startRun({ islet: 0, team, stage: picked });
-      else this.enterTitle();
     });
   }
 
@@ -537,6 +553,27 @@ export class RunFlow {
     this.startRunNow(opts, def);
   }
 
+  private async prepareStageTimed(def: StageDef): Promise<void> {
+    const prepare = this.deps.prepareStage;
+    if (!prepare) return;
+    const timeoutMs = this.deps.prepareTimeoutMs ?? PREPARE_TIMEOUT_MS;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        prepare(def, controller.signal),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            controller.abort();
+            reject(new Error('stage preparation timed out'));
+          }, timeoutMs);
+        }),
+      ]);
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
+  }
+
   private async loadAndStart(
     def: StageDef,
     opts: { islet?: number; autopilot?: boolean; tutorial?: boolean; team?: PlayableId[]; stage?: StageId },
@@ -561,7 +598,7 @@ export class RunFlow {
     try {
       await ui.fade(true);
       if (this.loadId !== loadId) return;
-      await this.deps.prepareStage!(def);
+      await this.prepareStageTimed(def);
       if (this.loadId !== loadId) return;
       this.stageDef = def;
       this.stageId = def.id;
@@ -641,6 +678,8 @@ export class RunFlow {
     this.curioQueue.length = 0;
     this.curioResumeMode = null;
     this.arenaBoonBusy = false;
+    this.caveHintIndex = 0;
+    this.caveHintT = 0;
     this.postFade = null;
     this.runSkipped = islet > 0;
     this.runTutorial = wantTutorial;
@@ -668,6 +707,7 @@ export class RunFlow {
       world.setIsletBloom(i, i < islet || (islet === 0 && i === 0 && def.startLit) ? 1 : 0);
     }
     this.startAwake = def.startLit || islet > 0;
+    this.startCrystalWait = !def.startLit && islet === 0;
     this.echoShown = false;
     stage.setMood(islet >= 4 ? def.moods.boss : def.moods.explore);
     void audio.setMusicSet(def.music);
@@ -685,11 +725,7 @@ export class RunFlow {
         });
         return;
       }
-      void this.guard(world.openBridge(0)).then((res) => {
-        if (res.ok && this.gen === gen) {
-          audio.play('bridge', { gain: 0.5 });
-        }
-      });
+      if (!this.startCrystalWait) this.openStartBridge(game, gen);
     };
 
     const wantsOpening =
@@ -854,6 +890,7 @@ export class RunFlow {
   private beginArenaClear(game: Game, islet: number): void {
     const { world, audio, ui } = this.deps;
     const gen = this.gen;
+    this.arenaBoonBusy = true;
     this.mode = 'transition';
     this.transitioning = true;
     this.setHint(null);
@@ -875,22 +912,21 @@ export class RunFlow {
 
   private async afterArenaClear(game: Game, islet: number, gen: number): Promise<void> {
     const { ui, world, audio } = this.deps;
-    const wait = await this.guard(this.delay(2.05));
-    if (!wait.ok || this.gen !== gen || this.game !== game) return;
-    const up1 = await this.guard(this.whenUnpaused());
-    if (!up1.ok || this.gen !== gen || this.game !== game) return;
-    this.mode = 'transition';
-    this.metrics.firstBoonAt = this.metrics.firstBoonAt < 0 ? this.runRealTime : this.metrics.firstBoonAt;
-    const choices = rollBoonChoices(
-      Array.from(game.boons),
-      this.boonRng,
-      TUNING.boons.offerCount,
-      this.team,
-      this.stageDef.boons
-    );
-    if (choices.length > 0) {
-      this.arenaBoonBusy = true;
-      try {
+    try {
+      const wait = await this.guard(this.delay(2.05));
+      if (!wait.ok || this.gen !== gen || this.game !== game) return;
+      const up1 = await this.guard(this.whenUnpaused());
+      if (!up1.ok || this.gen !== gen || this.game !== game) return;
+      this.mode = 'transition';
+      this.metrics.firstBoonAt = this.metrics.firstBoonAt < 0 ? this.runRealTime : this.metrics.firstBoonAt;
+      const choices = rollBoonChoices(
+        Array.from(game.boons),
+        this.boonRng,
+        TUNING.boons.offerCount,
+        this.team,
+        this.stageDef.boons
+      );
+      if (choices.length > 0) {
         if (this.autopilot) {
           const wait2 = await this.guard(this.delay(TUNING.bot.boonReadTime));
           if (!wait2.ok || this.gen !== gen || this.game !== game) return;
@@ -898,29 +934,32 @@ export class RunFlow {
           if (picked && BOON_BY_ID[picked]) game.giveBoon(picked);
         } else {
           this.boonOpen = true;
-          const res = await this.guard(ui.chooseBoon(choices));
-          if (this.gen === gen) this.boonOpen = false;
-          if (!res.ok || this.gen !== gen || this.game !== game) return;
-          if (res.value && BOON_BY_ID[res.value]) game.giveBoon(res.value);
+          try {
+            const res = await this.guard(ui.chooseBoon(choices));
+            if (!res.ok || this.gen !== gen || this.game !== game) return;
+            if (res.value && BOON_BY_ID[res.value]) game.giveBoon(res.value);
+          } finally {
+            if (this.gen === gen) this.boonOpen = false;
+          }
         }
-      } finally {
-        if (this.gen === gen) this.arenaBoonBusy = false;
       }
+      const bridge = await this.guard(world.openBridge(islet));
+      if (!bridge.ok || this.gen !== gen || this.game !== game) return;
+      const up2 = await this.guard(this.whenUnpaused());
+      if (!up2.ok || this.gen !== gen || this.game !== game) return;
+      audio.play('bridge', { gain: 0.5 });
+      const next = islet + 1;
+      ui.banner(
+        'Bridge of Light',
+        next >= 4 ? this.stageDef.text.guardianAwaits : `${this.stageDef.isletNames[next]} awaits`,
+        'clear'
+      );
+      this.mode = 'playing';
+      this.transitioning = false;
+      this.hintText = null;
+    } finally {
+      if (this.gen === gen && this.game === game) this.arenaBoonBusy = false;
     }
-    const bridge = await this.guard(world.openBridge(islet));
-    if (!bridge.ok || this.gen !== gen || this.game !== game) return;
-    const up2 = await this.guard(this.whenUnpaused());
-    if (!up2.ok || this.gen !== gen || this.game !== game) return;
-    audio.play('bridge', { gain: 0.5 });
-    const next = islet + 1;
-    ui.banner(
-      'Bridge of Light',
-      next >= 4 ? this.stageDef.text.guardianAwaits : `${this.stageDef.isletNames[next]} awaits`,
-      'clear'
-    );
-    this.mode = 'playing';
-    this.transitioning = false;
-    this.hintText = null;
   }
 
   private beginEnding(game: Game, won: boolean): void {
@@ -934,9 +973,12 @@ export class RunFlow {
       this.metrics.bossDuration = Math.max(0, this.runRealTime - this.metrics.bossStart);
     }
     if (!won) this.metrics.lostAtIslet = game.islet;
+    game.dispose();
     this.setHint(null);
     this.endingStoryDone = true;
     if (won) {
+      recordBest(save, Math.round(this.runRealTime), this.stageId);
+      writeSave(save);
       world.setBarrier(null);
       for (let i = 0; i < 5; i++) world.setIsletBloom(i, 1);
       audio.play('arenaClear', { gain: 0.7 });
@@ -1034,7 +1076,7 @@ export class RunFlow {
     const game = this.game;
     if (!game) return;
     const gen = this.gen;
-    const { ui, audio, stage, save } = this.deps;
+    const { ui, audio, stage } = this.deps;
     this.mode = 'summary';
     this.transitioning = false;
     if (this.hintText !== null) this.setHint(null);
@@ -1056,13 +1098,11 @@ export class RunFlow {
       unlocked: this.unlockedThisRun.slice(),
     };
     if (won) {
-      recordBest(save, seconds, this.stageId);
       stage.setMood('victory');
       audio.setMusic('victory');
     } else {
       audio.setMusic('defeat');
     }
-    writeSave(save);
     const res = await this.guard(ui.showSummary(summary));
     if (!res.ok || this.gen !== gen) return;
     if (res.value === 'next' && nextStage) {
@@ -1176,9 +1216,37 @@ export class RunFlow {
     return this.tutorialHint(game, realDt);
   }
 
+  private caveRuleHint(game: Game, realDt: number): string | null {
+    if (game.islet !== 1 || game.director.state !== 'combat') return null;
+    const rule = game.rule as
+      | (StageRule & {
+          hints?: { touched: boolean; echoed: boolean; resonated: boolean };
+        })
+      | null;
+    const hints = rule?.hints;
+    if (!hints) return null;
+    const steps: readonly { text: string; done: boolean }[] = [
+      { text: 'Touch a grey crystal to wake it', done: hints.touched },
+      { text: 'Reactions near a lit crystal echo', done: hints.echoed },
+      { text: 'Light all four at once', done: hints.resonated },
+    ];
+    for (;;) {
+      if (this.caveHintIndex >= steps.length) return null;
+      const step = steps[this.caveHintIndex]!;
+      if (step.done || this.caveHintT >= 12) {
+        this.caveHintIndex++;
+        this.caveHintT = 0;
+        continue;
+      }
+      this.caveHintT += realDt;
+      return step.text;
+    }
+  }
+
   private tutorialHint(game: Game, realDt: number): string | null {
     if (game.mode !== 'playing' || this.tutorialActive) return null;
     if (game.director.state === 'boss' || game.islet >= 4) return null;
+    if (this.stageDef.id === 'caves') return this.caveRuleHint(game, realDt);
     if (game.islet === 1 && game.director.state === 'combat') {
       const auto = this.deps.save.settings.aim === 'auto';
       const atk = auto ? '[J]' : '[Left Click]';
@@ -1217,11 +1285,23 @@ export class RunFlow {
     return false;
   }
 
+  private openStartBridge(game: Game, gen: number): void {
+    void this.guard(this.deps.world.openBridge(0)).then((res) => {
+      if (res.ok && this.gen === gen && this.game === game) {
+        this.deps.audio.play('bridge', { gain: 0.5 });
+      }
+    });
+  }
+
   /** Raises the islet bloom as enemies are beaten or tamed; the clear sends the full wave. */
   private updateBloomProgress(game: Game): void {
     if (!this.startAwake && cavesRule(game)?.crystals.some((c) => c.islet === 0 && c.lit > 0)) {
       this.startAwake = true;
       this.deps.world.setIsletBloom(0, 1);
+      if (this.startCrystalWait) {
+        this.startCrystalWait = false;
+        this.openStartBridge(game, this.gen);
+      }
     }
     let target: number;
     if (game.director.state === 'combat' && game.islet >= 1 && game.islet <= 3 && this.arenaTotal > 0) {
@@ -1332,7 +1412,7 @@ export class RunFlow {
     if (h.down) return;
     if (Math.hypot(h.x - CAVES_ECHO.x, h.z - CAVES_ECHO.z) <= ECHO_HINT_RANGE) {
       this.echoShown = true;
-      this.queueNotice(this.stageDef.story.echo, 5.5);
+      this.queueNotice(`Carved in the wall: "${this.stageDef.story.echo}"`, 5.5);
     }
   }
 
@@ -1462,6 +1542,27 @@ export class RunFlow {
     } else {
       this.hud.arena = null;
     }
+    const crystalRule = cavesRule(game);
+    const inCaveFight =
+      this.stageDef.crystals.kind === 'resonance' &&
+      crystalRule !== null &&
+      game.islet >= 1 &&
+      game.islet <= 4 &&
+      ((game.director.state === 'combat' && game.islet <= 3) || (game.director.state === 'boss' && game.islet === 4));
+    if (inCaveFight && crystalRule) {
+      let total = 0;
+      let lit = 0;
+      for (const c of crystalRule.crystals) {
+        if (c.islet !== game.islet) continue;
+        total++;
+        if (c.lit > 0) lit++;
+      }
+      this.hudCrystals.lit = lit;
+      this.hudCrystals.total = total;
+      this.hud.crystals = this.hudCrystals;
+    } else {
+      this.hud.crystals = null;
+    }
 
     // objective
     const curio = curioOf(game);
@@ -1471,8 +1572,12 @@ export class RunFlow {
       objective = '';
     } else if (game.director.state === 'idle') {
       if (game.islet < 4) {
-        const next = game.islet + 1;
-        objective = `Cross the bridge to ${this.stageDef.isletNames[next]}`;
+        if (!this.startAwake && this.stageDef.id === 'caves' && !this.runSkipped) {
+          objective = 'Wake the crystal';
+        } else {
+          const next = game.islet + 1;
+          objective = `Cross the bridge to ${this.stageDef.isletNames[next]}`;
+        }
       }
     } else if (game.director.state === 'combat') {
       objective = this.swapWouldReact(game)
@@ -1618,6 +1723,7 @@ export class RunFlow {
   }
 
   update(frame: InputFrame, dt: number, realDt: number): void {
+    if (typeof document !== 'undefined' && document.hidden) return;
     if (this.mode === 'title') {
       this.titleTime += realDt;
       this.updateTitleCamera();

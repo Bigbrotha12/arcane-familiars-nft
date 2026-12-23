@@ -534,7 +534,7 @@ function resolveHoneyguardAttack(game: Game, e: EnemyState): void {
     game.vfx.burst('dust', { x: e.x, y: py + 0.2, z: e.z } as never, { radius: H.slamRange });
     sfx(game, 'earthSlam', e.x, e.z, 0.9);
     game.shake(0.35);
-    game.rule?.onHeavySlam?.(game, e.x, e.z);
+    game.rule?.onHeavySlam?.(game, e.x, e.z, false);
     if (e.elite) game.spawnShockRing(e.x, e.z);
     const h = game.activeHero();
     const dx = h.x - e.x;
