@@ -1,4 +1,5 @@
 import guardian from '@/assets/landing/skybound/guardian.webp';
+import warden from '@/assets/landing/skybound/warden.webp';
 import { ISLET_PATH, JOURNEY_STEPS } from './skyboundData';
 
 function Journey(): JSX.Element {
@@ -47,6 +48,33 @@ function Journey(): JSX.Element {
             <img
               src={guardian}
               alt="The Meadow Guardian, a blighted purple stag, on its glowing arena"
+              width={1280}
+              height={720}
+              loading="lazy"
+              decoding="async"
+              className="w-full rounded-lg border border-border shadow-card-hover"
+            />
+          </div>
+        </div>
+
+        <div className="mt-3xl grid items-center gap-2xl lg:grid-cols-12 lg:gap-xl">
+          <div className="lg:order-last lg:col-span-6">
+            <h2 className="font-display text-[2rem] font-semibold leading-tight text-text-primary">
+              Then down, into the Crystal Caves.
+            </h2>
+            <p className="mt-md max-w-[52ch] font-body text-base leading-relaxed text-text-secondary">
+              Someone put the lights out down there. Touch a crystal to wake it, and your element reactions echo from
+              it. Light all four at once and the whole cavern answers.
+            </p>
+            <p className="mt-md max-w-[52ch] font-body text-base leading-relaxed text-text-secondary">
+              Three more wild familiars live in the dark: Driftshell, Geodig and Pingwing. At the bottom waits the Cave
+              Warden.
+            </p>
+          </div>
+          <div className="lg:col-span-6">
+            <img
+              src={warden}
+              alt="The Cave Warden, a huge armoured guardian covered in crystals, in a dark blue cavern"
               width={1280}
               height={720}
               loading="lazy"

@@ -62,4 +62,4 @@ jobs:
         run: npm run type-check
       # The team balance and full-run simulations take many CPU minutes, so they run locally before a release.
       - working-directory: island
-        run: npx vitest run --exclude '**/teamBalance*' --exclude '**/fullrun*'
+        run: npx vitest run --exclude '**/teamBalance*' --exclude '**/*fullrun*'

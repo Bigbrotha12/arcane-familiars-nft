@@ -65,7 +65,7 @@ No armour mechanic on any of them; the boss has that. They use existing animatio
 4. **The Warden's Seat:** boss.
 
 ### Boss: the Cave Warden
-A colossal armadillo-like guardian with ice-blue crystal plates and a horned crest. 4600 HP, tuned for a 60 to 130 s fight.
+A colossal armadillo-like guardian with ice-blue crystal plates and a horned crest. 6800 HP, tuned for a 60 to 130 s fight.
 - **Plates:** three pips on his health bar, 35% less damage while any remain. A combo removes one; rolling into a lit
   crystal, or a Resonance, removes all. Then he is stunned 3 s and unarmoured for 7 s.
 - Phase 1: roll that ricochets off the barrier, tail slam (ring wave), crystal spikes in a fan. A lit crystal stops the

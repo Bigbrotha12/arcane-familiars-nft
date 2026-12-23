@@ -15,7 +15,7 @@ function Controls(): JSX.Element {
         <div className="grid gap-2xl lg:grid-cols-12 lg:gap-xl">
           <div className="lg:col-span-5">
             <h2 className="font-display text-[2rem] font-semibold leading-tight text-white">
-              Easy on a keyboard or a phone.
+              Easy on a keyboard, a gamepad or a phone.
             </h2>
             <p className="mt-sm max-w-[46ch] font-body text-base leading-relaxed text-[#D9D6F5]">
               No mouse needed. The game aims for you, and a short tutorial on the first islet walks you through every

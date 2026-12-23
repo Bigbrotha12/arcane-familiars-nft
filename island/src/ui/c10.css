@@ -1222,6 +1222,10 @@
   justify-content: flex-start;
   z-index: 18;
 }
+/* Below the boss bar, which spans the top of the screen. */
+.af-ui:has(.boss-wrap:not([hidden])) .banner-layer[data-tone='combo'] {
+  top: 96px;
+}
 .banner-layer[data-tone='combo'] .banner-ribbon {
   max-width: min(290px, 36vw);
   filter: drop-shadow(0 7px 10px rgba(30, 27, 75, 0.32)) drop-shadow(0 0 10px rgba(251, 191, 36, 0.35));
@@ -1479,7 +1483,11 @@
 .af-ui.is-touch:has(.banner-layer:not([data-tone='combo']):not([hidden])) .banner-layer[data-tone='combo'] {
   top: calc(env(safe-area-inset-top, 0px) + 132px);
 }
-.af-ui.is-touch .banner-layer[data-tone='combo'] .banner-ribbon {
+.af-ui.is-touch /* Below the boss bar, which spans the top of the screen. */
+.af-ui:has(.boss-wrap:not([hidden])) .banner-layer[data-tone='combo'] {
+  top: 96px;
+}
+.banner-layer[data-tone='combo'] .banner-ribbon {
   max-width: min(205px, 28vw);
 }
 .af-ui.is-touch .banner-layer[data-tone='combo'] .ribbon-main {
