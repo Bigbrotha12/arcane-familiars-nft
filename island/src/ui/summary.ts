@@ -1,5 +1,6 @@
 import type { Boon, PlayableId, RunSummary, WildId } from '../core/contracts.ts';
 import { PLAYABLES, STARTER_ORDER, WILDS, elementInfo } from './data.ts';
+import { stageDisplayName } from './stage-meta.ts';
 import { clearChildren } from './dom.ts';
 import { createPadListener } from './gamepad.ts';
 import { formatTime, prefersReducedMotion } from './format.ts';
@@ -23,7 +24,10 @@ export class SummaryScreen {
   private reactionsEl: HTMLElement;
   private playAgainBtn: HTMLButtonElement;
   private titleBtn: HTMLButtonElement;
-  private resolve: ((action: 'retry' | 'title') => void) | null = null;
+  private nextBtn: HTMLButtonElement;
+  private sealRing: HTMLElement;
+  private sealText: HTMLElement;
+  private resolve: ((action: 'retry' | 'title' | 'next') => void) | null = null;
   private stopPad: (() => void) | null = null;
   private keyHandler: ((e: KeyboardEvent) => void) | null = null;
   private raf = 0;
@@ -80,6 +84,10 @@ export class SummaryScreen {
               <div class="boon-list"></div>
             </div>
             <div class="summary-actions">
+              <button type="button" class="btn btn-primary summary-next" data-testid="summary-next" hidden>
+                <span class="btn-ico">${icon('arrowRight')}</span>
+                <span class="summary-next-text"><span class="summary-next-label">Journey on</span> <small class="summary-next-stage"></small></span>
+              </button>
               <button type="button" class="btn btn-primary summary-play-again" data-testid="summary-play-again">
                 <span class="btn-ico">${icon('restart')}</span><span>Play again</span>
               </button>
@@ -106,23 +114,51 @@ export class SummaryScreen {
     this.reactionsEl = this.layer.querySelector('[data-stat="reactions"]') as HTMLElement;
     this.playAgainBtn = this.layer.querySelector('[data-testid="summary-play-again"]') as HTMLButtonElement;
     this.titleBtn = this.layer.querySelector('[data-testid="summary-title"]') as HTMLButtonElement;
+    this.nextBtn = this.layer.querySelector('[data-testid="summary-next"]') as HTMLButtonElement;
+    this.sealRing = this.layer.querySelector('.seal-ring') as HTMLElement;
+    this.sealText = this.layer.querySelector('.seal-text') as HTMLElement;
 
     this.playAgainBtn.addEventListener('click', () => this.choose('retry'));
     this.titleBtn.addEventListener('click', () => this.choose('title'));
+    this.nextBtn.addEventListener('click', () => this.choose('next'));
   }
 
-  show(summary: RunSummary): Promise<'retry' | 'title'> {
+  show(summary: RunSummary): Promise<'retry' | 'title' | 'next'> {
     if (this.resolve) this.choose('retry');
     if (this.raf) cancelAnimationFrame(this.raf);
     window.clearTimeout(this.hideTimer);
     this.layer.classList.remove('is-leaving');
     this.layer.classList.toggle('is-won', summary.won);
     this.layer.classList.toggle('is-lost', !summary.won);
-    this.kickerEl.textContent = summary.won ? 'The meadow blooms' : 'The blight lingers';
+    const stage = summary.stage === 'caves' ? 'caves' : (summary.stage ?? 'meadow');
+    const caves = stage === 'caves';
+    this.kickerEl.textContent = caves
+      ? summary.won
+        ? 'The crystals wake'
+        : 'The dark holds on'
+      : summary.won
+        ? 'The meadow blooms'
+        : 'The blight lingers';
     this.headingEl.textContent = summary.won ? 'Victory!' : 'Brave Try!';
-    this.storyEl.textContent = summary.won
-      ? 'The Guardian blooms with light, the blight melts into wildflowers, and the sky belongs to the familiars once more.'
-      : 'The familiars rest beneath the violet mist. The meadow remembers your courage and will bloom when you return.';
+    this.storyEl.textContent = caves
+      ? summary.won
+        ? 'The Cave Warden shines once more, the blight slips back into the dark, and the crystals glow for the familiars again.'
+        : 'The familiars rest among the dim crystals. The caves remember your courage and will glow when you return.'
+      : summary.won
+        ? 'The Guardian blooms with light, the blight melts into wildflowers, and the sky belongs to the familiars once more.'
+        : 'The familiars rest beneath the violet mist. The meadow remembers your courage and will bloom when you return.';
+    this.sealText.textContent = stageDisplayName(stage);
+    const sealEmblem = caves ? emblemMarkup('light') : emblemMarkup('earth');
+    if (this.sealRing.dataset.stage !== stage) {
+      this.sealRing.dataset.stage = stage;
+      this.sealRing.innerHTML = sealEmblem;
+    }
+    const nextName = summary.nextStage ? stageDisplayName(summary.nextStage) : null;
+    this.nextBtn.hidden = nextName === null;
+    (this.nextBtn.querySelector('.summary-next-stage') as HTMLElement).textContent = nextName ?? '';
+    this.playAgainBtn.classList.toggle('btn-primary', nextName === null);
+    this.playAgainBtn.classList.toggle('btn-soft', nextName !== null);
+    this.nextBtn.classList.toggle('btn-primary', nextName !== null);
 
     this.renderTeam(summary.team ?? []);
     this.renderUnlocked(summary.unlocked ?? []);
@@ -165,46 +201,50 @@ export class SummaryScreen {
     this.layer.hidden = false;
     void this.book.offsetWidth;
     this.layer.classList.add('is-open');
-    this.playAgainBtn.focus({ preventScroll: true });
+    const initial = nextName ? this.nextBtn : this.playAgainBtn;
+    initial.focus({ preventScroll: true });
 
     this.keyHandler = (e: KeyboardEvent) => {
+      const list = this.actions();
       if (e.key === 'Tab') {
         e.preventDefault();
         e.stopPropagation();
-        if (!e.repeat) {
-          const next = document.activeElement === this.playAgainBtn ? this.titleBtn : this.playAgainBtn;
-          next.focus({ preventScroll: true });
-        }
+        if (!e.repeat) this.moveAction(e.shiftKey ? -1 : 1);
         return;
       }
       const lower = e.key.toLowerCase();
       if (lower === 'arrowleft' || lower === 'a' || lower === 'arrowup' || lower === 'w') {
         e.preventDefault();
         e.stopPropagation();
-        this.playAgainBtn.focus({ preventScroll: true });
+        this.moveAction(-1);
       } else if (lower === 'arrowright' || lower === 'd' || lower === 'arrowdown' || lower === 's') {
         e.preventDefault();
         e.stopPropagation();
-        this.titleBtn.focus({ preventScroll: true });
+        this.moveAction(1);
       } else if (lower === 'j' || e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         e.stopPropagation();
-        if (!e.repeat) this.choose(document.activeElement === this.titleBtn ? 'title' : 'retry');
+        if (e.repeat) return;
+        const focused = document.activeElement;
+        if (focused === this.nextBtn && list.includes(this.nextBtn)) this.choose('next');
+        else if (focused === this.titleBtn) this.choose('title');
+        else this.choose('retry');
       }
     };
     document.addEventListener('keydown', this.keyHandler, true);
     this.stopPad = createPadListener((a) => {
-      if (a === 'left' || a === 'right' || a === 'up' || a === 'down') {
-        this.playAgainBtn.focus({ preventScroll: true });
-        if (a === 'right' || a === 'down') this.titleBtn.focus({ preventScroll: true });
-      } else if (a === 'select' || a === 'start') {
+      if (a === 'left' || a === 'up') this.moveAction(-1);
+      else if (a === 'right' || a === 'down') this.moveAction(1);
+      else if (a === 'select' || a === 'start') {
         const active = document.activeElement;
-        if (active === this.titleBtn) this.choose('title');
-        else this.choose('retry');
+        if (active === this.nextBtn && !this.nextBtn.hidden) this.choose('next');
+        else if (active === this.titleBtn) this.choose('title');
+        else if (active === this.playAgainBtn) this.choose('retry');
+        else (this.nextBtn.hidden ? this.playAgainBtn : this.nextBtn).focus({ preventScroll: true });
       }
     });
 
-    return new Promise<'retry' | 'title'>((resolve) => {
+    return new Promise<'retry' | 'title' | 'next'>((resolve) => {
       this.resolve = resolve;
     });
   }
@@ -295,7 +335,23 @@ export class SummaryScreen {
     }
   }
 
-  private choose(action: 'retry' | 'title'): void {
+  private actions(): HTMLButtonElement[] {
+    const list: HTMLButtonElement[] = [];
+    if (!this.nextBtn.hidden) list.push(this.nextBtn);
+    list.push(this.playAgainBtn, this.titleBtn);
+    return list;
+  }
+
+  private moveAction(dir: number): void {
+    const list = this.actions();
+    if (list.length === 0) return;
+    const active = document.activeElement as HTMLElement | null;
+    const index = active ? list.indexOf(active as HTMLButtonElement) : -1;
+    const next = index < 0 ? (dir > 0 ? 0 : list.length - 1) : (index + dir + list.length) % list.length;
+    list[next].focus({ preventScroll: true });
+  }
+
+  private choose(action: 'retry' | 'title' | 'next'): void {
     const resolve = this.resolve;
     if (!resolve) return;
     this.resolve = null;

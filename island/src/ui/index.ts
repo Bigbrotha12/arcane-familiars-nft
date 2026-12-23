@@ -1,6 +1,7 @@
 import type {
   AimMode,
   Boon,
+  ComboEntry,
   HudState,
   PlayableId,
   RunSummary,
@@ -20,9 +21,13 @@ import './tutorial.css';
 import './screens.css';
 import './team.css';
 import './touch.css';
+import './c10.css';
 import { BannerView } from './banner.ts';
 import { BoonScreen } from './boon.ts';
 import { GateScreen } from './gate.ts';
+import { FadeScreen } from './fade.ts';
+import { StoryScreen } from './story.ts';
+import { StageMapScreen } from './stage-map.ts';
 import { HintView } from './hint.ts';
 import { HudView } from './hud.ts';
 import { PauseScreen } from './pause.ts';
@@ -54,13 +59,16 @@ export function createUi(root: HTMLElement): UiWithControls {
   const pause = new PauseScreen();
   const summary = new SummaryScreen();
   const teamSelect = new TeamSelectScreen();
+  const fade = new FadeScreen();
+  const story = new StoryScreen();
+  const stageMap = new StageMapScreen();
 
   const portraitCover = document.createElement('section');
   portraitCover.className = 'portrait-cover';
   portraitCover.dataset.testid = 'portrait-cover';
   portraitCover.setAttribute('role', 'dialog');
   portraitCover.setAttribute('aria-label', 'Turn your phone sideways');
-  portraitCover.innerHTML = `<div class="portrait-cover-card"><span class="portrait-phone" aria-hidden="true">${icon('fullscreen')}</span><h2>Turn your phone sideways</h2><p>Skybound Meadow plays best in landscape.</p></div>`;
+  portraitCover.innerHTML = `<div class="portrait-cover-card"><span class="portrait-phone" aria-hidden="true">${icon('fullscreen')}</span><h2>Turn your phone sideways</h2><p>Arcane Familiars plays best in landscape.</p></div>`;
 
   container.append(
     hud.vignette,
@@ -68,11 +76,14 @@ export function createUi(root: HTMLElement): UiWithControls {
     tutorial.layer,
     hint.layer,
     banner.layer,
+    fade.layer,
     title.layer,
     boon.layer,
+    teamSelect.layer,
+    story.layer,
+    stageMap.layer,
     pause.layer,
     summary.layer,
-    teamSelect.layer,
     gate.layer,
     portraitCover
   );
@@ -95,6 +106,8 @@ export function createUi(root: HTMLElement): UiWithControls {
     teamSelect.setAimMode(mode);
     gate.setAimMode(mode);
     boon.setAimMode(mode);
+    story.setAimMode(mode);
+    stageMap.setAimMode(mode);
     title.setTouchMode(touch.isTouch());
     hud.setTouchMode(touch.isTouch());
     hint.setTouchMode(touch.isTouch());
@@ -131,6 +144,8 @@ export function createUi(root: HTMLElement): UiWithControls {
       hud.show(false);
       hint.show(null);
       tutorial.update(null);
+      story.cancel();
+      stageMap.cancel();
       return gate.show();
     },
     showTitle(options: {
@@ -141,6 +156,8 @@ export function createUi(root: HTMLElement): UiWithControls {
       hud.show(false);
       hint.show(null);
       tutorial.update(null);
+      story.cancel();
+      stageMap.cancel();
       applyMode();
       return title.show(options);
     },
@@ -160,6 +177,8 @@ export function createUi(root: HTMLElement): UiWithControls {
       hud.pulseAssist(info?.id);
     },
     chooseBoon(choices: Boon[]): Promise<string> {
+      story.cancel();
+      stageMap.cancel();
       return boon.choose(choices);
     },
     banner(titleText: string, subtitle: string, tone: 'arena' | 'clear' | 'boss' | 'tame' | 'combo'): void {
@@ -168,31 +187,40 @@ export function createUi(root: HTMLElement): UiWithControls {
     hint(text: string | null): void {
       hint.show(text);
     },
-    showSummary(runSummary: RunSummary): Promise<'retry' | 'title'> {
+    showSummary(runSummary: RunSummary): Promise<'retry' | 'title' | 'next'> {
+      story.cancel();
+      stageMap.cancel();
       return summary.show(runSummary);
     },
-    fade(_covered: boolean): Promise<void> {
-      return Promise.resolve();
+    fade(covered: boolean): Promise<void> {
+      return fade.show(covered);
     },
-    showStory(_card: StoryCard): Promise<void> {
-      return Promise.resolve();
+    showStory(card: StoryCard): Promise<void> {
+      stageMap.cancel();
+      return story.show(card);
     },
-    showStageMap(_stages: StageCard[], current: StageId): Promise<StageId | null> {
-      return Promise.resolve(current);
+    showStageMap(stages: StageCard[], current: StageId): Promise<StageId | null> {
+      story.cancel();
+      return stageMap.show(stages, current);
     },
     showTeamSelect(options: { unlocked: WildId[]; team: PlayableId[] }): Promise<PlayableId[] | null> {
       hud.show(false);
       hint.show(null);
       tutorial.update(null);
+      story.cancel();
+      stageMap.cancel();
       return teamSelect.show(options);
     },
     showPause(
       settings: Settings,
       team: PlayableId[],
-      boons: Boon[] = []
+      boons: Boon[] = [],
+      combos?: ComboEntry[]
     ): Promise<{ action: 'resume' | 'restart' | 'title'; settings: Settings }> {
+      story.cancel();
+      stageMap.cancel();
       if (settings.aim !== currentAim) applyAim(settings.aim);
-      return pause.show(settings, team, boons);
+      return pause.show(settings, team, boons, combos);
     },
     damageVignette(strength: number): void {
       hud.damageVignette(strength);

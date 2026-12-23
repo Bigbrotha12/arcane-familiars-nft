@@ -1,12 +1,13 @@
-import type { AimMode, Boon, PlayableId, Settings } from '../core/contracts.ts';
+import type { AimMode, Boon, ComboEntry, PlayableId, Settings } from '../core/contracts.ts';
 import type { KeyMode } from './keys.ts';
 import { cloneSettings, focusableIn } from './dom.ts';
 import { createPadListener, type PadAction } from './gamepad.ts';
-import { icon } from './icons.ts';
+import { gemMarkup, icon } from './icons.ts';
 import { clamp } from './format.ts';
 import { guideBackButtonMarkup, guideMarkup } from './guide.ts';
 import { STARTER_ORDER, elementInfo } from './data.ts';
 import { boonIconName, RARITY_LABEL } from './boonMeta.ts';
+import { buildComboBook, comboCountLabel } from './combo-logic.ts';
 
 type PauseResult = { action: 'resume' | 'restart' | 'title'; settings: Settings };
 
@@ -30,7 +31,12 @@ export class PauseScreen {
   private fullscreenBtn: HTMLButtonElement;
   private fullscreenLabel: HTMLElement;
   private boonsList: HTMLElement;
+  private pauseSide: HTMLElement;
+  private combosSection: HTMLElement;
+  private combosCount: HTMLElement;
+  private combosGrid: HTMLElement;
   private boons: Boon[] = [];
+  private combos: ComboEntry[] | undefined = undefined;
   private settings: Settings = { music: 0.7, sfx: 0.8, shake: true, quality: 'high', aim: 'auto' };
   private guideMode: KeyMode = 'auto';
   private team: PlayableId[] = [...STARTER_ORDER];
@@ -82,10 +88,19 @@ export class PauseScreen {
             </div>
           </div>
             </div>
-            <aside class="pause-boons" data-testid="pause-boons" aria-label="Your power-ups">
-              <h2 class="pause-boons-title">${icon('sparkle')} Your power-ups</h2>
-              <ul class="pause-boon-list"></ul>
-            </aside>
+            <div class="pause-side">
+              <aside class="pause-boons" data-testid="pause-boons" aria-label="Your power-ups">
+                <h2 class="pause-boons-title">${icon('sparkle')} Your power-ups</h2>
+                <ul class="pause-boon-list"></ul>
+              </aside>
+              <section class="pause-combos" data-testid="pause-combos" aria-label="Combo book" hidden>
+                <div class="pause-combos-head">
+                  <h2 class="pause-boons-title">${icon('book')} Combo book</h2>
+                  <span class="pause-combos-count" data-testid="combo-count">0 of 10 found</span>
+                </div>
+                <ul class="combo-grid"></ul>
+              </section>
+            </div>
           <div class="settings-block">
             <div class="settings-head">
               <span>Settings</span>
@@ -161,6 +176,10 @@ export class PauseScreen {
     this.fullscreenBtn = this.layer.querySelector('[data-testid="pause-fullscreen"]') as HTMLButtonElement;
     this.fullscreenLabel = this.fullscreenBtn.querySelector('.fs-label') as HTMLElement;
     this.boonsList = this.layer.querySelector('.pause-boon-list') as HTMLElement;
+    this.pauseSide = this.layer.querySelector('.pause-side') as HTMLElement;
+    this.combosSection = this.layer.querySelector('.pause-combos') as HTMLElement;
+    this.combosCount = this.layer.querySelector('.pause-combos-count') as HTMLElement;
+    this.combosGrid = this.layer.querySelector('.combo-grid') as HTMLElement;
 
     this.resumeBtn.addEventListener('click', () => this.close('resume'));
     (this.layer.querySelector('[data-testid="pause-restart"]') as HTMLButtonElement).addEventListener('click', () =>
@@ -264,6 +283,42 @@ export class PauseScreen {
     if (this.view === 'guide') this.renderGuide();
   }
 
+  private renderCombos(): void {
+    if (this.combos === undefined) {
+      this.combosSection.hidden = true;
+      this.combosGrid.innerHTML = '';
+      this.combosSection.remove();
+      return;
+    }
+    if (!this.combosSection.parentElement) this.pauseSide.appendChild(this.combosSection);
+    this.combosSection.hidden = false;
+    const book = buildComboBook(this.combos);
+    this.combosCount.textContent = comboCountLabel(book.found, book.total);
+    this.combosGrid.innerHTML = '';
+    for (const entry of book.slots) {
+      const li = document.createElement('li');
+      li.className = `combo-slot${entry.found ? ' is-found' : ''}`;
+      li.dataset.comboId = entry.id;
+      li.dataset.found = String(entry.found);
+      li.dataset.testid = `combo-slot-${entry.id}`;
+      const [a, b] = entry.elements;
+      const elems = `<span class="combo-elems" aria-hidden="true">${gemMarkup(a)}<span class="combo-plus">+</span>${gemMarkup(b)}</span>`;
+      if (entry.found) {
+        li.innerHTML = `${elems}<span class="combo-info"><strong class="combo-name"></strong><span class="combo-desc"></span></span>`;
+        (li.querySelector('.combo-name') as HTMLElement).textContent = entry.name;
+        (li.querySelector('.combo-desc') as HTMLElement).textContent = entry.description;
+        li.setAttribute(
+          'aria-label',
+          `${elementInfo(a).label} plus ${elementInfo(b).label}: ${entry.name}. ${entry.description}`
+        );
+      } else {
+        li.innerHTML = `${elems}<span class="combo-info"><strong class="combo-name combo-unknown">Not found yet</strong></span>`;
+        li.setAttribute('aria-label', `${elementInfo(a).label} plus ${elementInfo(b).label}. Not found yet.`);
+      }
+      this.combosGrid.appendChild(li);
+    }
+  }
+
   private renderBoons(): void {
     this.boonsList.innerHTML = '';
     if (this.boons.length === 0) {
@@ -323,7 +378,12 @@ export class PauseScreen {
     this.syncFullscreenLabel();
   }
 
-  show(settings: Settings, team: PlayableId[] = STARTER_ORDER, boons: Boon[] = []): Promise<PauseResult> {
+  show(
+    settings: Settings,
+    team: PlayableId[] = STARTER_ORDER,
+    boons: Boon[] = [],
+    combos?: ComboEntry[]
+  ): Promise<PauseResult> {
     if (this.resolve) {
       const result: PauseResult = { action: 'resume', settings: cloneSettings(this.settings) };
       this.close('resume');
@@ -332,6 +392,7 @@ export class PauseScreen {
     this.settings = cloneSettings(settings);
     this.team = Array.isArray(team) && team.length > 0 ? team.slice(0, 3) : [...STARTER_ORDER];
     this.boons = Array.isArray(boons) ? boons.slice() : [];
+    this.combos = Array.isArray(combos) ? combos.slice(0, 10) : undefined;
     this.guideMode = this.layer.closest('.is-touch') ? 'touch' : this.settings.aim;
     this.view = 'main';
     this.viewMain.hidden = false;
@@ -340,6 +401,7 @@ export class PauseScreen {
     this.layer.setAttribute('aria-labelledby', 'pause-heading');
     this.applySettings();
     this.renderBoons();
+    this.renderCombos();
     this.renderGuide();
     this.card.scrollTop = 0;
     this.layer.hidden = false;

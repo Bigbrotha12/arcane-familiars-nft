@@ -195,13 +195,16 @@ export class TitleScreen {
   show(options: { tamed: WildId[]; bestSeconds: number | null; tutorialDone: boolean }): Promise<'play' | 'tutorial'> {
     if (this.resolve) this.finish('play');
     const tamed = new Set(options.tamed);
+    const caveIds = WILD_ORDER.filter((id) => !(MEADOW_WILD_ORDER as readonly WildId[]).includes(id));
+    const cavesUnlocked = caveIds.some((id) => tamed.has(id));
     let visible = 0;
     let tamedVisible = 0;
     for (const id of WILD_ORDER) {
       const slot = this.slots.get(id)!;
       const wild = WILDS[id];
       const isTamed = tamed.has(id);
-      const show = (MEADOW_WILD_ORDER as readonly WildId[]).includes(id) || isTamed;
+      const isMeadow = (MEADOW_WILD_ORDER as readonly WildId[]).includes(id);
+      const show = isMeadow || (cavesUnlocked && caveIds.includes(id));
       slot.li.hidden = !show;
       if (!show) continue;
       visible++;

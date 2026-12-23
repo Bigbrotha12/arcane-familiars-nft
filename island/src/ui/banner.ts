@@ -7,7 +7,7 @@ const TONE_ICONS: Record<Tone, IconName> = {
   clear: 'sparkle',
   boss: 'flame',
   tame: 'heart',
-  combo: 'sparkle',
+  combo: 'star',
 };
 
 const TONE_ICONS_LEFT: Record<Tone, IconName> = {
@@ -16,6 +16,14 @@ const TONE_ICONS_LEFT: Record<Tone, IconName> = {
   boss: 'flame',
   tame: 'sparkle',
   combo: 'sparkle',
+};
+
+const HOLD_MS: Record<Tone, number> = {
+  arena: 2000,
+  clear: 2000,
+  boss: 2000,
+  tame: 2000,
+  combo: 1960,
 };
 
 export class BannerView {
@@ -76,7 +84,7 @@ export class BannerView {
         this.layer.hidden = true;
         this.layer.classList.remove('is-showing', 'is-leaving');
       }, 240);
-    }, 2000);
+    }, HOLD_MS[tone] ?? 2000);
   }
 
   private announce = 0;
