@@ -116,18 +116,18 @@ export class TitleScreen {
             <span class="best-text"><small>Best run</small><strong>--:--</strong></span>
           </div>
         </div>
-        <section class="card controls-card" data-testid="title-controls" aria-label="Controls">
-          <div class="controls-head">
-            <span class="head-leaf">${icon('leaf')}</span>
-            <span>How to play</span>
-            <span class="head-squiggle" aria-hidden="true">
-              <svg viewBox="0 0 90 12"><path d="M2 8c9-8 16-8 25 0s16 8 25 0 16-8 25 0 8 5 11 1" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
-            </span>
-          </div>
-          <div class="controls-grid" data-testid="title-controls-grid"></div>
-          <div class="controls-note" data-testid="title-controls-note"></div>
-        </section>
       </div>
+      <section class="card controls-card" data-testid="title-controls" aria-label="Controls">
+        <div class="controls-head">
+          <span class="head-leaf">${icon('leaf')}</span>
+          <span>How to play</span>
+          <span class="head-squiggle" aria-hidden="true">
+            <svg viewBox="0 0 90 12"><path d="M2 8c9-8 16-8 25 0s16 8 25 0 16-8 25 0 8 5 11 1" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+          </span>
+        </div>
+        <div class="controls-grid" data-testid="title-controls-grid"></div>
+        <div class="controls-note" data-testid="title-controls-note"></div>
+      </section>
       <aside class="card collection-card" data-testid="title-collection" aria-label="Wild familiars collection">
         <div class="collection-head">
           <h2>${icon('flower')} Wild Familiars</h2>
