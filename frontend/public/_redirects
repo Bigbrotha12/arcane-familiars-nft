@@ -1,1 +1,6 @@
-/*  /index.html  200
+/classic /skybound/ 302
+/play /skybound/ 302
+/play/* /skybound/ 302
+/app /skybound/ 302
+/app/* /skybound/ 302
+/* /index.html 200

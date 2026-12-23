@@ -18,12 +18,14 @@ jobs:
         with:
           node-version: 22
           cache: 'npm'
-          cache-dependency-path: package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            island/package-lock.json
       - run: npm ci
       - run: npm run lint
 
-  frontend:
-    name: Frontend (build + type-check)
+  site:
+    name: Site (type-check + full build)
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -33,13 +35,15 @@ jobs:
         with:
           node-version: 22
           cache: 'npm'
-          cache-dependency-path: package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            island/package-lock.json
       - run: npm ci
       - run: npm run frontend:type-check
       - run: npm run frontend:build
 
-  backend:
-    name: Backend (build + type-check + test)
+  game:
+    name: Game (type-check + tests)
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -49,24 +53,13 @@ jobs:
         with:
           node-version: 22
           cache: 'npm'
-          cache-dependency-path: package-lock.json
-      - run: npm ci
-      - run: npm run backend:type-check
-      - run: npm run backend:test
-      - run: npm run backend:build
-
-  game-logic:
-    name: Game logic (tests)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: 'npm'
-          cache-dependency-path: package-lock.json
-      - run: npm ci
-      - working-directory: packages/game-logic
-        run: npm test
+          cache-dependency-path: |
+            package-lock.json
+            island/package-lock.json
+      - working-directory: island
+        run: npm ci --no-workspaces
+      - working-directory: island
+        run: npm run type-check
+      # The team balance and full-run simulations take many CPU minutes, so they run locally before a release.
+      - working-directory: island
+        run: npx vitest run --exclude '**/teamBalance*' --exclude '**/fullrun*'

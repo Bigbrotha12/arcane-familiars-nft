@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom';
 import meadow from '@/assets/landing/skybound/meadow.webp';
 import PlayLink from '@/components/ui/PlayLink';
 
@@ -42,16 +41,6 @@ function ClosingCall(): JSX.Element {
             <div className="mt-lg">
               <PlayLink size="lg">Play now</PlayLink>
             </div>
-            <p className="mt-md font-body text-sm text-text-secondary">
-              Still prefer the old one?{' '}
-              <Link
-                to="/classic"
-                className="rounded-sm font-medium text-accent-hover underline underline-offset-2 hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-primary"
-              >
-                Play the classic 2D game
-              </Link>
-              .
-            </p>
           </div>
         </div>
       </div>
