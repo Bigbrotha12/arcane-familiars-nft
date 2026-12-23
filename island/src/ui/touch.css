@@ -1802,8 +1802,7 @@
     border-radius: 0;
   }
   .af-ui.is-touch .title-credits,
-  .af-ui.is-touch .pause-sub,
-  .af-ui.is-touch .aim-row {
+  .af-ui.is-touch .pause-sub {
     display: none;
   }
 }

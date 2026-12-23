@@ -9,7 +9,7 @@ by freeing a guardian: Skybound Meadow, Crystal Caves and Ember Hollow.
     npm run build     # static site in dist/, host it anywhere
 
 Plays with keyboard, gamepad or touch. Keyboard: WASD move, J attack, K/L abilities, Space dodge, I or Tab swap,
-hold F to tame, Esc pause. Mouse aiming is a setting. All keys: `docs/KEYS.md`.
+hold F to tame, Esc pause. Aim is a pause-menu setting: Auto, Manual (attacks go where you face) or Mouse. All keys: `docs/KEYS.md`.
 
 Tamed familiars fight for you: Fernhop pounces on your target, Zephyr Pip shoots from range,
 and Honeyguard draws enemies onto its slam. The caves add Driftshell, Geodig and Pingwing,

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getGradientMap } from '../toon.ts';
+import { focusConeGLSL, focusFadeGLSL, getGradientMap } from '../toon.ts';
 import { EMBER_UNIFORMS, emberBloomUniformDecl, emberFunctions, emberNoiseGLSL, glslHex } from './uniforms.ts';
 
 export interface EmberToonOptions {
@@ -17,6 +17,8 @@ export interface EmberToonOptions {
   opacity?: number;
   depthWrite?: boolean;
   fog?: boolean;
+  /** Dissolve where the prop would hide the player. */
+  fadeNearFocus?: boolean;
 }
 
 export function createEmberToonMaterial(opts: EmberToonOptions = {}): THREE.MeshToonMaterial {
@@ -36,6 +38,7 @@ export function createEmberToonMaterial(opts: EmberToonOptions = {}): THREE.Mesh
   const glowAttr = opts.glowAttr ?? false;
   const glowStrength = opts.glowStrength ?? 1.5;
   const ashDust = opts.ashDust ?? 0.65;
+  const fade = opts.fadeNearFocus ?? false;
   const anyIslet = islet === -2;
   const tint = islet >= 0 || anyIslet;
   const lbExpr = anyIslet ? 'emberLocalBloomAny(vWPos.xz)' : 'emberLocalBloom(vWPos.xz, uIsletIndex)';
@@ -47,6 +50,7 @@ export function createEmberToonMaterial(opts: EmberToonOptions = {}): THREE.Mesh
     shader.uniforms.uCenter = EMBER_UNIFORMS.uCenter;
     shader.uniforms.uIsletRadius = EMBER_UNIFORMS.uIsletRadius;
     shader.uniforms.uBloom = EMBER_UNIFORMS.uBloom;
+    shader.uniforms.uFocus = EMBER_UNIFORMS.uFocus;
     shader.uniforms.uIsletIndex = { value: islet };
     shader.uniforms.uRimStrength = { value: rim };
     shader.uniforms.uGlowStrength = { value: glowStrength };
@@ -94,11 +98,13 @@ varying vec3 vWPos;
 varying vec3 vWNrm;
 ${glowAttr ? 'varying float vGlow;' : ''}
 ${emberNoiseGLSL}
-${emberFunctions}`
+${emberFunctions}
+${fade ? 'uniform vec3 uFocus;' + focusFadeGLSL + focusConeGLSL : ''}`
       )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
+${fade ? 'if (focusConeCut(vWPos, gl_FragCoord.xy)) discard;' : ''}
 ${
   tint
     ? `{
@@ -132,6 +138,6 @@ ${
       );
   };
   mat.customProgramCacheKey = () =>
-    `ember_toon_${anyIslet ? 'any' : islet}_${opts.vertexColors ? 1 : 0}_${opts.flatShading ? 1 : 0}_${glowAttr ? 1 : 0}_${opts.side ?? 0}_${opts.transparent ? 1 : 0}`;
+    `ember_toon_${anyIslet ? 'any' : islet}_${opts.vertexColors ? 1 : 0}_${opts.flatShading ? 1 : 0}_${glowAttr ? 1 : 0}_${opts.side ?? 0}_${opts.transparent ? 1 : 0}_${fade ? 1 : 0}`;
   return mat;
 }

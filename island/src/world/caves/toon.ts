@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getGradientMap } from '../toon.ts';
+import { focusConeGLSL, focusFadeGLSL, getGradientMap } from '../toon.ts';
 import { CAVES_UNIFORMS, caveBloomUniformDecl, caveFunctions, caveLightUniformDecl } from './uniforms.ts';
 
 export interface CaveToonOptions {
@@ -20,6 +20,8 @@ export interface CaveToonOptions {
   opacity?: number;
   depthWrite?: boolean;
   fog?: boolean;
+  /** Dissolve where the prop would hide the player. */
+  fadeNearFocus?: boolean;
 }
 
 export function createCaveToonMaterial(opts: CaveToonOptions = {}): THREE.MeshToonMaterial {
@@ -42,6 +44,7 @@ export function createCaveToonMaterial(opts: CaveToonOptions = {}): THREE.MeshTo
   const crystal = opts.crystal ?? false;
   const emissiveStrength = opts.emissiveStrength ?? 1.55;
   const dimExempt = opts.dimExempt ?? false;
+  const fade = opts.fadeNearFocus ?? false;
 
   if (glowAttr) mat.defines = { ...(mat.defines ?? {}), CAVE_AGLOW: 1 };
   if (crystal) mat.defines = { ...(mat.defines ?? {}), CAVE_CRYSTAL: 1 };
@@ -115,11 +118,13 @@ uniform float uEmissiveStrength;
 uniform float uDimExempt;
 varying vec3 vWPos;
 ${glowAttr ? 'varying float vGlow;' : ''}
-${caveFunctions}`
+${caveFunctions}
+${fade ? focusFadeGLSL + focusConeGLSL : ''}`
       )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
+${fade ? 'if (focusConeCut(vWPos, gl_FragCoord.xy)) discard;' : ''}
 {
   float lbc = caveLocalBloom(vWPos.xz, uIsletIndex);
   #ifdef CAVE_CRYSTAL
@@ -157,6 +162,6 @@ ${caveFunctions}`
   mat.customProgramCacheKey = () =>
     `caves_toon_${islet}_${opts.vertexColors ? 1 : 0}_${opts.flatShading ? 1 : 0}_${windAmp > 0 ? 1 : 0}_${
       glowAttr ? 1 : 0
-    }_${crystal ? 1 : 0}_${dimExempt ? 1 : 0}_${opts.side ?? 0}_${opts.transparent ? 1 : 0}`;
+    }_${crystal ? 1 : 0}_${dimExempt ? 1 : 0}_${opts.side ?? 0}_${opts.transparent ? 1 : 0}_${fade ? 1 : 0}`;
   return mat;
 }

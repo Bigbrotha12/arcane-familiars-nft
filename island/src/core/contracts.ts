@@ -376,8 +376,11 @@ export interface RunSummary {
   team: PlayableId[];
   /** Tamed for the first time ever in this run. */ unlocked: WildId[];
 }
-/** auto: keyboard only, the familiar faces where it moves and attacks lock on. mouse: the cursor aims. */
-export type AimMode = 'auto' | 'mouse';
+/**
+ * auto: attacks lock onto the best nearby foe. manual: attacks go where the familiar faces, on any device.
+ * mouse: the cursor aims.
+ */
+export type AimMode = 'auto' | 'manual' | 'mouse';
 export interface Settings {
   music: number;
   sfx: number;

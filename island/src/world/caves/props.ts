@@ -2029,7 +2029,13 @@ export function createCaveProps(defs: readonly CaveIsletDef[], quality: 'high' |
 
     // --- meshes ---
     if (rockBuf.pos.length > 0) {
-      const mat = createCaveToonMaterial({ vertexColors: true, flatShading: true, islet: i, rim: 0.16 });
+      const mat = createCaveToonMaterial({
+        vertexColors: true,
+        flatShading: true,
+        islet: i,
+        rim: 0.16,
+        fadeNearFocus: true,
+      });
       const mesh = new THREE.Mesh(bufToGeometry(rockBuf, false), mat);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
@@ -2046,6 +2052,7 @@ export function createCaveProps(defs: readonly CaveIsletDef[], quality: 'high' |
     if (mushBuf.pos.length > 0) {
       const mat = createCaveToonMaterial({
         vertexColors: true,
+        fadeNearFocus: true,
         flatShading: true,
         islet: i,
         glowAttr: true,
@@ -2062,6 +2069,7 @@ export function createCaveProps(defs: readonly CaveIsletDef[], quality: 'high' |
     if (fernBuf.pos.length > 0) {
       const mat = createCaveToonMaterial({
         vertexColors: true,
+        fadeNearFocus: true,
         islet: i,
         glowAttr: true,
         glowStrength: 0.85,
@@ -2078,6 +2086,7 @@ export function createCaveProps(defs: readonly CaveIsletDef[], quality: 'high' |
     if (shellBuf.pos.length > 0) {
       const mat = createCaveToonMaterial({
         vertexColors: true,
+        fadeNearFocus: true,
         islet: i,
         glowAttr: true,
         glowStrength: 1.15,

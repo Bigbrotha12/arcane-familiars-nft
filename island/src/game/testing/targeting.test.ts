@@ -186,6 +186,26 @@ describe('auto-aim targeting', () => {
     expect(Math.abs(Math.atan2(hero.attackDirX, hero.attackDirZ) - yawToEnemy)).toBeLessThan(0.03);
   });
 
+  it('ranged familiars lock onto a foe they can hit, not one behind a rock', () => {
+    const h = makeGame();
+    h.game.setActiveHero(2, true, false);
+    const hero = h.game.activeHero();
+    hero.x = hero.z = 0;
+    const hidden = spawnDummyAt(h, 'fernhop', 3, 0);
+    const open = spawnDummyAt(h, 'fernhop', 0, -5);
+    hidden.waverUsed = open.waverUsed = true;
+    const walkable = h.game.world.isWalkable.bind(h.game.world);
+    h.game.world.isWalkable = (x, z) => Math.hypot(x - 1.4, z) > 0.6 && walkable(x, z);
+    hero.targetId = hidden.id;
+    h.frame.autoAim = true;
+    h.frame.attackHeld = true;
+    h.game.stepFixed(1 / 60);
+    expect(hero.targetId).toBe(open.id);
+    open.state = 'dead';
+    h.game.stepFixed(1 / 60);
+    expect(hero.targetId).toBe(hidden.id);
+  });
+
   it('Game auto mode makes Comet Dive land on the locked target regardless of cursor', () => {
     const h = makeGame();
     h.game.setActiveHero(1, true, false);

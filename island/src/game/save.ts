@@ -196,7 +196,7 @@ function loadLegacy(st: Storage, fallback: SaveData): { save: LegacySave; valid:
       sfx: typeof s.sfx === 'number' ? Math.min(1, Math.max(0, s.sfx)) : fallback.settings.sfx,
       shake: typeof s.shake === 'boolean' ? s.shake : fallback.settings.shake,
       quality: s.quality === 'low' || s.quality === 'high' ? s.quality : fallback.settings.quality,
-      aim: s.aim === 'mouse' ? 'mouse' : 'auto',
+      aim: s.aim === 'mouse' || s.aim === 'manual' ? s.aim : 'auto',
     };
     return {
       save: {

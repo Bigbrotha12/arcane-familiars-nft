@@ -4,6 +4,8 @@ import type { TelegraphView, ProjectileView } from '../core/contracts.ts';
 export interface InputFrame {
   /** When true the sim chooses facing/targets itself; cursor and aim are ignored. */
   autoAim: boolean;
+  /** Manual aim: half-angle in radians around the facing in which a strike settles on a foe. 0 = off. */
+  facingCone: number;
   moveX: number;
   moveZ: number;
   aimX: number;
@@ -24,6 +26,7 @@ export interface InputFrame {
 export function createInputFrame(): InputFrame {
   return {
     autoAim: false,
+    facingCone: 0,
     moveX: 0,
     moveZ: 0,
     aimX: 0,
@@ -44,6 +47,7 @@ export function createInputFrame(): InputFrame {
 
 export function clearInputFrame(f: InputFrame): void {
   f.autoAim = false;
+  f.facingCone = 0;
   f.moveX = 0;
   f.moveZ = 0;
   f.aimX = 0;

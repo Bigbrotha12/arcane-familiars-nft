@@ -4,7 +4,7 @@ import { formatTime } from './format.ts';
 import { createPadListener } from './gamepad.ts';
 import { isGateKeyEvent } from './gate.ts';
 import { icon, gemMarkup } from './icons.ts';
-import { keysFor, type KeyMode } from './keys.ts';
+import { isKeyMode, keysFor, type KeyMode } from './keys.ts';
 import { placeLogoGems, logoMarkup } from './logo.ts';
 
 function controlsMarkup(mode: KeyMode): string {
@@ -21,7 +21,7 @@ function controlsMarkup(mode: KeyMode): string {
       <div class="ctrl-item"><span class="keys">${caps(k.tame)}</span><span class="ctrl-label">Hold to tame</span></div>
       <div class="ctrl-item"><span class="keys">${caps(k.pause)}</span><span class="ctrl-label">Pause</span></div>`;
   }
-  if (mode === 'auto') {
+  if (mode === 'auto' || mode === 'manual') {
     return `
       <div class="ctrl-item"><span class="keys">${caps(k.move)}</span><span class="ctrl-label">Move</span></div>
       <div class="ctrl-item"><span class="keys">${caps(k.attack)}</span><span class="ctrl-label">Attack · hold</span></div>
@@ -180,7 +180,7 @@ export class TitleScreen {
   }
 
   setAimMode(mode: KeyMode): void {
-    if (mode !== 'auto' && mode !== 'mouse' && mode !== 'touch') return;
+    if (!isKeyMode(mode)) return;
     if (this.aimMode === mode) return;
     this.aimMode = mode;
     this.applyControls();

@@ -139,6 +139,20 @@ float bayer4v(vec2 a) {
 }
 `;
 
+/** Dithers away fragments standing close to the line between the camera and the player. Needs `uFocus` and `focusFadeGLSL`. */
+export const focusConeGLSL = /* glsl */ `
+bool focusConeCut(vec3 wpos, vec2 pixel) {
+  vec3 axis = uFocus + vec3(0.0, 0.6, 0.0) - cameraPosition;
+  float reach = length(axis);
+  axis /= reach;
+  vec3 rel = wpos - cameraPosition;
+  float along = dot(rel, axis);
+  if (along > reach - 0.3) return false;
+  float spread = length(rel - axis * along) / max(along, 0.001);
+  return 1.0 - smoothstep(0.055, 0.095, spread) > bayer4v(pixel);
+}
+`;
+
 export function createToonMaterial(opts: ToonOptions = {}): THREE.MeshToonMaterial {
   const mat = new THREE.MeshToonMaterial({
     color: opts.color ?? 0xffffff,

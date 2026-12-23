@@ -1,7 +1,7 @@
 import { icon } from './icons.ts';
 import { logoMarkup, placeLogoGems } from './logo.ts';
 import { createPadAnyPress } from './gamepad.ts';
-import { keysFor, type KeyMode } from './keys.ts';
+import { isKeyMode, keysFor, type KeyMode } from './keys.ts';
 
 let gateKeyEvent: Event | null = null;
 
@@ -51,7 +51,7 @@ export class GateScreen {
   }
 
   setAimMode(mode: KeyMode): void {
-    if (mode !== 'auto' && mode !== 'mouse' && mode !== 'touch') return;
+    if (!isKeyMode(mode)) return;
     if (this.keyMode === mode) return;
     this.keyMode = mode;
     this.applyMode();

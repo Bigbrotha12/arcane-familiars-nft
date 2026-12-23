@@ -19,7 +19,7 @@ function Controls(): JSX.Element {
             </h2>
             <p className="mt-sm max-w-[46ch] font-body text-base leading-relaxed text-[#D9D6F5]">
               No mouse needed. The game aims for you, and a short tutorial on the first islet walks you through every
-              move before the fights begin.
+              move before the fights begin. Prefer to pick your own targets? Switch Aim to Manual in the pause menu.
             </p>
             <p className="mt-md max-w-[46ch] font-body text-sm leading-relaxed text-[#C9C5EE]">
               On a phone, turn it sideways: a thumb stick on the left, skills on the right, and you tap a familiar to

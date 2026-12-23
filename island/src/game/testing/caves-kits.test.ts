@@ -66,6 +66,7 @@ function makeCaveGame(seed: number, team: readonly PlayableId[]): PoolHarness {
   game.placeAtIslet(2);
   const frame = {
     autoAim: false,
+    facingCone: 0,
     moveX: 0,
     moveZ: 0,
     aimX: 0,

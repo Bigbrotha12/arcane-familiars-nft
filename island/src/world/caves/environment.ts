@@ -443,6 +443,30 @@ export function createCaveEnvironment(quality: 'high' | 'low', lakeY: number): C
     }
     return false;
   };
+  // The camera looks north from above, so rock south of walkable ground would hide the player.
+  const viewSpots: { x: number; z: number; reach: number }[] = [];
+  for (const def of CAVE_ISLET_DEFS) {
+    const reach = def.index === CAVE_ISLET_DEFS.length - 1 ? 22 : 13;
+    for (let k = 0; k < 48; k++) {
+      const a = (k / 48) * Math.PI * 2;
+      for (const f of [0, 0.35, 0.7, 1]) {
+        const d = boundaryRadius(def.index, a) * f;
+        viewSpots.push({ x: def.x + Math.cos(a) * d, z: def.z + Math.sin(a) * d, reach });
+      }
+    }
+  }
+  for (const br of CAVES_BRIDGES) {
+    for (let k = 0; k <= 12; k++) {
+      const t = k / 12;
+      viewSpots.push({
+        x: br.colStartX + (br.colEndX - br.colStartX) * t,
+        z: br.colStartZ + (br.colEndZ - br.colStartZ) * t,
+        reach: 13,
+      });
+    }
+  }
+  const blocksView = (x: number, z: number, r: number): boolean =>
+    viewSpots.some((s) => distToSegment(x, z, s.x, s.z, s.x, s.z + s.reach).dist < r * 1.7 + 1.5);
   const blockedByCameras = (x: number, z: number, pad: number): boolean => {
     for (const c of cams) {
       if (Math.hypot(x - c.x, z - c.z) < pad) return true;
@@ -513,7 +537,9 @@ export function createCaveEnvironment(quality: 'high' | 'low', lakeY: number): C
     }
   }
 
-  for (const c of nearCols) {
+  const shownCols = nearCols.filter((c) => !blocksView(c.x, c.z, c.r));
+  const shownStals = nearStals.filter((s) => !blocksView(s.x, s.z, s.topR));
+  for (const c of shownCols) {
     appendColumn(
       bpos,
       bcol,
@@ -531,7 +557,7 @@ export function createCaveEnvironment(quality: 'high' | 'low', lakeY: number): C
       cHigh
     );
   }
-  for (const snt of nearStals) {
+  for (const snt of shownStals) {
     appendStalactite(
       bpos,
       bcol,
@@ -573,7 +599,7 @@ export function createCaveEnvironment(quality: 'high' | 'low', lakeY: number): C
     const z = ROUTE_CZ + Math.sin(a) * rad;
     if (blockedByCameras(x, z, 20)) continue;
     const r = 4.4 + rnd() * 5.2;
-    if (blockedByIslets(x, z, r + 2)) continue;
+    if (blockedByIslets(x, z, r + 2) || blocksView(x, z, r)) continue;
     const topY = 38 + rnd() * 42;
     appendColumn(
       bpos,
@@ -606,7 +632,7 @@ export function createCaveEnvironment(quality: 'high' | 'low', lakeY: number): C
     if (topY - tipY < 18) continue;
     if (blockedByIslets(x, z, topR * 0.55 + 3.2)) continue;
     if (blockedByBridges(x, z, topR + 3.5)) continue;
-    if (blockedByCameras(x, z, topR + 10)) continue;
+    if (blockedByCameras(x, z, topR + 10) || blocksView(x, z, topR)) continue;
     let overlap = false;
     for (const o of nearStals) {
       if (Math.hypot(o.x - x, o.z - z) < (o.topR + topR) * 0.85) overlap = true;
@@ -692,8 +718,8 @@ varying vec3 vWPos;`
     out.dz = Math.cos(t * 1.9 + c.seed * 2.3) * c.r * 0.5;
   };
   const driftTmp = { dx: 0, dz: 0 };
-  for (let k = 0; k < nearCols.length; k++) {
-    const c = nearCols[k]!;
+  for (let k = 0; k < shownCols.length; k++) {
+    const c = shownCols[k]!;
     let faceAng = 0;
     let bestD = Infinity;
     for (const cam of cams) {

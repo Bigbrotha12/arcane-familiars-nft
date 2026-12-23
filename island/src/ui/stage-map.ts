@@ -1,3 +1,4 @@
+import { isKeyMode } from './keys.ts';
 import type { StageCard, StageId } from '../core/contracts.ts';
 import type { KeyMode } from './keys.ts';
 import { WILDS } from './data.ts';
@@ -377,7 +378,7 @@ export class StageMapScreen {
   }
 
   setAimMode(mode: KeyMode): void {
-    if (mode !== 'auto' && mode !== 'mouse' && mode !== 'touch') return;
+    if (!isKeyMode(mode)) return;
     this.mode = mode;
     this.applyMode();
   }

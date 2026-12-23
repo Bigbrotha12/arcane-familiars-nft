@@ -7,7 +7,14 @@ import { angleDiff, damp, dist, elementBurst, yawFromDir } from './util.ts';
 import { damageEnemy, healHero, healTeam, reviveLongestDown, sfx, startWaver } from './combat.ts';
 import { ABILITY_DEFS } from './abilities.ts';
 import type { AbilityCastCtx } from './abilities.ts';
-import { attackUsefulRange, autoDodgeDirection, dirTowardTarget, pickSoftLockTarget } from './targeting.ts';
+import {
+  attackUsefulRange,
+  autoDodgeDirection,
+  dirTowardTarget,
+  pickFacingTarget,
+  pickSoftLockTarget,
+} from './targeting.ts';
+import type { Targetable } from './targeting.ts';
 import { emberOnHeroSwap, emberTonguePull } from './ember/kits.ts';
 
 export function createHeroState(index: number, id: PlayableId): HeroState {
@@ -241,6 +248,7 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
       moving,
       range: attackUsefulRange(hero.id, hero.attackStep),
       currentId: hero.targetId,
+      clearShot: clearShotFor(game, hero),
     });
     hero.targetId = lock ? lock.id : -1;
   } else {
@@ -254,6 +262,12 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
       aimZ /= aimLen;
     }
   }
+  const cone = auto ? 0 : frame.facingCone;
+  const facingTarget = (range: number): EnemyState | null =>
+    cone > 0 ? pickFacingTarget(game.enemies, hero.x, hero.z, yawFromDir(aimX, aimZ), cone, range) : null;
+  const strikeTarget = facingTarget(attackUsefulRange(hero.id, hero.attackStep));
+  if (strikeTarget) hero.targetId = strikeTarget.id;
+  const strike = dirTowardTarget(hero.x, hero.z, strikeTarget, yawFromDir(aimX, aimZ));
   const wantAttack = frame.attackHeld || buf.attack > 0;
 
   // 1. ongoing locked states
@@ -333,13 +347,16 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
       const d = dirTowardTarget(hero.x, hero.z, qTarget, prefYaw);
       qx = d.x;
       qz = d.z;
-    } else if (!auto) {
-      qx = aimX;
-      qz = aimZ;
+    } else if (cone > 0) {
+      qTarget = facingTarget(qDef.usefulRange);
+      const d = dirTowardTarget(hero.x, hero.z, qTarget, yawFromDir(aimX, aimZ));
+      qx = d.x;
+      qz = d.z;
+      castCtx.frame = facingCastFrame(frame, hero, qTarget, d);
     }
     castCtx.aimX = qx;
     castCtx.aimZ = qz;
-    castCtx.target = auto ? qTarget : null;
+    castCtx.target = qTarget;
     if (qDef.cast(game, hero, castCtx)) {
       buf.q = 0;
       game.denyPending.q = false;
@@ -371,10 +388,16 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
         ex = Math.sin(prefYaw);
         ez = Math.cos(prefYaw);
       }
+    } else if (cone > 0) {
+      eTarget = facingTarget(eDef.usefulRange);
+      const d = dirTowardTarget(hero.x, hero.z, eTarget, yawFromDir(aimX, aimZ));
+      ex = d.x;
+      ez = d.z;
+      castCtx.frame = facingCastFrame(frame, hero, eTarget, d);
     }
     castCtx.aimX = ex;
     castCtx.aimZ = ez;
-    castCtx.target = auto ? eTarget : null;
+    castCtx.target = eTarget;
     if (eDef.cast(game, hero, frame ? castCtx : castCtx)) {
       buf.e = 0;
       game.denyPending.e = false;
@@ -386,10 +409,10 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
 
   // 5. attack state machine
   if (hero.attacking) {
-    updateAttack(game, hero, dt, wantAttack, auto, prefYaw, moving, aimX, aimZ);
+    updateAttack(game, hero, dt, wantAttack, auto, prefYaw, moving, strike.x, strike.z);
   } else if (wantAttack && !hero.dodgeActive) {
-    let dx = aimX;
-    let dz = aimZ;
+    let dx = strike.x;
+    let dz = strike.z;
     if (auto) {
       const d = autoAttackDir(game, hero, hero.attackStep, prefYaw, moving);
       dx = d.x;
@@ -421,6 +444,35 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
   updateTame(game, hero, frame, dt);
 }
 
+/** Manual aim has no cursor, so leaps land on the foe being faced, or a set distance ahead. */
+function facingCastFrame(
+  frame: InputFrame,
+  hero: HeroState,
+  target: EnemyState | null,
+  dir: { x: number; z: number }
+): InputFrame {
+  return {
+    ...frame,
+    cursorX: target ? target.x : hero.x + dir.x * TUNING.manualCastAhead,
+    cursorZ: target ? target.z : hero.z + dir.z * TUNING.manualCastAhead,
+  };
+}
+
+/** Bolts and darts stop at rocks, so ranged familiars should not lock onto a foe behind one. */
+function clearShotFor(game: Game, hero: HeroState): ((e: Targetable) => boolean) | undefined {
+  const def = PLAYABLES[hero.id];
+  if (!def.bolt && !def.darts) return undefined;
+  return (e) => {
+    const dx = e.x - hero.x;
+    const dz = e.z - hero.z;
+    const d = Math.hypot(dx, dz);
+    for (let t = 0.7; t < d - e.radius; t += 0.35) {
+      if (!game.world.isWalkable(hero.x + (dx / d) * t, hero.z + (dz / d) * t)) return false;
+    }
+    return true;
+  };
+}
+
 function autoAttackDir(
   game: Game,
   hero: HeroState,
@@ -435,6 +487,7 @@ function autoAttackDir(
     moving,
     range: attackUsefulRange(hero.id, stepIdx),
     currentId: hero.targetId,
+    clearShot: clearShotFor(game, hero),
   });
   if (target) {
     hero.targetId = target.id;
@@ -782,9 +835,9 @@ function startDodge(game: Game, hero: HeroState, frame: InputFrame, auto = false
   } else {
     dx = hero.attacking ? hero.attackDirX : frame.aimX;
     dz = hero.attacking ? hero.attackDirZ : frame.aimZ;
-    const al = Math.hypot(dx, dz) || 1;
-    dx /= al;
-    dz /= al;
+    const al = Math.hypot(dx, dz);
+    dx = al > 1e-4 ? dx / al : Math.sin(hero.yaw);
+    dz = al > 1e-4 ? dz / al : Math.cos(hero.yaw);
   }
   hero.attacking = false;
   hero.castKind = null;
