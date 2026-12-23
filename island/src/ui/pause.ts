@@ -95,9 +95,9 @@ export class PauseScreen {
                 <h2 class="pause-boons-title">${icon('sparkle')} Your power-ups</h2>
                 <ul class="pause-boon-list"></ul>
               </aside>
-              <section class="pause-combos" data-testid="pause-combos" aria-label="Combo book" hidden>
+              <section class="pause-combos" data-testid="pause-combos" aria-label="Reaction book" hidden>
                 <div class="pause-combos-head">
-                  <h2 class="pause-boons-title">${icon('book')} Combo book</h2>
+                  <h2 class="pause-boons-title">${icon('book')} Reaction book</h2>
                   <span class="pause-combos-count" data-testid="combo-count">0 of 10 found</span>
                 </div>
                 <ul class="combo-grid"></ul>
@@ -327,7 +327,7 @@ export class PauseScreen {
     if (this.boons.length === 0) {
       const li = document.createElement('li');
       li.className = 'pause-boon-empty';
-      li.textContent = 'None yet. Clear an islet to choose one.';
+      li.textContent = 'None yet. Clear an islet to choose a power-up.';
       this.boonsList.appendChild(li);
       return;
     }

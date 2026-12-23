@@ -53,7 +53,7 @@ export class HintView {
     out = out.replace(/Weaken a familiar, then hold \[F\] to tame it/g, 'Weaken a familiar, then hold the tame button');
     out = out.replace(
       /Attack with \[[^\]]+\] or cast \[[^\]]+\] \/ \[[^\]]+\], then swap with \[[^\]]+\] or \[1\] \[2\] \[3\] to react/g,
-      'Hit a foe, then tap another familiar to set off a combo'
+      'Hit a foe, then tap another familiar to set off a reaction'
     );
     return out;
   }

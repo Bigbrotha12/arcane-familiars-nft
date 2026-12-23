@@ -165,6 +165,16 @@ function makeHudState(teamIds: PlayableId[]): HudState {
   };
 }
 
+type HudStateDev = HudState & { crystals?: { lit: number; total: number } | null };
+
+function withCrystals(state: HudState, value: string | null): HudStateDev {
+  if (value === null) return state;
+  const [litRaw, totalRaw] = value.split('/');
+  const total = Math.max(1, Math.min(8, Number(totalRaw ?? 4) || 4));
+  const lit = Math.max(0, Math.min(total, Number(litRaw) || 0));
+  return { ...state, crystals: { lit, total } };
+}
+
 const hudState = makeHudState(teamParam);
 const tutorialState = makeHudState(STARTER_ORDER);
 
@@ -333,6 +343,7 @@ if (screen === 'gate') {
       },
     };
   }
+  state = withCrystals(state, params.get('crystals'));
   w.__hudState = state;
   showHudDemo(state, params.get('hint') !== '0');
 } else if (screen === 'tutorial') {
@@ -399,10 +410,12 @@ if (screen === 'gate') {
       : nextParam === 'meadow'
         ? 'meadow'
         : null;
+  const summaryTamed = params.has('tamed') ? parseWildList(params.get('tamed') ?? '') : undefined;
   const s: RunSummary = {
     ...(lost ? lostSummary : summary),
     stage,
     nextStage,
+    ...(summaryTamed ? { tamed: summaryTamed } : {}),
   };
   w.__summary = s;
   ui.showSummary(s).then((a) => {
@@ -476,7 +489,7 @@ if (screen === 'gate') {
       id: 'caves',
       name: 'Crystal Caves',
       unlocked: !lockedCaves,
-      bestSeconds: params.get('noBest') === '1' ? null : 612,
+      bestSeconds: lockedCaves || params.get('noBest') === '1' ? null : 612,
       found: ['driftshell'],
       wilds: [...CAVE_WILD_ORDER],
     },

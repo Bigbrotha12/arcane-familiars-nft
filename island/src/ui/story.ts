@@ -7,6 +7,7 @@ import {
   STORY_INPUT_GUARD_MS,
   StoryCursor,
   storyHintText,
+  storyKeyIgnored,
   storyLineDuration,
   storyLines,
   storyPortraitSrc,
@@ -24,11 +25,15 @@ export class StoryScreen {
   private resolve: (() => void) | null = null;
   private openedAt = 0;
   private dwellTimer = 0;
+  private dwellEndsAt = 0;
+  private dwellRemaining = 0;
+  private dwellPaused = false;
   private swapTimer = 0;
   private swapping = false;
   private keyHandler: ((e: KeyboardEvent) => void) | null = null;
   private pointerHandler: ((e: PointerEvent) => void) | null = null;
   private clickHandler: ((e: MouseEvent) => void) | null = null;
+  private visibilityHandler: (() => void) | null = null;
   private stopPad: (() => void) | null = null;
   private mode: KeyMode = 'auto';
   private active = false;
@@ -107,6 +112,9 @@ export class StoryScreen {
     this.swapping = false;
     window.clearTimeout(this.dwellTimer);
     window.clearTimeout(this.swapTimer);
+    this.dwellTimer = 0;
+    this.dwellRemaining = 0;
+    this.dwellPaused = false;
     this.lineEl.textContent = this.cursor.current;
     this.cardEl.classList.remove('is-fading');
     this.layer.hidden = false;
@@ -119,6 +127,7 @@ export class StoryScreen {
 
     this.keyHandler = (e: KeyboardEvent) => {
       if (!this.active) return;
+      if (storyKeyIgnored(e)) return;
       e.preventDefault();
       e.stopPropagation();
       if (e.repeat) return;
@@ -129,6 +138,11 @@ export class StoryScreen {
       }
       this.advance();
     };
+    this.visibilityHandler = () => {
+      if (document.hidden) this.pauseDwell();
+      else this.resumeDwell();
+    };
+    document.addEventListener('visibilitychange', this.visibilityHandler);
     this.pointerHandler = (e: PointerEvent) => {
       if (!this.active) return;
       e.preventDefault();
@@ -171,17 +185,54 @@ export class StoryScreen {
 
   private scheduleDwell(): void {
     window.clearTimeout(this.dwellTimer);
-    if (!this.cursor || this.cursor.done) return;
-    const ms = storyLineDuration(this.cursor.current);
+    this.dwellTimer = 0;
+    if (!this.cursor || this.cursor.done) {
+      this.dwellRemaining = 0;
+      this.dwellPaused = false;
+      return;
+    }
+    this.dwellRemaining = storyLineDuration(this.cursor.current);
+    this.dwellPaused = document.hidden;
+    if (!this.dwellPaused) this.armDwell();
+  }
+
+  private armDwell(): void {
+    if (this.dwellRemaining <= 0) {
+      this.dwellTimer = 0;
+      this.dwellPaused = false;
+      if (this.resolve && !this.swapping) this.advance();
+      return;
+    }
+    this.dwellEndsAt = Date.now() + this.dwellRemaining;
     this.dwellTimer = window.setTimeout(() => {
+      this.dwellTimer = 0;
+      this.dwellRemaining = 0;
+      this.dwellPaused = false;
       if (!this.resolve || this.swapping) return;
       this.advance();
-    }, ms);
+    }, this.dwellRemaining);
+  }
+
+  private pauseDwell(): void {
+    if (!this.dwellTimer) return;
+    window.clearTimeout(this.dwellTimer);
+    this.dwellTimer = 0;
+    this.dwellRemaining = Math.max(0, this.dwellEndsAt - Date.now());
+    this.dwellPaused = true;
+  }
+
+  private resumeDwell(): void {
+    if (!this.dwellPaused || !this.resolve || !this.cursor || this.swapping) return;
+    this.dwellPaused = false;
+    this.armDwell();
   }
 
   private advance(): void {
     if (!this.resolve || !this.cursor || this.swapping) return;
     window.clearTimeout(this.dwellTimer);
+    this.dwellTimer = 0;
+    this.dwellRemaining = 0;
+    this.dwellPaused = false;
     const hasNext = this.cursor.next();
     if (!hasNext) {
       this.finish();
@@ -213,8 +264,13 @@ export class StoryScreen {
     this.swapping = false;
     window.clearTimeout(this.dwellTimer);
     window.clearTimeout(this.swapTimer);
+    this.dwellTimer = 0;
+    this.dwellRemaining = 0;
+    this.dwellPaused = false;
     if (this.keyHandler) window.removeEventListener('keydown', this.keyHandler, true);
     this.keyHandler = null;
+    if (this.visibilityHandler) document.removeEventListener('visibilitychange', this.visibilityHandler);
+    this.visibilityHandler = null;
     if (this.pointerHandler) window.removeEventListener('pointerdown', this.pointerHandler, true);
     this.pointerHandler = null;
     if (this.clickHandler) window.removeEventListener('click', this.clickHandler, true);

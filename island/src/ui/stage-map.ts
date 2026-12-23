@@ -338,7 +338,7 @@ export class StageMapScreen {
             <span class="btn-ico map-back-ico">${icon('arrowRight')}</span><span>Back</span>
           </button>
           <div class="map-title-wrap">
-            <span class="map-kicker">Choose where to wake</span>
+            <span class="map-kicker">Choose a stage</span>
             <h1 class="map-heading" id="stage-map-heading">The Journey Down</h1>
           </div>
           <span class="map-head-orn" aria-hidden="true">${icon('sparkle')}</span>
@@ -453,13 +453,20 @@ export class StageMapScreen {
       btn.classList.toggle('is-current', slot.current);
       if (slot.kind === 'silhouette') {
         const art = SLEEP_ART[index] ?? SLEEP_ART[4];
+        const lockText = slot.lockText ?? 'Not yet awake';
         btn.innerHTML = `
           <span class="map-node-art map-silhouette-art" aria-hidden="true">${art}</span>
           <span class="map-node-body">
+            ${slot.name ? '<span class="map-name-row"><strong class="map-name"></strong></span>' : ''}
             <span class="map-lock"><span class="map-lock-ico">${icon('lock')}</span><span class="map-lock-text"></span></span>
           </span>`;
-        (btn.querySelector('.map-lock-text') as HTMLElement).textContent = slot.lockText ?? 'Not yet awake';
-        btn.setAttribute('aria-label', `${slot.lockText ?? 'Not yet awake'}. Unnamed stage, not selectable.`);
+        const nameEl = btn.querySelector('.map-name') as HTMLElement | null;
+        if (nameEl) nameEl.textContent = slot.name;
+        (btn.querySelector('.map-lock-text') as HTMLElement).textContent = lockText;
+        btn.setAttribute(
+          'aria-label',
+          slot.name ? `${slot.name}. ${lockText} Not selectable.` : `${lockText}. Unnamed stage, not selectable.`
+        );
       } else {
         const wilds = slot.wilds;
         const found = slot.found;

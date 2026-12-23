@@ -24,23 +24,26 @@ export function mapSlotCount(cards: readonly StageCard[]): number {
 
 export function buildMapSlots(cards: readonly StageCard[], current: StageId): MapSlot[] {
   const total = mapSlotCount(cards);
+  const caves = cards.find((card) => card.id === 'caves');
+  const cavesCleared = !!caves && caves.bestSeconds != null;
   const slots: MapSlot[] = [];
   for (let i = 0; i < total; i++) {
     const card = cards[i] ?? null;
     if (!card) {
+      const ember = i === 2 && cavesCleared;
       slots.push({
         index: i,
         kind: 'silhouette',
         id: null,
         card: null,
-        name: '',
+        name: ember ? 'Ember Hollow' : '',
         unlocked: false,
         canChoose: false,
         current: false,
         bestSeconds: null,
         wilds: [],
         found: [],
-        lockText: 'Not yet awake',
+        lockText: ember ? 'Still asleep. More soon.' : 'Not yet awake',
       });
       continue;
     }

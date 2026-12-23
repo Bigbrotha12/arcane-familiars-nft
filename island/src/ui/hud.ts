@@ -16,6 +16,16 @@ const TAME_C = 2 * Math.PI * TAME_R;
 
 type DeniedKind = 'q' | 'e' | 'dodge' | 'swap';
 
+interface HudCrystals {
+  lit: number;
+  total: number;
+}
+
+type HudStateWithCrystals = HudState & { crystals?: HudCrystals | null };
+
+const CRYSTAL_PIP_MARKUP =
+  '<i class="crystal-pip"><svg viewBox="0 0 12 16" aria-hidden="true"><path class="crystal-body" d="M6 0.8 10.8 4.4 9.2 15.2H2.8L1.2 4.4Z"/><path class="crystal-facet" d="M6 1.4v13.2M1.7 4.7h8.6"/></svg></i>';
+
 interface AbilityRefs {
   slot: 'q' | 'e';
   root: HTMLElement;
@@ -150,6 +160,11 @@ export class HudView {
   private bossNameEl: HTMLElement;
   private bossBadgeImg: HTMLImageElement;
   private bossPlatesEl: HTMLElement;
+  private objectiveCrystals: HTMLElement;
+  private bossCrystals: HTMLElement;
+  private lastCrystalKey = '';
+  private lastCrystalLit = -1;
+  private lastCrystalTotal = -1;
   private plateEls: HTMLElement[] = [];
   private plateTimers: number[] = [];
   private lastPlateTotal = -1;
@@ -256,6 +271,7 @@ export class HudView {
             <span class="objective-arena"></span>
             <span class="objective-label"></span>
             <span class="objective-enemies"></span>
+            <span class="crystal-pips objective-crystals" data-testid="hud-crystals" hidden></span>
           </div>
           <div class="objective-sub"><span class="objective-text"></span></div>
         </div>
@@ -267,6 +283,7 @@ export class HudView {
               <span class="boss-phase">Phase 1</span>
             </div>
             <div class="boss-plates" data-testid="hud-boss-plates" aria-hidden="true" hidden></div>
+            <span class="crystal-pips boss-crystals" data-testid="hud-boss-crystals" hidden></span>
             <span class="boss-hp-text">0</span>
           </div>
           <div class="boss-track" role="progressbar" aria-label="Meadow Guardian health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
@@ -406,6 +423,8 @@ export class HudView {
     this.bossNameEl = this.bossEl.querySelector('.boss-name') as HTMLElement;
     this.bossBadgeImg = this.bossEl.querySelector('.boss-badge img') as HTMLImageElement;
     this.bossPlatesEl = this.bossEl.querySelector('.boss-plates') as HTMLElement;
+    this.objectiveCrystals = this.layer.querySelector('.objective-crystals') as HTMLElement;
+    this.bossCrystals = this.layer.querySelector('.boss-crystals') as HTMLElement;
     this.enemyLayer = this.layer.querySelector('.hud-enemy-layer') as HTMLElement;
     const tameEl = this.layer.querySelector('.hud-tame') as HTMLElement;
     const tameRing = tameEl.querySelector('.tame-progress') as SVGCircleElement;
@@ -678,6 +697,7 @@ export class HudView {
     this.updateAbilities(state);
     this.updateDodge(state);
     this.updateTop(state);
+    this.updateCrystals(state as HudStateWithCrystals);
     this.updateCombo(state.combo);
     this.updateAllies(state.allies ?? [], !!state.kindred, state.assist);
     this.updateBoons(state.boons ?? []);
@@ -1117,6 +1137,55 @@ export class HudView {
     }
     this.objectiveTextEl.textContent = objective;
     this.objectiveSubEl.hidden = !objective;
+  }
+
+  private updateCrystals(state: HudStateWithCrystals): void {
+    const crystals = state.crystals;
+    const total =
+      crystals && Number.isFinite(crystals.total) ? Math.max(0, Math.min(8, Math.floor(crystals.total))) : 0;
+    const lit =
+      crystals && total > 0 && Number.isFinite(crystals.lit)
+        ? Math.max(0, Math.min(total, Math.floor(crystals.lit)))
+        : 0;
+    const key = total > 0 ? `${lit}/${total}` : '';
+    if (key === this.lastCrystalKey) return;
+    const prevLit = this.lastCrystalLit;
+    const prevTotal = this.lastCrystalTotal;
+    this.lastCrystalKey = key;
+    this.lastCrystalLit = total > 0 ? lit : -1;
+    this.lastCrystalTotal = total;
+    for (const el of [this.objectiveCrystals, this.bossCrystals]) {
+      if (total <= 0) {
+        el.hidden = true;
+        el.innerHTML = '';
+        el.classList.remove('is-full');
+        continue;
+      }
+      el.hidden = false;
+      if (el.children.length !== total) {
+        el.innerHTML = Array.from({ length: total }, () => CRYSTAL_PIP_MARKUP).join('');
+      }
+      for (let i = 0; i < total; i++) el.children[i].classList.toggle('is-lit', i < lit);
+      el.classList.toggle('is-full', lit === total);
+      el.dataset.lit = String(lit);
+      el.dataset.total = String(total);
+    }
+    if (total > 0 && lit === total && (prevTotal !== total || prevLit < total)) this.celebrateCrystals();
+  }
+
+  private celebrateCrystals(): void {
+    if (this.reduced) return;
+    const pips = [...Array.from(this.objectiveCrystals.children), ...Array.from(this.bossCrystals.children)];
+    for (const pip of pips) {
+      (pip as HTMLElement).animate(
+        [
+          { transform: 'scale(1)', filter: 'brightness(1)' },
+          { transform: 'scale(1.45)', filter: 'brightness(1.9)', offset: 0.4 },
+          { transform: 'scale(1)', filter: 'brightness(1)' },
+        ],
+        { duration: 720, easing: 'ease-out' }
+      );
+    }
   }
 
   private updateCombo(combo: number): void {

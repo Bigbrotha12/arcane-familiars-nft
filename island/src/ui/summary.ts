@@ -13,6 +13,7 @@ export class SummaryScreen {
   private kickerEl: HTMLElement;
   private headingEl: HTMLElement;
   private storyEl: HTMLElement;
+  private moreEl: HTMLElement;
   private tamedStage: HTMLElement;
   private teamList: HTMLElement;
   private unlockedEl: HTMLElement;
@@ -54,6 +55,7 @@ export class SummaryScreen {
             <div class="summary-kicker"></div>
             <h1 class="summary-heading" id="summary-heading"></h1>
             <p class="summary-story"></p>
+            <p class="summary-more" data-testid="summary-more" hidden>Ember Hollow is still asleep. More soon.</p>
             <div class="summary-unlocked" data-testid="summary-unlocked" hidden>
               <span class="unlocked-ico" aria-hidden="true">${icon('sparkle')}</span>
               <span class="unlocked-text"></span>
@@ -80,7 +82,7 @@ export class SummaryScreen {
               <li class="stat-row"><span class="stat-ico react">${icon('flame')}</span><span class="stat-label">Reactions</span><strong class="stat-val" data-stat="reactions">0</strong></li>
             </ul>
             <div class="summary-boons">
-              <h3 class="section-label">Boons gathered</h3>
+              <h3 class="section-label">Power-ups gathered</h3>
               <div class="boon-list"></div>
             </div>
             <div class="summary-actions">
@@ -103,6 +105,7 @@ export class SummaryScreen {
     this.kickerEl = this.layer.querySelector('.summary-kicker') as HTMLElement;
     this.headingEl = this.layer.querySelector('.summary-heading') as HTMLElement;
     this.storyEl = this.layer.querySelector('.summary-story') as HTMLElement;
+    this.moreEl = this.layer.querySelector('.summary-more') as HTMLElement;
     this.tamedStage = this.layer.querySelector('.tamed-stage') as HTMLElement;
     this.teamList = this.layer.querySelector('.summary-team-list') as HTMLElement;
     this.unlockedEl = this.layer.querySelector('[data-testid="summary-unlocked"]') as HTMLElement;
@@ -147,6 +150,7 @@ export class SummaryScreen {
       : summary.won
         ? 'The Guardian blooms with light, the blight melts into wildflowers, and the sky belongs to the familiars once more.'
         : 'The familiars rest beneath the violet mist. The meadow remembers your courage and will bloom when you return.';
+    this.moreEl.hidden = !(caves && summary.won);
     this.sealText.textContent = stageDisplayName(stage);
     const sealEmblem = caves ? emblemMarkup('light') : emblemMarkup('earth');
     if (this.sealRing.dataset.stage !== stage) {
@@ -286,7 +290,7 @@ export class SummaryScreen {
 
   private renderTamed(tamed: WildId[]): void {
     clearChildren(this.tamedStage);
-    const unique = tamed.filter((id, i) => WILDS[id] && tamed.indexOf(id) === i).slice(0, 3);
+    const unique = tamed.filter((id, i) => WILDS[id] && tamed.indexOf(id) === i);
     if (unique.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'tamed-empty';

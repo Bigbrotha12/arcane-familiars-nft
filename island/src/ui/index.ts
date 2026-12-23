@@ -83,6 +83,7 @@ export function createUi(root: HTMLElement): UiWithControls {
     tutorial.layer,
     hint.layer,
     banner.layer,
+    banner.comboLayer,
     fade.layer,
     title.layer,
     boon.layer,
@@ -148,6 +149,7 @@ export function createUi(root: HTMLElement): UiWithControls {
     onSettingsChanged: null,
     onTutorialSkip: null,
     showGate(): Promise<void> {
+      boon.clear();
       hud.show(false);
       hint.show(null);
       tutorial.update(null);
@@ -160,6 +162,7 @@ export function createUi(root: HTMLElement): UiWithControls {
       bestSeconds: number | null;
       tutorialDone: boolean;
     }): Promise<'play' | 'tutorial'> {
+      boon.clear();
       hud.show(false);
       hint.show(null);
       tutorial.update(null);
@@ -175,6 +178,7 @@ export function createUi(root: HTMLElement): UiWithControls {
       applyAim(mode);
     },
     showHud(visible: boolean): void {
+      if (visible) boon.clear();
       hud.show(visible);
     },
     updateHud(state: HudState): void {
@@ -195,6 +199,7 @@ export function createUi(root: HTMLElement): UiWithControls {
       hint.show(text);
     },
     showSummary(runSummary: RunSummary): Promise<'retry' | 'title' | 'next'> {
+      boon.clear();
       story.cancel();
       stageMap.cancel();
       return summary.show(runSummary);
@@ -211,6 +216,7 @@ export function createUi(root: HTMLElement): UiWithControls {
       return stageMap.show(stages, current);
     },
     showTeamSelect(options: { unlocked: WildId[]; team: PlayableId[] }): Promise<PlayableId[] | null> {
+      boon.clear();
       hud.show(false);
       hint.show(null);
       tutorial.update(null);

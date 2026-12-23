@@ -531,7 +531,7 @@
 }
 .map-node[data-index='0'] {
   --x: 1%;
-  --y: 0%;
+  --y: 4%;
   --tilt: -1.6deg;
 }
 .map-node[data-index='1'] {
@@ -684,6 +684,10 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+.map-node.is-silhouette .map-name {
+  color: #f3edff;
+  text-shadow: 0 1px 2px rgba(8, 6, 26, 0.5);
 }
 .map-best {
   display: inline-flex;
@@ -1060,6 +1064,75 @@
   }
 }
 
+/* ---- cave crystal pips ---- */
+.crystal-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+}
+.crystal-pips[hidden] {
+  display: none !important;
+}
+.crystal-pip {
+  display: inline-flex;
+  width: clamp(8px, 0.72vw, 11px);
+  height: clamp(10.5px, 0.96vw, 14.5px);
+  transform-origin: center;
+}
+.crystal-pip svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+.crystal-pip .crystal-body {
+  fill: rgba(100, 116, 139, 0.34);
+  stroke: rgba(203, 213, 225, 0.55);
+  stroke-width: 1.25;
+  transition:
+    fill 0.22s ease,
+    stroke 0.22s ease;
+}
+.crystal-pip .crystal-facet {
+  fill: none;
+  stroke: rgba(30, 27, 75, 0.35);
+  stroke-width: 0.8;
+  opacity: 0.55;
+}
+.crystal-pip:nth-child(1) {
+  --pip-color: #5eead4;
+}
+.crystal-pip:nth-child(2) {
+  --pip-color: #c4b5fd;
+}
+.crystal-pip:nth-child(3) {
+  --pip-color: #f9a8d4;
+}
+.crystal-pip:nth-child(4) {
+  --pip-color: #7dd3fc;
+}
+.crystal-pip.is-lit .crystal-body {
+  fill: var(--pip-color, #5eead4);
+  stroke: #f0fdff;
+}
+.crystal-pip.is-lit .crystal-facet {
+  stroke: rgba(15, 23, 42, 0.35);
+}
+.crystal-pip.is-lit svg {
+  filter: drop-shadow(0 0 3px var(--pip-color, #5eead4));
+}
+.crystal-pips.is-full .crystal-pip.is-lit svg {
+  filter: drop-shadow(0 0 5px var(--pip-color, #5eead4));
+}
+.af-ui.is-touch .crystal-pips {
+  gap: 2px;
+}
+.af-ui.is-touch .crystal-pip {
+  width: 8px;
+  height: 10.5px;
+}
+
 /* ---- curio prompt ---- */
 .hud-curio {
   position: absolute;
@@ -1394,14 +1467,17 @@
   max-width: 220px;
 }
 
-/* touch combo banner stays in the top-left corner, clear of the hero */
+/* touch combo banner sits below the objective card and below a main banner when both show */
 .af-ui.is-touch .banner-layer[data-tone='combo'] {
-  top: calc(env(safe-area-inset-top, 0px) + 46px);
+  top: calc(env(safe-area-inset-top, 0px) + 56px);
   left: 0;
   right: 0;
   bottom: auto;
   justify-content: center;
   z-index: 12;
+}
+.af-ui.is-touch:has(.banner-layer:not([data-tone='combo']):not([hidden])) .banner-layer[data-tone='combo'] {
+  top: calc(env(safe-area-inset-top, 0px) + 132px);
 }
 .af-ui.is-touch .banner-layer[data-tone='combo'] .banner-ribbon {
   max-width: min(205px, 28vw);
@@ -1811,7 +1887,7 @@
   }
   .map-node[data-index='0'] {
     --x: 0%;
-    --y: 0%;
+    --y: 7%;
   }
   .map-node[data-index='1'] {
     --x: 20.5%;
@@ -1961,6 +2037,265 @@
   }
   68% {
     transform: translateY(0) rotate(0deg);
+  }
+}
+
+@media (max-width: 1000px) and (max-height: 420px) {
+  .af-ui.is-touch .book-page {
+    padding: 6px 10px 7px;
+  }
+  .af-ui.is-touch .summary-kicker {
+    font-size: 9.5px;
+    margin-bottom: 1px;
+  }
+  .af-ui.is-touch .summary-heading {
+    font-size: 26px;
+  }
+  .af-ui.is-touch .summary-story {
+    font-size: 11px;
+    line-height: 1.3;
+    margin: 3px 0 4px !important;
+  }
+  .af-ui.is-touch .summary-more {
+    font-size: 10.5px;
+    line-height: 1.3;
+    margin: 0 0 4px !important;
+  }
+  .af-ui.is-touch .summary-unlocked {
+    font-size: 10.5px;
+    line-height: 1.25;
+    padding: 3px 6px;
+    margin-bottom: 4px;
+    gap: 4px;
+  }
+  .af-ui.is-touch .unlocked-ico {
+    width: 13px;
+    height: 13px;
+  }
+  .af-ui.is-touch .summary-team {
+    margin-bottom: 2px;
+  }
+  .af-ui.is-touch .summary-team .section-label {
+    margin-top: 0;
+    margin-bottom: 2px !important;
+  }
+  .af-ui.is-touch .section-label {
+    font-size: 12px;
+    margin-bottom: 2px !important;
+  }
+  .af-ui.is-touch .summary-team-list {
+    gap: 6px;
+  }
+  .af-ui.is-touch .summary-team-item {
+    gap: 1px;
+  }
+  .af-ui.is-touch .summary-team-med {
+    width: 26px;
+    height: 26px;
+  }
+  .af-ui.is-touch .summary-team-name {
+    font-size: 10.5px;
+  }
+  .af-ui.is-touch .tamed-stage {
+    gap: 6px;
+    padding: 0;
+  }
+  .af-ui.is-touch .hop-med {
+    width: 32px;
+    height: 32px;
+  }
+  .af-ui.is-touch .hop-heart {
+    width: 16px;
+    height: 16px;
+  }
+  .af-ui.is-touch .hop-heart svg {
+    width: 9px;
+    height: 9px;
+  }
+  .af-ui.is-touch .hop-name {
+    font-size: 10.5px;
+    margin-top: 1px;
+  }
+}
+
+@media (max-width: 1000px) and (max-height: 340px) {
+  .af-ui.is-touch .book-page {
+    padding: 4px 9px 5px;
+  }
+  .af-ui.is-touch .summary-heading {
+    font-size: 22px;
+  }
+  .af-ui.is-touch .summary-story {
+    font-size: 10.5px;
+    line-height: 1.25;
+    margin: 2px 0 3px !important;
+  }
+  .af-ui.is-touch .summary-more {
+    font-size: 10px;
+    margin: 0 0 3px !important;
+  }
+  .af-ui.is-touch .summary-unlocked {
+    font-size: 10px;
+    line-height: 1.2;
+    padding: 2px 5px;
+    margin-bottom: 3px;
+  }
+  .af-ui.is-touch .section-label {
+    font-size: 11px;
+  }
+  .af-ui.is-touch .summary-team-med {
+    width: 24px;
+    height: 24px;
+  }
+  .af-ui.is-touch .hop-med {
+    width: 28px;
+    height: 28px;
+  }
+  .af-ui.is-touch .hop-name {
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 1000px) and (max-height: 420px) {
+  .af-ui .summary-layer {
+    padding: 6px;
+  }
+  .af-ui .book {
+    width: min(780px, 96vw);
+    max-height: calc(100vh - 10px);
+    transform: none;
+  }
+  .af-ui .book-pages {
+    max-height: calc(100vh - 16px);
+    grid-template-rows: minmax(0, 1fr);
+    overflow-y: auto;
+    border-width: 3px;
+    border-radius: 18px;
+  }
+  .af-ui .book-page {
+    padding: 6px 10px 7px;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .af-ui .book-page.left {
+    padding-right: 12px;
+  }
+  .af-ui .book-page.right {
+    padding-left: 12px;
+  }
+  .af-ui .summary-seal {
+    display: none;
+  }
+  .af-ui .summary-kicker {
+    font-size: 9.5px;
+    margin-bottom: 1px;
+  }
+  .af-ui .summary-heading {
+    font-size: 26px;
+  }
+  .af-ui .summary-story {
+    font-size: 11px;
+    line-height: 1.3;
+    margin: 3px 0 4px !important;
+  }
+  .af-ui .summary-more {
+    font-size: 10.5px;
+    line-height: 1.3;
+    margin: 0 0 4px !important;
+  }
+  .af-ui .summary-unlocked {
+    font-size: 10.5px;
+    line-height: 1.25;
+    padding: 3px 6px;
+    margin-bottom: 4px;
+    gap: 4px;
+  }
+  .af-ui .unlocked-ico {
+    width: 13px;
+    height: 13px;
+  }
+  .af-ui .summary-team {
+    margin-bottom: 2px;
+  }
+  .af-ui .summary-team .section-label {
+    margin-top: 0;
+    margin-bottom: 2px !important;
+  }
+  .af-ui .section-label {
+    font-size: 12px;
+    margin-bottom: 2px !important;
+  }
+  .af-ui .summary-team-list {
+    gap: 6px;
+  }
+  .af-ui .summary-team-item {
+    gap: 1px;
+  }
+  .af-ui .summary-team-med {
+    width: 26px;
+    height: 26px;
+  }
+  .af-ui .summary-team-name {
+    font-size: 10.5px;
+  }
+  .af-ui .tamed-stage {
+    gap: 4px;
+    padding: 0;
+    flex-wrap: nowrap;
+  }
+  .af-ui .hop-med {
+    width: 32px;
+    height: 32px;
+  }
+  .af-ui .hop-heart {
+    width: 16px;
+    height: 16px;
+  }
+  .af-ui .hop-heart svg {
+    width: 9px;
+    height: 9px;
+  }
+  .af-ui .hop-name {
+    font-size: 10.5px;
+    margin-top: 1px;
+  }
+}
+
+@media (max-width: 1000px) and (max-height: 340px) {
+  .af-ui .book-page {
+    padding: 4px 9px 5px;
+  }
+  .af-ui .summary-heading {
+    font-size: 22px;
+  }
+  .af-ui .summary-story {
+    font-size: 10.5px;
+    line-height: 1.25;
+    margin: 2px 0 3px !important;
+  }
+  .af-ui .summary-more {
+    font-size: 10px;
+    margin: 0 0 3px !important;
+  }
+  .af-ui .summary-unlocked {
+    font-size: 10px;
+    line-height: 1.2;
+    padding: 2px 5px;
+    margin-bottom: 3px;
+  }
+  .af-ui .section-label {
+    font-size: 11px;
+  }
+  .af-ui .summary-team-med {
+    width: 24px;
+    height: 24px;
+  }
+  .af-ui .hop-med {
+    width: 28px;
+    height: 28px;
+  }
+  .af-ui .hop-name {
+    font-size: 10px;
   }
 }
 

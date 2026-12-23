@@ -35,6 +35,17 @@ describe('stage map slots', () => {
     }
   });
 
+  it('names Ember Hollow once the caves have a best time', () => {
+    const cleared = buildMapSlots([meadow, { ...caves, bestSeconds: 612 }], 'caves');
+    expect(cleared[2].kind).toBe('silhouette');
+    expect(cleared[2].name).toBe('Ember Hollow');
+    expect(cleared[2].lockText).toBe('Still asleep. More soon.');
+    expect(cleared[2].canChoose).toBe(false);
+    const uncleared = buildMapSlots([meadow, caves], 'caves');
+    expect(uncleared[2].name).toBe('');
+    expect(uncleared[2].lockText).toBe('Not yet awake');
+  });
+
   it('explains which guardian to free on a locked stage', () => {
     const locked = { ...caves, unlocked: false };
     const slots = buildMapSlots([meadow, locked], 'caves');
