@@ -77,7 +77,7 @@ export function createUi(root: HTMLElement): UiWithControls {
   portraitCover.dataset.testid = 'portrait-cover';
   portraitCover.setAttribute('role', 'dialog');
   portraitCover.setAttribute('aria-label', 'Turn your phone sideways');
-  portraitCover.innerHTML = `<div class="portrait-cover-card"><span class="portrait-phone" aria-hidden="true">${icon('fullscreen')}</span><h2>Turn your phone sideways</h2><p>Arcane Familiars plays best in landscape.</p></div>`;
+  portraitCover.innerHTML = `<div class="portrait-cover-card"><span class="portrait-phone" aria-hidden="true">${icon('fullscreen')}</span><h2>Turn your phone sideways</h2><p>${document.fullscreenEnabled ? 'Or tap here to go fullscreen.' : 'Arcane Familiars plays best in landscape.'}</p></div>`;
 
   container.append(
     hud.vignette,
@@ -144,6 +144,26 @@ export function createUi(root: HTMLElement): UiWithControls {
     controls.onControl?.(event);
   };
   title.onPlayTouch = () => controls.onAttemptFullscreen?.();
+
+  // Phones drop fullscreen when the player looks at another app. The next tap brings it back,
+  // unless the player left fullscreen with the button.
+  let hadFullscreen = false;
+  document.addEventListener('fullscreenchange', () => {
+    if (document.fullscreenElement) hadFullscreen = true;
+  });
+  pause.onExitFullscreen = () => {
+    hadFullscreen = false;
+  };
+  container.addEventListener(
+    'pointerup',
+    (e) => {
+      if (e.pointerType !== 'touch' || document.fullscreenElement) return;
+      const target = e.target as Element;
+      if (target.closest('.fullscreen-btn')) return;
+      if (hadFullscreen || target.closest('.portrait-cover')) controls.onAttemptFullscreen?.();
+    },
+    true
+  );
   applyMode();
 
   const ui: UiWithControls = {

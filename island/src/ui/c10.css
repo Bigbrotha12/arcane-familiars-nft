@@ -859,7 +859,7 @@
   grid-row: 1 / span 2;
   min-width: 0;
   min-height: 0;
-  max-height: calc(100vh - 86px);
+  max-height: calc(var(--screen-h) - 86px);
   overflow-y: auto;
   overflow-x: hidden;
   display: flex;
@@ -1352,7 +1352,7 @@
 
 /* touch pause: keep the side column scrollable and compact */
 .af-ui.is-touch .pause-main-grid > .pause-side {
-  max-height: calc(100vh - 30px);
+  max-height: calc(var(--screen-h) - 30px);
   gap: 6px;
 }
 .af-ui.is-touch .pause-side .pause-boons {
@@ -1393,7 +1393,7 @@
 }
 @media (max-width: 1000px) and (max-height: 520px) {
   .af-ui.is-touch .pause-main-grid > .pause-side {
-    max-height: calc(100vh - 58px);
+    max-height: calc(var(--screen-h) - 58px);
     gap: 4px;
   }
   .af-ui.is-touch .pause-side .pause-boons {
@@ -1588,7 +1588,7 @@
     font-size: 10.5px;
   }
   .team-cards.is-many {
-    max-height: calc(100vh - 108px);
+    max-height: calc(var(--screen-h) - 108px);
     gap: 8px;
     padding: 3px 4px 4px 2px;
   }
@@ -2000,8 +2000,8 @@
   }
 
   .af-ui.is-touch .book-pages {
-    height: calc(100vh - 16px);
-    max-height: calc(100vh - 16px);
+    height: calc(var(--screen-h) - 16px);
+    max-height: calc(var(--screen-h) - 16px);
     grid-template-rows: minmax(0, 1fr);
     overflow: hidden;
   }
@@ -2170,11 +2170,11 @@
   }
   .af-ui .book {
     width: min(780px, 96vw);
-    max-height: calc(100vh - 10px);
+    max-height: calc(var(--screen-h) - 10px);
     transform: none;
   }
   .af-ui .book-pages {
-    max-height: calc(100vh - 16px);
+    max-height: calc(var(--screen-h) - 16px);
     grid-template-rows: minmax(0, 1fr);
     overflow-y: auto;
     border-width: 3px;
@@ -2374,7 +2374,7 @@
 }
 @media (max-width: 1000px) and (max-height: 520px) {
   .af-ui.is-touch .team-cards {
-    max-height: calc(100vh - 68px);
+    max-height: calc(var(--screen-h) - 68px);
     padding-top: 3px;
     gap: 6px;
   }

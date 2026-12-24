@@ -195,7 +195,8 @@ uniform float uWindAmp;
 uniform vec3 uFocus;
 varying vec3 vWPos;
 varying vec4 vClipPos;
-varying vec4 vFocusClipPos;`
+varying vec4 vFocusClipPos;
+${fade ? 'attribute vec4 aWhole;\nvarying float vWholeCut;' : ''}`
       )
       .replace(
         '#include <begin_vertex>',
@@ -220,6 +221,21 @@ if (uWindAmp > 0.0) {
   vWPos = wp.xyz;
   vClipPos = projectionMatrix * viewMatrix * wp;
   vFocusClipPos = projectionMatrix * viewMatrix * vec4(uFocus + vec3(0.0, 0.4, 0.0), 1.0);
+  ${
+    fade
+      ? `// Small things go see-through as one piece, and only while they hide the player.
+  vWholeCut = -1.0;
+  if (aWhole.w > 0.0) {
+    vec3 axis = uFocus + vec3(0.0, 0.6, 0.0) - cameraPosition;
+    float reach = length(axis);
+    axis /= reach;
+    vec3 rel = aWhole.xyz - cameraPosition;
+    float along = dot(rel, axis);
+    float off = length(rel - axis * along) - aWhole.w;
+    vWholeCut = 0.84 * (1.0 - smoothstep(0.25, 0.8, off)) * smoothstep(0.0, 0.6, reach - along);
+  }`
+      : ''
+  }
 }`
       );
 
@@ -234,6 +250,7 @@ uniform float uCutRadius;
 varying vec3 vWPos;
 varying vec4 vClipPos;
 varying vec4 vFocusClipPos;
+${fade ? 'varying float vWholeCut;' : ''}
 ${bloomFunctions}
 ${focusFadeGLSL}`
       )
@@ -250,7 +267,9 @@ ${
   dv.x *= 1.45;
   float cd = length(dv);
   float cut = 1.0 - smoothstep(uCutRadius * 0.62, uCutRadius, cd);
-  if (vClipPos.w < vFocusClipPos.w - 0.2 && cut > bayer4v(gl_FragCoord.xy)) discard;
+  if (vWholeCut >= 0.0) cut = vWholeCut;
+  else if (vClipPos.w >= vFocusClipPos.w - 0.2) cut = 0.0;
+  if (cut > bayer4v(gl_FragCoord.xy)) discard;
 }`
     : ''
 }`
