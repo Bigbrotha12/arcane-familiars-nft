@@ -172,9 +172,13 @@ vec3 frostRimColor(float lb) {
 
 export const frostNoiseGLSL = /* glsl */ `
 float frostHash21(vec2 p) {
-  p = fract(p * vec2(123.34, 456.21));
-  p += dot(p, p + 45.32);
-  return fract(p.x * p.y);
+  // Integer mixing: a float hash amplifies rounding, and cells then disagree along their borders.
+  uvec2 q = uvec2(ivec2(floor(p * 16.0 + 0.5))) * uvec2(1597334677u, 3812015801u);
+  uint n = (q.x ^ q.y) * 1597334677u;
+  n ^= n >> 15;
+  n *= 2246822519u;
+  n ^= n >> 13;
+  return float(n >> 8) / 16777216.0;
 }
 float frostNoise(vec2 p) {
   vec2 i = floor(p);
