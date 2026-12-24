@@ -1599,7 +1599,8 @@ export const QUEEN_STAFF = { x: -1.0, z: 0.5, starY: 4.15, starR: 0.45 } as cons
 
 // Each third of the crown is one solid arc, so a broken third leaves a visible gap.
 // Group 2 breaks first (front right), then 1 (front left), then 0 (back).
-const CROWN_ARC_DEG = [180, 284, 76];
+// Seen from the front and above, points near the brow would cover her eyes, so the arcs leave it open.
+const CROWN_ARC_DEG = [180, 268, 92];
 
 function buildQueenCrownGeometries(asset: CreatureAsset): {
   crowns: THREE.BufferGeometry[];
@@ -1623,7 +1624,7 @@ function buildQueenCrownGeometries(asset: CreatureAsset): {
     const halo: SkinnedPart[] = [];
     const stump: SkinnedPart[] = [];
     for (let k = 0; k < 3; k++) {
-      const a = ((CROWN_ARC_DEG[g] + (k - 1) * 31) * Math.PI) / 180;
+      const a = ((CROWN_ARC_DEG[g] + (k - 1) * 29) * Math.PI) / 180;
       const ux = Math.sin(a);
       const uz = Math.cos(a);
       const base: Vec3 = [ux * ringR, baseY, uz * ringR + cz];

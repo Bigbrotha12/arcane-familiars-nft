@@ -2532,3 +2532,10 @@
     bottom: 84px;
   }
 }
+
+/* Long guardian names on phones: the bar itself shows the health, so its number makes room. */
+@media (max-height: 420px) {
+  .af-ui .boss-hp-text {
+    display: none;
+  }
+}
