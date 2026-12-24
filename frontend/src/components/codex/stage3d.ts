@@ -17,6 +17,8 @@ import {
   createCreature,
   ensureCreature,
   setCreatureBase,
+  DETAILED_CREATURES,
+  ensureDetailedCreature,
   setCreatureLighting,
   type CreatureView,
 } from '../../../../island/src/creatures/index.ts';
@@ -173,10 +175,17 @@ export function createStage(host: HTMLElement, still: boolean, onLost: () => voi
   return {
     async show(id) {
       wanted = id;
-      await ensureCreature(id);
+      // A browser that cannot load the sculpted version still gets the one from the game.
+      const detailed =
+        DETAILED_CREATURES.includes(id) &&
+        (await ensureDetailedCreature(id).then(
+          () => true,
+          () => false
+        ));
+      if (!detailed) await ensureCreature(id);
       if (disposed || wanted !== id) return;
       clear();
-      view = createCreature(id);
+      view = createCreature(id, detailed);
       table = turntable(Math.max(0.85, view.radius * 1.3));
       pivot.rotation.y = FIRST_LOOK;
       pivot.add(view.root, table.group);

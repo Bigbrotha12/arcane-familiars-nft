@@ -5,6 +5,7 @@ import type { CreatureProfile } from './profiles.ts';
 import { Animator } from './animator.ts';
 import { makeRenderState } from './material.ts';
 import type { CreatureRenderState } from './material.ts';
+import type { DetailedModel } from './detail.ts';
 import { acquireResources, releaseResources } from './resources.ts';
 import type { ExtraDef, SpeciesResources } from './resources.ts';
 
@@ -12,6 +13,8 @@ export interface LoadedCreature {
   asset: CreatureAsset;
   geometry: THREE.BufferGeometry;
   profile: CreatureProfile;
+  /** Set for the sculpted, painted version. */
+  detail?: DetailedModel;
 }
 
 export type CreatureSource = () => LoadedCreature;
@@ -98,10 +101,12 @@ export class CreatureViewImpl implements CreatureView {
   private lastViewW = 0;
   private lastViewH = 0;
   private disposed = false;
+  private readonly detailed: boolean;
 
   constructor(id: CreatureId, loaded: LoadedCreature) {
     this.id = id;
     this.asset = loaded.asset;
+    this.detailed = !!loaded.detail;
     this.profile = loaded.profile;
     this.height = loaded.asset.height;
     this.radius = loaded.asset.radius;
@@ -157,9 +162,10 @@ export class CreatureViewImpl implements CreatureView {
 
     this.animator = new Animator(this.profile.style, this.height, bones, boneMap);
     {
-      const posAttr = loaded.geometry.attributes.position as THREE.BufferAttribute;
-      const jAttr = loaded.geometry.attributes.skinIndex as THREE.BufferAttribute;
-      const wAttr = loaded.geometry.attributes.skinWeight as THREE.BufferAttribute;
+      const { attributes } = (loaded.detail ?? loaded).geometry;
+      const posAttr = attributes.position as THREE.BufferAttribute;
+      const jAttr = attributes.skinIndex as THREE.BufferAttribute;
+      const wAttr = attributes.skinWeight as THREE.BufferAttribute;
       const total = posAttr.count;
       const pawBoneSet = new Set<number>();
       for (let i = 0; i < this.asset.bones.length; i++) {
@@ -611,6 +617,6 @@ export class CreatureViewImpl implements CreatureView {
     if (this.root.parent) this.root.parent.remove(this.root);
     this.root.clear();
     this.skeleton.dispose();
-    releaseResources(this.id);
+    releaseResources(this.id, this.detailed);
   }
 }

@@ -4,6 +4,8 @@ import type { CreatureAsset } from './format.ts';
 import { PROFILES } from './profiles.ts';
 import { buildGeometry, CreatureViewImpl } from './creature.ts';
 import type { LoadedCreature } from './creature.ts';
+import { loadDetail } from './detail.ts';
+import type { DetailedModel } from './detail.ts';
 import { setCreatureLighting } from './material.ts';
 
 /** Everything the meadow needs; loaded by default. */
@@ -74,10 +76,24 @@ export function loadCreatures(): Promise<void> {
   return ensureCreatures(STARTER_CREATURES);
 }
 
-export function createCreature(id: CreatureId): CreatureView {
+/** Creatures that also have a sculpted, painted version for close-ups. */
+export const DETAILED_CREATURES: readonly CreatureId[] = ['foxfire'];
+
+const details = new Map<CreatureId, DetailedModel>();
+
+/** Loads the sculpted version as well as the light one, whose skeleton it uses. */
+export async function ensureDetailedCreature(id: CreatureId): Promise<void> {
+  const [detail] = await Promise.all([details.get(id) ?? loadDetail(id, assetUrl), ensureCreature(id)]);
+  details.set(id, detail);
+}
+
+export function createCreature(id: CreatureId, detailed = false): CreatureView {
   const src = loaded.get(id);
   if (!src) throw new Error(`Creature ${id} is not loaded; await loadCreatures() first`);
-  return new CreatureViewImpl(id, src);
+  if (!detailed) return new CreatureViewImpl(id, src);
+  const detail = details.get(id);
+  if (!detail) throw new Error(`The detailed ${id} is not loaded; await ensureDetailedCreature() first`);
+  return new CreatureViewImpl(id, { ...src, detail });
 }
 
 type PlateView = CreatureView & { setPlates?: (lit01: number) => void };

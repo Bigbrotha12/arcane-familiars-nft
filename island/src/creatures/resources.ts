@@ -9,6 +9,7 @@ import type { LoadedCreature } from './creature.ts';
 import {
   createBodyMaterial,
   createFaceMaterial,
+  createDrawnFlameMaterial,
   createFlameMaterial,
   createGlowMaterial,
   createPropMaterial,
@@ -22,6 +23,9 @@ import {
   createFurnaceMaterial,
   createQueenGlowMaterial,
 } from './material.ts';
+
+import { buildDrawnEyes, drawEyes } from './detail.ts';
+import type { DetailedModel } from './detail.ts';
 
 export type ExtraRole =
   | 'static'
@@ -85,26 +89,29 @@ export interface SpeciesResources {
   dispose(): void;
 }
 
-const cache = new Map<CreatureId, SpeciesResources>();
+const cache = new Map<string, SpeciesResources>();
+const cacheKey = (id: CreatureId, detailed: boolean): string => (detailed ? `${id}:detailed` : id);
 
 export function acquireResources(id: CreatureId, loaded: LoadedCreature): SpeciesResources {
-  let res = cache.get(id);
+  const key = cacheKey(id, !!loaded.detail);
+  let res = cache.get(key);
   if (res) {
     res.refCount++;
     return res;
   }
-  res = buildResources(id, loaded);
-  cache.set(id, res);
+  res = loaded.detail ? buildDetailedResources(id, loaded, loaded.detail) : buildResources(id, loaded);
+  cache.set(key, res);
   return res;
 }
 
-export function releaseResources(id: CreatureId): void {
-  const res = cache.get(id);
+export function releaseResources(id: CreatureId, detailed = false): void {
+  const key = cacheKey(id, detailed);
+  const res = cache.get(key);
   if (!res) return;
   res.refCount--;
   if (res.refCount <= 0) {
     res.dispose();
-    cache.delete(id);
+    cache.delete(key);
   }
 }
 
@@ -143,7 +150,8 @@ function boneRestMap(asset: CreatureAsset): Map<string, { idx: number; rest: Vec
 function buildCombinedGeometry(base: THREE.BufferGeometry): THREE.BufferGeometry {
   const posAttr = base.attributes.position as THREE.BufferAttribute;
   const nrmAttr = base.attributes.normal as THREE.BufferAttribute;
-  const colAttr = base.attributes.color as THREE.BufferAttribute;
+  const colAttr = base.attributes.color as THREE.BufferAttribute | undefined;
+  const uvAttr = base.attributes.uv as THREE.BufferAttribute | undefined;
   const jntAttr = base.attributes.skinIndex as THREE.BufferAttribute;
   const wgtAttr = base.attributes.skinWeight as THREE.BufferAttribute;
   const index = base.index!;
@@ -162,8 +170,7 @@ function buildCombinedGeometry(base: THREE.BufferGeometry): THREE.BufferGeometry
       pos[(v + i) * 3 + k] = posAttr.array[i * 3 + k] as number;
       nrm[i * 3 + k] = nrmAttr.array[i * 3 + k] as number;
       nrm[(v + i) * 3 + k] = nrmAttr.array[i * 3 + k] as number;
-      col[i * 3 + k] = colAttr.array[i * 3 + k] as number;
-      col[(v + i) * 3 + k] = colAttr.array[i * 3 + k] as number;
+      if (colAttr) col[i * 3 + k] = col[(v + i) * 3 + k] = colAttr.array[i * 3 + k] as number;
     }
     for (let k = 0; k < 4; k++) {
       jnt[i * 4 + k] = jntAttr.array[i * 4 + k] as number;
@@ -190,7 +197,13 @@ function buildCombinedGeometry(base: THREE.BufferGeometry): THREE.BufferGeometry
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
-  geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+  if (colAttr) geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+  if (uvAttr) {
+    const uv = new Float32Array(v * 4);
+    uv.set(uvAttr.array);
+    uv.set(uvAttr.array, v * 2);
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  }
   geo.setAttribute('aOutline', new THREE.BufferAttribute(outline, 1));
   geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(jnt, 4));
   geo.setAttribute('skinWeight', new THREE.BufferAttribute(wgt, 4));
@@ -1731,6 +1744,54 @@ function buildQueenStarGeometry(asset: CreatureAsset): THREE.BufferGeometry {
   parts.push({ geo: g, matrix: m, color: 0x74c9fb, bone: 'foreRPaw' });
   g.dispose();
   return mergeSkinned(parts, asset);
+}
+
+/** The sculpted model: painted skin, drawn eyes and flame. Everything else is part of the sculpt. */
+function buildDetailedResources(id: CreatureId, loaded: LoadedCreature, detail: DetailedModel): SpeciesResources {
+  const { asset, profile } = loaded;
+  const bodyGeo = buildCombinedGeometry(detail.geometry);
+  const bodyMat = createBodyMaterial({ height: profile.height, skin: detail.skin });
+  const faceGeo = buildDrawnEyes(detail.meta, asset);
+  const { material: faceMat, texture: eyeTex } = createFaceMaterial({
+    palette: profile.eyes.colors,
+    glow: profile.eyes.glow,
+    blightA: profile.blightEye,
+    drawn: drawEyes(profile.eyes.colors),
+  });
+  const extras: ExtraDef[] = [];
+  if (detail.flame && detail.meta.flame) {
+    extras.push({
+      kind: 'boneMesh',
+      role: 'flame',
+      bone: profile.tailFlame?.bone ?? 'tail5',
+      bindPos: detail.meta.flame.at,
+      geo: detail.flame,
+      mat: createDrawnFlameMaterial(),
+      baseScale: 1,
+    });
+  }
+  const smearGeo = buildSmearGeometry();
+  const smearMat = createSmearMaterial(profile.smearColor ?? 0xfff0c0);
+  return {
+    id,
+    refCount: 1,
+    bodyGeo,
+    bodyMat,
+    faceGeo,
+    faceMat,
+    eyeTex,
+    extras,
+    smearGeo,
+    smearMat,
+    bodyIndexCount: detail.geometry.index!.count,
+    smearScale: Math.min(1.55, Math.max(0.62, (profile.height / 1.5) * 0.88)),
+    dispose(): void {
+      for (const g of [bodyGeo, faceGeo, smearGeo]) g.dispose();
+      for (const m of [bodyMat, faceMat, smearMat]) m.dispose();
+      for (const e of extras) e.mat.dispose();
+      eyeTex.dispose();
+    },
+  };
 }
 
 function buildResources(id: CreatureId, loaded: LoadedCreature): SpeciesResources {
