@@ -201,8 +201,14 @@ varying vec3 vLocalPos;
 varying vec3 vBindPos;
 varying float vBindY;
 varying float vOutline;
+#ifdef PAINTED
+varying vec2 vSkinUv;
+#endif
 
 void main() {
+#ifdef PAINTED
+  vSkinUv = uv;
+#endif
   vec3 transformed = vec3(position);
   vec3 objectNormal = vec3(normal);
   #include <skinbase_vertex>
@@ -211,6 +217,10 @@ void main() {
 
   vec4 wp = modelMatrix * vec4(transformed, 1.0);
   vec4 mvPosition = viewMatrix * wp;
+#ifdef PAINTED
+  // Held back a little, or the shell shows through where fine folds turn edge-on.
+  if (aOutline > 0.5) mvPosition.z -= 0.03;
+#endif
   vec4 clip = projectionMatrix * mvPosition;
   if (aOutline > 0.5) {
     vec3 nView = normalize(normalMatrix * objectNormal);
@@ -266,6 +276,10 @@ varying vec3 vLocalPos;
 varying vec3 vBindPos;
 varying float vBindY;
 varying float vOutline;
+#ifdef PAINTED
+uniform sampler2D uSkin;
+varying vec2 vSkinUv;
+#endif
 
 ${NOISE_GLSL}
 
@@ -292,7 +306,12 @@ void main() {
   vec3 N = normalize(vNormalW);
   vec3 V = normalize(cameraPosition - vWorldPos);
   vec3 L = normalize(uSunDir);
+#ifdef PAINTED
+  vec4 skin = texture2D(uSkin, vSkinUv);
+  vec3 base = skin.rgb;
+#else
   vec3 base = vColor;
+#endif
 
   // subtle darkening toward the feet
   float foot = smoothstep(0.0, 0.26, vBindY / max(uHeight, 0.001));
@@ -383,7 +402,12 @@ void main() {
 
   float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.6);
   float sunSide = smoothstep(-0.25, 0.55, dot(N, normalize(L + vec3(0.0, 0.25, 0.0))));
-  col += uRimColor * fres * (0.2 + 0.55 * sunSide) * uRimMul;
+  float rim = fres * (0.2 + 0.55 * sunSide) * uRimMul;
+#ifdef PAINTED
+  // Ink stays dark at the edges.
+  rim *= mix(0.15, 1.0, smoothstep(0.008, 0.04, dot(skin.rgb, vec3(0.3, 0.59, 0.11))));
+#endif
+  col += uRimColor * rim;
 
   if (queen) {
     float qpulse = 0.82 + 0.18 * sin(uTime * 3.0 + vBindPos.y * 4.5 + vBindPos.z * 3.0);
@@ -396,6 +420,11 @@ void main() {
     col += vec3(0.5, 0.1, 0.42) * tint * (0.12 + 0.08 * sin(uTime * 3.2 + vWorldPos.y * 3.0)) * (0.45 + fres);
     col += (furnace ? vec3(0.62, 0.14, 0.95) : vec3(1.0, 0.16, 0.72)) * crackMask * (1.5 + 0.4 * sin(uTime * 3.4 + vBindPos.y * 4.0 + vBindPos.z * 3.0));
   }
+
+#ifdef PAINTED
+  // Lava and lit gold ignore the shade.
+  col = mix(col, skin.rgb * (1.3 + 0.14 * sin(uTime * 2.6 + vBindPos.y * 5.0)), skin.a);
+#endif
 
   if (uHeatGlow > 0.5) {
     float er = vColor.r / max(vColor.g, 0.001);
@@ -430,6 +459,8 @@ export interface BodyMaterialOpts {
   cracksColor?: number;
   heatGlow?: boolean;
   queen?: boolean;
+  /** Painted skin: colour, with glow in alpha. */
+  skin?: THREE.Texture;
 }
 
 export function createBodyMaterial(opts: BodyMaterialOpts): THREE.ShaderMaterial {
@@ -457,12 +488,14 @@ export function createBodyMaterial(opts: BodyMaterialOpts): THREE.ShaderMaterial
     uQueenDress: { value: opts.queen ? 1 : 0 },
     uQueenFreed: { value: 0 },
     uRoll: { value: 0 },
-    uWidthPx: { value: 2.5 },
+    uWidthPx: { value: opts.skin ? 6 : 2.5 },
     uResolution: { value: new THREE.Vector2(1280, 720) },
+    uSkin: { value: opts.skin ?? null },
     ...FOG_UNIFORMS(),
   };
   const mat = new THREE.ShaderMaterial({
     uniforms,
+    defines: opts.skin ? { PAINTED: 1 } : {},
     vertexShader: BODY_VERTEX,
     fragmentShader: BODY_FRAGMENT,
     fog: true,
@@ -615,8 +648,10 @@ void main() {
   if (aEye > 0.5 && aEye < 1.5) {
     float shut = shutAll;
     float across = uv.x * 2.0 - 1.0;
+#ifndef DRAWN_EYES
     p.y = aEyeC.y + (p.y - aEyeC.y) * max(uEyeOpen, 0.12 * shut);
     p.y -= shut * (0.045 * (1.0 - across * across) - 0.012);
+#endif
     if (uQueenFace > 0.5) {
       p = mix(p, aEyeC, shut);
     }
@@ -640,6 +675,9 @@ const FACE_FRAGMENT = /* glsl */ `
 #include <common>
 #include <fog_pars_fragment>
 uniform sampler2D uMap;
+#ifdef DRAWN_EYES
+uniform float uEyeOpen;
+#endif
 uniform float uBlight;
 uniform float uFlash;
 uniform float uDissolve;
@@ -677,7 +715,16 @@ void main() {
   if (vEye > 0.5 && vEye < 1.5) {
     vec2 euv = vUv;
     if (uCrossEye > 0.001) euv.x += vEyeSide * uCrossEye * 0.26;
+#ifdef DRAWN_EYES
+    // The sheet stays on the skin and the drawing on it closes, down to a curved line.
+    float across = fract(vUv.x * 2.0) * 2.0 - 1.0;
+    euv.y = 0.5 + (vUv.y - 0.5 + vShut * 0.2 * (1.0 - across * across)) / max(uEyeOpen, 0.16);
+    if (abs(euv.y - 0.5) > 0.5) discard;
+#endif
     vec4 tex = texture2D(uMap, euv);
+#ifdef DRAWN_EYES
+    if (tex.a < 0.5) discard;
+#endif
     col = tex.rgb;
     col += col * uGlow * (0.65 + 0.35 * sin(uTime * 2.2));
     if (uQueenFace < 0.5) {
@@ -717,13 +764,15 @@ export interface FaceMaterialOpts {
   heatGlow?: boolean;
   queen?: boolean;
   lidColor?: number;
+  /** Both eyes drawn on one cut-out sheet, in place of the round eye. */
+  drawn?: THREE.CanvasTexture;
 }
 
 export function createFaceMaterial(opts: FaceMaterialOpts): {
   material: THREE.ShaderMaterial;
   texture: THREE.CanvasTexture;
 } {
-  const texture = createEyeTexture(opts.palette, opts.heavyLid ?? false);
+  const texture = opts.drawn ?? createEyeTexture(opts.palette, opts.heavyLid ?? false);
   const blightA = opts.blightA ?? [0.36, 0.12, 0.78];
   const blightB = opts.blightB ?? [0.92, 0.62, 1.0];
   const uniforms: Record<string, THREE.IUniform> = {
@@ -749,6 +798,7 @@ export function createFaceMaterial(opts: FaceMaterialOpts): {
   };
   const mat = new THREE.ShaderMaterial({
     uniforms,
+    defines: opts.drawn ? { DRAWN_EYES: 1 } : {},
     vertexShader: FACE_VERTEX,
     fragmentShader: FACE_FRAGMENT,
     fog: true,
@@ -762,7 +812,7 @@ export function createFaceMaterial(opts: FaceMaterialOpts): {
     u.uTime.value = st.time;
     u.uEyeOpen.value = st.eyeOpen;
     u.uHeat.value = st.heat;
-    u.uCrossEye.value = st.crossEye;
+    u.uCrossEye.value = opts.drawn ? 0 : st.crossEye;
   });
   return { material: mat, texture };
 }
@@ -1085,6 +1135,72 @@ export function createFlameMaterial(): THREE.ShaderMaterial {
     (u.uFlashColor.value as THREE.Color).copy(st.flashColor);
     u.uDissolve.value = st.dissolve;
   });
+  return mat;
+}
+
+const DRAWN_FLAME_VERTEX = /* glsl */ `
+#include <common>
+#include <fog_pars_vertex>
+uniform float uTime;
+varying vec3 vLocal;
+varying vec3 vN;
+varying vec3 vToEye;
+void main() {
+  vec3 p = position;
+  float h = max(p.y, 0.0);
+  p.x += (sin(uTime * 6.4 - p.y * 11.0 + p.z * 3.0) * 0.075 + sin(uTime * 3.1 - p.y * 5.0) * 0.05) * h;
+  p.z += cos(uTime * 5.6 - p.y * 10.0 + p.x * 3.0) * 0.07 * h;
+  p.y += sin(uTime * 8.3 + p.x * 9.0 + p.z * 7.0) * 0.045 * h;
+  vLocal = position;
+  vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
+  vN = normalMatrix * normal;
+  vToEye = isOrthographic ? vec3(0.0, 0.0, 1.0) : -mvPosition.xyz;
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}
+`;
+
+const DRAWN_FLAME_FRAGMENT = /* glsl */ `
+#include <common>
+#include <fog_pars_fragment>
+uniform float uTime;
+uniform float uFlash;
+uniform float uDissolve;
+uniform float uPropMul;
+uniform vec3 uPropTint;
+uniform vec3 uFlashColor;
+varying vec3 vLocal;
+varying vec3 vN;
+varying vec3 vToEye;
+${NOISE_GLSL}
+float band(float at, float x) {
+  float w = max(fwidth(x), 0.004);
+  return smoothstep(at - w, at + w, x);
+}
+void main() {
+  if (uDissolve > 0.001 && fbm3(vLocal * 5.2 + 1.7) < uDissolve * 1.02) discard;
+  // Nested tongues, as a cartoon draws them: from the silhouette inwards, narrowing with height.
+  float facing = clamp(dot(normalize(vN), normalize(vToEye)), 0.0, 1.0);
+  float lick = fbm3(vec3(vLocal.xz * 7.0, vLocal.y * 4.5 - uTime * 1.5)) - 0.5;
+  float heat = facing + lick * 0.3 - max(vLocal.y - 0.06, 0.0) * 0.95;
+  vec3 col = vec3(0.72, 0.03, 0.004);
+  col = mix(col, vec3(1.0, 0.13, 0.004), band(0.24, heat));
+  col = mix(col, vec3(1.0, 0.3, 0.004), band(0.56, heat));
+  col = mix(col, vec3(1.0, 0.52, 0.01), band(0.82, heat));
+  col = mix(col, vec3(1.0, 0.8, 0.12), band(1.04, heat));
+  col *= 1.12 * uPropMul * uPropTint;
+  col = mix(col, uFlashColor * 1.4 + col * 0.3, clamp(uFlash, 0.0, 1.0));
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}
+`;
+
+export function createDrawnFlameMaterial(): THREE.ShaderMaterial {
+  const mat = createFlameMaterial();
+  mat.vertexShader = DRAWN_FLAME_VERTEX;
+  mat.fragmentShader = DRAWN_FLAME_FRAGMENT;
   return mat;
 }
 
