@@ -796,7 +796,7 @@
     overflow-y: auto;
     padding: 1px 2px 4px 1px;
     gap: 7px;
-    max-height: calc(100vh - 78px);
+    max-height: calc(var(--screen-h) - 78px);
     touch-action: pan-y;
     -webkit-overflow-scrolling: touch;
   }
@@ -890,7 +890,7 @@
     gap: 4px;
     border-width: 2.5px;
     border-radius: 16px;
-    max-height: calc(100vh - 72px);
+    max-height: calc(var(--screen-h) - 72px);
     overflow-y: auto;
     touch-action: pan-y;
   }
@@ -959,14 +959,14 @@
     top: calc(env(safe-area-inset-top, 0px) + 8px);
     transform: translateX(-50%);
     width: min(340px, 42vw);
-    max-height: calc(100vh - env(safe-area-inset-top, 0px) - 100px);
+    max-height: calc(var(--screen-h) - env(safe-area-inset-top, 0px) - 100px);
     z-index: 14;
   }
   .af-ui.is-touch .tutorial-card {
     padding: 8px 10px;
     border-width: 2.5px;
     border-radius: 16px;
-    max-height: calc(100vh - env(safe-area-inset-top, 0px) - 100px);
+    max-height: calc(var(--screen-h) - env(safe-area-inset-top, 0px) - 100px);
     overflow-y: auto;
     touch-action: pan-y;
   }
@@ -1033,7 +1033,7 @@
   .af-ui.is-touch .boon-inner {
     padding: 4px 8px;
     gap: 4px;
-    max-height: 100vh;
+    max-height: var(--screen-h);
   }
   .af-ui.is-touch .boon-heading {
     font-size: 24px;
@@ -1058,7 +1058,7 @@
   .af-ui.is-touch .boon-cards {
     gap: 8px;
     padding: 4px 6px 10px;
-    max-height: calc(100vh - 84px);
+    max-height: calc(var(--screen-h) - 84px);
   }
   .af-ui.is-touch .boon-card {
     flex: 1 1 0;
@@ -1068,7 +1068,7 @@
     border-radius: 18px;
   }
   .af-ui.is-touch .boon-card-inner {
-    height: calc(100vh - 102px);
+    height: calc(var(--screen-h) - 102px);
     max-height: 280px;
     border-width: 2px;
     border-radius: 13px;
@@ -1133,7 +1133,7 @@
   }
   .af-ui.is-touch .pause-card {
     width: min(480px, 96vw);
-    max-height: calc(100vh - 12px);
+    max-height: calc(var(--screen-h) - 12px);
     padding: 8px 12px 10px;
     border-width: 2.5px;
     border-radius: 20px;
@@ -1264,7 +1264,7 @@
   /* Field guide */
   .af-ui.is-touch .pause-card.is-guide {
     width: 97vw;
-    max-height: calc(100vh - 10px);
+    max-height: calc(var(--screen-h) - 10px);
     padding: 7px 10px 10px;
     border-radius: 18px;
     transform: none;
@@ -1330,7 +1330,7 @@
   }
   .af-ui.is-touch .book {
     width: min(520px, 96vw);
-    max-height: calc(100vh - 10px);
+    max-height: calc(var(--screen-h) - 10px);
     transform: none;
   }
   .af-ui.is-touch .book-bookmark,
@@ -1340,7 +1340,7 @@
   }
   .af-ui.is-touch .book-pages {
     display: block;
-    max-height: calc(100vh - 18px);
+    max-height: calc(var(--screen-h) - 18px);
     overflow-y: auto;
     border-width: 3px;
     border-radius: 18px;
@@ -1596,12 +1596,12 @@
   /* Summary: both book pages visible side by side */
   .af-ui.is-touch .book {
     width: min(780px, 96vw);
-    max-height: calc(100vh - 10px);
+    max-height: calc(var(--screen-h) - 10px);
   }
   .af-ui.is-touch .book-pages {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    max-height: calc(100vh - 16px);
+    max-height: calc(var(--screen-h) - 16px);
     overflow-y: auto;
     border-width: 3px;
     border-radius: 18px;
@@ -1829,7 +1829,7 @@
 .af-ui.is-touch .pause-boons {
   padding: 8px 9px 9px;
   border-radius: 14px;
-  max-height: calc(100vh - 120px);
+  max-height: calc(var(--screen-h) - 120px);
 }
 .af-ui.is-touch .pause-boons-title {
   font-size: 14px;
@@ -1873,7 +1873,7 @@
   .af-ui.is-touch .pause-boons {
     padding: 4px 6px 6px;
     border-radius: 11px;
-    max-height: calc(100vh - 90px);
+    max-height: calc(var(--screen-h) - 90px);
     overflow-y: auto;
   }
   .af-ui.is-touch .pause-boons-title {

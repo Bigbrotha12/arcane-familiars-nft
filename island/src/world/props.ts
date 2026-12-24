@@ -903,7 +903,16 @@ function buildRock(p: Placement, y: number, solid: THREE.BufferGeometry[]): void
   }
 }
 
+/** Marks a part of something that turns see-through as one piece: its middle and its radius. */
+function setWhole(geo: THREE.BufferGeometry, x: number, y: number, z: number, r: number): void {
+  const n = geo.attributes.position.count;
+  const whole = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) whole.set([x, y, z, r], i * 4);
+  geo.setAttribute('aWhole', new THREE.BufferAttribute(whole, 4));
+}
+
 function buildMushroom(p: Placement, y: number, solid: THREE.BufferGeometry[]): void {
+  const first = solid.length;
   const rnd = mulberry32(p.seed);
   const s = p.s;
   const stemH = (2.05 + rnd() * 0.5) * s;
@@ -925,7 +934,7 @@ function buildMushroom(p: Placement, y: number, solid: THREE.BufferGeometry[]): 
   const topZ = p.z;
   const topY = y + stemH - 0.14;
   const capR = (0.88 + rnd() * 0.38) * s;
-  const cap = new THREE.SphereGeometry(capR, 12, 7, 0, Math.PI * 2, 0, Math.PI * 0.58);
+  const cap = new THREE.SphereGeometry(capR, 18, 9, 0, Math.PI * 2, 0, Math.PI * 0.58);
   placeGeo(cap, topX, topY, topZ, 0, 0, 0, 1, 0.72, 1);
   const capTop = c(0xf25b52);
   const capRim = c(0x9c2a40);
@@ -956,39 +965,36 @@ function buildMushroom(p: Placement, y: number, solid: THREE.BufferGeometry[]): 
   const gillBand = new THREE.CylinderGeometry(capR * 0.82, capR * 0.68, 0.08 * s, 14, 1);
   placeGeo(gillBand, topX, topY - 0.02 * s, topZ);
   solid.push(bake(gillBand, c(0xe9c6b0)));
-  // bright rim-light arc along the cap edge
-  const rimArc = new THREE.TorusGeometry(capR * 0.94, 0.05 * s, 5, 18, Math.PI * 0.85);
-  rimArc.rotateZ(Math.PI * 0.08);
-  rimArc.rotateX(-Math.PI * 0.5);
-  placeGeo(rimArc, topX, topY + 0.03 * s, topZ, 0, p.rot - 0.35, 0);
-  solid.push(bake(rimArc, c(0xffe3c2)));
-  // spots with a dark outline so they still read in blight
-  const spots = 8 + Math.floor(rnd() * 3);
+  // spots lie flat on the cap, evenly spread, with a dark outline so they still read in blight
+  const spots = 9;
+  const turn = rnd() * Math.PI * 2;
   for (let k = 0; k < spots; k++) {
-    const phi = rnd() * Math.PI * 2;
-    const theta = 0.16 + rnd() * 0.68;
-    const dx = Math.sin(theta) * Math.cos(phi);
-    const dy = Math.cos(theta);
-    const dz = Math.sin(theta) * Math.sin(phi);
-    const sr = capR * (0.13 + rnd() * 0.08);
-    const base = new THREE.IcosahedronGeometry(sr * 1.22, 1);
-    placeGeo(base, topX + dx * capR * 0.9, topY + dy * capR * 0.7 * 0.9, topZ + dz * capR * 0.9, 0, 0, 0, 1, 0.3, 1);
-    solid.push(bake(base, c(0x8f344c)));
-    const sg = new THREE.IcosahedronGeometry(sr, 1);
-    placeGeo(
-      sg,
-      topX + dx * capR * 0.915,
-      topY + dy * capR * 0.7 * 0.925 + 0.012,
-      topZ + dz * capR * 0.915,
-      0,
-      0,
-      0,
-      1,
-      0.32,
-      1
+    const theta = 0.12 + 1.12 * Math.sqrt(k / (spots - 1));
+    const phi = turn + k * 2.39996;
+    const r = capR * (0.2 - 0.07 * (k / (spots - 1)) + rnd() * 0.03);
+    const at = new THREE.Vector3(
+      Math.sin(theta) * Math.cos(phi),
+      Math.cos(theta) * 0.72,
+      Math.sin(theta) * Math.sin(phi)
     );
-    solid.push(bake(sg, c(0xfff4e8)));
+    const out = new THREE.Vector3(at.x, at.y / (0.72 * 0.72), at.z).normalize();
+    const lay = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), out);
+    for (const [size, lift, tone] of [
+      [1.2, -0.012, 0x8f344c],
+      [1, 0.014, 0xfff4e8],
+    ] as const) {
+      const spot = new THREE.IcosahedronGeometry(r * size, 1);
+      spot.scale(1, 0.22, 1);
+      spot.applyQuaternion(lay);
+      spot.translate(
+        topX + at.x * capR + out.x * lift,
+        topY + at.y * capR + out.y * lift,
+        topZ + at.z * capR + out.z * lift
+      );
+      solid.push(bake(spot, c(tone)));
+    }
   }
+  for (const part of solid.slice(first)) setWhole(part, topX, topY, topZ, capR);
 }
 
 function buildArch(a: ArchPlacement, solid: THREE.BufferGeometry[]): void {
@@ -1836,6 +1842,7 @@ export function createProps(defs: readonly IsletDef[], quality: 'high' | 'low'):
     solidMesh.name = `props_solid_${def.index}`;
     root.add(solidMesh);
 
+    for (const part of occluderParts) if (!part.attributes.aWhole) setWhole(part, 0, 0, 0, 0);
     const occGeo = mergeOrThrow(occluderParts, `occluders_${def.index}`);
     const occMat = createToonMaterial({ vertexColors: true, islet: def.index, rim: 0.14, fadeNearFocus: true });
     const occMesh = new THREE.Mesh(occGeo, occMat);

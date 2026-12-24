@@ -22,6 +22,8 @@
 }
 
 .af-ui {
+  /* The height left between the browser's own bars, which 100vh ignores on phones. */
+  --screen-h: 100vh;
   --ink: #1e1b4b;
   --ink-soft: #35315f;
   --violet: #7c5cfc;
@@ -47,6 +49,11 @@
   user-select: none;
   -webkit-user-select: none;
   text-rendering: optimizeLegibility;
+}
+@supports (height: 100dvh) {
+  .af-ui {
+    --screen-h: 100dvh;
+  }
 }
 .af-ui *,
 .af-ui *::before,

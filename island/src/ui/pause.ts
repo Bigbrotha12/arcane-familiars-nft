@@ -59,6 +59,7 @@ export class PauseScreen {
   private keyHandler: ((e: KeyboardEvent) => void) | null = null;
   private fullscreenHandler: (() => void) | null = null;
   onSettingsChanged: ((settings: Settings) => void) | null = null;
+  onExitFullscreen: (() => void) | null = null;
 
   constructor() {
     this.layer = document.createElement('section');
@@ -406,8 +407,10 @@ export class PauseScreen {
 
   private async toggleFullscreen(): Promise<void> {
     try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else await document.documentElement.requestFullscreen();
+      if (document.fullscreenElement) {
+        this.onExitFullscreen?.();
+        await document.exitFullscreen();
+      } else await document.documentElement.requestFullscreen();
     } catch {
       // Fullscreen can be refused by browser policy; leave the button as is.
     }
