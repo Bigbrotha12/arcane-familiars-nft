@@ -95,7 +95,7 @@ const STAGE_SUMMARY: Record<string, StageSummaryCopy> = {
     storyLost:
       'The familiars rest in the frozen hush. Frostpeak Summit remembers your courage and will wake when you return.',
     emblem: 'water',
-    moreSoon: 'Shadow Forest & Sunken Archive is still asleep. More soon.',
+    moreSoon: 'The Shadow Forest and the Sunken Archive are still asleep. More soon.',
   },
 };
 
