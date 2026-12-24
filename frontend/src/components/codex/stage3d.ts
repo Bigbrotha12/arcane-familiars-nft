@@ -75,8 +75,9 @@ function turntable(radius: number): { group: Group; radius: number; free: () => 
 export function createStage(host: HTMLElement, still: boolean, onLost: () => void): SpecimenStage {
   setCreatureBase('/skybound/creatures/');
   setCreatureLighting('day');
-  const renderer = new WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  // Drawn at double size for smooth edges: with canvas antialiasing, models drop out of some frames on NVIDIA OpenGL.
+  const renderer = new WebGLRenderer({ antialias: false, alpha: true });
+  renderer.setPixelRatio(2);
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
