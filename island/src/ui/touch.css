@@ -2148,3 +2148,130 @@
     padding: 4px 6px;
   }
 }
+
+/* Phone pause menu: one row of buttons, settings on the left, a list that scrolls by itself on the right. */
+@media (max-height: 520px) {
+  .af-ui.is-touch .pause-card:not(.is-guide) {
+    width: min(840px, 96vw);
+    transform: none;
+    max-height: calc(var(--screen-h) - 12px);
+    padding: clamp(10px, 3.6vh, 18px) clamp(14px, 2.2vw, 22px);
+  }
+  .af-ui.is-touch :is(.pause-sprig, .pause-top .pause-orn, .pause-secondary .btn-ico) {
+    display: none;
+  }
+  .af-ui.is-touch .pause-main-grid {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    gap: clamp(8px, 3.4vh, 16px) clamp(16px, 2.6vw, 26px);
+    align-items: start;
+  }
+  .af-ui.is-touch .pause-top {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .af-ui.is-touch .pause-actions,
+  .af-ui.is-touch .pause-secondary {
+    display: flex;
+    flex-direction: row;
+    gap: clamp(6px, 1.1vw, 10px);
+    margin: 0;
+  }
+  .af-ui.is-touch .pause-actions {
+    gap: 13px;
+  }
+  .af-ui.is-touch .pause-secondary {
+    flex: 3.1;
+    min-width: 0;
+  }
+  .af-ui.is-touch .pause-actions .btn {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    min-height: 46px;
+    margin: 0;
+    padding: 4px 6px;
+    font-size: 14px;
+    line-height: 1.1;
+  }
+  .af-ui.is-touch .pause-actions .pause-resume {
+    font-size: 18px;
+  }
+  .af-ui.is-touch .pause-secondary .fullscreen-btn {
+    flex-grow: 1.25;
+  }
+  .af-ui.is-touch .settings-block {
+    grid-column: 1;
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: clamp(0px, 2.4vh - 6px, 8px) 18px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .af-ui.is-touch .settings-head {
+    display: none;
+  }
+  .af-ui.is-touch .setting-row {
+    grid-column: 1 / -1;
+    min-height: 44px;
+  }
+  .af-ui.is-touch .setting-row.toggle-row {
+    grid-column: auto;
+  }
+  .af-ui.is-touch .setting-label {
+    min-width: 0;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .af-ui.is-touch .setting-row:not(.toggle-row) .setting-label {
+    min-width: 116px;
+  }
+  .af-ui.is-touch .aim-note {
+    display: none;
+  }
+  .af-ui.is-touch .toggle-row .switch-text {
+    display: none;
+  }
+  .af-ui.is-touch .toggle-row [data-testid='settings-quality'] .switch-text {
+    display: inline;
+  }
+  .af-ui.is-touch .pause-card .pause-main-grid > .pause-side {
+    grid-column: 2;
+    grid-row: 2;
+    min-height: 0;
+    max-height: calc(var(--screen-h) - 12px - 46px - 3 * clamp(10px, 3.6vh, 18px) - 10px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    scrollbar-width: thin;
+    scrollbar-color: #fbbf24 transparent;
+  }
+  .af-ui.is-touch .pause-card .pause-side .pause-boons {
+    max-height: none;
+    overflow: visible;
+  }
+  .af-ui.is-touch :is(.pause-boons, .pause-combos) {
+    padding: 8px 10px 10px;
+  }
+}
+@media (min-height: 350px) and (max-height: 520px) {
+  .af-ui.is-touch .setting-row.toggle-row {
+    grid-column: 1 / -1;
+  }
+  .af-ui.is-touch .toggle-row .switch-text {
+    display: inline;
+  }
+}
+@media (max-height: 300px) {
+  .af-ui.is-touch .pause-card .aim-toggle {
+    padding: 0;
+  }
+  .af-ui.is-touch .pause-card .aim-btn {
+    min-height: 40px;
+  }
+  .af-ui.is-touch .pause-card:not(.is-guide) {
+    padding-block: 7px;
+  }
+}
