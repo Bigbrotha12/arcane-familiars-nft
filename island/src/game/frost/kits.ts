@@ -139,6 +139,19 @@ export interface FrostHuddleState {
   castId: number;
 }
 
+/** One-off area hit of a kit, so other systems can react to it within the same step. */
+export interface FrostKitStrike {
+  /** Game time of the step it lands in; it counts in that step only. */
+  at: number;
+  x: number;
+  z: number;
+  radius: number;
+  yaw: number;
+  /** Half the opening angle of a cone, Math.PI for a full circle. */
+  halfAngle: number;
+  castId: number;
+}
+
 export interface FrostKitState {
   hares: FrostHareState[];
   trails: FrostTrailState[];
@@ -146,6 +159,7 @@ export interface FrostKitState {
   runs: FrostRunState[];
   huddles: FrostHuddleState[];
   trailTick: number;
+  strikes?: FrostKitStrike[];
 }
 
 export function createFrostKitState(): FrostKitState {
@@ -156,7 +170,20 @@ export function createFrostKitState(): FrostKitState {
     runs: [],
     huddles: [],
     trailTick: FROST_KITS.glitterRun.tickInterval,
+    strikes: [],
   };
+}
+
+function addStrike(
+  game: Game,
+  x: number,
+  z: number,
+  radius: number,
+  castId: number,
+  yaw = 0,
+  halfAngle = Math.PI
+): void {
+  (game.frostKits.strikes ??= []).push({ at: game.time, x, z, radius, yaw, halfAngle, castId });
 }
 
 export function clearFrostKitState(game: Game): void {
@@ -175,6 +202,7 @@ export function clearFrostKitState(game: Game): void {
   kits.rolls.length = 0;
   kits.runs.length = 0;
   kits.huddles.length = 0;
+  if (kits.strikes) kits.strikes.length = 0;
   kits.trailTick = FROST_KITS.glitterRun.tickInterval;
   if (!game.heroes) return;
   for (let i = 0; i < game.heroes.length; i++) {
@@ -306,6 +334,7 @@ function burstHare(game: Game, hare: FrostHareState): void {
   sfx(game, 'lightBurst', x, z, 0.85);
   game.shake(0.2);
   game.abilityArea(x, z, cfg.burstRadius, 'light');
+  addStrike(game, x, z, cfg.burstRadius, hare.castId);
   game.damageCrystalsAt(x, z, cfg.burstRadius, cfg.burstDamage * cfg.crystalFactor, castHit(hare.castId));
   for (let i = game.enemies.length - 1; i >= 0; i--) {
     const e = game.enemies[i];
@@ -508,6 +537,7 @@ export function updateSilentDive(game: Game, hero: HeroState, dt: number): void 
   sfx(game, 'windCast', x, z, 0.75);
   game.shake(0.28);
   game.abilityArea(x, z, cfg.radius, 'wind');
+  addStrike(game, x, z, cfg.radius, castId);
   game.rule?.onHeavySlam?.(game, x, z, true);
   game.damageCrystalsAt(x, z, cfg.radius, cfg.damage * cfg.crystalFactor, castHit(castId));
   for (let i = game.enemies.length - 1; i >= 0; i--) {
@@ -556,6 +586,7 @@ export function castBlizzardWings(game: Game, hero: HeroState, ctx: { aimX: numb
   sfx(game, 'windCast', ox, oz, 0.88);
   game.shake(0.18);
   const half = cfg.angle * 0.5;
+  addStrike(game, ox, oz, cfg.range, castId, aimYaw, half);
   for (let i = game.enemies.length - 1; i >= 0; i--) {
     const e = game.enemies[i];
     if (!e || !isValidTarget(e)) continue;
@@ -865,6 +896,10 @@ function tickHuddles(game: Game, kits: FrostKitState, dt: number): void {
 export function frostKitStep(game: Game, dt: number): void {
   const kits = game.frostKits;
   if (!kits) return;
+  const strikes = kits.strikes;
+  if (strikes) {
+    for (let i = strikes.length - 1; i >= 0; i--) if (strikes[i]!.at !== game.time) strikes.splice(i, 1);
+  }
   tickHares(game, kits, dt);
   tickRuns(game, kits, dt);
   tickTrails(game, kits, dt);

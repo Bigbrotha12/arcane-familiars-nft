@@ -1,6 +1,6 @@
 /** Queen of Frostpeak tuning. Wild familiars use TUNING.enemies. */
 export const QUEEN_TUNING = {
-  hp: 7600,
+  hp: 7000,
   radius: 1.7,
   height: 4.6,
   /** Slow drift. */
@@ -12,21 +12,21 @@ export const QUEEN_TUNING = {
   keepMax: 9,
   phaseSlowmo: 0.3,
   transitionTime: 1.2,
-  attackCooldown: 1.5,
+  attackCooldown: 0.35,
   /** Phase 3 shortens the gap between attacks by at most 12%. */
   phase3GapFactor: 0.88,
-  lances: { telegraph: 0.8, count: 3, spread: 0.4, length: 11, width: 1.3, damage: 20, recovery: 0.8, knockback: 2.4 },
+  lances: { telegraph: 0.8, count: 3, spread: 0.4, length: 11, width: 1.3, damage: 28, recovery: 0.45, knockback: 2.4 },
   snowflake: {
     telegraph: 1.0,
     arms: 6,
     length: 9,
     width: 1.2,
-    damage: 20,
+    damage: 28,
     turn: Math.PI / 6,
-    recovery: 0.9,
+    recovery: 0.5,
     knockback: 2.4,
   },
-  spin: { telegraph: 0.6, radius: 3.4, damage: 24, recovery: 0.7, knockback: 3.4, triggerRange: 4.8 },
+  spin: { telegraph: 0.6, radius: 3.4, damage: 30, recovery: 0.4, knockback: 3.4, triggerRange: 4.8 },
   crown: { plates: 3, blockDamage: 120, stun: 3.5, bonusTime: 6, bonusFactor: 1.3 },
   sentinels: { interval: 14, phase1: 2, later: 3 },
   wake: { directions: 4, telegraph: 1.2, length: 6, width: 1.1, damage: 16, knockback: 1.8 },

@@ -13,7 +13,7 @@ import { QUEEN_TUNING } from '../frost/tuning-enemies.ts';
 import { queenStateOf } from '../frost/queen.ts';
 import type { QueenBoss } from '../frost/queen.ts';
 import { mammossBallView } from '../frost/enemies.ts';
-import { castGlitterRun } from '../frost/kits.ts';
+import { FROST_KITS, castGlitterRun } from '../frost/kits.ts';
 import { castSonar, castSwoop } from '../caves/kits.ts';
 import { castBoilOver, castFoxfireTrio } from '../ember/kits.ts';
 import { FROST_ISLETS } from '../../world/frost/layout.ts';
@@ -197,8 +197,11 @@ describe('3. no thaw while sliding', () => {
 });
 
 describe("4. Mammoss's snowball", () => {
-  function rolling(seed: number): { h: Harness; e: EnemyState; cx: number; cz: number } {
-    const h = makeFrost(seed);
+  function rolling(
+    seed: number,
+    team: readonly PlayableId[] = HERO_ORDER
+  ): { h: Harness; e: EnemyState; cx: number; cz: number } {
+    const h = makeFrost(seed, 1, team);
     h.game.god = true;
     const c = h.game.isletCenter(1);
     placeHero(h, c.x - 4, c.z);
@@ -251,6 +254,79 @@ describe("4. Mammoss's snowball", () => {
     boltAtBall(h, e, 77);
     tick(h, 2.5);
     expect(e.state).toBe('frozen');
+  });
+
+  const FROST_TEAM: readonly PlayableId[] = ['hushowl', 'glinthare', 'mammoss'];
+
+  /** Presses an ability with manual aim along (dirX, dirZ), the cursor `reach` away. */
+  function press(h: Harness, key: 'qPressed' | 'ePressed', dirX: number, dirZ: number, reach: number): void {
+    const hero = h.game.activeHero();
+    const f = h.frame;
+    f.autoAim = false;
+    f.aimX = dirX;
+    f.aimZ = dirZ;
+    f.cursorX = hero.x + dirX * reach;
+    f.cursorZ = hero.z + dirZ * reach;
+    f[key] = true;
+    tick(h, FIXED_DT);
+    f[key] = false;
+  }
+
+  it('Blizzard Wings turn it, but only inside their cone', () => {
+    for (const front of [true, false]) {
+      const { h, e } = rolling(43, FROST_TEAM);
+      const b = mammossBallView(e)!;
+      placeHero(h, b.x - 3, b.z);
+      press(h, 'ePressed', front ? 1 : -1, 0, 3);
+      expect(h.game.activeHero().cooldowns.e).toBeGreaterThan(0);
+      expect(mammossBallView(e)!.turned).toBe(front);
+    }
+  });
+
+  it('Silent Dive turns it where it lands', () => {
+    const { h, e } = rolling(44, FROST_TEAM);
+    const hero = h.game.activeHero();
+    const b = mammossBallView(e)!;
+    placeHero(h, b.x - TUNING.enemies.mammoss.ballSpeed * FROST_KITS.silentDive.airtime, b.z + 5);
+    press(h, 'qPressed', 0, -1, 4);
+    expect(hero.leapDur).toBeGreaterThan(0);
+    let guard = 0;
+    while (hero.leapDur > 0 && guard++ < 120) {
+      expect(mammossBallView(e)!.turned).toBe(false);
+      tick(h, FIXED_DT);
+    }
+    expect(mammossBallView(e)!.turned).toBe(true);
+  });
+
+  it("the snow hare's burst turns it", () => {
+    const { h, e } = rolling(45, ['glinthare', 'hushowl', 'mammoss']);
+    const b = mammossBallView(e)!;
+    placeHero(h, b.x - 1, b.z + 2);
+    press(h, 'qPressed', 0, 1, 4);
+    expect(h.game.frostKits.hares).toHaveLength(1);
+    expect(mammossBallView(e)!.turned).toBe(false);
+    h.game.frostKits.hares[0]!.remaining = 0;
+    tick(h, FIXED_DT);
+    expect(mammossBallView(e)!.turned).toBe(true);
+  });
+
+  it('a ball a hero has turned rolls through the heroes without hurting them', () => {
+    for (const turned of [true, false]) {
+      const { h, e } = rolling(46);
+      h.game.god = false;
+      const b = mammossBallView(e)!;
+      const hero = h.game.activeHero();
+      if (turned) {
+        boltAtBall(h, e, 77);
+        // Between the ball and the Mammoss it now rolls home to.
+        placeHero(h, (b.x + e.x) / 2, b.z);
+      } else {
+        placeHero(h, b.x - 1.5, b.z);
+      }
+      hero.invuln = 0;
+      tick(h, 0.6);
+      expect(h.game.stats.damageTakenBySource.ball ?? 0).toBe(turned ? 0 : TUNING.enemies.mammoss.ballDamage);
+    }
   });
 
   const leave: [string, (h: Harness, e: EnemyState) => void][] = [

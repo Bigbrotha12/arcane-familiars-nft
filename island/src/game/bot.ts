@@ -8,7 +8,6 @@ import type { CaveThreatOut, CrystalTargetOut } from './caves/bot-caves.ts';
 import { isCaveEnemy } from './caves/enemies.ts';
 import { emberThreatForEnemy } from './ember/bot-kits.ts';
 import type { EmberThreatOut } from './ember/bot-kits.ts';
-import { frostThreatForEnemy } from './frost/bot-kits.ts';
 import type { FrostThreatOut } from './frost/bot-kits.ts';
 import {
   collectFrostQueenThreats,
@@ -18,7 +17,9 @@ import {
   frostPlan,
   frostQueenThreatAt,
   frostUpdatePlan,
+  frostWildThreat,
   frostWouldWaverFrozen,
+  isFrostWild,
 } from './frost/bot-frost.ts';
 import { nextHitHeavy } from './frost/blocks.ts';
 import {
@@ -192,7 +193,8 @@ function evaluateThreats(game: Game, hero: HeroState, bot: BotState): void {
       addThreat(bot, emberThreatScratch.time, emberThreatScratch.dirX, emberThreatScratch.dirZ, key);
       continue;
     }
-    if (frostThreatForEnemy(game, e, hero, frostThreatScratch)) {
+    if (isFrostWild(e)) {
+      if (!frostWildThreat(game, e, hero, frostThreatScratch)) continue;
       const key = frostThreatScratch.sub ? `${keyBase}:${frostThreatScratch.sub}` : keyBase;
       addThreat(bot, frostThreatScratch.time, frostThreatScratch.dirX, frostThreatScratch.dirZ, key);
       continue;

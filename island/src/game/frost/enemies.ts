@@ -52,6 +52,7 @@ interface FrostEnemyState {
   ballFakeId: number;
   /** The ball rolls back at its own Mammoss. */
   ballHome: boolean;
+  ballTurned: boolean;
   /** Casts that already turned this ball. */
   ballCasts: Set<number>;
   ballView: MammossBallView;
@@ -59,6 +60,8 @@ interface FrostEnemyState {
 
 export interface MammossBallView {
   active: boolean;
+  /** A hero has turned it: it no longer hurts the heroes. */
+  turned?: boolean;
   x: number;
   z: number;
   dir: number;
@@ -101,8 +104,9 @@ function stateOf(game: Game, e: EnemyState): FrostEnemyState {
       ballFxT: 0,
       ballFakeId: -(100000 + e.id),
       ballHome: false,
+      ballTurned: false,
       ballCasts: new Set(),
-      ballView: { active: false, x: 0, z: 0, dir: 0, travelled: 0, radius: 0 },
+      ballView: { active: false, turned: false, x: 0, z: 0, dir: 0, travelled: 0, radius: 0 },
     };
     enemyStates.set(e, s);
   }
@@ -237,6 +241,18 @@ function startBound(game: Game, e: EnemyState, st: FrostEnemyState, hx: number, 
   st.gStage = 0;
   setAnim(e.anim, 'windup', T.boundTelegraph);
   sfx(game, 'warn', e.x, e.z, 0.45);
+}
+
+/** Landing spot of the bound at `index` and the seconds until it, or false when that bound is not coming. */
+export function glinthareBound(e: EnemyState, index: number, out: { x: number; z: number; time: number }): boolean {
+  const st = enemyStates.get(e);
+  if (!st || e.wild !== 'glinthare' || e.state !== 'charge' || e.attackKind !== 'bound') return false;
+  if (index < st.gStage || index > 2) return false;
+  const T = TUNING.enemies.glinthare;
+  out.x = st.gx[index]!;
+  out.z = st.gz[index]!;
+  out.time = Math.max(0, T.boundTelegraph + T.boundGap * index - st.gT);
+  return true;
 }
 
 function boundLand(game: Game, e: EnemyState, st: FrostEnemyState, index: number): void {
@@ -613,6 +629,7 @@ function beginRoll(game: Game, e: EnemyState, st: FrostEnemyState): void {
   st.ballHitHero = false;
   st.ballFxT = 0;
   st.ballHome = false;
+  st.ballTurned = false;
   st.ballCasts.clear();
   let list = rollers.get(game);
   if (!list) rollers.set(game, (list = []));
@@ -652,6 +669,7 @@ function deflectBall(game: Game, e: EnemyState, st: FrostEnemyState, castId: num
     }
   }
   st.ballHome = best === null;
+  st.ballTurned = true;
   const target = best ?? e;
   const dir = Math.atan2(target.x - st.ballX, target.z - st.ballZ);
   st.ballDir = dir;
@@ -678,7 +696,25 @@ function zoneDeflects(
   return false;
 }
 
+function strikeDeflects(game: Game, e: EnemyState, st: FrostEnemyState, br: number): boolean {
+  const strikes = game.frostKits.strikes;
+  if (!strikes) return false;
+  for (let i = 0; i < strikes.length; i++) {
+    const s = strikes[i]!;
+    if (s.at !== game.time) continue;
+    const dx = st.ballX - s.x;
+    const dz = st.ballZ - s.z;
+    const d = Math.hypot(dx, dz);
+    if (d > s.radius + br) continue;
+    // Point blank the cone has no sides, the same as for enemies.
+    if (d > br + TUNING.heroRadius + 0.35 && Math.abs(angleDiff(s.yaw, Math.atan2(dx, dz))) > s.halfAngle) continue;
+    if (deflectBall(game, e, st, s.castId)) return true;
+  }
+  return false;
+}
+
 function heroBallHit(game: Game, e: EnemyState, st: FrostEnemyState, dt: number, br: number): boolean {
+  if (strikeDeflects(game, e, st, br)) return true;
   const h = game.activeHero();
   if (h.down) return false;
   // A dashing or leaping hero bowls through the ball as well.
@@ -775,7 +811,7 @@ function updateMammossCharge(game: Game, e: EnemyState, dt: number): void {
     });
   }
   const h = game.activeHero();
-  if (!st.ballHitHero && !h.down && dist(h.x, h.z, nx, nz) <= br + h.radius * 0.5) {
+  if (!st.ballTurned && !st.ballHitHero && !h.down && dist(h.x, h.z, nx, nz) <= br + h.radius * 0.5) {
     st.ballHitHero = true;
     damageHero(game, h, T.ballDamage, 'ball', {
       dirX: ux,
@@ -809,6 +845,7 @@ export function mammossBallView(e: EnemyState): MammossBallView | null {
   if (!st || st.kind !== 'mammoss') return null;
   const v = st.ballView;
   v.active = st.ballActive && isRolling(e);
+  v.turned = st.ballTurned;
   v.x = st.ballX;
   v.z = st.ballZ;
   v.dir = st.ballDir;

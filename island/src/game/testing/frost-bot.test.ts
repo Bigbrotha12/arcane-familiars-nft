@@ -3,9 +3,10 @@ import { Game } from '../sim.ts';
 import { createInputFrame } from '../entities.ts';
 import type { EnemyState, InputFrame } from '../entities.ts';
 import type { PlayableId } from '../../core/contracts.ts';
-import { PLAYABLES, HERO_ORDER } from '../tuning.ts';
+import { PLAYABLES, HERO_ORDER, TUNING } from '../tuning.ts';
 import { createBot, botThink } from '../bot.ts';
 import type { BotState } from '../bot.ts';
+import { frostWildThreat } from '../frost/bot-frost.ts';
 import { FROST } from '../stages/frost.ts';
 import { FROST_ISLETS } from '../../world/frost/layout.ts';
 import type { FrostRule } from '../frost/rule.ts';
@@ -108,6 +109,33 @@ describe('frost bot plays the rule', () => {
     const bot = createBot(21, true);
     advance(h, bot, 6, () => sentinel.state === 'slide' || (game.boss as unknown as { crown: number }).crown < 3);
     expect(sentinel.state === 'slide' || (game.boss as unknown as { crown: number }).crown < 3).toBe(true);
+  });
+
+  it('sees the bounds of a hare in the circle it stands in, and only those still to come', () => {
+    const h = makeFrost(91, 1);
+    const c = h.game.isletCenter(1);
+    placeHero(h, c.x, c.z);
+    const hero = h.game.activeHero();
+    const e = h.game.spawnEnemy('glinthare', c.x + 5, c.z);
+    e.graceT = 0;
+    e.state = 'circle';
+    e.attackCd = 0;
+    h.game.god = true;
+    h.game.stepFixed(1 / 60);
+    expect(e.state).toBe('charge');
+    const T = TUNING.enemies.glinthare;
+    const out = { time: 0, dirX: 0, dirZ: 0, sub: 0 };
+    // The last bound of the zigzag lands on the hero.
+    expect(frostWildThreat(h.game, e, hero, out)).toBe(true);
+    expect(out.time).toBeLessThanOrEqual(T.boundTelegraph + T.boundGap * 2);
+    expect(out.time).toBeGreaterThan(0.5);
+    expect(Math.hypot(out.dirX, out.dirZ)).toBeCloseTo(1, 5);
+    placeHero(h, c.x - 6, c.z);
+    expect(frostWildThreat(h.game, e, hero, out)).toBe(false);
+    placeHero(h, c.x, c.z);
+    for (let i = 0; i < 90; i++) h.game.stepFixed(1 / 60);
+    expect(e.state).toBe('recovery');
+    expect(frostWildThreat(h.game, e, hero, out)).toBe(false);
   });
 
   it('walks to the nearest warm circle during Long Winter', () => {

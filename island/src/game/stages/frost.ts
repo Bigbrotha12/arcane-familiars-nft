@@ -48,36 +48,43 @@ const FROST_ARENAS: Record<1 | 2 | 3, ArenaDef> = {
       {
         formation: 'arc',
         entries: [
-          { wild: 'glinthare', count: 3, gap: 0.6, delay: 0.8 },
-          { wild: 'fernhop', count: 2, gap: 0.5, delay: 1.3 },
+          { wild: 'glinthare', count: 3, gap: 0.55, delay: 0.8 },
+          { wild: 'fernhop', count: 2, gap: 0.55, delay: 1.2 },
         ],
       },
       {
         formation: 'behind',
         entries: [
           { wild: 'glinthare', count: 3, gap: 0.55, delay: 0.8 },
-          { wild: 'fernhop', count: 4, gap: 0.45, delay: 1.3 },
+          { wild: 'fernhop', count: 3, gap: 0.55, delay: 1.2 },
         ],
       },
       {
         formation: 'centerFar',
         entries: [
-          { wild: 'glinthare', count: 4, gap: 0.55, delay: 0.8 },
-          { wild: 'fernhop', count: 5, gap: 0.4, delay: 1.15 },
+          { wild: 'glinthare', count: 3, gap: 0.55, delay: 0.8 },
+          { wild: 'fernhop', count: 3, gap: 0.55, delay: 1.2 },
         ],
       },
       {
         formation: 'ring',
         entries: [
-          { wild: 'glinthare', count: 4, gap: 0.55, delay: 0.8 },
-          { wild: 'fernhop', count: 5, gap: 0.4, delay: 1.15 },
+          { wild: 'glinthare', count: 3, gap: 0.55, delay: 0.8 },
+          { wild: 'fernhop', count: 3, gap: 0.55, delay: 1.2 },
+        ],
+      },
+      {
+        formation: 'pincer',
+        entries: [
+          { wild: 'glinthare', count: 3, gap: 0.55, delay: 0.8 },
+          { wild: 'fernhop', count: 3, gap: 0.55, delay: 1.2 },
         ],
       },
       {
         formation: 'behind',
         entries: [
-          { wild: 'glinthare', count: 4, gap: 0.55, delay: 0.8 },
-          { wild: 'fernhop', count: 4, gap: 0.4, delay: 1.15 },
+          { wild: 'glinthare', count: 3, gap: 0.55, delay: 0.8 },
+          { wild: 'fernhop', count: 3, gap: 0.55, delay: 1.2 },
         ],
       },
     ],
@@ -88,36 +95,43 @@ const FROST_ARENAS: Record<1 | 2 | 3, ArenaDef> = {
       {
         formation: 'arc',
         entries: [
-          { wild: 'hushowl', count: 2, gap: 0.7, delay: 0.8 },
-          { wild: 'glinthare', count: 3, gap: 0.6, delay: 1.3 },
+          { wild: 'hushowl', count: 2, gap: 0.55, delay: 0.8 },
+          { wild: 'glinthare', count: 3, gap: 0.55, delay: 1.2 },
         ],
       },
       {
         formation: 'pincer',
         entries: [
-          { wild: 'hushowl', count: 2, gap: 0.65, delay: 0.8 },
-          { wild: 'glinthare', count: 4, gap: 0.55, delay: 1.3 },
+          { wild: 'hushowl', count: 2, gap: 0.55, delay: 0.8 },
+          { wild: 'glinthare', count: 4, gap: 0.55, delay: 1.2 },
         ],
       },
       {
         formation: 'behind',
         entries: [
-          { wild: 'hushowl', count: 3, gap: 0.6, delay: 0.8 },
-          { wild: 'glinthare', count: 4, gap: 0.55, delay: 1.25 },
+          { wild: 'hushowl', count: 3, gap: 0.55, delay: 0.8 },
+          { wild: 'glinthare', count: 3, gap: 0.55, delay: 1.2 },
         ],
       },
       {
         formation: 'centerFar',
         entries: [
-          { wild: 'hushowl', count: 3, gap: 0.6, delay: 0.8 },
-          { wild: 'glinthare', count: 5, gap: 0.5, delay: 1.2 },
+          { wild: 'hushowl', count: 2, gap: 0.55, delay: 0.8 },
+          { wild: 'glinthare', count: 4, gap: 0.55, delay: 1.2 },
+        ],
+      },
+      {
+        formation: 'ring',
+        entries: [
+          { wild: 'hushowl', count: 3, gap: 0.55, delay: 0.8 },
+          { wild: 'glinthare', count: 3, gap: 0.55, delay: 1.2 },
         ],
       },
       {
         formation: 'random',
         entries: [
-          { wild: 'hushowl', count: 4, gap: 0.55, delay: 0.8 },
-          { wild: 'glinthare', count: 5, gap: 0.5, delay: 1.15 },
+          { wild: 'hushowl', count: 3, gap: 0.55, delay: 0.8 },
+          { wild: 'glinthare', count: 3, gap: 0.55, delay: 1.2 },
         ],
       },
     ],
@@ -129,54 +143,62 @@ const FROST_ARENAS: Record<1 | 2 | 3, ArenaDef> = {
         formation: 'behind',
         entries: [
           { wild: 'glinthare', count: 2, gap: 0.55, delay: 0.8 },
-          { wild: 'hushowl', count: 3, gap: 0.6, delay: 1.1 },
-          { wild: 'mammoss', count: 2, gap: 0.6, delay: 1.5 },
+          { wild: 'hushowl', count: 1, gap: 0.55, delay: 1.2 },
+          { wild: 'mammoss', count: 2, gap: 0.55, delay: 1.6 },
         ],
       },
       {
         formation: 'pincer',
         entries: [
           { wild: 'glinthare', count: 2, gap: 0.55, delay: 0.8 },
-          { wild: 'hushowl', count: 2, gap: 0.6, delay: 1.15 },
-          { wild: 'mammoss', count: 2, gap: 0.6, delay: 1.45 },
+          { wild: 'hushowl', count: 1, gap: 0.55, delay: 1.2 },
+          { wild: 'mammoss', count: 2, gap: 0.55, delay: 1.6 },
         ],
       },
       {
         formation: 'centerFar',
         entries: [
-          { wild: 'glinthare', count: 3, gap: 0.5, delay: 0.8 },
-          { wild: 'hushowl', count: 3, gap: 0.55, delay: 1.1 },
-          { wild: 'mammoss', count: 2, gap: 0.6, delay: 1.45 },
+          { wild: 'glinthare', count: 2, gap: 0.55, delay: 0.8 },
+          { wild: 'hushowl', count: 2, gap: 0.55, delay: 1.2 },
+          { wild: 'mammoss', count: 1, gap: 0.55, delay: 1.6 },
         ],
       },
       {
         formation: 'elite',
         entries: [
-          { wild: 'glinthare', count: 1, gap: 0.6, delay: 0.8, elite: true },
-          { wild: 'hushowl', count: 1, gap: 0.6, delay: 1.2, elite: true },
-          { wild: 'mammoss', count: 1, gap: 0.6, delay: 1.6, elite: true },
-          { wild: 'glinthare', count: 2, gap: 0.5, delay: 2.1 },
+          { wild: 'glinthare', count: 1, gap: 0.55, delay: 0.8, elite: true },
+          { wild: 'hushowl', count: 1, gap: 0.55, delay: 1.2, elite: true },
+          { wild: 'mammoss', count: 1, gap: 0.55, delay: 1.6, elite: true },
+          { wild: 'glinthare', count: 1, gap: 0.55, delay: 2.0 },
           { wild: 'hushowl', count: 1, gap: 0.55, delay: 2.4 },
-          { wild: 'mammoss', count: 1, gap: 0.6, delay: 2.8 },
+          { wild: 'mammoss', count: 1, gap: 0.55, delay: 2.8 },
         ],
       },
       {
         formation: 'ring',
         entries: [
-          { wild: 'glinthare', count: 3, gap: 0.5, delay: 0.8 },
-          { wild: 'hushowl', count: 3, gap: 0.55, delay: 1.1 },
-          { wild: 'mammoss', count: 2, gap: 0.6, delay: 1.4 },
+          { wild: 'glinthare', count: 2, gap: 0.55, delay: 0.8 },
+          { wild: 'hushowl', count: 1, gap: 0.55, delay: 1.2 },
+          { wild: 'mammoss', count: 2, gap: 0.55, delay: 1.6 },
         ],
       },
       {
         formation: 'behind',
         entries: [
-          { wild: 'glinthare', count: 1, gap: 0.6, delay: 0.8, elite: true },
-          { wild: 'hushowl', count: 1, gap: 0.6, delay: 1.2, elite: true },
-          { wild: 'mammoss', count: 1, gap: 0.6, delay: 1.6, elite: true },
-          { wild: 'glinthare', count: 2, gap: 0.5, delay: 2.1 },
+          { wild: 'glinthare', count: 2, gap: 0.55, delay: 0.8 },
+          { wild: 'hushowl', count: 2, gap: 0.55, delay: 1.2 },
+          { wild: 'mammoss', count: 1, gap: 0.55, delay: 1.6 },
+        ],
+      },
+      {
+        formation: 'elite',
+        entries: [
+          { wild: 'glinthare', count: 1, gap: 0.55, delay: 0.8, elite: true },
+          { wild: 'hushowl', count: 1, gap: 0.55, delay: 1.2, elite: true },
+          { wild: 'mammoss', count: 1, gap: 0.55, delay: 1.6, elite: true },
+          { wild: 'glinthare', count: 1, gap: 0.55, delay: 2.0 },
           { wild: 'hushowl', count: 1, gap: 0.55, delay: 2.4 },
-          { wild: 'mammoss', count: 1, gap: 0.6, delay: 2.8 },
+          { wild: 'mammoss', count: 1, gap: 0.55, delay: 2.8 },
         ],
       },
     ],
@@ -190,7 +212,7 @@ const FROST_DEF: StageDef = {
   isletNames: ['The Still Gate', 'Quiet Slope', 'Bellwind Pass', 'The Mirror Shelf', 'The Winter Court'],
   layout: [FROST_ISLETS[0]!, FROST_ISLETS[1]!, FROST_ISLETS[2]!, FROST_ISLETS[3]!, FROST_ISLETS[4]!],
   arenas: FROST_ARENAS,
-  tokens: [3, 3, 4],
+  tokens: [4, 4, 5],
   wilds: ['glinthare', 'hushowl', 'mammoss'],
   enemyHpMul: 1,
   boss: FROST_QUEEN,

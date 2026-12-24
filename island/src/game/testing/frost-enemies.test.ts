@@ -408,7 +408,7 @@ describe('Frost wild familiars', () => {
     expect(e.y).toBe(0);
   });
 
-  it('Hushowl hits exactly its locked circle for 16 and a dodge avoids the dive', () => {
+  it('Hushowl hits exactly its locked circle for 18 and a dodge avoids the dive', () => {
     const h = makeGame(122);
     const c = h.game.isletCenter(1);
     const hero = h.game.activeHero();
@@ -439,7 +439,7 @@ describe('Frost wild familiars', () => {
     expect(e2.state).toBe('recovery');
   });
 
-  it('Mammoss marks a 1.2 s line, rolls its ball at ballSpeed and hits the hero once for 15', () => {
+  it('Mammoss marks a 1.2 s line, rolls its ball at ballSpeed and hits the hero once for 17', () => {
     const h = makeGame(131);
     const c = h.game.isletCenter(1);
     const hero = h.game.activeHero();
@@ -733,10 +733,10 @@ describe('Frost stage ring', () => {
       for (const w of def.waves) for (const e of w.entries) n += e.count;
       return n;
     };
-    expect(FROST.arenas[1].waves).toHaveLength(5);
-    expect(FROST.arenas[2].waves).toHaveLength(5);
-    expect(FROST.arenas[3].waves).toHaveLength(6);
-    expect([total(FROST.arenas[1]), total(FROST.arenas[2]), total(FROST.arenas[3])]).toEqual([38, 35, 43]);
+    expect(FROST.arenas[1].waves).toHaveLength(6);
+    expect(FROST.arenas[2].waves).toHaveLength(6);
+    expect(FROST.arenas[3].waves).toHaveLength(7);
+    expect([total(FROST.arenas[1]), total(FROST.arenas[2]), total(FROST.arenas[3])]).toEqual([35, 35, 37]);
     const wildsOf = (islet: 1 | 2 | 3): Set<string> => {
       const set = new Set<string>();
       for (const w of FROST.arenas[islet].waves) for (const e of w.entries) set.add(e.wild);
@@ -749,8 +749,8 @@ describe('Frost stage ring', () => {
     FROST.arenas[3].waves.forEach((w, i) => {
       if (w.entries.some((e) => e.elite)) eliteWaves.push(i + 1);
     });
-    expect(eliteWaves).toEqual([4, 6]);
-    for (const wi of [3, 5]) {
+    expect(eliteWaves).toEqual([4, 7]);
+    for (const wi of [3, 6]) {
       const wave = FROST.arenas[3].waves[wi]!;
       const elites = wave.entries.filter((e) => e.elite);
       for (const e of elites) expect(e.count).toBe(1);

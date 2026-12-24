@@ -1,6 +1,6 @@
 import type { BossState, EnemyState, HeroState } from '../entities.ts';
 import type { Game } from '../sim.ts';
-import { PLAYABLES } from '../tuning.ts';
+import { PLAYABLES, TUNING } from '../tuning.ts';
 import { pickSoftLockTarget, attackUsefulRange } from '../targeting.ts';
 import type { Targetable } from '../targeting.ts';
 import type { AimProp } from '../stages/types.ts';
@@ -13,6 +13,9 @@ import { getFrostRule } from './shared.ts';
 import type { BlockView } from './shared.ts';
 import { RULE_TUNING } from './tuning-rule.ts';
 import { QUEEN_TUNING } from './tuning-enemies.ts';
+import { glinthareBound, mammossBallView } from './enemies.ts';
+import { frostThreatForEnemy } from './bot-kits.ts';
+import type { FrostThreatOut } from './bot-kits.ts';
 
 export type FrostPlanKind = 'none' | 'snowman' | 'launch' | 'sentinel' | 'winter' | 'mark' | 'charge' | 'heal';
 
@@ -157,6 +160,34 @@ export function collectFrostQueenThreats(game: Game, b: BossState, hero: HeroSta
     }
   }
   return n;
+}
+
+export function isFrostWild(e: EnemyState): boolean {
+  return e.wild === 'glinthare' || e.wild === 'hushowl' || e.wild === 'mammoss';
+}
+
+const boundScratch = { x: 0, z: 0, time: 0 };
+
+/** What the bot has to dodge from a frost wild familiar, following the hare's bounds and snowballs a hero has turned. */
+export function frostWildThreat(game: Game, e: EnemyState, hero: HeroState, out: FrostThreatOut): boolean {
+  if (e.wild === 'mammoss' && mammossBallView(e)?.turned) return false;
+  if (e.wild === 'glinthare' && e.state === 'charge') {
+    const reach = TUNING.enemies.glinthare.boundRadius + hero.radius * 0.5 + 0.1;
+    for (let i = 0; i < 3; i++) {
+      if (!glinthareBound(e, i, boundScratch)) continue;
+      const dx = hero.x - boundScratch.x;
+      const dz = hero.z - boundScratch.z;
+      const d = Math.hypot(dx, dz);
+      if (d > reach) continue;
+      out.dirX = d > 1e-4 ? dx / d : Math.cos(e.attackDir);
+      out.dirZ = d > 1e-4 ? dz / d : -Math.sin(e.attackDir);
+      out.time = boundScratch.time;
+      out.sub = 1 + i;
+      return true;
+    }
+    return false;
+  }
+  return frostThreatForEnemy(game, e, hero, out);
 }
 
 let lockGame: Game | null = null;

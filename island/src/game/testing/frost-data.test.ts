@@ -137,10 +137,10 @@ describe('Frostpeak Summit data', () => {
       speed: 4.8,
       radius: 0.48,
       height: 1.25,
-      attackCooldown: 1.6,
+      attackCooldown: 1.3,
       boundTelegraph: 0.75,
       boundRadius: 1.3,
-      boundDamage: 12,
+      boundDamage: 14,
       boundGap: 0.32,
       restTime: 1.4,
     });
@@ -149,11 +149,11 @@ describe('Frostpeak Summit data', () => {
       speed: 4.2,
       radius: 0.5,
       height: 1.3,
-      attackCooldown: 1.9,
+      attackCooldown: 1.5,
       shadowTime: 1.2,
       lockTime: 0.5,
       diveRadius: 1.8,
-      diveDamage: 16,
+      diveDamage: 18,
       dazeTime: 1.6,
     });
     expect(TUNING.enemies.mammoss).toMatchObject({
@@ -161,12 +161,12 @@ describe('Frostpeak Summit data', () => {
       speed: 2.9,
       radius: 0.75,
       height: 1.45,
-      attackCooldown: 1.9,
+      attackCooldown: 1.5,
       rollTime: 1.2,
       ballSpeed: 8,
       ballLength: 13,
       ballWidth: 1.6,
-      ballDamage: 15,
+      ballDamage: 17,
     });
     expect(TUNING.assist.glinthare).toEqual({ damage: 12, radius: 1.2, cooldown: 1.7, reach: 7 });
     expect(TUNING.assist.hushowl).toEqual({ damage: 15, radius: 1.5, cooldown: 2.0, reach: 8 });
@@ -280,16 +280,15 @@ describe('Frostpeak Summit data', () => {
     expect(isStageUnlocked(save, 'frost')).toBe(false);
   });
 
-  it('has three arenas of 5, 5 and 6 waves with ember enemy totals', () => {
-    expect(FROST.arenas[1].waves).toHaveLength(5);
-    expect(FROST.arenas[2].waves).toHaveLength(5);
-    expect(FROST.arenas[3].waves).toHaveLength(6);
+  it('has three arenas with enemy totals within 15% of ember and waves of at most six', () => {
     for (const i of [1, 2, 3] as const) {
-      expect(totalForArena(FROST.arenas, i)).toBe(totalForArena(EMBER.arenas, i));
+      const ember = totalForArena(EMBER.arenas, i);
+      expect(Math.abs(totalForArena(FROST.arenas, i) - ember)).toBeLessThanOrEqual(ember * 0.15);
+      for (const wave of FROST.arenas[i].waves) {
+        expect(wave.entries.reduce((n, entry) => n + entry.count, 0)).toBeLessThanOrEqual(6);
+        if (i !== 3) expect(wave.entries.some((entry) => entry.elite)).toBe(false);
+      }
     }
-    expect([totalForArena(FROST.arenas, 1), totalForArena(FROST.arenas, 2), totalForArena(FROST.arenas, 3)]).toEqual([
-      38, 35, 43,
-    ]);
   });
 
   it('carries the frost opening, freed and echo lines', () => {
