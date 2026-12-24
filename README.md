@@ -15,6 +15,8 @@ befriend the wild ones. Plays with keyboard, gamepad or touch, no download or si
 └── scripts/    # Site build, deploy check, sprite helpers
 ```
 
+The codex at `/codex` takes its numbers from the game's source at build time (`island/src/codex/`), so building the site also installs the game's packages.
+
 The site is static. Progress is saved in the player's browser, so there is no backend.
 
 ## Development

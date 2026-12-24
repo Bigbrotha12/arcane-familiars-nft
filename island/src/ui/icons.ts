@@ -65,6 +65,10 @@ export type IconName =
   | 'boonBramblePact'
   | 'boonPrismHeart'
   | 'boonChainSpark'
+  | 'boonLongEcho'
+  | 'boonEchoChamber'
+  | 'boonCaveIn'
+  | 'boonLanternHeart'
   | 'boonSlowGlass'
   | 'boonBigBang'
   | 'boonFireWalker'
@@ -187,6 +191,14 @@ const PATHS: Record<IconName, string> = {
     '<path d="M12 20.2s-7-4.1-7-9.1A4.1 4.1 0 0 1 12 8.4a4.1 4.1 0 0 1 7 2.7c0 5-7 9.1-7 9.1z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 10.2l2.2 3.2L12 16.6l-2.2-3.2z" fill="#FFF8F0"/><path d="M3 4.2l2.3 2.3M21 4.2l-2.3 2.3M12 1.6v2.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
   boonChainSpark:
     '<path d="M9.2 14.8l5.6-5.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M7.8 16.2l-1.7 1.7a3.1 3.1 0 0 1-4.4-4.4l3.2-3.2a3.1 3.1 0 0 1 4.4 0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" transform="translate(1.8 0)"/><path d="M16.2 7.8l1.7-1.7a3.1 3.1 0 0 1 4.4 4.4l-3.2 3.2a3.1 3.1 0 0 1-4.4 0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" transform="translate(-1.8 0)"/><path d="M12.4 3.8l-2.8 5.4h3.1l-1 4.9 3.9-6.1h-3.1l1.1-4.2z" fill="currentColor" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/>',
+  boonLongEcho:
+    '<path d="M7 6.2l3.2 4.4-1.4 8.6H5.2l-1.4-8.6z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M14 8.6a7 7 0 0 1 0 8" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2"/><path d="M17.4 6.2a11 11 0 0 1 0 12.8" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" opacity=".75"/><path d="M20.8 4a15 15 0 0 1 0 17.2" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" opacity=".5"/>',
+  boonEchoChamber:
+    '<path d="M12 12L4.6 5M12 12l7.4-7M12 12l-7.4 7M12 12l7.4 7" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2"/><circle cx="4.4" cy="4.8" r="2.3" fill="currentColor"/><circle cx="19.6" cy="4.8" r="2.3" fill="currentColor"/><circle cx="4.4" cy="19.2" r="2.3" fill="currentColor"/><circle cx="19.6" cy="19.2" r="2.3" fill="currentColor"/><path d="M12 7.2l3.6 4.8-3.6 4.8L8.4 12z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 9.8l1.6 2.2-1.6 2.2-1.6-2.2z" fill="#FFF8F0"/>',
+  boonCaveIn:
+    '<path d="M2.6 2.8h18.8l-3 4.2-2.2-1.2L12 16.4 8 5.8 5.4 7.4z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M6 20.6l2.4-2M18 20.6l-2.4-2M12 21.4v-1.6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1"/><path d="M4.6 12.2v3M19.4 12.2v3" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" opacity=".6"/>',
+  boonLanternHeart:
+    '<path d="M8.4 5.6a3.6 3.6 0 0 1 7.2 0" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/><path d="M6.4 6.8h11.2l1.4 12.4H5z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 16.4s-3.8-2.1-3.8-4.6a2.1 2.1 0 0 1 3.8-1.2 2.1 2.1 0 0 1 3.8 1.2c0 2.5-3.8 4.6-3.8 4.6z" fill="#FFF8F0"/><path d="M5.6 21.6h12.8" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/><path d="M2 11.4l1.4.4M22 11.4l-1.4.4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" opacity=".7"/>',
   boonSlowGlass:
     '<path d="M6.4 2.8h11.2v2.4c0 2.1-2.2 4-5.6 6.2 3.4 2.2 5.6 4.1 5.6 6.2v2.6H6.4v-2.6c0-2.1 2.2-4 5.6-6.2-3.4-2.2-5.6-4.1-5.6-6.2V2.8z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M9.2 5.4h5.6c-.9 1.4-2.8 2.6-2.8 4.1 0 1.3 1.9 2.5 2.8 3.9H9.2c.9-1.4 2.8-2.6 2.8-3.9 0-1.5-1.9-2.7-2.8-4.1z" fill="#FFF8F0" opacity=".82"/><path d="M12 7.2v2.6l1.7 1" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 14.2l1.4 2.2 2.2 1.1-2.4.5-1.2 1.6-1.1-1.8-1.8-.6 1.8-.8z" fill="currentColor" opacity=".8"/>',
   boonBigBang:

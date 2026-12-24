@@ -42,7 +42,7 @@ export const COMBO_BOOK: readonly ComboDef[] = [
     id: 'firestorm',
     name: 'Firestorm',
     elements: ['fire', 'wind'],
-    description: 'A whirl that pulls enemies together and sets them on fire.',
+    description: 'A whirl that pulls enemies together and sets the ones in the middle on fire.',
   },
   {
     id: 'maelstrom',

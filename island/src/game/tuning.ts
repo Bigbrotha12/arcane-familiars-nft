@@ -112,6 +112,8 @@ export interface ComboStep {
   range: number;
   arc: number;
   lunge: number;
+  /** Multiplies the damage of the bolt this step fires. */
+  boltMul?: number;
 }
 
 export interface DartFan {
@@ -355,9 +357,9 @@ export const HEROES: Record<PlayableId, HeroDef> = {
     height: 1.3,
     melee: false,
     combo: [
-      { windup: 0.14, active: 0.06, recovery: 0.49, damage: 10, range: 0, arc: 0, lunge: 0 },
-      { windup: 0.14, active: 0.06, recovery: 0.49, damage: 10, range: 0, arc: 0, lunge: 0 },
-      { windup: 0.14, active: 0.06, recovery: 0.49, damage: 17, range: 0, arc: 0, lunge: 0 },
+      { windup: 0.14, active: 0.06, recovery: 0.49, damage: 0, range: 0, arc: 0, lunge: 0 },
+      { windup: 0.14, active: 0.06, recovery: 0.49, damage: 0, range: 0, arc: 0, lunge: 0 },
+      { windup: 0.14, active: 0.06, recovery: 0.49, damage: 0, range: 0, arc: 0, lunge: 0, boltMul: 1.7 },
     ],
     bolt: { damage: 10, speed: 19, range: 11.5, homing: 2.4, radius: 0.32 },
     q: 'Foxfire Trio',
@@ -1465,39 +1467,28 @@ export const BOON_DEFS: BoonDef[] = [
 
 export const BOON_BY_ID: Record<string, BoonDef> = Object.fromEntries(BOON_DEFS.map((b) => [b.id, b]));
 
-/** Boons whose trigger needs a particular starter kit are only offered when that kit is on the team. */
+/** Boons that only work through one familiar's own moves. */
+export const BOON_KITS: Readonly<Record<string, readonly PlayableId[]>> = {
+  hearth: ['cinderKit'],
+  shootingStars: ['cometPup'],
+  cometTail: ['cometPup'],
+  undertow: ['rippleDrake'],
+  riptide: ['rippleDrake'],
+};
+
+/** Boons that need familiars of certain elements, whichever they are. */
+export const BOON_ELEMENTS: Readonly<Record<string, readonly Element[]>> = {
+  wildfire: ['fire'],
+  steamEngine: ['fire', 'water'],
+  supercell: ['water', 'light'],
+};
+
+/** Boons are only offered to a team that can set them off. */
 export function boonUsefulForTeam(id: string, team: readonly PlayableId[]): boolean {
-  const has = (pid: PlayableId): boolean => team.includes(pid);
-  switch (id) {
-    case 'wildfire':
-    case 'hearth':
-      return has('cinderKit');
-    case 'undertow':
-    case 'riptide':
-      return has('rippleDrake');
-    case 'shootingStars':
-    case 'cometTail':
-      return has('cometPup');
-    case 'steamEngine':
-      return has('cinderKit') && has('rippleDrake');
-    case 'supercell':
-      return has('rippleDrake') && has('cometPup');
-    case 'longEcho':
-    case 'echoChamber':
-    case 'caveIn':
-    case 'lanternHeart':
-    case 'slowGlass':
-    case 'bigBang':
-    case 'fireWalker':
-    case 'glassblower':
-    case 'curlingStone':
-    case 'avalanche':
-    case 'deepFreeze':
-    case 'coldSnap':
-      return true;
-    default:
-      return true;
-  }
+  return (
+    (BOON_KITS[id] ?? []).every((kit) => team.includes(kit)) &&
+    (BOON_ELEMENTS[id] ?? []).every((element) => team.some((member) => HEROES[member].element === element))
+  );
 }
 
 export const BOON_PREFS = [

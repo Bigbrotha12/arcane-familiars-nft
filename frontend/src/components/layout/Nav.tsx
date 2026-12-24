@@ -14,7 +14,15 @@ function Nav(): JSX.Element {
           <span className="font-display text-xl font-semibold text-text-primary">Arcane Familiars</span>
         </Link>
 
-        <PlayLink size="sm">Play</PlayLink>
+        <div className="flex items-center gap-sm sm:gap-md">
+          <Link
+            to="/codex"
+            className="rounded-sm px-2 py-2.5 font-body text-base font-semibold text-text-primary transition-colors hover:text-accent-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-primary"
+          >
+            Codex
+          </Link>
+          <PlayLink size="sm">Play</PlayLink>
+        </div>
       </div>
     </nav>
   );

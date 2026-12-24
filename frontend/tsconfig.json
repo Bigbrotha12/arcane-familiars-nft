@@ -14,7 +14,8 @@
     "allowImportingTsExtensions": true,
     "noEmit": true,
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "three": ["../island/node_modules/@types/three"]
     },
     "types": ["vite/client"]
   },

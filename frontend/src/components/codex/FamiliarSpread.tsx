@@ -1,0 +1,203 @@
+import { Link } from 'react-router-dom';
+import {
+  ELEMENTS,
+  amount,
+  codex,
+  comboPath,
+  type AbilityPage,
+  type AllyPage,
+  type FamiliarPage,
+  type StageId,
+  type WildPage,
+} from './codex';
+import { Drawing, Facts, Gem, Tick, inkOf } from './bits';
+import GroundPlan from './GroundPlan';
+import { useMarks } from './hooks';
+import Plate from './Plate';
+import StatLines from './StatLines';
+import TimeRail from './TimeRail';
+
+const place = (id: StageId) => codex.places.find((p) => p.id === id)!;
+
+function Ability({ ability }: { ability: AbilityPage }): JSX.Element {
+  return (
+    <section className="cx-leaf cx-ability">
+      <header>
+        <Drawing className="cx-ability-icon" svg={ability.icon} />
+        <h2>{ability.name}</h2>
+        <kbd aria-label={`${ability.slot} key`}>{ability.slot}</kbd>
+      </header>
+      <p>{ability.description}</p>
+      <p>{ability.detail}</p>
+      <div className="cx-ability-work">
+        <GroundPlan diagram={ability.diagram} />
+        <Facts facts={ability.facts} />
+      </div>
+    </section>
+  );
+}
+
+function Attack({ page }: { page: FamiliarPage }): JSX.Element {
+  const { attack } = page;
+  const noun = attack.kind === 'melee' ? 'Swing' : 'Shot';
+  return (
+    <section className="cx-leaf cx-attack">
+      <h2>Attack</h2>
+      <p>{attack.description}</p>
+      <TimeRail attack={attack} noun={noun} />
+      {attack.damageNote && <p className="cx-aside">{attack.damageNote}</p>}
+      <div className="cx-ability-work">
+        <GroundPlan diagram={attack.diagram} />
+        <Facts facts={attack.facts} />
+      </div>
+      <p className="cx-key">
+        One square is one metre, seen from above.{' '}
+        <span>
+          <i data-who="self" /> {page.name}
+        </span>{' '}
+        <span>
+          <i data-who="foe" /> an enemy
+        </span>
+      </p>
+    </section>
+  );
+}
+
+function Partners({ page }: { page: FamiliarPage }): JSX.Element {
+  const marks = useMarks();
+  return (
+    <section>
+      <h2>Combos</h2>
+      <p>
+        Hit an enemy with {codex.elements[page.element].label.toLowerCase()}, swap within {amount(codex.markSeconds)}{' '}
+        seconds and hit it again with another element.
+      </p>
+      <ul className="cx-partners">
+        {ELEMENTS.filter((el) => el !== page.element).map((el) => {
+          const combo = codex.combos.find((c) => c.elements.includes(el) && c.elements.includes(page.element))!;
+          return (
+            <li key={el} style={inkOf(el)}>
+              <Gem element={el} />
+              <span>with {codex.elements[el].label.toLowerCase()}</span>
+              <Link to={comboPath(combo.elements)}>{combo.name}</Link>
+              {marks?.combos.has(combo.id) && <Tick label="Found" />}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function Bench({ page }: { page: FamiliarPage }): JSX.Element {
+  const helpful = codex.powers.filter((p) => p.helps?.includes(page.id)).length;
+  return (
+    <section>
+      <h2>When you play someone else</h2>
+      <p>On your team it rests at the back, and lands with a small burst when you swap it in.</p>
+      <Facts facts={codex.bench} />
+      <p className="cx-aside">
+        <Link to={`/codex/powers?for=${page.slug}`}>
+          {helpful > 0 ? `${helpful} power-ups made for ${page.name}` : `Power-ups that help ${page.name}`}
+        </Link>
+      </p>
+    </section>
+  );
+}
+
+function Wild({ wild }: { wild: WildPage }): JSX.Element {
+  const { found, fights, answer, facts } = wild;
+  return (
+    <section>
+      <h2>In the wild</h2>
+      <p>{fights}</p>
+      <p>{answer}</p>
+      <Facts facts={facts} />
+      <h3>Where to find it</h3>
+      <ul className="cx-found">
+        {found.map((f) => (
+          <li key={f.stage}>
+            <Link to={`/codex/places/${place(f.stage).slug}`}>{place(f.stage).name}</Link>
+            <span>{f.islets.join(', ')}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Taming({ page, ally }: { page: FamiliarPage; ally: AllyPage }): JSX.Element {
+  return (
+    <section>
+      <h2>How to tame it</h2>
+      <p>
+        Bring its health down until it wavers and glows. Then stop hitting, stand beside it and hold the tame button. It
+        wavers only once, so be ready.
+      </p>
+      <Facts facts={codex.taming} />
+      <h3>For the rest of the run</h3>
+      <p>
+        A {page.name} you have just tamed also comes along and fights beside you. {ally.does}
+      </p>
+      <Facts facts={ally.facts} />
+    </section>
+  );
+}
+
+function FamiliarSpread({ page }: { page: FamiliarPage }): JSX.Element {
+  const marks = useMarks();
+  const number = codex.familiars.indexOf(page) + 1;
+  return (
+    <article className="cx-sheet cx-spread" style={inkOf(page.element)}>
+      <div className="cx-opening">
+        <div className="cx-leaf cx-first">
+          <header className="cx-name">
+            <h1 tabIndex={-1}>{page.name}</h1>
+            <p>
+              <Gem element={page.element} /> {codex.elements[page.element].label}. {page.role}.{' '}
+              {page.home ? `Home: ${place(page.home).name}.` : 'With you from the start.'}
+            </p>
+          </header>
+          <Plate page={page}>
+            {marks?.tamed.has(page.id) && (
+              <p className="cx-stamp">
+                <span>Befriended</span>
+              </p>
+            )}
+          </Plate>
+          <p className="cx-folio">
+            Plate {number} of {codex.familiars.length}
+          </p>
+        </div>
+        <div className="cx-leaf">
+          <p className="cx-voice">{page.intro}</p>
+          <h2 className="cx-stats-title">Among all {codex.familiars.length}</h2>
+          <StatLines page={page} />
+        </div>
+      </div>
+      <div className="cx-opening">
+        <Attack page={page} />
+        <Ability ability={page.abilities[0]} />
+      </div>
+      <div className="cx-opening">
+        <Ability ability={page.abilities[1]} />
+        <div className="cx-leaf">
+          <Partners page={page} />
+          <Bench page={page} />
+        </div>
+      </div>
+      {page.wild && page.ally && (
+        <div className="cx-opening">
+          <div className="cx-leaf">
+            <Wild wild={page.wild} />
+          </div>
+          <div className="cx-leaf">
+            <Taming page={page} ally={page.ally} />
+          </div>
+        </div>
+      )}
+    </article>
+  );
+}
+
+export default FamiliarSpread;

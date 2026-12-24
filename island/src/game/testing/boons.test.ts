@@ -116,6 +116,14 @@ describe('team-aware boon offers', () => {
     }
     for (const dead of ['supercell', 'shootingStars', 'cometTail']) expect(seen.has(dead)).toBe(false);
   });
+
+  it('offers element boons to any familiars of those elements', () => {
+    expect(boonUsefulForTeam('wildfire', ['foxfire', 'fernhop', 'zephyrPip'])).toBe(true);
+    expect(boonUsefulForTeam('steamEngine', ['foxfire', 'kettletoad', 'fernhop'])).toBe(true);
+    expect(boonUsefulForTeam('steamEngine', ['foxfire', 'geodig', 'fernhop'])).toBe(false);
+    expect(boonUsefulForTeam('supercell', ['driftshell', 'glinthare', 'fernhop'])).toBe(true);
+    expect(boonUsefulForTeam('hearth', ['foxfire', 'kettletoad', 'fernhop'])).toBe(false);
+  });
 });
 
 describe('boon rules', () => {

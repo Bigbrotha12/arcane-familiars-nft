@@ -159,7 +159,11 @@ export const PLAYABLES: Record<PlayableId, PlayableInfo> = {
     speed: STATS.cometPup.speed,
     attack: 'Three-hit combo that also throws a short-range light shard.',
     q: { name: 'Comet Dive', icon: 'dive', desc: 'Leap at your target and slam down. Electrifies puddles.' },
-    e: { name: 'Star Guard', icon: 'shield', desc: 'Shield the whole team for a moment and bounce shots back.' },
+    e: {
+      name: 'Star Guard',
+      icon: 'shield',
+      desc: 'A shield that bounces shots back for a moment, whoever you swap to.',
+    },
   },
   rippleDrake: {
     id: 'rippleDrake',
