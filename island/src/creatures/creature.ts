@@ -13,7 +13,7 @@ export interface LoadedCreature {
   asset: CreatureAsset;
   geometry: THREE.BufferGeometry;
   profile: CreatureProfile;
-  /** Set for the sculpted, painted version. */
+  /** Set for the sculpted, painted versions. */
   detail?: DetailedModel;
 }
 
@@ -53,10 +53,6 @@ function ss(a: number, b: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
-function approxEq(a: number, b: number): boolean {
-  return Math.abs(a - b) < 1e-4;
-}
-
 interface ExtraInstance {
   role: string;
   mesh: THREE.Mesh | THREE.SkinnedMesh;
@@ -64,6 +60,174 @@ interface ExtraInstance {
   baseQuat: THREE.Quaternion;
   basePos: THREE.Vector3;
   def: ExtraDef;
+}
+
+interface GroundSamples {
+  pos: Float32Array;
+  joints: Uint16Array;
+  weights: Float32Array;
+  footCount: number;
+  posePos: Float32Array;
+  poseJoints: Uint16Array;
+  poseWeights: Float32Array;
+}
+
+const groundSamples = new WeakMap<THREE.BufferGeometry, GroundSamples>();
+
+/** The vertices that decide where a pose touches the ground: soles first, then a spread over the body. */
+function groundSamplesOf(loaded: LoadedCreature): GroundSamples {
+  const { geometry } = loaded.detail ?? loaded;
+  let samples = groundSamples.get(geometry);
+  if (!samples) {
+    samples = pickGroundSamples(loaded);
+    groundSamples.set(geometry, samples);
+  }
+  return samples;
+}
+
+function pickGroundSamples(loaded: LoadedCreature): GroundSamples {
+  const { attributes } = (loaded.detail ?? loaded).geometry;
+  const posAttr = attributes.position as THREE.BufferAttribute;
+  const jAttr = attributes.skinIndex as THREE.BufferAttribute;
+  const wAttr = attributes.skinWeight as THREE.BufferAttribute;
+  const total = posAttr.count;
+  const pawBoneSet = new Set<number>();
+  for (let i = 0; i < loaded.asset.bones.length; i++) {
+    if (loaded.asset.bones[i].name.endsWith('Paw')) pawBoneSet.add(i);
+  }
+  const pawVerts = new Map<number, number[]>();
+  for (let i = 0; i < total; i++) {
+    let strongest = 0,
+      bestW = -1;
+    for (let k = 0; k < 4; k++) {
+      const w = wAttr.getComponent(i, k);
+      if (w > bestW) {
+        bestW = w;
+        strongest = k;
+      }
+    }
+    const ji = jAttr.getComponent(i, strongest);
+    if (pawBoneSet.has(ji)) {
+      let arr = pawVerts.get(ji);
+      if (!arr) {
+        arr = [];
+        pawVerts.set(ji, arr);
+      }
+      arr.push(i);
+    }
+  }
+  const pick: number[] = [];
+  for (const arr of pawVerts.values()) {
+    const byY = arr.slice().sort((a, b) => posAttr.getY(a) - posAttr.getY(b));
+    for (let i = 0; i < Math.min(byY.length, 16); i++) pick.push(byY[i]);
+    const byZ = arr.slice().sort((a, b) => posAttr.getZ(a) - posAttr.getZ(b));
+    for (let i = 0; i < Math.min(byZ.length, 6); i++) pick.push(byZ[i]);
+    for (let i = 0; i < Math.min(byZ.length, 6); i++) pick.push(byZ[byZ.length - 1 - i]);
+    const byX = arr.slice().sort((a, b) => posAttr.getX(a) - posAttr.getX(b));
+    for (let i = 0; i < Math.min(byX.length, 4); i++) pick.push(byX[i]);
+    for (let i = 0; i < Math.min(byX.length, 4); i++) pick.push(byX[byX.length - 1 - i]);
+  }
+  const footCount = pick.length;
+  const strideTarget = loaded.profile.height > 2 ? 1600 : 480;
+  const step = Math.max(1, Math.floor(total / strideTarget));
+  for (let i = 0; i < total; i += step) pick.push(i);
+  let minX = Infinity,
+    maxX = -Infinity,
+    minY = Infinity,
+    maxY = -Infinity,
+    minZ = Infinity,
+    maxZ = -Infinity;
+  let iMinX = 0,
+    iMaxX = 0,
+    iMinY = 0,
+    iMaxY = 0,
+    iMinZ = 0,
+    iMaxZ = 0;
+  for (let i = 0; i < total; i++) {
+    const x = posAttr.getX(i),
+      y = posAttr.getY(i),
+      z = posAttr.getZ(i);
+    if (x < minX) {
+      minX = x;
+      iMinX = i;
+    }
+    if (x > maxX) {
+      maxX = x;
+      iMaxX = i;
+    }
+    if (y < minY) {
+      minY = y;
+      iMinY = i;
+    }
+    if (y > maxY) {
+      maxY = y;
+      iMaxY = i;
+    }
+    if (z < minZ) {
+      minZ = z;
+      iMinZ = i;
+    }
+    if (z > maxZ) {
+      maxZ = z;
+      iMaxZ = i;
+    }
+  }
+  pick.push(iMinX, iMaxX, iMinY, iMaxY, iMinZ, iMaxZ);
+  const n = pick.length;
+  const sp = new Float32Array(n * 3);
+  const sj = new Uint16Array(n * 4);
+  const sw = new Float32Array(n * 4);
+  for (let s = 0; s < n; s++) {
+    const i = pick[s];
+    sp[s * 3] = posAttr.getX(i);
+    sp[s * 3 + 1] = posAttr.getY(i);
+    sp[s * 3 + 2] = posAttr.getZ(i);
+    for (let k = 0; k < 4; k++) {
+      sj[s * 4 + k] = jAttr.getComponent(i, k);
+      sw[s * 4 + k] = wAttr.getComponent(i, k);
+    }
+  }
+  const poseStride = Math.max(1, Math.floor(total / 2200));
+  const poseCount = Math.ceil(total / poseStride);
+  const psp = new Float32Array(poseCount * 3);
+  const psj = new Uint16Array(poseCount * 4);
+  const psw = new Float32Array(poseCount * 4);
+  let pi = 0;
+  for (let i = 0; i < total; i += poseStride) {
+    psp[pi * 3] = posAttr.getX(i);
+    psp[pi * 3 + 1] = posAttr.getY(i);
+    psp[pi * 3 + 2] = posAttr.getZ(i);
+    for (let k = 0; k < 4; k++) {
+      psj[pi * 4 + k] = jAttr.getComponent(i, k);
+      psw[pi * 4 + k] = wAttr.getComponent(i, k);
+    }
+    pi++;
+  }
+  return {
+    pos: sp,
+    joints: sj,
+    weights: sw,
+    footCount,
+    posePos: psp,
+    poseJoints: psj,
+    poseWeights: psw,
+  };
+}
+
+const viewport = { w: 1, h: 1 };
+let viewportWatched = false;
+
+function measureViewport(): void {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  viewport.w = Math.max(1, window.innerWidth * dpr);
+  viewport.h = Math.max(1, window.innerHeight * dpr);
+}
+
+function watchViewport(): void {
+  if (viewportWatched) return;
+  viewportWatched = true;
+  measureViewport();
+  window.addEventListener('resize', measureViewport);
 }
 
 export class CreatureViewImpl implements CreatureView {
@@ -98,15 +262,13 @@ export class CreatureViewImpl implements CreatureView {
   private blight = 0;
   private dissolve = 0;
   private queenStillness = 0.7;
-  private lastViewW = 0;
-  private lastViewH = 0;
   private disposed = false;
   private readonly detailed: boolean;
 
   constructor(id: CreatureId, loaded: LoadedCreature) {
     this.id = id;
     this.asset = loaded.asset;
-    this.detailed = !!loaded.detail;
+    this.detailed = !!loaded.detail && !loaded.detail.light;
     this.profile = loaded.profile;
     this.height = loaded.asset.height;
     this.radius = loaded.asset.radius;
@@ -161,127 +323,9 @@ export class CreatureViewImpl implements CreatureView {
     this.bodyMesh = body;
 
     this.animator = new Animator(this.profile.style, this.height, bones, boneMap);
-    {
-      const { attributes } = (loaded.detail ?? loaded).geometry;
-      const posAttr = attributes.position as THREE.BufferAttribute;
-      const jAttr = attributes.skinIndex as THREE.BufferAttribute;
-      const wAttr = attributes.skinWeight as THREE.BufferAttribute;
-      const total = posAttr.count;
-      const pawBoneSet = new Set<number>();
-      for (let i = 0; i < this.asset.bones.length; i++) {
-        if (this.asset.bones[i].name.endsWith('Paw')) pawBoneSet.add(i);
-      }
-      const pawVerts = new Map<number, number[]>();
-      for (let i = 0; i < total; i++) {
-        let strongest = 0,
-          bestW = -1;
-        for (let k = 0; k < 4; k++) {
-          const w = wAttr.getComponent(i, k);
-          if (w > bestW) {
-            bestW = w;
-            strongest = k;
-          }
-        }
-        const ji = jAttr.getComponent(i, strongest);
-        if (pawBoneSet.has(ji)) {
-          let arr = pawVerts.get(ji);
-          if (!arr) {
-            arr = [];
-            pawVerts.set(ji, arr);
-          }
-          arr.push(i);
-        }
-      }
-      const pick: number[] = [];
-      for (const arr of pawVerts.values()) {
-        const byY = arr.slice().sort((a, b) => posAttr.getY(a) - posAttr.getY(b));
-        for (let i = 0; i < Math.min(byY.length, 16); i++) pick.push(byY[i]);
-        const byZ = arr.slice().sort((a, b) => posAttr.getZ(a) - posAttr.getZ(b));
-        for (let i = 0; i < Math.min(byZ.length, 6); i++) pick.push(byZ[i]);
-        for (let i = 0; i < Math.min(byZ.length, 6); i++) pick.push(byZ[byZ.length - 1 - i]);
-        const byX = arr.slice().sort((a, b) => posAttr.getX(a) - posAttr.getX(b));
-        for (let i = 0; i < Math.min(byX.length, 4); i++) pick.push(byX[i]);
-        for (let i = 0; i < Math.min(byX.length, 4); i++) pick.push(byX[byX.length - 1 - i]);
-      }
-      const footCount = pick.length;
-      const strideTarget = this.profile.height > 2 ? 1600 : 480;
-      const step = Math.max(1, Math.floor(total / strideTarget));
-      for (let i = 0; i < total; i += step) pick.push(i);
-      let minX = Infinity,
-        maxX = -Infinity,
-        minY = Infinity,
-        maxY = -Infinity,
-        minZ = Infinity,
-        maxZ = -Infinity;
-      let iMinX = 0,
-        iMaxX = 0,
-        iMinY = 0,
-        iMaxY = 0,
-        iMinZ = 0,
-        iMaxZ = 0;
-      for (let i = 0; i < total; i++) {
-        const x = posAttr.getX(i),
-          y = posAttr.getY(i),
-          z = posAttr.getZ(i);
-        if (x < minX) {
-          minX = x;
-          iMinX = i;
-        }
-        if (x > maxX) {
-          maxX = x;
-          iMaxX = i;
-        }
-        if (y < minY) {
-          minY = y;
-          iMinY = i;
-        }
-        if (y > maxY) {
-          maxY = y;
-          iMaxY = i;
-        }
-        if (z < minZ) {
-          minZ = z;
-          iMinZ = i;
-        }
-        if (z > maxZ) {
-          maxZ = z;
-          iMaxZ = i;
-        }
-      }
-      pick.push(iMinX, iMaxX, iMinY, iMaxY, iMinZ, iMaxZ);
-      const n = pick.length;
-      const sp = new Float32Array(n * 3);
-      const sj = new Uint16Array(n * 4);
-      const sw = new Float32Array(n * 4);
-      for (let s = 0; s < n; s++) {
-        const i = pick[s];
-        sp[s * 3] = posAttr.getX(i);
-        sp[s * 3 + 1] = posAttr.getY(i);
-        sp[s * 3 + 2] = posAttr.getZ(i);
-        for (let k = 0; k < 4; k++) {
-          sj[s * 4 + k] = jAttr.getComponent(i, k);
-          sw[s * 4 + k] = wAttr.getComponent(i, k);
-        }
-      }
-      this.animator.setGroundSamples(sp, sj, sw, footCount);
-      const poseStride = Math.max(1, Math.floor(total / 2200));
-      const poseCount = Math.ceil(total / poseStride);
-      const psp = new Float32Array(poseCount * 3);
-      const psj = new Uint16Array(poseCount * 4);
-      const psw = new Float32Array(poseCount * 4);
-      let pi = 0;
-      for (let i = 0; i < total; i += poseStride) {
-        psp[pi * 3] = posAttr.getX(i);
-        psp[pi * 3 + 1] = posAttr.getY(i);
-        psp[pi * 3 + 2] = posAttr.getZ(i);
-        for (let k = 0; k < 4; k++) {
-          psj[pi * 4 + k] = jAttr.getComponent(i, k);
-          psw[pi * 4 + k] = wAttr.getComponent(i, k);
-        }
-        pi++;
-      }
-      this.animator.setPoseGroundSamples(psp, psj, psw);
-    }
+    const ground = groundSamplesOf(loaded);
+    this.animator.setGroundSamples(ground.pos, ground.joints, ground.weights, ground.footCount);
+    this.animator.setPoseGroundSamples(ground.posePos, ground.poseJoints, ground.poseWeights);
 
     const headIdx = boneMap.get('head')!;
     const headRest = this.asset.bones[headIdx].rest;
@@ -387,6 +431,7 @@ export class CreatureViewImpl implements CreatureView {
       this.state.queenCrown = 3;
       this.animator.setStillness(this.queenStillness);
     }
+    watchViewport();
     this.updateViewport();
   }
 
@@ -460,15 +505,8 @@ export class CreatureViewImpl implements CreatureView {
   }
 
   private updateViewport(): void {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = window.innerWidth * dpr;
-    const h = window.innerHeight * dpr;
-    if (!approxEq(w, this.lastViewW) || !approxEq(h, this.lastViewH)) {
-      this.lastViewW = w;
-      this.lastViewH = h;
-      this.state.viewW = Math.max(1, w);
-      this.state.viewH = Math.max(1, h);
-    }
+    this.state.viewW = viewport.w;
+    this.state.viewH = viewport.h;
   }
 
   private updateSmears(): void {
@@ -478,6 +516,7 @@ export class CreatureViewImpl implements CreatureView {
     let bite = 0;
     let claw = 0;
     let clawTwist = 0;
+    const spits = this.profile.style === 'drake';
     if (anim === 'attack1') {
       clawSide = 1;
       claw = ss(0.28, 0.38, u) * (1 - ss(0.46, 0.62, u));
@@ -490,8 +529,8 @@ export class CreatureViewImpl implements CreatureView {
       bite = ss(0.28, 0.37, u) * (1 - ss(0.46, 0.64, u));
     }
     const sc = this.res.smearScale;
-    this.smearClawL.visible = clawSide === -1 && claw > 0.01;
-    this.smearClawR.visible = clawSide === 1 && claw > 0.01;
+    this.smearClawL.visible = !spits && clawSide === -1 && claw > 0.01;
+    this.smearClawR.visible = !spits && clawSide === 1 && claw > 0.01;
     this.smearBite.visible = bite > 0.01;
     if (claw > 0.01 && clawSide !== 0) {
       const m = clawSide === 1 ? this.smearClawR : this.smearClawL;

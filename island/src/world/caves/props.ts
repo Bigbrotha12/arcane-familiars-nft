@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { NOISE_TEXTURE_UNIFORM } from '../noiseTexture.ts';
 import type { CaveIsletDef } from './layout.ts';
 import {
   CAVE_ISLET_DEFS,
@@ -1417,6 +1418,7 @@ function createPoolsMesh(
     side: THREE.DoubleSide,
     fog: true,
     uniforms: {
+      uNoiseTex: NOISE_TEXTURE_UNIFORM,
       ...THREE.UniformsLib.fog,
       uTime: CAVES_UNIFORMS.uTime,
       uCenter: CAVES_UNIFORMS.uCenter,

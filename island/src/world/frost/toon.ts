@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { NOISE_TEXTURE_UNIFORM } from '../noiseTexture.ts';
 import { focusConeGLSL, focusFadeGLSL, getGradientMap } from '../toon.ts';
 import { FROST_UNIFORMS, frostBloomUniformDecl, frostFunctions, frostNoiseGLSL, glslHex } from './uniforms.ts';
 
@@ -57,6 +58,7 @@ export function createFrostToonMaterial(opts: FrostToonOptions = {}): THREE.Mesh
   if (glowAttr) mat.defines = { ...(mat.defines ?? {}), FROST_AGLOW: 1 };
 
   mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uNoiseTex = NOISE_TEXTURE_UNIFORM;
     shader.uniforms.uTime = FROST_UNIFORMS.uTime;
     shader.uniforms.uClock = FROST_UNIFORMS.uClock;
     shader.uniforms.uCenter = FROST_UNIFORMS.uCenter;

@@ -17,6 +17,7 @@ import {
   BackSide,
   DoubleSide,
   AdditiveBlending,
+  type Texture,
 } from 'three';
 import type { CreatureId, CreatureView, AudioSystem, PlayableId, StageId, WildId } from './core/contracts.ts';
 import { ELEMENT_COLOR } from './core/contracts.ts';
@@ -26,6 +27,7 @@ import type { StageDef } from './game/stages/types.ts';
 import type { StageViews, ViewDeps } from './view/common.ts';
 import type { CrystalStair } from './view/stair.ts';
 import { createStage } from './stage/index.ts';
+import { frameIsDue } from './stage/resolution.ts';
 import { createVfx } from './vfx/index.ts';
 import { createAudio } from './audio/index.ts';
 import { createUi, type UiWithControls } from './ui/index.ts';
@@ -1347,17 +1349,40 @@ function disposeStageViews(): void {
   wayOnwardShown = false;
 }
 
+/** One of each creature the stage uses. Keeping them alive keeps their buffers, textures and shaders on the GPU. */
+let castInWaiting: CreatureView[] = [];
+
+function readyCast(ids: Iterable<CreatureId>): void {
+  const old = castInWaiting;
+  castInWaiting = Array.from(ids, (id) => createCreature(id));
+  for (const view of old) view.dispose();
+}
+
 async function warmShaders(): Promise<void> {
   const renderer = stage.renderer as unknown as {
     compileAsync?: (scene: unknown, camera: unknown) => Promise<unknown>;
   };
   if (typeof renderer.compileAsync !== 'function') return;
+  const cast = new Group();
+  for (const view of castInWaiting) cast.add(view.root);
+  stage.scene.add(cast);
   try {
     stage.scene.updateMatrixWorld(true);
     stage.camera.updateMatrixWorld(true);
-    await renderer.compileAsync(stage.scene, stage.camera);
+    const compiled = renderer.compileAsync(stage.scene, stage.camera);
+    cast.removeFromParent();
+    cast.traverse((o) => {
+      const { uniforms } = ((o as Mesh).material ?? {}) as Partial<ShaderMaterial>;
+      for (const u of Object.values(uniforms ?? {})) {
+        if ((u.value as Texture | null)?.isTexture) stage.renderer.initTexture(u.value as Texture);
+      }
+    });
+    await compiled;
   } catch (err) {
     console.warn('shader warm-up skipped', err);
+  } finally {
+    cast.removeFromParent();
+    cast.clear();
   }
 }
 
@@ -1406,6 +1431,7 @@ async function prepareStage(def: StageDef, signal?: AbortSignal): Promise<void> 
   await createSharedViews(def.id, token);
   if (stale()) return;
   void audio.setMusicSet(def.music);
+  readyCast(ids);
   await warmShaders();
 }
 
@@ -1698,6 +1724,10 @@ async function boot(): Promise<void> {
         h.vz = 0;
         return { x: c.x, z: c.z };
       },
+      debugGround(kind: 'ignite' | 'soak', dx = 2, dz = 0, radius = 2): void {
+        const h = run?.game?.activeHero();
+        if (h) world[kind](h.x + dx, h.z + dz, radius);
+      },
       debugPlace(x: number, z: number): void {
         const h = run?.game?.activeHero();
         if (!h) return;
@@ -1801,6 +1831,7 @@ async function boot(): Promise<void> {
       last = now;
       return;
     }
+    if (!frameIsDue(now, last)) return;
     const rawDt = Math.min(0.05, Math.max(0, (now - last) / 1000));
     last = now;
     const simDt = stage.begin(rawDt);

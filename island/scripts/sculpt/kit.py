@@ -382,11 +382,11 @@ class Sculpt:
         bm.to_mesh(me)
         bm.free()
 
-    def unwrap(self, focus=None):
+    def unwrap(self, focus=None, margin=0.002):
         """`focus(centres)` picks the faces that get half as much texture again."""
         bpy.ops.object.mode_set(mode='EDIT')
         bpy.ops.mesh.select_all(action='SELECT')
-        bpy.ops.uv.smart_project(angle_limit=1.25, island_margin=0.0025, area_weight=0.6, correct_aspect=False)
+        bpy.ops.uv.smart_project(angle_limit=1.25, island_margin=margin * 1.25, area_weight=0.6, correct_aspect=False)
         bpy.ops.object.mode_set(mode='OBJECT')
         me = self.ob.data
         c = np.empty(len(me.polygons) * 3, dtype=F)
@@ -398,7 +398,7 @@ class Sculpt:
         if focus is not None:
             uv[focus(c.reshape(-1, 3))] *= 1.5
         uvs.foreach_set('uv', uv.ravel())
-        self.pack()
+        self.pack(margin)
         # An island can lie over itself where fur folds: give the upper layer islands of its own.
         for _ in range(4):
             folded = self.rasterise(1024)[2]
@@ -409,13 +409,13 @@ class Sculpt:
             uvs.foreach_get('uv', uv.reshape(-1))
             uv[folded] += (3, 0)
             uvs.foreach_set('uv', uv.ravel())
-            self.pack()
+            self.pack(margin)
 
-    def pack(self):
+    def pack(self, margin):
         bpy.ops.object.mode_set(mode='EDIT')
         bpy.ops.mesh.select_all(action='SELECT')
         bpy.ops.uv.select_all(action='SELECT')
-        bpy.ops.uv.pack_islands(margin=0.002, rotate=True, scale=True)
+        bpy.ops.uv.pack_islands(margin=margin, rotate=True, scale=True)
         bpy.ops.object.mode_set(mode='OBJECT')
 
     # ---- weights -----------------------------------------------------------------------------------------------
@@ -477,7 +477,7 @@ class Sculpt:
 
     # ---- texture -----------------------------------------------------------------------------------------------
 
-    def rasterise(self, size):
+    def rasterise(self, size, lift=0.0):
         me = self.ob.data
         nt = len(me.polygons)
         uv = np.empty(nt * 6, dtype=F)
@@ -510,9 +510,11 @@ class Sculpt:
             um, vm = u[m][:, None], v[m][:, None]
             q = tri[t, 0] * (1 - um - vm) + tri[t, 1] * um + tri[t, 2] * vm
             inside = ((u > 0) & (v > 0) & (u + v < 1))[m] & got[gy[m], gx[m]]
-            if inside.any() and (np.linalg.norm(pos[gy[m], gx[m]][inside] - q[inside], axis=1) > 0.012).any():
+            if inside.any() and (np.linalg.norm(pos[gy[m], gx[m]][inside] - q[inside], axis=1) > 0.012 + lift).any():
                 folded.append(t)
                 continue
+            if lift:
+                q = q + unit(np.cross(tri[t, 1] - tri[t, 0], tri[t, 2] - tri[t, 0])) * lift
             pos[gy[m], gx[m]] = q
             got[gy[m], gx[m]] = True
         return pos, got, folded
@@ -526,9 +528,9 @@ class Sculpt:
             total += w
         return shut / total
 
-    def paint(self, size, colour):
+    def paint(self, size, colour, lift=0.0):
         t0 = time.time()
-        pos, got, folded = self.rasterise(size)
+        pos, got, folded = self.rasterise(size, lift)
         if folded:
             print('still folded:', len(folded), 'faces')
         p = pos[got]
@@ -536,7 +538,8 @@ class Sculpt:
         step = 60000
 
         def patch(i):
-            q = p[i : i + step]
+            # A thinned mesh cuts corners: start outside it and paint what lies on the sculpt beneath.
+            q = self.to_surface(p[i : i + step], 3 if lift else 2)
             rgba[i : i + step] = colour(q, self.normal(q))
 
         share_out(range(0, len(p), step), patch)
@@ -570,12 +573,57 @@ class Sculpt:
         me.loops.foreach_get('vertex_index', vi)
         return co - np.array(origin, dtype=F), self.normal(co, 0.004), vi
 
-    def export(self, folder, cell, triangles, size, colour, extra=None, flame=None, focus=None):
+    def export(self, folder, cell, triangles, size, colour, extra=None, flame=None, focus=None, game=None):
+        """`game` = (folder, triangles, size, extra): writes the light version too, thinned from the same mesh.
+        With `folder` None only that one is written."""
         fire = flame[0].shell(cell * 1.15, triangles // 5, flame[1]) if flame else None
         bpy.ops.object.select_all(action='SELECT')
         bpy.ops.object.delete()
         self.mesh(cell, triangles)
-        self.unwrap(focus)
+        if folder:
+            self.write(folder, size, colour, extra, fire, flame, focus)
+        if not game:
+            return
+        folder, triangles, size, extra = game
+        self.thin(triangles)
+        if flame:
+            fire = self.thin_shell(*fire, 420)
+        self.write(folder, size, colour, extra, fire, flame, focus, margin=0.004, lift=0.008)
+
+    def thin(self, triangles):
+        me = self.ob.data
+        m = self.ob.modifiers.new('thin', 'DECIMATE')
+        m.ratio = min(1.0, triangles / len(me.polygons))
+        bpy.context.view_layer.objects.active = self.ob
+        bpy.ops.object.modifier_apply(modifier=m.name)
+        while self.ob.data.uv_layers:
+            self.ob.data.uv_layers.remove(self.ob.data.uv_layers[0])
+        self.ob.data.uv_layers.new()
+        print('thinned to', len(self.ob.data.vertices), 'verts', len(self.ob.data.polygons), 'tris')
+
+    def thin_shell(self, co, _nrm, vi, triangles):
+        me = bpy.data.meshes.new('flame')
+        me.from_pydata(co.tolist(), [], vi.reshape(-1, 3).tolist())
+        ob = bpy.data.objects.new('flame', me)
+        bpy.context.collection.objects.link(ob)
+        bpy.context.view_layer.objects.active = ob
+        m = ob.modifiers.new('thin', 'DECIMATE')
+        m.ratio = min(1.0, triangles / len(me.polygons))
+        bpy.ops.object.modifier_apply(modifier=m.name)
+        me = ob.data
+        out = np.empty(len(me.vertices) * 3, dtype=F)
+        me.vertices.foreach_get('co', out)
+        nrm = np.empty(len(me.vertices) * 3, dtype=F)
+        me.vertices.foreach_get('normal', nrm)
+        idx = np.empty(len(me.polygons) * 3, dtype=np.int32)
+        me.loops.foreach_get('vertex_index', idx)
+        bpy.data.objects.remove(ob)
+        self.ob.select_set(True)
+        bpy.context.view_layer.objects.active = self.ob
+        return out.reshape(-1, 3), nrm.reshape(-1, 3), idx
+
+    def write(self, folder, size, colour, extra, fire, flame, focus, margin=0.002, lift=0.0):
+        self.unwrap(focus, margin)
         me = self.ob.data
         nt = len(me.polygons)
         co = np.empty(len(me.vertices) * 3, dtype=F)
@@ -610,7 +658,7 @@ class Sculpt:
             meta['flame'] = {'at': list(flame[1]), 'vertexCount': len(fire[0]), 'indexCount': len(fire[2])}
         meta['bounds'] = {'min': co.min(0).tolist(), 'max': co.max(0).tolist()}
         json.dump(meta, open(f'{folder}/{self.id}.json', 'w'))
-        img = self.paint(size, colour)
+        img = self.paint(size, colour, lift)
         im = bpy.data.images.new('paint', size, size, alpha=True)
         im.alpha_mode = 'CHANNEL_PACKED'
         im.pixels.foreach_set(img.ravel())

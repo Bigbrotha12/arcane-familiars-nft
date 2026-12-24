@@ -362,14 +362,20 @@ export class Particles {
     this.activeCount = count;
     this.geometry.instanceCount = count;
     if (count > 0) {
-      this.aPos.needsUpdate = true;
-      this.aSize.needsUpdate = true;
-      this.aRot.needsUpdate = true;
-      this.aColA.needsUpdate = true;
-      this.aColB.needsUpdate = true;
-      this.aColC.needsUpdate = true;
-      this.aParams.needsUpdate = true;
-      this.aExtra.needsUpdate = true;
+      for (const attr of [
+        this.aPos,
+        this.aSize,
+        this.aRot,
+        this.aColA,
+        this.aColB,
+        this.aColC,
+        this.aParams,
+        this.aExtra,
+      ]) {
+        attr.clearUpdateRanges();
+        attr.addUpdateRange(0, count * attr.itemSize);
+        attr.needsUpdate = true;
+      }
     }
   }
 

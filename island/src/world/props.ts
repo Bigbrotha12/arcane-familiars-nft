@@ -1857,6 +1857,10 @@ export function createProps(defs: readonly IsletDef[], quality: 'high' | 'low'):
       shadowMesh.castShadow = true;
       shadowMesh.receiveShadow = false;
       shadowMesh.name = `leafshadow_${def.index}`;
+      const shadowCount = shadowGeo.index ? shadowGeo.index.count : shadowGeo.attributes.position.count;
+      shadowGeo.setDrawRange(0, 0);
+      shadowMesh.onBeforeShadow = () => shadowGeo.setDrawRange(0, shadowCount);
+      shadowMesh.onAfterShadow = () => shadowGeo.setDrawRange(0, 0);
       root.add(shadowMesh);
     }
 

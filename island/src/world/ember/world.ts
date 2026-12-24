@@ -162,6 +162,7 @@ export function createEmberWorld(quality: 'high' | 'low'): WorldView {
     if (active || wasActive[i] || forceUpload) {
       f.packTexture(surfaceDatas[i]!);
       surfaceTextures[i]!.needsUpdate = true;
+      terrain[i]!.surfaceLive.value = surfaceDatas[i]!.some((v) => v > 0) ? 1 : 0;
     }
     wasActive[i] = active;
   };

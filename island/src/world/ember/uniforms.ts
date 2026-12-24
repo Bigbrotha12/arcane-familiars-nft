@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { valueNoiseGLSL } from '../noiseTexture.ts';
 import { EMBER_ISLET_DEFS } from './layout.ts';
 
 export const EMBER_COLORS = {
@@ -110,27 +111,7 @@ float emberHash21(vec2 p) {
   p += dot(p, p + 45.32);
   return fract(p.x * p.y);
 }
-float emberNoise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-  float a = emberHash21(i);
-  float b = emberHash21(i + vec2(1.0, 0.0));
-  float c = emberHash21(i + vec2(0.0, 1.0));
-  float d = emberHash21(i + vec2(1.0, 1.0));
-  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-}
-float emberFbm(vec2 p) {
-  float s = 0.0;
-  float a = 0.5;
-  for (int i = 0; i < 3; i++) {
-    s += a * emberNoise(p);
-    p = p * 2.03 + vec2(17.3, 9.1);
-    a *= 0.5;
-  }
-  return s / 0.875;
-}
-vec2 emberRot2(vec2 p) {
+${valueNoiseGLSL('emberNoise', 'emberFbm')}vec2 emberRot2(vec2 p) {
   return vec2(0.8 * p.x - 0.6 * p.y, 0.6 * p.x + 0.8 * p.y);
 }
 `;

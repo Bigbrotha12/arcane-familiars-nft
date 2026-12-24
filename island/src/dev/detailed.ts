@@ -4,7 +4,7 @@ import { createCreature, ensureCreature, ensureDetailedCreature, setCreatureLigh
 
 /**
  * Contact sheet for the sculpted creatures, lit as in the codex.
- * ?id=foxfire&light=1&yaws=-30,60&zoom=1&at=0.9&anim=attack&t=0.1,0.3   (one cell per yaw and time)
+ * ?id=foxfire&light=1&yaws=-30,60&zoom=1&at=0.9&anim=attack&t=0.1,0.3&clear=1   (one cell per yaw and time)
  */
 const q = new URLSearchParams(location.search);
 const id = (q.get('id') ?? 'foxfire') as CreatureId;
@@ -19,12 +19,12 @@ const cols = Number(q.get('cols') ?? Math.min(4, Math.max(yaws.length, times.len
 
 await (detailed ? ensureDetailedCreature(id) : ensureCreature(id));
 setCreatureLighting('day');
-const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
+const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(2);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
 renderer.setSize(innerWidth, innerHeight);
-renderer.setClearColor(0xebe9f0);
+renderer.setClearColor(0xebe9f0, q.has('clear') ? 0 : 1);
 renderer.autoClear = false;
 renderer.setScissorTest(true);
 document.body.append(renderer.domElement);
@@ -72,4 +72,5 @@ Object.assign(window, {
     return renderer.domElement.toDataURL('image/jpeg', 0.95);
   },
 });
+if (q.has('clear')) document.documentElement.style.background = document.body.style.background = 'transparent';
 document.title = 'ready';

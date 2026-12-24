@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { NOISE_TEXTURE_UNIFORM } from '../noiseTexture.ts';
 import {
   FROST_ECHO,
   FROST_ISLET_DEFS,
@@ -1723,6 +1724,7 @@ function createWaterfallMesh(quality: 'high' | 'low'): THREE.Mesh {
   const mat = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     uniforms: {
+      uNoiseTex: NOISE_TEXTURE_UNIFORM,
       uClock: FROST_UNIFORMS.uClock,
       uCenter: FROST_UNIFORMS.uCenter,
       uIsletRadius: FROST_UNIFORMS.uIsletRadius,

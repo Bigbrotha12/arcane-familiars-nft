@@ -7,54 +7,67 @@ export function clampDpr(dpr: number): number {
 }
 
 /**
- * Steps internal render scale down (to 0.7) while smoothed frame time stays > 20 ms, and back up
- * after a long smooth stretch. Each recovery that fails doubles the wait before the next try.
+ * Steps the render scale down (to 0.7) while frames miss 60 fps, and back up after a long smooth stretch.
+ * Each recovery that fails doubles the wait before the next try.
  */
 export class DynamicResolution {
   readonly minScale: number;
   scale = 1;
   emaMs = 16.6;
-  private aboveTime = 0;
+  private slowTime = 0;
   private smoothTime = 0;
   private sinceRaise = Infinity;
-  private raiseWait = 8;
+  private raiseWait = 6;
+  private hold = 0;
 
   constructor(minScale = 0.7) {
     this.minScale = minScale;
   }
 
-  reset(): void {
-    this.scale = 1;
-    this.emaMs = 16.6;
-    this.aboveTime = 0;
-    this.smoothTime = 0;
-    this.sinceRaise = Infinity;
-    this.raiseWait = 8;
-  }
-
   /** frameDt is real frame time in seconds. Returns the current resolution scale. */
   sample(frameDt: number): number {
-    if (!(frameDt > 0) || frameDt > 0.25) return this.scale;
-    const ms = frameDt * 1000;
-    this.emaMs += (ms - this.emaMs) * 0.06;
+    if (!(frameDt > 0)) return this.scale;
+    // Loading and tab switches say nothing about drawing speed, nor do the frames right after them.
+    if (frameDt > 0.1) {
+      this.hold = 1;
+      return this.scale;
+    }
+    if (this.hold > 0) {
+      this.hold -= frameDt;
+      this.emaMs = 16.6;
+      return this.scale;
+    }
+    this.emaMs += (frameDt * 1000 - this.emaMs) * 0.06;
     this.sinceRaise += frameDt;
-    if (this.emaMs > 20) {
+    if (this.emaMs > 18) {
       this.smoothTime = 0;
-      this.aboveTime += frameDt;
-      if (this.aboveTime >= 0.75 && this.scale > this.minScale) {
-        this.scale = Math.max(this.minScale, this.scale - 0.15);
-        this.aboveTime = 0;
-        if (this.sinceRaise < 10) this.raiseWait = Math.min(120, this.raiseWait * 2);
+      this.slowTime += frameDt;
+      if (this.slowTime >= 0.5 && this.scale > this.minScale) {
+        const step = this.emaMs > 25 ? 0.2 : 0.1;
+        this.scale = Math.max(this.minScale, Math.round((this.scale - step) * 10) / 10);
+        this.slowTime = 0;
+        if (this.sinceRaise < 8) this.raiseWait = Math.min(60, this.raiseWait * 2);
       }
     } else {
-      this.aboveTime = Math.max(0, this.aboveTime - frameDt * 2);
-      this.smoothTime = this.emaMs < 17.5 ? this.smoothTime + frameDt : 0;
+      this.slowTime = Math.max(0, this.slowTime - frameDt * 2);
+      this.smoothTime = this.emaMs < 17.4 ? this.smoothTime + frameDt : 0;
       if (this.scale < 1 && this.smoothTime >= this.raiseWait) {
-        this.scale = Math.min(1, this.scale + 0.15);
+        this.scale = Math.min(1, Math.round((this.scale + 0.1) * 10) / 10);
         this.smoothTime = 0;
         this.sinceRaise = 0;
       }
     }
     return this.scale;
   }
+}
+
+/**
+ * Display refreshes sooner than this after the last drawn one are skipped, to spare batteries. A 120 Hz
+ * screen then shows an even 60 fps; 60 and 90 Hz screens show every refresh. Only whole refreshes are
+ * skipped, since anything else would stutter, so a 144 Hz screen lands on 72.
+ */
+const MIN_FRAME_MS = 10;
+
+export function frameIsDue(now: number, last: number): boolean {
+  return now < last || now - last >= MIN_FRAME_MS;
 }

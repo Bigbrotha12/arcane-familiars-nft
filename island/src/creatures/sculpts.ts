@@ -577,10 +577,10 @@ function rippleDrakeDef(): SculptDef {
   const SPOT = 0x1273c9;
 
   b.bone('root', null, [0, 0, 0]);
-  b.bone('hips', 'root', [0, 0.43, -0.08]);
-  b.bone('spine', 'hips', [0, 0.53, -0.02]);
-  b.bone('chest', 'spine', [0, 0.63, 0.04]);
-  b.bone('neck', 'chest', [0, 0.76, 0.1]);
+  b.bone('hips', 'root', [0, 0.36, -0.06]);
+  b.bone('spine', 'hips', [0, 0.47, -0.04]);
+  b.bone('chest', 'spine', [0, 0.6, 0.0]);
+  b.bone('neck', 'chest', [0, 0.75, 0.05]);
   b.bone('head', 'neck', [0, 0.93, 0.13]);
   b.bone('jaw', 'head', [0, 0.81, 0.27]);
   b.bone('earL1', 'head', [0.26, 0.98, 0.0]);
@@ -589,30 +589,30 @@ function rippleDrakeDef(): SculptDef {
   b.bone('earR2', 'earR1', [-0.38, 1.1, -0.12]);
   for (const s of [1, -1]) {
     const side = s > 0 ? 'L' : 'R';
-    b.bone(`fore${side}Upper`, 'chest', [0.17 * s, 0.44, 0.17]);
-    b.bone(`fore${side}Lower`, `fore${side}Upper`, [0.17 * s, 0.27, 0.18]);
-    b.bone(`fore${side}Paw`, `fore${side}Lower`, [0.17 * s, 0.13, 0.19]);
-    b.bone(`hind${side}Upper`, 'hips', [0.19 * s, 0.42, -0.12]);
-    b.bone(`hind${side}Lower`, `hind${side}Upper`, [0.2 * s, 0.25, -0.1]);
-    b.bone(`hind${side}Paw`, `hind${side}Lower`, [0.2 * s, 0.12, -0.04]);
+    b.bone(`fore${side}Upper`, 'chest', [0.15 * s, 0.63, 0.1]);
+    b.bone(`fore${side}Lower`, `fore${side}Upper`, [0.195 * s, 0.555, 0.16]);
+    b.bone(`fore${side}Paw`, `fore${side}Lower`, [0.18 * s, 0.535, 0.235]);
+    b.bone(`hind${side}Upper`, 'hips', [0.16 * s, 0.35, -0.04]);
+    b.bone(`hind${side}Lower`, `hind${side}Upper`, [0.2 * s, 0.22, 0.03]);
+    b.bone(`hind${side}Paw`, `hind${side}Lower`, [0.2 * s, 0.105, -0.02]);
   }
-  b.bone('tail1', 'hips', [0, 0.44, -0.25]);
-  b.bone('tail2', 'tail1', [0.22, 0.58, -0.42]);
-  b.bone('tail3', 'tail2', [0.46, 0.76, -0.48]);
-  b.bone('tail4', 'tail3', [0.42, 1.02, -0.45]);
-  b.bone('tail5', 'tail4', [0.24, 0.92, -0.42]);
+  b.bone('tail1', 'hips', [0, 0.31, -0.2]);
+  b.bone('tail2', 'tail1', [0.2, 0.3, -0.4]);
+  b.bone('tail3', 'tail2', [0.47, 0.46, -0.48]);
+  b.bone('tail4', 'tail3', [0.48, 0.86, -0.46]);
+  b.bone('tail5', 'tail4', [0.25, 0.86, -0.42]);
 
-  // Torso
-  b.ell([0, 0.44, -0.1], [0.23, 0.21, 0.24], { bone: 'hips', color: BLUE, k: 0.07 });
-  b.ell([0, 0.58, 0.02], [0.235, 0.225, 0.245], { bone: 'chest', color: BLUE, k: 0.08 });
-  b.ell([0, 0.74, 0.09], [0.19, 0.17, 0.19], { bone: 'neck', color: BLUE, k: 0.08 });
+  // Torso, upright
+  b.ell([0, 0.36, -0.05], [0.235, 0.2, 0.22], { bone: 'hips', color: BLUE, k: 0.07 });
+  b.ell([0, 0.55, -0.01], [0.21, 0.21, 0.2], { bone: 'chest', color: BLUE, k: 0.08 });
+  b.ell([0, 0.74, 0.06], [0.17, 0.17, 0.17], { bone: 'neck', color: BLUE, k: 0.08 });
 
   // White belly plates
-  b.ell([0, 0.42, 0.185], [0.172, 0.1, 0.115], { bone: 'spine', color: BELLY, k: 0.022 });
-  b.ell([0, 0.52, 0.205], [0.188, 0.09, 0.12], { bone: 'spine', color: BELLY, k: 0.022 });
-  b.ell([0, 0.62, 0.205], [0.188, 0.085, 0.115], { bone: 'chest', color: BELLY, k: 0.022 });
-  b.ell([0, 0.715, 0.16], [0.165, 0.078, 0.105], { bone: 'chest', color: BELLY, k: 0.025 });
-  b.ell([0, 0.79, 0.25], [0.12, 0.065, 0.13], { bone: 'neck', color: BELLY, k: 0.035 });
+  b.ell([0, 0.33, 0.1], [0.16, 0.1, 0.11], { bone: 'spine', color: BELLY, k: 0.022 });
+  b.ell([0, 0.44, 0.125], [0.17, 0.09, 0.115], { bone: 'spine', color: BELLY, k: 0.022 });
+  b.ell([0, 0.55, 0.13], [0.16, 0.085, 0.11], { bone: 'chest', color: BELLY, k: 0.022 });
+  b.ell([0, 0.66, 0.14], [0.14, 0.078, 0.1], { bone: 'chest', color: BELLY, k: 0.025 });
+  b.ell([0, 0.77, 0.2], [0.12, 0.065, 0.13], { bone: 'neck', color: BELLY, k: 0.035 });
 
   // Head
   b.ell([0, 0.93, 0.11], [0.36, 0.33, 0.31], { bone: 'head', color: BLUE, k: 0.08 });
@@ -638,49 +638,54 @@ function rippleDrakeDef(): SculptDef {
   }
   b.cone([0, 0.82, -0.06], [0, 1.1, -0.32], 0.105, 0.042, { bone: 'neck', color: FRILL, k: 0.035 });
   b.cone([0, 0.68, -0.13], [0, 0.94, -0.42], 0.1, 0.04, { bone: 'chest', color: FRILL, k: 0.035 });
-  b.cone([0, 0.55, -0.2], [0, 0.72, -0.47], 0.09, 0.036, { bone: 'spine', color: FRILL, k: 0.032 });
-  b.cone([0.48, 0.76, -0.5], [0.72, 0.9, -0.49], 0.075, 0.032, { bone: 'tail3', color: FRILL, k: 0.03 });
-  b.cone([0.48, 1.04, -0.46], [0.66, 1.3, -0.46], 0.072, 0.03, { bone: 'tail4', color: FRILL, k: 0.03 });
-  b.cone([0.35, 0.82, -0.46], [0.5, 1.02, -0.46], 0.06, 0.028, { bone: 'tail4', color: FRILL, k: 0.028 });
+  b.cone([0, 0.46, -0.2], [0, 0.63, -0.45], 0.09, 0.036, { bone: 'spine', color: FRILL, k: 0.032 });
+  b.cone([0.52, 0.56, -0.5], [0.74, 0.66, -0.49], 0.075, 0.032, { bone: 'tail3', color: FRILL, k: 0.03 });
+  b.cone([0.5, 0.86, -0.46], [0.66, 1.08, -0.46], 0.072, 0.03, { bone: 'tail4', color: FRILL, k: 0.03 });
+  b.cone([0.38, 0.92, -0.46], [0.42, 1.12, -0.46], 0.06, 0.028, { bone: 'tail4', color: FRILL, k: 0.028 });
 
   // Legs
   for (const s of [1, -1]) {
     const side = s > 0 ? 'L' : 'R';
-    const x = s * 0.17;
-    b.cone([x, 0.44, 0.17], [x, 0.27, 0.18], 0.098, 0.08, { bone: `fore${side}Upper`, color: BLUE, k: 0.055 });
-    b.cone([x, 0.27, 0.18], [x, 0.135, 0.19], 0.08, 0.066, { bone: `fore${side}Lower`, color: BLUE, k: 0.04 });
-    b.ell([x, 0.082, 0.22], [0.102, 0.082, 0.13], { bone: `fore${side}Paw`, color: BLUE, k: 0.035 });
-    b.ell([x, 0.06, 0.33], [0.075, 0.048, 0.045], { bone: `fore${side}Paw`, color: CREAM_TOE, k: 0.025 });
+    b.cone([0.15 * s, 0.63, 0.09], [0.195 * s, 0.555, 0.16], 0.06, 0.05, {
+      bone: `fore${side}Upper`,
+      color: BLUE,
+      k: 0.03,
+    });
+    b.cone([0.195 * s, 0.555, 0.16], [0.18 * s, 0.53, 0.24], 0.048, 0.046, {
+      bone: `fore${side}Lower`,
+      color: BLUE,
+      k: 0.02,
+    });
+    b.ell([0.178 * s, 0.525, 0.275], [0.034, 0.03, 0.026], { bone: `fore${side}Paw`, color: CREAM_TOE, k: 0.012 });
     const hx = s * 0.19;
-    b.ell([hx, 0.4, -0.12], [0.142, 0.172, 0.172], { bone: `hind${side}Upper`, color: BLUE, k: 0.065 });
-    b.cone([hx, 0.33, -0.1], [hx, 0.135, -0.05], 0.088, 0.068, { bone: `hind${side}Lower`, color: BLUE, k: 0.04 });
-    b.ell([hx, 0.082, -0.02], [0.108, 0.082, 0.15], { bone: `hind${side}Paw`, color: BLUE, k: 0.04 });
-    b.ell([hx, 0.06, 0.1], [0.078, 0.048, 0.045], { bone: `hind${side}Paw`, color: CREAM_TOE, k: 0.025 });
+    b.ell([hx, 0.33, -0.01], [0.135, 0.165, 0.165], { bone: `hind${side}Upper`, color: BLUE, k: 0.065 });
+    b.cone([hx, 0.25, 0.02], [hx, 0.12, 0.0], 0.095, 0.078, { bone: `hind${side}Lower`, color: BLUE, k: 0.04 });
+    b.ell([hx, 0.082, 0.05], [0.112, 0.082, 0.15], { bone: `hind${side}Paw`, color: BLUE, k: 0.04 });
+    b.ell([hx, 0.06, 0.17], [0.082, 0.048, 0.045], { bone: `hind${side}Paw`, color: CREAM_TOE, k: 0.025 });
   }
 
   // Spiral tail
-  b.ell([0, 0.44, -0.25], [0.125, 0.125, 0.125], { bone: 'tail1', color: BLUE, k: 0.06 });
+  b.ell([0, 0.31, -0.22], [0.13, 0.13, 0.13], { bone: 'tail1', color: BLUE, k: 0.06 });
   const spiral: [number, number, number, number, string][] = [
-    [0.22, 0.58, -0.42, 0.115, 'tail2'],
-    [0.32, 0.62, -0.45, 0.108, 'tail2'],
-    [0.4, 0.68, -0.47, 0.104, 'tail2'],
-    [0.47, 0.77, -0.47, 0.098, 'tail3'],
-    [0.52, 0.86, -0.47, 0.094, 'tail3'],
-    [0.5, 0.95, -0.46, 0.088, 'tail3'],
-    [0.46, 1.04, -0.45, 0.084, 'tail4'],
-    [0.38, 1.07, -0.44, 0.078, 'tail4'],
-    [0.3, 1.08, -0.43, 0.074, 'tail4'],
-    [0.24, 1.02, -0.425, 0.066, 'tail5'],
-    [0.2, 0.96, -0.42, 0.062, 'tail5'],
-    [0.22, 0.895, -0.415, 0.056, 'tail5'],
-    [0.26, 0.85, -0.41, 0.052, 'tail5'],
-    [0.31, 0.87, -0.415, 0.046, 'tail5'],
-    [0.35, 0.89, -0.42, 0.042, 'tail5'],
+    [0.1, 0.28, -0.32, 0.128, 'tail1'],
+    [0.2, 0.28, -0.4, 0.124, 'tail2'],
+    [0.32, 0.32, -0.45, 0.118, 'tail2'],
+    [0.42, 0.4, -0.47, 0.112, 'tail2'],
+    [0.5, 0.5, -0.48, 0.106, 'tail3'],
+    [0.54, 0.62, -0.48, 0.1, 'tail3'],
+    [0.54, 0.74, -0.47, 0.094, 'tail3'],
+    [0.49, 0.85, -0.46, 0.086, 'tail4'],
+    [0.4, 0.92, -0.45, 0.078, 'tail4'],
+    [0.31, 0.92, -0.44, 0.07, 'tail4'],
+    [0.24, 0.86, -0.43, 0.062, 'tail5'],
+    [0.22, 0.78, -0.42, 0.056, 'tail5'],
+    [0.26, 0.72, -0.42, 0.05, 'tail5'],
+    [0.33, 0.73, -0.42, 0.044, 'tail5'],
   ];
   for (const [x, y, z, r, bone] of spiral) {
     b.ell([x, y, z], [r, r, r], { bone, color: BLUE, k: 0.055 });
   }
-  b.ell([0.35, 0.89, -0.42], [0.042, 0.042, 0.042], { bone: 'tail5', color: BELLY, k: 0.022 });
+  b.ell([0.33, 0.73, -0.42], [0.042, 0.042, 0.042], { bone: 'tail5', color: BELLY, k: 0.022 });
 
   // Lower jaw + mouth interior
   b.ell([0, 0.775, 0.37], [0.14, 0.05, 0.13], { bone: 'jaw', color: BLUE, k: 0.03 });
@@ -697,20 +702,20 @@ function rippleDrakeDef(): SculptDef {
     [-0.27, 0.94, 0.29, 0.03],
     [0.13, 1.02, 0.33, 0.028],
     [-0.13, 1.02, 0.33, 0.028],
-    [0.255, 0.66, 0.05, 0.036],
-    [-0.255, 0.66, 0.05, 0.036],
+    [0.2, 0.62, -0.06, 0.036],
+    [-0.2, 0.62, -0.06, 0.036],
     [0.2, 0.76, 0.07, 0.03],
     [-0.2, 0.76, 0.07, 0.03],
-    [0.255, 0.53, -0.04, 0.034],
-    [-0.255, 0.53, -0.04, 0.034],
+    [0.235, 0.44, -0.12, 0.034],
+    [-0.235, 0.44, -0.12, 0.034],
     [0, 0.73, -0.18, 0.034],
     [0.14, 0.6, -0.18, 0.03],
     [-0.14, 0.6, -0.18, 0.03],
-    [0.44, 0.72, -0.54, 0.03],
-    [0.54, 0.88, -0.53, 0.028],
-    [0.42, 1.02, -0.5, 0.028],
-    [0.24, 1.05, -0.48, 0.03],
-    [0.25, 0.89, -0.47, 0.028],
+    [0.44, 0.42, -0.56, 0.03],
+    [0.56, 0.64, -0.56, 0.028],
+    [0.44, 0.9, -0.52, 0.028],
+    [0.32, 0.93, -0.5, 0.03],
+    [0.23, 0.8, -0.47, 0.028],
     [0, 1.14, 0.24, 0.04],
     [0.12, 1.1, 0.22, 0.034],
     [-0.12, 1.1, 0.22, 0.034],
@@ -2571,14 +2576,6 @@ function kettletoadDef(): SculptDef {
   b.cone([0, 1.25, 0.07], [0, 1.34, 0.07], 0.042, 0.03, { bone: 'head', color: COPPER_DARK, k: 0.02 });
   b.ell([0, 1.375, 0.07], [0.072, 0.064, 0.072], { bone: 'head', color: GOLD, k: 0.03 });
   b.pEll([-0.022, 1.402, 0.1], [0.028, 0.022, 0.028], GOLD_LIGHT, { edge: 0.01 });
-
-  // Curved spout-like horn beside the mouth
-  b.bent([0.25, 0.77, 0.38], [0.45, 0.8, 0.5], [0.52, 1.05, 0.47], 0.105, 0.042, {
-    bone: 'head',
-    color: TEAL,
-    k: 0.045,
-  });
-  b.pEll([0.518, 1.035, 0.475], [0.04, 0.032, 0.044], 0x123c36, { edge: 0.012 });
 
   // Small webbed feet
   for (const s of [1, -1]) {

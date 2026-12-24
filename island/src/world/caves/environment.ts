@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { NOISE_TEXTURE_UNIFORM } from '../noiseTexture.ts';
 import { CAVE_ISLET_DEFS, CAVES_BRIDGES, boundaryRadius } from './layout.ts';
 import { CAVES_UNIFORMS, cavesNoiseGLSL } from './uniforms.ts';
 import { distToSegment, mulberry32 } from '../noise.ts';
@@ -254,6 +255,7 @@ export function createCaveEnvironment(quality: 'high' | 'low', lakeY: number): C
   lakeGeo.translate(ROUTE_CX, lakeY, ROUTE_CZ);
   const lakeMat = new THREE.ShaderMaterial({
     uniforms: {
+      uNoiseTex: NOISE_TEXTURE_UNIFORM,
       uTime: CAVES_UNIFORMS.uTime,
       uCenter: CAVES_UNIFORMS.uCenter,
       uIsletRadius: CAVES_UNIFORMS.uIsletRadius,
@@ -323,9 +325,7 @@ export function createCaveEnvironment(quality: 'high' | 'low', lakeY: number): C
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
-    uniforms: {
-      uTime: CAVES_UNIFORMS.uTime,
-    },
+    uniforms: { uNoiseTex: NOISE_TEXTURE_UNIFORM, uTime: CAVES_UNIFORMS.uTime },
     vertexShader: /* glsl */ `
       varying vec3 vWPos;
       void main() {
@@ -371,7 +371,7 @@ export function createCaveEnvironment(quality: 'high' | 'low', lakeY: number): C
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
-    uniforms: { uTime: CAVES_UNIFORMS.uTime },
+    uniforms: { uNoiseTex: NOISE_TEXTURE_UNIFORM, uTime: CAVES_UNIFORMS.uTime },
     vertexShader: /* glsl */ `
       varying vec3 vWPos;
       void main() {

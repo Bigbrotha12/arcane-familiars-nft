@@ -40,6 +40,8 @@ export interface EyeLook {
 }
 
 export interface DetailedModel {
+  /** The thinned version the game plays with, as opposed to the one for close-ups. */
+  light: boolean;
   meta: DetailMeta;
   geometry: THREE.BufferGeometry;
   skin: THREE.Texture;
@@ -75,10 +77,11 @@ export function decodeDetail(buf: ArrayBuffer, meta: DetailMeta): Pick<DetailedM
   return { geometry, flame };
 }
 
-export async function loadDetail(id: CreatureId, url: (file: string) => string): Promise<DetailedModel> {
+export async function loadDetail(id: CreatureId, url: (file: string) => string, light = false): Promise<DetailedModel> {
+  const folder = light ? 'game' : 'detailed';
   const get = async (ext: string): Promise<Response> => {
-    const res = await fetch(url(`detailed/${id}.${ext}`));
-    if (!res.ok) throw new Error(`Failed to load the detailed ${id}`);
+    const res = await fetch(url(`${folder}/${id}.${ext}`));
+    if (!res.ok) throw new Error(`Failed to load the ${folder} model of ${id}`);
     return res;
   };
   const [meta, buf, image] = await Promise.all([
@@ -92,9 +95,9 @@ export async function loadDetail(id: CreatureId, url: (file: string) => string):
   const skin = new THREE.Texture(image);
   skin.flipY = false;
   skin.colorSpace = THREE.SRGBColorSpace;
-  skin.anisotropy = 8;
+  skin.anisotropy = light ? 4 : 8;
   skin.needsUpdate = true;
-  return { meta, skin, ...decodeDetail(buf, meta) };
+  return { light, meta, skin, ...decodeDetail(buf, meta) };
 }
 
 /** The sheets the eyes are drawn on. The texture holds the left eye in its left half. */
@@ -139,8 +142,7 @@ export function buildDrawnEyes(meta: DetailMeta, asset: CreatureAsset): THREE.Bu
 const css = (hex: number): string => `#${hex.toString(16).padStart(6, '0')}`;
 
 /** Eyes as the look describes them, both on one sheet with the left eye in the left half. */
-export function drawLook(look: EyeLook): THREE.CanvasTexture {
-  const size = 512;
+export function drawLook(look: EyeLook, size = 512): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = size * 2;
   canvas.height = size;
@@ -268,8 +270,7 @@ export function drawLook(look: EyeLook): THREE.CanvasTexture {
 }
 
 /** Narrow eyes under a heavy lid. Units: the sheet is 2 wide and about 1.6 high, x runs outwards. */
-export function drawEyes(palette: EyePalette): THREE.CanvasTexture {
-  const size = 512;
+export function drawEyes(palette: EyePalette, size = 512): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = size * 2;
   canvas.height = size;

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { BACKDROP_ORDER } from './drawOrder.ts';
+import { NOISE_TEXTURE_UNIFORM } from './noiseTexture.ts';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PALETTE, WORLD_UNIFORMS, bloomFunctions, bloomUniformDecl, glslNoise } from './toon.ts';
 import { mulberry32 } from './noise.ts';
@@ -25,9 +27,9 @@ export function createSky(quality: 'high' | 'low'): SkyView {
   const domeMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
-    depthTest: false,
     fog: false,
     uniforms: {
+      uNoiseTex: NOISE_TEXTURE_UNIFORM,
       uTop: { value: col(PALETTE.skyTop) },
       uHorizon: { value: col(0xffd9c2) },
       uMid: { value: col(0xf7bfd4) },
@@ -43,6 +45,7 @@ export function createSky(quality: 'high' | 'low'): SkyView {
       void main() {
         vDir = normalize(position);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        gl_Position.z = gl_Position.w;
       }
     `,
     fragmentShader: /* glsl */ `
@@ -87,7 +90,7 @@ export function createSky(quality: 'high' | 'low'): SkyView {
     domeMat
   );
   dome.frustumCulled = false;
-  dome.renderOrder = -100;
+  dome.renderOrder = BACKDROP_ORDER;
   root.add(dome);
 
   // --- calm gradient base below with distinct instanced cumulus clusters ---
@@ -97,6 +100,7 @@ export function createSky(quality: 'high' | 'low'): SkyView {
     depthWrite: false,
     side: THREE.DoubleSide,
     uniforms: {
+      uNoiseTex: NOISE_TEXTURE_UNIFORM,
       uTime: WORLD_UNIFORMS.uTime,
       uLit: { value: col(PALETTE.cloudLit) },
       uMid: { value: col(PALETTE.cloudMid) },
@@ -588,6 +592,7 @@ function buildHeroIslets(): { islandMesh: THREE.Mesh; waterfallMesh: THREE.Mesh 
     depthWrite: false,
     side: THREE.DoubleSide,
     uniforms: {
+      uNoiseTex: NOISE_TEXTURE_UNIFORM,
       uTime: WORLD_UNIFORMS.uTime,
       uWater: { value: col(0x58d4e3) },
       uLight: { value: col(0xb6f1f5) },

@@ -1,4 +1,4 @@
-"""Kettletoad, after the game's own design: a round teal toad that is also a copper kettle, with a lid, a spout and a handle."""
+"""Kettletoad, after the game's own design: a round teal toad that is also a copper kettle, with a lid and a handle."""
 import copy
 import os
 import sys
@@ -86,15 +86,6 @@ s.add(Ring((0, 1.168, 0.03), 0.274, 0.264, (0.026, 0.021), tilt=-0.1, tag='rim',
 s.tube([(0, 1.255, 0.04), (0, 1.32, 0.046)], [0.05, 0.034], H, 'rim', 0.02, 6)
 s.ball((0, 1.372, 0.05), (0.068, 0.063, 0.068), H, 'knob', 0.006)
 
-# spout, on the toad's left, with a rolled lip
-SPOUT = [(0.27, 0.78, 0.24), (0.42, 0.8, 0.35), (0.5, 0.92, 0.4), (0.535, 1.07, 0.43)]
-s.tube(SPOUT, [0.115, 0.088, 0.062, 0.05], H, k=0.035, n=26)
-END, WAY = np.array((0.54, 1.085, 0.433)), np.array((0.22, 0.95, 0.2))
-WAY /= np.linalg.norm(WAY)
-s.tube([END - WAY * 0.008, END + WAY * 0.008], [0.062, 0.064], H, 'rim', 0.004, 4)
-s.tube([END - WAY * 0.03, END + WAY * 0.1], [0.036, 0.042], None, 'bore', 0.004, 4)
-s.parts[-1].carve = True
-
 # handle down the back
 s.tube([(0, 0.98, -0.2), (0, 1.03, -0.39), (0, 0.9, -0.555), (0, 0.7, -0.57), (0, 0.6, -0.44)], [0.034, 0.03, 0.036, 0.03, 0.034], ['chest', 'spine'], 'handle', 0.006, 40)
 for y, z in ((0.985, -0.22), (0.605, -0.455)):
@@ -126,7 +117,7 @@ for sx in (1, -1):
         (0.5, 0.4, -0.12, 0.034), (0.49, 0.34, -0.2, 0.026), (0.48, 0.42, -0.2, 0.022), (0.46, 0.45, 0.17, 0.028), (0.48, 0.38, 0.19, 0.02),
     ):  # fmt: skip
         W.append((x * sx, y + rng.uniform(-0.015, 0.015), z + rng.uniform(-0.015, 0.015), r))
-W += [(-0.05, 1.05, 0.42, 0.026), (0.03, 1.075, 0.42, 0.034), (0.0, 1.015, 0.44, 0.018), (-0.075, 1.1, 0.38, 0.02), (0.46, 0.86, 0.42, 0.02), (0.44, 0.8, 0.44, 0.026)]
+W += [(-0.05, 1.05, 0.42, 0.026), (0.03, 1.075, 0.42, 0.034), (0.0, 1.015, 0.44, 0.018), (-0.075, 1.1, 0.38, 0.02)]
 WARTS, SIZES = s.to_surface(np.array([w[:3] for w in W]), 8), np.array([w[3] for w in W])
 GLINT = s.strokes(
     [
@@ -134,7 +125,6 @@ GLINT = s.strokes(
         ([(-0.216, 0.385, 0.45), (-0.213, 0.37, 0.45)], 0.013),
         ([(0.13, 1.255, 0.12), (0.18, 1.235, 0.1)], 0.013),
         ([(-0.03, 1.395, 0.105), (-0.035, 1.38, 0.105)], 0.011),
-        ([(0.455, 0.95, 0.42), (0.485, 1.02, 0.44)], 0.009),
     ]
     + mirror([([(0.16, 1.2, 0.3), (0.19, 1.2, 0.3)], 0.009)])
 )
@@ -173,8 +163,6 @@ def colour(p, n):
     wood = mix(mix(srgb(0x7A4A32), srgb(0xA9714A), hi), srgb(0x45261E), lo * 0.7)
     wood = mix(wood, srgb(0x55301F), cover(np.abs((np.arctan2(y - 0.82, z + 0.4) * 9 / np.pi) % 1 - 0.5) * 0.1 - 0.006) * 0.7)
     out = mix(out, wood, region('handle'))
-    bore = cover(near['bore'] - 0.004) * cover(np.linalg.norm(p - END, axis=1) - 0.07)
-    out = mix(out, mix(srgb(0x3A1C14), COPPER_LO, col(smoothstep(-0.02, 0.012, (p - END) @ WAY)) * 0.5), bore)
     blush = np.exp(-(((ax - 0.285) / 0.055) ** 2 + ((y - 0.925) / 0.036) ** 2)) * (z > 0.2)
     skin = region('fur')
     out = mix(out, srgb(0xFF9C92), col(blush) * 0.6 * skin)

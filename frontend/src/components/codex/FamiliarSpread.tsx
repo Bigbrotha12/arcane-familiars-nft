@@ -13,7 +13,7 @@ import {
 import { Drawing, Facts, Gem, Tick, inkOf } from './bits';
 import GroundPlan from './GroundPlan';
 import { useMarks } from './hooks';
-import Plate from './Plate';
+import Plate, { familiarMotions } from './Plate';
 import StatLines from './StatLines';
 import TimeRail from './TimeRail';
 
@@ -158,7 +158,7 @@ function FamiliarSpread({ page }: { page: FamiliarPage }): JSX.Element {
               {page.home ? `Home: ${place(page.home).name}.` : 'With you from the start.'}
             </p>
           </header>
-          <Plate page={page}>
+          <Plate page={page} motions={familiarMotions(page)}>
             {marks?.tamed.has(page.id) && (
               <p className="cx-stamp">
                 <span>Befriended</span>

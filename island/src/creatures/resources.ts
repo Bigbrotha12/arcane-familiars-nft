@@ -93,7 +93,7 @@ const cache = new Map<string, SpeciesResources>();
 const cacheKey = (id: CreatureId, detailed: boolean): string => (detailed ? `${id}:detailed` : id);
 
 export function acquireResources(id: CreatureId, loaded: LoadedCreature): SpeciesResources {
-  const key = cacheKey(id, !!loaded.detail);
+  const key = cacheKey(id, !!loaded.detail && !loaded.detail.light);
   let res = cache.get(key);
   if (res) {
     res.refCount++;
@@ -1750,13 +1750,14 @@ function buildQueenStarGeometry(asset: CreatureAsset): THREE.BufferGeometry {
 function buildDetailedResources(id: CreatureId, loaded: LoadedCreature, detail: DetailedModel): SpeciesResources {
   const { asset, profile } = loaded;
   const bodyGeo = buildCombinedGeometry(detail.geometry);
-  const bodyMat = createBodyMaterial({ height: profile.height, skin: detail.skin });
+  const bodyMat = createBodyMaterial({ height: profile.height, skin: detail.skin, outlinePx: detail.light ? 2.5 : 6 });
+  const eyeSize = detail.light ? 256 : 512;
   const faceGeo = buildDrawnEyes(detail.meta, asset);
   const { material: faceMat, texture: eyeTex } = createFaceMaterial({
     palette: profile.eyes.colors,
     glow: profile.eyes.glow,
     blightA: profile.blightEye,
-    drawn: detail.meta.look ? drawLook(detail.meta.look) : drawEyes(profile.eyes.colors),
+    drawn: detail.meta.look ? drawLook(detail.meta.look, eyeSize) : drawEyes(profile.eyes.colors, eyeSize),
   });
   const extras: ExtraDef[] = [];
   if (detail.flame && detail.meta.flame) {

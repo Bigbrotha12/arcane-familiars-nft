@@ -7,6 +7,7 @@ import { QUEEN_TUNING } from '../game/frost/tuning-enemies.ts';
 import { CURIO_PROMPTS as FROST_CURIOS, RULE_TUNING as FROST } from '../game/frost/tuning-rule.ts';
 import type { StageDef } from '../game/stages/types.ts';
 import { TUNING } from '../game/tuning.ts';
+import { outlineHeight } from './heights.ts';
 import { degrees, fact, measure, path, percent, say } from './shapes.ts';
 import type { Diagram, GuardianPage, Mark, PlacePage } from './types.ts';
 
@@ -205,7 +206,7 @@ export const PLACE_NOTES: Record<StageId, Notes> = {
   },
 };
 
-type GuardianNotes = Omit<GuardianPage, 'id' | 'name' | 'portrait'>;
+type GuardianNotes = Omit<GuardianPage, 'id' | 'name' | 'portrait' | 'height'>;
 
 const phase = (at: number, text: string) => ({ at: percent(at), text });
 
@@ -458,7 +459,8 @@ export const GUARDIANS: Record<StageId, GuardianNotes> = {
 };
 
 export function guardianPage(def: StageDef, portrait: string): GuardianPage {
-  return { id: def.boss.id as BossId, name: def.boss.name, portrait, ...GUARDIANS[def.id] };
+  const id = def.boss.id as BossId;
+  return { id, name: def.boss.name, portrait, height: outlineHeight(id), ...GUARDIANS[def.id] };
 }
 
 export function foesPerIslet(def: StageDef): PlacePage['islets'] {

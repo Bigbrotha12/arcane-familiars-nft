@@ -38,6 +38,8 @@ export interface AnimatorBones {
 }
 
 const SLEEP_HIPS = 0.15;
+/** An upright body has further to go to lie down. */
+const SLEEP_HIPS_DRAKE = 0.8;
 const SLEEP_TAIL_TURN = [0.9, 1.5, 2.1, 2.6, 2.9];
 const QUEEN_GOWN = ['gownF', 'gownB', 'gownL', 'gownR', 'gownFL', 'gownFR', 'gownBL', 'gownBR'] as const;
 const QUEEN_GOWN_X = [0, 0, 1, -1, 1, -1, 1, -1] as const;
@@ -47,6 +49,7 @@ const HAIR_SIGNS = [1, -1] as const;
 export class Animator {
   private readonly style: CreatureStyle;
   private readonly height: number;
+  private readonly sleepHips: number;
   private readonly bones: THREE.Bone[];
   private readonly idx: Map<string, number>;
   private readonly nb: number;
@@ -151,6 +154,7 @@ export class Animator {
 
   constructor(style: CreatureStyle, height: number, bones: THREE.Bone[], boneIndices: Map<string, number>) {
     this.style = style;
+    this.sleepHips = style === 'drake' ? SLEEP_HIPS_DRAKE : SLEEP_HIPS;
     this.height = height;
     this.bones = bones;
     this.idx = boneIndices;
@@ -201,6 +205,7 @@ export class Animator {
       if (a !== undefined && b !== undefined) this.wingIdx.push([a, b]);
     }
     for (const leg of ['foreL', 'foreR', 'hindL', 'hindR']) {
+      if (style === 'drake' && leg.startsWith('fore')) continue;
       const pi = this.idx.get(`${leg}Paw`);
       if (pi === undefined) continue;
       let cur: THREE.Bone | null = bones[pi];
@@ -464,7 +469,7 @@ export class Animator {
                 : style === 'biped' || style === 'mole'
                   ? 1.85
                   : style === 'drake'
-                    ? 2.15
+                    ? 2.25
                     : style === 'turtle'
                       ? 2.05
                       : style === 'fox'
@@ -530,7 +535,6 @@ export class Animator {
     // ears / body follow style
     switch (style) {
       case 'quad':
-      case 'drake':
       case 'stag':
       case 'warden':
       case 'turtle':
@@ -543,19 +547,17 @@ export class Animator {
             ? { amp: 0.42, knee: 0.42, lean: 0.045, freq: 1 }
             : style === 'stag'
               ? { amp: 0.36, knee: 0.55, lean: 0.035, freq: 1 }
-              : style === 'drake'
-                ? { amp: 0.64, knee: 0.95, lean: 0.05, freq: 1 }
-                : style === 'turtle'
-                  ? { amp: 0.32, knee: 0.45, lean: 0.04, freq: 1 }
-                  : style === 'fox'
-                    ? { amp: 0.7, knee: 1.0, lean: 0.045, freq: 1 }
-                    : style === 'bulldog'
-                      ? { amp: 0.52, knee: 0.72, lean: 0.03, freq: 1 }
-                      : style === 'titan'
-                        ? { amp: 0.5, knee: 0.55, lean: 0.045, freq: 1 }
-                        : style === 'mammoth'
-                          ? { amp: 0.48, knee: 0.68, lean: 0.04, freq: 1 }
-                          : { amp: 0.62, knee: 1.0, lean: 0.06, freq: 1 };
+              : style === 'turtle'
+                ? { amp: 0.32, knee: 0.45, lean: 0.04, freq: 1 }
+                : style === 'fox'
+                  ? { amp: 0.7, knee: 1.0, lean: 0.045, freq: 1 }
+                  : style === 'bulldog'
+                    ? { amp: 0.52, knee: 0.72, lean: 0.03, freq: 1 }
+                    : style === 'titan'
+                      ? { amp: 0.5, knee: 0.55, lean: 0.045, freq: 1 }
+                      : style === 'mammoth'
+                        ? { amp: 0.48, knee: 0.68, lean: 0.04, freq: 1 }
+                        : { amp: 0.62, knee: 1.0, lean: 0.06, freq: 1 };
         const A = cfg.amp * sp;
         const phi = this.gaitPhase;
         const s = Math.sin(phi);
@@ -574,8 +576,8 @@ export class Animator {
           this.rot(`fore${side}Upper`, upper, 0, 0);
           this.rot(`fore${side}Lower`, lower, 0, 0);
           this.rot(`fore${side}Paw`, -(upper + lower) * 0.55, 0, 0);
-          this.rot(`hind${side}Upper`, upper * (style === 'drake' ? 0.92 : 1.0), 0, 0);
-          this.rot(`hind${side}Lower`, lower * 0.95 + (style === 'drake' ? 0.08 * sp : 0), 0, 0);
+          this.rot(`hind${side}Upper`, upper, 0, 0);
+          this.rot(`hind${side}Lower`, lower * 0.95, 0, 0);
           this.rot(`hind${side}Paw`, -(upper + lower) * 0.55, 0, 0);
         }
         const theta = A * s;
@@ -587,10 +589,6 @@ export class Animator {
         this.rot('chest', 0.02 * sp * Math.sin(2 * phi + 0.4), -0.08 * sp * s, 0);
         this.rot('neck', -0.04 * sp + 0.025 * sp * Math.sin(2 * phi), 0.03 * sp * s, 0);
         this.rot('head', -0.04 * sp + 0.02 * sp * Math.sin(2 * phi), 0.06 * sp * s + clamp(turn * 0.12, -0.3, 0.3), 0);
-        if (style === 'drake') {
-          this.rot('spine', 0, 0, 0.07 * sp * s);
-          this.rot('head', 0.04 * sp * Math.sin(phi), 0, -0.04 * sp * s);
-        }
         if (style === 'stag' || style === 'warden') {
           this.rot('neck', 0.03 * sp * Math.sin(2 * phi + 0.8), 0, 0);
           this.rot('head', 0.04 * sp * Math.sin(2 * phi), 0, 0);
@@ -696,8 +694,9 @@ export class Animator {
         break;
       }
       case 'biped':
+      case 'drake':
       case 'mole': {
-        const A = 0.5 * sp;
+        const A = (style === 'drake' ? 0.62 : 0.5) * sp;
         const phi = this.gaitPhase;
         const s = Math.sin(phi);
         const c = Math.cos(phi);
@@ -713,6 +712,12 @@ export class Animator {
           this.rot(`hind${side}Lower`, lift, 0, 0);
           this.rot(`hind${side}Paw`, -(upper + lift) * (style === 'mole' ? 1 : 0.5), 0, 0);
           // arms counter-swing, elbows bent
+          if (style === 'drake') {
+            // little arms stay up and paddle
+            this.rot(`fore${side}Upper`, 0.26 * sp * p, 0, 0);
+            this.rot(`fore${side}Paw`, 0.3 * sp * Math.sin(2 * phi), 0, 0);
+            continue;
+          }
           this.rot(`fore${side}Upper`, 0.48 * sp * p, 0, 0);
           this.rot(`fore${side}Lower`, -0.3 * sp - 0.25 * sp * p, 0, 0);
           this.rot(`fore${side}Paw`, 0.2 * sp, 0, 0);
@@ -1036,19 +1041,20 @@ export class Animator {
     this.rigScale.x *= 1 - 0.008 * breath;
     this.rigScale.z *= 1 - 0.008 * breath;
     this.rigEuler.y -= 0.55;
-    this.rot('hips', SLEEP_HIPS, 0, 0);
+    const tip = this.sleepHips - SLEEP_HIPS;
+    this.rot('hips', this.sleepHips, 0, 0);
     this.rot('spine', 0.4, 0.2, 0);
     this.rot('chest', 0.35 + 0.015 * breath, 0.2, 0);
-    this.rot('neck', 0.25, 0.25, 0);
-    this.rot('head', -0.85, 0.3, 0.2);
+    this.rot('neck', 0.25 - tip * 0.4, 0.25, 0);
+    this.rot('head', -0.85 - tip * 0.95, 0.3, 0.2);
     this.rot('jaw', 0.08, 0, 0);
     for (let li = 0; li < 2; li++) {
       const side = li === 0 ? 'L' : 'R';
       const sg = li === 0 ? 1 : -1;
-      this.rot(`fore${side}Upper`, -2.15, 0, 0);
+      this.rot(`fore${side}Upper`, -2.15 - tip, 0, 0);
       this.rot(`fore${side}Lower`, -0.1, 0, 0);
       this.rot(`fore${side}Paw`, 1.2, 0, 0);
-      this.rot(`hind${side}Upper`, -1.35, 0, sg * 0.25);
+      this.rot(`hind${side}Upper`, -1.35 - tip, 0, sg * 0.25);
       this.rot(`hind${side}Lower`, 0, 0, 0);
       this.rot(`hind${side}Paw`, 1.2, 0, 0);
     }
@@ -1068,7 +1074,7 @@ export class Animator {
   /** Tail rotations that lay it flat around the left flank, whatever the rest shape is. */
   private solveSleepTail(): void {
     const n = this.tailBones.length;
-    const parent = new THREE.Quaternion().setFromEuler(new THREE.Euler(SLEEP_HIPS, 0, 0));
+    const parent = new THREE.Quaternion().setFromEuler(new THREE.Euler(this.sleepHips, 0, 0));
     const from = new THREE.Vector3();
     const to = new THREE.Vector3();
     for (let k = 0; k < n; k++) {
@@ -1262,12 +1268,36 @@ export class Animator {
       this.applyLook();
       return;
     }
-    const isDrake = style === 'drake';
+    if (style === 'drake') {
+      // on its bottom, feet out in front, arms in its lap
+      this.plantMode = 'mesh';
+      this.plantPose = true;
+      const breath = Math.sin(t * 1.75);
+      const sway = Math.sin(t * 1.35);
+      this.rigEuler.x -= 0.12;
+      this.rigScale.y *= 1 + 0.01 * breath;
+      this.rot('spine', 0.05 + 0.007 * breath, 0, 0.015 * sway);
+      this.rot('chest', 0.05 + 0.009 * breath, 0, 0);
+      this.rot('neck', 0.04, sway * 0.06, 0);
+      this.rot('head', 0.02 + 0.008 * breath, sway * 0.09, -sway * 0.025);
+      for (let li = 0; li < 2; li++) {
+        const side = li === 0 ? 'L' : 'R';
+        const sg = li === 0 ? 1 : -1;
+        this.rot(`fore${side}Upper`, 0.25 + 0.04 * breath, 0, 0);
+        this.rot(`hind${side}Upper`, -1.0, sg * 0.35, 0);
+        this.rot(`hind${side}Lower`, 0.55, 0, 0);
+        this.rot(`hind${side}Paw`, 0.35, 0, 0);
+      }
+      const n = this.tailBones.length;
+      for (let k = 0; k < n; k++) this.rotIdx(this.tailBones[k], k === 0 ? 0.25 : 0, 0.04 * sway * (k + 1), 0);
+      this.applyLook();
+      return;
+    }
     this.plantMode = 'mesh';
     this.plantPose = true;
     const breath = Math.sin(t * 1.75);
     const sway = Math.sin(t * 1.35);
-    const tilt = (isDrake ? 0.92 : 1.0) * (style === 'stag' ? 1.06 : 1);
+    const tilt = style === 'stag' ? 1.06 : 1;
     this.rigEuler.x -= tilt;
     this.rigPos.z += 0.24;
     this.rigScale.y *= 1 + 0.008 * breath;
@@ -1280,11 +1310,11 @@ export class Animator {
     for (let li = 0; li < 2; li++) {
       const side = li === 0 ? 'L' : 'R';
       const sg = li === 0 ? 1 : -1;
-      this.rot(`fore${side}Upper`, isDrake ? 0.5 : 0.55, 0, sg * 0.04);
+      this.rot(`fore${side}Upper`, 0.55, 0, sg * 0.04);
       this.rot(`fore${side}Lower`, 0, 0, 0);
       this.rot(`fore${side}Paw`, 0.28, 0, 0);
-      this.rot(`hind${side}Upper`, isDrake ? -0.78 : -0.86, 0, sg * 0.24);
-      this.rot(`hind${side}Lower`, isDrake ? 1.62 : 1.74, 0, 0);
+      this.rot(`hind${side}Upper`, -0.86, 0, sg * 0.24);
+      this.rot(`hind${side}Lower`, 1.74, 0, 0);
       this.rot(`hind${side}Paw`, -0.46, 0, 0);
     }
     const n = this.tailBones.length;
@@ -1906,7 +1936,7 @@ export class Animator {
       this.eyeOpen = 0.78;
       return;
     }
-    const isBiped = style === 'biped';
+    const isBiped = style === 'biped' || style === 'drake';
     const freq = isBiped ? 3.3 : style === 'stag' ? 2.4 : style === 'fox' ? 3.6 : style === 'bulldog' ? 2.8 : 3.2;
     const phi = elapsed * Math.PI * 2 * freq + this.gaitPhase;
     const s = Math.sin(phi);
@@ -2218,6 +2248,35 @@ export class Animator {
     this.eyeOpen = 0.72 + 0.28 * slam;
   }
 
+  /** The arms are too short to swipe with: rears back, then snaps its head forward and spits. */
+  private drakeSpitPose(u: number, side: number, big: boolean): void {
+    const k = big ? 1.35 : 1;
+    const ant = ss(0, 0.28, u) * (1 - ss(0.28, 0.4, u));
+    const strike = ss(0.3, 0.4, u) * (1 - ss(0.46, 0.95, u));
+    this.rigPos.z += (-0.08 * ant + 0.12 * strike) * k;
+    const sy = 1 + (0.05 * ant - 0.05 * strike) * k;
+    this.rigScale.y *= sy;
+    this.rigScale.x *= 1 / Math.sqrt(sy);
+    this.rigScale.z *= 1 / Math.sqrt(sy);
+    this.rigEuler.x += (-0.1 * ant + 0.14 * strike) * k;
+    this.rot('spine', (-0.12 * ant + 0.14 * strike) * k, 0.1 * side * (ant - strike), 0);
+    this.rot('chest', (-0.12 * ant + 0.16 * strike) * k, 0.12 * side * (ant - strike), 0);
+    this.rot('neck', (-0.18 * ant + 0.16 * strike) * k, 0, 0);
+    this.rot('head', (-0.1 * ant + 0.02 * strike) * k, 0, 0.1 * side * (ant - strike));
+    this.rot('jaw', 0.12 * ant + 0.6 * strike, 0, 0);
+    for (const s of ['L', 'R']) {
+      const sg = s === 'L' ? 1 : -1;
+      this.rot(`fore${s}Upper`, 0.35 * ant - 0.7 * strike, 0, sg * 0.35 * strike);
+      this.rot(`fore${s}Paw`, -0.4 * strike, 0, 0);
+      this.rot(`hind${s}Upper`, 0.1 * ant - 0.1 * strike, 0, 0);
+      this.rot(`hind${s}Lower`, 0.15 * ant, 0, 0);
+    }
+    const n = this.tailBones.length;
+    for (let i = 0; i < n; i++)
+      this.rotIdx(this.tailBones[i], 0.1 * ant - 0.1 * strike, 0.16 * side * (strike - ant) * ((i + 1) / n), 0);
+    this.eyeOpen = 1 - 0.3 * ant;
+  }
+
   private attackPose(u: number, side: number, big: boolean): void {
     const sideName = side > 0 ? 'R' : 'L';
     const other = side > 0 ? 'L' : 'R';
@@ -2236,6 +2295,10 @@ export class Animator {
     }
     if (style === 'mammoth') {
       this.mammothAttackPose(u, side, big);
+      return;
+    }
+    if (style === 'drake') {
+      this.drakeSpitPose(u, side, big);
       return;
     }
     if (big) {
@@ -2463,7 +2526,7 @@ export class Animator {
       this.rotIdx(this.earIdx[1][0], 0, 0, spread);
       this.rotIdx(this.earIdx[1][1], 0, 0, spread * 0.6);
     }
-    if (style === 'biped' || style === 'mole') {
+    if (style === 'biped' || style === 'mole' || style === 'drake') {
       this.rot('foreLLower', -0.45 * inhale, 0, 0);
       this.rot('foreRLower', -0.45 * inhale, 0, 0);
     }

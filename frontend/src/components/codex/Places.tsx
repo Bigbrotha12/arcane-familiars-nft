@@ -2,14 +2,18 @@ import { useState } from 'react';
 import { codex, familiar, percentMore, type PlacePage } from './codex';
 import { Facts, FamiliarLink } from './bits';
 import GroundPlan from './GroundPlan';
+import { GUARDIAN_MOTIONS, GUARDIAN_REACH } from './guardianMotions';
 import { useMarks } from './hooks';
+import Plate from './Plate';
 
 function Guardian({ place }: { place: PlacePage }): JSX.Element {
   const marks = useMarks();
   const [peeked, setPeeked] = useState(false);
+  const [chosen, setChosen] = useState<boolean | null>(null);
   const { guardian } = place;
   const freed = marks?.freed.has(place.id) ?? false;
   const open = freed || peeked;
+  const held = chosen ?? !freed;
 
   if (!open)
     return (
@@ -30,8 +34,17 @@ function Guardian({ place }: { place: PlacePage }): JSX.Element {
 
   return (
     <section className="cx-guardian-open">
-      <div className="cx-guardian">
-        <img src={guardian.portrait} alt={guardian.name} width={256} height={256} />
+      <div className="cx-guardian cx-guardian-live">
+        <Plate
+          page={{ ...guardian, reach: GUARDIAN_REACH[guardian.id] }}
+          motions={GUARDIAN_MOTIONS[guardian.id]}
+          held={held}
+          extra={
+            <button type="button" className="cx-chip" aria-pressed={held} onClick={() => setChosen(!held)}>
+              Under the blight
+            </button>
+          }
+        />
         <div>
           <h2>{guardian.name}</h2>
           {freed && <p className="cx-freed">Freed by you</p>}
@@ -39,14 +52,8 @@ function Guardian({ place }: { place: PlacePage }): JSX.Element {
           <p>
             <b className="cx-number">{guardian.health}</b> health
           </p>
-        </div>
-      </div>
-      <div className="cx-guardian-how">
-        <div>
           <h3>How to win</h3>
           <p>{guardian.weakness}</p>
-        </div>
-        <div>
           <h3>As its health drops</h3>
           <ul className="cx-phases">
             {guardian.phases.map((p) => (

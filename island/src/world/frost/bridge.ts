@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { NOISE_TEXTURE_UNIFORM } from '../noiseTexture.ts';
 import type { BridgeDef } from './layout.ts';
 import { BRIDGE_DECK_Y, BRIDGE_WIDTH } from './layout.ts';
 import { FROST_UNIFORMS, frostBloomUniformDecl, frostFunctions, frostNoiseGLSL, glslHex } from './uniforms.ts';
@@ -124,6 +125,7 @@ function createSlabMaterial(def: BridgeDef): THREE.ShaderMaterial {
   const mat = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     uniforms: {
+      uNoiseTex: NOISE_TEXTURE_UNIFORM,
       ...frostUniformsShared(),
       uStart: { value: new THREE.Vector2(def.startX, def.startZ) },
       uDir: { value: new THREE.Vector2(def.dirX, def.dirZ) },

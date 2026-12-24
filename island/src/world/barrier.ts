@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { NOISE_TEXTURE_UNIFORM } from './noiseTexture.ts';
 import type { IsletDef } from './layout.ts';
 import { boundaryRadius } from './layout.ts';
 import { WORLD_UNIFORMS, glslNoise } from './toon.ts';
@@ -58,6 +59,7 @@ export function createBarriers(defs: readonly IsletDef[]): BarrierView {
       depthWrite: false,
       side: THREE.DoubleSide,
       uniforms: {
+        uNoiseTex: NOISE_TEXTURE_UNIFORM,
         uTime: WORLD_UNIFORMS.uTime,
         uStrength: { value: 0 },
         uViolet: { value: new THREE.Color(0x7c5cfc) },

@@ -289,10 +289,13 @@ void main() {
     float rn = fbm3(vLocalPos * 3.1 + 4.3);
     if (rn < uRoll * 1.04) discard;
   }
-  float noise = fbm3(vLocalPos * 5.2 + 1.7);
-  float threshold = uDissolve * 1.02;
-  if (uDissolve > 0.001 && noise < threshold) discard;
-  float edge = uDissolve > 0.001 ? smoothstep(threshold, threshold + 0.07, noise) : 1.0;
+  float edge = 1.0;
+  if (uDissolve > 0.001) {
+    float noise = fbm3(vLocalPos * 5.2 + 1.7);
+    float threshold = uDissolve * 1.02;
+    if (noise < threshold) discard;
+    edge = smoothstep(threshold, threshold + 0.07, noise);
+  }
 
   if (vOutline > 0.5) {
     vec3 ocol = mix(uOutlineColor, uOutlineGlow * 2.4, clamp(uDissolve * 3.0, 0.0, 1.0));
@@ -466,6 +469,7 @@ export interface BodyMaterialOpts {
   queen?: boolean;
   /** Painted skin: colour, with glow in alpha. */
   skin?: THREE.Texture;
+  outlinePx?: number;
 }
 
 export function createBodyMaterial(opts: BodyMaterialOpts): THREE.ShaderMaterial {
@@ -493,7 +497,7 @@ export function createBodyMaterial(opts: BodyMaterialOpts): THREE.ShaderMaterial
     uQueenDress: { value: opts.queen ? 1 : 0 },
     uQueenFreed: { value: 0 },
     uRoll: { value: 0 },
-    uWidthPx: { value: opts.skin ? 6 : 2.5 },
+    uWidthPx: { value: opts.outlinePx ?? 2.5 },
     uResolution: { value: new THREE.Vector2(1280, 720) },
     uSkin: { value: opts.skin ?? null },
     ...FOG_UNIFORMS(),

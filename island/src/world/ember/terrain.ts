@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { GROUND_ORDER } from '../drawOrder.ts';
+import { NOISE_TEXTURE_UNIFORM } from '../noiseTexture.ts';
 import type { ChannelDef, EmberIsletDef, PathSeg, PoolSpot, SpringSpot } from './layout.ts';
 import {
   EMBER_CHANNELS,
@@ -26,6 +28,8 @@ export interface EmberTerrainView {
   rock: THREE.Mesh;
   surfaceTexture: THREE.DataTexture;
   surfaceData: Uint8Array;
+  /** 1 while anything on the islet burns, is burnt or is wet; the shader skips all of it at 0. */
+  surfaceLive: THREE.IUniform<number>;
   groundMaterial: THREE.MeshToonMaterial;
 }
 
@@ -358,6 +362,7 @@ function createGroundMaterial(
   mat: THREE.MeshToonMaterial;
   texture: THREE.DataTexture;
   data: Uint8Array;
+  surfaceLive: THREE.IUniform<number>;
 } {
   const data = new Uint8Array(field.size * field.size * 4);
   const texture = new THREE.DataTexture(data, field.size, field.size, THREE.RGBAFormat);
@@ -400,6 +405,7 @@ function createGroundMaterial(
     drifts.push(d ? new THREE.Vector3(d.x, d.z, d.r) : new THREE.Vector3(0, 0, 0));
   }
 
+  const surfaceLive = { value: 0 };
   const mat = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: getGradientMap() });
   const uniforms: Record<string, THREE.IUniform> = {
     uTime: EMBER_UNIFORMS.uTime,
@@ -408,6 +414,7 @@ function createGroundMaterial(
     uBloom: EMBER_UNIFORMS.uBloom,
     uIsletIndex: { value: def.index },
     uSurface: { value: texture },
+    uSurfaceLive: surfaceLive,
     uSurfMin: { value: new THREE.Vector2(field.minX, field.minZ) },
     uSurfInv: { value: 1 / extent },
     uSurfTexel: { value: 1 / field.size },
@@ -427,6 +434,7 @@ function createGroundMaterial(
   };
 
   mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uNoiseTex = NOISE_TEXTURE_UNIFORM;
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -473,6 +481,7 @@ float emberGroundLift(vec2 p) {
 ${emberBloomUniformDecl}
 uniform int uIsletIndex;
 uniform sampler2D uSurface;
+uniform float uSurfaceLive;
 uniform vec2 uSurfMin;
 uniform float uSurfInv;
 uniform float uSurfTexel;
@@ -508,7 +517,7 @@ outgoingLight += emberGroundGlow;`
       );
   };
   mat.customProgramCacheKey = () => `ember_ground_${def.index}`;
-  return { mat, texture, data };
+  return { mat, texture, data, surfaceLive };
 }
 
 function groundFunctions(): string {
@@ -560,6 +569,8 @@ vec3 emberGround(vec2 p, out vec3 glow) {
   vec2 lp = p - uCenter[ii];
   float dc = length(lp);
   glow = vec3(0.0);
+  // Pixel size in world units. Derivatives are taken here because they are undefined inside branches.
+  float foot = (length(dFdx(p)) + length(dFdy(p))) * 0.64;
 
   float n1 = emberFbm(emberRot2(p * 0.155) + vec2(3.1, 1.7));
   float n2 = emberFbm(p * 0.36 + vec2(7.7, 2.2));
@@ -700,9 +711,11 @@ vec3 emberGround(vec2 p, out vec3 glow) {
   float mossN = emberFbm(emberRot2(p * 0.52) + vec2(11.0, 3.0));
   float mossMask = smoothstep(0.43, 0.7, mossN * 0.62 + rimZone * 0.5 + springZone * 0.5) * smoothstep(0.22, 0.75, lb);
   float mossEdge = 1.0 - smoothstep(0.0, 0.11 + fw, edge);
-  vec3 mossCol = mix(cMossDark, cMossLight, smoothstep(0.3, 0.85, emberNoise(p * 2.7)));
-  col = mix(col, mossCol, mossMask * max(mossEdge, 0.0) * 0.86);
-  col = mix(col, mossCol * 0.78, mossMask * smoothstep(0.72, 0.88, mossN) * 0.32);
+  if (mossMask > 0.002) {
+    vec3 mossCol = mix(cMossDark, cMossLight, smoothstep(0.3, 0.85, emberNoise(p * 2.7)));
+    col = mix(col, mossCol, mossMask * max(mossEdge, 0.0) * 0.86);
+    col = mix(col, mossCol * 0.78, mossMask * smoothstep(0.72, 0.88, mossN) * 0.32);
+  }
 
   // tiny mica flecks and warm sparks
   vec2 fg = emberRot2(p) * 2.75;
@@ -720,38 +733,40 @@ vec3 emberGround(vec2 p, out vec3 glow) {
   float pAlong;
   float pLat;
   float pd = emberPathSegInfo(p, pAlong, pLat);
-  float wob = (emberFbm(emberRot2(p * 1.2) * 0.9 + vec2(3.0, 1.0)) - 0.5) * 0.42 + (emberNoise(p * 2.5) - 0.5) * 0.1;
-  float edgeD = pd + wob;
-  float halfW = uPathWidth * 0.5;
   float pAA = min(fwidth(pd), 0.2) * 1.15 + 0.02;
-  float pm = 1.0 - smoothstep(halfW - 0.12 - pAA, halfW + 0.12 + pAA, edgeD);
-  float rowW = 0.66;
-  float stoneL = 0.92;
-  float rowIdx = floor(pLat / rowW);
-  float rowOff = mod(rowIdx, 2.0) * 0.5 * stoneL;
-  vec2 sc = vec2(pAlong + rowOff, pLat);
-  vec2 cell = vec2(floor(sc.x / stoneL), rowIdx);
-  vec2 cc = vec2((fract(sc.x / stoneL) - 0.5) * stoneL, (fract(pLat / rowW) - 0.5) * rowW);
-  cc += (vec2(emberHash21(cell + 2.1), emberHash21(cell + 9.3)) - 0.5) * 0.06;
-  float stoneH = emberHash21(cell + 4.7);
-  float stoneD = sdRoundBox(cc, vec2(stoneL * 0.5 - 0.055, rowW * 0.5 - 0.055), 0.14);
-  float stoneAA = min(fwidth(stoneD), 0.08) * 1.15 + 0.012;
-  float stone = 1.0 - smoothstep(-0.025, 0.035 + stoneAA, stoneD);
-  float innerBevel = smoothstep(-0.13, -0.025, stoneD);
-  vec3 stoneB = mix(${glslHex(0x6e667c)}, ${glslHex(0x9a91a6)}, stoneH);
-  stoneB = mix(stoneB, ${glslHex(0xbdb3c2)}, innerBevel * 0.3);
-  stoneB *= 0.94 + 0.1 * emberNoise(p * 3.1 + stoneH * 7.0);
-  vec3 stoneHv = mix(${glslHex(0x3f3448)}, ${glslHex(0x5c4c60)}, stoneH);
-  stoneHv = mix(stoneHv, ${glslHex(0x8a6f7c)}, innerBevel * 0.42);
-  vec3 stoneCol = mix(stoneB, stoneHv, lb);
-  vec3 jointCol = mix(${glslHex(0x3e394c)}, ${glslHex(0x231b25)}, lb);
-  float border = smoothstep(halfW - 0.24, halfW - 0.04, edgeD);
-  vec3 pathCol = mix(jointCol, stoneCol, stone);
-  pathCol = mix(pathCol, mix(${glslHex(0x514959)}, ${glslHex(0x3c2c33)}, lb), border * 0.7);
-  float dash = (1.0 - smoothstep(0.018, 0.05 + pAA, abs(pLat))) * step(0.5, fract(pAlong * 1.15));
-  pathCol = mix(pathCol, ${glslHex(0x9a6a48)}, dash * lb * 0.5);
-  glow += ${glslHex(0xffa441)} * dash * pm * lb * 0.16;
-  col = mix(col, pathCol, pm * 0.97);
+  if (pd < uPathWidth * 0.5 + 0.8) {
+    float wob = (emberFbm(emberRot2(p * 1.2) * 0.9 + vec2(3.0, 1.0)) - 0.5) * 0.42 + (emberNoise(p * 2.5) - 0.5) * 0.1;
+    float edgeD = pd + wob;
+    float halfW = uPathWidth * 0.5;
+    float pm = 1.0 - smoothstep(halfW - 0.12 - pAA, halfW + 0.12 + pAA, edgeD);
+    float rowW = 0.66;
+    float stoneL = 0.92;
+    float rowIdx = floor(pLat / rowW);
+    float rowOff = mod(rowIdx, 2.0) * 0.5 * stoneL;
+    vec2 sc = vec2(pAlong + rowOff, pLat);
+    vec2 cell = vec2(floor(sc.x / stoneL), rowIdx);
+    vec2 cc = vec2((fract(sc.x / stoneL) - 0.5) * stoneL, (fract(pLat / rowW) - 0.5) * rowW);
+    cc += (vec2(emberHash21(cell + 2.1), emberHash21(cell + 9.3)) - 0.5) * 0.06;
+    float stoneH = emberHash21(cell + 4.7);
+    float stoneD = sdRoundBox(cc, vec2(stoneL * 0.5 - 0.055, rowW * 0.5 - 0.055), 0.14);
+    float stoneAA = min(foot, 0.08) * 1.15 + 0.012;
+    float stone = 1.0 - smoothstep(-0.025, 0.035 + stoneAA, stoneD);
+    float innerBevel = smoothstep(-0.13, -0.025, stoneD);
+    vec3 stoneB = mix(${glslHex(0x6e667c)}, ${glslHex(0x9a91a6)}, stoneH);
+    stoneB = mix(stoneB, ${glslHex(0xbdb3c2)}, innerBevel * 0.3);
+    stoneB *= 0.94 + 0.1 * emberNoise(p * 3.1 + stoneH * 7.0);
+    vec3 stoneHv = mix(${glslHex(0x3f3448)}, ${glslHex(0x5c4c60)}, stoneH);
+    stoneHv = mix(stoneHv, ${glslHex(0x8a6f7c)}, innerBevel * 0.42);
+    vec3 stoneCol = mix(stoneB, stoneHv, lb);
+    vec3 jointCol = mix(${glslHex(0x3e394c)}, ${glslHex(0x231b25)}, lb);
+    float border = smoothstep(halfW - 0.24, halfW - 0.04, edgeD);
+    vec3 pathCol = mix(jointCol, stoneCol, stone);
+    pathCol = mix(pathCol, mix(${glslHex(0x514959)}, ${glslHex(0x3c2c33)}, lb), border * 0.7);
+    float dash = (1.0 - smoothstep(0.018, 0.05 + pAA, abs(pLat))) * step(0.5, fract(pAlong * 1.15));
+    pathCol = mix(pathCol, ${glslHex(0x9a6a48)}, dash * lb * 0.5);
+    glow += ${glslHex(0xffa441)} * dash * pm * lb * 0.16;
+    col = mix(col, pathCol, pm * 0.97);
+  }
 
   // ---- arena sigil / boss forge wheel ----
   float ang = atan(lp.y, lp.x);
@@ -867,64 +882,67 @@ vec3 emberGround(vec2 p, out vec3 glow) {
   glow += ${glslHex(0xfff0d0)} * springSheen * lb * 0.07;
 
   // ---- fire, wet puddles and charged water from the surface field ----
-  vec4 surf = emberSurface(p);
-  float burning = surf.r;
-  float wet = surf.g;
-  float charged = surf.b;
-  float charA = surf.a;
-  float charWob = (emberFbm(emberRot2(p * 1.15) + vec2(5.0, 2.0)) - 0.5) * 0.18;
-  float charMask = smoothstep(0.12 + charWob, 0.5 + charWob, charA);
-  vec3 scorch = mix(col, ${glslHex(0x261f2e)} * (0.7 + 0.5 * emberNoise(p * 2.6)), 0.72);
-  col = mix(col, scorch, charMask * 0.8);
+  // Most ground is neither burnt, burning nor wet.
+  vec4 surf = uSurfaceLive > 0.5 ? emberSurface(p) : vec4(0.0);
+  if (surf.r > 0.3 || surf.g > 0.2 || surf.a > 0.015) {
+    float burning = surf.r;
+    float wet = surf.g;
+    float charged = surf.b;
+    float charA = surf.a;
+    float charWob = (emberFbm(emberRot2(p * 1.15) + vec2(5.0, 2.0)) - 0.5) * 0.18;
+    float charMask = smoothstep(0.12 + charWob, 0.5 + charWob, charA);
+    vec3 scorch = mix(col, ${glslHex(0x261f2e)} * (0.7 + 0.5 * emberNoise(p * 2.6)), 0.72);
+    col = mix(col, scorch, charMask * 0.8);
 
-  float heat = smoothstep(0.42, 0.85, burning);
-  vec2 fq = emberRot2(p) * 0.95;
-  fq += 0.55 * vec2(sin(fq.y * 1.7 + uTime * 1.3), sin(fq.x * 1.9 - uTime * 1.1));
-  fq += 0.28 * vec2(sin(fq.y * 3.7 - uTime * 1.9), cos(fq.x * 3.3 + uTime * 1.6));
-  float fireVein = 1.0 - abs(emberNoise(fq + vec2(0.0, -uTime * 0.35)) * 2.0 - 1.0);
-  float rimFlick = 0.72 + 0.28 * sin(uTime * 7.2 + p.x * 3.1 + p.y * 2.7 + emberFbm(emberRot2(p)) * 5.0);
-  float hotRim = smoothstep(0.34, 0.5, burning) * (1.0 - smoothstep(0.5, 0.68, burning)) * smoothstep(0.5, 0.92, fireVein);
-  col = mix(col, ${glslHex(0xc8402e)}, hotRim * rimFlick * 0.7);
-  glow += ${glslHex(0xd8503a)} * hotRim * rimFlick * 0.4;
+    float heat = smoothstep(0.42, 0.85, burning);
+    vec2 fq = emberRot2(p) * 0.95;
+    fq += 0.55 * vec2(sin(fq.y * 1.7 + uTime * 1.3), sin(fq.x * 1.9 - uTime * 1.1));
+    fq += 0.28 * vec2(sin(fq.y * 3.7 - uTime * 1.9), cos(fq.x * 3.3 + uTime * 1.6));
+    float fireVein = 1.0 - abs(emberNoise(fq + vec2(0.0, -uTime * 0.35)) * 2.0 - 1.0);
+    float rimFlick = 0.72 + 0.28 * sin(uTime * 7.2 + p.x * 3.1 + p.y * 2.7 + emberFbm(emberRot2(p)) * 5.0);
+    float hotRim = smoothstep(0.34, 0.5, burning) * (1.0 - smoothstep(0.5, 0.68, burning)) * smoothstep(0.5, 0.92, fireVein);
+    col = mix(col, ${glslHex(0xc8402e)}, hotRim * rimFlick * 0.7);
+    glow += ${glslHex(0xd8503a)} * hotRim * rimFlick * 0.4;
 
-  // Hero fire is charred ground with thin embers: only pools and surges may be solid orange.
-  float ember = smoothstep(0.84, 0.97, fireVein);
-  col = mix(col, ${glslHex(0x2a1420)}, heat * 0.72);
-  col = mix(col, ${glslHex(0xd84a34)}, ember * heat * 0.8);
-  glow += ${glslHex(0xd84a34)} * ember * heat * 0.5;
+    // Hero fire is charred ground with thin embers: only pools and surges may be solid orange.
+    float ember = smoothstep(0.84, 0.97, fireVein);
+    col = mix(col, ${glslHex(0x2a1420)}, heat * 0.72);
+    col = mix(col, ${glslHex(0xd84a34)}, ember * heat * 0.8);
+    glow += ${glslHex(0xd84a34)} * ember * heat * 0.5;
 
-  float wetWob = wet + (emberNoise(emberRot2(p * 1.4) + vec2(3.0, 7.0)) - 0.5) * 0.08;
-  float puddle = smoothstep(0.25, 0.33, wetWob);
-  if (puddle > 0.001) {
-    float ripPhase = dc * 2.3 + emberNoise(emberRot2(p * 0.9) + vec2(4.0, 1.0)) * 2.8;
-    float ripple = 0.5 + 0.5 * sin(ripPhase * 2.0 - uTime * 1.9);
-    float ripLine = smoothstep(0.87, 0.97, ripple);
-    vec3 water = mix(${glslHex(0x154258)}, ${glslHex(0x2696a8)}, 0.45 + 0.32 * emberNoise(emberRot2(p) * 1.7 + vec2(uTime * 0.12, 3.0)));
-    water = mix(water, ${glslHex(0xa6ece6)}, ripLine * 0.36);
-    vec2 gg = emberRot2(p) * 4.0 + vec2(uTime * 0.22, 0.0);
-    vec2 gid = floor(gg);
-    vec2 gf = fract(gg) - 0.5;
-    float gh = emberHash21(gid + 2.2);
-    float twinkle = pow(max(0.0, sin(uTime * (1.5 + gh * 2.1) + gh * 24.0)), 7.0);
-    vec2 gp = (vec2(emberHash21(gid + 1.1), emberHash21(gid + 5.3)) - 0.5) * 0.5;
-    float glint = (1.0 - smoothstep(0.025, 0.07, length(gf - gp))) * step(0.72, gh) * twinkle;
-    water += ${glslHex(0xfff1dc)} * glint * 0.75;
-    float outerRim = smoothstep(0.25, 0.295, wetWob) * (1.0 - smoothstep(0.295, 0.34, wetWob));
-    float shore = smoothstep(0.33, 0.38, wetWob) * (1.0 - smoothstep(0.38, 0.52, wetWob));
-    water = mix(water, water * vec3(0.55, 0.72, 0.84), shore * 0.55);
-    water = mix(water, ${glslHex(0xb9f2e8)}, outerRim * 0.4);
-    if (charged > 0.03) {
-      float tStep = floor(uTime * 10.0);
-      float ridge = 1.0 - abs(emberNoise(p * 3.6 + vec2(tStep * 0.73, tStep * 0.41)) * 2.0 - 1.0);
-      float ridge2 = 1.0 - abs(emberNoise(p * 8.4 + vec2(tStep * 0.37, 1.7)) * 2.0 - 1.0);
-      float bolt = smoothstep(0.955, 0.992, ridge) + smoothstep(0.962, 0.996, ridge * 0.5 + ridge2 * 0.5) * 0.6;
-      float flick = 0.55 + 0.45 * sin(uTime * 22.0 + emberHash21(floor(p * 3.1)) * 19.0);
-      float arc = clamp(bolt * charged * flick, 0.0, 1.0);
-      water = mix(water, mix(${glslHex(0xffd166)}, ${glslHex(0xfff8f0)}, 0.5) * 1.35, arc * 0.92);
-      glow += ${glslHex(0xffd166)} * arc * 0.9;
+    float wetWob = wet + (emberNoise(emberRot2(p * 1.4) + vec2(3.0, 7.0)) - 0.5) * 0.08;
+    float puddle = smoothstep(0.25, 0.33, wetWob);
+    if (puddle > 0.001) {
+      float ripPhase = dc * 2.3 + emberNoise(emberRot2(p * 0.9) + vec2(4.0, 1.0)) * 2.8;
+      float ripple = 0.5 + 0.5 * sin(ripPhase * 2.0 - uTime * 1.9);
+      float ripLine = smoothstep(0.87, 0.97, ripple);
+      vec3 water = mix(${glslHex(0x154258)}, ${glslHex(0x2696a8)}, 0.45 + 0.32 * emberNoise(emberRot2(p) * 1.7 + vec2(uTime * 0.12, 3.0)));
+      water = mix(water, ${glslHex(0xa6ece6)}, ripLine * 0.36);
+      vec2 gg = emberRot2(p) * 4.0 + vec2(uTime * 0.22, 0.0);
+      vec2 gid = floor(gg);
+      vec2 gf = fract(gg) - 0.5;
+      float gh = emberHash21(gid + 2.2);
+      float twinkle = pow(max(0.0, sin(uTime * (1.5 + gh * 2.1) + gh * 24.0)), 7.0);
+      vec2 gp = (vec2(emberHash21(gid + 1.1), emberHash21(gid + 5.3)) - 0.5) * 0.5;
+      float glint = (1.0 - smoothstep(0.025, 0.07, length(gf - gp))) * step(0.72, gh) * twinkle;
+      water += ${glslHex(0xfff1dc)} * glint * 0.75;
+      float outerRim = smoothstep(0.25, 0.295, wetWob) * (1.0 - smoothstep(0.295, 0.34, wetWob));
+      float shore = smoothstep(0.33, 0.38, wetWob) * (1.0 - smoothstep(0.38, 0.52, wetWob));
+      water = mix(water, water * vec3(0.55, 0.72, 0.84), shore * 0.55);
+      water = mix(water, ${glslHex(0xb9f2e8)}, outerRim * 0.4);
+      if (charged > 0.03) {
+        float tStep = floor(uTime * 10.0);
+        float ridge = 1.0 - abs(emberNoise(p * 3.6 + vec2(tStep * 0.73, tStep * 0.41)) * 2.0 - 1.0);
+        float ridge2 = 1.0 - abs(emberNoise(p * 8.4 + vec2(tStep * 0.37, 1.7)) * 2.0 - 1.0);
+        float bolt = smoothstep(0.955, 0.992, ridge) + smoothstep(0.962, 0.996, ridge * 0.5 + ridge2 * 0.5) * 0.6;
+        float flick = 0.55 + 0.45 * sin(uTime * 22.0 + emberHash21(floor(p * 3.1)) * 19.0);
+        float arc = clamp(bolt * charged * flick, 0.0, 1.0);
+        water = mix(water, mix(${glslHex(0xffd166)}, ${glslHex(0xfff8f0)}, 0.5) * 1.35, arc * 0.92);
+        glow += ${glslHex(0xffd166)} * arc * 0.9;
+      }
+      glow += water * puddle * 0.14;
+      col = mix(col, water, puddle * 0.94);
     }
-    glow += water * puddle * 0.14;
-    col = mix(col, water, puddle * 0.94);
   }
 
   float basinSpill = nearPool * (1.0 - max(poolIn, groove));
@@ -945,6 +963,7 @@ export function createEmberTerrain(def: EmberIsletDef, field: SurfaceField, qual
   const ground = new THREE.Mesh(groundGeo, gm.mat);
   ground.position.set(def.x, 0, def.z);
   ground.receiveShadow = true;
+  ground.renderOrder = GROUND_ORDER;
   ground.name = `ember_ground_${def.index}`;
 
   const lipGeo = buildLipGeometry(def, quality);
@@ -981,6 +1000,7 @@ export function createEmberTerrain(def: EmberIsletDef, field: SurfaceField, qual
     rock,
     surfaceTexture: gm.texture,
     surfaceData: gm.data,
+    surfaceLive: gm.surfaceLive,
     groundMaterial: gm.mat,
   };
 }

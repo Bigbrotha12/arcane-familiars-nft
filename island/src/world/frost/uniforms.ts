@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { valueNoiseGLSL } from '../noiseTexture.ts';
 import { FROST_ISLET_DEFS } from './layout.ts';
 
 export const FROST_COLORS = {
@@ -180,27 +181,7 @@ float frostHash21(vec2 p) {
   n ^= n >> 13;
   return float(n >> 8) / 16777216.0;
 }
-float frostNoise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-  float a = frostHash21(i);
-  float b = frostHash21(i + vec2(1.0, 0.0));
-  float c = frostHash21(i + vec2(0.0, 1.0));
-  float d = frostHash21(i + vec2(1.0, 1.0));
-  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-}
-float frostFbm(vec2 p) {
-  float s = 0.0;
-  float a = 0.5;
-  for (int i = 0; i < 3; i++) {
-    s += a * frostNoise(p);
-    p = p * 2.03 + vec2(17.3, 9.1);
-    a *= 0.5;
-  }
-  return s / 0.875;
-}
-vec2 frostRot2(vec2 p) {
+${valueNoiseGLSL('frostNoise', 'frostFbm')}vec2 frostRot2(vec2 p) {
   return vec2(0.8 * p.x - 0.6 * p.y, 0.6 * p.x + 0.8 * p.y);
 }
 `;

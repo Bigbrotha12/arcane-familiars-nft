@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { BACKDROP_ORDER } from '../drawOrder.ts';
+import { NOISE_TEXTURE_UNIFORM } from '../noiseTexture.ts';
 import { FROST_ISLET_DEFS, FROST_LANDMARKS } from './layout.ts';
 import {
   FROST_COLORS,
@@ -29,9 +31,9 @@ function createBackdrop(): { mesh: THREE.Mesh; mat: THREE.ShaderMaterial } {
   const mat = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     depthWrite: false,
-    depthTest: false,
     fog: false,
     uniforms: {
+      uNoiseTex: NOISE_TEXTURE_UNIFORM,
       uSkyBloom: FROST_UNIFORMS.uSkyBloom,
       uSkyTime: FROST_UNIFORMS.uSkyTime,
     },
@@ -40,6 +42,7 @@ function createBackdrop(): { mesh: THREE.Mesh; mat: THREE.ShaderMaterial } {
       void main() {
         vUv = uv;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        gl_Position.z = gl_Position.w;
       }
     `,
     fragmentShader: /* glsl */ `
@@ -217,7 +220,7 @@ function createBackdrop(): { mesh: THREE.Mesh; mat: THREE.ShaderMaterial } {
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'frost_backdrop';
   mesh.frustumCulled = false;
-  mesh.renderOrder = -10;
+  mesh.renderOrder = BACKDROP_ORDER;
   mesh.matrixAutoUpdate = false;
   return { mesh, mat };
 }
@@ -230,6 +233,7 @@ function createCloudSea(_quality: 'high' | 'low'): THREE.Mesh {
     transparent: true,
     depthWrite: false,
     uniforms: {
+      uNoiseTex: NOISE_TEXTURE_UNIFORM,
       uSkyBloom: FROST_UNIFORMS.uSkyBloom,
       uSkyTime: FROST_UNIFORMS.uSkyTime,
     },
@@ -298,6 +302,7 @@ function createMistSheet(
     side: THREE.DoubleSide,
     fog: false,
     uniforms: {
+      uNoiseTex: NOISE_TEXTURE_UNIFORM,
       uSkyBloom: FROST_UNIFORMS.uSkyBloom,
       uSkyTime: FROST_UNIFORMS.uSkyTime,
       uAlpha: { value: alpha },
@@ -723,6 +728,7 @@ function createSteamPuffs(quality: 'high' | 'low'): THREE.Mesh {
     side: THREE.DoubleSide,
     fog: false,
     uniforms: {
+      uNoiseTex: NOISE_TEXTURE_UNIFORM,
       uTime: FROST_UNIFORMS.uTime,
       uClock: FROST_UNIFORMS.uClock,
       uCenter: FROST_UNIFORMS.uCenter,

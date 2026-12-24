@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { NOISE_TEXTURE_UNIFORM } from './noiseTexture.ts';
 import type { IsletDef } from './layout.ts';
 import { heightAtIslet, isGrassAt, pathDistanceAt } from './layout.ts';
 import type { SurfaceField } from './surfaces.ts';
@@ -154,6 +155,7 @@ function createGrassMaterial(def: IsletDef, field: SurfaceField, texture: THREE.
     `,
   });
   mat.uniforms.uTime = WORLD_UNIFORMS.uTime;
+  mat.uniforms.uNoiseTex = NOISE_TEXTURE_UNIFORM;
   mat.uniforms.uCenter = WORLD_UNIFORMS.uCenter;
   mat.uniforms.uIsletRadius = WORLD_UNIFORMS.uIsletRadius;
   mat.uniforms.uBloom = WORLD_UNIFORMS.uBloom;

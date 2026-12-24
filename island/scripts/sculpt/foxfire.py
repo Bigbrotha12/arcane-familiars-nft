@@ -6,12 +6,9 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import Ell, Ring, Sculpt, Tube, V, rot, smoothstep, srgb  # noqa: E402
+from studio import ROOT, Studio  # noqa: E402
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))
-args = sys.argv[sys.argv.index('--') + 1 :] if '--' in sys.argv else []
-DRAFT = 'draft' in args
-
-s = Sculpt('foxfire', f'{ROOT}/public/creatures/foxfire.json')
+s = Studio('foxfire')
 add = s.add
 
 
@@ -419,25 +416,6 @@ def colour(p, n):
     return np.column_stack([out, glow])
 
 
-def eye_patch(sx, w=22, h=16):
-    """A sheet of points lying on the face, under the eye drawing. Row by row, bottom to top."""
-    c = s.to_surface(np.array([[0.158 * sx, 1.07, 0.35]]))[0]
-    n = s.normal(c[None])[0] * np.array([0.8, 0.8, 1])
-    n /= np.linalg.norm(n)
-    right = np.cross((0, 1, 0), n)
-    right /= np.linalg.norm(right)
-    up = np.cross(n, right)
-    grid = np.array(
-        [c + right * u * 0.122 + up * v * 0.096 for v in np.linspace(-1, 1, h) for u in np.linspace(-1, 1, w)],
-        dtype=np.float32,
-    )
-    # slide along the view of the face, not along the skin, so the drawing keeps its shape
-    for _ in range(6):
-        grid -= n.astype(np.float32) * (s.field(grid, 0.2) / np.maximum(s.normal(grid) @ n, 0.35))[:, None]
-    grid += n.astype(np.float32) * 0.0035
-    return {'centre': c.tolist(), 'w': w, 'h': h, 'points': np.round(grid, 5).ravel().tolist()}
-
-
 # ---- tail flame ----------------------------------------------------------------------------------------------------
 FIRE = (0.505, 1.33, -0.435)
 flame = Sculpt('flame', f'{ROOT}/public/creatures/foxfire.json')
@@ -466,13 +444,9 @@ for i in range(7):
 tongue([(0.2, 0.56, 0.0), (0.225, 0.6, 0.0), (0.205, 0.665, 0.0)], [0.014, 0.022, 0.002], 0.002)
 tongue([(-0.075, 0.5, 0.02), (-0.09, 0.545, 0.02), (-0.07, 0.615, 0.02)], [0.018, 0.024, 0.002], 0.002)
 
-s.export(
-    os.path.join(ROOT, '.cache/hi/out'),
-    cell=0.0105 if DRAFT else 0.006,
-    triangles=26000 if DRAFT else 52000,
-    size=1024 if DRAFT else 2048,
-    colour=colour,
-    extra={'eyes': [eye_patch(1), eye_patch(-1)]},
+s.save(
+    colour,
+    {'eyes': s.eyes((0.158, 1.07, 0.35), (0.122, 0.096), 0.8)},
     flame=(flame, FIRE),
     focus=lambda c: (c[:, 1] > 0.86) & (c[:, 2] > 0.1) & (c[:, 1] < 1.3),
 )

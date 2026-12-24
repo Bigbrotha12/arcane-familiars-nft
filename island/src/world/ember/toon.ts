@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { NOISE_TEXTURE_UNIFORM } from '../noiseTexture.ts';
 import { focusConeGLSL, focusFadeGLSL, getGradientMap } from '../toon.ts';
 import { EMBER_UNIFORMS, emberBloomUniformDecl, emberFunctions, emberNoiseGLSL, glslHex } from './uniforms.ts';
 
@@ -46,6 +47,7 @@ export function createEmberToonMaterial(opts: EmberToonOptions = {}): THREE.Mesh
   if (glowAttr) mat.defines = { ...(mat.defines ?? {}), EMBER_AGLOW: 1 };
 
   mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uNoiseTex = NOISE_TEXTURE_UNIFORM;
     shader.uniforms.uTime = EMBER_UNIFORMS.uTime;
     shader.uniforms.uCenter = EMBER_UNIFORMS.uCenter;
     shader.uniforms.uIsletRadius = EMBER_UNIFORMS.uIsletRadius;

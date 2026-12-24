@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
-import { KNOWN_HEIGHT, amount, familiar, type FamiliarPage } from './codex';
+import { KNOWN_HEIGHT, amount, familiar, type BossId, type FamiliarPage, type PlayableId } from './codex';
 import { GROUND, metresAcross } from './plateFrame';
 import type { Beat, SpecimenStage } from './stage3d';
 import { useMedia } from './hooks';
@@ -8,7 +8,21 @@ const TURN_STEP = Math.PI / 6;
 /** The game's attack motions hit at two fifths of their length. */
 const IMPACT = 0.4;
 
-function motions(f: FamiliarPage): { label: string; beats: Beat[] }[] {
+export interface Motion {
+  label: string;
+  beats: Beat[];
+}
+
+export interface Specimen {
+  id: PlayableId | BossId;
+  name: string;
+  height: number;
+  portrait: string;
+  /** How high it reaches, when antlers or a crown rise far above its height. */
+  reach?: number;
+}
+
+export function familiarMotions(f: FamiliarPage): Motion[] {
   const names = ['attack1', 'attack2', 'attack3'] as const;
   return [
     {
@@ -31,8 +45,7 @@ function hasWebGL(): boolean {
   return gl !== null;
 }
 
-function Ruler({ height }: { height: number }): JSX.Element {
-  const across = metresAcross(height);
+function Ruler({ height, across }: { height: number; across: number }): JSX.Element {
   const up = (metres: number): string => `${(GROUND + metres / across) * 100}%`;
   const top = Math.floor(Math.max(height, KNOWN_HEIGHT) * 10 * 1.08) / 10;
   const marks = Array.from({ length: Math.round(top * 10) + 1 }, (_, i) => i / 10);
@@ -62,7 +75,19 @@ function Ruler({ height }: { height: number }): JSX.Element {
   );
 }
 
-function Plate({ page, children }: { page: FamiliarPage; children?: ReactNode }): JSX.Element {
+interface PlateProps {
+  page: Specimen;
+  motions: readonly Motion[];
+  /** For guardians: whether to show it still under the spell. */
+  held?: boolean;
+  /** Buttons that belong with the motions. */
+  extra?: ReactNode;
+  children?: ReactNode;
+}
+
+function Plate({ page, motions, held = false, extra, children }: PlateProps): JSX.Element {
+  const room = page.reach ?? page.height;
+  const across = metresAcross(room);
   const still = useMedia('(prefers-reduced-motion: reduce)');
   const box = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
@@ -121,14 +146,16 @@ function Plate({ page, children }: { page: FamiliarPage; children?: ReactNode })
   useEffect(() => {
     if (!ready) return;
     let gone = false;
-    ready.stage.show(page.id).then(
+    ready.stage.show(page.id, room).then(
       () => !gone && setLive(page.id),
       () => !gone && setLive(null)
     );
     return () => {
       gone = true;
     };
-  }, [ready, page.id]);
+  }, [ready, page.id, room]);
+
+  useEffect(() => ready?.stage.setHeld(held), [ready, held]);
 
   const alive = live === page.id && !failed;
 
@@ -148,7 +175,7 @@ function Plate({ page, children }: { page: FamiliarPage; children?: ReactNode })
           width={256}
           height={256}
           style={{
-            height: `${((page.height * 1.12) / metresAcross(page.height)) * 100}%`,
+            height: `${((page.height * 1.12) / across) * 100}%`,
             bottom: `${GROUND * 100 - 4}%`,
           }}
         />
@@ -163,7 +190,7 @@ function Plate({ page, children }: { page: FamiliarPage; children?: ReactNode })
           onPointerUp={() => (drag.current = null)}
           onPointerCancel={() => (drag.current = null)}
         />
-        <Ruler height={page.height} />
+        <Ruler height={page.height} across={across} />
         {children}
       </div>
       <figcaption>
@@ -193,11 +220,12 @@ function Plate({ page, children }: { page: FamiliarPage; children?: ReactNode })
             </svg>
           </button>
           {!still &&
-            motions(page).map((m) => (
+            motions.map((m) => (
               <button key={m.label} type="button" className="cx-chip" onClick={() => stage.current?.perform(m.beats)}>
                 {m.label}
               </button>
             ))}
+          {extra}
         </div>
       )}
     </figure>
