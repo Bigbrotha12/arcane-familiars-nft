@@ -28,6 +28,10 @@ export const CREATURE_IDS: readonly CreatureId[] = [
   'basaltusk',
   'kettletoad',
   'emberTitan',
+  'glinthare',
+  'hushowl',
+  'mammoss',
+  'frostQueen',
 ];
 
 const loaded = new Map<CreatureId, LoadedCreature>();
@@ -72,6 +76,12 @@ export function createCreature(id: CreatureId): CreatureView {
 
 type PlateView = CreatureView & { setPlates?: (lit01: number) => void };
 type FurnaceView = CreatureView & { setFurnace?: (heat01: number, door01: number) => void };
+export interface QueenOptions {
+  crown?: number;
+  eyes01?: number;
+  stillness01?: number;
+}
+type QueenView = CreatureView & { setQueen?: (opts: QueenOptions) => void };
 
 /** Dims the Cave Warden's crystal armour (1 = lit, 0 = dim). No-op for other creatures. */
 export function setCreaturePlates(view: CreatureView, lit01: number): void {
@@ -84,6 +94,13 @@ export function setCreatureFurnace(view: CreatureView, heat01: number, door01: n
   const f = (view as FurnaceView).setFurnace;
   if (f) f.call(view, heat01, door01);
 }
+
+/** Sets the Queen of Frostpeak's crown (0 broken .. 3 whole), eyes (0 closed .. 1 open, open = freed) and stillness (1 motionless). No-op for others. */
+export function setQueen(view: CreatureView, opts: QueenOptions): void {
+  const q = (view as QueenView).setQueen;
+  if (q) q.call(view, opts);
+}
+export const setCreatureQueen = setQueen;
 
 export const setPlates = setCreaturePlates;
 export const setFurnace = setCreatureFurnace;

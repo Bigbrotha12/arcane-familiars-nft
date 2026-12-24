@@ -28,6 +28,10 @@ const ALL: CreatureId[] = [
   'basaltusk',
   'kettletoad',
   'emberTitan',
+  'glinthare',
+  'hushowl',
+  'mammoss',
+  'frostQueen',
 ];
 
 interface CollapseItem {
@@ -708,7 +712,7 @@ function bakeCreature(id: CreatureId): void {
   }
 
   // Adaptive subdivision along colour boundaries so paint patches have crisp edges.
-  const MAX_TRIS = id === 'meadowGuardian' || id === 'caveWarden' ? 20000 : 16000;
+  const MAX_TRIS = id === 'meadowGuardian' || id === 'caveWarden' || id === 'frostQueen' ? 20000 : 16000;
   const edgeMid = new Map<number, number>();
   const edgeKey = (a: number, b: number): number => (a < b ? a * 131072 + b : b * 131072 + a);
   const midVertex = (a: number, b: number): number => {

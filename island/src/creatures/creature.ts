@@ -94,6 +94,7 @@ export class CreatureViewImpl implements CreatureView {
   private flashTotal = 0;
   private blight = 0;
   private dissolve = 0;
+  private queenStillness = 0.7;
   private lastViewW = 0;
   private lastViewH = 0;
   private disposed = false;
@@ -373,6 +374,13 @@ export class CreatureViewImpl implements CreatureView {
     this.smearBite.scale.setScalar(this.res.smearScale * 0.72);
     bones[headIdx].add(this.smearBite);
 
+    if (this.id === 'frostQueen') {
+      this.state.queenCrown = 3;
+      this.state.queenEyes = 0;
+      this.state.queenFreed = 0;
+      this.state.queenCrown = 3;
+      this.animator.setStillness(this.queenStillness);
+    }
     this.updateViewport();
   }
 
@@ -428,6 +436,21 @@ export class CreatureViewImpl implements CreatureView {
   setFurnace(heat01: number, door01: number): void {
     this.state.heat = Math.min(1, Math.max(0, heat01));
     this.state.door = Math.min(1, Math.max(0, door01));
+  }
+
+  setQueen(opts: { crown?: number; eyes01?: number; stillness01?: number }): void {
+    if (this.id !== 'frostQueen') return;
+    if (opts.crown !== undefined) this.state.queenCrown = Math.min(3, Math.max(0, opts.crown));
+    if (opts.eyes01 !== undefined) {
+      const e = Math.min(1, Math.max(0, opts.eyes01));
+      this.state.queenEyes = e;
+      this.state.queenFreed = e;
+    }
+    if (opts.stillness01 !== undefined) {
+      const still = Math.min(1, Math.max(0, opts.stillness01));
+      this.queenStillness = still;
+    }
+    this.animator.setStillness(this.queenStillness);
   }
 
   private updateViewport(): void {
@@ -487,6 +510,8 @@ export class CreatureViewImpl implements CreatureView {
     this.animator.update(dt, this.rigRoot);
     this.state.roll = this.id === 'caveWarden' ? this.animator.rollBlend : 0;
     this.state.shimmer = this.animator.crystalShimmer;
+    this.state.queenShine = this.animator.queenShine;
+    this.state.crossEye = this.animator.crossEye;
     this.bodyMesh.visible = this.state.roll < 0.999;
     this.bodyMesh.castShadow = this.state.roll < 0.5;
     this.faceMesh.visible = this.state.roll < 0.999;
@@ -512,6 +537,7 @@ export class CreatureViewImpl implements CreatureView {
       }
     }
     let eyeClose = this.animator.eyeOpen;
+    if (this.id === 'frostQueen') eyeClose *= this.state.queenEyes;
     if (this.blinkPhase >= 0) {
       const b = this.blinkPhase / this.blinkDuration;
       const closed = Math.sin(Math.PI * Math.min(1, b));
@@ -559,6 +585,14 @@ export class CreatureViewImpl implements CreatureView {
         ex.mesh.visible = this.state.roll < 0.999;
       } else if (ex.role === 'crystalHalo') {
         ex.mesh.visible = this.state.roll < 0.999 && this.state.plates > 0.02;
+      } else if (ex.role === 'queenCrown0' || ex.role === 'queenCrown1' || ex.role === 'queenCrown2') {
+        const g = ex.role === 'queenCrown0' ? 0 : ex.role === 'queenCrown1' ? 1 : 2;
+        const crown = this.state.queenCrown;
+        ex.mesh.visible = crown >= g + 0.55;
+        const mat = ex.mesh.material as THREE.ShaderMaterial;
+        if (mat.uniforms?.uCrack) mat.uniforms.uCrack.value = Math.min(1, Math.max(0, 0.62 * (3 - crown)));
+      } else if (ex.role === 'queenScar') {
+        ex.mesh.visible = this.state.queenCrown < 0.55;
       }
     }
 

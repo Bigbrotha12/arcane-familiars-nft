@@ -8,6 +8,7 @@ import {
   setCreatureFurnace,
   setCreatureLighting,
   setCreaturePlates,
+  setQueen,
 } from '../creatures/index.ts';
 import { speciesResourceCount } from '../creatures/resources.ts';
 
@@ -16,10 +17,14 @@ const allMode = params.get('all') === '1';
 const lineupParam = params.get('lineup');
 const lineupMode = lineupParam !== null && lineupParam !== '0';
 const emberLineup = lineupParam === 'ember' || lineupParam === 'e5' || lineupParam === 'all';
+const frostLineup = lineupParam === 'frost' || lineupParam === 'f5';
 const portraitMode = params.get('portrait') === '1';
-const LINEUP_IDS: CreatureId[] = emberLineup
-  ? ['cinderKit', 'honeyguard', 'caveWarden', 'foxfire', 'basaltusk', 'kettletoad', 'emberTitan']
-  : ['cinderKit', 'driftshell', 'geodig', 'pingwing', 'meadowGuardian', 'caveWarden'];
+const groundOverride = params.get('ground') ? parseInt(params.get('ground')!, 16) : null;
+const LINEUP_IDS: CreatureId[] = frostLineup
+  ? ['cometPup', 'foxfire', 'emberTitan', 'glinthare', 'hushowl', 'mammoss', 'frostQueen']
+  : emberLineup
+    ? ['cinderKit', 'honeyguard', 'caveWarden', 'foxfire', 'basaltusk', 'kettletoad', 'emberTitan']
+    : ['cinderKit', 'driftshell', 'geodig', 'pingwing', 'meadowGuardian', 'caveWarden'];
 const gameCam = params.get('cam') === 'game';
 const idParam = (params.get('id') ?? 'cinderKit') as CreatureId;
 const countParam = Math.max(1, Math.min(12, parseInt(params.get('count') ?? '1', 10) || 1));
@@ -93,6 +98,27 @@ function makeEmberSkyTexture(): THREE.Texture {
   g.addColorStop(0.58, '#b23a26');
   g.addColorStop(0.72, '#3a1420');
   g.addColorStop(1.0, '#1a0c14');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 8, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  return tex;
+}
+
+function makeFrostSkyTexture(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = 8;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0.0, '#5a70d8');
+  g.addColorStop(0.34, '#8b9cee');
+  g.addColorStop(0.46, '#e2c4e6');
+  g.addColorStop(0.5, '#ffd0b8');
+  g.addColorStop(0.56, '#c4c6f4');
+  g.addColorStop(0.72, '#8a96e0');
+  g.addColorStop(1.0, '#5a68c8');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 8, 256);
   const tex = new THREE.CanvasTexture(c);
@@ -202,14 +228,15 @@ let gameRadius = 0;
 function setupCamera(single: boolean): void {
   if (portraitMode) {
     const warden = creatures[0]?.id === 'caveWarden';
-    const yaw = parseFloat(params.get('yaw') ?? '0.42');
+    const queen = creatures[0]?.id === 'frostQueen';
+    const yaw = parseFloat(params.get('yaw') ?? (queen ? '0.36' : '0.42'));
     const elev = THREE.MathUtils.degToRad(parseFloat(params.get('elev') ?? '10'));
-    const dist = parseFloat(params.get('dist') ?? (warden ? '7.4' : '10.2')) * zoom;
+    const dist = parseFloat(params.get('dist') ?? (warden ? '7.4' : queen ? '8.2' : '10.2')) * zoom;
     cameraYaw = yaw;
     camTarget.set(
       parseFloat(params.get('tx') ?? '0'),
-      parseFloat(params.get('ty') ?? (warden ? '2.8' : '2.18')),
-      parseFloat(params.get('tz') ?? (warden ? '1.6' : '-0.3'))
+      parseFloat(params.get('ty') ?? (warden ? '2.8' : queen ? '2.35' : '2.18')),
+      parseFloat(params.get('tz') ?? (warden ? '1.6' : queen ? '0.15' : '-0.3'))
     );
     camDist = dist * Math.cos(elev);
     camHeight = dist * Math.sin(elev);
@@ -252,7 +279,11 @@ function setupCamera(single: boolean): void {
     camDist = Math.max(4.5, cols * sx * 1.4 + rows * sz * 0.5 + c.height * 1.5) * zoom;
     camHeight = camDist * Math.tan(THREE.MathUtils.degToRad(18));
   } else if (lineupMode) {
-    if (emberLineup) {
+    if (frostLineup) {
+      camTarget.set(-0.5, 2.05, -0.4);
+      camDist = 19.6 * zoom;
+      camHeight = 4.3 * zoom;
+    } else if (emberLineup) {
       camTarget.set(-0.7, 2.2, -0.3);
       camDist = 18.4 * zoom;
       camHeight = 4.0 * zoom;
@@ -327,24 +358,34 @@ function layoutCreatures(): void {
     return;
   }
   if (lineupMode) {
-    const spots: Record<string, [number, number, number]> = emberLineup
+    const spots: Record<string, [number, number, number]> = frostLineup
       ? {
-          cinderKit: [-5.4, 0, 2.0],
-          honeyguard: [-3.5, 0, 2.5],
-          foxfire: [-1.6, 0, 2.2],
-          basaltusk: [0.3, 0, 2.7],
-          kettletoad: [2.1, 0, 2.2],
-          caveWarden: [-3.6, 0, -2.4],
-          emberTitan: [1.4, 0, -2.7],
+          cometPup: [-5.0, 0, 1.5],
+          foxfire: [-3.3, 0, 2.2],
+          glinthare: [-1.6, 0, 2.7],
+          hushowl: [0.1, 0, 2.8],
+          mammoss: [2.1, 0, 2.2],
+          emberTitan: [3.4, 0, -1.2],
+          frostQueen: [-3.0, 0, -1.4],
         }
-      : {
-          cinderKit: [-4.35, 0, 1.55],
-          driftshell: [-2.45, 0, 1.85],
-          geodig: [-0.4, 0, 1.65],
-          pingwing: [1.45, 0, 1.85],
-          meadowGuardian: [-3.55, 0, -2.45],
-          caveWarden: [2.55, 0, -2.0],
-        };
+      : emberLineup
+        ? {
+            cinderKit: [-5.4, 0, 2.0],
+            honeyguard: [-3.5, 0, 2.5],
+            foxfire: [-1.6, 0, 2.2],
+            basaltusk: [0.3, 0, 2.7],
+            kettletoad: [2.1, 0, 2.2],
+            caveWarden: [-3.6, 0, -2.4],
+            emberTitan: [1.4, 0, -2.7],
+          }
+        : {
+            cinderKit: [-4.35, 0, 1.55],
+            driftshell: [-2.45, 0, 1.85],
+            geodig: [-0.4, 0, 1.65],
+            pingwing: [1.45, 0, 1.85],
+            meadowGuardian: [-3.55, 0, -2.45],
+            caveWarden: [2.55, 0, -2.0],
+          };
     for (const c of creatures) {
       const p = spots[c.id] ?? [0, 0, 0];
       c.root.position.set(p[0], p[1], p[2]);
@@ -379,6 +420,10 @@ function layoutCreatures(): void {
     geodig: [4.0, 0, 3.1],
     pingwing: [2.0, 0, 4.1],
     caveWarden: [-4.9, 0, 5.6],
+    glinthare: [-3.4, 0, 4.2],
+    hushowl: [0.6, 0, 5.0],
+    mammoss: [3.6, 0, 4.6],
+    frostQueen: [5.2, 0, -2.0],
   };
   for (const c of creatures) {
     const p = layout[c.id] ?? [0, 0, 0];
@@ -466,7 +511,7 @@ const viewApi = {
     for (const c of creatures) c.setOutline(color);
     renderer.render(scene, camera);
   },
-  setLighting(mode: 'day' | 'cave' | 'ember'): void {
+  setLighting(mode: 'day' | 'cave' | 'ember' | 'frost'): void {
     applyLighting(mode);
     renderer.render(scene, camera);
   },
@@ -476,6 +521,11 @@ const viewApi = {
   },
   setFurnace(heat: number, door: number): void {
     for (const c of creatures) setCreatureFurnace(c, heat, door);
+    for (const c of creatures) c.update(0);
+    renderer.render(scene, camera);
+  },
+  setQueen(opts: { crown?: number; eyes01?: number; stillness01?: number }): void {
+    for (const c of creatures) setQueen(c, opts);
     for (const c of creatures) c.update(0);
     renderer.render(scene, camera);
   },
@@ -589,9 +639,36 @@ declare global {
 }
 window.__view = viewApi;
 
-function applyLighting(mode: 'day' | 'cave' | 'ember'): void {
+function applyGroundOverride(): void {
+  if (groundOverride === null) return;
+  const c = new THREE.Color(groundOverride);
+  const rim = c.clone().multiplyScalar(0.72);
+  const ring = c.clone().multiplyScalar(0.9);
+  grassMat.color.copy(c);
+  rimMat.color.copy(rim);
+  ringMat.color.copy(ring);
+}
+
+function applyLighting(mode: 'day' | 'cave' | 'ember' | 'frost'): void {
   setCreatureLighting(mode);
   const fog = scene.fog as THREE.Fog;
+  if (mode === 'frost') {
+    scene.background = makeFrostSkyTexture();
+    fog.color.setHex(0xc4c0e4);
+    fog.near = 28;
+    fog.far = 85;
+    grassMat.color.setHex(0x9cadd0);
+    rimMat.color.setHex(0x7c8db8);
+    ringMat.color.setHex(0x8fa2c8);
+    grassMat.emissive.setHex(0x000000);
+    sun.color.setHex(0xffd0a4);
+    sun.intensity = 2.3;
+    hemi.color.setHex(0xaebcff);
+    hemi.groundColor.setHex(0x9fa4ec);
+    hemi.intensity = 1.0;
+    applyGroundOverride();
+    return;
+  }
   if (mode === 'cave') {
     scene.background = makeCaveSkyTexture();
     fog.color.setHex(0x101a2c);
@@ -635,6 +712,7 @@ function applyLighting(mode: 'day' | 'cave' | 'ember'): void {
     hemi.groundColor.setHex(0xffc9a0);
     hemi.intensity = 1.15;
   }
+  applyGroundOverride();
 }
 
 async function boot(): Promise<void> {
@@ -644,7 +722,7 @@ async function boot(): Promise<void> {
   }
   if (lineupMode) {
     await ensureCreatures(LINEUP_IDS);
-    setGroundRadius(emberLineup ? 10.2 : 8.4);
+    setGroundRadius(frostLineup ? 10.6 : emberLineup ? 10.2 : 8.4);
   } else if (allMode) {
     await ensureCreatures(CREATURE_IDS);
     setGroundRadius(7.6);
@@ -686,7 +764,8 @@ async function boot(): Promise<void> {
   if (params.has('blight')) state.blight = parseFloat(params.get('blight')!);
   applyStateToCreatures();
   const lightingParam = params.get('lighting');
-  if (lightingParam === 'cave' || lightingParam === 'ember') applyLighting(lightingParam);
+  if (lightingParam === 'cave' || lightingParam === 'ember' || lightingParam === 'frost') applyLighting(lightingParam);
+  else applyGroundOverride();
   if (params.has('plates')) {
     const v = parseFloat(params.get('plates')!);
     for (const c of creatures) setCreaturePlates(c, v);
@@ -695,6 +774,15 @@ async function boot(): Promise<void> {
     const [heat, door] = params.get('furnace')!.split(',').map(Number);
     for (const c of creatures)
       setCreatureFurnace(c, Number.isFinite(heat) ? heat : 0.5, Number.isFinite(door) ? door : 0);
+  }
+  if (params.has('queen')) {
+    const [crown, eyes01, stillness01] = params.get('queen')!.split(',').map(Number);
+    for (const c of creatures)
+      setQueen(c, {
+        crown: Number.isFinite(crown) ? crown : 3,
+        eyes01: Number.isFinite(eyes01) ? eyes01 : 0,
+        stillness01: Number.isFinite(stillness01) ? stillness01 : 0.7,
+      });
   }
   if (portraitMode) {
     hud.style.display = 'none';
