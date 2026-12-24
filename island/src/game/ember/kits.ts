@@ -111,6 +111,7 @@ export interface EmberCloakState {
 export interface EmberHideState {
   heroIndex: number;
   remaining: number;
+  castId: number;
 }
 
 export interface EmberWispState {
@@ -125,6 +126,7 @@ export interface EmberWispState {
   life: number;
   targetId: number;
   view: ProjectileView | null;
+  castId: number;
 }
 
 export interface EmberCloudState {
@@ -134,6 +136,7 @@ export interface EmberCloudState {
   nextTick: number;
   view: TelegraphView | null;
   viewT: number;
+  castId: number;
 }
 
 export interface EmberKitState {
@@ -283,6 +286,7 @@ function nearestEnemy(game: Game, x: number, z: number, maxDist: number): EnemyS
 
 export function castFoxfireTrio(game: Game, hero: HeroState, aimX: number, aimZ: number, targetId = -1): boolean {
   const cfg = EMBER_KITS.foxfireTrio;
+  game.beginCast(hero);
   let dx = aimX;
   let dz = aimZ;
   const l = Math.hypot(dx, dz);
@@ -321,6 +325,7 @@ export function castFoxfireTrio(game: Game, hero: HeroState, aimX: number, aimZ:
       life: cfg.life,
       targetId,
       view,
+      castId: hero.castId,
     });
   }
   sfx(game, 'fireCast', hero.x, hero.z, 0.85);
@@ -332,6 +337,7 @@ export function castFoxfireTrio(game: Game, hero: HeroState, aimX: number, aimZ:
 export function castCinderCloak(game: Game, hero: HeroState): boolean {
   const cfg = EMBER_KITS.cinderCloak;
   const kits = game.emberKits;
+  game.beginCast(hero);
   hero.cooldowns.e = cfg.cooldown;
   hero.attacking = false;
   hero.vx = 0;
@@ -376,6 +382,7 @@ export function castTuskRush(game: Game, hero: HeroState, aimX: number, aimZ: nu
     dz /= l;
   }
   const duration = cfg.distance / cfg.speed;
+  game.beginCast(hero);
   hero.cooldowns.q = cfg.cooldown;
   hero.dashKind = 'tuskRush';
   hero.dashT = duration;
@@ -452,11 +459,19 @@ export function updateTuskRush(game: Game, hero: HeroState, dt: number): void {
     damageEnemy(game, e, cfg.damage, 'earth', 'ability', {
       heroHit: true,
       heavy: true,
+      ability: true,
+      castId: hero.castId,
       knockback: cfg.knockback,
       dirX: dx / l,
       dirZ: dz / l,
     });
-    if ((e.state as string) !== 'dead' && (e.state as string) !== 'purified' && isSmallEnemy(e) && !e.wavering) {
+    if (
+      (e.state as string) !== 'dead' &&
+      (e.state as string) !== 'purified' &&
+      e.state !== 'frozen' &&
+      isSmallEnemy(e) &&
+      !e.wavering
+    ) {
       cancelEnemyAttack(game, e);
       hero.carryIds.add(e.id);
       e.state = 'stunned';
@@ -470,7 +485,7 @@ export function updateTuskRush(game: Game, hero: HeroState, dt: number): void {
     let slotIdx = 0;
     for (const id of hero.carryIds) {
       const e = findEnemyById(game, id);
-      if (!e || e.state === 'dead' || e.state === 'purified') {
+      if (!e || e.state === 'dead' || e.state === 'purified' || e.state === 'frozen') {
         hero.carryIds.delete(id);
         continue;
       }
@@ -491,7 +506,14 @@ export function updateTuskRush(game: Game, hero: HeroState, dt: number): void {
       slotIdx++;
     }
   }
-  game.damageCrystalsAt(hero.x, hero.z, cfg.radius + 0.2, cfg.damage * cfg.crystalFactor);
+  game.damageCrystalsAt(hero.x, hero.z, cfg.radius + 0.2, cfg.damage * cfg.crystalFactor, {
+    heroHit: true,
+    heavy: true,
+    ability: true,
+    dirX: hero.dashDirX,
+    dirZ: hero.dashDirZ,
+    castId: hero.castId,
+  });
   if (hero.dashT <= 0 || (stepDist > 1e-5 && moved < stepDist * 0.25)) {
     releaseTuskCarry(game, hero, true);
     hero.dashT = 0;
@@ -504,7 +526,7 @@ export function updateTuskRush(game: Game, hero: HeroState, dt: number): void {
   }
 }
 
-function triggerBasaltShockwave(game: Game, hero: HeroState): void {
+function triggerBasaltShockwave(game: Game, hero: HeroState, castId: number): void {
   const cfg = EMBER_KITS.basaltHide;
   const x = hero.x;
   const z = hero.z;
@@ -515,7 +537,14 @@ function triggerBasaltShockwave(game: Game, hero: HeroState): void {
   game.shake(0.3);
   game.abilityArea(x, z, cfg.radius, 'earth');
   game.rule?.onHeavySlam?.(game, x, z, true);
-  game.damageCrystalsAt(x, z, cfg.radius, cfg.damage * cfg.crystalFactor);
+  game.damageCrystalsAt(x, z, cfg.radius, cfg.damage * cfg.crystalFactor, {
+    heroHit: true,
+    heavy: true,
+    ability: true,
+    dirX: 0,
+    dirZ: 1,
+    castId,
+  });
   for (let i = game.enemies.length - 1; i >= 0; i--) {
     const e = game.enemies[i];
     if (!e) continue;
@@ -527,6 +556,8 @@ function triggerBasaltShockwave(game: Game, hero: HeroState): void {
     damageEnemy(game, e, cfg.damage, 'earth', 'ability', {
       heroHit: true,
       heavy: true,
+      ability: true,
+      castId,
       knockback: cfg.knockback,
       dirX: dx / l,
       dirZ: dz / l,
@@ -537,6 +568,7 @@ function triggerBasaltShockwave(game: Game, hero: HeroState): void {
 export function castBasaltHide(game: Game, hero: HeroState): boolean {
   const cfg = EMBER_KITS.basaltHide;
   const kits = game.emberKits;
+  game.beginCast(hero);
   hero.cooldowns.e = cfg.cooldown;
   hero.attacking = false;
   hero.vx = 0;
@@ -556,10 +588,11 @@ export function castBasaltHide(game: Game, hero: HeroState): boolean {
     }
   }
   if (!rec) {
-    rec = { heroIndex: hero.index, remaining: 0 };
+    rec = { heroIndex: hero.index, remaining: 0, castId: 0 };
     kits.hides.push(rec);
   }
   rec.remaining = cfg.duration;
+  rec.castId = hero.castId;
   return true;
 }
 
@@ -567,7 +600,7 @@ export interface BigHopCastCtx {
   aimX: number;
   aimZ: number;
   auto: boolean;
-  target: EnemyState | null;
+  target: { x: number; z: number } | null;
   cursorX: number;
   cursorZ: number;
 }
@@ -607,6 +640,7 @@ export function castBigHop(game: Game, hero: HeroState, ctx: BigHopCastCtx): boo
   game.moveEntity(hero.x, hero.z, tx - hero.x, tz - hero.z, hero.radius);
   tx = game.moveResX;
   tz = game.moveResZ;
+  game.beginCast(hero);
   hero.cooldowns.q = cfg.cooldown;
   hero.attacking = false;
   hero.vx = 0;
@@ -658,7 +692,14 @@ export function updateBigHop(game: Game, hero: HeroState, dt: number): void {
   game.abilityArea(x, z, cfg.radius, 'water');
   game.rule?.onHeavySlam?.(game, x, z, true);
   game.addPuddle(x, z, cfg.puddleRadius);
-  game.damageCrystalsAt(x, z, cfg.radius, cfg.damage * cfg.crystalFactor);
+  game.damageCrystalsAt(x, z, cfg.radius, cfg.damage * cfg.crystalFactor, {
+    heroHit: true,
+    heavy: true,
+    ability: true,
+    dirX: 0,
+    dirZ: 1,
+    castId: hero.castId,
+  });
   for (let i = game.enemies.length - 1; i >= 0; i--) {
     const e = game.enemies[i];
     if (!e) continue;
@@ -670,6 +711,8 @@ export function updateBigHop(game: Game, hero: HeroState, dt: number): void {
     damageEnemy(game, e, cfg.damage, 'water', 'ability', {
       heroHit: true,
       heavy: true,
+      ability: true,
+      castId: hero.castId,
       knockback: cfg.knockback,
       dirX: dx / l,
       dirZ: dz / l,
@@ -687,6 +730,7 @@ function makeCloudView(game: Game, x: number, z: number): TelegraphView {
 export function castBoilOver(game: Game, hero: HeroState): boolean {
   const cfg = EMBER_KITS.boilOver;
   const kits = game.emberKits;
+  game.beginCast(hero);
   hero.cooldowns.e = cfg.cooldown;
   hero.attacking = false;
   hero.vx = 0;
@@ -702,6 +746,7 @@ export function castBoilOver(game: Game, hero: HeroState): boolean {
     nextTick: cfg.tickInterval,
     view,
     viewT: cfg.viewRefresh,
+    castId: hero.castId,
   });
   game.abilityArea(x, z, cfg.radius, 'water');
   sfx(game, 'waterCast', x, z, 0.8);
@@ -710,7 +755,7 @@ export function castBoilOver(game: Game, hero: HeroState): boolean {
 }
 
 export function emberTonguePull(game: Game, hero: HeroState, e: EnemyState): void {
-  if (!e || e.state === 'dead' || e.state === 'purified' || e.graceT > 0 || e.hp <= 0) return;
+  if (!e || e.state === 'dead' || e.state === 'purified' || e.state === 'frozen' || e.graceT > 0 || e.hp <= 0) return;
   if (e.isBoss || e.carryImmune) return;
   const dx = hero.x - e.x;
   const dz = hero.z - e.z;
@@ -753,11 +798,11 @@ function tickHides(game: Game, kits: EmberKitState, dt: number): void {
       continue;
     }
     kits.hides.splice(i, 1);
-    triggerBasaltShockwave(game, hero);
+    triggerBasaltShockwave(game, hero, h.castId);
   }
 }
 
-function applyCloudTick(game: Game, x: number, z: number): void {
+function applyCloudTick(game: Game, x: number, z: number, castId: number): void {
   const cfg = EMBER_KITS.boilOver;
   for (let i = game.enemies.length - 1; i >= 0; i--) {
     const e = game.enemies[i];
@@ -766,6 +811,9 @@ function applyCloudTick(game: Game, x: number, z: number): void {
     if (dist(e.x, e.z, x, z) > cfg.radius + e.radius) continue;
     damageEnemy(game, e, cfg.damage, 'water', 'ability', {
       heroHit: true,
+      heavy: true,
+      ability: true,
+      castId,
       knockback: 0,
       dirX: 0,
       dirZ: 1,
@@ -799,7 +847,7 @@ function tickClouds(game: Game, kits: EmberKitState, dt: number): void {
       const py = game.world.heightAt(c.x, c.z);
       game.vfx.burst('steam', { x: c.x, y: py + 0.4, z: c.z } as never, { radius: cfg.radius * 0.75 });
       sfx(game, 'steam', c.x, c.z, 0.35);
-      applyCloudTick(game, c.x, c.z);
+      applyCloudTick(game, c.x, c.z, c.castId);
       c.nextTick += cfg.tickInterval;
     }
     if (c.elapsed >= cfg.duration - 1e-9) {
@@ -848,12 +896,22 @@ function tickWisps(game: Game, kits: EmberKitState, dt: number): void {
           if (dist(e.x, e.z, w.x, w.z) > w.radius + e.radius) continue;
           damageEnemy(game, e, w.damage, 'fire', 'ability', {
             heroHit: true,
+            heavy: true,
+            ability: true,
+            castId: w.castId,
             knockback: 0.35,
             dirX: w.dirX,
             dirZ: w.dirZ,
           });
           game.abilityArea(w.x, w.z, cfg.impactAreaRadius, 'fire');
-          game.damageCrystalsAt(w.x, w.z, w.radius + 0.3, w.damage * 0.5);
+          game.damageCrystalsAt(w.x, w.z, w.radius + 0.3, w.damage * 0.5, {
+            heroHit: true,
+            heavy: true,
+            ability: true,
+            dirX: w.dirX,
+            dirZ: w.dirZ,
+            castId: w.castId,
+          });
           game.vfx.burst('fireBurst', { x: w.x, y: w.y, z: w.z } as never, { scale: 0.45 });
           sfx(game, 'fireBurst', w.x, w.z, 0.35);
           dead = true;

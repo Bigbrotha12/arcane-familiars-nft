@@ -22,7 +22,7 @@ import {
   starterTeam,
   writeSave,
 } from '../save.ts';
-import { EMBER_WILD_ORDER, PLAYABLES, WILD_ORDER, visiblePlayableOrder } from '../../ui/data.ts';
+import { EMBER_WILD_ORDER, FROST_WILD_ORDER, PLAYABLES, WILD_ORDER, visiblePlayableOrder } from '../../ui/data.ts';
 import { PROFILES } from '../../creatures/profiles.ts';
 import { MOODS } from '../../stage/mood.ts';
 import {
@@ -66,10 +66,10 @@ describe('ember hollow data', () => {
     expect(WILD_NAMES.foxfire).toBe('Foxfire');
     expect(WILD_NAMES.basaltusk).toBe('Basaltusk');
     expect(WILD_NAMES.kettletoad).toBe('Kettletoad');
-    expect(WILD_PLAYABLE_ORDER.slice(-3)).toEqual(['foxfire', 'basaltusk', 'kettletoad']);
+    expect(WILD_PLAYABLE_ORDER.slice(-6, -3)).toEqual(['foxfire', 'basaltusk', 'kettletoad']);
     expect(PLAYABLE_ORDER).toEqual([...HERO_ORDER, ...WILD_PLAYABLE_ORDER]);
     expect(ALL_TEAMS).toHaveLength(20);
-    expect(WILD_ORDER).toEqual([...WILD_ORDER.slice(0, 6), ...EMBER_WILD_ORDER]);
+    expect(WILD_ORDER).toEqual([...WILD_ORDER.slice(0, 6), ...EMBER_WILD_ORDER, ...FROST_WILD_ORDER]);
     expect(PLAYABLES.foxfire.role).toBe('Sly mage');
     expect(PLAYABLES.basaltusk.role).toBe('Armoured charger');
     expect(PLAYABLES.kettletoad.role).toBe('Steamy support');

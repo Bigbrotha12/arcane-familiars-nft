@@ -117,7 +117,19 @@ export const STARTER_ORDER: HeroId[] = ['cinderKit', 'cometPup', 'rippleDrake'];
 export const MEADOW_WILD_ORDER: WildId[] = ['fernhop', 'zephyrPip', 'honeyguard'];
 export const CAVE_WILD_ORDER: WildId[] = ['driftshell', 'geodig', 'pingwing'];
 export const EMBER_WILD_ORDER: WildId[] = ['foxfire', 'basaltusk', 'kettletoad'];
-export const WILD_ORDER: WildId[] = [...MEADOW_WILD_ORDER, ...CAVE_WILD_ORDER, ...EMBER_WILD_ORDER];
+export const FROST_WILD_ORDER: WildId[] = ['glinthare', 'hushowl', 'mammoss'];
+export const STAGE_WILD_ORDERS: Record<StageId, readonly WildId[]> = {
+  meadow: MEADOW_WILD_ORDER,
+  caves: CAVE_WILD_ORDER,
+  ember: EMBER_WILD_ORDER,
+  frost: FROST_WILD_ORDER,
+};
+export const WILD_ORDER: WildId[] = [
+  ...MEADOW_WILD_ORDER,
+  ...CAVE_WILD_ORDER,
+  ...EMBER_WILD_ORDER,
+  ...FROST_WILD_ORDER,
+];
 export const PLAYABLE_ORDER: PlayableId[] = [...STARTER_ORDER, ...WILD_ORDER];
 
 export const PLAYABLES: Record<PlayableId, PlayableInfo> = {
@@ -305,6 +317,72 @@ export const PLAYABLES: Record<PlayableId, PlayableInfo> = {
     q: { name: 'Big Hop', icon: 'clover', desc: 'Leap to a spot and slam down, leaving a puddle behind.' },
     e: { name: 'Boil Over', icon: 'spring', desc: 'A scalding steam cloud follows you and slows foes inside.' },
   },
+  glinthare: {
+    id: 'glinthare',
+    name: 'Glinthare',
+    shortName: 'Glinthare',
+    element: 'light',
+    portrait: './ui/glinthare.webp',
+    color: '#FFE08A',
+    role: 'Quick trickster',
+    hp: STATS.glinthare.hp,
+    speed: STATS.glinthare.speed,
+    attack: 'Three fast kicks; the last one hops in hard.',
+    q: {
+      name: 'Snow Double',
+      icon: 'dash',
+      desc: 'Dash out and leave a snow hare that draws foes in before it bursts.',
+    },
+    e: {
+      name: 'Glitter Run',
+      icon: 'blink',
+      desc: 'Run faster for a moment, and the glittering trail hurts and marks foes.',
+    },
+  },
+  hushowl: {
+    id: 'hushowl',
+    name: 'Hushowl',
+    shortName: 'Hushowl',
+    element: 'wind',
+    portrait: './ui/hushowl.webp',
+    color: '#6F8FE0',
+    role: 'Silent hunter',
+    hp: STATS.hushowl.hp,
+    speed: STATS.hushowl.speed,
+    attack: 'A short-range fan of three wind feathers.',
+    q: {
+      name: 'Silent Dive',
+      icon: 'dive',
+      desc: 'Vanish for a moment, then strike the aimed spot from above.',
+    },
+    e: {
+      name: 'Blizzard Wings',
+      icon: 'whirlwind',
+      desc: 'A cone of wind pushes enemies back and sends frozen blocks sliding.',
+    },
+  },
+  mammoss: {
+    id: 'mammoss',
+    name: 'Mammoss',
+    shortName: 'Mammoss',
+    element: 'earth',
+    portrait: './ui/mammoss.webp',
+    color: '#8FB35A',
+    role: 'Gentle bulwark',
+    hp: STATS.mammoss.hp,
+    speed: STATS.mammoss.speed,
+    attack: 'Two slow trunk swings with a wide arc.',
+    q: {
+      name: 'Snowball',
+      icon: 'shellSpin',
+      desc: 'Roll a snowball ahead; it grows and hits harder the further it goes.',
+    },
+    e: {
+      name: 'Woolly Huddle',
+      icon: 'guard',
+      desc: 'Wrap yourself in warm wool for a shield, then heal the whole team a little.',
+    },
+  },
 };
 
 /** Compatibility views over PLAYABLES for starter and wild subsets. */
@@ -387,20 +465,47 @@ export const WILDS: Record<WildId, WildInfo> = {
     portrait: PLAYABLES.kettletoad.portrait,
     color: PLAYABLES.kettletoad.color,
   },
+  glinthare: {
+    id: 'glinthare',
+    name: PLAYABLES.glinthare.name,
+    element: PLAYABLES.glinthare.element,
+    portrait: PLAYABLES.glinthare.portrait,
+    color: PLAYABLES.glinthare.color,
+  },
+  hushowl: {
+    id: 'hushowl',
+    name: PLAYABLES.hushowl.name,
+    element: PLAYABLES.hushowl.element,
+    portrait: PLAYABLES.hushowl.portrait,
+    color: PLAYABLES.hushowl.color,
+  },
+  mammoss: {
+    id: 'mammoss',
+    name: PLAYABLES.mammoss.name,
+    element: PLAYABLES.mammoss.element,
+    portrait: PLAYABLES.mammoss.portrait,
+    color: PLAYABLES.mammoss.color,
+  },
 };
 
 export const elementColorVar = (el: Element | null | undefined): string => elementInfo(el).color;
+
+export function wildVisible(id: WildId, unlocked: readonly WildId[], unlockedStages: readonly StageId[] = []): boolean {
+  for (const stage of Object.keys(STAGE_WILD_ORDERS) as StageId[]) {
+    if (stage === 'meadow') continue;
+    if (!STAGE_WILD_ORDERS[stage].includes(id)) continue;
+    if (unlockedStages.includes(stage)) return true;
+    return STAGE_WILD_ORDERS[stage].some((w) => unlocked.includes(w));
+  }
+  return true;
+}
 
 export function visiblePlayableOrder(
   unlocked: readonly WildId[],
   unlockedStages: readonly StageId[] = []
 ): PlayableId[] {
-  const caveUnlocked = unlocked.some((id) => (CAVE_WILD_ORDER as readonly WildId[]).includes(id));
-  const emberUnlocked =
-    unlockedStages.includes('ember') || unlocked.some((id) => (EMBER_WILD_ORDER as readonly WildId[]).includes(id));
   return PLAYABLE_ORDER.filter((id) => {
-    if ((EMBER_WILD_ORDER as readonly PlayableId[]).includes(id)) return emberUnlocked;
-    if ((CAVE_WILD_ORDER as readonly PlayableId[]).includes(id)) return caveUnlocked;
-    return true;
+    if ((MEADOW_WILD_ORDER as readonly PlayableId[]).includes(id)) return true;
+    return wildVisible(id as WildId, unlocked, unlockedStages);
   });
 }

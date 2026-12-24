@@ -11,7 +11,7 @@ export const STAGE_SEQUENCE: readonly StageMeta[] = [
   { id: 'meadow', name: 'Skybound Meadow', guardian: 'Meadow Guardian' },
   { id: 'caves', name: 'Crystal Caves', guardian: 'Cave Warden' },
   { id: 'ember', name: 'Ember Hollow', guardian: 'Ember Titan' },
-  { id: 'frostpeak', name: 'Frostpeak Summit', guardian: 'Frostpeak Queen' },
+  { id: 'frost', name: 'Frostpeak Summit', guardian: 'Queen of Frostpeak' },
   { id: 'shadow', name: 'Shadow Forest & Sunken Archive', guardian: 'Shadow Keeper' },
 ];
 
@@ -34,6 +34,7 @@ const STAGE_PLACES: Record<string, string> = {
   meadow: 'meadow',
   caves: 'caves',
   ember: 'hollow',
+  frost: 'peak',
   frostpeak: 'peak',
   shadow: 'forest',
 };
@@ -85,6 +86,16 @@ const STAGE_SUMMARY: Record<string, StageSummaryCopy> = {
       'The familiars rest beside the cooling lava. Ember Hollow remembers your courage and will bloom when you return.',
     emblem: 'fire',
     moreSoon: 'Frostpeak Summit is still asleep. More soon.',
+  },
+  frost: {
+    kickerWon: 'The dawn returns',
+    kickerLost: 'The winter holds on',
+    storyWon:
+      'The Queen of Frostpeak opens her eyes, her gown turns from ice to blossom white, and the sun rises over the peak.',
+    storyLost:
+      'The familiars rest in the frozen hush. Frostpeak Summit remembers your courage and will wake when you return.',
+    emblem: 'water',
+    moreSoon: 'Shadow Forest & Sunken Archive is still asleep. More soon.',
   },
 };
 

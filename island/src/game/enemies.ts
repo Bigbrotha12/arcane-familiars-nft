@@ -17,6 +17,9 @@ export const ENEMY_COLORS: Record<WildId, number> = {
   foxfire: 0xff7a3c,
   basaltusk: 0xc98a4b,
   kettletoad: 0x4fb7c9,
+  glinthare: 0xffe08a,
+  hushowl: 0x6f8fe0,
+  mammoss: 0x8fb35a,
 };
 
 export const WILD_BEHAVIOURS: Partial<Record<WildId, WildBehaviour>> = {};
@@ -160,6 +163,12 @@ export function updateEnemies(game: Game, dt: number): void {
     if (!e || (e.state as string) === 'dead') continue;
     updateEnemyTimers(game, e, dt);
     if ((e.state as string) === 'dead') continue;
+    if (e.state === 'frozen') {
+      if (e.tokenHeld) releaseToken(game, e);
+      e.vx = 0;
+      e.vz = 0;
+      continue;
+    }
     if (e.isBoss) game.stageDef.boss.update(game, e as BossState, dt);
     else updateWild(game, e, dt);
   }
@@ -217,6 +226,11 @@ export function targetPos(game: Game, e: EnemyState): { x: number; z: number; is
 }
 
 export function moveEnemy(game: Game, e: EnemyState, dx: number, dz: number, dt: number): number {
+  if (e.state === 'frozen') {
+    e.vx = 0;
+    e.vz = 0;
+    return 0;
+  }
   const bx = e.vx * dt;
   const bz = e.vz * dt;
   const totalX = dx + bx;
@@ -280,6 +294,7 @@ export function beginEnemyRecovery(e: EnemyState, seconds: number): void {
 }
 
 export function knockbackEnemy(e: EnemyState, dirX: number, dirZ: number, knockback: number): void {
+  if (e.state === 'frozen') return;
   const l = Math.hypot(dirX, dirZ);
   if (l < 1e-4) return;
   const speed = knockback / TUNING.impact.knockbackTau;
@@ -288,6 +303,7 @@ export function knockbackEnemy(e: EnemyState, dirX: number, dirZ: number, knockb
 }
 
 function updateWild(game: Game, e: EnemyState, dt: number): void {
+  if (e.state === 'frozen') return;
   const wild = e.wild as WildId;
   const behaviour = wildBehaviour(wild);
   if (e.state === 'spawn') {
@@ -804,20 +820,35 @@ function separateEnemies(game: Game): void {
       const b = list[j];
       if (b.state === 'dead' || b.graceT > 0 || b.state === 'charge') continue;
       if (a.isBoss || b.isBoss) continue;
+      const aFrozen = a.state === 'frozen';
+      const bFrozen = b.state === 'frozen';
+      if (aFrozen && bFrozen) continue;
       const dx = b.x - a.x;
       const dz = b.z - a.z;
       const minD = (a.radius + b.radius) * 0.92;
       const d = Math.hypot(dx, dz);
       if (d > 1e-4 && d < minD) {
-        const push = (minD - d) * (TUNING.enemySeparation * 0.5);
         const nx = dx / d;
         const nz = dz / d;
-        game.moveEntity(a.x, a.z, -nx * push, -nz * push, a.radius);
-        a.x = game.moveResX;
-        a.z = game.moveResZ;
-        game.moveEntity(b.x, b.z, nx * push, nz * push, b.radius);
-        b.x = game.moveResX;
-        b.z = game.moveResZ;
+        if (aFrozen) {
+          const push = (minD - d) * TUNING.enemySeparation;
+          game.moveEntity(b.x, b.z, nx * push, nz * push, b.radius);
+          b.x = game.moveResX;
+          b.z = game.moveResZ;
+        } else if (bFrozen) {
+          const push = (minD - d) * TUNING.enemySeparation;
+          game.moveEntity(a.x, a.z, -nx * push, -nz * push, a.radius);
+          a.x = game.moveResX;
+          a.z = game.moveResZ;
+        } else {
+          const push = (minD - d) * (TUNING.enemySeparation * 0.5);
+          game.moveEntity(a.x, a.z, -nx * push, -nz * push, a.radius);
+          a.x = game.moveResX;
+          a.z = game.moveResZ;
+          game.moveEntity(b.x, b.z, nx * push, nz * push, b.radius);
+          b.x = game.moveResX;
+          b.z = game.moveResZ;
+        }
       }
     }
   }

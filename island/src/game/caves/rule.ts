@@ -45,7 +45,6 @@ export interface CavesRule extends StageRule {
   snuffAll(): void;
   rain(count: number, seconds: number): void;
   unlitCrystalNear(x: number, z: number, maxDist?: number): CrystalView | null;
-  damageCrystalsAt(game: Game, x: number, z: number, r: number, damage: number): void;
   curioInteraction(game: Game, hero: HeroState, held: boolean, dt: number): void;
   dispose(game: Game): void;
 }
@@ -169,13 +168,14 @@ class CavesRuleImpl implements CavesRule {
     }
   }
 
-  damageCrystalsAt(game: Game, x: number, z: number, r: number, _damage: number): void {
-    if (game.mode !== 'playing') return;
+  onStrike(game: Game, x: number, z: number, r: number): boolean {
+    if (game.mode !== 'playing') return false;
     const reach = r + RULE_TUNING.crystal.hitRadius;
     for (let i = 0; i < this.crystals.length; i++) {
       const c = this.crystals[i]!;
       if (dist(c.x, c.z, x, z) <= reach) this.lightCrystal(game, i, true);
     }
+    return false;
   }
 
   litCrystalAt(x: number, z: number, r: number): boolean {

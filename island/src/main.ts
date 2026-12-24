@@ -30,7 +30,7 @@ import { createInputFrame } from './game/entities.ts';
 import type { InputFrame } from './game/entities.ts';
 import { FIXED_DT, HERO_ORDER, PLAYABLE_ORDER, PLAYABLES, TITLE_ORBIT_SPEED, TUNING } from './game/tuning.ts';
 import { isPlayableTeam, isStageId, loadSave } from './game/save.ts';
-import { isStageReleased } from './game/stages/index.ts';
+import { isStageReleased, releasedNextStage, stageById } from './game/stages/index.ts';
 import { wrapAngle } from './game/util.ts';
 import { allyColor, allyHoverY } from './game/assist.ts';
 import { damageEnemy, damageHero, downHero, reviveLongestDown } from './game/combat.ts';
@@ -815,6 +815,7 @@ const STAGE_VIEW_FACTORIES: Record<StageId, (() => Promise<StageViewFactory | nu
     const mod = await import('./view/ember.ts');
     return (deps) => mod.createEmberViews(deps);
   },
+  frost: null,
 };
 let stageViews: StageViews | null = null;
 let kitViews: StageViews | null = null;
@@ -1032,7 +1033,7 @@ async function createSharedViews(id: StageId, token: number): Promise<void> {
   const viewDeps = { scene: stage.scene, world, quality };
   kitViews = kitsMod.createKitViews(viewDeps);
   if (stairMod) stair = stairMod.createCrystalStair(viewDeps);
-  if (id === 'caves' && isStageReleased('ember')) warmGlow = createWarmGlow();
+  if (id !== 'meadow' && releasedNextStage(stageById(id)) !== null) warmGlow = createWarmGlow();
 }
 
 async function prepareStage(def: StageDef, signal?: AbortSignal): Promise<void> {
@@ -1565,7 +1566,10 @@ async function boot(): Promise<void> {
       }
       if (warmGlow) {
         const showGlow =
-          !!run.game && run.stageId === 'caves' && run.game.mode === 'victory' && isStageReleased('ember');
+          !!run.game &&
+          run.game.mode === 'victory' &&
+          run.stageId !== 'meadow' &&
+          releasedNextStage(run.game.stageDef) !== null;
         if (showGlow) {
           if (!warmGlowShown && run.game) {
             const at = run.stairPoint(run.game);

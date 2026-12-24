@@ -104,6 +104,28 @@ export const MOODS: Record<Mood, MoodParams> = {
     vignette: 0.34,
     grain: 0.014,
   },
+  frost: {
+    exposure: 1.0,
+    contrast: 1.05,
+    saturation: 1.05,
+    shadowTint: [0.9, 0.95, 1.16],
+    highlightTint: [1.17, 1.04, 0.85],
+    bloom: 0.5,
+    bloomTint: [1.0, 0.98, 1.04],
+    vignette: 0.24,
+    grain: 0.012,
+  },
+  frostBoss: {
+    exposure: 1.0,
+    contrast: 1.1,
+    saturation: 1.08,
+    shadowTint: [0.9, 0.95, 1.16],
+    highlightTint: [1.17, 1.04, 0.85],
+    bloom: 0.5,
+    bloomTint: [1.0, 0.98, 1.04],
+    vignette: 0.34,
+    grain: 0.012,
+  },
 };
 
 export type MutableMood = MoodParams;

@@ -1,5 +1,5 @@
 import type { StageId, WildId } from '../core/contracts.ts';
-import { CAVE_WILD_ORDER, EMBER_WILD_ORDER, MEADOW_WILD_ORDER, WILDS, WILD_ORDER } from './data.ts';
+import { MEADOW_WILD_ORDER, WILDS, WILD_ORDER, wildVisible } from './data.ts';
 import { formatTime } from './format.ts';
 import { createPadListener } from './gamepad.ts';
 import { isGateKeyEvent } from './gate.ts';
@@ -200,10 +200,8 @@ export class TitleScreen {
   }): Promise<'play' | 'tutorial'> {
     if (this.resolve) this.finish('play');
     const tamed = new Set(options.tamed);
-    const caveIds = CAVE_WILD_ORDER;
-    const emberIds = EMBER_WILD_ORDER;
-    const cavesUnlocked = caveIds.some((id) => tamed.has(id));
-    const emberUnlocked = (options.unlockedStages ?? []).includes('ember') || emberIds.some((id) => tamed.has(id));
+    const tamedList = Array.from(tamed);
+    const stages = options.unlockedStages ?? [];
     let visible = 0;
     let tamedVisible = 0;
     for (const id of WILD_ORDER) {
@@ -211,9 +209,7 @@ export class TitleScreen {
       const wild = WILDS[id];
       const isTamed = tamed.has(id);
       const isMeadow = (MEADOW_WILD_ORDER as readonly WildId[]).includes(id);
-      const isCave = (caveIds as readonly WildId[]).includes(id);
-      const isEmber = (emberIds as readonly WildId[]).includes(id);
-      const show = isMeadow || (cavesUnlocked && isCave) || (emberUnlocked && isEmber);
+      const show = isMeadow || wildVisible(id, tamedList, stages);
       slot.li.hidden = !show;
       if (!show) continue;
       visible++;

@@ -73,6 +73,9 @@ describe('data tables', () => {
       'Foxfire',
       'Basaltusk',
       'Kettletoad',
+      'Glinthare',
+      'Hushowl',
+      'Mammoss',
     ]);
   });
 });

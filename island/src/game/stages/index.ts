@@ -3,6 +3,7 @@ import type { StageDef } from './types.ts';
 import { MEADOW } from './meadow.ts';
 import { CAVES } from './caves.ts';
 import { EMBER } from './ember.ts';
+import { FROST } from './frost.ts';
 
 const STAGES: Partial<Record<StageId, StageDef>> = {};
 const ORDER: StageId[] = [];
@@ -35,8 +36,20 @@ export function isStageReleased(id: StageId): boolean {
   return false;
 }
 
+export function releasedNextStage(def: StageDef): StageDef | null {
+  const next = def.next;
+  if (!next || !isStageReleased(next)) return null;
+  try {
+    return stageById(next);
+  } catch {
+    return null;
+  }
+}
+
 registerStage(MEADOW);
 registerStage(CAVES);
 registerStage(EMBER);
+registerStage(FROST);
 
 if (RELEASED_STAGES.includes('ember')) CAVES.next = 'ember';
+if (RELEASED_STAGES.includes('frost')) EMBER.next = 'frost';

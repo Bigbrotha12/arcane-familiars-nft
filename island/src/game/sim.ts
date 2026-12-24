@@ -64,7 +64,7 @@ import type { KitState } from './caves/kits.ts';
 import { clearEmberKitState, createEmberKitState, emberKitStep } from './ember/kits.ts';
 import type { EmberKitState } from './ember/kits.ts';
 import { MEADOW } from './stages/meadow.ts';
-import type { StageDef, StageRule } from './stages/types.ts';
+import type { AimProp, HitInfo, StageDef, StageRule } from './stages/types.ts';
 import { Director } from './director.ts';
 import { HitStopBudget, ImpactAccumulator } from './impact.ts';
 import type { Tutorial } from './tutorial.ts';
@@ -90,6 +90,9 @@ export interface SpawnProjectileParams {
   assistWild?: import('../core/contracts.ts').WildId;
   ignoreHero?: boolean;
   ownerId?: number | null;
+  heavy?: boolean;
+  castId?: number;
+  ability?: boolean;
 }
 
 export class Game {
@@ -196,6 +199,8 @@ export class Game {
   starCometT = 0;
   perfectDodges = 0;
   healSfxCd = 0;
+  castSeq = 0;
+  starGuardCastId = 0;
   tameTarget: EnemyState | null = null;
   tameLoopActive = false;
   buffers: Buffers;
@@ -343,6 +348,8 @@ export class Game {
     this.starCometT = 0;
     this.perfectDodges = 0;
     this.healSfxCd = 0;
+    this.castSeq = 0;
+    this.starGuardCastId = 0;
     this.tameTarget = null;
     if (this.tameLoopActive) {
       this.audio.stop('tameLoop');
@@ -410,6 +417,12 @@ export class Game {
 
   activeHero(): HeroState {
     return this.heroes[this.activeIndex];
+  }
+
+  beginCast(hero: HeroState): number {
+    this.castSeq++;
+    hero.castId = this.castSeq;
+    return this.castSeq;
   }
 
   setActiveHero(index: number, quiet: boolean, auto: boolean): void {
@@ -801,7 +814,7 @@ export class Game {
     }
   }
 
-  damageCrystalsAt(x: number, z: number, r: number, damage: number): void {
+  damageCrystalsAt(x: number, z: number, r: number, damage: number, hit?: HitInfo): void {
     for (const c of this.crystals) {
       if (!c.alive) continue;
       if (dist(c.x, c.z, x, z) > r + c.radius) continue;
@@ -809,13 +822,15 @@ export class Game {
       c.flashSeq++;
       if (c.hp <= 0) this.breakCrystal(c);
     }
-    this.crystalRuleHit(x, z, r, damage);
-  }
-
-  private crystalRuleHit(x: number, z: number, r: number, damage: number): void {
-    const rule = this.rule as
-      (StageRule & { damageCrystalsAt?: (game: Game, x: number, z: number, r: number, damage: number) => void }) | null;
-    rule?.damageCrystalsAt?.(this, x, z, r, damage);
+    if (!this.rule?.onStrike) return;
+    this.rule.onStrike(
+      this,
+      x,
+      z,
+      r,
+      damage,
+      hit ?? { heroHit: false, heavy: false, ability: false, dirX: 0, dirZ: 0, castId: 0 }
+    );
   }
 
   updateCurio(hero: HeroState, held: boolean, dt: number): void {
@@ -866,6 +881,9 @@ export class Game {
       assistWild: p.assistWild ?? null,
       ignoreHero: !!p.ignoreHero,
       ownerId: p.ownerId ?? null,
+      heavy: p.heavy ?? false,
+      castId: p.castId ?? 0,
+      ability: p.ability ?? false,
     };
     const view: ProjectileView = this.vfx.projectile(p.element, p.radius);
     view.setPosition(p.x, p.y, p.z);
@@ -1165,8 +1183,10 @@ export class Game {
       }
       // homing
       if (p.homing > 0) {
-        let best: EnemyState | null = null;
+        let bestX = 0;
+        let bestZ = 0;
         let bestD = Infinity;
+        let found = false;
         if (p.owner === 'hero') {
           for (const e of this.enemies) {
             if (e.state === 'dead' || e.graceT > 0 || e.state === 'purified') continue;
@@ -1175,13 +1195,29 @@ export class Game {
               const ang = Math.abs(wrapAngle(yawFromDir(e.x - p.x, e.z - p.z) - yawFromDir(p.vx, p.vz)));
               if (ang < 1.4 || d < 2.5) {
                 bestD = d;
-                best = e;
+                bestX = e.x;
+                bestZ = e.z;
+                found = true;
+              }
+            }
+          }
+          const props: readonly AimProp[] | undefined = this.rule?.aimProps?.(this);
+          if (props) {
+            for (const prop of props) {
+              const d = dist(prop.x, prop.z, p.x, p.z);
+              if (d >= 9 || d + prop.reluctance >= bestD) continue;
+              const ang = Math.abs(wrapAngle(yawFromDir(prop.x - p.x, prop.z - p.z) - yawFromDir(p.vx, p.vz)));
+              if (ang < 1.4 || d < 2.5) {
+                bestD = d + prop.reluctance;
+                bestX = prop.x;
+                bestZ = prop.z;
+                found = true;
               }
             }
           }
         }
-        if (best) {
-          const wantYaw = yawFromDir(best.x - p.x, best.z - p.z);
+        if (found) {
+          const wantYaw = yawFromDir(bestX - p.x, bestZ - p.z);
           const curYaw = yawFromDir(p.vx, p.vz);
           const diff = wrapAngle(wantYaw - curYaw);
           const maxTurn = p.homing * dt;
@@ -1213,10 +1249,25 @@ export class Game {
       if (p.owner === 'hero') {
         let hit = false;
         let crystalHit = false;
+        const isAssist = p.source === 'assist';
+        // Shards are the result of a combo; marking would let one combo set off the next.
+        const isComboShard = p.source === 'crystalBloom';
+        const isRetaliation = p.source === 'starGuard';
+        const pHeroHit = !isAssist && !isComboShard && !isRetaliation;
+        const pdx = p.vx / (p.speed || 1);
+        const pdz = p.vz / (p.speed || 1);
+        const pHit: HitInfo = {
+          heroHit: pHeroHit,
+          heavy: p.heavy,
+          ability: p.ability,
+          dirX: pdx,
+          dirZ: pdz,
+          castId: p.castId,
+        };
         for (const c of this.crystals) {
           if (!c.alive) continue;
           if (dist(c.x, c.z, p.x, p.z) <= p.radius + c.radius) {
-            this.damageCrystalsAt(p.x, p.z, p.radius + 0.2, p.damage);
+            this.damageCrystalsAt(p.x, p.z, p.radius + 0.2, p.damage, pHit);
             crystalHit = true;
             break;
           }
@@ -1225,15 +1276,15 @@ export class Game {
           this.removeProjectile(p, i, true);
           continue;
         }
-        this.crystalRuleHit(p.x, p.z, p.radius + 0.15, p.damage);
+        if (this.rule?.onStrike?.(this, p.x, p.z, p.radius + 0.15, p.damage, pHit)) {
+          this.removeProjectile(p, i, true);
+          continue;
+        }
         for (const e of this.enemies) {
           if (e.state === 'dead' || e.graceT > 0 || e.state === 'purified') continue;
           if (p.hitIds.has(e.id)) continue;
           if (dist(e.x, e.z, p.x, p.z) <= p.radius + e.radius) {
             p.hitIds.add(e.id);
-            const isAssist = p.source === 'assist';
-            // Shards are the result of a combo; marking would let one combo set off the next.
-            const isComboShard = p.source === 'crystalBloom';
             if (
               isAssist &&
               e.wavering &&
@@ -1248,10 +1299,14 @@ export class Game {
               )
             )
               continue;
-            const dx = p.vx / (p.speed || 1);
-            const dz = p.vz / (p.speed || 1);
+            const dx = pdx;
+            const dz = pdz;
             const dealt = damageEnemy(this, e, p.damage, isAssist || isComboShard ? null : p.element, p.source, {
               heroHit: !isAssist && !isComboShard,
+              hitHeroHit: pHeroHit,
+              heavy: p.heavy,
+              ability: p.ability,
+              castId: p.castId,
               knockback: isAssist ? 0.3 : 0.35,
               dirX: dx,
               dirZ: dz,
@@ -1293,6 +1348,9 @@ export class Game {
             p.homing = 2.5;
             p.maxT = p.t + 1.8;
             p.hitIds.clear();
+            p.castId = this.starGuardCastId;
+            p.ability = true;
+            p.heavy = true;
             let target: EnemyState | null = null;
             let bestD = Infinity;
             for (const e of this.enemies) {
@@ -1575,7 +1633,14 @@ export class Game {
       if (w.phase === 'push') {
         for (const c of this.crystals) {
           if (c.alive && dist(c.x, c.z, w.x, w.z) <= halfW + c.radius) {
-            this.damageCrystalsAt(w.x, w.z, halfW + 0.4, w.damage * 0.5);
+            this.damageCrystalsAt(w.x, w.z, halfW + 0.4, w.damage * 0.5, {
+              heroHit: true,
+              heavy: true,
+              ability: true,
+              dirX: w.dirX,
+              dirZ: w.dirZ,
+              castId: w.castId,
+            });
           }
         }
       }
@@ -1587,6 +1652,8 @@ export class Game {
           damageEnemy(this, e, w.damage, 'water', 'ability', {
             heroHit: true,
             heavy: true,
+            ability: true,
+            castId: w.castId,
             knockback: w.push,
             dirX: w.dirX,
             dirZ: w.dirZ,
@@ -1651,7 +1718,15 @@ export class Game {
       );
       if (s.friendly) {
         this.abilityArea(s.x, s.z, s.radius, s.element);
-        this.damageCrystalsAt(s.x, s.z, s.radius, s.damage);
+        const sHit: HitInfo = {
+          heroHit: true,
+          heavy: true,
+          ability: s.ability,
+          dirX: 0,
+          dirZ: 0,
+          castId: s.castId,
+        };
+        this.damageCrystalsAt(s.x, s.z, s.radius, s.damage, sHit);
         for (const e of this.enemies.slice()) {
           if (e.state === 'dead' || e.graceT > 0 || e.state === 'purified') continue;
           if (dist(e.x, e.z, s.x, s.z) <= s.radius + e.radius) {
@@ -1661,6 +1736,8 @@ export class Game {
             damageEnemy(this, e, s.damage, s.element, s.source, {
               heroHit: true,
               heavy: true,
+              ability: s.ability,
+              castId: s.castId,
               knockback: s.knockback,
               dirX: dx / l,
               dirZ: dz / l,
@@ -1693,7 +1770,15 @@ export class Game {
       );
       this.shake(0.2);
       this.abilityArea(d.x, d.z, d.radius, d.element);
-      this.damageCrystalsAt(d.x, d.z, d.radius, d.damage);
+      const dHit: HitInfo = {
+        heroHit: true,
+        heavy: true,
+        ability: d.ability,
+        dirX: 0,
+        dirZ: 0,
+        castId: d.castId,
+      };
+      this.damageCrystalsAt(d.x, d.z, d.radius, d.damage, dHit);
       for (const e of this.enemies.slice()) {
         if (e.state === 'dead' || e.graceT > 0 || e.state === 'purified') continue;
         if (dist(e.x, e.z, d.x, d.z) <= d.radius + e.radius) {
@@ -1703,6 +1788,8 @@ export class Game {
           damageEnemy(this, e, d.damage, d.element, 'ability', {
             heroHit: true,
             heavy: true,
+            ability: d.ability,
+            castId: d.castId,
             knockback: 1.2,
             dirX: dx / l,
             dirZ: dz / l,
@@ -1730,6 +1817,10 @@ export class Game {
           if (dist(e.x, e.z, z.x, z.z) <= z.radius + e.radius) {
             damageEnemy(this, e, z.damage, z.element, 'ability', {
               heroHit: true,
+              hitHeroHit: false,
+              heavy: true,
+              ability: true,
+              castId: z.castId,
               knockback: 0,
               silentSound: true,
               noImpact: true,
@@ -1778,7 +1869,7 @@ export class Game {
         const dz = t.z - e.z;
         const d = Math.hypot(dx, dz);
         if (d <= t.radius + e.radius) {
-          if (d > 0.1) {
+          if (d > 0.1 && e.state !== 'frozen') {
             const pull = Math.min(d, t.pull * dt * (e.isBoss ? 0.25 : 1));
             this.moveEntity(e.x, e.z, (dx / d) * pull, (dz / d) * pull, e.radius);
             e.x = this.moveResX;
@@ -1787,6 +1878,9 @@ export class Game {
           if (t.tick >= t.tickInterval) {
             damageEnemy(this, e, t.damage, 'wind', 'ability', {
               heroHit: true,
+              heavy: true,
+              ability: true,
+              castId: t.castId,
               knockback: 0,
               silentNumber: true,
               silentSound: true,
@@ -1812,7 +1906,7 @@ export class Game {
         const dx = e.x - g.x;
         const dz = e.z - g.z;
         const d = Math.hypot(dx, dz);
-        if (d <= g.r + e.radius) {
+        if (d <= g.r + e.radius && e.state !== 'frozen') {
           const l = d || 1;
           const push = g.pushSpeed * dt * (e.isBoss ? 0.2 : 1);
           this.moveEntity(e.x, e.z, (dx / l) * push, (dz / l) * push, e.radius);
@@ -1919,6 +2013,8 @@ export class Game {
           friendly: true,
           done: false,
           vfx: 'lightBurst',
+          castId: this.starGuardCastId,
+          ability: true,
         });
         this.boonProc('shootingStars');
         this.vfx.burst('lightBurst', { x: best.x, y: this.world.heightAt(best.x, best.z) + 3.5, z: best.z } as never, {

@@ -148,6 +148,7 @@ export interface GeodeEffect {
   volleys: number;
   flashSeq: number;
   visual: KitVisualFields;
+  castId: number;
 }
 
 export interface TidalEffect {
@@ -169,6 +170,7 @@ export interface SonarEffect {
   hitIds: Set<number>;
   view: TelegraphView | null;
   done: boolean;
+  castId: number;
 }
 
 interface EnemyBurrowVisual extends KitVisualFields {
@@ -555,6 +557,7 @@ function makeBubbleView(game: Game, x: number, z: number): TelegraphView {
 export function castTidalShell(game: Game, hero: HeroState): boolean {
   const cfg = CAVE_KITS.tidalShell;
   const kits = game.kits;
+  game.beginCast(hero);
   hero.cooldowns.e = cfg.cooldown;
   hero.attacking = false;
   hero.vx = 0;
@@ -604,7 +607,7 @@ function burstTidal(game: Game, effect: TidalEffect): void {
   for (let i = game.enemies.length - 1; i >= 0; i--) {
     const e = game.enemies[i];
     if (!e) continue;
-    if (e.state === 'dead' || e.state === 'purified' || e.graceT > 0) continue;
+    if (e.state === 'dead' || e.state === 'purified' || e.state === 'frozen' || e.graceT > 0) continue;
     const dx = e.x - cx;
     const dz = e.z - cz;
     const d = Math.hypot(dx, dz);
@@ -631,6 +634,7 @@ export function castShellSpin(game: Game, hero: HeroState, aimX: number, aimZ: n
     dz /= l;
   }
   const duration = cfg.distance / cfg.speed;
+  game.beginCast(hero);
   hero.cooldowns.q = cfg.cooldown;
   hero.dashKind = 'shellSpin';
   hero.dashT = duration;
@@ -719,12 +723,21 @@ export function updateShellSpin(game: Game, hero: HeroState, dt: number): void {
     damageEnemy(game, e, cfg.damage, 'water', 'ability', {
       heroHit: true,
       heavy: true,
+      ability: true,
+      castId: hero.castId,
       knockback: cfg.knockback,
       dirX: dx / l,
       dirZ: dz / l,
     });
   }
-  game.damageCrystalsAt(hero.x, hero.z, cfg.radius + 0.25, cfg.damage * cfg.crystalFactor);
+  game.damageCrystalsAt(hero.x, hero.z, cfg.radius + 0.25, cfg.damage * cfg.crystalFactor, {
+    heroHit: true,
+    heavy: true,
+    ability: true,
+    dirX: hero.dashDirX,
+    dirZ: hero.dashDirZ,
+    castId: hero.castId,
+  });
   if (hero.dashT <= 0) {
     hero.dashT = 0;
     hero.dashKind = null;
@@ -738,6 +751,7 @@ export function updateShellSpin(game: Game, hero: HeroState, dt: number): void {
 
 export function castBurrow(game: Game, hero: HeroState): boolean {
   const cfg = CAVE_KITS.burrow;
+  game.beginCast(hero);
   hero.cooldowns.q = cfg.cooldown;
   hero.attacking = false;
   hero.vx = 0;
@@ -827,13 +841,22 @@ function eruptBurrow(game: Game, hero: HeroState): void {
     damageEnemy(game, e, cfg.damage, 'light', 'ability', {
       heroHit: true,
       heavy: true,
+      ability: true,
+      castId: hero.castId,
       knockback: cfg.knockback,
       dirX: dx / l,
       dirZ: dz / l,
     });
   }
   game.electrifyAt(hero.x, hero.z, cfg.electrifyRadius);
-  game.damageCrystalsAt(hero.x, hero.z, cfg.radius, cfg.damage * cfg.crystalFactor);
+  game.damageCrystalsAt(hero.x, hero.z, cfg.radius, cfg.damage * cfg.crystalFactor, {
+    heroHit: true,
+    heavy: true,
+    ability: true,
+    dirX: 0,
+    dirZ: 1,
+    castId: hero.castId,
+  });
   game.abilityArea(hero.x, hero.z, cfg.radius, 'light');
   game.rule?.onHeavySlam?.(game, hero.x, hero.z, true);
 }
@@ -845,6 +868,7 @@ export function plantGeode(game: Game, hero: HeroState, x: number, z: number): b
     kits.snapCount = 0;
     syncEnemySnapshot(game, kits);
   }
+  game.beginCast(hero);
   hero.cooldowns.e = cfg.cooldown;
   hero.attacking = false;
   hero.vx = 0;
@@ -874,6 +898,7 @@ export function plantGeode(game: Game, hero: HeroState, x: number, z: number): b
     volleys: 0,
     flashSeq: 0,
     visual: makeVisual('geode', cfg.visualRadius),
+    castId: hero.castId,
   });
   return true;
 }
@@ -980,6 +1005,9 @@ function fireGeodeShards(game: Game, kits: KitState, g: GeodeEffect, tx: number,
       damage: cfg.shardDamage,
       maxT: cfg.shardRange / cfg.shardSpeed,
       homing: cfg.shardHoming,
+      heavy: true,
+      castId: g.castId,
+      ability: true,
     });
     kits.geodeShardIds.add(spawned.id);
   }
@@ -1017,13 +1045,22 @@ function shatterGeode(game: Game, g: GeodeEffect): void {
     damageEnemy(game, e, cfg.shatterDamage, 'light', 'ability', {
       heroHit: true,
       heavy: true,
+      ability: true,
+      castId: g.castId,
       knockback: cfg.shatterKnockback,
       dirX: dx / l,
       dirZ: dz / l,
     });
   }
   game.electrifyAt(g.x, g.z, cfg.shatterRadius);
-  game.damageCrystalsAt(g.x, g.z, cfg.shatterRadius, cfg.shatterDamage * cfg.crystalFactor);
+  game.damageCrystalsAt(g.x, g.z, cfg.shatterRadius, cfg.shatterDamage * cfg.crystalFactor, {
+    heroHit: true,
+    heavy: true,
+    ability: true,
+    dirX: 0,
+    dirZ: 1,
+    castId: g.castId,
+  });
   game.abilityArea(g.x, g.z, cfg.shatterRadius, 'light');
 }
 
@@ -1041,6 +1078,7 @@ export function castSwoop(game: Game, hero: HeroState, aimX: number, aimZ: numbe
     dz /= l;
   }
   const travelTime = cfg.distance / cfg.speed;
+  game.beginCast(hero);
   hero.cooldowns.q = cfg.cooldown;
   hero.dashKind = 'swoop';
   hero.dashT = travelTime + cfg.hover;
@@ -1107,13 +1145,22 @@ export function updateSwoop(game: Game, hero: HeroState, dt: number): void {
       const l = Math.hypot(dx, dz) || 1;
       damageEnemy(game, e, cfg.damage, 'wind', 'ability', {
         heroHit: true,
-        heavy: false,
+        heavy: true,
+        ability: true,
+        castId: hero.castId,
         knockback: cfg.knockback,
         dirX: l > 1e-4 ? dx / l : hero.dashDirX,
         dirZ: l > 1e-4 ? dz / l : hero.dashDirZ,
       });
     }
-    game.damageCrystalsAt(hero.x, hero.z, cfg.radius + 0.2, cfg.damage * cfg.crystalFactor);
+    game.damageCrystalsAt(hero.x, hero.z, cfg.radius + 0.2, cfg.damage * cfg.crystalFactor, {
+      heroHit: true,
+      heavy: true,
+      ability: true,
+      dirX: hero.dashDirX,
+      dirZ: hero.dashDirZ,
+      castId: hero.castId,
+    });
     if (remaining <= 0 || hero.dashT <= 0) {
       kits.swoopPhase[hero.index] = 1;
       hero.dashT = cfg.hover;
@@ -1142,6 +1189,7 @@ export function updateSwoop(game: Game, hero: HeroState, dt: number): void {
 export function castSonar(game: Game, hero: HeroState): boolean {
   const cfg = CAVE_KITS.sonar;
   const kits = game.kits;
+  game.beginCast(hero);
   hero.cooldowns.e = cfg.cooldown;
   hero.attacking = false;
   hero.vx = 0;
@@ -1166,6 +1214,7 @@ export function castSonar(game: Game, hero: HeroState): boolean {
     hitIds: new Set(),
     view,
     done: false,
+    castId: hero.castId,
   });
   return true;
 }
@@ -1253,7 +1302,9 @@ function postTickSonars(game: Game, kits: KitState, dt: number): void {
       const l = Math.hypot(dx, dz) || 1;
       damageEnemy(game, e, cfg.damage, 'wind', 'ability', {
         heroHit: true,
-        heavy: false,
+        heavy: true,
+        ability: true,
+        castId: s.castId,
         knockback: 0,
         dirX: dx / l,
         dirZ: dz / l,
@@ -1264,7 +1315,14 @@ function postTickSonars(game: Game, kits: KitState, dt: number): void {
       }
     }
     if (radius > 0) {
-      game.damageCrystalsAt(s.x, s.z, radius, cfg.damage * cfg.crystalFactor);
+      game.damageCrystalsAt(s.x, s.z, radius, cfg.damage * cfg.crystalFactor, {
+        heroHit: true,
+        heavy: true,
+        ability: true,
+        dirX: 0,
+        dirZ: 1,
+        castId: s.castId,
+      });
     }
     if (s.elapsed >= cfg.expandTime) {
       s.done = true;

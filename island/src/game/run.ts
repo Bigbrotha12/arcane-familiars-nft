@@ -44,7 +44,7 @@ import { BOON_PREFS } from './tuning.ts';
 import { Tutorial } from './tutorial.ts';
 import { allyRole } from './assist.ts';
 import { MEADOW } from './stages/meadow.ts';
-import { isStageReleased, stageById, stageOrder } from './stages/index.ts';
+import { isStageReleased, releasedNextStage, stageById, stageOrder } from './stages/index.ts';
 import type { StageDef, StageRule } from './stages/types.ts';
 import { RULE_TUNING } from './caves/tuning-rule.ts';
 import { comboBook, comboDef } from './combo-book.ts';
@@ -538,9 +538,13 @@ export class RunFlow {
     const remembered = validTeamForUnlocked(save.team, save.tamed);
     const unlocked = unlockedWilds(save);
     if (unlocked.length === 0) return remembered;
-    const options = isStageUnlocked(save, 'ember')
-      ? { unlocked, team: remembered, unlockedStages: ['ember'] as StageId[] }
-      : { unlocked, team: remembered };
+    const unlockedStages: StageId[] = [];
+    for (const def of stageOrder()) {
+      if (def.id === 'meadow' || !isStageReleased(def.id)) continue;
+      if (isStageUnlocked(save, def.id)) unlockedStages.push(def.id);
+    }
+    const options =
+      unlockedStages.length > 0 ? { unlocked, team: remembered, unlockedStages } : { unlocked, team: remembered };
     const pick = await this.guard(ui.showTeamSelect(options));
     if (!pick.ok || this.gen !== gen) return undefined;
     if (!pick.value) return null;
@@ -1380,11 +1384,33 @@ export class RunFlow {
           lx += (frame.moveX / ml) * TUNING.cameraAuto.moveLead;
           lz += (frame.moveZ / ml) * TUNING.cameraAuto.moveLead;
         }
-        if (hero.targetId >= 0) {
-          const t = game.enemies.find((en) => en.id === hero.targetId);
-          if (t) {
-            const dx = t.x - hero.x;
-            const dz = t.z - hero.z;
+        if (hero.targetId !== -1) {
+          let tx = 0;
+          let tz = 0;
+          let has = false;
+          if (hero.targetId >= 0) {
+            const t = game.enemies.find((en) => en.id === hero.targetId);
+            if (t) {
+              tx = t.x;
+              tz = t.z;
+              has = true;
+            }
+          } else {
+            const props = game.rule?.aimProps?.(game);
+            if (props) {
+              for (const p of props) {
+                if (p.id === hero.targetId) {
+                  tx = p.x;
+                  tz = p.z;
+                  has = true;
+                  break;
+                }
+              }
+            }
+          }
+          if (has) {
+            const dx = tx - hero.x;
+            const dz = tz - hero.z;
             const d = Math.hypot(dx, dz);
             if (d > 1e-4) {
               lx += (dx / d) * TUNING.cameraAuto.targetLead;
@@ -1783,6 +1809,7 @@ export class RunFlow {
       slot.hp = onScreen ? Math.max(0, e.hp / e.maxHp) : -1;
       slot.mark = e.markT > 0 ? e.mark : null;
       slot.wavering = e.wavering;
+      slot.frost = e.frost;
       slot.targeted = hero.targetId === e.id;
       count++;
     }
@@ -1894,9 +1921,7 @@ export class RunFlow {
       if (this.outcomeWon && game.boss) {
         const b = game.boss;
         const s =
-          this.stageDef.id === 'meadow' || (this.stageDef.id === 'caves' && isStageReleased('ember'))
-            ? this.stairPoint(game)
-            : b;
+          this.stageDef.id === 'meadow' || releasedNextStage(this.stageDef) !== null ? this.stairPoint(game) : b;
         const cx = b.x + (s.x - b.x) * 0.45;
         const cz = b.z + (s.z - b.z) * 0.45;
         this.camTarget.set(cx, this.deps.world.heightAt(b.x, b.z) + 2.4, cz);
@@ -1928,14 +1953,7 @@ export class RunFlow {
   }
 
   private registeredNextStage(): StageId | null {
-    const next = this.stageDef.next;
-    if (!next || !isStageReleased(next)) return null;
-    try {
-      stageById(next);
-      return next;
-    } catch {
-      return null;
-    }
+    return releasedNextStage(this.stageDef)?.id ?? null;
   }
 
   private hasStageChoice(): boolean {
@@ -1959,8 +1977,12 @@ export class RunFlow {
       bestSeconds: save.bestSeconds,
       tutorialDone: save.tutorialDone,
     };
-    if (isStageUnlocked(save, 'ember')) return { ...base, unlockedStages: ['ember'] };
-    return base;
+    const unlockedStages: StageId[] = [];
+    for (const def of stageOrder()) {
+      if (def.id === 'meadow' || !isStageReleased(def.id)) continue;
+      if (isStageUnlocked(save, def.id)) unlockedStages.push(def.id);
+    }
+    return unlockedStages.length > 0 ? { ...base, unlockedStages } : base;
   }
 }
 

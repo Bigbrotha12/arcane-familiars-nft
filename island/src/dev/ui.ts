@@ -19,6 +19,7 @@ import { CANONICAL_COMBOS } from '../ui/combo-logic.ts';
 import {
   CAVE_WILD_ORDER,
   EMBER_WILD_ORDER,
+  FROST_WILD_ORDER,
   MEADOW_WILD_ORDER,
   PLAYABLES,
   PLAYABLE_ORDER,
@@ -70,6 +71,7 @@ function parseWildList(value: string): WildId[] {
   if (raw === 'meadow') return [...MEADOW_WILD_ORDER];
   if (raw === 'caves') return [...CAVE_WILD_ORDER];
   if (raw === 'ember') return [...EMBER_WILD_ORDER];
+  if (raw === 'frost') return [...FROST_WILD_ORDER];
   return raw
     .split(',')
     .map((s) => s.trim())
@@ -516,6 +518,16 @@ if (screen === 'gate') {
       bestSeconds: null,
       found: [],
       wilds: [...EMBER_WILD_ORDER],
+    });
+  }
+  if (params.get('frost') === '1' || cur === 'frost') {
+    cards.push({
+      id: 'frost',
+      name: 'Frostpeak Summit',
+      unlocked: true,
+      bestSeconds: null,
+      found: [],
+      wilds: [...FROST_WILD_ORDER],
     });
   }
   w.__mapCards = cards;

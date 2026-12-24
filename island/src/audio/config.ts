@@ -88,7 +88,27 @@ export const SFX_NAMES: SfxName[] = [
   'glassShatter',
   'lavaSurge',
   'kettleWhistle',
+  'freeze',
+  'iceCrack',
+  'iceLaunch',
+  'iceShatter',
+  'sweep',
+  'windSigh',
+  'owlDive',
+  'snowRoll',
 ];
+
+/** New sounds borrow the closest older sound until their own files exist in the manifest. */
+export const SFX_FALLBACK: Partial<Record<SfxName, SfxName>> = {
+  freeze: 'crystalChime',
+  iceCrack: 'hit',
+  iceLaunch: 'lavaHarden',
+  iceShatter: 'glassShatter',
+  sweep: 'arenaClear',
+  windSigh: 'gale',
+  owlDive: 'dodge',
+  snowRoll: 'rockfall',
+};
 
 export const SFX_VARIANTS: Record<SfxName, number> = {
   uiHover: 2,
@@ -141,6 +161,14 @@ export const SFX_VARIANTS: Record<SfxName, number> = {
   glassShatter: 2,
   lavaSurge: 2,
   kettleWhistle: 2,
+  freeze: 2,
+  iceCrack: 3,
+  iceLaunch: 2,
+  iceShatter: 2,
+  sweep: 1,
+  windSigh: 2,
+  owlDive: 2,
+  snowRoll: 2,
 };
 
 export const SFX_GAIN: Record<SfxName, number> = {
@@ -194,6 +222,14 @@ export const SFX_GAIN: Record<SfxName, number> = {
   glassShatter: 0.88,
   lavaSurge: 0.82,
   kettleWhistle: 0.72,
+  freeze: 0.78,
+  iceCrack: 0.55,
+  iceLaunch: 0.78,
+  iceShatter: 0.88,
+  sweep: 0.82,
+  windSigh: 0.72,
+  owlDive: 0.62,
+  snowRoll: 0.72,
 };
 
 export interface DuckSpec {
@@ -275,6 +311,10 @@ export const SFX_VOICE_LIMITS: Partial<Record<SfxName, number>> = {
   glassShatter: 2,
   lavaSurge: 2,
   kettleWhistle: 2,
+  freeze: 2,
+  iceShatter: 2,
+  sweep: 1,
+  windSigh: 1,
 };
 
 export const CAVES_FOOTSTEP_ECHO = { delay: 0.16, gain: 0.22, pitch: 0.98 };
@@ -316,7 +356,7 @@ export function fallbackMusic(): Partial<Record<Exclude<MusicState, 'none'>, Mus
 }
 
 export function fallbackMusicSets(): Partial<Record<MusicSet, MusicSetEntry>> {
-  return {
+  const sets: Partial<Record<MusicSet, MusicSetEntry>> = {
     ember: {
       explore: {
         files: ['music/ember_explore.ogg'],
@@ -376,14 +416,17 @@ export function fallbackMusicSets(): Partial<Record<MusicSet, MusicSetEntry>> {
       ambient: { files: ['ambient/caves.ogg'], loop: true },
     },
   };
+  if (sets.ember) sets.frost = sets.ember;
+  return sets;
 }
 
 export function fallbackManifest(): AudioManifest {
   const sfx = {} as Record<SfxName, SfxEntry>;
   for (const name of SFX_NAMES) {
     const files: string[] = [];
+    const source = SFX_FALLBACK[name] ?? name;
     const count = SFX_VARIANTS[name];
-    for (let i = 1; i <= count; i++) files.push(`sfx/${name}_${i}.ogg`);
+    for (let i = 1; i <= count; i++) files.push(`sfx/${source}_${i}.ogg`);
     sfx[name] = { files, loop: name === 'tameLoop', gain: SFX_GAIN[name] };
   }
   return {
@@ -451,7 +494,7 @@ export function mergeManifest(raw: unknown): AudioManifest {
     if (merged) base.ambient.meadow = merged;
   }
   if (isObject(raw.sets)) {
-    for (const setId of ['caves', 'ember'] as const) {
+    for (const setId of Object.keys(base.sets) as MusicSet[]) {
       const setRaw = raw.sets[setId];
       const setFallback = base.sets[setId];
       if (!isObject(setRaw) || !setFallback) continue;
@@ -472,19 +515,43 @@ export function mergeManifest(raw: unknown): AudioManifest {
   return base;
 }
 
+const SET_FALLBACK: Partial<Record<MusicSet, MusicSet>> = { frost: 'ember' };
+
+function setMusicEntry(
+  manifest: AudioManifest,
+  set: MusicSet,
+  state: 'explore' | 'battle' | 'boss'
+): MusicEntry | undefined {
+  const own = manifest.sets[set]?.[state];
+  if (own) return own;
+  const fallback = SET_FALLBACK[set];
+  return fallback ? manifest.sets[fallback]?.[state] : undefined;
+}
+
+function setAmbientEntry(manifest: AudioManifest, set: MusicSet): AmbientEntry | undefined {
+  const own = manifest.sets[set]?.ambient;
+  if (own) return own;
+  const fallback = SET_FALLBACK[set];
+  return fallback ? manifest.sets[fallback]?.ambient : undefined;
+}
+
+export function isMusicSet(value: MusicSet): boolean {
+  return value === 'meadow' || value in fallbackMusicSets();
+}
+
 export function musicEntryFor(
   manifest: AudioManifest,
   set: MusicSet,
   state: Exclude<MusicState, 'none'>
 ): MusicEntry | undefined {
   if (set !== 'meadow' && (state === 'explore' || state === 'battle' || state === 'boss')) {
-    return manifest.sets[set]?.[state];
+    return setMusicEntry(manifest, set, state);
   }
   return manifest.music[state];
 }
 
 export function ambientEntryFor(manifest: AudioManifest, set: MusicSet): AmbientEntry | undefined {
-  if (set !== 'meadow') return manifest.sets[set]?.ambient;
+  if (set !== 'meadow') return setAmbientEntry(manifest, set);
   return manifest.ambient.meadow;
 }
 
