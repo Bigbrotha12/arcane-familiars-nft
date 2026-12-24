@@ -196,6 +196,9 @@ export function createUi(root: HTMLElement): UiWithControls {
     tutorial(view: TutorialView | null): void {
       tutorial.update(view);
     },
+    setFixedStick(fixed: boolean): void {
+      hud.setFixedStick(fixed);
+    },
     setAimMode(mode: AimMode): void {
       applyAim(mode);
     },
@@ -271,6 +274,7 @@ export function createUi(root: HTMLElement): UiWithControls {
   };
 
   pause.onSettingsChanged = (settings) => {
+    hud.setFixedStick(settings.fixedStick);
     if (settings.aim !== currentAim) applyAim(settings.aim);
     ui.onSettingsChanged?.(settings);
   };

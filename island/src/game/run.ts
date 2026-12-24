@@ -299,6 +299,7 @@ export class RunFlow {
     audio.setVolumes({ music: save.settings.music, sfx: save.settings.sfx });
     audio.setMuted(false);
     ui.setAimMode(save.settings.aim);
+    ui.setFixedStick(save.settings.fixedStick);
     ui.onTutorialSkip = () => this.skipTutorial();
     ui.onSettingsChanged = (s: Settings) => {
       save.settings = { ...s };

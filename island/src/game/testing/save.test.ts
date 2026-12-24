@@ -144,6 +144,10 @@ describe('save data', () => {
     expect(save.bestSeconds).toBe(412);
     expect(save.tutorialDone).toBe(true);
     expect(save.settings.aim).toBe('mouse');
+    expect(save.settings.fixedStick).toBe(false);
+    save.settings.fixedStick = true;
+    writeSave(save);
+    expect(loadSave().settings.fixedStick).toBe(true);
     expect(save.stages).toEqual({});
     expect(save.combos).toEqual([]);
     expect(save.storySeen).toEqual([]);

@@ -39,7 +39,14 @@ ui.setAimMode(modeParam);
 const w = window as unknown as Record<string, unknown>;
 w.__ui = ui;
 
-const defaultSettings: Settings = { music: 0.7, sfx: 0.8, shake: true, quality: 'high', aim: modeParam };
+const defaultSettings: Settings = {
+  music: 0.7,
+  sfx: 0.8,
+  shake: true,
+  quality: 'high',
+  aim: modeParam,
+  fixedStick: false,
+};
 
 function parseIds(value: string | null): PlayableId[] {
   if (!value) return [];

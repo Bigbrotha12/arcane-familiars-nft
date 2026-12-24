@@ -523,6 +523,7 @@ export interface StubUi extends UiSystem {
   tutorialViews: (import('../../core/contracts.ts').TutorialView | null)[];
   lastTutorial: import('../../core/contracts.ts').TutorialView | null;
   aimMode: AimMode;
+  fixedStick: boolean;
   aimModes: AimMode[];
   gateCalls: number;
   teamSelectCalls: number;
@@ -560,6 +561,7 @@ export function createStubUi(): StubUi {
     tutorialViews: [],
     lastTutorial: null,
     aimMode: 'auto',
+    fixedStick: false,
     aimModes: [],
     gateCalls: 0,
     teamSelectCalls: 0,
@@ -603,6 +605,9 @@ export function createStubUi(): StubUi {
       return new Promise((resolve) => {
         ui.teamSelectResolve = (team) => resolve(team);
       });
+    },
+    setFixedStick(fixed: boolean) {
+      this.fixedStick = fixed;
     },
     setAimMode(mode): void {
       ui.aimMode = mode;

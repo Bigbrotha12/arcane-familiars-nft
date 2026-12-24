@@ -65,7 +65,14 @@ function touchDevice(): boolean {
 }
 
 export function defaultSettings(): Settings {
-  return { music: 0.7, sfx: 0.85, shake: true, quality: touchDevice() ? 'low' : 'high', aim: 'auto' };
+  return {
+    music: 0.7,
+    sfx: 0.85,
+    shake: true,
+    quality: touchDevice() ? 'low' : 'high',
+    aim: 'auto',
+    fixedStick: false,
+  };
 }
 
 export function starterTeam(): PlayableId[] {
@@ -197,6 +204,7 @@ function loadLegacy(st: Storage, fallback: SaveData): { save: LegacySave; valid:
       shake: typeof s.shake === 'boolean' ? s.shake : fallback.settings.shake,
       quality: s.quality === 'low' || s.quality === 'high' ? s.quality : fallback.settings.quality,
       aim: s.aim === 'mouse' || s.aim === 'manual' ? s.aim : 'auto',
+      fixedStick: s.fixedStick === true,
     };
     return {
       save: {

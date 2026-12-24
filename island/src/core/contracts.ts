@@ -406,6 +406,8 @@ export interface Settings {
   shake: boolean;
   quality: 'high' | 'low';
   aim: AimMode;
+  /** Touch joystick stays in its corner instead of appearing under the thumb. */
+  fixedStick: boolean;
 }
 
 export type TutorialStepId = 'move' | 'attack' | 'abilities' | 'swap' | 'dodge' | 'react' | 'tame';
@@ -458,6 +460,7 @@ export interface UiSystem {
   onTutorialSkip: (() => void) | null;
   /** Switches every key label between the keyboard and mouse layouts. */
   setAimMode(mode: AimMode): void;
+  setFixedStick(fixed: boolean): void;
   showHud(visible: boolean): void;
   updateHud(state: HudState): void;
   /** Resolves with the picked boon id. */
