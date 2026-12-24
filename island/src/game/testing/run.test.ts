@@ -148,9 +148,10 @@ describe('run flow and cancellation', () => {
   it('settings changes from UI are stored and applied to audio', async () => {
     const h = makeRun();
     h.run.initForRun({ islet: 0 });
-    h.ui.onSettingsChanged?.({ music: 0.2, sfx: 0.3, shake: false, quality: 'low', aim: 'auto' });
+    h.ui.onSettingsChanged?.({ music: 0.2, sfx: 0.3, shake: false, quality: 'low', aim: 'auto', fixedStick: true });
     expect(h.audio.volumes).toEqual({ music: 0.2, sfx: 0.3 });
     expect(h.save.settings.shake).toBe(false);
+    expect(h.save.settings.fixedStick).toBe(true);
     expect(h.run.game?.shakeEnabled).toBe(false);
   });
 

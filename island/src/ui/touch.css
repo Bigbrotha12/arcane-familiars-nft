@@ -261,13 +261,18 @@
   transition: opacity 0.15s ease;
 }
 .af-ui.is-touch .touch-stick-zone.is-active .touch-stick-base {
+  background: rgba(30, 27, 75, 0.38);
+  border-color: rgba(255, 248, 240, 0.72);
+  opacity: 1;
+}
+.af-ui.is-touch .touch-stick-zone.is-active:not(.is-fixed) .touch-stick-base {
   left: 0;
   top: 0;
   bottom: auto;
   transform: none;
-  background: rgba(30, 27, 75, 0.38);
-  border-color: rgba(255, 248, 240, 0.72);
-  opacity: 1;
+}
+.af-ui:not(.is-touch) .stick-row {
+  display: none;
 }
 .af-ui.is-touch .touch-stick-knob {
   position: absolute;
@@ -2256,12 +2261,41 @@
     padding: 8px 10px 10px;
   }
 }
-@media (min-height: 350px) and (max-height: 520px) {
+/* Tall phones: every setting on its own line. Middling: the switches pair up. Short: Aim pairs up too. */
+@media (min-height: 400px) and (max-height: 520px) {
   .af-ui.is-touch .setting-row.toggle-row {
     grid-column: 1 / -1;
   }
   .af-ui.is-touch .toggle-row .switch-text {
     display: inline;
+  }
+}
+@media (max-height: 399px) {
+  .af-ui.is-touch .setting-row.stick-row {
+    grid-column: 1 / -1;
+  }
+  .af-ui.is-touch .stick-row .switch-text {
+    display: inline;
+  }
+}
+@media (max-height: 349px) and (min-width: 760px) {
+  .af-ui.is-touch .settings-block {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  }
+  .af-ui.is-touch .setting-row.aim-row,
+  .af-ui.is-touch .setting-row.stick-row {
+    grid-column: auto;
+  }
+  .af-ui.is-touch .setting-row.aim-row .setting-label {
+    min-width: 0;
+  }
+  .af-ui.is-touch .stick-row .switch-text {
+    display: none;
+  }
+}
+@media (max-width: 759px) and (max-height: 520px) {
+  .af-ui.is-touch .pause-main-grid {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
   }
 }
 @media (max-height: 300px) {

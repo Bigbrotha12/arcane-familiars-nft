@@ -669,9 +669,15 @@ export class HudView {
     });
   }
 
+  setFixedStick(fixed: boolean): void {
+    this.stickZone.classList.toggle('is-fixed', fixed);
+  }
+
   private bindStick(): void {
     const zone = this.stickZone;
     const radius = 46;
+    /** A fixed stick answers a little outside its ring, so a thumb that lands slightly off still steers. */
+    const fixedReach = 120;
     const update = (clientX: number, clientY: number): void => {
       let dx = clientX - this.stickOriginX;
       let dy = clientY - this.stickOriginY;
@@ -701,11 +707,24 @@ export class HudView {
       e.preventDefault();
       e.stopPropagation();
       if (this.stickPointer !== null) return;
+      const fixed = zone.classList.contains('is-fixed');
+      if (fixed) {
+        const base = this.stickBase.getBoundingClientRect();
+        this.stickOriginX = base.left + base.width / 2;
+        this.stickOriginY = base.top + base.height / 2;
+        if (Math.hypot(e.clientX - this.stickOriginX, e.clientY - this.stickOriginY) > fixedReach) return;
+      }
       this.stickPointer = e.pointerId;
       try {
         zone.setPointerCapture(e.pointerId);
       } catch {
         /* ignore */
+      }
+      if (fixed) {
+        zone.classList.add('is-active');
+        this.emit('stick', 'down', 'touch', undefined, 0, 0);
+        update(e.clientX, e.clientY);
+        return;
       }
       const rect = zone.getBoundingClientRect();
       this.stickOriginX = e.clientX;
