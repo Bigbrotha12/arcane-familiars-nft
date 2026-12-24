@@ -591,6 +591,9 @@ export class CreatureViewImpl implements CreatureView {
         ex.mesh.visible = crown >= g + 0.55;
         const mat = ex.mesh.material as THREE.ShaderMaterial;
         if (mat.uniforms?.uCrack) mat.uniforms.uCrack.value = Math.min(1, Math.max(0, 0.62 * (3 - crown)));
+      } else if (ex.role === 'queenStump0' || ex.role === 'queenStump1' || ex.role === 'queenStump2') {
+        const g = ex.role === 'queenStump0' ? 0 : ex.role === 'queenStump1' ? 1 : 2;
+        ex.mesh.visible = this.state.queenCrown < g + 0.55;
       } else if (ex.role === 'queenScar') {
         ex.mesh.visible = this.state.queenCrown < 0.55;
       }

@@ -999,7 +999,7 @@ export class Animator {
     if (this.style === 'queen') {
       this.plantMode = 'none';
       const breath = Math.sin(t * 1.1);
-      this.rigPos.y += 0.16 + 0.015 * breath;
+      this.rigPos.y += 0.1 + 0.015 * breath;
       this.rigEuler.x += 0.06;
       this.rigScale.y *= 1 + 0.015 * breath;
       this.rot('spine', 0.24, 0, 0);
@@ -1091,7 +1091,7 @@ export class Animator {
     if (style === 'queen') {
       this.plantMode = 'none';
       const breath = Math.sin(t * 1.2);
-      this.rigPos.y += 0.12 + 0.015 * breath;
+      this.rigPos.y += 0.06 + 0.015 * breath;
       this.rigEuler.x += 0.08;
       this.rigScale.y *= 1 + 0.012 * breath;
       this.rot('spine', 0.5, 0, 0);

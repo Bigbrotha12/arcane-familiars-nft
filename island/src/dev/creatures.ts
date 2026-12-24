@@ -18,13 +18,16 @@ const lineupParam = params.get('lineup');
 const lineupMode = lineupParam !== null && lineupParam !== '0';
 const emberLineup = lineupParam === 'ember' || lineupParam === 'e5' || lineupParam === 'all';
 const frostLineup = lineupParam === 'frost' || lineupParam === 'f5';
+const pairMode = lineupParam === 'pair';
 const portraitMode = params.get('portrait') === '1';
 const groundOverride = params.get('ground') ? parseInt(params.get('ground')!, 16) : null;
-const LINEUP_IDS: CreatureId[] = frostLineup
-  ? ['cometPup', 'foxfire', 'emberTitan', 'glinthare', 'hushowl', 'mammoss', 'frostQueen']
-  : emberLineup
-    ? ['cinderKit', 'honeyguard', 'caveWarden', 'foxfire', 'basaltusk', 'kettletoad', 'emberTitan']
-    : ['cinderKit', 'driftshell', 'geodig', 'pingwing', 'meadowGuardian', 'caveWarden'];
+const LINEUP_IDS: CreatureId[] = pairMode
+  ? ['caveWarden', 'frostQueen']
+  : frostLineup
+    ? ['cometPup', 'foxfire', 'emberTitan', 'glinthare', 'hushowl', 'mammoss', 'frostQueen']
+    : emberLineup
+      ? ['cinderKit', 'honeyguard', 'caveWarden', 'foxfire', 'basaltusk', 'kettletoad', 'emberTitan']
+      : ['cinderKit', 'driftshell', 'geodig', 'pingwing', 'meadowGuardian', 'caveWarden'];
 const gameCam = params.get('cam') === 'game';
 const idParam = (params.get('id') ?? 'cinderKit') as CreatureId;
 const countParam = Math.max(1, Math.min(12, parseInt(params.get('count') ?? '1', 10) || 1));
@@ -279,7 +282,11 @@ function setupCamera(single: boolean): void {
     camDist = Math.max(4.5, cols * sx * 1.4 + rows * sz * 0.5 + c.height * 1.5) * zoom;
     camHeight = camDist * Math.tan(THREE.MathUtils.degToRad(18));
   } else if (lineupMode) {
-    if (frostLineup) {
+    if (pairMode) {
+      camTarget.set(0, 2.35, 0.05);
+      camDist = 15.2 * zoom;
+      camHeight = 17.6 * zoom;
+    } else if (frostLineup) {
       camTarget.set(-0.5, 2.05, -0.4);
       camDist = 19.6 * zoom;
       camHeight = 4.3 * zoom;
@@ -358,34 +365,39 @@ function layoutCreatures(): void {
     return;
   }
   if (lineupMode) {
-    const spots: Record<string, [number, number, number]> = frostLineup
+    const spots: Record<string, [number, number, number]> = pairMode
       ? {
-          cometPup: [-5.0, 0, 1.5],
-          foxfire: [-3.3, 0, 2.2],
-          glinthare: [-1.6, 0, 2.7],
-          hushowl: [0.1, 0, 2.8],
-          mammoss: [2.1, 0, 2.2],
-          emberTitan: [3.4, 0, -1.2],
-          frostQueen: [-3.0, 0, -1.4],
+          caveWarden: [-2.6, 0, -0.2],
+          frostQueen: [2.5, 0, 0.15],
         }
-      : emberLineup
+      : frostLineup
         ? {
-            cinderKit: [-5.4, 0, 2.0],
-            honeyguard: [-3.5, 0, 2.5],
-            foxfire: [-1.6, 0, 2.2],
-            basaltusk: [0.3, 0, 2.7],
-            kettletoad: [2.1, 0, 2.2],
-            caveWarden: [-3.6, 0, -2.4],
-            emberTitan: [1.4, 0, -2.7],
+            cometPup: [-5.0, 0, 1.5],
+            foxfire: [-3.3, 0, 2.2],
+            glinthare: [-1.6, 0, 2.7],
+            hushowl: [0.1, 0, 2.8],
+            mammoss: [2.1, 0, 2.2],
+            emberTitan: [3.4, 0, -1.2],
+            frostQueen: [-3.0, 0, -1.4],
           }
-        : {
-            cinderKit: [-4.35, 0, 1.55],
-            driftshell: [-2.45, 0, 1.85],
-            geodig: [-0.4, 0, 1.65],
-            pingwing: [1.45, 0, 1.85],
-            meadowGuardian: [-3.55, 0, -2.45],
-            caveWarden: [2.55, 0, -2.0],
-          };
+        : emberLineup
+          ? {
+              cinderKit: [-5.4, 0, 2.0],
+              honeyguard: [-3.5, 0, 2.5],
+              foxfire: [-1.6, 0, 2.2],
+              basaltusk: [0.3, 0, 2.7],
+              kettletoad: [2.1, 0, 2.2],
+              caveWarden: [-3.6, 0, -2.4],
+              emberTitan: [1.4, 0, -2.7],
+            }
+          : {
+              cinderKit: [-4.35, 0, 1.55],
+              driftshell: [-2.45, 0, 1.85],
+              geodig: [-0.4, 0, 1.65],
+              pingwing: [1.45, 0, 1.85],
+              meadowGuardian: [-3.55, 0, -2.45],
+              caveWarden: [2.55, 0, -2.0],
+            };
     for (const c of creatures) {
       const p = spots[c.id] ?? [0, 0, 0];
       c.root.position.set(p[0], p[1], p[2]);
@@ -722,7 +734,7 @@ async function boot(): Promise<void> {
   }
   if (lineupMode) {
     await ensureCreatures(LINEUP_IDS);
-    setGroundRadius(frostLineup ? 10.6 : emberLineup ? 10.2 : 8.4);
+    setGroundRadius(pairMode ? 9.2 : frostLineup ? 10.6 : emberLineup ? 10.2 : 8.4);
   } else if (allMode) {
     await ensureCreatures(CREATURE_IDS);
     setGroundRadius(7.6);
