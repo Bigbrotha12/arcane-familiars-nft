@@ -81,7 +81,7 @@ def spline(points, radii, n, straight=False):
 
 
 class Part:
-    def __init__(self, tag, bones, k, carve=False, bias=0.0):
+    def __init__(self, tag='', bones=None, k=0.01, carve=False, bias=0.0):
         self.tag, self.bones, self.k, self.carve, self.bias = tag, bones, k, carve, bias
 
 
@@ -155,6 +155,80 @@ class Ring(Part):
         y = y - self.wave * np.sin(a * self.waves + self.phase)
         u, v = (r - 1) * mean / self.sec[0], y / self.sec[1]
         return (np.hypot(u, v) - 1) * min(self.sec)
+
+
+class Cut(Part):
+    """Another shape trimmed by planes (point, outward normal) and hollowed by `less`: armour, shells, lids."""
+
+    def __init__(self, shape, planes=(), less=None, soft=0.012, **kw):
+        super().__init__(**kw)
+        self.shape, self.less, self.soft = shape, less, soft
+        self.planes = [(V(*a), unit(n)) for a, n in planes]
+        self.lo, self.hi = shape.lo, shape.hi
+
+    def dist(self, p):
+        d = self.shape.dist(p)
+        rest = [(p - a) @ n for a, n in self.planes]
+        if self.less is not None:
+            rest.append(-self.less.dist(p))
+        for e in rest:
+            h = np.maximum(self.soft - np.abs(d - e), 0) / self.soft
+            d = np.maximum(d, e) + h * h * self.soft * 0.25
+        return d
+
+
+class Sheet(Part):
+    """A thin membrane: a flat outline (points in the plane of u and v from `at`), bowed by `bow` along its normal."""
+
+    def __init__(self, at, u, v, outline, thick=0.006, bow=0.0, **kw):
+        super().__init__(**kw)
+        self.at, self.u, self.v = V(*at), unit(u), unit(v)
+        self.n = unit(np.cross(self.u, self.v))
+        self.o, self.thick, self.bow = np.array(outline, dtype=F), thick, bow
+        self.size = np.abs(self.o).max()
+        world = self.at + np.outer(self.o[:, 0], self.u) + np.outer(self.o[:, 1], self.v)
+        pad = thick + abs(bow)
+        self.lo, self.hi = world.min(0) - pad, world.max(0) + pad
+
+    def dist(self, p):
+        q = p - self.at
+        x, y, z = q @ self.u, q @ self.v, q @ self.n
+        z = z - self.bow * ((x * x + y * y) / self.size**2)
+        best, inside = np.full(len(p), 1e3, dtype=F), np.zeros(len(p), dtype=bool)
+        for (ax, ay), (bx, by) in zip(self.o, np.roll(self.o, -1, 0)):
+            ex, ey, wx, wy = bx - ax, by - ay, x - ax, y - ay
+            t = np.clip((wx * ex + wy * ey) / (ex * ex + ey * ey + 1e-12), 0, 1)
+            np.minimum(best, np.hypot(wx - ex * t, wy - ey * t), out=best)
+            if ey != 0:
+                inside ^= ((ay > y) != (by > y)) & (wx < ex * wy / ey)
+        flat = np.where(inside, -best, best)
+        a, b = flat, np.abs(z) - self.thick
+        return np.where((a > 0) & (b > 0), np.hypot(a, b), np.maximum(a, b))
+
+
+class Gem(Part):
+    """A crystal from a to b: flat sides, and a point taking up the last `tip` of its length."""
+
+    def __init__(self, a, b, r, sides=6, tip=0.35, turn=0.0, lean=0.0, **kw):
+        super().__init__(**kw)
+        a, b = V(*a), V(*b)
+        axis = b - a
+        size = np.linalg.norm(axis)
+        axis /= size
+        u = unit(np.cross(axis, (0.31, 0.2, 0.93)))
+        v = np.cross(axis, u)
+        top = b + (u * lean * r)
+        self.planes = [(a, -axis)]
+        for i in range(sides):
+            t = turn + 2 * np.pi * i / sides
+            d = u * np.cos(t) + v * np.sin(t)
+            wide = r * (1 + 0.12 * np.sin(i * 2.4))
+            self.planes.append((a + d * wide, unit(d - axis * 0.06)))
+            self.planes.append((top, unit(d * size * tip + axis * wide)))
+        self.lo, self.hi = np.minimum(a, b) - r * 1.2, np.maximum(a, b) + r * 1.2
+
+    def dist(self, p):
+        return np.max([(p - a) @ n for a, n in self.planes], axis=0)
 
 
 def rot(axis, angle):

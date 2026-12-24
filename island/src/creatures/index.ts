@@ -77,7 +77,23 @@ export function loadCreatures(): Promise<void> {
 }
 
 /** Creatures that also have a sculpted, painted version for close-ups. */
-export const DETAILED_CREATURES: readonly CreatureId[] = ['foxfire'];
+export const DETAILED_CREATURES: readonly CreatureId[] = [
+  'foxfire',
+  'cinderKit',
+  'cometPup',
+  'rippleDrake',
+  'fernhop',
+  'zephyrPip',
+  'honeyguard',
+  'driftshell',
+  'geodig',
+  'pingwing',
+  'basaltusk',
+  'glinthare',
+  'hushowl',
+  'kettletoad',
+  'mammoss',
+];
 
 const details = new Map<CreatureId, DetailedModel>();
 

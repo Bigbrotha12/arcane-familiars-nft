@@ -390,8 +390,13 @@ void main() {
 
   vec3 cShadow = base * vec3(0.55, 0.45, 0.78) * uShadeMul;
   vec3 cMid = base * vec3(0.86, 0.79, 0.94) * uShadeMul;
-  vec3 cLit = base * uSunColor * 1.0;
-  vec3 cHi = base * uSunColor * 1.09 + vec3(0.01, 0.005, 0.0);
+  vec3 sun = uSunColor;
+#ifdef PAINTED
+  // The skin carries its own colours; full sunlight would yellow the whites.
+  sun = mix(sun, vec3(dot(sun, vec3(0.3, 0.59, 0.11))), 0.7);
+#endif
+  vec3 cLit = base * sun * 1.0;
+  vec3 cHi = base * sun * 1.09 + vec3(0.01, 0.005, 0.0);
 
   vec3 col = mix(cShadow, cMid, t1);
   col = mix(col, cLit, t2);

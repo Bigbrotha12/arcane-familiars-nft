@@ -35,7 +35,7 @@ describe.each([...DETAILED_CREATURES])('detailed %s', (id) => {
   it('stands on the ground at about the size of the light version', () => {
     geometry.computeBoundingBox();
     const box = geometry.boundingBox!;
-    expect(Math.abs(box.min.y - rig.bounds.min[1])).toBeLessThan(0.03);
+    expect(Math.abs(box.min.y)).toBeLessThan(0.02);
     expect(Math.abs(box.max.y - rig.bounds.max[1])).toBeLessThan(0.15);
   });
 
