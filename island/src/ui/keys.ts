@@ -39,6 +39,7 @@ export interface KeyLayout {
     lessonMove: string;
     lessonAttack: string;
     lessonAbilities: string;
+    lessonSwap: string;
     lessonDodge: string;
     lessonReact: string;
     lessonTame: string;
@@ -83,6 +84,8 @@ const AUTO: KeyLayout = {
     lessonAttack: 'Hold J to chain a three-hit combo. Auto-aim turns your familiar toward the best nearby foe.',
     lessonAbilities:
       'Strong moves. The number counts down until you can use it again. Try both of your familiar’s abilities once.',
+    lessonSwap:
+      'Press I or Tab for your next familiar, or 1 2 3 to pick one. The two dots above a portrait are that familiar’s abilities: bright is ready, dark is recharging.',
     lessonDodge:
       'Pink shapes on the ground show where an attack will land. Press Space to dash through it — you are briefly untouchable.',
     lessonReact:
@@ -135,6 +138,8 @@ const MOUSE: KeyLayout = {
     lessonAttack: 'Hold Left Click or J to chain a three-hit combo. Your attacks go toward the mouse cursor.',
     lessonAbilities:
       'Strong moves. The number counts down until you can use it again. Try both of your familiar’s abilities once.',
+    lessonSwap:
+      'Press Tab for your next familiar, or 1 2 3 to pick one. The two dots above a portrait are that familiar’s abilities: bright is ready, dark is recharging.',
     lessonDodge:
       'Pink shapes on the ground show where an attack will land. Press Space to dash through it — you are briefly untouchable.',
     lessonReact:
@@ -179,6 +184,8 @@ const TOUCH: KeyLayout = {
     lessonAttack: 'Hold Attack to chain a three-hit combo. Auto-aim turns your familiar toward the best nearby foe.',
     lessonAbilities:
       'Strong moves. The number counts down until you can use it again. Tap both of your familiar’s skill buttons once.',
+    lessonSwap:
+      'Tap a portrait to swap to that familiar. The two dots above a portrait are that familiar’s abilities: bright is ready, dark is recharging.',
     lessonDodge:
       'Pink shapes on the ground show where an attack will land. Tap Dodge to dash through it — you are briefly untouchable.',
     lessonReact:

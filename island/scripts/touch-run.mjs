@@ -280,6 +280,19 @@ try {
     await wait(350);
   }
 
+  // --- SWAP: tap the other two portraits ---
+  {
+    await waitFor(async () => (await state()).tutorial?.step === 'swap', 5000);
+    await snap('tutorial-swap');
+    for (const slot of [1, 2]) {
+      const med = await center(`.hero-med[data-slot="${slot}"]`);
+      await tap(med.x, med.y, 60);
+      await wait(500);
+    }
+    const advanced = await waitFor(async () => (await state()).tutorial?.step === 'dodge', 5000);
+    ok('tutorial swap by tapping portraits', !!advanced);
+  }
+
   // --- DODGE: tap Dodge inside the telegraph window ---
   {
     await waitFor(async () => (await state()).tutorial?.step === 'dodge', 5000);

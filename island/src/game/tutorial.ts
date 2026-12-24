@@ -17,11 +17,19 @@ interface Marker {
   view: TelegraphView | null;
 }
 
-const STEPS: readonly TutorialStepId[] = ['move', 'attack', 'abilities', 'dodge', 'react', 'tame'];
+const STEPS: readonly TutorialStepId[] = ['move', 'attack', 'abilities', 'swap', 'dodge', 'react', 'tame'];
 function stemHpStep(step: TutorialStepId): boolean {
   return step === 'attack' || step === 'abilities' || step === 'react';
 }
-const GOALS: Record<TutorialStepId, number> = { move: 2, attack: 4, abilities: 2, dodge: 1, react: 2, tame: 1 };
+const GOALS: Record<TutorialStepId, number> = {
+  move: 2,
+  attack: 4,
+  abilities: 2,
+  swap: 2,
+  dodge: 1,
+  react: 2,
+  tame: 1,
+};
 
 export class Tutorial {
   readonly steps = STEPS;
@@ -41,6 +49,7 @@ export class Tutorial {
   private spanDur = 0;
   private qUsed = false;
   private eUsed = false;
+  private swapFrom = 0;
   private tamedTraining = false;
   private cleaned = false;
   private lastKey = '';
@@ -245,6 +254,11 @@ export class Tutorial {
       t.wavering = false;
       t.waverUsed = true;
       if (stemHpStep(step)) t.hp = t.maxHp;
+      if (step === 'swap') {
+        // reactions belong to a later lesson
+        t.mark = null;
+        t.markT = 0;
+      }
       if (step !== 'dodge' && t.anim.name !== 'stun') setAnim(t.anim, 'stun', 0.5);
     }
     this.game.trainingEnemy = t;
@@ -278,6 +292,9 @@ export class Tutorial {
       e.hp = e.maxHp;
       e.mark = null;
       e.markT = 0;
+    } else if (step === 'swap') {
+      this.swapFrom = this.game.activeIndex;
+      this.ensureTraining();
     } else if (step === 'dodge') {
       this.ensureTraining();
       this.spanPhase = 'idle';
@@ -287,6 +304,7 @@ export class Tutorial {
         this.span = null;
       }
     } else if (step === 'react') {
+      for (const h of this.game.heroes) h.cooldowns.swap = 0;
       const e = this.ensureTraining();
       e.hp = e.maxHp;
       e.waverUsed = true;
@@ -358,6 +376,11 @@ export class Tutorial {
       if (hero.cooldowns.e > 0) this.eUsed = true;
       const used = (this.qUsed ? 1 : 0) + (this.eUsed ? 1 : 0);
       if (used !== this.progress) this.progress = used;
+    } else if (step === 'swap') {
+      if (game.activeIndex !== this.swapFrom) {
+        this.swapFrom = game.activeIndex;
+        this.progress++;
+      }
     } else if (step === 'dodge') {
       const e = this.training;
       if (this.spanPhase === 'idle') {

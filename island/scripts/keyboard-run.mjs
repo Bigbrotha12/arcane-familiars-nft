@@ -255,6 +255,10 @@ try {
       } else {
         await sleep(80);
       }
+    } else if (t.step === 'swap') {
+      await releaseAll();
+      await tap('i');
+      await sleep(400);
     } else if (t.step === 'dodge') {
       await releaseAll();
       const now = performance.now();

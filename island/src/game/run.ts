@@ -100,6 +100,9 @@ interface HudHeroObj {
   cooldownSeconds: { q: number; e: number; swap: number };
 }
 
+/** Kept with the seen story cards. */
+const DOTS_TIP = 'tip:ability-dots';
+
 export class RunFlow {
   mode: RunMode = 'title';
   game: Game | null = null;
@@ -336,6 +339,7 @@ export class RunFlow {
     game.tutorial = null;
     const { ui, audio, world } = this.deps;
     if (!skipped) {
+      markStorySeen(this.deps.save, DOTS_TIP);
       ui.banner('Ready!', 'Cross the bridge of light', 'clear');
     }
     this.hintText = null;
@@ -1262,11 +1266,25 @@ export class RunFlow {
       this.noticeT = next.dur;
     }
     if (this.noticeText !== null) return this.noticeText;
+    this.offerDotsTip(game);
     const bossHint = this.bossWalkHint(game);
     if (bossHint !== null) return bossHint;
     const crownHint = this.bossCrownHint(game, realDt);
     if (crownHint !== null) return crownHint;
     return this.tutorialHint(game, realDt);
+  }
+
+  /** Once per player who has not done the swap lesson: explains the portrait dots when they first go dark. */
+  private offerDotsTip(game: Game): void {
+    if (this.autopilot || this.tutorialActive || game.mode !== 'playing') return;
+    if (game.director.state === 'boss' || this.deps.save.storySeen.includes(DOTS_TIP)) return;
+    const active = game.activeHero();
+    for (const h of game.heroes) {
+      if (h === active || h.down || Math.max(h.cooldowns.q, h.cooldowns.e) < 2) continue;
+      markStorySeen(this.deps.save, DOTS_TIP);
+      this.queueNotice('Dots above a portrait are its abilities: bright is ready, dark is recharging', 7);
+      return;
+    }
   }
 
   private ruleHint(game: Game, realDt: number): string | null {

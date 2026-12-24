@@ -244,6 +244,40 @@
   font-weight: 600;
   font-size: 12px;
 }
+.dot-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-family: 'DM Sans', sans-serif;
+  font-weight: 700;
+  font-size: 11.5px;
+  color: var(--ink);
+}
+.dot-pair {
+  --el: #f59e0b;
+  --el-hi: #fbbf24;
+  display: inline-flex;
+  gap: 3px;
+}
+/* The dots grow and glow while the lesson about them runs. */
+.af-ui[data-lesson='swap'] .med-ab-pips {
+  animation: dotLesson 0.9s ease-in-out infinite alternate;
+}
+@keyframes dotLesson {
+  from {
+    transform: translateX(-50%) scale(1.1);
+  }
+  to {
+    transform: translateX(-50%) scale(1.5);
+    filter: drop-shadow(0 0 5px #fff8f0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .af-ui[data-lesson='swap'] .med-ab-pips {
+    animation: none;
+    transform: translateX(-50%) scale(1.3);
+  }
+}
 .tut-progress-track {
   height: 8px;
   border-radius: 999px;
@@ -407,6 +441,9 @@
   .react-row {
     font-size: 15px;
     gap: 6px;
+  }
+  .dot-row {
+    font-size: 15px;
   }
   .react-gem {
     width: 22px;

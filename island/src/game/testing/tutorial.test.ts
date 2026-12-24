@@ -81,12 +81,12 @@ function waitDone(h: ReturnType<typeof makeGame>, tut: Tutorial): void {
 }
 
 describe('tutorial state machine', () => {
-  it('walks through all six steps with real inputs, holds done views and finishes cleanly', () => {
+  it('walks through all seven steps with real inputs, holds done views and finishes cleanly', () => {
     const t = makeTutorial();
     const h = t.h;
     const g = h.game;
     const hero = g.activeHero();
-    expect(t.views[0]).toMatchObject({ step: 'move', index: 0, total: 6, goal: 2, progress: 0, done: false });
+    expect(t.views[0]).toMatchObject({ step: 'move', index: 0, total: 7, goal: 2, progress: 0, done: false });
     expect(g.noHeroDown).toBe(true);
     expect(g.trainingEnemy).toBeNull();
 
@@ -141,7 +141,26 @@ describe('tutorial state machine', () => {
     waitDone(h, t.tut);
     expect(t.tut.stepIndex).toBe(3);
 
-    // 4. dodge: wait for the slow telegraphed attack and dodge near impact
+    // 4. swap: leave the tired familiar and come back
+    expect(t.views.at(-1)).toMatchObject({ step: 'swap', progress: 0, goal: 2 });
+    tick(h, 0.5);
+    expect(t.tut.progress).toBe(0);
+    h.frame.pickHero = 1;
+    g.stepFixed(FIXED_DT);
+    h.frame.pickHero = -1;
+    expect(t.tut.progress).toBe(1);
+    expect(hero.cooldowns.q).toBeGreaterThan(0);
+    tick(h, 4.2);
+    h.frame.pickHero = 0;
+    g.stepFixed(FIXED_DT);
+    h.frame.pickHero = -1;
+    expect(t.tut.progress).toBe(2);
+    expect(t.tut.done).toBe(true);
+    expect(g.stats.reactions).toBe(0);
+    waitDone(h, t.tut);
+    expect(t.tut.stepIndex).toBe(4);
+
+    // 5. dodge: wait for the slow telegraphed attack and dodge near impact
     h.frame.autoAim = true;
     const hpDodgeStart = g.activeHero().hp;
     for (let i = 0; i < 60 * 6 && !t.tut.done; i++) {
@@ -158,9 +177,9 @@ describe('tutorial state machine', () => {
     expect(t.tut.progress).toBe(1);
     expect(g.activeHero().hp).toBe(hpDodgeStart);
     waitDone(h, t.tut);
-    expect(t.tut.stepIndex).toBe(4);
+    expect(t.tut.stepIndex).toBe(5);
 
-    // 5. react twice: fire mark -> light swap (solar), then light mark -> water swap (prism)
+    // 6. react twice: fire mark -> light swap (solar), then light mark -> water swap (prism)
     h.frame.autoAim = true;
     h.frame.attackHeld = true;
     for (let i = 0; i < 60 * 4 && !(g.trainingEnemy?.mark === 'fire'); i++) g.stepFixed(FIXED_DT);
@@ -186,9 +205,9 @@ describe('tutorial state machine', () => {
     expect(g.trainingEnemy!.hp).toBeGreaterThanOrEqual(1);
     expect(g.trainingEnemy!.state).not.toBe('dead');
     waitDone(h, t.tut);
-    expect(t.tut.stepIndex).toBe(5);
+    expect(t.tut.stepIndex).toBe(6);
 
-    // 6. tame: wavering enemy stays so, hold F to tame it
+    // 7. tame: wavering enemy stays so, hold F to tame it
     expect(g.trainingEnemy!.wavering).toBe(true);
     const enemy = g.trainingEnemy!;
     const heroNow = g.activeHero();
@@ -210,7 +229,7 @@ describe('tutorial state machine', () => {
     expect(t.views.length).toBeGreaterThan(finishViewsBefore);
     expect(t.views.at(-1)).toBeNull();
     expect(t.tut.active).toBe(false);
-    expect(h.audio.count('tutorialStep')).toBe(6);
+    expect(h.audio.count('tutorialStep')).toBe(7);
   });
 
   it('skips at any time, cleans markers/enemy/hooks and reports skipped', () => {
@@ -433,5 +452,40 @@ describe('boot, title tutorial and pause flows', () => {
     for (let i = 0; i < 5; i++) h2.run.update(h2.frame, FIXED_DT, FIXED_DT);
     expect(h2.ui.hints.every((x) => x === null)).toBe(true);
     expect(h2.save.tutorialDone).toBe(false);
+  });
+
+  it('explains the portrait dots once to players who have not done the swap lesson', async () => {
+    const told = (h: ReturnType<typeof makeRun>) =>
+      h.ui.hints.filter((x) => x?.includes('Dots above a portrait')).length;
+    const h = makeRun(40);
+    h.run.initForRun({ islet: 1 });
+    await flush();
+    const play = (seconds: number) => {
+      for (let i = 0; i < seconds * 60; i++) h.run.update(h.frame, FIXED_DT, FIXED_DT);
+    };
+    const [active, benched] = h.run.game!.heroes;
+    active!.cooldowns.q = 6;
+    play(0.2);
+    expect(told(h)).toBe(0);
+    benched!.cooldowns.q = 6;
+    play(0.2);
+    expect(told(h)).toBe(1);
+    play(8);
+    benched!.cooldowns.q = 6;
+    play(0.2);
+    expect(told(h)).toBe(1);
+    expect(h.save.storySeen).toContain('tip:ability-dots');
+
+    const done = makeRun(41);
+    done.run.init();
+    done.ui.titleResolve?.('tutorial');
+    await flush();
+    const tut = done.run.game!.tutorial as unknown as {
+      cleanup: () => void;
+      hooks: { onFinished: (s: boolean) => void };
+    };
+    tut.cleanup();
+    tut.hooks.onFinished(false);
+    expect(done.save.storySeen).toContain('tip:ability-dots');
   });
 });
