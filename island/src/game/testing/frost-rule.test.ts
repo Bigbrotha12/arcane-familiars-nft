@@ -13,7 +13,7 @@ import { RULE_TUNING } from '../frost/tuning-rule.ts';
 import { FROST_ISLETS, FROST_SNOWMAN } from '../../world/frost/layout.ts';
 import { freezeEnemy, launchBlock, raiseSentinels } from '../frost/shared.ts';
 import { createStubAudio, createStubStage, createStubVfx, createStubWorld } from './stubs.ts';
-import { damageEnemy, triggerReaction } from '../combat.ts';
+import { damageEnemy, handleEnemyDeath, startWaver, triggerReaction } from '../combat.ts';
 import { mulberry32 } from '../util.ts';
 
 export const FROST_STAGE: StageDef = {
@@ -442,15 +442,14 @@ describe('frost rule: launch, bowling and shatter', () => {
     waver.waverUsed = false;
     freezeEnemy(h.game, waver);
     expect(h.rule.blocks.some((b) => b.enemyId === waver.id)).toBe(true);
-    waver.hp = 31;
-    damageEnemy(h.game, waver, 5, null, 'test', { heroHit: true, castId: 3 });
+    startWaver(h.game, waver);
     expect(waver.state).toBe('waver');
     tick(h, 0.05);
     expect(h.rule.blocks.some((b) => b.enemyId === waver.id)).toBe(false);
 
     const dead = dummy(h, 'glinthare', 7, 0, 100);
     freezeEnemy(h.game, dead);
-    damageEnemy(h.game, dead, 500, null, 'test', { heroHit: true, castId: 4 });
+    handleEnemyDeath(h.game, dead, 'test');
     expect(dead.state).toBe('dead');
     tick(h, 0.05);
     expect(h.rule.blocks.some((b) => b.enemyId === dead.id)).toBe(false);

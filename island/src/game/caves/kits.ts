@@ -1145,7 +1145,7 @@ export function updateSwoop(game: Game, hero: HeroState, dt: number): void {
       const l = Math.hypot(dx, dz) || 1;
       damageEnemy(game, e, cfg.damage, 'wind', 'ability', {
         heroHit: true,
-        heavy: true,
+        hitHeavy: true,
         ability: true,
         castId: hero.castId,
         knockback: cfg.knockback,
@@ -1302,7 +1302,7 @@ function postTickSonars(game: Game, kits: KitState, dt: number): void {
       const l = Math.hypot(dx, dz) || 1;
       damageEnemy(game, e, cfg.damage, 'wind', 'ability', {
         heroHit: true,
-        heavy: true,
+        hitHeavy: true,
         ability: true,
         castId: s.castId,
         knockback: 0,

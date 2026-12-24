@@ -29,6 +29,14 @@ export interface BlockView {
   hits: number;
 }
 
+/** Where a hero has to stand to hit a sentinel into the Queen. */
+export interface LaunchSpot {
+  /** Id of the sentinel's block. */
+  id: number;
+  x: number;
+  z: number;
+}
+
 export interface SighView {
   state: 'idle' | 'warn' | 'blow';
   t: number;
@@ -60,6 +68,8 @@ export interface FrostRuleLike {
   readonly sigh: SighView;
   readonly wall: WallView;
   readonly snowman: SnowmanView;
+  /** One per resting sentinel while there is a boss. The array and its objects are reused. */
+  readonly launchSpots?: readonly LaunchSpot[];
   freezeEnemy(game: Game, e: EnemyState, seconds?: number): boolean;
   addFrost(game: Game, e: EnemyState, marks: number, castId: number): number;
   blockAt(x: number, z: number, r: number): BlockView | null;
@@ -67,10 +77,12 @@ export interface FrostRuleLike {
   raiseSentinels(game: Game, n: number, cx: number, cz: number): BlockView[];
   startSigh(game: Game, dirX: number, dirZ: number): void;
   clearSentinels(game: Game): void;
+  /** Resting sentinels fall apart where they stand, without waking. */
+  crumbleSentinels?(game: Game): void;
   clearSigh(game: Game): void;
   onQueenStruck(listener: QueenStruckListener): () => void;
   onSentinelWake(listener: SentinelWakeListener): () => void;
-  aimBias?(game: Game, e: EnemyState): number;
+  aimBias?(game: Game, e: EnemyState, ability?: boolean): number;
 }
 
 export function getFrostRule(game: { rule?: unknown } | null | undefined): Partial<FrostRuleLike> | null {
@@ -123,6 +135,10 @@ export function startSigh(game: Game, dirX: number, dirZ: number): void {
 export function clearSentinels(game: Game): void {
   const rule = getFrostRule(game);
   rule?.clearSentinels?.(game);
+}
+
+export function crumbleSentinels(game: Game): void {
+  getFrostRule(game)?.crumbleSentinels?.(game);
 }
 
 export function clearSigh(game: Game): void {

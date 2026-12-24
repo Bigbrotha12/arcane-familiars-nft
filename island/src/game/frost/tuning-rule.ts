@@ -37,6 +37,11 @@ export const RULE_TUNING = {
     minHeroDist: 4,
     minAngleGapDeg: 20,
     wakeTime: 7,
+    /** Light hits it takes to crumble one harmlessly. */
+    crackHits: 5,
+    crumbleGain: 0.4,
+    /** How far behind it, seen from the Queen, a hero stands to hit it into her. */
+    launchSpotDist: 1.6,
     bendDegrees: 10,
     autoDetectDegrees: 12,
     autoDetectRange: 11,

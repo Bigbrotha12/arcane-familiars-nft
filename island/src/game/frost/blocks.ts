@@ -7,7 +7,7 @@ import type { HitInfo } from '../stages/types.ts';
 import { PLAYABLES, TUNING } from '../tuning.ts';
 import { clamp, dist, mulberry32, wrapAngle, yawFromDir } from '../util.ts';
 import type { Rng } from '../util.ts';
-import type { BlockView, QueenStruckKind, SnowmanView, WallView } from './shared.ts';
+import type { BlockView, LaunchSpot, QueenStruckKind, SnowmanView, WallView } from './shared.ts';
 import { RULE_TUNING } from './tuning-rule.ts';
 
 const SNOWMAN_ID = -1000000;
@@ -28,6 +28,7 @@ export interface BlockMeta {
   justFrozen: boolean;
   frozenByCastId: number;
   launchedBy: Set<number>;
+  crackedBy: Set<number>;
   dirX: number;
   dirZ: number;
   maxDistance: number;
@@ -86,6 +87,8 @@ export class BlockSystem {
     respawnT: 0,
   };
   readonly meta = new Map<number, BlockMeta>();
+  readonly launchSpots: LaunchSpot[] = [];
+  private readonly spotPool: LaunchSpot[] = [];
   time = 0;
   onQueenStruck: ((game: Game, kind: QueenStruckKind, x: number, z: number) => void) | null = null;
   onSentinelWake: ((game: Game, block: BlockView) => void) | null = null;
@@ -106,6 +109,7 @@ export class BlockSystem {
 
   reset(game: Game): void {
     this.blocks.length = 0;
+    this.launchSpots.length = 0;
     this.meta.clear();
     this.wall.state = 'whole';
     this.wall.t = 0;
@@ -128,6 +132,7 @@ export class BlockSystem {
 
   dispose(): void {
     this.blocks.length = 0;
+    this.launchSpots.length = 0;
     this.meta.clear();
     this.onQueenStruck = null;
     this.onSentinelWake = null;
@@ -216,6 +221,7 @@ export class BlockSystem {
       justFrozen: false,
       frozenByCastId: -1,
       launchedBy: new Set(),
+      crackedBy: new Set(),
       dirX: 0,
       dirZ: 1,
       maxDistance: RULE_TUNING.block.maxDistance,
@@ -376,9 +382,15 @@ export class BlockSystem {
     void after;
   }
 
-  private crackBlock(game: Game, block: BlockView, meta: BlockMeta, heroHit: boolean): void {
+  private crackBlock(
+    game: Game,
+    block: BlockView,
+    meta: BlockMeta,
+    heroHit: boolean,
+    step: number = RULE_TUNING.block.crackStep
+  ): void {
     if (block.cracks >= 1) return;
-    block.cracks = Math.min(1, block.cracks + RULE_TUNING.block.crackStep);
+    block.cracks = Math.min(1, block.cracks + step);
     if (heroHit) {
       const py = game.world.heightAt(block.x, block.z);
       this.tmpVec.set(block.x, py + 0.5, block.z);
@@ -386,6 +398,25 @@ export class BlockSystem {
       sfx(game, 'iceCrack', block.x, block.z, 0.5);
     }
     void meta;
+  }
+
+  /** A hero's hit that did not launch chips a sentinel, once per swing, volley or cast. */
+  private chipSentinel(game: Game, block: BlockView, meta: BlockMeta, hit: HitInfo): void {
+    if (!hit.heroHit) return;
+    if (hit.castId !== 0) {
+      if (meta.crackedBy.has(hit.castId)) return;
+      meta.crackedBy.add(hit.castId);
+    }
+    this.crackBlock(game, block, meta, true, 1 / RULE_TUNING.sentinel.crackHits);
+    if (block.cracks >= 1 - 1e-6) this.crumble(game, block);
+  }
+
+  private crumble(game: Game, block: BlockView): void {
+    this.removeBlockById(block.id);
+    const py = game.world.heightAt(block.x, block.z);
+    this.tmpVec.set(block.x, py + 0.5, block.z);
+    game.vfx.burst('iceShatter', this.tmpVec, { radius: 1.2 });
+    sfx(game, 'iceShatter', block.x, block.z, RULE_TUNING.sentinel.crumbleGain);
   }
 
   private bendToward(
@@ -960,6 +991,9 @@ export class BlockSystem {
       if (!meta.touchIds.has(boss.id) && dist(block.x, block.z, boss.x, boss.z) <= block.radius + boss.radius) {
         meta.touchIds.add(boss.id);
         this.onQueenStruck?.(game, block.kind, block.x, block.z);
+        // Freeing her clears every block.
+        if (this.meta.has(block.id)) this.shatter(game, meta);
+        return;
       }
     }
     for (let i = 0; i < game.enemies.length; i++) {
@@ -998,7 +1032,7 @@ export class BlockSystem {
           if (e && e.wavering) e.frost = 0;
           continue;
         }
-        meta.thawLeft -= dt;
+        if (block.state !== 'slide') meta.thawLeft -= dt;
         if (meta.thawLeft <= 1e-9) {
           this.thawEnemy(game, meta);
           continue;
@@ -1039,6 +1073,28 @@ export class BlockSystem {
       const m = this.meta.get(this.blocks[i]!.id);
       if (m && m.justFrozen) m.justFrozen = false;
     }
+    this.updateLaunchSpots(game);
+  }
+
+  private updateLaunchSpots(game: Game): void {
+    let n = 0;
+    const queen = this.findQueen(game);
+    if (queen) {
+      for (let i = 0; i < this.blocks.length; i++) {
+        const block = this.blocks[i]!;
+        if (block.kind !== 'sentinel' || block.state !== 'rest') continue;
+        const dx = block.x - queen.x;
+        const dz = block.z - queen.z;
+        const d = Math.hypot(dx, dz);
+        if (d < 1e-4) continue;
+        const spot = (this.spotPool[n] ??= { id: 0, x: 0, z: 0 });
+        spot.id = block.id;
+        spot.x = block.x + (dx / d) * RULE_TUNING.sentinel.launchSpotDist;
+        spot.z = block.z + (dz / d) * RULE_TUNING.sentinel.launchSpotDist;
+        this.launchSpots[n++] = spot;
+      }
+    }
+    this.launchSpots.length = n;
   }
 
   onStrike(game: Game, x: number, z: number, r: number, damage: number, hit: HitInfo): boolean {
@@ -1050,7 +1106,7 @@ export class BlockSystem {
       this.lastStrikeZ = z;
     }
     let struck = false;
-    for (let i = 0; i < this.blocks.length; i++) {
+    for (let i = this.blocks.length - 1; i >= 0; i--) {
       const block = this.blocks[i]!;
       if (block.kind === 'enemy') continue;
       if (dist(x, z, block.x, block.z) > r + block.radius) continue;
@@ -1082,7 +1138,7 @@ export class BlockSystem {
         this.launchFromHit(game, meta, hit);
         struck = true;
       } else {
-        this.crackBlock(game, block, meta, hit.heroHit);
+        this.chipSentinel(game, block, meta, hit);
         struck = true;
       }
     }
@@ -1193,8 +1249,16 @@ export class BlockSystem {
     }
   }
 
+  crumbleSentinels(game: Game): void {
+    for (let i = this.blocks.length - 1; i >= 0; i--) {
+      const b = this.blocks[i]!;
+      if (b.kind === 'sentinel' && b.state === 'rest') this.crumble(game, b);
+    }
+  }
+
   clearAll(): void {
     this.blocks.length = 0;
+    this.launchSpots.length = 0;
     this.meta.clear();
     this.snowman.present = false;
     this.snowman.respawnT = 0;
@@ -1203,10 +1267,11 @@ export class BlockSystem {
   /** Returns the aim props for the snowman and the sentinels, reusing the same objects. */
   fillAimProps(
     game: Game,
-    out: Array<{ id: number; x: number; z: number; radius: number; hoverY: number; reluctance: number }>
+    out: Array<{ id: number; x: number; z: number; radius: number; hoverY: number; reluctance: number }>,
+    ability = false
   ): void {
     const hero = game.activeHero();
-    const heavy = nextHitHeavy(game);
+    const heavy = ability || nextHitHeavy(game);
     const queen = this.findQueen(game);
     for (let i = 0; i < this.blocks.length; i++) {
       const block = this.blocks[i]!;

@@ -201,18 +201,21 @@ describe('frost rule edges the bot relies on', () => {
     expect(e.hp).toBeGreaterThan(0);
   });
 
-  it('allies, burn and reactions never damage or waver a resting frozen enemy', () => {
+  it('allies, burn and reactions wear a resting frozen enemy down to the taming floor, never below and never into wavering', () => {
     const h = makeFrost(62, 1);
     h.game.enemies.length = 0;
-    const e = dummy(h.game, -31, -10, 35, 100);
+    const e = dummy(h.game, -31, -10, 50, 100);
+    e.waverUsed = false;
     expect(freezeEnemy(h.game, e)).toBe(true);
     const block = h.rule.blocks.find((b) => b.enemyId === e.id)!;
+    damageEnemy(h.game, e, 5, null, 'burn', { silentNumber: true, silentSound: true, noImpact: true });
+    expect(e.hp).toBe(45);
     for (let i = 0; i < 6; i++) {
       damageEnemy(h.game, e, 15, null, 'burn', { silentNumber: true, silentSound: true, noImpact: true });
     }
     damageEnemy(h.game, e, 20, null, 'assist', { silentNumber: true, silentSound: true, noImpact: true });
     triggerReaction(h.game, e, 'bloom', 'earth', 'fire');
-    expect(e.hp).toBe(35);
+    expect(e.hp).toBeCloseTo(31, 6);
     expect(e.wavering).toBe(false);
     expect(e.state).toBe('frozen');
     expect(block.state).toBe('rest');

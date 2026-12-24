@@ -188,6 +188,8 @@ A reaction freezes its target into a block of ice. The next heavy hit sends it s
   that enemy. Three frost marks freeze too, so every team can do it: a combo's last hit adds one, an ability two, once per
   cast and enemy. After thawing, an enemy cannot be frozen again for 2.5 s. Wavering enemies are never frozen.
   Allies, burning, thorns and other repeated damage never freeze or launch.
+- **Ice protects.** Damage from any source counts on a frozen enemy, but never takes it below one point above the taming
+  threshold and never starts wavering; the first hit after the ice does. One already below that keeps its health.
 - **Light hits crack, heavy hits launch.** Light hits do their normal damage and show cracks. A heavy hit (the last hit of a
   combo, every third shot of familiars without a combo, any ability) launches a block that is 0.2 s old: 13 m/s, up to 11 m. An
   ability launches every block it touches. Swapping in never launches.
@@ -199,7 +201,7 @@ A reaction freezes its target into a block of ice. The next heavy hit sends it s
   within 2.5 m, 0.8 s stagger. Three or more enemies hit by one launch: "Sweep!" and 10 more damage to each.
 - Slides and shatters are never reactions, count for no combo and never freeze. They leave every enemy just above the taming
   threshold, so they never use up its one chance to be tamed.
-- A block nobody launches simply thaws. Resting blocks do not act and nothing pushes them.
+- A block nobody launches simply thaws; the thaw stands still while it slides. Resting blocks do not act and nothing pushes them.
 
 ### Hazard: the Queen's sigh
 
@@ -213,7 +215,7 @@ Enemies that are warning of an attack stand firm, so their warnings stay true. N
 | --------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Glinthare | light   | Marks three landing spots in a zigzag towards you, bounds them one after another, then rests 1.4 s                                                     | Bounds onto your target, light mark | Very fast three-kick combo. Snow Double: dash that leaves a snow hare which draws enemies for 2.5 s, then bursts. Glitter Run: 4 s faster, the trail hurts and marks enemies that cross it                    |
 | Hushowl   | wind    | Rises silently; its shadow follows you 1.2 s, stops, and 0.5 s later it dives there. Then it sits dazed 1.6 s                                          | Dives at your target                | Ranged fan of three feathers. Silent Dive: untouchable for 0.7 s, then strike the aimed spot. Blizzard Wings: a cone of wind that pushes enemies and, like any ability, launches blocks                       |
-| Mammoss   | earth   | Rolls up a snowball for 1.2 s and shoves it along a marked line. Any hit sends the ball back; it freezes the first enemy it meets. Hits you: 15 damage | Snowballs at your target, slows     | Slow heavy trunk swings. Snowball: rolls ahead and grows, more damage the further it goes. Woolly Huddle: 3 s warm: a 20 HP shield for the active familiar, no pushing, no slowing, then a small heal for all |
+| Mammoss   | earth   | Rolls up a snowball for 1.2 s and shoves it along a marked line. Any hit sends the ball at the nearest enemy, or with none in reach back at the Mammoss, once per cast; it freezes the first enemy it meets. It melts when the Mammoss stops rolling. Hits you: 15 damage | Snowballs at your target, slows     | Slow heavy trunk swings. Snowball: rolls ahead and grows, more damage the further it goes. Woolly Huddle: 3 s warm: a 20 HP shield for the active familiar, no pushing, no slowing, then a small heal for all |
 
 ### Arenas
 
@@ -233,14 +235,17 @@ the lashes, a crown of icicles, white hair drifting like cloud, a staff with a s
 - **Her court.** Every 14 s she raises ice sentinels 5 to 8 m from her: two in phase 1, three later. They are blocks: a heavy hit sends
   one sliding, bending at most 10 degrees, so you have to stand on the right side of it. A sentinel that hits her deals 120 and
   cracks her crown; cracks stay. **Three cracks** and the crown breaks: stunned 3.5 s, 30% more damage for 6 s, then it is whole.
-  A frozen enemy sliding into her cracks it too.
-- **Auto-aim** picks a sentinel only when hitting it from here would send it at her.
+  A frozen enemy sliding into her cracks it too. Either block shatters where it touches her.
+- **Chipping:** five light hits, one per swing, volley or cast, make a sentinel crumble harmlessly.
+- **Auto-aim** picks a sentinel only when hitting it from here would send it at her. Abilities always launch, so they prefer
+  frozen enemies and such sentinels just as a heavy hit does.
 - **Or theirs.** Sentinels still standing after 7 s wake: each fires lances of ice in four directions, shown for 1.2 s, and
   crumbles. Use them or dodge them.
 - Phase 1: a fan of three ice lances (lines), a snowflake of six arms around her, a spin of the gown when you are close.
 - Phase 2 at 60%: her sigh crosses the court every 16 s, two Hushowls join.
 - Phase 3 at 28%: **Long Winter**, every 18 s: the whole court frosts over in 3 s except three warm circles, the Titan's gift, one of
-  them within 8 m of you. Outside them: two bites of 15 damage, 0.6 s apart. No sigh and no sentinels meanwhile.
+  them within 8 m of you. Outside them: two bites of 15 damage, 0.6 s apart. No sigh and no sentinels meanwhile:
+  standing ones crumble without lances when it begins.
 - Freed: the frost falls from her lashes and she opens her eyes, her gown turns from ice to blossom white, and the sun comes up.
 
 ### Power-ups found only here

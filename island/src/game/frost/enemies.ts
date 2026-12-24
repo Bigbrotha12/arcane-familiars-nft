@@ -50,11 +50,25 @@ interface FrostEnemyState {
   ballHitHero: boolean;
   ballFxT: number;
   ballFakeId: number;
-  lastMeleeCast: number;
-  lastAreaCast: number;
+  /** The ball rolls back at its own Mammoss. */
+  ballHome: boolean;
+  /** Casts that already turned this ball. */
+  ballCasts: Set<number>;
+  ballView: MammossBallView;
+}
+
+export interface MammossBallView {
+  active: boolean;
+  x: number;
+  z: number;
+  dir: number;
+  travelled: number;
+  radius: number;
 }
 
 const enemyStates = new WeakMap<EnemyState, FrostEnemyState>();
+/** Mammosses with a ball on the way, so it melts even when theirs is the state that no longer updates. */
+const rollers = new WeakMap<Game, EnemyState[]>();
 
 function stateOf(game: Game, e: EnemyState): FrostEnemyState {
   let s = enemyStates.get(e);
@@ -86,8 +100,9 @@ function stateOf(game: Game, e: EnemyState): FrostEnemyState {
       ballHitHero: false,
       ballFxT: 0,
       ballFakeId: -(100000 + e.id),
-      lastMeleeCast: -1,
-      lastAreaCast: -1,
+      ballHome: false,
+      ballCasts: new Set(),
+      ballView: { active: false, x: 0, z: 0, dir: 0, travelled: 0, radius: 0 },
     };
     enemyStates.set(e, s);
   }
@@ -501,6 +516,10 @@ function updateHushowlCharge(game: Game, e: EnemyState, dt: number): void {
 
 // ---------------------------------------------------------------- Mammoss
 
+function isRolling(e: EnemyState): boolean {
+  return e.state === 'charge' && e.attackKind === 'roll';
+}
+
 function meltBall(game: Game, e: EnemyState, st: FrostEnemyState, frozenAt: { x: number; z: number } | null): void {
   const T = TUNING.enemies.mammoss;
   const py = game.world.heightAt(st.ballX, st.ballZ);
@@ -516,6 +535,7 @@ function meltBall(game: Game, e: EnemyState, st: FrostEnemyState, frozenAt: { x:
     );
   }
   st.ballActive = false;
+  if (!isRolling(e)) return;
   e.state = 'recovery';
   e.stateT = 0.45;
   e.attackCd = T.attackCooldown * cooldownJitter(st.rng);
@@ -526,11 +546,28 @@ function meltBall(game: Game, e: EnemyState, st: FrostEnemyState, frozenAt: { x:
   releaseToken(game, e);
 }
 
+/** Melts the balls whose Mammoss was frozen, staggered, tamed or defeated. */
+export function updateMammossBalls(game: Game): void {
+  const list = rollers.get(game);
+  if (!list) return;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const e = list[i]!;
+    const st = stateOf(game, e);
+    if (st.ballActive && isRolling(e)) continue;
+    if (st.ballActive) meltBall(game, e, st, null);
+    list.splice(i, 1);
+  }
+}
+
+export function resetMammossBalls(game: Game): void {
+  rollers.delete(game);
+}
+
 function updateMammossIdle(game: Game, e: EnemyState, dt: number): void {
   const T = TUNING.enemies.mammoss;
   const st = stateOf(game, e);
   st.kind = 'mammoss';
-  if (st.ballActive) st.ballActive = false;
+  if (st.ballActive) meltBall(game, e, st, null);
   readTarget(game, e, st);
   const tx = st.tx;
   const tz = st.tz;
@@ -575,8 +612,11 @@ function beginRoll(game: Game, e: EnemyState, st: FrostEnemyState): void {
   st.ballMax = Math.max(0.5, T.ballLength - BALL_START_OFFSET);
   st.ballHitHero = false;
   st.ballFxT = 0;
-  st.lastMeleeCast = -1;
-  st.lastAreaCast = -1;
+  st.ballHome = false;
+  st.ballCasts.clear();
+  let list = rollers.get(game);
+  if (!list) rollers.set(game, (list = []));
+  if (!list.includes(e)) list.push(e);
   e.state = 'charge';
   e.attackKind = 'roll';
   e.chargeDist = 0;
@@ -591,10 +631,15 @@ function ballRadiusAt(travelled: number): number {
   return BALL_GROW_FROM + (BALL_MAX - BALL_GROW_FROM) * f;
 }
 
-function deflectBall(game: Game, e: EnemyState, st: FrostEnemyState): void {
-  const h = game.activeHero();
+/** Sends the ball at the nearest enemy in its reach, or back at its Mammoss. One cast turns it once. */
+function deflectBall(game: Game, e: EnemyState, st: FrostEnemyState, castId: number): boolean {
+  if (castId !== 0) {
+    if (st.ballCasts.has(castId)) return false;
+    st.ballCasts.add(castId);
+  }
+  const reach = TUNING.enemies.mammoss.ballLength;
   let best: EnemyState | null = null;
-  let bestD = Infinity;
+  let bestD = reach * reach;
   for (let i = 0; i < game.enemies.length; i++) {
     const o = game.enemies[i]!;
     if (o === e || o.isBoss) continue;
@@ -606,26 +651,46 @@ function deflectBall(game: Game, e: EnemyState, st: FrostEnemyState): void {
       best = o;
     }
   }
-  if (!best) return;
-  const dir = Math.atan2(best.x - st.ballX, best.z - st.ballZ);
+  st.ballHome = best === null;
+  const target = best ?? e;
+  const dir = Math.atan2(target.x - st.ballX, target.z - st.ballZ);
   st.ballDir = dir;
   e.attackDir = dir;
+  st.ballMax = Math.max(st.ballMax, st.ballTravelled + dist(st.ballX, st.ballZ, target.x, target.z) + 0.5);
   const py = game.world.heightAt(st.ballX, st.ballZ);
   game.vfx.burst('snowPuff', { x: st.ballX, y: py + 0.3, z: st.ballZ } as never, { radius: 1.1 });
   sfx(game, 'iceLaunch', st.ballX, st.ballZ, 0.5, 1.2);
-  void h;
+  return true;
+}
+
+function zoneDeflects(
+  game: Game,
+  e: EnemyState,
+  st: FrostEnemyState,
+  zones: readonly { readonly x: number; readonly z: number; readonly radius: number; readonly castId: number }[],
+  br: number
+): boolean {
+  for (let i = 0; i < zones.length; i++) {
+    const zone = zones[i]!;
+    if (dist(zone.x, zone.z, st.ballX, st.ballZ) > zone.radius + br) continue;
+    if (deflectBall(game, e, st, zone.castId)) return true;
+  }
+  return false;
 }
 
 function heroBallHit(game: Game, e: EnemyState, st: FrostEnemyState, dt: number, br: number): boolean {
   const h = game.activeHero();
   if (h.down) return false;
   // A dashing or leaping hero bowls through the ball as well.
-  if ((h.dashT > 0 || (h.leapKind !== null && h.leapT > 0)) && dist(h.x, h.z, st.ballX, st.ballZ) <= 1.2 + br) {
-    deflectBall(game, e, st);
+  if (
+    (h.dashT > 0 || (h.leapKind !== null && h.leapT > 0)) &&
+    dist(h.x, h.z, st.ballX, st.ballZ) <= 1.2 + br &&
+    deflectBall(game, e, st, h.castId)
+  ) {
     return true;
   }
   const def = PLAYABLES[h.id];
-  if (h.attacking && h.attackPhase === 'active' && def.melee && st.lastMeleeCast !== h.attackCastId) {
+  if (h.attacking && h.attackPhase === 'active' && def.melee) {
     const cfg = def.combo[h.attackStep] ?? def.combo[def.combo.length - 1]!;
     const dx = st.ballX - h.x;
     const dz = st.ballZ - h.z;
@@ -633,11 +698,7 @@ function heroBallHit(game: Game, e: EnemyState, st: FrostEnemyState, dt: number,
     if (d <= cfg.range + br * 0.6) {
       const yaw = Math.atan2(h.attackDirX, h.attackDirZ);
       const ang = Math.abs(angleDiff(yaw, Math.atan2(dx, dz)));
-      if (ang <= cfg.arc || d <= br + h.radius + 0.3) {
-        st.lastMeleeCast = h.attackCastId;
-        deflectBall(game, e, st);
-        return true;
-      }
+      if ((ang <= cfg.arc || d <= br + h.radius + 0.3) && deflectBall(game, e, st, h.attackCastId)) return true;
     }
   }
   for (let i = 0; i < game.projectiles.length; i++) {
@@ -646,46 +707,25 @@ function heroBallHit(game: Game, e: EnemyState, st: FrostEnemyState, dt: number,
     if (p.hitIds.has(st.ballFakeId)) continue;
     if (dist(p.x, p.z, st.ballX, st.ballZ) <= p.radius + br) {
       p.hitIds.add(st.ballFakeId);
-      deflectBall(game, e, st);
-      return true;
+      if (deflectBall(game, e, st, p.castId)) return true;
     }
   }
   for (let i = 0; i < game.strikes.length; i++) {
     const s = game.strikes[i]!;
     if (s.done || !s.friendly) continue;
     if (s.t + dt < s.delay) continue;
-    if (dist(s.x, s.z, st.ballX, st.ballZ) <= s.radius + br) {
-      if (s.castId && s.castId === st.lastAreaCast) continue;
-      st.lastAreaCast = s.castId;
-      deflectBall(game, e, st);
-      return true;
-    }
+    if (dist(s.x, s.z, st.ballX, st.ballZ) <= s.radius + br && deflectBall(game, e, st, s.castId)) return true;
   }
   for (let i = 0; i < game.waves.length; i++) {
     const w = game.waves[i]!;
     if (w.dead || w.phase !== 'push') continue;
-    if (dist(w.x, w.z, st.ballX, st.ballZ) <= w.width * 0.5 + br) {
-      if (w.castId && w.castId === st.lastAreaCast) continue;
-      st.lastAreaCast = w.castId;
-      deflectBall(game, e, st);
-      return true;
-    }
+    if (dist(w.x, w.z, st.ballX, st.ballZ) <= w.width * 0.5 + br && deflectBall(game, e, st, w.castId)) return true;
   }
-  for (let i = 0; i < game.thorns.length; i++) {
-    const z = game.thorns[i]!;
-    if (dist(z.x, z.z, st.ballX, st.ballZ) <= z.radius + br) {
-      deflectBall(game, e, st);
-      return true;
-    }
-  }
-  for (let i = 0; i < game.tornadoes.length; i++) {
-    const z = game.tornadoes[i]!;
-    if (dist(z.x, z.z, st.ballX, st.ballZ) <= z.radius + br) {
-      deflectBall(game, e, st);
-      return true;
-    }
-  }
-  return false;
+  return (
+    zoneDeflects(game, e, st, game.thorns, br) ||
+    zoneDeflects(game, e, st, game.tornadoes, br) ||
+    zoneDeflects(game, e, st, game.frostKits.trails, br)
+  );
 }
 
 function updateMammossCharge(game: Game, e: EnemyState, dt: number): void {
@@ -693,7 +733,7 @@ function updateMammossCharge(game: Game, e: EnemyState, dt: number): void {
   const st = stateOf(game, e);
   st.kind = 'mammoss';
   if (!st.ballActive || e.attackKind !== 'roll') {
-    st.ballActive = false;
+    if (st.ballActive) meltBall(game, e, st, null);
     e.state = 'circle';
     e.attackKind = null;
     releaseToken(game, e);
@@ -701,6 +741,7 @@ function updateMammossCharge(game: Game, e: EnemyState, dt: number): void {
   }
   const br = ballRadiusAt(st.ballTravelled);
   heroBallHit(game, e, st, dt, br);
+  if (st.ballHome) st.ballDir = Math.atan2(e.x - st.ballX, e.z - st.ballZ);
   const step = T.ballSpeed * dt;
   const dir = st.ballDir;
   const ux = Math.sin(dir);
@@ -755,23 +796,25 @@ function updateMammossCharge(game: Game, e: EnemyState, dt: number): void {
       return;
     }
   }
+  if (st.ballHome && dist(e.x, e.z, nx, nz) <= br + e.radius) {
+    meltBall(game, e, st, freezeEnemy(game, e) ? { x: e.x, z: e.z } : null);
+    return;
+  }
   if (st.ballTravelled >= st.ballMax - 1e-4) meltBall(game, e, st, null);
 }
 
-/** Current Mammoss snowball, for the view and tests. */
-export function mammossBallView(
-  e: EnemyState
-): { active: boolean; x: number; z: number; dir: number; travelled: number; radius: number } | null {
+/** Current Mammoss snowball, for the view and tests. The same object every call. */
+export function mammossBallView(e: EnemyState): MammossBallView | null {
   const st = enemyStates.get(e);
   if (!st || st.kind !== 'mammoss') return null;
-  return {
-    active: st.ballActive,
-    x: st.ballX,
-    z: st.ballZ,
-    dir: st.ballDir,
-    travelled: st.ballTravelled,
-    radius: ballRadiusAt(st.ballTravelled),
-  };
+  const v = st.ballView;
+  v.active = st.ballActive && isRolling(e);
+  v.x = st.ballX;
+  v.z = st.ballZ;
+  v.dir = st.ballDir;
+  v.travelled = st.ballTravelled;
+  v.radius = ballRadiusAt(st.ballTravelled);
+  return v;
 }
 
 // ---------------------------------------------------------------- registry

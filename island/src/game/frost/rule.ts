@@ -11,12 +11,14 @@ import type { SighHost } from './sigh.ts';
 import type {
   BlockView,
   FrostRuleLike,
+  LaunchSpot,
   QueenStruckListener,
   SentinelWakeListener,
   SighView,
   SnowmanView,
   WallView,
 } from './shared.ts';
+import { resetMammossBalls, updateMammossBalls } from './enemies.ts';
 import { CURIO_PROMPTS, RULE_TUNING } from './tuning-rule.ts';
 
 export type FrostCurioKind = 'fishingHole' | 'woolTent';
@@ -28,6 +30,7 @@ export interface FrostRule extends StageRule, FrostRuleLike {
   readonly wall: WallView;
   readonly snowman: SnowmanView;
   readonly curio: FrostCurioView;
+  readonly launchSpots: readonly LaunchSpot[];
   freezeEnemy(game: Game, e: EnemyState, seconds?: number): boolean;
   addFrost(game: Game, e: EnemyState, marks: number, castId: number): number;
   blockAt(x: number, z: number, r: number): BlockView | null;
@@ -36,9 +39,10 @@ export interface FrostRule extends StageRule, FrostRuleLike {
   startSigh(game: Game, dirX: number, dirZ: number): void;
   clearSigh(game: Game): void;
   clearSentinels(game: Game): void;
+  crumbleSentinels(game: Game): void;
   onQueenStruck(listener: QueenStruckListener): () => void;
   onSentinelWake(listener: SentinelWakeListener): () => void;
-  aimBias(game: Game, e: EnemyState): number;
+  aimBias(game: Game, e: EnemyState, ability?: boolean): number;
   startGateOpen(game: Game): boolean;
   curioInteraction(game: Game, hero: HeroState, held: boolean, dt: number): void;
   reset(game: Game): void;
@@ -52,7 +56,7 @@ export interface FrostRule extends StageRule, FrostRuleLike {
   onBossFreed(game: Game): void;
   blocksSpawn(x: number, z: number, radius: number): boolean;
   extraEnemies(game: Game, islet: number): number;
-  aimProps(game: Game): readonly AimProp[];
+  aimProps(game: Game, ability?: boolean): readonly AimProp[];
   heroDrift(game: Game): { readonly vx: number; readonly vz: number; readonly speedMul: number } | null;
 }
 
@@ -63,6 +67,7 @@ class FrostRuleImpl implements FrostRule, SighHost {
   readonly sigh: SighView = this.sighSys.view;
   readonly wall: WallView = this.blockSys.wall;
   readonly snowman: SnowmanView = this.blockSys.snowman;
+  readonly launchSpots: readonly LaunchSpot[] = this.blockSys.launchSpots;
   readonly curio: FrostCurioView;
   private readonly curios: Curios<FrostCurioKind>;
   private readonly queenListeners = new Set<QueenStruckListener>();
@@ -139,6 +144,7 @@ class FrostRuleImpl implements FrostRule, SighHost {
     this.queenListeners.clear();
     this.wakeListeners.clear();
     this.curios.reset();
+    resetMammossBalls(game);
   }
 
   dispose(game: Game): void {
@@ -149,6 +155,7 @@ class FrostRuleImpl implements FrostRule, SighHost {
     this.wakeListeners.clear();
     this.curios.reset();
     this.aimPropsArr.length = 0;
+    resetMammossBalls(game);
   }
 
   update(game: Game, dt: number): void {
@@ -159,6 +166,7 @@ class FrostRuleImpl implements FrostRule, SighHost {
     this.time += dt;
     this.blockSys.time = this.time;
     this.blockSys.update(game, dt);
+    updateMammossBalls(game);
     const boss = game.boss as unknown as { winter?: { phase?: number } } | null;
     if (boss?.winter && boss.winter.phase && boss.winter.phase > 0 && this.sigh.state !== 'idle') {
       this.sighSys.cancel(game);
@@ -216,6 +224,10 @@ class FrostRuleImpl implements FrostRule, SighHost {
 
   clearSentinels(game: Game): void {
     this.blockSys.clearSentinels(game);
+  }
+
+  crumbleSentinels(game: Game): void {
+    this.blockSys.crumbleSentinels(game);
   }
 
   onQueenStruck(listener: QueenStruckListener): () => void {
@@ -278,7 +290,7 @@ class FrostRuleImpl implements FrostRule, SighHost {
     return this.wall.state === 'broken' || this.time >= RULE_TUNING.start.gateTime;
   }
 
-  aimProps(game: Game): readonly AimProp[] {
+  aimProps(game: Game, ability = false): readonly AimProp[] {
     this.aimPropsArr.length = 0;
     this.blockSys.fillAimProps(
       game,
@@ -289,14 +301,15 @@ class FrostRuleImpl implements FrostRule, SighHost {
         radius: number;
         hoverY: number;
         reluctance: number;
-      }>
+      }>,
+      ability
     );
     return this.aimPropsArr;
   }
 
-  aimBias(game: Game, e: EnemyState): number {
+  aimBias(game: Game, e: EnemyState, ability = false): number {
     if (!e || e.state !== 'frozen' || e.wavering) return 0;
-    return nextHitHeavy(game) ? -1000 : 0;
+    return ability || nextHitHeavy(game) ? -1000 : 0;
   }
 
   heroDrift(game: Game): { readonly vx: number; readonly vz: number; readonly speedMul: number } | null {

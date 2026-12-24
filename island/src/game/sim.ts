@@ -203,6 +203,15 @@ export class Game {
   healSfxCd = 0;
   castSeq = 0;
   starGuardCastId = 0;
+  /** Refilled for every hero shot each step; rules must copy what they keep. */
+  private readonly shotHit: HitInfo = {
+    heroHit: false,
+    heavy: false,
+    ability: false,
+    dirX: 0,
+    dirZ: 0,
+    castId: 0,
+  };
   tameTarget: EnemyState | null = null;
   tameLoopActive = false;
   buffers: Buffers;
@@ -1265,14 +1274,13 @@ export class Game {
         const pHeroHit = !isAssist && !isComboShard && !isRetaliation;
         const pdx = p.vx / (p.speed || 1);
         const pdz = p.vz / (p.speed || 1);
-        const pHit: HitInfo = {
-          heroHit: pHeroHit,
-          heavy: p.heavy,
-          ability: p.ability,
-          dirX: pdx,
-          dirZ: pdz,
-          castId: p.castId,
-        };
+        const pHit = this.shotHit;
+        pHit.heroHit = pHeroHit;
+        pHit.heavy = p.heavy;
+        pHit.ability = p.ability;
+        pHit.dirX = pdx;
+        pHit.dirZ = pdz;
+        pHit.castId = p.castId;
         for (const c of this.crystals) {
           if (!c.alive) continue;
           if (dist(c.x, c.z, p.x, p.z) <= p.radius + c.radius) {
@@ -1313,7 +1321,7 @@ export class Game {
             const dealt = damageEnemy(this, e, p.damage, isAssist || isComboShard ? null : p.element, p.source, {
               heroHit: !isAssist && !isComboShard,
               hitHeroHit: pHeroHit,
-              heavy: p.heavy,
+              hitHeavy: p.heavy,
               ability: p.ability,
               castId: p.castId,
               knockback: isAssist ? 0.3 : 0.35,
@@ -1827,7 +1835,7 @@ export class Game {
             damageEnemy(this, e, z.damage, z.element, 'ability', {
               heroHit: true,
               hitHeroHit: false,
-              heavy: true,
+              hitHeavy: true,
               ability: true,
               castId: z.castId,
               knockback: 0,
@@ -1887,7 +1895,7 @@ export class Game {
           if (t.tick >= t.tickInterval) {
             damageEnemy(this, e, t.damage, 'wind', 'ability', {
               heroHit: true,
-              heavy: true,
+              hitHeavy: true,
               ability: true,
               castId: t.castId,
               knockback: 0,

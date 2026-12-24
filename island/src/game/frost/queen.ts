@@ -12,6 +12,7 @@ import { distToSegment } from '../../world/noise.ts';
 import { QUEEN_TUNING } from './tuning-enemies.ts';
 import {
   clearSentinels,
+  crumbleSentinels,
   clearSigh,
   getFrostRule,
   onQueenStruck,
@@ -558,6 +559,7 @@ function startWinter(game: Game, b: BossState, st: QueenAliveState): void {
     b.attackKind = null;
     releaseToken(game, b);
   }
+  crumbleSentinels(game);
   pickWinterSpots(game, b, st);
   st.winterActive = true;
   st.winterT = 0;

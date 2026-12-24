@@ -98,14 +98,29 @@ export function createHeroState(index: number, id: PlayableId): HeroState {
 
 const NO_AIM_PROPS: readonly AimProp[] = [];
 
-function aimPropsOf(game: Game): readonly AimProp[] {
-  return game.rule?.aimProps?.(game) ?? NO_AIM_PROPS;
+/** Stage rules may weigh an ability differently from the next basic hit. */
+interface AbilityAimRule {
+  aimProps?(game: Game, ability: boolean): readonly AimProp[];
+  aimBias?(game: Game, e: EnemyState, ability: boolean): number;
 }
 
-function aimBiasOf(game: Game): ((e: Targetable) => number) | undefined {
-  const rule = game.rule as { aimBias?: (game: Game, e: EnemyState) => number } | null;
-  if (!rule?.aimBias) return undefined;
-  return (e: Targetable) => rule.aimBias!(game, e as EnemyState);
+function aimPropsOf(game: Game, ability = false): readonly AimProp[] {
+  return (game.rule as AbilityAimRule | null)?.aimProps?.(game, ability) ?? NO_AIM_PROPS;
+}
+
+type AimBias = (e: Targetable) => number;
+const aimBiases = new WeakMap<Game, { basic: AimBias; ability: AimBias }>();
+
+function aimBiasOf(game: Game, ability = false): AimBias | undefined {
+  if (!(game.rule as AbilityAimRule | null)?.aimBias) return undefined;
+  let pair = aimBiases.get(game);
+  if (!pair) {
+    const bias = (e: Targetable, forAbility: boolean): number =>
+      (game.rule as AbilityAimRule | null)?.aimBias?.(game, e as EnemyState, forAbility) ?? 0;
+    pair = { basic: (e) => bias(e, false), ability: (e) => bias(e, true) };
+    aimBiases.set(game, pair);
+  }
+  return ability ? pair.ability : pair.basic;
 }
 
 export function createHeroStates(team: readonly PlayableId[] = HERO_ORDER): HeroState[] {
@@ -286,7 +301,7 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
     }
   }
   const cone = auto ? 0 : frame.facingCone;
-  const facingTarget = (range: number): EnemyState | AimProp | null =>
+  const facingTarget = (range: number, ability = false): EnemyState | AimProp | null =>
     cone > 0
       ? pickFacingTarget(
           game.enemies,
@@ -295,8 +310,8 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
           yawFromDir(aimX, aimZ),
           cone,
           range,
-          aimPropsOf(game),
-          aimBiasOf(game)
+          aimPropsOf(game, ability),
+          aimBiasOf(game, ability)
         )
       : null;
   const strikeTarget = facingTarget(attackUsefulRange(hero.id, hero.attackStep));
@@ -378,16 +393,16 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
           moving,
           range: qDef.usefulRange,
           currentId: hero.targetId,
-          enemyBias: aimBiasOf(game),
+          enemyBias: aimBiasOf(game, true),
         },
-        aimPropsOf(game)
+        aimPropsOf(game, true)
       );
       if (qTarget) hero.targetId = qTarget.id;
       const d = dirTowardTarget(hero.x, hero.z, qTarget, prefYaw);
       qx = d.x;
       qz = d.z;
     } else if (cone > 0) {
-      qTarget = facingTarget(qDef.usefulRange);
+      qTarget = facingTarget(qDef.usefulRange, true);
       const d = dirTowardTarget(hero.x, hero.z, qTarget, yawFromDir(aimX, aimZ));
       qx = d.x;
       qz = d.z;
@@ -420,9 +435,9 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
             moving,
             range: eDef.usefulRange,
             currentId: hero.targetId,
-            enemyBias: aimBiasOf(game),
+            enemyBias: aimBiasOf(game, true),
           },
-          aimPropsOf(game)
+          aimPropsOf(game, true)
         );
         if (eTarget) hero.targetId = eTarget.id;
         const d = dirTowardTarget(hero.x, hero.z, eTarget, prefYaw);
@@ -433,7 +448,7 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
         ez = Math.cos(prefYaw);
       }
     } else if (cone > 0) {
-      eTarget = facingTarget(eDef.usefulRange);
+      eTarget = facingTarget(eDef.usefulRange, true);
       const d = dirTowardTarget(hero.x, hero.z, eTarget, yawFromDir(aimX, aimZ));
       ex = d.x;
       ez = d.z;

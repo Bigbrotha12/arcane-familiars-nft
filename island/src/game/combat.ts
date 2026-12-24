@@ -31,6 +31,8 @@ export interface DamageOpts {
   ability?: boolean;
   /** Override for the hook's heroHit flag when legacy behaviour keeps heroHit on. */
   hitHeroHit?: boolean;
+  /** Override for the hook's heavy flag when a blow counts as heavy but sounds and feels light. */
+  hitHeavy?: boolean;
 }
 
 export function sfx(game: Game, name: SfxName, x?: number, z?: number, gain = 1, pitch?: number): void {
@@ -205,10 +207,11 @@ export function damageEnemy(
 
   const training = game.trainingEnemy === e;
   const floorOne = training || !!opts.leaveAtOne;
-  const floored = opts.floorFrac !== undefined;
+  // Ice protects the one chance to be tamed: only the first hit after it can start wavering.
+  const floored = opts.floorFrac !== undefined || e.state === 'frozen';
   let actual: number;
   if (floored) {
-    const floor = Math.max(opts.floorFrac!, TUNING.enemies.tameThreshold) * e.maxHp + 1;
+    const floor = Math.max(opts.floorFrac ?? 0, TUNING.enemies.tameThreshold) * e.maxHp + 1;
     let allowed = Math.max(0, e.hp - floor);
     if (floorOne) allowed = Math.min(allowed, Math.max(0, e.hp - 1));
     actual = Math.min(dmg, allowed);
@@ -332,6 +335,7 @@ export function damageEnemy(
     handleEnemyDeath(game, e, source, !!opts.silentDeath, !!opts.suppressBoon);
   } else if (
     !floored &&
+    e.state !== 'frozen' &&
     !e.isBoss &&
     !training &&
     !e.waverUsed &&
@@ -352,7 +356,14 @@ export function damageEnemy(
       hdx = 0;
       hdz = 0;
     }
-    const hit: HitInfo = { heroHit: hitHeroHit, heavy, ability, dirX: hdx, dirZ: hdz, castId };
+    const hit: HitInfo = {
+      heroHit: hitHeroHit,
+      heavy: opts.hitHeavy ?? heavy,
+      ability,
+      dirX: hdx,
+      dirZ: hdz,
+      castId,
+    };
     game.rule.onEnemyHit(game, e, hit);
   }
   return actual;

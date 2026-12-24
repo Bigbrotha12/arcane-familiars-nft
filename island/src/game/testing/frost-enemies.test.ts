@@ -465,7 +465,7 @@ describe('Frost wild familiars', () => {
     step(h.game, 0.08);
     expect(e.state).toBe('charge');
     expect(e.attackKind).toBe('roll');
-    const b0 = mammossBallView(e)!;
+    const b0 = { ...mammossBallView(e)! };
     expect(b0.active).toBe(true);
     step(h.game, 0.1);
     const b1 = mammossBallView(e)!;
@@ -586,7 +586,7 @@ describe('Frost wild familiars', () => {
     h.frame.autoAim = false;
     h.frame.facingCone = 0;
     for (let i = 0; i < 120; i++) {
-      const b = mammossBallView(e)!;
+      const b = { ...mammossBallView(e)! };
       if (!b.active) break;
       const dx = b.x - hero.x;
       const dz = b.z - hero.z;

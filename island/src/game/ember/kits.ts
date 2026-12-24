@@ -811,7 +811,7 @@ function applyCloudTick(game: Game, x: number, z: number, castId: number): void 
     if (dist(e.x, e.z, x, z) > cfg.radius + e.radius) continue;
     damageEnemy(game, e, cfg.damage, 'water', 'ability', {
       heroHit: true,
-      heavy: true,
+      hitHeavy: true,
       ability: true,
       castId,
       knockback: 0,
@@ -896,7 +896,7 @@ function tickWisps(game: Game, kits: EmberKitState, dt: number): void {
           if (dist(e.x, e.z, w.x, w.z) > w.radius + e.radius) continue;
           damageEnemy(game, e, w.damage, 'fire', 'ability', {
             heroHit: true,
-            heavy: true,
+            hitHeavy: true,
             ability: true,
             castId: w.castId,
             knockback: 0.35,

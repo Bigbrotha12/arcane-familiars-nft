@@ -112,14 +112,19 @@ describe("enemy state 'frozen'", () => {
     expect(frozen.state).toBe('frozen');
   });
 
-  it('ends when the frozen enemy starts wavering', () => {
+  it('holds the health one point above the taming threshold; the first hit after the ice starts wavering', () => {
     const game = setup();
     const e = dummy(game, 4, 0);
     e.maxHp = 100;
-    e.hp = 31;
+    e.hp = 33;
     e.state = 'frozen';
     damageEnemy(game, e, 5, 'fire', 'test', { heroHit: true, castId: 1 });
-    expect(e.hp).toBe(26);
+    expect(e.hp).toBeCloseTo(31, 6);
+    expect(e.wavering).toBe(false);
+    expect(e.state).toBe('frozen');
+    e.state = 'circle';
+    damageEnemy(game, e, 5, 'fire', 'test', { heroHit: true, castId: 2 });
+    expect(e.hp).toBeCloseTo(26, 6);
     expect(e.wavering).toBe(true);
     expect(e.state).toBe('waver');
   });
