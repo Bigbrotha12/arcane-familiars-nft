@@ -2411,3 +2411,96 @@
     height: 18px;
   }
 }
+
+/* Fifteen playable familiars: five columns on desktop so all three rows fit without scrolling. */
+@media (min-width: 1001px) {
+  .team-cards.is-many.is-fifteen {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: clamp(5px, 0.55vw, 11px);
+  }
+  .team-cards.is-many.is-fifteen .team-card {
+    padding: clamp(3px, 0.25vw, 5px);
+    border-width: clamp(2px, 0.18vw, 3px);
+    border-radius: clamp(13px, 1vw, 18px);
+  }
+  .team-cards.is-many.is-fifteen .team-card-inner {
+    padding: clamp(3px, 0.28vw, 6px) clamp(4px, 0.38vw, 8px) clamp(4px, 0.36vw, 7px);
+    gap: clamp(1px, 0.16vw, 3px);
+    border-width: 2px;
+    border-radius: clamp(9px, 0.7vw, 13px);
+  }
+  .team-cards.is-many.is-fifteen .team-card-head {
+    gap: clamp(3px, 0.32vw, 6px);
+  }
+  .team-cards.is-many.is-fifteen .team-portrait {
+    width: clamp(24px, 1.9vw, 36px);
+    height: clamp(24px, 1.9vw, 36px);
+    border-width: 1.5px;
+  }
+  .team-cards.is-many.is-fifteen .team-name {
+    font-size: clamp(11.5px, 0.92vw, 17px);
+  }
+  .team-cards.is-many.is-fifteen .team-role {
+    font-size: clamp(8px, 0.6vw, 11px);
+  }
+  .team-cards.is-many.is-fifteen .team-el-pill {
+    font-size: clamp(6.6px, 0.5vw, 9px);
+    padding: 0 4px 0 3px;
+  }
+  .team-cards.is-many.is-fifteen .team-el-emblem {
+    width: clamp(8px, 0.62vw, 12px) !important;
+    height: clamp(8px, 0.62vw, 12px) !important;
+  }
+  .team-cards.is-many.is-fifteen .team-stat {
+    font-size: clamp(8px, 0.6vw, 10.5px);
+    gap: 2px;
+  }
+  .team-cards.is-many.is-fifteen .team-stat-ico {
+    width: clamp(8px, 0.64vw, 12px);
+    height: clamp(8px, 0.64vw, 12px);
+  }
+  .team-cards.is-many.is-fifteen .team-badge {
+    width: clamp(16px, 1.25vw, 23px);
+    height: clamp(16px, 1.25vw, 23px);
+    font-size: clamp(9.5px, 0.75vw, 14px);
+  }
+  .team-cards.is-many.is-fifteen .team-mini-label {
+    font-size: clamp(6.8px, 0.52vw, 9.5px);
+  }
+  .team-cards.is-many.is-fifteen .team-mini-label svg {
+    width: clamp(7px, 0.55vw, 10px);
+    height: clamp(7px, 0.55vw, 10px);
+  }
+  .team-cards.is-many.is-fifteen .team-attack {
+    gap: 1px;
+    padding-top: 2px;
+  }
+  .team-cards.is-many.is-fifteen .team-attack-text {
+    font-size: clamp(8.3px, 0.64vw, 11px);
+    line-height: 1.16;
+  }
+  .team-cards.is-many.is-fifteen .team-abilities {
+    gap: 2px;
+  }
+  .team-cards.is-many.is-fifteen .team-ability {
+    gap: 3px;
+    padding-top: 1px;
+  }
+  .team-cards.is-many.is-fifteen .team-ab-ico {
+    width: clamp(14px, 1.08vw, 21px);
+    height: clamp(14px, 1.08vw, 21px);
+    border-radius: 4px;
+    border-width: 1.5px;
+  }
+  .team-cards.is-many.is-fifteen .team-ab-text strong {
+    font-size: clamp(9px, 0.7vw, 12.5px);
+    line-height: 1.1;
+  }
+  .team-cards.is-many.is-fifteen .team-ab-text span {
+    font-size: clamp(8px, 0.62vw, 11px);
+    line-height: 1.14;
+    display: block;
+    -webkit-line-clamp: unset;
+    overflow: visible;
+  }
+}

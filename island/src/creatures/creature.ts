@@ -507,6 +507,9 @@ export class CreatureViewImpl implements CreatureView {
     dt = Math.min(Math.max(dt, 0), 0.1);
     this.time += dt;
     this.state.time = this.time;
+    if (this.id === 'frostQueen') {
+      this.animator.setStillness(Math.min(this.queenStillness, 1 - this.state.queenFreed));
+    }
     this.animator.update(dt, this.rigRoot);
     this.state.roll = this.id === 'caveWarden' ? this.animator.rollBlend : 0;
     this.state.shimmer = this.animator.crystalShimmer;

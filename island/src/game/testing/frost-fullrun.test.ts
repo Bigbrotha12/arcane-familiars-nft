@@ -99,8 +99,9 @@ async function runOne(seed: number): Promise<RunResult> {
   let winterOpen = false;
   let winterBit = false;
   let prevBite = 0;
-  let prevIceBlock = 0;
-  let prevCurling = false;
+  const slideHits = new Map<number, number>();
+  const slideIslet = new Map<number, number>();
+  const seenSlide = new Set<number>();
   if (game0) {
     const g = game0;
     const rule = g.rule as FrostRule | null;
@@ -162,15 +163,23 @@ async function runOne(seed: number): Promise<RunResult> {
         }
         deathsBySource[bestSrc] = (deathsBySource[bestSrc] ?? 0) + (deathsNow - deathsBefore);
       }
-      const iceBlock = g.stats.damageBySource.iceBlock ?? 0;
-      const curling = g.boons.has('curlingStone');
-      const dIce = iceBlock - prevIceBlock;
-      if (dIce > 0) {
-        const unit = 22 * (curling ? 1.4 : 1);
-        countsAt(g.islet).bowled += dIce / unit;
+      const frozRule = g.rule as FrostRule | null;
+      if (frozRule?.blocks) {
+        seenSlide.clear();
+        for (const blk of frozRule.blocks) {
+          if (blk.kind !== 'enemy' || blk.state !== 'slide') continue;
+          seenSlide.add(blk.id);
+          const prev = slideHits.get(blk.id) ?? 0;
+          if (blk.hits > prev) slideHits.set(blk.id, blk.hits);
+          if (!slideIslet.has(blk.id)) slideIslet.set(blk.id, g.islet);
+        }
+        for (const [id, hits] of slideHits) {
+          if (seenSlide.has(id)) continue;
+          countsAt(slideIslet.get(id) ?? g.islet).bowled += hits;
+          slideHits.delete(id);
+          slideIslet.delete(id);
+        }
       }
-      prevIceBlock = iceBlock;
-      prevCurling = curling;
       const boss = g.boss as unknown as QueenBoss | null;
       if (boss && (boss.wild as string) === 'frostQueen') {
         const crown = boss.crown ?? QUEEN_TUNING.crown.plates;
@@ -207,7 +216,6 @@ async function runOne(seed: number): Promise<RunResult> {
       if (ui.summaries.length > 0) break;
     }
   }
-  void prevCurling;
   let detail = '';
   if (ui.summaries.length === 0) {
     stuck = true;

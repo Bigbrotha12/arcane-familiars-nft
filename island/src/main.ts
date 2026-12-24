@@ -6,6 +6,11 @@ import {
   RingGeometry,
   CircleGeometry,
   CylinderGeometry,
+  BoxGeometry,
+  TorusGeometry,
+  BufferGeometry,
+  Float32BufferAttribute,
+  Points,
   ShaderMaterial,
   MeshStandardMaterial,
   MeshBasicMaterial,
@@ -815,17 +820,20 @@ const STAGE_VIEW_FACTORIES: Record<StageId, (() => Promise<StageViewFactory | nu
     const mod = await import('./view/ember.ts');
     return (deps) => mod.createEmberViews(deps);
   },
-  frost: null,
+  frost: async () => {
+    const mod = await import('./view/frost.ts');
+    return (deps) => mod.createFrostViews(deps);
+  },
 };
 let stageViews: StageViews | null = null;
 let kitViews: StageViews | null = null;
 let stair: CrystalStair | null = null;
 let stairShown = false;
-let warmGlow: WarmGlow | null = null;
-let warmGlowShown = false;
+let wayOnward: WayOnward | null = null;
+let wayOnwardShown = false;
 let prepareToken = 0;
 
-interface WarmGlow {
+interface WayOnward {
   open(x: number, z: number): void;
   update(dt: number): void;
   hide(): void;
@@ -905,7 +913,7 @@ void main() {
 `;
 
 /** The warm glow opening below the caves' freed guardian: the way to Ember Hollow. */
-function createWarmGlow(): WarmGlow {
+function createWarmGlow(): WayOnward {
   const group = new Group();
   group.name = 'ember_warm_glow';
   group.visible = false;
@@ -996,6 +1004,336 @@ function createWarmGlow(): WarmGlow {
   };
 }
 
+const COLD_GLOW_FRAG = /* glsl */ `
+precision highp float;
+uniform float uTime;
+uniform float uPart;
+varying vec2 vUv;
+void main() {
+  vec2 w = (vUv - 0.5) * 2.0;
+  float r = length(w);
+  float ang = atan(w.y, w.x);
+  float open = smoothstep(0.02, 0.78, uPart);
+  float rim = (0.62 * open + 0.05) * (1.0 + 0.05 * sin(ang * 6.0 + uTime * 0.8) + 0.03 * sin(ang * 11.0 - 1.3));
+  if (r > rim + 0.24) discard;
+  float frost = smoothstep(rim + 0.24, rim - 0.02, r);
+  float halo = exp(-pow((r - rim) * 8.0, 2.0));
+  float inner = smoothstep(rim, 0.0, r);
+  vec3 deep = vec3(0.22, 0.48, 0.82);
+  vec3 pale = vec3(0.6, 0.84, 0.98);
+  vec3 col = mix(deep, pale, inner);
+  col = mix(col, vec3(0.94, 0.98, 1.0), halo * 0.8);
+  float sparkle = 0.88 + 0.12 * sin(r * 26.0 - uTime * 1.6 + ang * 3.0);
+  float alpha = max(frost * 0.22, halo * 0.5) * sparkle * smoothstep(0.0, 0.2, uPart);
+  if (alpha < 0.01) discard;
+  gl_FragColor = vec4(col, alpha);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
+`;
+
+const COLD_BEAM_FRAG = /* glsl */ `
+precision highp float;
+uniform float uTime;
+uniform float uPart;
+varying vec2 vUv;
+void main() {
+  float fade = smoothstep(0.0, 0.2, vUv.y) * (1.0 - smoothstep(0.42, 1.0, vUv.y));
+  float rays = 0.72 + 0.28 * sin(vUv.x * 30.0 + uTime * 0.55 + sin(vUv.y * 5.0 - uTime * 0.4) * 1.7);
+  float drift = 0.85 + 0.15 * sin(vUv.y * 9.0 - uTime * 0.9 + vUv.x * 12.0);
+  vec3 col = mix(vec3(0.58, 0.82, 1.0), vec3(0.96, 0.99, 1.0), fade);
+  float a = fade * rays * drift * 0.17 * smoothstep(0.04, 0.5, uPart);
+  if (a < 0.004) discard;
+  gl_FragColor = vec4(col, a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
+`;
+
+const COLD_SNOW_VERT = /* glsl */ `
+attribute float aSize;
+attribute float aPhase;
+uniform float uTime;
+uniform float uPart;
+uniform float uHeight;
+varying float vFade;
+void main() {
+  float fall = mod(aPhase * uHeight - uTime * (0.6 + aSize * 0.022), uHeight);
+  vec3 p = position;
+  p.y = fall + 0.12;
+  float sweep = uTime * 0.42 + aPhase * 6.283;
+  p.x += sin(sweep) * 0.3 + fall * 0.06;
+  p.z += cos(sweep * 0.8) * 0.26;
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mv;
+  float topFade = smoothstep(uHeight, uHeight * 0.82, fall);
+  float bottomFade = smoothstep(0.0, 0.28, fall);
+  vFade = topFade * bottomFade * smoothstep(0.04, 0.32, uPart);
+  gl_PointSize = aSize * (36.0 / max(1.0, -mv.z));
+}
+`;
+
+const COLD_SNOW_FRAG = /* glsl */ `
+precision highp float;
+varying float vFade;
+void main() {
+  vec2 c = gl_PointCoord - 0.5;
+  float d = length(c);
+  if (d > 0.5) discard;
+  float a = smoothstep(0.5, 0.06, d) * vFade * 0.94;
+  if (a < 0.01) discard;
+  vec3 col = mix(vec3(0.7, 0.89, 1.0), vec3(1.0), smoothstep(0.34, 0.0, d));
+  gl_FragColor = vec4(col, a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
+`;
+
+const COLD_STEPS = 10;
+const COLD_STEP_RUN = 0.48;
+const COLD_STEP_RISE = 0.29;
+const COLD_SNOW_COUNT = 190;
+const COLD_SNOW_HEIGHT = 7.4;
+
+/** Ember Hollow's way on to Frostpeak: a cold draught, falling snow and pale light on a stair upwards. */
+function createColdWay(): WayOnward {
+  const group = new Group();
+  group.name = 'frost_cold_stair';
+  group.visible = false;
+  stage.scene.add(group);
+  const uTime = { value: 0 };
+  const uPart = { value: 0 };
+  const uHeight = { value: COLD_SNOW_HEIGHT };
+
+  const glowMat = new ShaderMaterial({
+    uniforms: { uTime, uPart },
+    vertexShader: WARM_GLOW_VERT,
+    fragmentShader: COLD_GLOW_FRAG,
+    transparent: true,
+    depthWrite: false,
+    side: DoubleSide,
+  });
+  const glow = new Mesh(new CircleGeometry(3.7, 44), glowMat);
+  glow.rotation.x = -Math.PI / 2;
+  glow.position.y = 0.06;
+  glow.renderOrder = 3;
+  glow.frustumCulled = false;
+  group.add(glow);
+
+  const beamMat = new ShaderMaterial({
+    uniforms: { uTime, uPart },
+    vertexShader: WARM_GLOW_BEAM_VERT,
+    fragmentShader: COLD_BEAM_FRAG,
+    transparent: true,
+    depthWrite: false,
+    side: DoubleSide,
+    blending: AdditiveBlending,
+  });
+  const beamGeo = new CylinderGeometry(0.95, 2.15, COLD_SNOW_HEIGHT, 26, 1, true);
+  const beam = new Mesh(beamGeo, beamMat);
+  beam.position.set(0, COLD_SNOW_HEIGHT / 2 + 0.1, 2.0);
+  beam.renderOrder = 4;
+  beam.frustumCulled = false;
+  group.add(beam);
+
+  const stepGeo = new BoxGeometry(2.2, 0.27, 0.66);
+  const stepMats: MeshBasicMaterial[] = [];
+  const stepMeshes: Mesh[] = [];
+  const stepBaseY: number[] = [];
+  for (let i = 0; i < COLD_STEPS; i++) {
+    const mat = new MeshBasicMaterial({
+      color: i % 2 === 0 ? 0xdcf0ff : 0xa4d0f5,
+      transparent: true,
+      opacity: 0,
+    });
+    const step = new Mesh(stepGeo, mat);
+    const baseY = i * COLD_STEP_RISE + 0.13;
+    step.position.set(0, baseY, i * COLD_STEP_RUN);
+    step.visible = false;
+    group.add(step);
+    stepMats.push(mat);
+    stepMeshes.push(step);
+    stepBaseY.push(baseY);
+  }
+  const landingMat = new MeshBasicMaterial({ color: 0xeaf7ff, transparent: true, opacity: 0 });
+  const landingGeo = new BoxGeometry(2.6, 0.2, 1.4);
+  const landing = new Mesh(landingGeo, landingMat);
+  const landingBaseY = (COLD_STEPS - 1) * COLD_STEP_RISE + 0.3;
+  landing.position.set(0, landingBaseY, (COLD_STEPS - 0.5) * COLD_STEP_RUN + 0.66);
+  landing.visible = false;
+  group.add(landing);
+  // A rim around the landing so the top of the stair reads as a lit threshold.
+  const rimMat = new MeshBasicMaterial({
+    color: 0x8ec6f2,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    blending: AdditiveBlending,
+  });
+  const rimGeo = new BoxGeometry(2.7, 0.05, 1.5);
+  const rim = new Mesh(rimGeo, rimMat);
+  rim.position.set(0, landingBaseY + 0.115, (COLD_STEPS - 0.5) * COLD_STEP_RUN + 0.66);
+  rim.renderOrder = 4;
+  group.add(rim);
+
+  const railMat = new MeshBasicMaterial({
+    color: 0xd6efff,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    blending: AdditiveBlending,
+  });
+  const railGeo = new BoxGeometry(0.06, 0.06, COLD_STEPS * Math.hypot(COLD_STEP_RUN, COLD_STEP_RISE) + 0.3);
+  const slope = Math.atan2(COLD_STEP_RISE, COLD_STEP_RUN);
+  const midZ = ((COLD_STEPS - 1) * COLD_STEP_RUN) / 2;
+  const midY = ((COLD_STEPS - 1) * COLD_STEP_RISE) / 2 + 0.42;
+  for (const side of [-1, 1]) {
+    const rail = new Mesh(railGeo, railMat);
+    rail.position.set(side * 1.16, midY, midZ);
+    rail.rotation.x = -slope;
+    rail.renderOrder = 4;
+    rail.frustumCulled = false;
+    group.add(rail);
+  }
+
+  const swirlMat = new MeshBasicMaterial({
+    color: 0xbfe6ff,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    blending: AdditiveBlending,
+  });
+  const swirlGeo = new TorusGeometry(2.8, 0.04, 6, 56);
+  const swirl = new Mesh(swirlGeo, swirlMat);
+  swirl.rotation.x = -Math.PI / 2;
+  swirl.position.set(0, 0.14, 1.3);
+  swirl.renderOrder = 4;
+  swirl.frustumCulled = false;
+  group.add(swirl);
+
+  const snowGeo = new BufferGeometry();
+  const positions = new Float32Array(COLD_SNOW_COUNT * 3);
+  const sizes = new Float32Array(COLD_SNOW_COUNT);
+  const phases = new Float32Array(COLD_SNOW_COUNT);
+  let seed = 0x9e3779b1;
+  const rand = (): number => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < COLD_SNOW_COUNT; i++) {
+    const a = rand() * Math.PI * 2;
+    const r = Math.sqrt(rand()) * 3.3;
+    positions[i * 3] = Math.cos(a) * r;
+    positions[i * 3 + 1] = 0;
+    positions[i * 3 + 2] = 1.7 + Math.sin(a) * r;
+    sizes[i] = 5 + rand() * 6.5;
+    phases[i] = rand();
+  }
+  snowGeo.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  snowGeo.setAttribute('aSize', new Float32BufferAttribute(sizes, 1));
+  snowGeo.setAttribute('aPhase', new Float32BufferAttribute(phases, 1));
+  const snowMat = new ShaderMaterial({
+    uniforms: { uTime, uPart, uHeight },
+    vertexShader: COLD_SNOW_VERT,
+    fragmentShader: COLD_SNOW_FRAG,
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+  });
+  const snow = new Points(snowGeo, snowMat);
+  snow.renderOrder = 5;
+  snow.frustumCulled = false;
+  group.add(snow);
+
+  let visible = false;
+  let elapsed = 0;
+  let disposed = false;
+  return {
+    open(x: number, z: number): void {
+      if (disposed) return;
+      const groundY = world.heightAt(x, z);
+      const isl = world.islets[4] ?? world.islets[0];
+      let dx = x - (isl?.x ?? x);
+      let dz = z - (isl?.z ?? z);
+      const l = Math.hypot(dx, dz);
+      if (l < 1e-3) {
+        dx = 0;
+        dz = 1;
+      } else {
+        dx /= l;
+        dz /= l;
+      }
+      group.position.set(x, groundY + 0.05, z);
+      group.rotation.y = Math.atan2(dx, dz);
+      group.visible = true;
+      visible = true;
+      elapsed = 0;
+      uTime.value = 0;
+      uPart.value = 0;
+      for (let i = 0; i < COLD_STEPS; i++) {
+        stepMeshes[i].visible = false;
+        stepMats[i].opacity = 0;
+      }
+      landing.visible = false;
+      landingMat.opacity = 0;
+      rimMat.opacity = 0;
+      railMat.opacity = 0;
+      swirlMat.opacity = 0;
+      swirl.rotation.z = 0;
+    },
+    update(dt: number): void {
+      if (disposed || !visible) return;
+      const stepDt = Math.min(0.1, Math.max(0, Number.isFinite(dt) ? dt : 0));
+      elapsed += stepDt;
+      uTime.value = elapsed;
+      uPart.value = Math.min(1, elapsed / 1.5);
+      for (let i = 0; i < COLD_STEPS; i++) {
+        const t = Math.max(0, Math.min(1, (elapsed - 0.08 - i * 0.085) / 0.42));
+        const eased = t * t * (3 - 2 * t);
+        if (eased > 0) stepMeshes[i].visible = true;
+        stepMats[i].opacity = eased;
+        stepMeshes[i].position.y = stepBaseY[i] - (1 - eased) * 0.22;
+      }
+      const landT = Math.max(0, Math.min(1, (elapsed - 0.08 - COLD_STEPS * 0.085) / 0.42));
+      const landEase = landT * landT * (3 - 2 * landT);
+      landing.visible = landEase > 0;
+      landingMat.opacity = landEase;
+      landing.position.y = landingBaseY - (1 - landEase) * 0.22;
+      rimMat.opacity = landEase * 0.4;
+      railMat.opacity = Math.max(0, Math.min(1, (elapsed - 0.8) / 0.6)) * 0.36;
+      swirl.rotation.z = elapsed * 0.7;
+      swirlMat.opacity = Math.max(0, Math.min(1, (elapsed - 0.1) / 0.8)) * 0.5;
+    },
+    hide(): void {
+      if (disposed) return;
+      visible = false;
+      group.visible = false;
+    },
+    dispose(): void {
+      if (disposed) return;
+      disposed = true;
+      visible = false;
+      stage.scene.remove(group);
+      glow.geometry.dispose();
+      glowMat.dispose();
+      beamGeo.dispose();
+      beamMat.dispose();
+      stepGeo.dispose();
+      for (const m of stepMats) m.dispose();
+      landingGeo.dispose();
+      landingMat.dispose();
+      rimGeo.dispose();
+      rimMat.dispose();
+      railGeo.dispose();
+      railMat.dispose();
+      snowGeo.dispose();
+      snowMat.dispose();
+      swirlGeo.dispose();
+      swirlMat.dispose();
+    },
+  };
+}
+
 function disposeStageViews(): void {
   stageViews?.dispose();
   stageViews = null;
@@ -1004,9 +1342,9 @@ function disposeStageViews(): void {
   stair?.dispose();
   stair = null;
   stairShown = false;
-  warmGlow?.dispose();
-  warmGlow = null;
-  warmGlowShown = false;
+  wayOnward?.dispose();
+  wayOnward = null;
+  wayOnwardShown = false;
 }
 
 async function warmShaders(): Promise<void> {
@@ -1033,7 +1371,8 @@ async function createSharedViews(id: StageId, token: number): Promise<void> {
   const viewDeps = { scene: stage.scene, world, quality };
   kitViews = kitsMod.createKitViews(viewDeps);
   if (stairMod) stair = stairMod.createCrystalStair(viewDeps);
-  if (id !== 'meadow' && releasedNextStage(stageById(id)) !== null) warmGlow = createWarmGlow();
+  const next = id === 'meadow' ? null : releasedNextStage(stageById(id));
+  if (next) wayOnward = next.id === 'frost' ? createColdWay() : createWarmGlow();
 }
 
 async function prepareStage(def: StageDef, signal?: AbortSignal): Promise<void> {
@@ -1524,9 +1863,9 @@ async function boot(): Promise<void> {
           stair.hide();
           stairShown = false;
         }
-        if (warmGlow) {
-          warmGlow.hide();
-          warmGlowShown = false;
+        if (wayOnward) {
+          wayOnward.hide();
+          wayOnwardShown = false;
         }
       }
       if (heroRing) heroRing.visible = false;
@@ -1564,22 +1903,22 @@ async function boot(): Promise<void> {
           stairShown = false;
         }
       }
-      if (warmGlow) {
+      if (wayOnward) {
         const showGlow =
           !!run.game &&
           run.game.mode === 'victory' &&
           run.stageId !== 'meadow' &&
           releasedNextStage(run.game.stageDef) !== null;
         if (showGlow) {
-          if (!warmGlowShown && run.game) {
+          if (!wayOnwardShown && run.game) {
             const at = run.stairPoint(run.game);
-            warmGlow.open(at.x, at.z);
-            warmGlowShown = true;
+            wayOnward.open(at.x, at.z);
+            wayOnwardShown = true;
           }
-          warmGlow.update(rawDt);
-        } else if (warmGlowShown) {
-          warmGlow.hide();
-          warmGlowShown = false;
+          wayOnward.update(rawDt);
+        } else if (wayOnwardShown) {
+          wayOnward.hide();
+          wayOnwardShown = false;
         }
       }
     }

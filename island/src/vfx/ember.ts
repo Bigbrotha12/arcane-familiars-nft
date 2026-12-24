@@ -388,6 +388,7 @@ export class EmberRingPool {
       transparent: true,
       depthWrite: false,
       depthTest: true,
+      side: THREE.DoubleSide, // the quads face down
       blending: THREE.NormalBlending,
     });
     this.mesh = new THREE.Mesh(geo, this.mat);

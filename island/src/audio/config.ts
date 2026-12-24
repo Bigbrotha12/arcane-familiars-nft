@@ -98,18 +98,6 @@ export const SFX_NAMES: SfxName[] = [
   'snowRoll',
 ];
 
-/** New sounds borrow the closest older sound until their own files exist in the manifest. */
-export const SFX_FALLBACK: Partial<Record<SfxName, SfxName>> = {
-  freeze: 'crystalChime',
-  iceCrack: 'hit',
-  iceLaunch: 'lavaHarden',
-  iceShatter: 'glassShatter',
-  sweep: 'arenaClear',
-  windSigh: 'gale',
-  owlDive: 'dodge',
-  snowRoll: 'rockfall',
-};
-
 export const SFX_VARIANTS: Record<SfxName, number> = {
   uiHover: 2,
   uiClick: 2,
@@ -312,9 +300,13 @@ export const SFX_VOICE_LIMITS: Partial<Record<SfxName, number>> = {
   lavaSurge: 2,
   kettleWhistle: 2,
   freeze: 2,
+  iceCrack: 3,
+  iceLaunch: 3,
   iceShatter: 2,
   sweep: 1,
   windSigh: 1,
+  owlDive: 2,
+  snowRoll: 2,
 };
 
 export const CAVES_FOOTSTEP_ECHO = { delay: 0.16, gain: 0.22, pitch: 0.98 };
@@ -415,8 +407,36 @@ export function fallbackMusicSets(): Partial<Record<MusicSet, MusicSetEntry>> {
       },
       ambient: { files: ['ambient/caves.ogg'], loop: true },
     },
+    frost: {
+      explore: {
+        files: ['music/frost_explore.ogg'],
+        bpm: 60,
+        beatsPerBar: 3,
+        bars: 20,
+        loop: true,
+        duration: 60,
+      },
+      battle: {
+        files: ['music/frost_battle_base.ogg', 'music/frost_battle_intensity.ogg'],
+        bpm: 128,
+        beatsPerBar: 4,
+        bars: 32,
+        loop: true,
+        stems: true,
+        duration: 60,
+      },
+      boss: {
+        files: ['music/frost_boss_base.ogg', 'music/frost_boss_intensity.ogg'],
+        bpm: 120,
+        beatsPerBar: 3,
+        bars: 48,
+        loop: true,
+        stems: true,
+        duration: 72,
+      },
+      ambient: { files: ['ambient/frost.ogg'], loop: true },
+    },
   };
-  if (sets.ember) sets.frost = sets.ember;
   return sets;
 }
 
@@ -424,9 +444,8 @@ export function fallbackManifest(): AudioManifest {
   const sfx = {} as Record<SfxName, SfxEntry>;
   for (const name of SFX_NAMES) {
     const files: string[] = [];
-    const source = SFX_FALLBACK[name] ?? name;
     const count = SFX_VARIANTS[name];
-    for (let i = 1; i <= count; i++) files.push(`sfx/${source}_${i}.ogg`);
+    for (let i = 1; i <= count; i++) files.push(`sfx/${name}_${i}.ogg`);
     sfx[name] = { files, loop: name === 'tameLoop', gain: SFX_GAIN[name] };
   }
   return {
@@ -515,26 +534,6 @@ export function mergeManifest(raw: unknown): AudioManifest {
   return base;
 }
 
-const SET_FALLBACK: Partial<Record<MusicSet, MusicSet>> = { frost: 'ember' };
-
-function setMusicEntry(
-  manifest: AudioManifest,
-  set: MusicSet,
-  state: 'explore' | 'battle' | 'boss'
-): MusicEntry | undefined {
-  const own = manifest.sets[set]?.[state];
-  if (own) return own;
-  const fallback = SET_FALLBACK[set];
-  return fallback ? manifest.sets[fallback]?.[state] : undefined;
-}
-
-function setAmbientEntry(manifest: AudioManifest, set: MusicSet): AmbientEntry | undefined {
-  const own = manifest.sets[set]?.ambient;
-  if (own) return own;
-  const fallback = SET_FALLBACK[set];
-  return fallback ? manifest.sets[fallback]?.ambient : undefined;
-}
-
 export function isMusicSet(value: MusicSet): boolean {
   return value === 'meadow' || value in fallbackMusicSets();
 }
@@ -545,13 +544,13 @@ export function musicEntryFor(
   state: Exclude<MusicState, 'none'>
 ): MusicEntry | undefined {
   if (set !== 'meadow' && (state === 'explore' || state === 'battle' || state === 'boss')) {
-    return setMusicEntry(manifest, set, state);
+    return manifest.sets[set]?.[state];
   }
   return manifest.music[state];
 }
 
 export function ambientEntryFor(manifest: AudioManifest, set: MusicSet): AmbientEntry | undefined {
-  if (set !== 'meadow') return setAmbientEntry(manifest, set);
+  if (set !== 'meadow') return manifest.sets[set]?.ambient;
   return manifest.ambient.meadow;
 }
 

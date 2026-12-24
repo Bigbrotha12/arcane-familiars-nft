@@ -24,7 +24,6 @@ import { buildMapSlots } from '../../ui/map-logic.ts';
 import { pauseSubtitle, stageDisplayName, stageGuardian, stageSummaryCopy } from '../../ui/stage-meta.ts';
 import { MOODS } from '../../stage/mood.ts';
 import {
-  SFX_FALLBACK,
   SFX_NAMES,
   SFX_VARIANTS,
   ambientEntryFor,
@@ -260,7 +259,7 @@ describe('Frostpeak Summit data', () => {
     expect(FROST.name).toBe('Frostpeak Summit');
     expect(FROST.next).toBeNull();
     expect(FROST.createRule).not.toBeNull();
-    expect(FROST.startGateText).toBeUndefined();
+    expect(FROST.startGateText).toBe('Slide the snowman into the wall');
     expect(FROST.isletNames).toEqual([
       'The Still Gate',
       'Quiet Slope',
@@ -297,7 +296,7 @@ describe('Frostpeak Summit data', () => {
     expect(FROST.story.opening).toEqual([
       "The Titan's warmth goes with you. You will need it.",
       'Nothing moves up here. Only her breath.',
-      'She froze the whole mountain to hold it still. Listen. It is still whispering.',
+      'She froze the whole mountain to hold it still. Listen. It whispers even now.',
     ]);
     expect(FROST.story.freed).toHaveLength(3);
     expect(FROST.story.freed[0]).toContain('Who let the morning in?');
@@ -329,7 +328,7 @@ describe('Frostpeak Summit data', () => {
     run.dispose();
   });
 
-  it('adds the frost sounds and falls the frost music set back to ember until its files exist', () => {
+  it('gives the frost sounds and music set their own real files in the manifest fallbacks', () => {
     const newNames = [
       'freeze',
       'iceCrack',
@@ -343,25 +342,28 @@ describe('Frostpeak Summit data', () => {
     for (const name of newNames) {
       expect(SFX_NAMES).toContain(name);
       expect(SFX_VARIANTS[name]).toBeGreaterThan(0);
-      const source = SFX_FALLBACK[name];
-      expect(source).toBeDefined();
-      expect(SFX_NAMES).toContain(source);
     }
     const fallback = fallbackManifest();
     for (const name of newNames) {
-      const source = SFX_FALLBACK[name]!;
-      expect(fallback.sfx[name].files).toEqual(fallback.sfx[source].files);
-      expect(fallback.sfx[name].files.every((f) => f.endsWith('.ogg'))).toBe(true);
+      const files = Array.from({ length: SFX_VARIANTS[name] }, (_, i) => `sfx/${name}_${i + 1}.ogg`);
+      expect(fallback.sfx[name].files).toEqual(files);
     }
-    expect(fallback.sets.frost).toEqual(fallback.sets.ember);
-    expect(musicEntryFor(fallback, 'frost', 'explore')).toEqual(musicEntryFor(fallback, 'ember', 'explore'));
-    expect(ambientEntryFor(fallback, 'frost')).toEqual(ambientEntryFor(fallback, 'ember'));
+    expect(fallback.sets.frost).not.toEqual(fallback.sets.ember);
+    expect(musicEntryFor(fallback, 'frost', 'explore')?.files).toEqual(['music/frost_explore.ogg']);
+    expect(musicEntryFor(fallback, 'frost', 'boss')?.files).toEqual([
+      'music/frost_boss_base.ogg',
+      'music/frost_boss_intensity.ogg',
+    ]);
+    expect(ambientEntryFor(fallback, 'frost')?.files).toEqual(['ambient/frost.ogg']);
     const bare = mergeManifest({});
-    expect(musicEntryFor(bare, 'frost', 'boss')).toEqual(musicEntryFor(bare, 'ember', 'boss'));
+    expect(musicEntryFor(bare, 'frost', 'battle')?.files).toEqual([
+      'music/frost_battle_base.ogg',
+      'music/frost_battle_intensity.ogg',
+    ]);
     const withFrost = mergeManifest({
       sets: { frost: { explore: { files: ['music/frost_explore.ogg'] } } },
     });
     expect(musicEntryFor(withFrost, 'frost', 'explore')?.files).toEqual(['music/frost_explore.ogg']);
-    expect(musicEntryFor(withFrost, 'frost', 'boss')?.files).toEqual(musicEntryFor(withFrost, 'ember', 'boss')?.files);
+    expect(musicEntryFor(withFrost, 'frost', 'boss')?.files).toEqual(musicEntryFor(fallback, 'frost', 'boss')?.files);
   });
 });

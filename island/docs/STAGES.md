@@ -245,7 +245,7 @@ the lashes, a crown of icicles, white hair drifting like cloud, a staff with a s
 
 ### Power-ups found only here
 
-- **Curling Stone** (common): blocks slide half again as far and hit 40% harder.
+- **Curling Stone** (common): blocks slide 50% farther and hit 40% harder.
 - **Avalanche** (rare): shattering blocks reach 4.5 m.
 - **Deep Freeze** (rare): enemies stay frozen 6 s, and freezing one adds two frost marks to its neighbours within 3 m.
 - **Cold Snap** (epic): a perfect dodge freezes the attacker.
@@ -258,7 +258,7 @@ the lashes, a crown of icicles, white hair drifting like cloud, a staff with a s
 ### Story lines
 
 **Opening:** "The Titan's warmth goes with you. You will need it." / "Nothing moves up here. Only her breath." /
-"She froze the whole mountain to hold it still. Listen. It is still whispering."
+"She froze the whole mountain to hold it still. Listen. It whispers even now."
 
 **Queen, freed:** "...Who let the morning in? I had stopped it so carefully." / "Fire fed it, so I gave it winter. My snow, my birds, myself.
 And in all that quiet I could hear it. Page after page, like an old book." / "It is no beast, little ones. It is a voice, reading. Follow

@@ -1435,7 +1435,7 @@ export const BOON_DEFS: BoonDef[] = [
     element: 'earth',
     rarity: 'common',
     stage: 'frost',
-    description: 'Blocks slide half again as far and hit 40% harder.',
+    description: 'Blocks slide 50% farther and hit 40% harder.',
   },
   {
     id: 'avalanche',

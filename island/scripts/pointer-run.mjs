@@ -7,7 +7,7 @@ import path from 'node:path';
 
 const pw = createRequire(import.meta.url)(process.env.PLAYWRIGHT_DIR ?? 'playwright');
 const [base, prefix] = process.argv.slice(2);
-const stageName = process.env.STAGE === 'caves' || process.env.STAGE === 'ember' ? process.env.STAGE : '';
+const stageName = ['caves', 'ember', 'frost'].includes(process.env.STAGE) ? process.env.STAGE : '';
 const multiStage = stageName !== '';
 const stageQuery = stageName ? `&stage=${stageName}` : '';
 const cache = path.join(os.homedir(), '.cache/ms-playwright');

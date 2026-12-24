@@ -188,6 +188,7 @@ export class TeamSelectScreen {
     const grid = this.layer.querySelector('.team-cards') as HTMLElement | null;
     grid?.classList.toggle('is-many', this.visible.length > 6);
     grid?.classList.toggle('is-dozen', this.visible.length > 9);
+    grid?.classList.toggle('is-fifteen', this.visible.length > 12);
     this.selection = makeSelection(options.team ?? [], this.unlocked);
     this.layer.hidden = false;
     this.layer.classList.remove('is-leaving');
@@ -269,6 +270,22 @@ export class TeamSelectScreen {
     if (!el || el.disabled) return;
     this.focusKey = key;
     el.focus({ preventScroll: true });
+    this.revealInGrid(el);
+  }
+
+  /** Keeps a keyboard or gamepad focused card inside the scrolling grid on short screens. */
+  private revealInGrid(el: HTMLElement): void {
+    const grid = this.layer.querySelector('.team-cards') as HTMLElement | null;
+    if (!grid || !grid.contains(el) || grid.scrollHeight <= grid.clientHeight + 1) return;
+    const g = grid.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    if (r.height >= g.height - 8) {
+      // The card is taller than the window: bring its heading into view.
+      if (r.top < g.top || r.top > g.bottom - Math.min(r.height, 72)) grid.scrollTop += r.top - g.top - 6;
+      return;
+    }
+    if (r.top < g.top) grid.scrollTop -= g.top - r.top + 8;
+    else if (r.bottom > g.bottom) grid.scrollTop += r.bottom - g.bottom + 8;
   }
 
   private moveFocus(dir: number): void {

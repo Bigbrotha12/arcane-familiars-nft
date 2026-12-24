@@ -28,6 +28,10 @@ export const BOON_ICONS: Record<string, IconName> = {
   bigBang: 'boonBigBang',
   fireWalker: 'boonFireWalker',
   glassblower: 'boonGlassblower',
+  curlingStone: 'boonCurlingStone',
+  avalanche: 'boonAvalanche',
+  deepFreeze: 'boonDeepFreeze',
+  coldSnap: 'boonColdSnap',
 };
 
 export function boonIconName(id: string): IconName {

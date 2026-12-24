@@ -57,6 +57,12 @@ float sdHeart(vec2 p) {
 
 const vec3 INK = vec3(0.014, 0.011, 0.065);
 const vec3 HOT_WHITE = vec3(2.35, 2.22, 1.98);
+float sdSeg2(vec2 p, vec2 a, vec2 b) {
+  vec2 pa = p - a;
+  vec2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-5), 0.0, 1.0);
+  return length(pa - ba * h);
+}
 
 // Returns colour + alpha for one toon effect shape. p is in [-1, 1].
 // ca = hottest / highlight, cb = main colour, cc = shade / outer colour.
@@ -261,6 +267,33 @@ vec4 shadeShape(int shape, vec2 p, float t, float seed, float erode, vec4 ex, ve
     col = mix(col, cc, cov(roll + 0.06, aa) * 0.55);
     inkW = 0.0;
     softness = 3.6;
+  } else if (shape == 16) { // six-armed snowflake star
+    float sec = 1.0471976;
+    float a2 = mod(ang + sec * 0.5, sec) - sec * 0.5;
+    vec2 q = vec2(R * cos(a2), abs(R * sin(a2)));
+    float dArm = sdSeg2(q, vec2(0.0, 0.0), vec2(0.86, 0.0)) - 0.075;
+    float dB1 = sdSeg2(q, vec2(0.34, 0.0), vec2(0.56, 0.25)) - 0.055;
+    float dB2 = sdSeg2(q, vec2(0.58, 0.0), vec2(0.76, 0.18)) - 0.05;
+    float dTip = length(q - vec2(0.86, 0.0)) - 0.105;
+    d = min(min(dArm, min(dB1, dB2)), dTip) - 0.03 * (1.0 - clamp(R, 0.0, 1.0));
+    float aa = max(fwidth(d) * 0.8, 0.004);
+    float m = cov(d, aa);
+    col = mix(cc, cb, m);
+    col = mix(col, ca, cov(d + 0.035, aa));
+    col = mix(col, HOT_WHITE * 0.82, cov(length(q) - 0.14, aa));
+    inkW = 0.0;
+    softness = 1.0;
+  } else if (shape == 17) { // faceted ice chunk
+    float rr = 0.64 + 0.10 * sin(ang * 3.0 + seed * 7.0) + 0.055 * sin(ang * 5.0 + seed * 3.0);
+    d = R - rr + wob * 0.45 * 0.6;
+    float aa = max(fwidth(d) * 0.8, 0.004);
+    float m = cov(d, aa);
+    float split = p.x * 0.68 + p.y * 0.55 + 0.14 * sin(seed * 11.0) + 0.05 * sin(seed * 4.0 + 1.3);
+    float facet = smoothstep(-0.035, 0.035, split);
+    col = mix(INK, mix(ca, cb, facet), m);
+    col = mix(col, cc, m * (1.0 - facet) * 0.62);
+    col = mix(col, ca, cov(d + 0.085, aa) * (1.0 - facet) * 0.7);
+    inkW = 0.085;
   } else { // fallback orb
     d = length(p) - 0.6;
     float aa = max(fwidth(d) * 0.8, 0.004);
