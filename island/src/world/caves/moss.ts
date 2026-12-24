@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { NOISE_TEXTURE_UNIFORM } from '../noiseTexture.ts';
 import type { CaveIsletDef } from './layout.ts';
 import { heightAtIslet, isMossAt, pathDistanceAt, PATH_WIDTH, CAVES_CRYSTALS } from './layout.ts';
 import type { SurfaceField } from '../surfaces.ts';
@@ -65,6 +66,7 @@ function createMossMaterial(def: CaveIsletDef, field: SurfaceField, texture: THR
     fog: true,
     side: THREE.DoubleSide,
     uniforms: {
+      uNoiseTex: NOISE_TEXTURE_UNIFORM,
       ...THREE.UniformsLib.fog,
       uTime: CAVES_UNIFORMS.uTime,
       uCenter: CAVES_UNIFORMS.uCenter,

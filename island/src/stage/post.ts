@@ -269,6 +269,8 @@ export class PostChain {
   private pass(mat: THREE.ShaderMaterial, target: THREE.WebGLRenderTarget | null): void {
     this.fsMesh.material = mat;
     this.renderer.setRenderTarget(target);
+    // Phone GPUs otherwise load the old picture back in before drawing over it.
+    this.renderer.clear(true, true, false);
     this.renderer.render(this.fsScene, this.fsCam);
   }
 
@@ -283,8 +285,10 @@ export class PostChain {
     if (!this.sceneRT) return;
     r.setRenderTarget(this.sceneRT);
     r.setClearColor(clearColor, 1);
-    r.clear(true, true, true);
+    // Cleared inside render(), after the shadow map, so the scene stays one pass on phone GPUs.
+    r.autoClear = true;
     r.render(scene, camera);
+    r.autoClear = false;
 
     const pu = this.prefilterMat.uniforms;
     pu.tScene.value = this.sceneRT.texture;

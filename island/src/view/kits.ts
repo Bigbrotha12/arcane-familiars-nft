@@ -1503,13 +1503,13 @@ export function createKitViews(deps: ViewDeps): StageViews {
     resetFrostKits();
   };
 
-  const emitSpoutPuff = (x: number, y: number, z: number, dirX: number, dirZ: number, power: number): void => {
+  const emitLidPuff = (x: number, y: number, z: number, dirX: number, dirZ: number, power: number): void => {
     const a = rng() * TAU;
     const sp = 0.15 + rng() * 0.35 * power;
     emberPuffs.spawn(
-      x + Math.cos(a) * 0.1,
+      x + Math.cos(a) * 0.27,
       y,
-      z + Math.sin(a) * 0.1,
+      z + Math.sin(a) * 0.27,
       dirX * (0.35 + rng() * 0.5) * power + Math.cos(a) * sp,
       0.75 + rng() * 0.75 * power,
       dirZ * (0.35 + rng() * 0.5) * power + Math.sin(a) * sp,
@@ -2871,7 +2871,7 @@ export function createKitViews(deps: ViewDeps): StageViews {
       }
     }
 
-    // --- Kettletoad steam puffs from the spout ---
+    // --- Kettletoad steam puffs from under the lid ---
     if (game.enemies) {
       for (let i = 0; i < game.enemies.length; i++) {
         const e = game.enemies[i]!;
@@ -2883,14 +2883,7 @@ export function createKitViews(deps: ViewDeps): StageViews {
         const dx = Math.sin(yaw);
         const dz = Math.cos(yaw);
         const gy = world.heightAt(e.x, e.z);
-        emitSpoutPuff(
-          e.x + dx * 0.42,
-          gy + e.y + 0.92,
-          e.z + dz * 0.42,
-          dx,
-          dz,
-          swelling ? 1.25 + e.attackT * 0.6 : 0.55
-        );
+        emitLidPuff(e.x, gy + e.y + 1.22, e.z, -dx * 0.5, -dz * 0.5, swelling ? 1.25 + e.attackT * 0.6 : 0.55);
       }
     }
     if (game.assists) {
@@ -2904,7 +2897,7 @@ export function createKitViews(deps: ViewDeps): StageViews {
         const dx = Math.sin(yaw);
         const dz = Math.cos(yaw);
         const gy = world.heightAt(a.x, a.z);
-        emitSpoutPuff(a.x + dx * 0.4, gy + 0.35 + 0.9, a.z + dz * 0.4, dx, dz, casting ? 1.2 : 0.5);
+        emitLidPuff(a.x, gy + 1.22, a.z, -dx * 0.5, -dz * 0.5, casting ? 1.2 : 0.5);
       }
     }
     for (let hi = 0; hi < 3; hi++) {
@@ -2917,7 +2910,7 @@ export function createKitViews(deps: ViewDeps): StageViews {
       const dx = hero.attackDirX || Math.sin(hero.yaw);
       const dz = hero.attackDirZ || Math.cos(hero.yaw);
       const gy = world.heightAt(hero.x, hero.z);
-      emitSpoutPuff(hero.x + dx * 0.42, gy + hero.y + 0.98, hero.z + dz * 0.42, dx, dz, casting ? 1.2 : 0.65);
+      emitLidPuff(hero.x, gy + hero.y + 1.22, hero.z, -dx * 0.5, -dz * 0.5, casting ? 1.2 : 0.65);
     }
 
     emberRings.update(dt, time);

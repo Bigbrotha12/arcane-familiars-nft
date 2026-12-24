@@ -17,12 +17,16 @@ import {
   createCreature,
   ensureCreature,
   setCreatureBase,
-  DETAILED_CREATURES,
+  SCULPTED_CREATURES,
   ensureDetailedCreature,
+  setCreatureFurnace,
   setCreatureLighting,
+  setCreaturePlates,
+  setQueen,
   type CreatureView,
 } from '../../../../island/src/creatures/index.ts';
-import type { AnimName, PlayableId } from './codex';
+import { frameIsDue } from '../../../../island/src/stage/resolution.ts';
+import type { AnimName, BossId, PlayableId } from './codex';
 import { GROUND, metresAcross } from './plateFrame';
 
 export interface Beat {
@@ -31,7 +35,10 @@ export interface Beat {
 }
 
 export interface SpecimenStage {
-  show(id: PlayableId): Promise<void>;
+  /** `room` is the height to leave space for. */
+  show(id: PlayableId | BossId, room: number): Promise<void>;
+  /** For guardians: held by the spell, or free of it. */
+  setHeld(held: boolean): void;
   turn(radians: number): void;
   /** Plays the beats one after another, then goes back to standing about. */
   perform(beats: readonly Beat[]): void;
@@ -97,7 +104,9 @@ export function createStage(host: HTMLElement, still: boolean, onLost: () => voi
 
   let view: CreatureView | null = null;
   let table: ReturnType<typeof turntable> | null = null;
-  let wanted: PlayableId | null = null;
+  let wanted: PlayableId | BossId | null = null;
+  let held = false;
+  let space = 1;
   let beats: Beat[] = [];
   let beat: Beat | null = null;
   let beatTime = 0;
@@ -110,7 +119,7 @@ export function createStage(host: HTMLElement, still: boolean, onLost: () => voi
     const { clientWidth: w, clientHeight: h } = host;
     if (!w || !h || !view) return;
     renderer.setSize(w, h);
-    const tall = metresAcross(view.height) * Math.cos(PITCH);
+    const tall = metresAcross(space) * Math.cos(PITCH);
     const wide = (tall * w) / h;
     camera.top = tall * (1 - GROUND);
     camera.bottom = -tall * GROUND;
@@ -120,6 +129,14 @@ export function createStage(host: HTMLElement, still: boolean, onLost: () => voi
     camera.updateProjectionMatrix();
     if (table) table.group.scale.setScalar(Math.min(1, (wide * 0.455) / table.radius));
     draw();
+  }
+
+  function applyHeld(): void {
+    if (!view) return;
+    view.setBlight(held ? 1 : 0);
+    setCreaturePlates(view, 1);
+    setCreatureFurnace(view, held ? 0.8 : 0.3, 0);
+    setQueen(view, { crown: held ? 3 : 0, eyes01: held ? 0 : 1, stillness01: held ? 0.7 : 0 });
   }
 
   function next(): void {
@@ -134,6 +151,7 @@ export function createStage(host: HTMLElement, still: boolean, onLost: () => voi
   }
 
   function frame(now: number): void {
+    if (!frameIsDue(now, last)) return;
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     if (!view) return;
@@ -173,11 +191,11 @@ export function createStage(host: HTMLElement, still: boolean, onLost: () => voi
   observer.observe(host);
 
   return {
-    async show(id) {
+    async show(id, room) {
       wanted = id;
       // A browser that cannot load the sculpted version still gets the one from the game.
       const detailed =
-        DETAILED_CREATURES.includes(id) &&
+        SCULPTED_CREATURES.includes(id) &&
         (await ensureDetailedCreature(id).then(
           () => true,
           () => false
@@ -185,12 +203,21 @@ export function createStage(host: HTMLElement, still: boolean, onLost: () => voi
       if (!detailed) await ensureCreature(id);
       if (disposed || wanted !== id) return;
       clear();
+      space = room;
       view = createCreature(id, detailed);
       table = turntable(Math.max(0.85, view.radius * 1.3));
       pivot.rotation.y = FIRST_LOOK;
       pivot.add(view.root, table.group);
+      applyHeld();
       view.update(1 / 60);
       resize();
+    },
+    setHeld(value) {
+      held = value;
+      applyHeld();
+      if (!still || !view) return;
+      view.update(1 / 60);
+      draw();
     },
     turn(radians) {
       pivot.rotation.y += radians;

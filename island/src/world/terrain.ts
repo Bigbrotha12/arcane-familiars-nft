@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { GROUND_ORDER } from './drawOrder.ts';
+import { NOISE_TEXTURE_UNIFORM } from './noiseTexture.ts';
 import type { IsletDef } from './layout.ts';
 import {
   boundaryRadius,
@@ -33,6 +35,8 @@ export interface TerrainView {
   waterfall: THREE.Mesh | null;
   surfaceTexture: THREE.DataTexture;
   surfaceData: Uint8Array;
+  /** 1 while anything on the islet burns, is burnt or is wet; the shader skips all of it at 0. */
+  surfaceLive: THREE.IUniform<number>;
   groundMaterial: THREE.MeshToonMaterial;
 }
 
@@ -406,6 +410,7 @@ function createGroundMaterial(
   mat: THREE.MeshToonMaterial;
   texture: THREE.DataTexture;
   data: Uint8Array;
+  surfaceLive: THREE.IUniform<number>;
 } {
   const data = new Uint8Array(field.size * field.size * 4);
   const texture = new THREE.DataTexture(data, field.size, field.size, THREE.RGBAFormat);
@@ -428,6 +433,7 @@ function createGroundMaterial(
     const col = colliders[k];
     colliderVecs.push(col ? new THREE.Vector3(col.x, col.z, col.r) : new THREE.Vector3(0, 0, 0));
   }
+  const surfaceLive = { value: 0 };
   const mat = new THREE.MeshToonMaterial({
     color: 0xffffff,
     gradientMap: getGradientMap(),
@@ -440,6 +446,7 @@ function createGroundMaterial(
     uBloom: WORLD_UNIFORMS.uBloom,
     uIsletIndex: { value: def.index },
     uSurface: { value: texture },
+    uSurfaceLive: surfaceLive,
     uSurfMin: { value: new THREE.Vector2(field.minX, field.minZ) },
     uSurfInv: { value: 1 / extent },
     uSurfTexel: { value: 1 / field.size },
@@ -477,6 +484,7 @@ function createGroundMaterial(
     uFlowerCream: { value: c(PALETTE.cream) },
   };
   mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uNoiseTex = NOISE_TEXTURE_UNIFORM;
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -500,6 +508,7 @@ varying vec3 vWPos;`
 ${bloomUniformDecl}
 uniform int uIsletIndex;
 uniform sampler2D uSurface;
+uniform float uSurfaceLive;
 uniform vec2 uSurfMin;
 uniform float uSurfInv;
 uniform float uSurfTexel;
@@ -553,6 +562,8 @@ vec3 groundColor(vec2 p) {
   vec2 center = uCenter[ii];
   vec2 lp = p - center;
   float bloom = localBloomAt(p, ii);
+  // Pixel size in world units. Derivatives are taken here because they are undefined inside branches.
+  float foot = (length(dFdx(p)) + length(dFdy(p))) * 0.64;
   vec3 c = groundBase(p, ii);
 
   // sparse flower and clover specks
@@ -582,74 +593,79 @@ vec3 groundColor(vec2 p) {
     if (k >= uPathCount) break;
     pd = min(pd, segDist(p, uPathSegs[k]));
   }
-  float pwob = (fbm(rot2(p) * 1.55 + 3.0) - 0.5) * 0.62 + (vnoise(rot2(p) * 3.6) - 0.5) * 0.1;
-  float edgeD = pd + pwob;
-  float halfW = uPathWidth * 0.5;
   float pAA = fwidth(pd) * 1.3 + 0.018;
-  float pm = 1.0 - smoothstep(halfW - 0.13 - pAA, halfW + 0.15 + pAA, edgeD);
-  float outline = (1.0 - smoothstep(halfW + 0.14, halfW + 0.32, edgeD)) * smoothstep(halfW + 0.04, halfW + 0.14, edgeD);
-  c = mix(c, c * vec3(0.72, 0.79, 0.79), outline * 0.78);
-  float dirtN = fbm(rot2(p * 0.72) + vec2(2.0, 5.0)) * 0.72 + fbm(rot2(p * 1.35) + vec2(7.0, 2.0)) * 0.28;
-  vec3 dirtCol = mix(uDirtDark, uDirt, smoothstep(0.3, 0.68, dirtN));
-  dirtCol = mix(dirtCol, uDirtLight, smoothstep(0.52, 0.82, fbm(rot2(p * 1.4) + vec2(9.0, 3.0))) * 0.4);
-  dirtCol *= 0.96 + 0.07 * fbm(rot2(p * 2.6) + vec2(1.0, 6.0));
-  float innerEdge = smoothstep(halfW - 0.4, halfW - 0.12, edgeD);
-  dirtCol = mix(dirtCol, dirtCol * vec3(0.82, 0.76, 0.76), innerEdge * 0.45);
-  vec3 blightDirt = mix(uBlightGround * 0.86, uBlightGround * 1.08, dirtN);
-  blightDirt = mix(blightDirt, uBlightGround * 0.62, smoothstep(0.5, 0.8, fbm(p * 0.8)) * 0.3);
-  dirtCol = mix(blightDirt, dirtCol, bloom);
-  c = mix(c, dirtCol, pm * 0.94);
+  if (pd < uPathWidth * 0.5 + 1.0) {
+    float pwob = (fbm(rot2(p) * 1.55 + 3.0) - 0.5) * 0.62 + (vnoise(rot2(p) * 3.6) - 0.5) * 0.1;
+    float edgeD = pd + pwob;
+    float halfW = uPathWidth * 0.5;
+    float pm = 1.0 - smoothstep(halfW - 0.13 - pAA, halfW + 0.15 + pAA, edgeD);
+    float outline = (1.0 - smoothstep(halfW + 0.14, halfW + 0.32, edgeD)) * smoothstep(halfW + 0.04, halfW + 0.14, edgeD);
+    c = mix(c, c * vec3(0.72, 0.79, 0.79), outline * 0.78);
+    float dirtN = fbm(rot2(p * 0.72) + vec2(2.0, 5.0)) * 0.72 + fbm(rot2(p * 1.35) + vec2(7.0, 2.0)) * 0.28;
+    vec3 dirtCol = mix(uDirtDark, uDirt, smoothstep(0.3, 0.68, dirtN));
+    dirtCol = mix(dirtCol, uDirtLight, smoothstep(0.52, 0.82, fbm(rot2(p * 1.4) + vec2(9.0, 3.0))) * 0.4);
+    dirtCol *= 0.96 + 0.07 * fbm(rot2(p * 2.6) + vec2(1.0, 6.0));
+    float innerEdge = smoothstep(halfW - 0.4, halfW - 0.12, edgeD);
+    dirtCol = mix(dirtCol, dirtCol * vec3(0.82, 0.76, 0.76), innerEdge * 0.45);
+    vec3 blightDirt = mix(uBlightGround * 0.86, uBlightGround * 1.08, dirtN);
+    blightDirt = mix(blightDirt, uBlightGround * 0.62, smoothstep(0.5, 0.8, fbm(p * 0.8)) * 0.3);
+    dirtCol = mix(blightDirt, dirtCol, bloom);
+    c = mix(c, dirtCol, pm * 0.94);
 
-  // pebbles on the path
-  vec2 pg = rot2(p) * 3.6;
-  vec2 pid = floor(pg);
-  vec2 pf = fract(pg) - 0.5;
-  float ph = hash21(pid + 3.7);
-  vec2 poff = (vec2(hash21(pid + 1.1), hash21(pid + 9.4)) - 0.5) * 0.5;
-  float pdist = length((pf - poff) * vec2(1.0, 1.25));
-  float pebAA = fwidth(pdist) * 1.2 + 0.02;
-  float peb = (1.0 - smoothstep(0.07 - pebAA, 0.105 + pebAA, pdist)) * step(0.62, ph) * pm;
-  vec3 pebCol = mix(vec3(0.5, 0.47, 0.63), vec3(0.74, 0.7, 0.86), hash21(pid + 5.3));
-  c = mix(c, pebCol, peb * 0.82);
+    // pebbles on the path
+    vec2 pg = rot2(p) * 3.6;
+    vec2 pid = floor(pg);
+    vec2 pf = fract(pg) - 0.5;
+    float ph = hash21(pid + 3.7);
+    vec2 poff = (vec2(hash21(pid + 1.1), hash21(pid + 9.4)) - 0.5) * 0.5;
+    float pdist = length((pf - poff) * vec2(1.0, 1.25));
+    float pebAA = foot * 3.6 * 1.2 + 0.02;
+    float peb = (1.0 - smoothstep(0.07 - pebAA, 0.105 + pebAA, pdist)) * step(0.62, ph) * pm;
+    vec3 pebCol = mix(vec3(0.5, 0.47, 0.63), vec3(0.74, 0.7, 0.86), hash21(pid + 5.3));
+    c = mix(c, pebCol, peb * 0.82);
+  }
 
   // worn arena centre with crisp irregular edge
   vec2 rlp = p - uRuneCenter;
   float dRune = length(rlp);
-  float wob = (fbm(rot2(p * 0.4) + vec2(2.0, 6.0)) - 0.5) * 1.5 + (vnoise(rot2(p * 1.2) + 1.0) - 0.5) * 0.28;
-  float wornR = uArenaR * 0.78 + wob;
-  float aAA = fwidth(dRune) * 1.4 + 0.02;
-  float worn = 1.0 - smoothstep(wornR - 0.18 - aAA, wornR + 0.18 + aAA, dRune);
-  float aOut = (1.0 - smoothstep(wornR + 0.2, wornR + 0.42, dRune)) * smoothstep(wornR + 0.08, wornR + 0.2, dRune);
-  c = mix(c, c * vec3(0.72, 0.79, 0.79), aOut * 0.62);
-  float wn1 = fbm(rot2(p * 0.5) + vec2(4.0, 2.0)) * 0.7 + fbm(rot2(p * 1.1) + vec2(8.0, 1.0)) * 0.3;
-  float wn2 = fbm(rot2(p * 0.78) + vec2(3.0, 8.0));
-  float wn3 = fbm(rot2(p * 0.38) + vec2(13.0, 6.0));
-  vec3 wornCol = mix(uDirtDark * 0.98, uDirt, 0.42 + 0.34 * wn1);
-  wornCol = mix(wornCol, uDirtLight * 0.94, smoothstep(0.46, 0.82, wn2) * 0.36);
-  wornCol = mix(wornCol, uGrassLit * 0.96, (0.5 + smoothstep(0.45, 0.8, wn3) * 0.3) * bloom);
-  wornCol *= 0.97 + 0.05 * vnoise(rot2(p * 2.4));
-  vec3 blightWorn = mix(uBlightGround * 0.88, uBlightGround * 1.12, wn1);
-  blightWorn = mix(blightWorn, uBlightGround * 0.6, smoothstep(0.46, 0.82, wn2) * 0.24);
-  wornCol = mix(blightWorn, wornCol, bloom);
-  c = mix(c, wornCol, worn * 0.84);
+  float dRunePx = fwidth(dRune);
+  if (dRune < uArenaR * 0.78 + 1.6) {
+    float wob = (fbm(rot2(p * 0.4) + vec2(2.0, 6.0)) - 0.5) * 1.5 + (vnoise(rot2(p * 1.2) + 1.0) - 0.5) * 0.28;
+    float wornR = uArenaR * 0.78 + wob;
+    float aAA = dRunePx * 1.4 + 0.02;
+    float worn = 1.0 - smoothstep(wornR - 0.18 - aAA, wornR + 0.18 + aAA, dRune);
+    float aOut = (1.0 - smoothstep(wornR + 0.2, wornR + 0.42, dRune)) * smoothstep(wornR + 0.08, wornR + 0.2, dRune);
+    c = mix(c, c * vec3(0.72, 0.79, 0.79), aOut * 0.62);
+    float wn1 = fbm(rot2(p * 0.5) + vec2(4.0, 2.0)) * 0.7 + fbm(rot2(p * 1.1) + vec2(8.0, 1.0)) * 0.3;
+    float wn2 = fbm(rot2(p * 0.78) + vec2(3.0, 8.0));
+    float wn3 = fbm(rot2(p * 0.38) + vec2(13.0, 6.0));
+    vec3 wornCol = mix(uDirtDark * 0.98, uDirt, 0.42 + 0.34 * wn1);
+    wornCol = mix(wornCol, uDirtLight * 0.94, smoothstep(0.46, 0.82, wn2) * 0.36);
+    wornCol = mix(wornCol, uGrassLit * 0.96, (0.5 + smoothstep(0.45, 0.8, wn3) * 0.3) * bloom);
+    wornCol *= 0.97 + 0.05 * vnoise(rot2(p * 2.4));
+    vec3 blightWorn = mix(uBlightGround * 0.88, uBlightGround * 1.12, wn1);
+    blightWorn = mix(blightWorn, uBlightGround * 0.6, smoothstep(0.46, 0.82, wn2) * 0.24);
+    wornCol = mix(blightWorn, wornCol, bloom);
+    c = mix(c, wornCol, worn * 0.84);
 
-  // rune circle
-  float ang = atan(rlp.y, rlp.x);
-  float outerR = uArenaR * 0.7;
-  float innerR = uArenaR * 0.54;
-  float runeAA = fwidth(dRune) * 1.1 + 0.012;
-  float ringO = 1.0 - smoothstep(0.032, 0.062 + runeAA, abs(dRune - outerR));
-  float ringI = 1.0 - smoothstep(0.02, 0.044 + runeAA, abs(dRune - innerR));
-  float sector = (ang / 6.2831853 + 0.5) * 16.0;
-  float sf = fract(sector) - 0.5;
-  float tick = (1.0 - smoothstep(0.03, 0.07, abs(sf)))
-    * smoothstep(innerR - 0.04, innerR + 0.05, dRune) * (1.0 - smoothstep(outerR - 0.09, outerR + 0.01, dRune));
-  float dash = step(0.24, fract(ang * 12.0 / 6.2831853 + uTime * 0.05));
-  float rune = max(ringO, max(ringI * dash, tick * 0.82));
-  rune *= 1.0 - smoothstep(0.94, 1.0, dRune / max(outerR, 0.01));
-  vec3 runeCol = mix(mix(uCrack, uRuneA * 1.35, 0.35), mix(uRuneA, uRuneB, 0.55) * 1.08, bloom);
-  float runePulse = 0.5 + 0.12 * sin(uTime * 1.7 + ang * 3.0);
-  c = mix(c, runeCol, rune * runePulse);
+    // rune circle
+    float ang = atan(rlp.y, rlp.x);
+    float outerR = uArenaR * 0.7;
+    float innerR = uArenaR * 0.54;
+    float runeAA = dRunePx * 1.1 + 0.012;
+    float ringO = 1.0 - smoothstep(0.032, 0.062 + runeAA, abs(dRune - outerR));
+    float ringI = 1.0 - smoothstep(0.02, 0.044 + runeAA, abs(dRune - innerR));
+    float sector = (ang / 6.2831853 + 0.5) * 16.0;
+    float sf = fract(sector) - 0.5;
+    float tick = (1.0 - smoothstep(0.03, 0.07, abs(sf)))
+      * smoothstep(innerR - 0.04, innerR + 0.05, dRune) * (1.0 - smoothstep(outerR - 0.09, outerR + 0.01, dRune));
+    float dash = step(0.24, fract(ang * 12.0 / 6.2831853 + uTime * 0.05));
+    float rune = max(ringO, max(ringI * dash, tick * 0.82));
+    rune *= 1.0 - smoothstep(0.94, 1.0, dRune / max(outerR, 0.01));
+    vec3 runeCol = mix(mix(uCrack, uRuneA * 1.35, 0.35), mix(uRuneA, uRuneB, 0.55) * 1.08, bloom);
+    float runePulse = 0.5 + 0.12 * sin(uTime * 1.7 + ang * 3.0);
+    c = mix(c, runeCol, rune * runePulse);
+  }
 
   // contact occlusion rings beneath props
   float ao = 0.0;
@@ -663,114 +679,117 @@ vec3 groundColor(vec2 p) {
   vec3 unburnt = c;
 
   // surface simulation: smooth organic burnt ground, embers, puddles, ripples
-  vec4 surf = surfaceSmooth(p);
-  float burning = surf.r;
-  float wet = surf.g;
-  float charged = surf.b;
-  float charA = surf.a;
-  float charWob = (fbm(rot2(p * 1.15) + vec2(5.0, 2.0)) - 0.5) * 0.2;
-  float charMask = smoothstep(0.12 + charWob, 0.46 + charWob, charA);
-  float unburntLum = dot(unburnt, vec3(0.2126, 0.7152, 0.114));
-  vec3 plumVar = uPlum * (0.78 + 0.55 * smoothstep(0.12, 0.5, unburntLum));
-  plumVar = mix(plumVar, plumVar * vec3(1.08, 0.93, 1.02), fbm(rot2(p * 0.6) + vec2(2.0, 7.0)));
-  vec3 burnt = mix(unburnt, plumVar, 0.6);
-  float burntLum = dot(burnt, vec3(0.2126, 0.7152, 0.114));
-  float minBurntLum = unburntLum * 0.45;
-  if (burntLum < minBurntLum) burnt *= minBurntLum / max(burntLum, 0.001);
-  c = mix(c, burnt, charMask);
+  // Most ground is neither burnt, burning nor wet.
+  vec4 surf = uSurfaceLive > 0.5 ? surfaceSmooth(p) : vec4(0.0);
+  if (surf.r > 0.3 || surf.g > 0.2 || surf.a > 0.015) {
+    float burning = surf.r;
+    float wet = surf.g;
+    float charged = surf.b;
+    float charA = surf.a;
+    float charWob = (fbm(rot2(p * 1.15) + vec2(5.0, 2.0)) - 0.5) * 0.2;
+    float charMask = smoothstep(0.12 + charWob, 0.46 + charWob, charA);
+    float unburntLum = dot(unburnt, vec3(0.2126, 0.7152, 0.114));
+    vec3 plumVar = uPlum * (0.78 + 0.55 * smoothstep(0.12, 0.5, unburntLum));
+    plumVar = mix(plumVar, plumVar * vec3(1.08, 0.93, 1.02), fbm(rot2(p * 0.6) + vec2(2.0, 7.0)));
+    vec3 burnt = mix(unburnt, plumVar, 0.6);
+    float burntLum = dot(burnt, vec3(0.2126, 0.7152, 0.114));
+    float minBurntLum = unburntLum * 0.45;
+    if (burntLum < minBurntLum) burnt *= minBurntLum / max(burntLum, 0.001);
+    c = mix(c, burnt, charMask);
 
-  // thin glowing ember rim while hot: a narrow band at the burning front
-  float rimFlicker = 0.72 + 0.28 * sin(uTime * 7.5 + p.x * 3.1 + p.y * 2.7 + fbm(rot2(p)) * 5.0);
-  float hotRim = smoothstep(0.36, 0.5, burning) * (1.0 - smoothstep(0.5, 0.66, burning));
-  c = mix(c, vec3(1.0, 0.62, 0.16), hotRim * rimFlicker * 0.9);
-  c += vec3(0.28, 0.1, 0.02) * hotRim * rimFlicker;
+    // thin glowing ember rim while hot: a narrow band at the burning front
+    float rimFlicker = 0.72 + 0.28 * sin(uTime * 7.5 + p.x * 3.1 + p.y * 2.7 + fbm(rot2(p)) * 5.0);
+    float hotRim = smoothstep(0.36, 0.5, burning) * (1.0 - smoothstep(0.5, 0.66, burning));
+    c = mix(c, vec3(1.0, 0.62, 0.16), hotRim * rimFlicker * 0.9);
+    c += vec3(0.28, 0.1, 0.02) * hotRim * rimFlicker;
 
-  // the burning area itself glows: rolling molten bands under the flames
-  float heat = smoothstep(0.42, 0.85, burning);
-  vec2 fq = rot2(p) * 0.95;
-  fq += 0.55 * vec2(sin(fq.y * 1.7 + uTime * 1.3), sin(fq.x * 1.9 - uTime * 1.1));
-  fq += 0.28 * vec2(sin(fq.y * 3.7 - uTime * 1.9), cos(fq.x * 3.3 + uTime * 1.6));
-  float vein = 1.0 - abs(vnoise(fq + vec2(0.0, -uTime * 0.35)) * 2.0 - 1.0);
-  vec3 molten = mix(vec3(0.72, 0.17, 0.07), vec3(0.95, 0.36, 0.09), smoothstep(0.35, 0.7, vein));
-  molten = mix(molten, vec3(1.12, 0.7, 0.2), smoothstep(0.86, 0.95, vein) * 0.85);
-  c = mix(c, molten, heat * 0.72);
+    // the burning area itself glows: rolling molten bands under the flames
+    float heat = smoothstep(0.42, 0.85, burning);
+    vec2 fq = rot2(p) * 0.95;
+    fq += 0.55 * vec2(sin(fq.y * 1.7 + uTime * 1.3), sin(fq.x * 1.9 - uTime * 1.1));
+    fq += 0.28 * vec2(sin(fq.y * 3.7 - uTime * 1.9), cos(fq.x * 3.3 + uTime * 1.6));
+    float vein = 1.0 - abs(vnoise(fq + vec2(0.0, -uTime * 0.35)) * 2.0 - 1.0);
+    vec3 molten = mix(vec3(0.72, 0.17, 0.07), vec3(0.95, 0.36, 0.09), smoothstep(0.35, 0.7, vein));
+    molten = mix(molten, vec3(1.12, 0.7, 0.2), smoothstep(0.86, 0.95, vein) * 0.85);
+    c = mix(c, molten, heat * 0.72);
 
-  // ash specks
-  vec2 ag = rot2(p) * 3.4;
-  vec2 aid = floor(ag);
-  vec2 af = fract(ag) - 0.5;
-  float ah = hash21(aid + 2.3);
-  vec2 apos = (vec2(hash21(aid + 4.1), hash21(aid + 8.7)) - 0.5) * 0.7;
-  float aDist = length(af - apos);
-  float ashAA = fwidth(aDist) * 1.1 + 0.012;
-  float ashDot = (1.0 - smoothstep(0.04 + ashAA, 0.08 + ashAA, aDist)) * step(0.72, ah);
-  vec3 ashCol = mix(vec3(0.4, 0.35, 0.45), vec3(0.7, 0.64, 0.72), hash21(aid + 6.1));
-  c = mix(c, ashCol, ashDot * charMask * (1.0 - heat) * 0.28);
+    // ash specks
+    vec2 ag = rot2(p) * 3.4;
+    vec2 aid = floor(ag);
+    vec2 af = fract(ag) - 0.5;
+    float ah = hash21(aid + 2.3);
+    vec2 apos = (vec2(hash21(aid + 4.1), hash21(aid + 8.7)) - 0.5) * 0.7;
+    float aDist = length(af - apos);
+    float ashAA = foot * 3.4 * 1.1 + 0.012;
+    float ashDot = (1.0 - smoothstep(0.04 + ashAA, 0.08 + ashAA, aDist)) * step(0.72, ah);
+    vec3 ashCol = mix(vec3(0.4, 0.35, 0.45), vec3(0.7, 0.64, 0.72), hash21(aid + 6.1));
+    c = mix(c, ashCol, ashDot * charMask * (1.0 - heat) * 0.28);
 
-  // small sprouts pushing up through the ash
-  vec2 sg = rot2(p) * 1.15;
-  vec2 sid = floor(sg);
-  vec2 spF = fract(sg) - 0.5;
-  float sh = hash21(sid + 7.1);
-  vec2 spos = (vec2(hash21(sid + 1.3), hash21(sid + 9.1)) - 0.5) * 0.5;
-  vec2 sdr = spF - spos;
-  float sa = hash21(sid + 3.3) * 6.2831;
-  vec2 sl = vec2(sdr.x * cos(sa) - sdr.y * sin(sa), sdr.x * sin(sa) + sdr.y * cos(sa));
-  float leafA = 1.0 - smoothstep(0.045, 0.085, length(vec2(sl.x * 0.8 + 0.055, sl.y)));
-  float leafB = 1.0 - smoothstep(0.04, 0.08, length(vec2(sl.x * 0.8 - 0.055, sl.y)));
-  float sprout = max(leafA, leafB) * step(0.84, sh) * charMask;
-  vec3 sproutCol = mix(mix(uBlightGround, uBlightTip, 0.55), mix(uGrassLit, uGrassTip, 0.35), bloom);
-  c = mix(c, sproutCol, clamp(sprout, 0.0, 1.0) * 0.92);
+    // small sprouts pushing up through the ash
+    vec2 sg = rot2(p) * 1.15;
+    vec2 sid = floor(sg);
+    vec2 spF = fract(sg) - 0.5;
+    float sh = hash21(sid + 7.1);
+    vec2 spos = (vec2(hash21(sid + 1.3), hash21(sid + 9.1)) - 0.5) * 0.5;
+    vec2 sdr = spF - spos;
+    float sa = hash21(sid + 3.3) * 6.2831;
+    vec2 sl = vec2(sdr.x * cos(sa) - sdr.y * sin(sa), sdr.x * sin(sa) + sdr.y * cos(sa));
+    float leafA = 1.0 - smoothstep(0.045, 0.085, length(vec2(sl.x * 0.8 + 0.055, sl.y)));
+    float leafB = 1.0 - smoothstep(0.04, 0.08, length(vec2(sl.x * 0.8 - 0.055, sl.y)));
+    float sprout = max(leafA, leafB) * step(0.84, sh) * charMask;
+    vec3 sproutCol = mix(mix(uBlightGround, uBlightTip, 0.55), mix(uGrassLit, uGrassTip, 0.35), bloom);
+    c = mix(c, sproutCol, clamp(sprout, 0.0, 1.0) * 0.92);
 
-  float wetWob = wet + (vnoise(rot2(p) * 1.5 + 3.0) - 0.5) * 0.07;
-  float puddle = smoothstep(0.25, 0.33, wetWob);
-  if (puddle > 0.001) {
-    float ripPhase = length(lp) * 2.3 + vnoise(rot2(p) * 0.9 + 4.0) * 2.8;
-    float ripple = 0.5 + 0.5 * sin(ripPhase * 2.0 - uTime * 2.0);
-    float ripLine = smoothstep(0.86, 0.97, ripple);
-    vec3 skyRef = mix(uSkyTop * 0.8, uHorizon * 0.72, 0.32 + 0.22 * sin(p.x * 0.35 + p.y * 0.27));
-    vec3 water = mix(uWater * 1.3, skyRef, 0.24);
-    water = mix(water, uWater * 0.88, smoothstep(0.45, 0.75, vnoise(rot2(p) * 1.7 + 3.0)) * 0.3);
-    water = mix(water, uSkyTop * 0.95 + uWater * 0.35, smoothstep(0.62, 0.85, vnoise(rot2(p) * 1.1 + 12.0)) * 0.28);
-    water += vec3(0.86, 0.97, 1.0) * ripLine * 0.2;
-    // thin bright rim (40% of the old border) with a darker inner shoreline
-    float outerRim = smoothstep(0.25, 0.295, wetWob) * (1.0 - smoothstep(0.295, 0.34, wetWob));
-    float shore = smoothstep(0.33, 0.375, wetWob) * (1.0 - smoothstep(0.375, 0.52, wetWob));
-    water = mix(water, water * vec3(0.55, 0.7, 0.82), shore * 0.55);
-    water = mix(water, vec3(1.0, 0.99, 0.95) * 1.08, outerRim * 0.48);
-    // sun glints
-    vec2 gg = rot2(p) * 4.0 + vec2(uTime * 0.2, 0.0);
-    vec2 gid = floor(gg);
-    vec2 gf = fract(gg) - 0.5;
-    float gh = hash21(gid + 2.2);
-    float twinkle = pow(max(0.0, sin(uTime * (1.4 + gh * 2.2) + gh * 25.0)), 8.0);
-    vec2 gp = (vec2(hash21(gid + 1.1), hash21(gid + 5.3)) - 0.5) * 0.5;
-    float glint = (1.0 - smoothstep(0.025, 0.07, length(gf - gp))) * step(0.74, gh) * twinkle;
-    water += vec3(1.0, 0.96, 0.82) * glint * 0.95;
-    // expanding ripple rings around grass pushers (moving bodies)
-    float bodyRings = 0.0;
-    for (int k = 0; k < 12; k++) {
-      if (k >= uPusherCount) break;
-      vec4 pp = uPushers[k];
-      float rd = distance(p, pp.xy);
-      if (rd > pp.z * 1.9) continue;
-      float phase = fract(uTime * 0.8 + float(k) * 0.27);
-      float radius = 0.22 + phase * max(0.45, pp.z * 1.25);
-      float ring = (1.0 - smoothstep(0.0, 0.085, abs(rd - radius))) * (1.0 - phase);
-      bodyRings += ring;
+    float wetWob = wet + (vnoise(rot2(p) * 1.5 + 3.0) - 0.5) * 0.07;
+    float puddle = smoothstep(0.25, 0.33, wetWob);
+    if (puddle > 0.001) {
+      float ripPhase = length(lp) * 2.3 + vnoise(rot2(p) * 0.9 + 4.0) * 2.8;
+      float ripple = 0.5 + 0.5 * sin(ripPhase * 2.0 - uTime * 2.0);
+      float ripLine = smoothstep(0.86, 0.97, ripple);
+      vec3 skyRef = mix(uSkyTop * 0.8, uHorizon * 0.72, 0.32 + 0.22 * sin(p.x * 0.35 + p.y * 0.27));
+      vec3 water = mix(uWater * 1.3, skyRef, 0.24);
+      water = mix(water, uWater * 0.88, smoothstep(0.45, 0.75, vnoise(rot2(p) * 1.7 + 3.0)) * 0.3);
+      water = mix(water, uSkyTop * 0.95 + uWater * 0.35, smoothstep(0.62, 0.85, vnoise(rot2(p) * 1.1 + 12.0)) * 0.28);
+      water += vec3(0.86, 0.97, 1.0) * ripLine * 0.2;
+      // thin bright rim (40% of the old border) with a darker inner shoreline
+      float outerRim = smoothstep(0.25, 0.295, wetWob) * (1.0 - smoothstep(0.295, 0.34, wetWob));
+      float shore = smoothstep(0.33, 0.375, wetWob) * (1.0 - smoothstep(0.375, 0.52, wetWob));
+      water = mix(water, water * vec3(0.55, 0.7, 0.82), shore * 0.55);
+      water = mix(water, vec3(1.0, 0.99, 0.95) * 1.08, outerRim * 0.48);
+      // sun glints
+      vec2 gg = rot2(p) * 4.0 + vec2(uTime * 0.2, 0.0);
+      vec2 gid = floor(gg);
+      vec2 gf = fract(gg) - 0.5;
+      float gh = hash21(gid + 2.2);
+      float twinkle = pow(max(0.0, sin(uTime * (1.4 + gh * 2.2) + gh * 25.0)), 8.0);
+      vec2 gp = (vec2(hash21(gid + 1.1), hash21(gid + 5.3)) - 0.5) * 0.5;
+      float glint = (1.0 - smoothstep(0.025, 0.07, length(gf - gp))) * step(0.74, gh) * twinkle;
+      water += vec3(1.0, 0.96, 0.82) * glint * 0.95;
+      // expanding ripple rings around grass pushers (moving bodies)
+      float bodyRings = 0.0;
+      for (int k = 0; k < 12; k++) {
+        if (k >= uPusherCount) break;
+        vec4 pp = uPushers[k];
+        float rd = distance(p, pp.xy);
+        if (rd > pp.z * 1.9) continue;
+        float phase = fract(uTime * 0.8 + float(k) * 0.27);
+        float radius = 0.22 + phase * max(0.45, pp.z * 1.25);
+        float ring = (1.0 - smoothstep(0.0, 0.085, abs(rd - radius))) * (1.0 - phase);
+        bodyRings += ring;
+      }
+      water += vec3(0.78, 0.95, 1.0) * clamp(bodyRings, 0.0, 1.2) * 0.55;
+      if (charged > 0.03) {
+        float tStep = floor(uTime * 10.0);
+        float ridge = 1.0 - abs(vnoise(p * 3.6 + vec2(tStep * 0.73, tStep * 0.41)) * 2.0 - 1.0);
+        float ridge2 = 1.0 - abs(vnoise(p * 8.4 + vec2(tStep * 0.37, 1.7)) * 2.0 - 1.0);
+        float bolt = smoothstep(0.955, 0.99, ridge) + smoothstep(0.962, 0.995, ridge * 0.5 + ridge2 * 0.5) * 0.6;
+        float flick = 0.55 + 0.45 * sin(uTime * 22.0 + hash21(floor(p * 3.1)) * 19.0);
+        float arc = clamp(bolt * charged * flick, 0.0, 1.0);
+        water = mix(water, uRuneB * 1.4 + vec3(0.22, 0.16, 0.04), arc * 0.95);
+        water += uRuneB * arc * 0.45;
+      }
+      c = mix(c, water, puddle * 0.95);
     }
-    water += vec3(0.78, 0.95, 1.0) * clamp(bodyRings, 0.0, 1.2) * 0.55;
-    if (charged > 0.03) {
-      float tStep = floor(uTime * 10.0);
-      float ridge = 1.0 - abs(vnoise(p * 3.6 + vec2(tStep * 0.73, tStep * 0.41)) * 2.0 - 1.0);
-      float ridge2 = 1.0 - abs(vnoise(p * 8.4 + vec2(tStep * 0.37, 1.7)) * 2.0 - 1.0);
-      float bolt = smoothstep(0.955, 0.99, ridge) + smoothstep(0.962, 0.995, ridge * 0.5 + ridge2 * 0.5) * 0.6;
-      float flick = 0.55 + 0.45 * sin(uTime * 22.0 + hash21(floor(p * 3.1)) * 19.0);
-      float arc = clamp(bolt * charged * flick, 0.0, 1.0);
-      water = mix(water, uRuneB * 1.4 + vec3(0.22, 0.16, 0.04), arc * 0.95);
-      water += uRuneB * arc * 0.45;
-    }
-    c = mix(c, water, puddle * 0.95);
   }
 
   // sliding cloud shadows
@@ -795,7 +814,7 @@ diffuseColor.rgb = groundColor(vWPos.xz);`
       );
   };
   mat.customProgramCacheKey = () => `ground2_${def.index}`;
-  return { mat, texture, data };
+  return { mat, texture, data, surfaceLive };
 }
 
 export function createIsletTerrain(
@@ -809,6 +828,7 @@ export function createIsletTerrain(
   const ground = new THREE.Mesh(groundGeo, gm.mat);
   ground.position.set(def.x, 0, def.z);
   ground.receiveShadow = true;
+  ground.renderOrder = GROUND_ORDER;
   ground.name = `ground_${def.index}`;
 
   const lipGeo = buildLipGeometry(def, quality);
@@ -852,6 +872,7 @@ export function createIsletTerrain(
       depthWrite: false,
       side: THREE.DoubleSide,
       uniforms: {
+        uNoiseTex: NOISE_TEXTURE_UNIFORM,
         uTime: WORLD_UNIFORMS.uTime,
         uWater: { value: new THREE.Color(0x3bc9db) },
         uLight: { value: new THREE.Color(0x9ceef5) },
@@ -909,6 +930,7 @@ export function createIsletTerrain(
     waterfall,
     surfaceTexture: gm.texture,
     surfaceData: gm.data,
+    surfaceLive: gm.surfaceLive,
     groundMaterial: gm.mat,
   };
 }

@@ -1396,7 +1396,7 @@ section + section > h2 {
   filter: brightness(0) opacity(0.85);
 }
 
-.cx-guardian .cx-chip {
+.cx-guardian[data-hidden] .cx-chip {
   margin-top: 14px;
 }
 
@@ -1478,7 +1478,6 @@ section + section > h2 {
   }
 
   .cx-rules > li,
-  .cx-guardian-how,
   .cx-pair {
     display: grid;
     grid-template-columns: 1.25fr 1fr;
@@ -1496,6 +1495,11 @@ section + section > h2 {
   .cx-guardian {
     grid-template-columns: 256px 1fr;
     gap: 32px;
+  }
+
+  .cx-guardian-live {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    align-items: start;
   }
 
   .cx-guardian > img {

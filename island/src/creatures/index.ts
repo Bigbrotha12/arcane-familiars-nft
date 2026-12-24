@@ -55,12 +55,19 @@ export function ensureCreature(id: CreatureId): Promise<void> {
   const inFlight = pending.get(id);
   if (inFlight) return inFlight;
   const p = (async () => {
-    const [jsonRes, binRes] = await Promise.all([fetch(assetUrl(`${id}.json`)), fetch(assetUrl(`${id}.bin`))]);
-    if (!jsonRes.ok || !binRes.ok) throw new Error(`Failed to load creature asset ${id}`);
+    const [jsonRes, detail] = await Promise.all([
+      fetch(assetUrl(`${id}.json`)),
+      SCULPTED_CREATURES.includes(id) ? loadDetail(id, assetUrl, true).catch(() => null) : null,
+    ]);
+    if (!jsonRes.ok) throw new Error(`Failed to load creature asset ${id}`);
     const asset = (await jsonRes.json()) as CreatureAsset;
-    const buf = await binRes.arrayBuffer();
-    const decoded = decodeMesh(buf, asset);
-    const geometry = buildGeometry(asset, decoded);
+    if (detail) {
+      loaded.set(id, { asset, geometry: detail.geometry, profile: PROFILES[id], detail });
+      return;
+    }
+    const binRes = await fetch(assetUrl(`${id}.bin`));
+    if (!binRes.ok) throw new Error(`Failed to load creature asset ${id}`);
+    const geometry = buildGeometry(asset, decodeMesh(await binRes.arrayBuffer(), asset));
     loaded.set(id, { asset, geometry, profile: PROFILES[id] });
   })();
   pending.set(id, p);
@@ -76,8 +83,8 @@ export function loadCreatures(): Promise<void> {
   return ensureCreatures(STARTER_CREATURES);
 }
 
-/** Creatures that also have a sculpted, painted version for close-ups. */
-export const DETAILED_CREATURES: readonly CreatureId[] = [
+/** Creatures sculpted and painted in Blender: a light version for the game and a detailed one for close-ups. */
+export const SCULPTED_CREATURES: readonly CreatureId[] = [
   'foxfire',
   'cinderKit',
   'cometPup',
@@ -97,7 +104,7 @@ export const DETAILED_CREATURES: readonly CreatureId[] = [
 
 const details = new Map<CreatureId, DetailedModel>();
 
-/** Loads the sculpted version as well as the light one, whose skeleton it uses. */
+/** Loads the detailed version as well as the light one, whose skeleton it uses. */
 export async function ensureDetailedCreature(id: CreatureId): Promise<void> {
   const [detail] = await Promise.all([details.get(id) ?? loadDetail(id, assetUrl), ensureCreature(id)]);
   details.set(id, detail);

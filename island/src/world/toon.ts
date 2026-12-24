@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { valueNoiseGLSL } from './noiseTexture.ts';
 import { ISLET_DEFS } from './layout.ts';
 
 export const PALETTE = {
@@ -356,27 +357,7 @@ float hash31(vec3 p) {
   p += dot(p, p.yzx + 45.32);
   return fract((p.x + p.y) * p.z);
 }
-float vnoise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-  float a = hash21(i);
-  float b = hash21(i + vec2(1.0, 0.0));
-  float c = hash21(i + vec2(0.0, 1.0));
-  float d = hash21(i + vec2(1.0, 1.0));
-  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-}
-float fbm(vec2 p) {
-  float s = 0.0;
-  float a = 0.5;
-  for (int i = 0; i < 3; i++) {
-    s += a * vnoise(p);
-    p = p * 2.03 + vec2(17.3, 9.1);
-    a *= 0.5;
-  }
-  return s / 0.875;
-}
-`;
+${valueNoiseGLSL('vnoise', 'fbm')}`;
 
 /** Palette uniforms + base ground colour shared by the ground mesh and grass roots. */
 export const groundPaletteUniformDecl = /* glsl */ `
@@ -394,14 +375,9 @@ vec2 rot2(vec2 p) {
   return vec2(0.8 * p.x - 0.6 * p.y, 0.6 * p.x + 0.8 * p.y);
 }
 
-vec3 groundBaseLush(vec2 p, out float nAOut) {
-  vec2 q = rot2(p);
-  vec2 warp = vec2(fbm(q * 0.12 + vec2(1.7, 4.2)), fbm(rot2(q * 1.13) * 0.12 + vec2(8.3, 2.6))) * 3.0;
-  vec2 pw = q + warp;
-  float nA = fbm(pw * 0.17 + vec2(3.1, 1.7)) * 0.75 + fbm(rot2(pw * 1.4) * 0.23 + vec2(5.0, 9.0)) * 0.25;
+vec3 groundBaseLush(vec2 p, vec2 pw, float nA) {
   float nB = fbm(rot2(pw * 1.07) * 0.32 + vec2(11.2, 4.4));
   float nC = fbm(rot2(p * 0.58 + vec2(6.0, 2.0)));
-  nAOut = nA;
   vec3 lushShade = mix(uGrassShade, uGrassLit, 0.24);
   vec3 lushMid = mix(uGrassShade, uGrassLit, 0.68);
   vec3 lushLight = mix(uGrassLit, uGrassTip, 0.32);
@@ -412,10 +388,7 @@ vec3 groundBaseLush(vec2 p, out float nAOut) {
   return lush;
 }
 
-vec3 groundBaseBlight(vec2 p, float nA) {
-  vec2 q = rot2(p);
-  vec2 warp = vec2(fbm(q * 0.12 + vec2(1.7, 4.2)), fbm(rot2(q * 1.13) * 0.12 + vec2(8.3, 2.6))) * 3.0;
-  vec2 pw = q + warp;
+vec3 groundBaseBlight(vec2 p, vec2 pw, float nA) {
   float nB = fbm(rot2(pw * 1.05) * 0.31 + vec2(11.2, 4.4));
   float nC = fbm(rot2(p * 0.56 + vec2(6.0, 2.0)));
   vec3 base = uBlightGround * (0.87 + 0.09 * nC);
@@ -436,10 +409,15 @@ vec3 groundBaseBlight(vec2 p, float nA) {
 
 vec3 groundBase(vec2 p, int idx) {
   float bloom = localBloomAt(p, idx);
-  float nA;
-  vec3 lush = groundBaseLush(p, nA);
-  vec3 blight = groundBaseBlight(p, nA);
-  return mix(blight, lush, bloom);
+  vec2 q = rot2(p);
+  vec2 warp = vec2(fbm(q * 0.12 + vec2(1.7, 4.2)), fbm(rot2(q * 1.13) * 0.12 + vec2(8.3, 2.6))) * 3.0;
+  vec2 pw = q + warp;
+  float nA = fbm(pw * 0.17 + vec2(3.1, 1.7)) * 0.75 + fbm(rot2(pw * 1.4) * 0.23 + vec2(5.0, 9.0)) * 0.25;
+  // Healed and blighted ground only meet along the healing wave.
+  if (bloom >= 0.999) return groundBaseLush(p, pw, nA);
+  vec3 blight = groundBaseBlight(p, pw, nA);
+  if (bloom <= 0.001) return blight;
+  return mix(blight, groundBaseLush(p, pw, nA), bloom);
 }
 `;
 

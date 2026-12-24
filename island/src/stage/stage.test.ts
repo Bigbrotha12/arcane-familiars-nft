@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { HitStop } from './hitstop.ts';
 import { Shake, smoothNoise1, type ShakeOffset } from './shake.ts';
 import { PunchZoom } from './punch.ts';
-import { DynamicResolution, clampDpr } from './resolution.ts';
+import { DynamicResolution, clampDpr, frameIsDue } from './resolution.ts';
 import { MoodBlend, MOODS } from './mood.ts';
 import { Spring } from './math.ts';
 
@@ -121,40 +121,60 @@ describe('PunchZoom', () => {
 });
 
 describe('DynamicResolution', () => {
-  it('stays at 1.0 on 60 fps and drops to 0.7 when frames stay over 20 ms', () => {
+  const run = (d: DynamicResolution, dt: number, seconds: number): void => {
+    for (let t = 0; t < seconds; t += dt) d.sample(dt);
+  };
+
+  it('stays at 1 on 60 fps and drops to 0.7 when frames stay slow', () => {
     const d = new DynamicResolution(0.7);
-    for (let i = 0; i < 120; i++) d.sample(1 / 60);
+    run(d, 1 / 60, 4);
     expect(d.scale).toBe(1);
-    let s = 1;
-    for (let i = 0; i < 240; i++) s = d.sample(0.025);
-    expect(s).toBe(0.7);
+    run(d, 1 / 50, 6);
     expect(d.scale).toBe(0.7);
   });
 
   it('recovers after a long smooth stretch and backs off when recovery fails', () => {
     const d = new DynamicResolution(0.7);
-    const run = (dt: number, seconds: number): void => {
-      for (let t = 0; t < seconds; t += dt) d.sample(dt);
-    };
-    run(0.025, 6);
+    run(d, 0.025, 6);
     expect(d.scale).toBe(0.7);
-    run(1 / 60, 10);
-    expect(d.scale).toBeCloseTo(0.85);
-    run(0.025, 2);
+    run(d, 1 / 60, 7.5);
+    expect(d.scale).toBe(0.8);
+    run(d, 0.025, 2);
     expect(d.scale).toBe(0.7);
-    run(1 / 60, 10);
+    run(d, 1 / 60, 10);
     expect(d.scale).toBe(0.7);
-    run(1 / 60, 40);
+    run(d, 1 / 60, 60);
     expect(d.scale).toBe(1);
   });
 
-  it('ignores isolated hitches and tab-switch gaps', () => {
+  it('ignores isolated hitches, loading and tab-switch gaps', () => {
     const d = new DynamicResolution(0.7);
-    for (let i = 0; i < 30; i++) d.sample(1 / 60);
+    run(d, 1 / 60, 0.5);
     d.sample(1.5);
     d.sample(0.08);
-    for (let i = 0; i < 20; i++) d.sample(1 / 60);
+    d.sample(0.3);
+    run(d, 0.05, 0.8);
+    run(d, 1 / 60, 0.5);
     expect(d.scale).toBe(1);
+  });
+});
+
+describe('frameIsDue', () => {
+  it.each([
+    [60, 60],
+    [90, 90],
+    [120, 60],
+    [144, 72],
+  ])('draws a %i Hz screen at %i fps', (hz, fps) => {
+    let last = -Infinity;
+    let drawn = 0;
+    for (let i = 0; i < hz; i++) {
+      const now = (i * 1000) / hz;
+      if (!frameIsDue(now, last)) continue;
+      last = now;
+      drawn++;
+    }
+    expect(drawn).toBe(fps);
   });
 });
 

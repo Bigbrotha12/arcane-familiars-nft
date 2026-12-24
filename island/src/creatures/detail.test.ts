@@ -3,15 +3,20 @@ import { describe, expect, it } from 'vitest';
 import type { CreatureAsset } from './format.ts';
 import { buildDrawnEyes, decodeDetail } from './detail.ts';
 import type { DetailMeta } from './detail.ts';
-import { DETAILED_CREATURES } from './index.ts';
+import { SCULPTED_CREATURES } from './index.ts';
 
 const highest = (list: ArrayLike<number>): number => Array.from(list).reduce((a, b) => Math.max(a, b), 0);
 const dir = new URL('../../public/creatures/', import.meta.url);
 
-describe.each([...DETAILED_CREATURES])('detailed %s', (id) => {
-  const meta = JSON.parse(readFileSync(new URL(`detailed/${id}.json`, dir), 'utf8')) as DetailMeta;
+const models = SCULPTED_CREATURES.flatMap((id) => [
+  { id, folder: 'detailed', budget: 3_500_000 },
+  { id, folder: 'game', budget: 750_000 },
+]);
+
+describe.each(models)('$folder $id', ({ id, folder, budget }) => {
+  const meta = JSON.parse(readFileSync(new URL(`${folder}/${id}.json`, dir), 'utf8')) as DetailMeta;
   const rig = JSON.parse(readFileSync(new URL(`${id}.json`, dir), 'utf8')) as CreatureAsset;
-  const file = readFileSync(new URL(`detailed/${id}.bin`, dir));
+  const file = readFileSync(new URL(`${folder}/${id}.bin`, dir));
   const buf = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer;
   const { geometry, flame } = decodeDetail(buf, meta);
 
@@ -47,7 +52,11 @@ describe.each([...DETAILED_CREATURES])('detailed %s', (id) => {
   });
 
   it('stays light enough to download', () => {
-    const bytes = ['json', 'bin', 'webp'].map((ext) => statSync(new URL(`detailed/${id}.${ext}`, dir)).size);
-    expect(bytes.reduce((a, b) => a + b)).toBeLessThan(3_500_000);
+    const bytes = ['json', 'bin', 'webp'].map((ext) => statSync(new URL(`${folder}/${id}.${ext}`, dir)).size);
+    expect(bytes.reduce((a, b) => a + b)).toBeLessThan(budget);
+  });
+
+  it('is cheap enough for the frame rate it has to keep', () => {
+    expect(meta.indexCount / 3).toBeLessThanOrEqual(folder === 'game' ? 4000 : 60_000);
   });
 });

@@ -143,6 +143,8 @@ export interface GuardianPage {
   id: BossId;
   name: string;
   portrait: string;
+  /** Metres. */
+  height: number;
   intro: string;
   health: number;
   weakness: string;

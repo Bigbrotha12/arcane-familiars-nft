@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { GROUND_ORDER } from '../drawOrder.ts';
+import { NOISE_TEXTURE_UNIFORM } from '../noiseTexture.ts';
 import type { CaveIsletDef } from './layout.ts';
 import { PATH_WIDTH, boundaryRadius, heightAtIslet, isMossAt, pathSegmentsFor } from './layout.ts';
 import type { SurfaceField } from '../surfaces.ts';
@@ -23,6 +25,8 @@ export interface CaveTerrainView {
   waterfall: THREE.Mesh | null;
   surfaceTexture: THREE.DataTexture;
   surfaceData: Uint8Array;
+  /** 1 while anything on the islet burns, is burnt or is wet; the shader skips all of it at 0. */
+  surfaceLive: THREE.IUniform<number>;
   mossTexture: THREE.DataTexture;
   groundMaterial: THREE.MeshToonMaterial;
 }
@@ -810,6 +814,7 @@ export function createCaveWaterfall(
     depthWrite: false,
     side: THREE.DoubleSide,
     uniforms: {
+      uNoiseTex: NOISE_TEXTURE_UNIFORM,
       uTime: CAVES_UNIFORMS.uTime,
       uCenter: CAVES_UNIFORMS.uCenter,
       uIsletRadius: CAVES_UNIFORMS.uIsletRadius,
@@ -881,7 +886,13 @@ function createGroundMaterial(
   mossData: Uint8Array,
   colliders: readonly { x: number; z: number; r: number }[],
   glowSpots: readonly GroundGlowSpot[]
-): { mat: THREE.MeshToonMaterial; texture: THREE.DataTexture; mossTexture: THREE.DataTexture; data: Uint8Array } {
+): {
+  mat: THREE.MeshToonMaterial;
+  texture: THREE.DataTexture;
+  mossTexture: THREE.DataTexture;
+  data: Uint8Array;
+  surfaceLive: THREE.IUniform<number>;
+} {
   const data = new Uint8Array(field.size * field.size * 4);
   const texture = new THREE.DataTexture(data, field.size, field.size, THREE.RGBAFormat);
   texture.minFilter = THREE.LinearFilter;
@@ -922,6 +933,7 @@ function createGroundMaterial(
   }
   const accent = CAVE_ACCENTS[def.index]!;
 
+  const surfaceLive = { value: 0 };
   const mat = new THREE.MeshToonMaterial({
     color: 0xffffff,
     gradientMap: getGradientMap(),
@@ -939,6 +951,7 @@ function createGroundMaterial(
     uFireCount: CAVES_UNIFORMS.uFireCount,
     uIsletIndex: { value: def.index },
     uSurface: { value: texture },
+    uSurfaceLive: surfaceLive,
     uMoss: { value: mossTexture },
     uSurfMin: { value: new THREE.Vector2(field.minX, field.minZ) },
     uSurfInv: { value: 1 / extent },
@@ -957,6 +970,7 @@ function createGroundMaterial(
   };
 
   mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uNoiseTex = NOISE_TEXTURE_UNIFORM;
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -981,6 +995,7 @@ ${caveBloomUniformDecl}
 ${caveLightUniformDecl}
 uniform int uIsletIndex;
 uniform sampler2D uSurface;
+uniform float uSurfaceLive;
 uniform sampler2D uMoss;
 uniform vec2 uSurfMin;
 uniform float uSurfInv;
@@ -1093,6 +1108,8 @@ vec3 groundCave(vec2 p, out vec3 glow) {
   vec2 lp = p - uCenter[ii];
   float dc = length(lp);
   glow = vec3(0.0);
+  // Pixel size in world units. Derivatives are taken here because they are undefined inside branches.
+  float foot = (length(dFdx(p)) + length(dFdy(p))) * 0.64;
 
   vec2 q = caveRot2(p);
   float n1 = caveFbm(q * 0.2 + vec2(3.1, 1.7));
@@ -1165,38 +1182,40 @@ vec3 groundCave(vec2 p, out vec3 glow) {
   float pAlong;
   float pLat;
   float pd = caveSegInfo(p, pAlong, pLat);
-  float wob = (caveFbm(caveRot2(p * 1.3) * 0.9 + vec2(3.0, 1.0)) - 0.5) * 0.46 + (caveNoise(p * 2.7) - 0.5) * 0.1;
-  float edgeD = pd + wob;
-  float halfW = uPathWidth * 0.5;
   float pAA = min(fwidth(pd), 0.2) * 1.2 + 0.02;
-  float pm = 1.0 - smoothstep(halfW - 0.1 - pAA, halfW + 0.14 + pAA, edgeD);
-  // rounded flagstones laid along the path with moss in the joints
-  float rowW = 0.56;
-  float stoneL = 0.74;
-  float acrossIdx = floor(pLat / rowW);
-  float rowOff = mod(acrossIdx, 2.0) * 0.5 * stoneL;
-  vec2 sc = vec2(pAlong + rowOff, pLat);
-  vec2 cell = vec2(floor(sc.x / stoneL), floor(pLat / rowW));
-  vec2 cc = vec2((fract(sc.x / stoneL) - 0.5) * stoneL, (fract(pLat / rowW) - 0.5) * rowW);
-  cc += (vec2(caveHash21(cell + 2.1), caveHash21(cell + 9.3)) - 0.5) * 0.08;
-  float stoneH = caveHash21(cell + 4.7);
-  float stoneD = sdRoundBox(cc, vec2(stoneL * 0.5 - 0.05, rowW * 0.5 - 0.05), 0.16);
-  float stoneAA = min(fwidth(stoneD), 0.08) * 1.15 + 0.012;
-  float stone = 1.0 - smoothstep(-0.025, 0.035 + stoneAA, stoneD);
-  float innerBevel = smoothstep(-0.13, -0.025, stoneD);
-  vec3 stoneAlive = mix(${glslHex(0x8f97cc)}, ${glslHex(0xc8cdf0)}, smoothstep(0.12, 0.85, stoneH));
-  stoneAlive = mix(stoneAlive, ${glslHex(0xe8ebff)}, innerBevel * 0.34);
-  stoneAlive *= 0.94 + 0.12 * caveNoise(p * 3.1 + stoneH * 7.0);
-  vec3 stoneDead = mix(${glslHex(0x5c628c)}, ${glslHex(0x8086b0)}, stoneH);
-  vec3 stoneCol = mix(stoneDead, stoneAlive, lb);
-  vec3 jointMossDead = ${glslHex(0x3c526e)};
-  vec3 jointMossAlive = mix(${glslHex(0x147069)}, ${glslHex(0x36cba6)}, 0.4 + 0.55 * caveNoise(p * 3.6 + vec2(2.0, 1.0)));
-  vec3 jointMoss = mix(jointMossDead, jointMossAlive, lb);
-  float borderAmt = smoothstep(halfW - 0.32, halfW - 0.06, edgeD);
-  float stoneMask = stone * (1.0 - borderAmt * 0.88);
-  vec3 pathCol = mix(jointMoss, stoneCol, stoneMask);
-  glow += (jointMossAlive * (1.0 - stone) * lb * 0.1 + uAccent * innerBevel * stone * lb * 0.06) * pm;
-  c = mix(c, pathCol, pm * 0.96);
+  if (pd < uPathWidth * 0.5 + 0.8) {
+    float wob = (caveFbm(caveRot2(p * 1.3) * 0.9 + vec2(3.0, 1.0)) - 0.5) * 0.46 + (caveNoise(p * 2.7) - 0.5) * 0.1;
+    float edgeD = pd + wob;
+    float halfW = uPathWidth * 0.5;
+    float pm = 1.0 - smoothstep(halfW - 0.1 - pAA, halfW + 0.14 + pAA, edgeD);
+    // rounded flagstones laid along the path with moss in the joints
+    float rowW = 0.56;
+    float stoneL = 0.74;
+    float acrossIdx = floor(pLat / rowW);
+    float rowOff = mod(acrossIdx, 2.0) * 0.5 * stoneL;
+    vec2 sc = vec2(pAlong + rowOff, pLat);
+    vec2 cell = vec2(floor(sc.x / stoneL), floor(pLat / rowW));
+    vec2 cc = vec2((fract(sc.x / stoneL) - 0.5) * stoneL, (fract(pLat / rowW) - 0.5) * rowW);
+    cc += (vec2(caveHash21(cell + 2.1), caveHash21(cell + 9.3)) - 0.5) * 0.08;
+    float stoneH = caveHash21(cell + 4.7);
+    float stoneD = sdRoundBox(cc, vec2(stoneL * 0.5 - 0.05, rowW * 0.5 - 0.05), 0.16);
+    float stoneAA = min(foot, 0.08) * 1.15 + 0.012;
+    float stone = 1.0 - smoothstep(-0.025, 0.035 + stoneAA, stoneD);
+    float innerBevel = smoothstep(-0.13, -0.025, stoneD);
+    vec3 stoneAlive = mix(${glslHex(0x8f97cc)}, ${glslHex(0xc8cdf0)}, smoothstep(0.12, 0.85, stoneH));
+    stoneAlive = mix(stoneAlive, ${glslHex(0xe8ebff)}, innerBevel * 0.34);
+    stoneAlive *= 0.94 + 0.12 * caveNoise(p * 3.1 + stoneH * 7.0);
+    vec3 stoneDead = mix(${glslHex(0x5c628c)}, ${glslHex(0x8086b0)}, stoneH);
+    vec3 stoneCol = mix(stoneDead, stoneAlive, lb);
+    vec3 jointMossDead = ${glslHex(0x3c526e)};
+    vec3 jointMossAlive = mix(${glslHex(0x147069)}, ${glslHex(0x36cba6)}, 0.4 + 0.55 * caveNoise(p * 3.6 + vec2(2.0, 1.0)));
+    vec3 jointMoss = mix(jointMossDead, jointMossAlive, lb);
+    float borderAmt = smoothstep(halfW - 0.32, halfW - 0.06, edgeD);
+    float stoneMask = stone * (1.0 - borderAmt * 0.88);
+    vec3 pathCol = mix(jointMoss, stoneCol, stoneMask);
+    glow += (jointMossAlive * (1.0 - stone) * lb * 0.1 + uAccent * innerBevel * stone * lb * 0.06) * pm;
+    c = mix(c, pathCol, pm * 0.96);
+  }
 
   float ang = atan(lp.y, lp.x);
   float ringAA = fwidth(dc) * 1.1 + 0.018;
@@ -1236,97 +1255,101 @@ vec3 groundCave(vec2 p, out vec3 glow) {
   c = mix(mix(slateTone, c, 0.25), c, lb);
   vec3 unburnt = c;
 
-  vec4 surf = surfaceSmooth(p);
-  float burning = surf.r;
-  float wet = surf.g;
-  float charged = surf.b;
-  float charA = surf.a;
-  float charWob = (caveFbm(caveRot2(p * 1.15) + vec2(5.0, 2.0)) - 0.5) * 0.2;
-  float charMask = smoothstep(0.12 + charWob, 0.46 + charWob, charA);
-  float unburntLum = dot(unburnt, vec3(0.2126, 0.7152, 0.114));
-  vec3 ashVar = ${glslHex(0x2a2440)} * (0.72 + 0.6 * smoothstep(0.1, 0.5, unburntLum));
-  ashVar = mix(ashVar, ashVar * vec3(1.08, 0.95, 1.04), caveFbm(caveRot2(p * 0.6) + vec2(2.0, 7.0)));
-  vec3 burnt = mix(unburnt, ashVar, 0.72);
-  float burntLum = dot(burnt, vec3(0.2126, 0.7152, 0.114));
-  float minBurntLum = unburntLum * 0.45;
-  if (burntLum < minBurntLum) burnt *= minBurntLum / max(burntLum, 0.001);
-  c = mix(c, burnt, charMask);
+  // Most ground is neither burnt, burning nor wet.
+  vec4 surf = uSurfaceLive > 0.5 ? surfaceSmooth(p) : vec4(0.0);
+  if (surf.r > 0.3 || surf.g > 0.2 || surf.a > 0.015) {
+    float burning = surf.r;
+    float wet = surf.g;
+    float charged = surf.b;
+    float charA = surf.a;
+    float charWob = (caveFbm(caveRot2(p * 1.15) + vec2(5.0, 2.0)) - 0.5) * 0.2;
+    float charMask = smoothstep(0.12 + charWob, 0.46 + charWob, charA);
+    float unburntLum = dot(unburnt, vec3(0.2126, 0.7152, 0.114));
+    vec3 ashVar = ${glslHex(0x2a2440)} * (0.72 + 0.6 * smoothstep(0.1, 0.5, unburntLum));
+    ashVar = mix(ashVar, ashVar * vec3(1.08, 0.95, 1.04), caveFbm(caveRot2(p * 0.6) + vec2(2.0, 7.0)));
+    vec3 burnt = mix(unburnt, ashVar, 0.72);
+    float burntLum = dot(burnt, vec3(0.2126, 0.7152, 0.114));
+    float minBurntLum = unburntLum * 0.45;
+    if (burntLum < minBurntLum) burnt *= minBurntLum / max(burntLum, 0.001);
+    c = mix(c, burnt, charMask);
 
-  float rimFlicker = 0.72 + 0.28 * sin(uTime * 7.5 + p.x * 3.1 + p.y * 2.7 + caveFbm(caveRot2(p)) * 5.0);
-  float hotRim = smoothstep(0.36, 0.5, burning) * (1.0 - smoothstep(0.5, 0.66, burning));
-  vec3 emberCol = ${glslHex(0xff7a1f)};
-  c = mix(c, emberCol, hotRim * rimFlicker * 0.82);
-  glow += vec3(0.9, 0.42, 0.12) * hotRim * rimFlicker * 0.78;
+    float rimFlicker = 0.72 + 0.28 * sin(uTime * 7.5 + p.x * 3.1 + p.y * 2.7 + caveFbm(caveRot2(p)) * 5.0);
+    float hotRim = smoothstep(0.36, 0.5, burning) * (1.0 - smoothstep(0.5, 0.66, burning));
+    vec3 emberCol = ${glslHex(0xff7a1f)};
+    c = mix(c, emberCol, hotRim * rimFlicker * 0.82);
+    glow += vec3(0.9, 0.42, 0.12) * hotRim * rimFlicker * 0.78;
 
-  float heat = smoothstep(0.42, 0.85, burning);
-  vec2 fq = caveRot2(p) * 0.95;
-  fq += 0.55 * vec2(sin(fq.y * 1.7 + uTime * 1.3), sin(fq.x * 1.9 - uTime * 1.1));
-  fq += 0.28 * vec2(sin(fq.y * 3.7 - uTime * 1.9), cos(fq.x * 3.3 + uTime * 1.6));
-  float fireVein = 1.0 - abs(caveNoise(fq + vec2(0.0, -uTime * 0.35)) * 2.0 - 1.0);
-  vec3 molten = mix(${glslHex(0xb22a12)}, ${glslHex(0xf26a18)}, smoothstep(0.35, 0.7, fireVein));
-  molten = mix(molten, ${glslHex(0xffc45a)}, smoothstep(0.86, 0.96, fireVein) * 0.9);
-  c = mix(c, molten, heat * 0.52);
-  glow += molten * heat * 0.6;
+    float heat = smoothstep(0.42, 0.85, burning);
+    vec2 fq = caveRot2(p) * 0.95;
+    fq += 0.55 * vec2(sin(fq.y * 1.7 + uTime * 1.3), sin(fq.x * 1.9 - uTime * 1.1));
+    fq += 0.28 * vec2(sin(fq.y * 3.7 - uTime * 1.9), cos(fq.x * 3.3 + uTime * 1.6));
+    float fireVein = 1.0 - abs(caveNoise(fq + vec2(0.0, -uTime * 0.35)) * 2.0 - 1.0);
+    vec3 molten = mix(${glslHex(0xb22a12)}, ${glslHex(0xf26a18)}, smoothstep(0.35, 0.7, fireVein));
+    molten = mix(molten, ${glslHex(0xffc45a)}, smoothstep(0.86, 0.96, fireVein) * 0.9);
+    c = mix(c, molten, heat * 0.52);
+    glow += molten * heat * 0.6;
 
-  vec2 ag = caveRot2(p) * 3.4;
-  vec2 aid = floor(ag);
-  vec2 af = fract(ag) - 0.5;
-  float ah = caveHash21(aid + 2.3);
-  vec2 apos = (vec2(caveHash21(aid + 4.1), caveHash21(aid + 8.7)) - 0.5) * 0.7;
-  float aDist = length(af - apos);
-  float ashAA = fwidth(aDist) * 1.1 + 0.012;
-  float ashDot = (1.0 - smoothstep(0.04 + ashAA, 0.08 + ashAA, aDist)) * step(0.72, ah);
-  vec3 ashCol = mix(${glslHex(0x5b5470)}, ${glslHex(0x9990aa)}, caveHash21(aid + 6.1));
-  c = mix(c, ashCol, ashDot * charMask * (1.0 - heat) * 0.3);
+    vec2 ag = caveRot2(p) * 3.4;
+    vec2 aid = floor(ag);
+    vec2 af = fract(ag) - 0.5;
+    float ah = caveHash21(aid + 2.3);
+    vec2 apos = (vec2(caveHash21(aid + 4.1), caveHash21(aid + 8.7)) - 0.5) * 0.7;
+    float aDist = length(af - apos);
+    float ashAA = foot * 3.4 * 1.1 + 0.012;
+    float ashDot = (1.0 - smoothstep(0.04 + ashAA, 0.08 + ashAA, aDist)) * step(0.72, ah);
+    vec3 ashCol = mix(${glslHex(0x5b5470)}, ${glslHex(0x9990aa)}, caveHash21(aid + 6.1));
+    c = mix(c, ashCol, ashDot * charMask * (1.0 - heat) * 0.3);
 
-  vec2 srg = caveRot2(p) * 1.15;
-  vec2 srid = floor(srg);
-  vec2 srF = fract(srg) - 0.5;
-  float srh = caveHash21(srid + 7.1);
-  vec2 srpos = (vec2(caveHash21(srid + 1.3), caveHash21(srid + 9.1)) - 0.5) * 0.5;
-  vec2 sr = srF - srpos;
-  float sra = caveHash21(srid + 3.3) * 6.2831;
-  vec2 srl = vec2(sr.x * cos(sra) - sr.y * sin(sra), sr.x * sin(sra) + sr.y * cos(sra));
-  float leafA = 1.0 - smoothstep(0.045, 0.085, length(vec2(srl.x * 0.8 + 0.055, srl.y)));
-  float leafB = 1.0 - smoothstep(0.04, 0.08, length(vec2(srl.x * 0.8 - 0.055, srl.y)));
-  float sprout = max(leafA, leafB) * step(0.84, srh) * charMask;
-  vec3 sproutCol = mix(mossDead, mix(cTeal, cCream, 0.3), lb);
-  c = mix(c, sproutCol, clamp(sprout, 0.0, 1.0) * 0.85);
-  glow += sproutCol * sprout * lb * 0.35;
+    vec2 srg = caveRot2(p) * 1.15;
+    vec2 srid = floor(srg);
+    vec2 srF = fract(srg) - 0.5;
+    float srh = caveHash21(srid + 7.1);
+    vec2 srpos = (vec2(caveHash21(srid + 1.3), caveHash21(srid + 9.1)) - 0.5) * 0.5;
+    vec2 sr = srF - srpos;
+    float sra = caveHash21(srid + 3.3) * 6.2831;
+    vec2 srl = vec2(sr.x * cos(sra) - sr.y * sin(sra), sr.x * sin(sra) + sr.y * cos(sra));
+    float leafA = 1.0 - smoothstep(0.045, 0.085, length(vec2(srl.x * 0.8 + 0.055, srl.y)));
+    float leafB = 1.0 - smoothstep(0.04, 0.08, length(vec2(srl.x * 0.8 - 0.055, srl.y)));
+    float sprout = max(leafA, leafB) * step(0.84, srh) * charMask;
+    vec3 sproutCol = mix(mossDead, mix(cTeal, cCream, 0.3), lb);
+    c = mix(c, sproutCol, clamp(sprout, 0.0, 1.0) * 0.85);
+    glow += sproutCol * sprout * lb * 0.35;
 
-  float wetWob = wet + (caveNoise(caveRot2(p * 1.4) + vec2(3.0, 7.0)) - 0.5) * 0.08;
-  float puddle = smoothstep(0.25, 0.33, wetWob);
-  if (puddle > 0.001) {
-    float ripPhase = length(lp) * 2.3 + caveNoise(caveRot2(p * 0.9) + vec2(4.0, 1.0)) * 2.8;
-    float ripple = 0.5 + 0.5 * sin(ripPhase * 2.0 - uTime * 1.9);
-    float ripLine = smoothstep(0.87, 0.97, ripple);
-    vec3 water = mix(${glslHex(0x11405e)}, ${glslHex(0x27b8b2)}, 0.45 + 0.32 * caveNoise(caveRot2(p) * 1.7 + vec2(uTime * 0.12, 3.0)));
-    water = mix(water, ${glslHex(0xa8f7e6)}, ripLine * (0.3 + 0.4 * lb));
-    vec2 gg = caveRot2(p) * 4.0 + vec2(uTime * 0.22, 0.0);
-    vec2 gid = floor(gg);
-    vec2 gf = fract(gg) - 0.5;
-    float gh = caveHash21(gid + 2.2);
-    float twinkle = pow(max(0.0, sin(uTime * (1.5 + gh * 2.1) + gh * 24.0)), 7.0);
-    vec2 gp = (vec2(caveHash21(gid + 1.1), caveHash21(gid + 5.3)) - 0.5) * 0.5;
-    float glint = (1.0 - smoothstep(0.025, 0.07, length(gf - gp))) * step(0.72, gh) * twinkle;
-    water += cCream * glint * (0.55 + 0.45 * lb);
-    float outerRim = smoothstep(0.25, 0.295, wetWob) * (1.0 - smoothstep(0.295, 0.34, wetWob));
-    float shore = smoothstep(0.33, 0.38, wetWob) * (1.0 - smoothstep(0.38, 0.52, wetWob));
-    water = mix(water, water * vec3(0.52, 0.7, 0.84), shore * 0.55);
-    water = mix(water, ${glslHex(0xc9fff4)}, outerRim * 0.48);
-    if (charged > 0.03) {
-      float tStep = floor(uTime * 10.0);
-      float ridge = 1.0 - abs(caveNoise(p * 3.6 + vec2(tStep * 0.73, tStep * 0.41)) * 2.0 - 1.0);
-      float ridge2 = 1.0 - abs(caveNoise(p * 8.4 + vec2(tStep * 0.37, 1.7)) * 2.0 - 1.0);
-      float bolt = smoothstep(0.955, 0.992, ridge) + smoothstep(0.962, 0.996, ridge * 0.5 + ridge2 * 0.5) * 0.6;
-      float flick = 0.55 + 0.45 * sin(uTime * 22.0 + caveHash21(floor(p * 3.1)) * 19.0);
-      float arc = clamp(bolt * charged * flick, 0.0, 1.0);
-      water = mix(water, mix(cGold, cCream, 0.5) * 1.35, arc * 0.92);
-      glow += cGold * arc * 0.9;
+    float wetWob = wet + (caveNoise(caveRot2(p * 1.4) + vec2(3.0, 7.0)) - 0.5) * 0.08;
+    float puddle = smoothstep(0.25, 0.33, wetWob);
+    if (puddle > 0.001) {
+      float ripPhase = length(lp) * 2.3 + caveNoise(caveRot2(p * 0.9) + vec2(4.0, 1.0)) * 2.8;
+      float ripple = 0.5 + 0.5 * sin(ripPhase * 2.0 - uTime * 1.9);
+      float ripLine = smoothstep(0.87, 0.97, ripple);
+      vec3 water = mix(${glslHex(0x11405e)}, ${glslHex(0x27b8b2)}, 0.45 + 0.32 * caveNoise(caveRot2(p) * 1.7 + vec2(uTime * 0.12, 3.0)));
+      water = mix(water, ${glslHex(0xa8f7e6)}, ripLine * (0.3 + 0.4 * lb));
+      vec2 gg = caveRot2(p) * 4.0 + vec2(uTime * 0.22, 0.0);
+      vec2 gid = floor(gg);
+      vec2 gf = fract(gg) - 0.5;
+      float gh = caveHash21(gid + 2.2);
+      float twinkle = pow(max(0.0, sin(uTime * (1.5 + gh * 2.1) + gh * 24.0)), 7.0);
+      vec2 gp = (vec2(caveHash21(gid + 1.1), caveHash21(gid + 5.3)) - 0.5) * 0.5;
+      float glint = (1.0 - smoothstep(0.025, 0.07, length(gf - gp))) * step(0.72, gh) * twinkle;
+      water += cCream * glint * (0.55 + 0.45 * lb);
+      float outerRim = smoothstep(0.25, 0.295, wetWob) * (1.0 - smoothstep(0.295, 0.34, wetWob));
+      float shore = smoothstep(0.33, 0.38, wetWob) * (1.0 - smoothstep(0.38, 0.52, wetWob));
+      water = mix(water, water * vec3(0.52, 0.7, 0.84), shore * 0.55);
+      water = mix(water, ${glslHex(0xc9fff4)}, outerRim * 0.48);
+      if (charged > 0.03) {
+        float tStep = floor(uTime * 10.0);
+        float ridge = 1.0 - abs(caveNoise(p * 3.6 + vec2(tStep * 0.73, tStep * 0.41)) * 2.0 - 1.0);
+        float ridge2 = 1.0 - abs(caveNoise(p * 8.4 + vec2(tStep * 0.37, 1.7)) * 2.0 - 1.0);
+        float bolt = smoothstep(0.955, 0.992, ridge) + smoothstep(0.962, 0.996, ridge * 0.5 + ridge2 * 0.5) * 0.6;
+        float flick = 0.55 + 0.45 * sin(uTime * 22.0 + caveHash21(floor(p * 3.1)) * 19.0);
+        float arc = clamp(bolt * charged * flick, 0.0, 1.0);
+        water = mix(water, mix(cGold, cCream, 0.5) * 1.35, arc * 0.92);
+        glow += cGold * arc * 0.9;
+      }
+      glow += water * puddle * 0.16 * mix(0.45, 1.0, lb);
+      c = mix(c, water, puddle * 0.94);
     }
-    glow += water * puddle * 0.16 * mix(0.45, 1.0, lb);
-    c = mix(c, water, puddle * 0.94);
   }
+
   return c;
 }
 `
@@ -1350,7 +1373,7 @@ diffuseColor.rgb = groundCave(vWPos.xz, caveGroundGlow);`
       );
   };
   mat.customProgramCacheKey = () => `caves_ground_${def.index}`;
-  return { mat, texture, mossTexture, data };
+  return { mat, texture, mossTexture, data, surfaceLive };
 }
 
 export function createCaveTerrain(
@@ -1379,6 +1402,7 @@ export function createCaveTerrain(
   const ground = new THREE.Mesh(groundGeo, gm.mat);
   ground.position.set(def.x, 0, def.z);
   ground.receiveShadow = true;
+  ground.renderOrder = GROUND_ORDER;
   ground.name = `cave_ground_${def.index}`;
 
   const lipGeo = buildLipGeometry(def, quality);
@@ -1435,6 +1459,7 @@ export function createCaveTerrain(
     waterfall: wf,
     surfaceTexture: gm.texture,
     surfaceData: gm.data,
+    surfaceLive: gm.surfaceLive,
     mossTexture: gm.mossTexture,
     groundMaterial: gm.mat,
   };

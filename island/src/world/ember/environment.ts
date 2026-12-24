@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { BACKDROP_ORDER } from '../drawOrder.ts';
+import { NOISE_TEXTURE_UNIFORM } from '../noiseTexture.ts';
 import { EMBER_CENTER_X, EMBER_CENTER_Z, EMBER_CURIO, EMBER_ISLET_DEFS, EMBER_SPRINGS } from './layout.ts';
 import { EMBER_UNIFORMS, emberBloomUniformDecl, emberFunctions, emberNoiseGLSL, glslHex } from './uniforms.ts';
 import { mulberry32 } from '../noise.ts';
@@ -21,14 +23,14 @@ function createBackdrop(): { mesh: THREE.Mesh; mat: THREE.ShaderMaterial } {
   const mat = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     depthWrite: false,
-    depthTest: false,
     fog: false,
-    uniforms: { uTime: EMBER_UNIFORMS.uTime },
+    uniforms: { uNoiseTex: NOISE_TEXTURE_UNIFORM, uTime: EMBER_UNIFORMS.uTime },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
       void main() {
         vUv = uv;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        gl_Position.z = gl_Position.w;
       }
     `,
     fragmentShader: /* glsl */ `
@@ -164,7 +166,7 @@ function createBackdrop(): { mesh: THREE.Mesh; mat: THREE.ShaderMaterial } {
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'ember_backdrop';
   mesh.frustumCulled = false;
-  mesh.renderOrder = -10;
+  mesh.renderOrder = BACKDROP_ORDER;
   mesh.matrixAutoUpdate = false;
   return { mesh, mat };
 }
@@ -188,6 +190,7 @@ function createLavaSea(fallBases: THREE.Vector3[]): THREE.Mesh {
   }
   const mat = new THREE.ShaderMaterial({
     uniforms: {
+      uNoiseTex: NOISE_TEXTURE_UNIFORM,
       uTime: EMBER_UNIFORMS.uTime,
       uCenter: EMBER_UNIFORMS.uCenter,
       uIsletRadius: EMBER_UNIFORMS.uIsletRadius,
@@ -283,6 +286,7 @@ function createMistSheet(
     side: THREE.DoubleSide,
     fog: false,
     uniforms: {
+      uNoiseTex: NOISE_TEXTURE_UNIFORM,
       uTime: EMBER_UNIFORMS.uTime,
       uAlpha: { value: alpha },
       uScale: { value: scale },
@@ -528,7 +532,7 @@ function createSpringSteam(quality: 'high' | 'low'): THREE.Mesh {
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
-    uniforms: { uTime: EMBER_UNIFORMS.uTime },
+    uniforms: { uNoiseTex: NOISE_TEXTURE_UNIFORM, uTime: EMBER_UNIFORMS.uTime },
     vertexShader: /* glsl */ `
       ${emberBloomUniformDecl}
       attribute vec2 aCorner;

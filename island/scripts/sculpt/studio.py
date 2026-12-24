@@ -9,6 +9,7 @@ from kit import Cut, Ell, Gem, Ring, Sculpt, Sheet, Tube, V, rot, smoothstep, sp
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))
 DRAFT = 'draft' in sys.argv
+GAME = 'game' in sys.argv  # only the light version
 EDGE = 0.0012
 
 
@@ -258,15 +259,20 @@ class Studio(Sculpt):
         return {'centre': c.tolist(), 'w': w, 'h': h, 'points': np.round(grid, 5).ravel().tolist()}
 
     def eyes(self, at, size, turn=0.8):
+        self.eye_spec = at, size, turn
         return [self.eye((sx * at[0], at[1], at[2]), size, turn) for sx in (1, -1)]
 
-    def save(self, colour, extra, cell=0.006, triangles=52000, size=2048, **kw):
+    def save(self, colour, extra, cell=0.006, triangles=52000, size=2048, light=4000, **kw):
+        at, wide, turn = self.eye_spec
+        sheets = [self.eye((sx * at[0], at[1], at[2]), wide, turn, 9, 7) for sx in (1, -1)]
+        out = os.path.join(ROOT, '.cache/hi/out')
         self.export(
-            os.path.join(ROOT, '.cache/hi/out'),
+            None if GAME else out,
             cell=cell * 1.75 if DRAFT else cell,
             triangles=triangles // 2 if DRAFT else triangles,
             size=size // 2 if DRAFT else size,
             colour=colour,
             extra=extra,
+            game=None if DRAFT else (out + '/game', light, 1024, {**extra, 'eyes': sheets}),
             **kw,
         )

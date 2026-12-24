@@ -152,9 +152,9 @@ def colour(p, n):
     blade = mix(blade, LEAF_LO, col((side < 0) & big) * 0.28)
     rib = np.minimum(np.abs(side) - 0.0062 * (1.15 - t), np.where(np.abs(side) < 0.14, np.abs(((t - np.abs(side) * 1.05) * 8.5) % 1 - 0.5) / 8.5 * 0.95 - 0.0022, 1))
     blade = mix(blade, srgb(0xDCE8A0), cover(np.where(big & (t < 0.97), rib, 1)) * 0.85)
-    leafy = region('leaf')
+    leafy = np.where(col(big & (near['fur'] > 0.03)), 1.0, region('leaf'))
     out = mix(out, blade, leafy)
-    line = np.where((near['leaf'] < 0.012) & (y > 1.0), np.abs(near['leaf'] - near['fur']) / 2 - 0.0022, 1)
+    line = np.where((near['leaf'] < 0.012) & (y > 1.0) & ~big, np.abs(near['leaf'] - near['fur']) / 2 - 0.0022, 1)
     out = mix(out, MOSS_LO, cover(line) * 0.8)
     for lines, tone in ((MOUTH, INK), (WHISKER, srgb(0xB9707A)), (BROW, srgb(0xB0606C)), (TOES, srgb(0xA05A66))):
         out = mix(out, tone, cover(line_field(p, lines)) * (1 - leafy))

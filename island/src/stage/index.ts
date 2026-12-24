@@ -22,7 +22,7 @@ export function createStage(canvas: HTMLCanvasElement, quality: 'high' | 'low'):
     canvas,
     antialias: false,
     alpha: false,
-    depth: true,
+    depth: false,
     stencil: false,
     powerPreference: 'high-performance',
   });
@@ -56,9 +56,13 @@ export function createStage(canvas: HTMLCanvasElement, quality: 'high' | 'low'):
   let elapsed = 0;
   let outW = 0;
   let outH = 0;
+  let cssW = 1;
+  let cssH = 1;
   let lastCssW = 0;
   let lastCssH = 0;
   let lastDpr = 0;
+  let measure = true;
+  let frame = 0;
 
   const shakeOut: ShakeOffset = { x: 0, y: 0, z: 0, roll: 0 };
   const tempOrigin = new THREE.Vector3();
@@ -102,9 +106,20 @@ export function createStage(canvas: HTMLCanvasElement, quality: 'high' | 'low'):
     camera.updateMatrixWorld();
   }
 
+  // Reading the canvas size makes the browser lay the page out, so only do it when it may have changed.
+  const remeasure = (): void => {
+    measure = true;
+  };
+  window.addEventListener('resize', remeasure);
+  const sizeWatch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(remeasure);
+  sizeWatch?.observe(canvas);
+
   function resizeIfNeeded(): boolean {
-    const cssW = canvas.clientWidth || window.innerWidth || 1;
-    const cssH = canvas.clientHeight || window.innerHeight || 1;
+    if (measure) {
+      measure = false;
+      cssW = canvas.clientWidth || window.innerWidth || 1;
+      cssH = canvas.clientHeight || window.innerHeight || 1;
+    }
     const dpr = clampDpr(window.devicePixelRatio || 1);
     const w = Math.max(2, Math.round(cssW * dpr * dyn.scale));
     const h = Math.max(2, Math.round(cssH * dpr * dyn.scale));
@@ -193,10 +208,15 @@ export function createStage(canvas: HTMLCanvasElement, quality: 'high' | 'low'):
 
     render(): void {
       if (!resizeIfNeeded()) return;
+      // A device that cannot keep up redraws its shadows every second frame.
+      renderer.shadowMap.autoUpdate = dyn.scale === 1;
+      if (++frame % 2 === 0) renderer.shadowMap.needsUpdate = true;
       post.render(scene, camera, mood.current, elapsed, clearColor);
     },
 
     dispose(): void {
+      window.removeEventListener('resize', remeasure);
+      sizeWatch?.disconnect();
       post.dispose();
       renderer.dispose();
     },

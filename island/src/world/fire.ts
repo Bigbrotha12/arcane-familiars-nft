@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { NOISE_TEXTURE_UNIFORM } from './noiseTexture.ts';
 import type { IsletDef } from './layout.ts';
 import { heightAtIslet } from './layout.ts';
 import type { SurfaceField } from './surfaces.ts';
@@ -33,6 +34,7 @@ export function createFire(
     depthWrite: false,
     side: THREE.DoubleSide,
     uniforms: {
+      uNoiseTex: NOISE_TEXTURE_UNIFORM,
       uTime: WORLD_UNIFORMS.uTime,
       uOuter: { value: new THREE.Color(0xff8a2b) },
       uInner: { value: new THREE.Color(0xffd44a) },
