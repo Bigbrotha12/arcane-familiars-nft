@@ -397,9 +397,11 @@ if (screen === 'gate') {
   const combos = params.has('combos') ? makeCombos() : undefined;
   const pauseStageRaw = params.get('stage');
   const pauseStage: StageId = isStageId(pauseStageRaw) ? pauseStageRaw : 'meadow';
-  ui.showPause(settings, teamParam, [], combos, pauseStage).then((result) => {
-    w.__lastPause = result;
-  });
+  ui.showPause(settings, teamParam, params.has('boons') ? [...boonSetA, ...boonSetB] : [], combos, pauseStage).then(
+    (result) => {
+      w.__lastPause = result;
+    }
+  );
   w.__pauseInitial = settings;
   w.__pauseTeam = teamParam;
   w.__pauseCombos = combos;

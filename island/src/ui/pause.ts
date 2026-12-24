@@ -400,6 +400,13 @@ export class PauseScreen {
     this.guideBody.innerHTML = guideMarkup(this.guideMode, this.team);
   }
 
+  /** Short phone screens have one row of buttons, so Fullscreen joins them; elsewhere it closes the settings. */
+  private placeFullscreen(): void {
+    const short = this.isTouch() && window.matchMedia('(max-height: 520px)').matches;
+    const home = this.layer.querySelector(short ? '.pause-secondary' : '.settings-block') as HTMLElement;
+    if (this.fullscreenBtn.parentElement !== home) home.appendChild(this.fullscreenBtn);
+  }
+
   private syncFullscreenLabel(): void {
     const active = !!document.fullscreenElement;
     this.fullscreenLabel.textContent = active ? 'Exit fullscreen' : 'Fullscreen';
@@ -514,6 +521,7 @@ export class PauseScreen {
     };
     document.addEventListener('keydown', this.keyHandler, true);
 
+    this.placeFullscreen();
     this.fullscreenHandler = () => this.syncFullscreenLabel();
     document.addEventListener('fullscreenchange', this.fullscreenHandler);
 
