@@ -251,10 +251,10 @@ describe('Frostpeak Summit data', () => {
     expect(stages.stages.frost).toEqual({ cleared: true, bestSeconds: 420 });
   });
 
-  it('keeps the frost stage registered but unreleased and sets EMBER.next only when frost is released', () => {
-    expect(RELEASED_STAGES).toEqual(['meadow', 'caves', 'ember']);
+  it('releases the frost stage last, after ember', () => {
+    expect(RELEASED_STAGES).toEqual(['meadow', 'caves', 'ember', 'frost']);
     expect(stageOrder().map((s) => s.id)).toEqual(['meadow', 'caves', 'ember', 'frost']);
-    expect(EMBER.next).toBeNull();
+    expect(EMBER.next).toBe('frost');
     expect(FROST.id).toBe('frost');
     expect(FROST.name).toBe('Frostpeak Summit');
     expect(FROST.next).toBeNull();
