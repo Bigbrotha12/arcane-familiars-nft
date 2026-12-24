@@ -2040,6 +2040,10 @@ export function curioDisplayName(kind: string | null): string {
       return 'Old Brazier';
     case 'spring':
       return 'Hot Spring';
+    case 'fishingHole':
+      return 'Fishing Hole';
+    case 'woolTent':
+      return 'Wool Tent';
     default:
       return '';
   }

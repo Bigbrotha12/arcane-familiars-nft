@@ -15,7 +15,9 @@ import {
   pickFacingTarget,
   pickSoftLockTarget,
 } from './targeting.ts';
+import type { Targetable } from './targeting.ts';
 import { emberOnHeroSwap, emberTonguePull } from './ember/kits.ts';
+import { frostHuddleActive, frostOnHeroSwap, frostSpeedMul } from './frost/kits.ts';
 
 export function createHeroState(index: number, id: PlayableId): HeroState {
   const def = PLAYABLES[id];
@@ -98,6 +100,12 @@ const NO_AIM_PROPS: readonly AimProp[] = [];
 
 function aimPropsOf(game: Game): readonly AimProp[] {
   return game.rule?.aimProps?.(game) ?? NO_AIM_PROPS;
+}
+
+function aimBiasOf(game: Game): ((e: Targetable) => number) | undefined {
+  const rule = game.rule as { aimBias?: (game: Game, e: EnemyState) => number } | null;
+  if (!rule?.aimBias) return undefined;
+  return (e: Targetable) => rule.aimBias!(game, e as EnemyState);
 }
 
 export function createHeroStates(team: readonly PlayableId[] = HERO_ORDER): HeroState[] {
@@ -261,6 +269,7 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
         range: attackUsefulRange(hero.id, hero.attackStep),
         currentId: hero.targetId,
         clearShot: clearShotFor(game, hero),
+        enemyBias: aimBiasOf(game),
       },
       aimPropsOf(game)
     );
@@ -279,7 +288,16 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
   const cone = auto ? 0 : frame.facingCone;
   const facingTarget = (range: number): EnemyState | AimProp | null =>
     cone > 0
-      ? pickFacingTarget(game.enemies, hero.x, hero.z, yawFromDir(aimX, aimZ), cone, range, aimPropsOf(game))
+      ? pickFacingTarget(
+          game.enemies,
+          hero.x,
+          hero.z,
+          yawFromDir(aimX, aimZ),
+          cone,
+          range,
+          aimPropsOf(game),
+          aimBiasOf(game)
+        )
       : null;
   const strikeTarget = facingTarget(attackUsefulRange(hero.id, hero.attackStep));
   if (strikeTarget) hero.targetId = strikeTarget.id;
@@ -360,6 +378,7 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
           moving,
           range: qDef.usefulRange,
           currentId: hero.targetId,
+          enemyBias: aimBiasOf(game),
         },
         aimPropsOf(game)
       );
@@ -401,6 +420,7 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
             moving,
             range: eDef.usefulRange,
             currentId: hero.targetId,
+            enemyBias: aimBiasOf(game),
           },
           aimPropsOf(game)
         );
@@ -517,6 +537,7 @@ function autoAttackDir(
       range: attackUsefulRange(hero.id, stepIdx),
       currentId: hero.targetId,
       clearShot: clearShotFor(game, hero),
+      enemyBias: aimBiasOf(game),
     },
     aimPropsOf(game)
   );
@@ -538,8 +559,9 @@ function moveHero(game: Game, hero: HeroState, frame: InputFrame, dt: number, fa
     mx = 0;
     mz = 0;
   }
-  const drift = game.rule?.heroDrift?.(game) ?? null;
-  const speedMul = drift ? drift.speedMul : 1;
+  const rawDrift = game.rule?.heroDrift?.(game) ?? null;
+  const drift = rawDrift && !frostHuddleActive(game, hero) ? rawDrift : null;
+  const speedMul = (drift ? drift.speedMul : 1) * frostSpeedMul(game, hero);
   const targetVx = mx * hero.speed * factor * speedMul;
   const targetVz = mz * hero.speed * factor * speedMul;
   const accel = factor > 0 ? TUNING.moveAccelTime : 0.05;
@@ -894,6 +916,7 @@ function startDodge(game: Game, hero: HeroState, frame: InputFrame, auto = false
           moving: false,
           range: attackUsefulRange(hero.id, hero.attackStep),
           currentId: hero.targetId,
+          enemyBias: aimBiasOf(game),
         },
         aimPropsOf(game)
       );
@@ -961,7 +984,8 @@ function startDodge(game: Game, hero: HeroState, frame: InputFrame, auto = false
 
 function updateDodge(game: Game, hero: HeroState, dt: number): void {
   hero.dodgeT += dt;
-  const drift = game.rule?.heroDrift?.(game) ?? null;
+  const rawDrift = game.rule?.heroDrift?.(game) ?? null;
+  const drift = rawDrift && !frostHuddleActive(game, hero) ? rawDrift : null;
   const speed = (TUNING.dodge.distance / TUNING.dodge.duration) * (drift ? drift.speedMul : 1);
   const driftVx = drift ? drift.vx : 0;
   const driftVz = drift ? drift.vz : 0;
@@ -1012,6 +1036,7 @@ export function trySwap(game: Game, hero: HeroState, pick: number, swapEdge: boo
   }
   if (!target) return false;
   emberOnHeroSwap(game, hero);
+  frostOnHeroSwap(game, hero);
   const swapCd = TUNING.swap.cooldown * (game.boons.has('relayRunner') ? TUNING.boons.relayRunnerCooldownMul : 1);
   hero.attacking = false;
   hero.castKind = null;

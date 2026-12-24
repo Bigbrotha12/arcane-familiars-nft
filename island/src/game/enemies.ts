@@ -6,6 +6,7 @@ import { TUNING, WILD_NAMES } from './tuning.ts';
 import type { WildBehaviour } from './stages/types.ts';
 import { angleDiff, damp, dist, randRange, wrapAngle, yawFromDir } from './util.ts';
 import { cancelEnemyAttack, damageEnemy, damageHero, releaseToken, sfx, staggerEnemy } from './combat.ts';
+import { frostLureAt } from './frost/kits.ts';
 
 export const ENEMY_COLORS: Record<WildId, number> = {
   fernhop: 0xf7b6c8,
@@ -207,6 +208,8 @@ function updateEnemyTimers(game: Game, e: EnemyState, dt: number): void {
 export function targetPos(game: Game, e: EnemyState): { x: number; z: number; isHero: boolean } {
   const h = game.activeHero();
   if (e.heroTauntT > 0) return { x: h.x, z: h.z, isHero: true };
+  const lure = frostLureAt(game, e.x, e.z);
+  if (lure) return { x: lure.x, z: lure.z, isHero: false };
   if (e.attackKind && e.attackKind.startsWith('assist')) {
     // handled elsewhere
   }

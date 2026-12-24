@@ -43,7 +43,9 @@ import {
   castSnowDouble,
   castSnowball,
   castWoollyHuddle,
+  updateSilentDive,
 } from './frost/kits.ts';
+import { frostKitBotUse } from './frost/bot-kits.ts';
 
 export interface AbilityCastCtx {
   frame: InputFrame;
@@ -1191,7 +1193,7 @@ const snowDouble: AbilityDef = {
   cast(game, hero, ctx) {
     return castSnowDouble(game, hero, { aimX: ctx.aimX, aimZ: ctx.aimZ });
   },
-  botUse: ({ d }) => d <= FROST_KITS.snowDouble.usefulRange && d >= 0.6,
+  botUse: (ctx) => frostKitBotUse('snowDouble', ctx),
 };
 
 const glitterRun: AbilityDef = {
@@ -1199,12 +1201,12 @@ const glitterRun: AbilityDef = {
   name: 'Glitter Run',
   slot: 'e',
   cooldown: FROST_KITS.glitterRun.cooldown,
-  usefulRange: 0,
+  usefulRange: FROST_KITS.glitterRun.usefulRange,
   icon: 'blink',
   cast(game, hero) {
     return castGlitterRun(game, hero);
   },
-  botUse: ({ d }) => d <= FROST_KITS.glitterRun.usefulRange,
+  botUse: (ctx) => frostKitBotUse('glitterRun', ctx),
 };
 
 const silentDive: AbilityDef = {
@@ -1224,7 +1226,8 @@ const silentDive: AbilityDef = {
       cursorZ: ctx.frame.cursorZ,
     });
   },
-  botUse: ({ d }) => d <= FROST_KITS.silentDive.usefulRange && d >= 0.6,
+  update: updateSilentDive,
+  botUse: (ctx) => frostKitBotUse('silentDive', ctx),
 };
 
 const blizzardWings: AbilityDef = {
@@ -1237,7 +1240,7 @@ const blizzardWings: AbilityDef = {
   cast(game, hero, ctx) {
     return castBlizzardWings(game, hero, { aimX: ctx.aimX, aimZ: ctx.aimZ });
   },
-  botUse: ({ d }) => d <= FROST_KITS.blizzardWings.usefulRange,
+  botUse: (ctx) => frostKitBotUse('blizzardWings', ctx),
 };
 
 const snowball: AbilityDef = {
@@ -1250,7 +1253,7 @@ const snowball: AbilityDef = {
   cast(game, hero, ctx) {
     return castSnowball(game, hero, { aimX: ctx.aimX, aimZ: ctx.aimZ });
   },
-  botUse: ({ d }) => d <= FROST_KITS.snowball.usefulRange && d >= 1.0,
+  botUse: (ctx) => frostKitBotUse('snowball', ctx),
 };
 
 const woollyHuddle: AbilityDef = {
@@ -1263,7 +1266,7 @@ const woollyHuddle: AbilityDef = {
   cast(game, hero) {
     return castWoollyHuddle(game, hero);
   },
-  botUse: ({ hero, many }) => many || hero.hp < hero.maxHp * 0.7,
+  botUse: (ctx) => frostKitBotUse('woollyHuddle', ctx),
 };
 
 export const ABILITY_DEFS: Record<AbilityId, AbilityDef> = {

@@ -1429,6 +1429,38 @@ export const BOON_DEFS: BoonDef[] = [
     stage: 'ember',
     description: 'Perfect dodges harden the nearest pool within 8 m and mark enemies near it with water.',
   },
+  {
+    id: 'curlingStone',
+    name: 'Curling Stone',
+    element: 'earth',
+    rarity: 'common',
+    stage: 'frost',
+    description: 'Blocks slide half again as far and hit 40% harder.',
+  },
+  {
+    id: 'avalanche',
+    name: 'Avalanche',
+    element: 'earth',
+    rarity: 'rare',
+    stage: 'frost',
+    description: 'Shattering blocks reach 4.5 m instead of 2.5 m.',
+  },
+  {
+    id: 'deepFreeze',
+    name: 'Deep Freeze',
+    element: 'water',
+    rarity: 'rare',
+    stage: 'frost',
+    description: 'Enemies stay frozen 6 s, and freezing one adds two frost marks to its neighbours within 3 m.',
+  },
+  {
+    id: 'coldSnap',
+    name: 'Cold Snap',
+    element: 'water',
+    rarity: 'epic',
+    stage: 'frost',
+    description: 'A perfect dodge freezes the attacker.',
+  },
 ];
 
 export const BOON_BY_ID: Record<string, BoonDef> = Object.fromEntries(BOON_DEFS.map((b) => [b.id, b]));
@@ -1458,6 +1490,10 @@ export function boonUsefulForTeam(id: string, team: readonly PlayableId[]): bool
     case 'bigBang':
     case 'fireWalker':
     case 'glassblower':
+    case 'curlingStone':
+    case 'avalanche':
+    case 'deepFreeze':
+    case 'coldSnap':
       return true;
     default:
       return true;
@@ -1489,4 +1525,8 @@ export const BOON_PREFS = [
   'bigBang',
   'fireWalker',
   'glassblower',
+  'curlingStone',
+  'avalanche',
+  'deepFreeze',
+  'coldSnap',
 ];

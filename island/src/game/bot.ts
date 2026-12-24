@@ -8,6 +8,8 @@ import type { CaveThreatOut, CrystalTargetOut } from './caves/bot-caves.ts';
 import { isCaveEnemy } from './caves/enemies.ts';
 import { emberThreatForEnemy } from './ember/bot-kits.ts';
 import type { EmberThreatOut } from './ember/bot-kits.ts';
+import { frostThreatForEnemy } from './frost/bot-kits.ts';
+import type { FrostThreatOut } from './frost/bot-kits.ts';
 import {
   emberBlocksRegularAbility,
   emberCurioAllowed,
@@ -29,6 +31,7 @@ import {
 
 const caveThreatScratch: CaveThreatOut = { time: Infinity, dirX: 0, dirZ: 1, sub: 0 };
 const emberThreatScratch: EmberThreatOut = { time: Infinity, dirX: 0, dirZ: 1, sub: 0 };
+const frostThreatScratch: FrostThreatOut = { time: Infinity, dirX: 0, dirZ: 1, sub: 0 };
 const crystalScratch: CrystalTargetOut = { x: 0, z: 0 };
 
 const CURIO_USE_RANGE = 2.0;
@@ -162,6 +165,11 @@ function evaluateThreats(game: Game, hero: HeroState, bot: BotState): void {
     if (emberThreatForEnemy(game, e, hero, emberThreatScratch)) {
       const key = emberThreatScratch.sub ? `${keyBase}:${emberThreatScratch.sub}` : keyBase;
       addThreat(bot, emberThreatScratch.time, emberThreatScratch.dirX, emberThreatScratch.dirZ, key);
+      continue;
+    }
+    if (frostThreatForEnemy(game, e, hero, frostThreatScratch)) {
+      const key = frostThreatScratch.sub ? `${keyBase}:${frostThreatScratch.sub}` : keyBase;
+      addThreat(bot, frostThreatScratch.time, frostThreatScratch.dirX, frostThreatScratch.dirZ, key);
       continue;
     }
     if (e.state === 'telegraph') {

@@ -5,7 +5,7 @@ import { RunFlow } from '../run.ts';
 import { ALL_TEAMS, HERO_ORDER, HEROES, PLAYABLE_ORDER, TUNING, WILD_NAMES, WILD_PLAYABLE_ORDER } from '../tuning.ts';
 import { FROST } from '../stages/frost.ts';
 import { EMBER } from '../stages/ember.ts';
-import { EMBER_ISLETS } from '../../world/ember/layout.ts';
+import { FROST_ISLETS } from '../../world/frost/layout.ts';
 import { RELEASED_STAGES, stageOrder } from '../stages/index.ts';
 import {
   SAVE_KEY,
@@ -259,7 +259,7 @@ describe('Frostpeak Summit data', () => {
     expect(FROST.id).toBe('frost');
     expect(FROST.name).toBe('Frostpeak Summit');
     expect(FROST.next).toBeNull();
-    expect(FROST.createRule).toBeNull();
+    expect(FROST.createRule).not.toBeNull();
     expect(FROST.startGateText).toBeUndefined();
     expect(FROST.isletNames).toEqual([
       'The Still Gate',
@@ -274,8 +274,8 @@ describe('Frostpeak Summit data', () => {
     expect(FROST.lighting).toBe('frost');
     expect(FROST.music).toBe('frost');
     expect(FROST.moods).toEqual({ explore: 'frost', boss: 'frostBoss' });
-    expect(FROST.layout).toEqual(EMBER_ISLETS);
-    expect(FROST.boss).toBe(EMBER.boss);
+    expect(FROST.layout).toEqual(FROST_ISLETS);
+    expect(FROST.boss.id).toBe('frostQueen');
     expect(FROST.wilds).toEqual(FROST_WILD_ORDER);
     const save = createFreshSave();
     expect(isStageUnlocked(save, 'frost')).toBe(false);
@@ -305,7 +305,7 @@ describe('Frostpeak Summit data', () => {
     expect(FROST.story.echo).toBe('If you can read this, it is spring. If it is not spring, please hold still.');
   });
 
-  it('runs the frost stage with its waves and stand-in boss', async () => {
+  it('runs the frost stage with its waves and boss', async () => {
     const world = createStubWorld();
     const vfx = createStubVfx();
     const audio = createStubAudio();

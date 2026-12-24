@@ -7,6 +7,7 @@ import { COMBO_NAMES, TUNING, comboId, reactionKind, COMBO_EXTRAS } from './tuni
 import type { ComboId, ReactionKind } from './tuning.ts';
 import { angleDiff, clamp, dist, dist2, yawFromDir } from './util.ts';
 import { EMBER_KITS, emberApplyCloakBurn, emberConsumeCloakHit } from './ember/kits.ts';
+import { frostAbsorbHit, frostHuddleActive } from './frost/kits.ts';
 
 export interface DamageOpts {
   heroHit?: boolean;
@@ -341,7 +342,17 @@ export function damageEnemy(
     startWaver(game, e);
   }
   if (e.hp > 0 && (e.state as string) !== 'dead' && (e.state as string) !== 'purified' && game.rule?.onEnemyHit) {
-    const hit: HitInfo = { heroHit: hitHeroHit, heavy, ability, dirX: kx, dirZ: kz, castId };
+    let hdx = opts.dirX ?? 0;
+    let hdz = opts.dirZ ?? 0;
+    const hl = Math.hypot(hdx, hdz);
+    if (hl > 1e-4) {
+      hdx /= hl;
+      hdz /= hl;
+    } else {
+      hdx = 0;
+      hdz = 0;
+    }
+    const hit: HitInfo = { heroHit: hitHeroHit, heavy, ability, dirX: hdx, dirZ: hdz, castId };
     game.rule.onEnemyHit(game, e, hit);
   }
   return actual;
@@ -744,6 +755,8 @@ export function triggerSteamAt(game: Game, x: number, z: number, radius: number,
     game.boonProc('steamEngine');
   }
   if (game.rule?.onReactionEnd) {
+    // Closest first, so a rule freezing only the nearest of a steam cloud sees it first.
+    hitTargets.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
     for (const target of hitTargets) game.rule.onReactionEnd(game, target);
   }
 }
@@ -886,7 +899,9 @@ export function damageHero(
   if (alive <= 1 && hero.hp < hero.maxHp * TUNING.lastStandingThreshold) {
     amount *= TUNING.lastStandingDamageMul;
   }
-  const absorbed = game.kits ? game.kits.absorb(game, amount) : 0;
+  const caveAbsorbed = game.kits ? game.kits.absorb(game, amount) : 0;
+  const shieldAbsorbed = frostAbsorbHit(game, hero, amount - caveAbsorbed);
+  const absorbed = caveAbsorbed + shieldAbsorbed;
   const taken = amount - absorbed;
   game.stats.damageTakenBySource[source] = (game.stats.damageTakenBySource[source] ?? 0) + amount;
   if (absorbed > 0 && taken <= 0) return 'hit';
@@ -930,7 +945,7 @@ export function damageHero(
   hero.anim.duration = 0.28;
   hero.anim.seq++;
   game.vignette = Math.max(game.vignette, clamp(0.45 + taken / 45, 0.45, 1));
-  if (opts.knockback) {
+  if (opts.knockback && !frostHuddleActive(game, hero)) {
     const dx = opts.dirX ?? 0;
     const dz = opts.dirZ ?? 0;
     hero.vx += dx * opts.knockback * 4;

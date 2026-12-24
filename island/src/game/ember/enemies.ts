@@ -11,6 +11,7 @@ import { registerAlly } from '../assist.ts';
 import { EMBER_ALLY_BEHAVIOURS } from './allies.ts';
 import { burstPool, getEmberRule, poolAt } from './shared.ts';
 import type { PoolView } from './shared.ts';
+import { frostAimPoint } from '../frost/kits.ts';
 
 const NO_POOLS: readonly PoolView[] = [];
 
@@ -107,7 +108,7 @@ function updateFoxfireIdle(game: Game, e: EnemyState, dt: number): void {
   const F = TUNING.enemies.foxfire;
   const st = stateOf(game, e);
   st.kind = 'foxfire';
-  const h = game.activeHero();
+  const h = frostAimPoint(game, e);
   const dx = h.x - e.x;
   const dz = h.z - e.z;
   const d = Math.hypot(dx, dz) || 1;
@@ -190,7 +191,7 @@ function updateBasaltuskIdle(game: Game, e: EnemyState, dt: number): void {
   const B = TUNING.enemies.basaltusk;
   const st = stateOf(game, e);
   st.kind = 'basaltusk';
-  const h = game.activeHero();
+  const h = frostAimPoint(game, e);
   const dx = h.x - e.x;
   const dz = h.z - e.z;
   const d = Math.hypot(dx, dz) || 1;
@@ -298,7 +299,7 @@ function updateKettletoadIdle(game: Game, e: EnemyState, dt: number): void {
   const K = TUNING.enemies.kettletoad;
   const st = stateOf(game, e);
   st.kind = 'kettletoad';
-  const h = game.activeHero();
+  const h = frostAimPoint(game, e);
   const dx = h.x - e.x;
   const dz = h.z - e.z;
   const d = Math.hypot(dx, dz) || 1;

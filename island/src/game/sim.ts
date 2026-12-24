@@ -63,6 +63,8 @@ import { absorbHeroDamage, clearKitState, createKitState, kitStepPost, kitStepPr
 import type { KitState } from './caves/kits.ts';
 import { clearEmberKitState, createEmberKitState, emberKitStep } from './ember/kits.ts';
 import type { EmberKitState } from './ember/kits.ts';
+import { clearFrostKitState, createFrostKitState, frostKitStep } from './frost/kits.ts';
+import type { FrostKitState } from './frost/kits.ts';
 import { MEADOW } from './stages/meadow.ts';
 import type { AimProp, HitInfo, StageDef, StageRule } from './stages/types.ts';
 import { Director } from './director.ts';
@@ -226,6 +228,7 @@ export class Game {
   team: import('../core/contracts.ts').PlayableId[] = ['cinderKit', 'cometPup', 'rippleDrake'];
   kits: KitState;
   emberKits: EmberKitState;
+  frostKits: FrostKitState;
 
   constructor(
     deps: SimDeps,
@@ -248,6 +251,7 @@ export class Game {
     this.world.onSteam = this.steamHandler;
     this.kits = createKitState();
     this.emberKits = createEmberKitState();
+    this.frostKits = createFrostKitState();
     this.resetRun(seed);
   }
 
@@ -278,6 +282,7 @@ export class Game {
     this.heroes = createHeroStates(this.team);
     clearKitState(this);
     clearEmberKitState(this);
+    clearFrostKitState(this);
     this.activeIndex = 0;
     this.assists = [];
     this.enemies = [];
@@ -372,6 +377,7 @@ export class Game {
     this.disposed = true;
     clearKitState(this);
     clearEmberKitState(this);
+    clearFrostKitState(this);
     if (this.abilityTelegraph) {
       this.abilityTelegraph.destroy();
       this.abilityTelegraph = null;
@@ -1064,6 +1070,7 @@ export class Game {
     if (this.mode !== 'playing') {
       clearKitState(this);
       clearEmberKitState(this);
+      clearFrostKitState(this);
       return;
     }
     kitStepPre(this, dt);
@@ -1126,6 +1133,7 @@ export class Game {
     this.tameTarget = null;
     updateActiveHero(this, this.frame, dt);
     emberKitStep(this, dt);
+    frostKitStep(this, dt);
     this.director.update(this, dt);
     updateEnemies(this, dt);
     updateAssists(this, dt);
@@ -1151,6 +1159,7 @@ export class Game {
     if (this.mode !== 'playing') {
       clearKitState(this);
       clearEmberKitState(this);
+      clearFrostKitState(this);
       return;
     }
     kitStepPost(this, dt);

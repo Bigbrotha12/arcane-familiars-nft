@@ -252,7 +252,7 @@ the lashes, a crown of icicles, white hair drifting like cloud, a staff with a s
 
 ### Curios
 
-- **Fishing Hole,** after arena 1: take a free common power-up; the next arena has two more enemies.
+- **Fishing Hole,** after arena 1: take a free power-up; the next arena has two more enemies.
 - **Wool Tent,** after arena 2, glowing with the Titan's ember: everyone heals 40%.
 
 ### Story lines

@@ -9,6 +9,7 @@ import { ENEMY_COLORS, beginEnemyRecovery, registerWild, startEnemyTelegraph } f
 import { registerAlly } from '../assist.ts';
 import { CAVE_ALLY_BEHAVIOURS } from './allies.ts';
 import { caveLitCrystalAt } from './shared.ts';
+import { frostAimPoint } from '../frost/kits.ts';
 
 const PING_HOVER = 0.45;
 
@@ -119,7 +120,7 @@ function rayLengthToEdge(game: Game, x: number, z: number, dir: number, radius: 
 
 function updateDriftshellIdle(game: Game, e: EnemyState, dt: number): void {
   const D = TUNING.enemies.driftshell;
-  const h = game.activeHero();
+  const h = frostAimPoint(game, e);
   const tx = h.x;
   const tz = h.z;
   const dx = tx - e.x;
@@ -368,7 +369,7 @@ function startGeodigEruptTelegraph(game: Game, e: EnemyState): void {
 
 function targetPosSafe(game: Game, e: EnemyState): { x: number; z: number } {
   if (e.heroTauntT > 0 || e.aiT <= 0 || game.assists.length === 0) {
-    const h = game.activeHero();
+    const h = frostAimPoint(game, e);
     return { x: h.x, z: h.z };
   }
   let best = game.assists[0]!;
@@ -394,7 +395,7 @@ function updateGeodigCharge(game: Game, e: EnemyState, dt: number): void {
   st.burrowT += dt;
   let tx: number;
   let tz: number;
-  const activeHero = game.activeHero();
+  const activeHero = frostAimPoint(game, e);
   if (e.heroTauntT > 0 || e.aiT <= 0 || game.assists.length === 0) {
     tx = activeHero.x;
     tz = activeHero.z;
@@ -424,7 +425,7 @@ function updateGeodigCharge(game: Game, e: EnemyState, dt: number): void {
 }
 
 function updateGeodigIdle(game: Game, e: EnemyState, dt: number): void {
-  const h = game.activeHero();
+  const h = frostAimPoint(game, e);
   const dx = h.x - e.x;
   const dz = h.z - e.z;
   const d = Math.hypot(dx, dz) || 1;
@@ -636,7 +637,7 @@ function updatePingwingCharge(game: Game, e: EnemyState, dt: number): void {
 
 function updatePingwingIdle(game: Game, e: EnemyState, dt: number): void {
   const G = TUNING.enemies.pingwing;
-  const h = game.activeHero();
+  const h = frostAimPoint(game, e);
   const dx = h.x - e.x;
   const dz = h.z - e.z;
   const d = Math.hypot(dx, dz) || 1;

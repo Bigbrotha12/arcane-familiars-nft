@@ -1,8 +1,9 @@
 import type { WorldView } from '../../core/contracts.ts';
-import { EMBER_ECHO, EMBER_ISLETS } from '../../world/ember/layout.ts';
+import { FROST_ECHO, FROST_ISLETS } from '../../world/frost/layout.ts';
 import { TUNING } from '../tuning.ts';
 import type { ArenaDef } from '../tuning.ts';
-import { EMBER_TITAN } from '../ember/titan.ts';
+import { FROST_QUEEN } from '../frost/queen.ts';
+import { createFrostRule } from '../frost/rule.ts';
 import { registerFrostWilds } from '../frost/enemies.ts';
 import { registerFrostAllies } from '../frost/allies.ts';
 import '../frost/kits.ts';
@@ -30,7 +31,7 @@ const FROST_ARENAS: Record<1 | 2 | 3, ArenaDef> = {
         ],
       },
       {
-        formation: 'random',
+        formation: 'centerFar',
         entries: [
           { wild: 'glinthare', count: 4, gap: 0.55, delay: 0.8 },
           { wild: 'fernhop', count: 5, gap: 0.4, delay: 1.15 },
@@ -44,7 +45,7 @@ const FROST_ARENAS: Record<1 | 2 | 3, ArenaDef> = {
         ],
       },
       {
-        formation: 'centerFar',
+        formation: 'behind',
         entries: [
           { wild: 'glinthare', count: 4, gap: 0.55, delay: 0.8 },
           { wild: 'fernhop', count: 4, gap: 0.4, delay: 1.15 },
@@ -65,8 +66,8 @@ const FROST_ARENAS: Record<1 | 2 | 3, ArenaDef> = {
       {
         formation: 'pincer',
         entries: [
-          { wild: 'hushowl', count: 3, gap: 0.65, delay: 0.8 },
-          { wild: 'glinthare', count: 3, gap: 0.6, delay: 1.3 },
+          { wild: 'hushowl', count: 2, gap: 0.65, delay: 0.8 },
+          { wild: 'glinthare', count: 4, gap: 0.55, delay: 1.3 },
         ],
       },
       {
@@ -77,10 +78,10 @@ const FROST_ARENAS: Record<1 | 2 | 3, ArenaDef> = {
         ],
       },
       {
-        formation: 'ring',
+        formation: 'centerFar',
         entries: [
-          { wild: 'hushowl', count: 4, gap: 0.6, delay: 0.8 },
-          { wild: 'glinthare', count: 4, gap: 0.55, delay: 1.2 },
+          { wild: 'hushowl', count: 3, gap: 0.6, delay: 0.8 },
+          { wild: 'glinthare', count: 5, gap: 0.5, delay: 1.2 },
         ],
       },
       {
@@ -96,39 +97,23 @@ const FROST_ARENAS: Record<1 | 2 | 3, ArenaDef> = {
     label: 'The Mirror Shelf',
     waves: [
       {
-        formation: 'random',
+        formation: 'behind',
         entries: [
-          { wild: 'glinthare', count: 3, gap: 0.55, delay: 0.8 },
-          { wild: 'hushowl', count: 3, gap: 0.55, delay: 1.1 },
-          { wild: 'mammoss', count: 1, gap: 0.6, delay: 1.5 },
+          { wild: 'glinthare', count: 2, gap: 0.55, delay: 0.8 },
+          { wild: 'hushowl', count: 3, gap: 0.6, delay: 1.1 },
+          { wild: 'mammoss', count: 2, gap: 0.6, delay: 1.5 },
         ],
       },
       {
         formation: 'pincer',
         entries: [
           { wild: 'glinthare', count: 2, gap: 0.55, delay: 0.8 },
-          { wild: 'hushowl', count: 2, gap: 0.55, delay: 1.15 },
-          { wild: 'mammoss', count: 1, gap: 0.6, delay: 1.5 },
-        ],
-      },
-      {
-        formation: 'ring',
-        entries: [
-          { wild: 'glinthare', count: 3, gap: 0.5, delay: 0.8 },
-          { wild: 'hushowl', count: 3, gap: 0.55, delay: 1.1 },
+          { wild: 'hushowl', count: 2, gap: 0.6, delay: 1.15 },
           { wild: 'mammoss', count: 2, gap: 0.6, delay: 1.45 },
         ],
       },
       {
-        formation: 'random',
-        entries: [
-          { wild: 'glinthare', count: 2, gap: 0.5, delay: 0.8 },
-          { wild: 'hushowl', count: 3, gap: 0.55, delay: 1.1 },
-          { wild: 'mammoss', count: 2, gap: 0.6, delay: 1.45 },
-        ],
-      },
-      {
-        formation: 'ring',
+        formation: 'centerFar',
         entries: [
           { wild: 'glinthare', count: 3, gap: 0.5, delay: 0.8 },
           { wild: 'hushowl', count: 3, gap: 0.55, delay: 1.1 },
@@ -142,7 +127,26 @@ const FROST_ARENAS: Record<1 | 2 | 3, ArenaDef> = {
           { wild: 'hushowl', count: 1, gap: 0.6, delay: 1.2, elite: true },
           { wild: 'mammoss', count: 1, gap: 0.6, delay: 1.6, elite: true },
           { wild: 'glinthare', count: 2, gap: 0.5, delay: 2.1 },
-          { wild: 'hushowl', count: 2, gap: 0.5, delay: 2.4 },
+          { wild: 'hushowl', count: 1, gap: 0.55, delay: 2.4 },
+          { wild: 'mammoss', count: 1, gap: 0.6, delay: 2.8 },
+        ],
+      },
+      {
+        formation: 'ring',
+        entries: [
+          { wild: 'glinthare', count: 3, gap: 0.5, delay: 0.8 },
+          { wild: 'hushowl', count: 3, gap: 0.55, delay: 1.1 },
+          { wild: 'mammoss', count: 2, gap: 0.6, delay: 1.4 },
+        ],
+      },
+      {
+        formation: 'behind',
+        entries: [
+          { wild: 'glinthare', count: 1, gap: 0.6, delay: 0.8, elite: true },
+          { wild: 'hushowl', count: 1, gap: 0.6, delay: 1.2, elite: true },
+          { wild: 'mammoss', count: 1, gap: 0.6, delay: 1.6, elite: true },
+          { wild: 'glinthare', count: 2, gap: 0.5, delay: 2.1 },
+          { wild: 'hushowl', count: 1, gap: 0.55, delay: 2.4 },
           { wild: 'mammoss', count: 1, gap: 0.6, delay: 2.8 },
         ],
       },
@@ -155,18 +159,18 @@ const FROST_DEF: StageDef = {
   name: 'Frostpeak Summit',
   next: null,
   isletNames: ['The Still Gate', 'Quiet Slope', 'Bellwind Pass', 'The Mirror Shelf', 'The Winter Court'],
-  layout: [EMBER_ISLETS[0]!, EMBER_ISLETS[1]!, EMBER_ISLETS[2]!, EMBER_ISLETS[3]!, EMBER_ISLETS[4]!],
+  layout: [FROST_ISLETS[0]!, FROST_ISLETS[1]!, FROST_ISLETS[2]!, FROST_ISLETS[3]!, FROST_ISLETS[4]!],
   arenas: FROST_ARENAS,
   tokens: [3, 3, 4],
   wilds: ['glinthare', 'hushowl', 'mammoss'],
   enemyHpMul: 1,
-  boss: EMBER_TITAN,
+  boss: FROST_QUEEN,
   crystals: { kind: 'pickup', perIslet: TUNING.crystals.perIslet },
   lighting: 'frost',
   startLit: true,
   startPuddles: false,
-  boons: [],
-  createRule: null,
+  boons: ['curlingStone', 'avalanche', 'deepFreeze', 'coldSnap'],
+  createRule: createFrostRule,
   moods: { explore: 'frost', boss: 'frostBoss' },
   music: 'frost',
   story: {
@@ -193,12 +197,12 @@ const FROST_DEF: StageDef = {
     defeatSub: 'The frost keeps its silence...',
   },
   async loadWorld(): Promise<(quality: 'high' | 'low') => WorldView> {
-    const mod = await import('../../world/ember/world.ts');
-    return (quality) => mod.createEmberWorld(quality);
+    const mod = await import('../../world/frost/world.ts');
+    return (quality) => mod.createFrostWorld(quality);
   },
 };
 
 export const FROST: StageDef & { echoSpot: { x: number; z: number } } = {
   ...FROST_DEF,
-  echoSpot: { x: EMBER_ECHO.x, z: EMBER_ECHO.z },
+  echoSpot: { x: FROST_ECHO.x, z: FROST_ECHO.z },
 };
