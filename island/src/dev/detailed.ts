@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { AnimName, CreatureId } from '../core/contracts.ts';
-import { createCreature, ensureDetailedCreature, setCreatureLighting } from '../creatures/index.ts';
+import { createCreature, ensureCreature, ensureDetailedCreature, setCreatureLighting } from '../creatures/index.ts';
 
 /**
  * Contact sheet for the sculpted creatures, lit as in the codex.
@@ -17,7 +17,7 @@ const at = Number(q.get('at') ?? 0.95);
 const side = Number(q.get('side') ?? 0);
 const cols = Number(q.get('cols') ?? Math.min(4, Math.max(yaws.length, times.length)));
 
-await ensureDetailedCreature(id);
+await (detailed ? ensureDetailedCreature(id) : ensureCreature(id));
 setCreatureLighting('day');
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
 renderer.setPixelRatio(2);

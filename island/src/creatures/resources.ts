@@ -24,7 +24,7 @@ import {
   createQueenGlowMaterial,
 } from './material.ts';
 
-import { buildDrawnEyes, drawEyes } from './detail.ts';
+import { buildDrawnEyes, drawEyes, drawLook } from './detail.ts';
 import type { DetailedModel } from './detail.ts';
 
 export type ExtraRole =
@@ -1756,14 +1756,14 @@ function buildDetailedResources(id: CreatureId, loaded: LoadedCreature, detail: 
     palette: profile.eyes.colors,
     glow: profile.eyes.glow,
     blightA: profile.blightEye,
-    drawn: drawEyes(profile.eyes.colors),
+    drawn: detail.meta.look ? drawLook(detail.meta.look) : drawEyes(profile.eyes.colors),
   });
   const extras: ExtraDef[] = [];
   if (detail.flame && detail.meta.flame) {
     extras.push({
       kind: 'boneMesh',
       role: 'flame',
-      bone: profile.tailFlame?.bone ?? 'tail5',
+      bone: profile.tailFlame?.bone ?? asset.bones.filter((b) => b.name.startsWith('tail')).pop()!.name,
       bindPos: detail.meta.flame.at,
       geo: detail.flame,
       mat: createDrawnFlameMaterial(),

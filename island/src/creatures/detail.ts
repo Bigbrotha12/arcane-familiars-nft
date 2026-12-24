@@ -11,7 +11,32 @@ export interface DetailMeta {
   indexCount: number;
   /** Left eye, then right: a sheet of points on the face, row by row from the bottom. */
   eyes: { centre: Vec3; w: number; h: number; points: number[] }[];
+  look?: EyeLook;
   flame?: { at: Vec3; vertexCount: number; indexCount: number };
+}
+
+/** How the eyes are drawn. One unit is half the sheet's width, x runs outwards, y up. */
+export interface EyeLook {
+  /** The sheet's width over its height. */
+  aspect: number;
+  /** Corners and extremes of the opening. */
+  inner: [number, number];
+  top: [number, number];
+  outer: [number, number];
+  bottom: [number, number];
+  /** 0: pointed corners, 1: round. */
+  round: number;
+  white: string;
+  iris: { at: [number, number]; r: [number, number]; dark: string; mid: string; light: string };
+  pupil: { r: [number, number]; color: string };
+  /** The big highlight's place from the iris centre, and its size. */
+  shine: [number, number, number];
+  ink: string;
+  /** Thickness of the upper lid line. */
+  lid: number;
+  /** How far the lid line sweeps past the outer corner. */
+  flick: [number, number];
+  lashes?: number;
 }
 
 export interface DetailedModel {
@@ -112,6 +137,135 @@ export function buildDrawnEyes(meta: DetailMeta, asset: CreatureAsset): THREE.Bu
 }
 
 const css = (hex: number): string => `#${hex.toString(16).padStart(6, '0')}`;
+
+/** Eyes as the look describes them, both on one sheet with the left eye in the left half. */
+export function drawLook(look: EyeLook): THREE.CanvasTexture {
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size * 2;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const { inner, top, outer, bottom, round, iris, pupil, shine, lid, flick } = look;
+  // A quarter of the opening, from a corner to an extreme.
+  const quarter = (from: number[], to: number[], fromCorner: boolean): number[] => {
+    const [corner, extreme] = fromCorner ? [from, to] : [to, from];
+    const dx = extreme[0] - corner[0];
+    const dy = extreme[1] - corner[1];
+    const a = [corner[0] + dx * 0.3 * (1 - round), corner[1] + dy * (0.55 * round + 0.45 * (1 - round))];
+    const b = [extreme[0] - dx * 0.55, extreme[1]];
+    return fromCorner ? [...a, ...b, ...to] : [...b, ...a, ...to];
+  };
+  type Six = [number, number, number, number, number, number];
+  const lift = (six: number[], y: number, yEnd = y): Six =>
+    [six[0], six[1] + y, six[2], six[3] + y, six[4], six[5] + yEnd] as Six;
+
+  for (const side of [0, 1]) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(side * size, 0, size, size);
+    ctx.clip();
+    ctx.translate((side + 0.5) * size, size / 2);
+    const flip = side ? -1 : 1;
+    ctx.scale((size / 2) * flip, (size / 2) * -look.aspect);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    ctx.fillStyle = look.ink;
+    for (let i = 0; i < (look.lashes ?? 0); i++) {
+      const y = outer[1] + (top[1] - outer[1]) * (0.12 + 0.3 * i);
+      const x = outer[0] - (outer[0] - top[0]) * (0.02 + 0.11 * i * (1 + i * 0.4));
+      ctx.beginPath();
+      ctx.moveTo(x - 0.2, y + 0.14);
+      ctx.lineTo(x + 0.19 - i * 0.03, y + 0.1 + i * 0.07);
+      ctx.lineTo(x - 0.2, y - 0.08);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.moveTo(inner[0], inner[1]);
+    ctx.bezierCurveTo(...(quarter(inner, top, true) as Six));
+    ctx.bezierCurveTo(...(quarter(top, outer, false) as Six));
+    ctx.bezierCurveTo(...(quarter(outer, bottom, true) as Six));
+    ctx.bezierCurveTo(...(quarter(bottom, inner, false) as Six));
+    ctx.closePath();
+    ctx.strokeStyle = look.ink;
+    ctx.lineWidth = 0.075;
+    ctx.stroke();
+    ctx.fillStyle = look.white;
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+
+    const [ix, iy] = iris.at;
+    const [rx, ry] = iris.r;
+    const oval = (x: number, y: number, a: number, b: number, fill: string | CanvasGradient): void => {
+      ctx.beginPath();
+      ctx.ellipse(x, y, a, b, 0, 0, Math.PI * 2);
+      ctx.fillStyle = fill;
+      ctx.fill();
+    };
+    const grad = ctx.createLinearGradient(0, iy + ry, 0, iy - ry);
+    grad.addColorStop(0.08, iris.dark);
+    grad.addColorStop(0.5, iris.mid);
+    grad.addColorStop(0.92, iris.light);
+    oval(ix, iy, rx, ry, iris.dark);
+    oval(ix, iy - ry * 0.02, rx * 0.9, ry * 0.92, grad);
+    oval(ix, iy + ry * 0.06, pupil.r[0], pupil.r[1], pupil.color);
+    // light pooling low in the iris
+    ctx.save();
+    ctx.globalAlpha = 0.55;
+    ctx.beginPath();
+    ctx.ellipse(ix, iy - ry * 0.12, rx * 0.66, ry * 0.68, 0, Math.PI * 1.15, Math.PI * 1.85);
+    ctx.lineWidth = rx * 0.16;
+    ctx.strokeStyle = iris.light;
+    ctx.stroke();
+    ctx.restore();
+    // the lid's shadow
+    ctx.save();
+    ctx.globalAlpha = 0.28;
+    ctx.beginPath();
+    ctx.moveTo(inner[0], inner[1]);
+    ctx.bezierCurveTo(...lift(quarter(inner, top, true), -0.06));
+    ctx.bezierCurveTo(...lift(quarter(top, outer, false), -0.06, 0));
+    ctx.lineTo(1, 1.5);
+    ctx.lineTo(-1, 1.5);
+    ctx.fillStyle = look.ink;
+    ctx.fill();
+    ctx.restore();
+    // Highlights fall on the same side of both eyes.
+    const [sx, sy, sr] = shine;
+    oval(ix + sx * flip, iy + sy, sr, sr * 1.12, '#ffffff');
+    oval(ix - sx * flip * 0.95, iy - sy * 1.05, sr * 0.42, sr * 0.42, '#ffffff');
+    ctx.restore();
+
+    // upper lid: thin at the inner corner, sweeping past the outer one
+    const tip: [number, number] = [outer[0] + flick[0], outer[1] + flick[1]];
+    ctx.beginPath();
+    ctx.moveTo(inner[0] - 0.03, inner[1] - 0.02);
+    ctx.bezierCurveTo(...(quarter(inner, top, true) as Six));
+    ctx.bezierCurveTo(...(quarter(top, outer, false) as Six));
+    ctx.lineTo(tip[0], tip[1]);
+    const back = quarter(top, outer, false);
+    ctx.bezierCurveTo(back[2], back[3] + lid * 1.1, back[0], back[1] + lid, top[0], top[1] + lid);
+    const first = quarter(inner, top, true);
+    ctx.bezierCurveTo(
+      first[2],
+      first[3] + lid * 0.95,
+      first[0] - lid * 0.35,
+      first[1] + lid * 0.4,
+      inner[0] - 0.03,
+      inner[1] - 0.02
+    );
+    ctx.closePath();
+    ctx.fillStyle = look.ink;
+    ctx.fill();
+    ctx.restore();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
 
 /** Narrow eyes under a heavy lid. Units: the sheet is 2 wide and about 1.6 high, x runs outwards. */
 export function drawEyes(palette: EyePalette): THREE.CanvasTexture {
