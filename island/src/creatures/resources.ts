@@ -1597,54 +1597,53 @@ function appendCrystal(
 
 export const QUEEN_STAFF = { x: -1.0, z: 0.5, starY: 4.15, starR: 0.45 } as const;
 
+// Each third of the crown is one solid arc, so a broken third leaves a visible gap.
+// Group 2 breaks first (front right), then 1 (front left), then 0 (back).
+const CROWN_ARC_DEG = [180, 284, 76];
+
 function buildQueenCrownGeometries(asset: CreatureAsset): {
   crowns: THREE.BufferGeometry[];
+  lines: THREE.BufferGeometry[];
+  halos: THREE.BufferGeometry[];
   stumps: THREE.BufferGeometry[];
 } {
-  const groups: SkinnedPart[][] = [[], [], []];
-  const stumps: SkinnedPart[][] = [[], [], []];
-  const lens = [0.86, 0.78, 0.74, 0.8, 0.76, 0.76, 0.8, 0.74, 0.78];
-  const colors = [0x8fd8ff, 0x62b8f4, 0x449fe8, 0xb0e4ff, 0x58b0ee, 0x84d0fa, 0x3f98e4, 0xa6dfff, 0x6cc2f6];
-  const splay = 0.72;
-  const ringR = 0.28;
+  const crowns: THREE.BufferGeometry[] = [];
+  const lines: THREE.BufferGeometry[] = [];
+  const halos: THREE.BufferGeometry[] = [];
+  const stumps: THREE.BufferGeometry[] = [];
+  const lens = [0.8, 1.02, 0.82];
+  const colors = [0x9fe6ff, 0xe4faff, 0x84d8ff];
+  const splay = 0.62;
+  const ringR = 0.3;
   const baseY = 3.9;
   const cz = 0.05;
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2;
-    const ux = Math.sin(a);
-    const uz = Math.cos(a);
-    const base: Vec3 = [ux * ringR, baseY, uz * ringR + cz];
-    const dir: Vec3 = [ux * splay, 1, uz * splay];
-    const g = i % 3;
-    appendCrystal(groups[g], asset, 'head', base, dir, lens[i], 0.1, colors[i], 6);
-    appendCrystal(
-      groups[g],
-      asset,
-      'head',
-      [base[0], base[1] - 0.03, base[2]],
-      [ux * 0.35, 1, uz * 0.35],
-      0.12,
-      0.12,
-      0xd4f2ff,
-      6
-    );
-    appendCrystal(stumps[g], asset, 'head', base, dir, 0.16, 0.1, 0xb58aff, 5);
-    appendCrystal(
-      stumps[g],
-      asset,
-      'head',
-      [base[0] + ux * 0.06, base[1], base[2] + uz * 0.06],
-      [ux * 1.6, 1, uz * 1.6],
-      0.1,
-      0.055,
-      0x9c70f0,
-      5
-    );
+  for (let g = 0; g < 3; g++) {
+    const crown: SkinnedPart[] = [];
+    const line: SkinnedPart[] = [];
+    const halo: SkinnedPart[] = [];
+    const stump: SkinnedPart[] = [];
+    for (let k = 0; k < 3; k++) {
+      const a = ((CROWN_ARC_DEG[g] + (k - 1) * 31) * Math.PI) / 180;
+      const ux = Math.sin(a);
+      const uz = Math.cos(a);
+      const base: Vec3 = [ux * ringR, baseY, uz * ringR + cz];
+      // the front points stand upright so they never hang over her face
+      const lean = splay * (uz > 0 ? 1 - 1.1 * uz : 1);
+      const dir: Vec3 = [ux * lean, 1, uz * lean];
+      const foot: Vec3 = [base[0], base[1] - 0.04, base[2]];
+      const len = lens[k] * (1 - 0.5 * Math.max(0, uz));
+      appendCrystal(crown, asset, 'head', base, dir, len, 0.14, colors[k], 6);
+      appendCrystal(crown, asset, 'head', foot, [ux * 0.35, 1, uz * 0.35], 0.2, 0.17, 0xffffff, 6);
+      appendCrystal(line, asset, 'head', foot, dir, len + 0.11, 0.19, 0x0a1c52, 6);
+      appendCrystal(halo, asset, 'head', foot, dir, len + 0.22, 0.27, 0x16588c, 6);
+      appendCrystal(stump, asset, 'head', base, dir, 0.17, 0.11, 0x8a5cf0, 5);
+    }
+    crowns.push(mergeSkinned(crown, asset));
+    lines.push(mergeSkinned(line, asset));
+    halos.push(mergeSkinned(halo, asset));
+    stumps.push(mergeSkinned(stump, asset));
   }
-  return {
-    crowns: groups.map((parts) => mergeSkinned(parts, asset)),
-    stumps: stumps.map((parts) => mergeSkinned(parts, asset)),
-  };
+  return { crowns, lines, halos, stumps };
 }
 
 function buildQueenScarGeometry(asset: CreatureAsset): THREE.BufferGeometry {
@@ -1779,8 +1778,17 @@ function buildResources(id: CreatureId, loaded: LoadedCreature): SpeciesResource
     const stumpRoles: ExtraRole[] = ['queenStump0', 'queenStump1', 'queenStump2'];
     for (let g = 0; g < 3; g++) {
       const geo = addGeo(crownGeos.crowns[g]);
-      const mat = addMat(createQueenGlowMaterial({ emissive: 0.88, pulse: 0.06 }));
+      const mat = addMat(createQueenGlowMaterial({ emissive: 1.12, pulse: 0.08 }));
       extras.push({ kind: 'skinned', role: crownRoles[g], geo, mat });
+      const lineMat = addMat(createQueenGlowMaterial({ emissive: 1, pulse: 0 }));
+      lineMat.side = THREE.BackSide;
+      extras.push({ kind: 'skinned', role: crownRoles[g], geo: addGeo(crownGeos.lines[g]), mat: lineMat });
+      const haloMat = addMat(createQueenGlowMaterial({ emissive: 1.1, pulse: 0.3 }));
+      haloMat.side = THREE.BackSide;
+      haloMat.transparent = true;
+      haloMat.depthWrite = false;
+      haloMat.blending = THREE.AdditiveBlending;
+      extras.push({ kind: 'skinned', role: crownRoles[g], geo: addGeo(crownGeos.halos[g]), mat: haloMat });
       const stumpGeo = addGeo(crownGeos.stumps[g]);
       const stumpMat = addMat(createQueenGlowMaterial({ emissive: 1.5, pulse: 0.26 }));
       extras.push({ kind: 'skinned', role: stumpRoles[g], geo: stumpGeo, mat: stumpMat });

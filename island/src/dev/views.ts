@@ -25,7 +25,7 @@ import { RULE_TUNING as FROST_RULE_TUNING } from '../game/frost/tuning-rule.ts';
 import { PLAYABLES, TUNING } from '../game/tuning.ts';
 import type { WorldView } from '../core/contracts.ts';
 import type { CreatureId, CreatureView } from '../core/contracts.ts';
-import { createCreature, ensureCreatures, loadCreatures } from '../creatures/index.ts';
+import { createCreature, ensureCreatures, loadCreatures, setCreatureLighting } from '../creatures/index.ts';
 
 const params = new URLSearchParams(location.search);
 const quality: 'high' | 'low' = params.get('quality') === 'low' ? 'low' : 'high';
@@ -62,7 +62,7 @@ const focus = new THREE.Vector3();
 let zoom = 1;
 const EMBER_KIT_MODES = ['kits', 'cloak', 'hide', 'tusk', 'hop', 'boil', 'tongue'];
 const FROST_KIT_MODES = ['kits', 'snowDouble', 'glitter', 'dive', 'blizzard', 'snowball', 'huddle'];
-const FROST_BOSS_MODES = ['sentinels', 'wake', 'queen', 'crown', 'winter', 'winter-bite', 'freed'];
+const FROST_BOSS_MODES = ['sentinels', 'wake', 'spots', 'queen', 'crown', 'winter', 'winter-bite', 'freed'];
 const FROST_CURIO_FISH = FROST_CURIO.find((c) => c.kind === 'fishingHole') ?? FROST_CURIO[0]!;
 const FROST_CURIO_TENT = FROST_CURIO.find((c) => c.kind === 'woolTent') ?? FROST_CURIO[1]!;
 const FROST_MODES = [
@@ -80,6 +80,7 @@ const FROST_MODES = [
   'wall',
   'sentinels',
   'wake',
+  'spots',
   'queen',
   'crown',
   'winter',
@@ -1263,6 +1264,7 @@ function setupFrostStage(): Stub {
   const boons = new Set<string>();
   if (params.get('avalanche') === '1') boons.add('avalanche');
   const blocks: FrostBlockStub[] = [];
+  const launchSpots: { x: number; z: number; id: number }[] = [];
   const enemies: EnemyState[] = [];
   const heroes: HeroState[] = [];
   const frostKits: FrostKitState = { hares: [], trails: [], rolls: [], runs: [], huddles: [], trailTick: 1 };
@@ -1292,7 +1294,18 @@ function setupFrostStage(): Stub {
   // ---------- per-mode setup ----------
   if (mode === 'overview' || mode === 'blocks') {
     heroes.push(
-      frostHeroState('glinthare', cx - 2.9, cz + 2.3, Math.atan2(5.5, -0.8), { attackStep: 2, targetId: 103 })
+      // shot=volley: a familiar without a combo, third shot ready; shot=light: the next hit is light
+      frostHeroState(
+        params.get('shot') === 'volley' ? 'zephyrPip' : 'glinthare',
+        cx - 2.9,
+        cz + 2.3,
+        Math.atan2(5.5, -0.8),
+        {
+          attackStep: params.get('shot') === 'light' ? 0 : 2,
+          volleySeq: 2,
+          targetId: 102,
+        }
+      )
     );
     const eA = frostEnemyState(101, 'glinthare', cx + 0.5, cz - 1.6, { state: 'frozen', yaw: 0.6 });
     const eB = frostEnemyState(102, 'hushowl', cx - 0.7, cz + 0.7, { state: 'frozen', yaw: -0.4 });
@@ -1621,7 +1634,7 @@ function setupFrostStage(): Stub {
     const bx = cx + 0.9;
     const bz = cz + 4.4;
     const byaw = Math.atan2(hx - bx, hz - bz);
-    boss = makeQueenState(bx, bz, byaw);
+    boss = makeQueenState(bx, bz, params.get('face') === 'front' ? 0 : byaw);
     if (mode === 'sentinels') {
       blocks.push(
         frostBlock(531, 'sentinel', 0, cx - 3.9, cz - 0.5, { left: 0.66, radius: FROST_RULE_TUNING.sentinel.radius }),
@@ -1647,8 +1660,32 @@ function setupFrostStage(): Stub {
         const p = (t % 1.2) / 1.2;
         for (const v of lances) v.setProgress(p);
       };
-    } else if (mode === 'queen') {
+    } else if (mode === 'spots') {
       boss.crown = 2;
+      const ids = [541, 542, 543, 544];
+      const at: [number, number][] = [
+        [cx - 2.6, cz + 3.4],
+        [cx + 4.4, cz + 2.8],
+        [cx - 1.0, cz + 0.2],
+        [cx + 3.6, cz - 1.6],
+      ];
+      for (let k = 0; k < at.length; k++) {
+        const [x, z] = at[k]!;
+        blocks.push(
+          frostBlock(ids[k]!, 'sentinel', 0, x, z, {
+            left: k === 1 ? 0.2 : 0.8,
+            radius: FROST_RULE_TUNING.sentinel.radius,
+          })
+        );
+        const d = Math.hypot(x - bx, z - bz);
+        launchSpots.push({ id: ids[k]!, x: x + ((x - bx) / d) * 1.6, z: z + ((z - bz) / d) * 1.6 });
+      }
+      hero.x = launchSpots[0]!.x;
+      hero.z = launchSpots[0]!.z;
+      hero.yaw = Math.atan2(bx - hero.x, bz - hero.z);
+      hero.targetId = ids[0]!;
+    } else if (mode === 'queen') {
+      boss.crown = Number(params.get('crown') ?? 2);
       blocks.push(
         frostBlock(535, 'sentinel', 0, cx - 3.4, cz - 0.4, { left: 0.5, radius: FROST_RULE_TUNING.sentinel.radius }),
         frostBlock(536, 'sentinel', 0, cx + 2.6, cz - 1.1, { left: 0.22, radius: FROST_RULE_TUNING.sentinel.radius })
@@ -1940,6 +1977,7 @@ function setupFrostStage(): Stub {
     },
     rule: {
       blocks,
+      launchSpots,
       sigh,
       wall,
       snowman,
@@ -1993,6 +2031,7 @@ function setupFrostStage(): Stub {
     }
     if (boss) {
       const view = createCreature('frostQueen');
+      view.setBlight(mode === 'freed' ? 0 : 1);
       const scale = TUNING.visual.enemyScale;
       view.root.scale.setScalar(scale);
       scene.add(view.root);
@@ -2007,6 +2046,7 @@ const def1 = CAVE_ISLET_DEFS[1]!;
 const c1 = { x: def1.x, z: def1.z };
 
 if (frostStage) {
+  setCreatureLighting('frost');
   stub = setupFrostStage();
 } else if (emberStage) {
   stub = setupEmberStage();

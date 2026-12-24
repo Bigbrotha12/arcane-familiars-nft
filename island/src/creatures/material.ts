@@ -309,18 +309,33 @@ void main() {
   bool queen = uQueenDress > 0.5;
   float tint = uBlight * (furnace ? 0.3 : queen ? 0.0 : 1.0);
   float queenBody = 1.0;
-  float queenBlight = 0.0;
+  float queenPale = 0.0;
 
   if (queen) {
-    // The Queen's face, hair and collar stay clear while the gown and bodice freeze dark.
+    // Head, hair and collar stay pale ice while the gown freezes blue-violet: the fight needs her shape readable.
     float headDist = length(vec3(vBindPos.x / 0.52, (vBindPos.y - 3.64) / 0.56, (vBindPos.z - 0.02) / 0.46));
     float headClear = 1.0 - smoothstep(0.82, 1.02, headDist);
-    float backClear =
-      smoothstep(-0.2, -0.32, vBindPos.z) * smoothstep(2.0, 2.3, vBindPos.y) * (1.0 - smoothstep(0.64, 0.86, abs(vBindPos.x))) * (1.0 - smoothstep(3.9, 4.12, vBindPos.y));
-    queenBody = 1.0 - max(headClear, backClear);
-    queenBlight = clamp(uBlight, 0.0, 1.0) * queenBody;
-    vec3 darkIce = base * vec3(0.16, 0.12, 0.36) + vec3(0.008, 0.004, 0.03);
-    base = mix(base, darkIce, queenBlight);
+    float hair = smoothstep(-0.1, -0.24, vBindPos.z) * smoothstep(1.95, 2.1, vBindPos.y) * smoothstep(0.5, 0.58, vColor.r) * (1.0 - smoothstep(0.76, 0.86, abs(vBindPos.x)));
+    float collar =
+      smoothstep(2.8, 2.92, vBindPos.y) * max(smoothstep(-0.08, -0.18, vBindPos.z), smoothstep(0.34, 0.42, abs(vBindPos.x)));
+    queenPale = max(max(headClear, hair), collar);
+    queenBody = 1.0 - queenPale;
+
+    float lum = dot(base, vec3(0.3, 0.5, 0.2));
+    vec3 gown = mix(vec3(0.045, 0.035, 0.26), vec3(0.17, 0.22, 0.7), smoothstep(0.05, 0.62, lum));
+    float y = vBindPos.y;
+    if (y < 2.2) {
+      float lo = y < 0.98 ? 0.42 : y < 1.5 ? 0.98 : 1.5;
+      float k = clamp((y - lo) / (y < 1.5 ? 0.54 : 0.7), 0.0, 1.0);
+      gown = mix(gown, vec3(0.5, 0.72, 1.0), (1.0 - smoothstep(0.14, 0.3, k)) * 0.85);
+      if (y < 1.5) gown *= 1.0 - 0.52 * smoothstep(0.62, 0.95, k);
+    }
+    base = mix(base, gown, clamp(uBlight, 0.0, 1.0) * queenBody);
+    base = mix(base, vec3(0.62, 0.78, 1.0), 0.7 * headClear * smoothstep(0.05, 0.2, vBindPos.z) * (1.0 - smoothstep(3.85, 3.95, y)));
+
+    vec3 hairCol = mix(vec3(0.008, 0.035, 0.24), vec3(0.38, 0.62, 1.0), smoothstep(2.3, 3.9, y));
+    hairCol *= 0.84 + 0.16 * smoothstep(-0.5, 0.5, sin(vBindPos.x * 36.0 + sin(y * 3.4) * 1.5));
+    base = mix(base, hairCol, hair * (1.0 - 0.7 * clamp(uQueenFreed, 0.0, 1.0)));
   } else {
     // blight: sickly violet desaturation
     float lum = dot(base, vec3(0.3, 0.5, 0.2));
@@ -338,11 +353,9 @@ void main() {
     float fine = abs(n2 - 0.5) * 2.0;
     if (queen) {
       float qridge = abs(fbm3(vBindPos * 1.9 + 3.1) - 0.5) * 2.0;
-      float qzone = smoothstep(0.49, 0.63, fbm3(vBindPos * 0.85 + 11.0));
-      float qfine = abs(vnoise(vBindPos * 6.4 + 9.0) - 0.5) * 2.0;
-      float qline = (1.0 - smoothstep(0.0, 0.05, qridge)) * qzone + 0.55 * (1.0 - smoothstep(0.0, 0.035, qfine)) * qzone;
-      crackMask = clamp(qline, 0.0, 1.0) * smoothstep(0.08, 0.65, uBlight) * queenBody;
-      base = mix(base, vec3(0.12, 0.045, 0.3), crackMask * 0.85);
+      float qzone = smoothstep(0.45, 0.6, fbm3(vBindPos * 0.85 + 11.0)) * (1.0 - smoothstep(0.95, 1.45, vBindPos.y));
+      crackMask = (1.0 - smoothstep(0.0, 0.035, qridge)) * qzone * smoothstep(0.08, 0.65, uBlight) * queenBody;
+      base = mix(base, vec3(0.2, 0.05, 0.45), crackMask * 0.85);
     } else {
       float line = (1.0 - smoothstep(0.0, 0.075, ridge)) + 0.5 * (1.0 - smoothstep(0.0, 0.05, fine));
       if (furnace) line = 0.85 * (1.0 - smoothstep(0.0, 0.034, ridge));
@@ -374,8 +387,10 @@ void main() {
 
   if (queen) {
     float qpulse = 0.82 + 0.18 * sin(uTime * 3.0 + vBindPos.y * 4.5 + vBindPos.z * 3.0);
-    col += vec3(0.62, 0.3, 1.0) * crackMask * 1.18 * qpulse;
-    col += vec3(0.3, 0.2, 0.72) * queenBlight * fres * 0.22;
+    col += vec3(0.55, 0.22, 1.0) * crackMask * 0.7 * qpulse;
+    float cool = 1.0 - clamp(uQueenFreed, 0.0, 1.0);
+    col *= mix(vec3(1.0), vec3(0.82, 0.94, 1.12), cool * mix(0.55, 1.0, queenPale));
+    col += vec3(0.16, 0.48, 0.95) * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.4) * queenPale * cool * 0.45 * smoothstep(2.5, 3.5, vBindPos.y);
   } else {
     col += vec3(1.0, 0.2, 0.62) * tint * fres * 0.55;
     col += vec3(0.5, 0.1, 0.42) * tint * (0.12 + 0.08 * sin(uTime * 3.2 + vWorldPos.y * 3.0)) * (0.45 + fres);

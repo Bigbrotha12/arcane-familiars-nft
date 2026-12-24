@@ -7,6 +7,7 @@ import { QUEEN_TUNING } from '../game/frost/tuning-enemies.ts';
 import { manualAimFrame, nextHitHeavy } from '../game/frost/blocks.ts';
 import { FROST_BRIDGES, FROST_ECHO, FROST_ISLET_DEFS, FROST_SNOWMAN, FROST_WALL } from '../world/frost/layout.ts';
 import { mulberry32 } from '../game/util.ts';
+import { PLAYABLES } from '../game/tuning.ts';
 import { EmberPuffField, EmberRingPool } from '../vfx/ember.ts';
 import {
   ColorWriter,
@@ -35,7 +36,10 @@ const TRAIL_MAX_PTS = 28;
 const TRAIL_FADE = 2.0;
 const MAX_STREAKS = 96;
 const MAX_ARROWS = 5;
-const SENTINEL_SCALE = 0.8;
+const SENTINEL_SCALE = 0.7;
+const MAX_GUIDES = MAX_SENT + 6;
+const SPOT_RADIUS = 0.86;
+const SPOT_STAND_DIST = 0.95;
 
 interface CurioLike {
   kind: 'fishingHole' | 'woolTent' | null;
@@ -66,8 +70,15 @@ interface QueenLike extends BossState {
   winter?: WinterLike;
 }
 
+interface LaunchSpot {
+  x: number;
+  z: number;
+  id: number;
+}
+
 interface FrostRuleLike {
   blocks?: readonly BlockView[];
+  launchSpots?: readonly LaunchSpot[];
   sigh?: SighView;
   wall?: { state: 'whole' | 'broken'; t: number };
   snowman?: { present: boolean; x: number; z: number; radius: number; respawnT: number };
@@ -479,6 +490,7 @@ attribute vec4 iSlide;
 attribute vec4 iGlow;
 uniform float uTime;
 uniform float uHull;
+uniform float uSent;
 varying vec3 vNormalW;
 varying vec3 vWorld;
 varying vec3 vLocal;
@@ -518,7 +530,7 @@ void main() {
   p.y -= (1.0 - min(grow, 1.0)) * 0.25;
   vec3 wp = p + iPos;
   if (uHull > 0.5) {
-    wp += normalize(n) * (0.05 + 0.06 * sxz);
+    wp += normalize(n) * (0.05 + 0.06 * sxz) * (1.0 + 0.12 * uSent);
   }
   vWorld = wp;
   vNormalW = n;
@@ -533,12 +545,14 @@ void main() {
 
 const ICE_HULL_FRAG = /* glsl */ `
 precision highp float;
+uniform float uSent;
 varying vec3 vNormalW;
 varying vec4 vState;
 void main() {
   if (vState.x < 0.02) discard;
   vec3 N = normalize(vNormalW);
   vec3 col = mix(vec3(0.018, 0.10, 0.32), vec3(0.045, 0.25, 0.56), smoothstep(0.05, 0.85, N.y));
+  col = mix(col, vec3(0.006, 0.018, 0.12), uSent);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -548,6 +562,7 @@ void main() {
 const ICE_FRAG = /* glsl */ `
 precision highp float;
 uniform float uTime;
+uniform float uSent;
 varying vec3 vNormalW;
 varying vec3 vWorld;
 varying vec3 vLocal;
@@ -581,13 +596,16 @@ void main() {
   vec3 pale = vec3(0.64, 0.88, 0.99);
   vec3 mid = vec3(0.26, 0.62, 0.92);
   vec3 deep = vec3(0.055, 0.26, 0.62);
+  pale = mix(pale, vec3(0.2, 0.48, 0.86), uSent);
+  mid = mix(mid, vec3(0.045, 0.2, 0.62), uSent);
+  deep = mix(deep, vec3(0.012, 0.05, 0.3), uSent);
   vec3 col = mix(deep, mid, smoothstep(-0.55, 0.12, ndl));
   col = mix(col, pale, smoothstep(0.02, 0.78, ndl));
   col *= 0.84 + 0.28 * vFacet;
 
   // white bevel along the chamfered top edges
   float bev = smoothstep(0.32, 0.86, vBevel);
-  col = mix(col, vec3(0.97, 1.0, 1.0), bev * 0.86);
+  col = mix(col, vec3(0.97, 1.0, 1.0), bev * (0.86 - 0.32 * uSent));
 
   // slow polish sheen sliding across the facets
   float sheen = pow(clamp(0.5 + 0.5 * sin(vLocal.y * 6.0 + vLocal.x * 2.4 + vLocal.z * 2.0 - uTime * 0.6), 0.0, 1.0), 6.0);
@@ -629,7 +647,7 @@ void main() {
   }
 
   // violet glow rising from the feet while sentinels are about to wake
-  float outA = alpha * clamp(0.5 + fres * 0.3 + bev * 0.34 + crackLine * 0.3, 0.0, 0.94);
+  float outA = alpha * clamp(0.5 + 0.42 * uSent + fres * 0.3 + bev * 0.34 + crackLine * 0.3, 0.0, 0.94);
   float wake = clamp(vGlow.x, 0.0, 1.0);
   if (wake > 0.001) {
     float reach = 0.35 + 2.0 * wake;
@@ -1003,52 +1021,36 @@ const ARROW_VERT = /* glsl */ `
 attribute vec3 iPos;
 attribute vec4 iDirA;
 attribute vec4 iScale;
+uniform float uTime;
 varying vec2 vUv;
 varying float vAlpha;
-varying float vPhase;
 void main() {
   vec2 dir = iDirA.xy;
   vec2 perp = vec2(-dir.y, dir.x);
-  vec2 xz = iPos.xz + perp * (position.x * iScale.x) + dir * (position.z * iScale.y);
+  float drift = fract(uTime * 0.55 + iScale.z * 0.37);
+  vec2 xz = iPos.xz + perp * (position.x * iScale.x) + dir * (position.z * iScale.y + (drift - 0.5) * iScale.y * 2.4);
   vUv = vec2(position.x, position.z);
-  vAlpha = iDirA.z;
-  vPhase = iScale.z;
+  vAlpha = iDirA.z * smoothstep(0.0, 0.18, drift) * (1.0 - smoothstep(0.82, 1.0, drift));
   gl_Position = projectionMatrix * viewMatrix * vec4(xz.x, iPos.y, xz.y, 1.0);
 }
 `;
 
 const ARROW_FRAG = /* glsl */ `
 precision highp float;
-uniform float uTime;
 varying vec2 vUv;
 varying float vAlpha;
-varying float vPhase;
-float chev(float x, float z, float tipZ) {
-  float y = tipZ - x * 1.32;
-  float d = abs(z - y) / 1.72;
-  return 1.0 - smoothstep(0.05, 0.13, d);
+float chev(vec2 p, float tipZ) {
+  return abs(p.y - (tipZ - abs(p.x) * 0.9)) / 1.35;
 }
 void main() {
-  float x = abs(vUv.x);
-  float z = vUv.y;
-  float side = 1.0 - smoothstep(0.58, 0.8, x);
-  float ends = 1.0 - smoothstep(0.86, 1.0, abs(z));
-  float pulse = 0.62 + 0.38 * sin(uTime * 3.6 - z * 2.0 + vPhase * 5.0);
-  float flow = 0.09 * sin(uTime * 2.4 + vPhase * 6.0);
-  float c1 = chev(x, z + flow, 0.42);
-  float c2 = chev(x, z + flow, -0.36) * 0.72;
-  float c = max(c1, c2);
-  float halo = 0.0;
-  for (int i = 0; i < 2; i++) {
-    float tip = i == 0 ? 0.42 : -0.36;
-    float y = tip - x * 1.32;
-    float d = abs(z + flow - y) / 1.72;
-    halo = max(halo, exp(-d * d * 46.0) * 0.22);
-  }
-  float a = (c * 0.86 + halo) * side * ends * pulse * vAlpha;
+  float d = min(chev(vUv, 0.82), chev(vUv, 0.05));
+  float side = 1.0 - smoothstep(0.8, 0.9, abs(vUv.x));
+  float core = (1.0 - smoothstep(0.13, 0.17, d)) * (1.0 - smoothstep(0.72, 0.8, abs(vUv.x)));
+  float edge = (1.0 - smoothstep(0.23, 0.28, d)) * side;
+  float a = max(core * 0.9, edge * 0.8) * vAlpha;
   if (a < 0.008) discard;
-  vec3 col = mix(vec3(0.5, 0.82, 1.0), vec3(0.95, 1.0, 1.0), c);
-  gl_FragColor = vec4(col, clamp(a, 0.0, 0.86));
+  vec3 col = mix(vec3(0.015, 0.09, 0.42), vec3(0.93, 0.99, 1.0), core);
+  gl_FragColor = vec4(col, a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
@@ -1072,20 +1074,22 @@ varying vec2 vUv;
 void main() {
   float across = (vUv.x - 0.5) * 2.0;
   float along = vUv.y;
-  float march = fract(along * 9.0 - uTime * 1.35);
-  float rail = 1.0 - smoothstep(0.42, 0.72, abs(across));
-  float dot = 1.0 - smoothstep(0.1, 0.26, abs(march - 0.5));
-  float shaft = smoothstep(0.02, 0.1, along) * (1.0 - smoothstep(0.78, 0.88, along));
-  float aDot = rail * dot * shaft;
-  // arrowhead chevron pointing to the slide direction at the tip
+  float march = fract(along * 7.0 - uTime * 1.2);
+  float d = length(vec2(across * 1.35, (march - 0.5) * 2.2));
+  float shaft = smoothstep(0.02, 0.1, along) * (1.0 - smoothstep(0.76, 0.84, along));
+  float core = (1.0 - smoothstep(0.34, 0.44, d)) * shaft;
+  float rim = (1.0 - smoothstep(0.6, 0.72, d)) * shaft;
+  // arrowhead at the tip
   float hz = (along - 0.86) / 0.14;
   float arm = abs(hz - (1.0 - abs(across) * 0.95) * 0.9);
-  float chev = (1.0 - smoothstep(0.1, 0.24, arm)) * step(0.0, hz) * step(hz, 1.08);
-  chev *= 1.0 - smoothstep(0.72, 0.98, abs(across));
-  float a = max(aDot * 0.85, chev * 0.95) * uAlpha;
+  float inHead = step(-0.15, hz) * step(hz, 1.15) * (1.0 - smoothstep(0.85, 1.0, abs(across)));
+  core = max(core, (1.0 - smoothstep(0.14, 0.22, arm)) * inHead);
+  rim = max(rim, (1.0 - smoothstep(0.34, 0.42, arm)) * inHead);
+  float bright = smoothstep(0.6, 1.0, uAlpha);
+  float a = max(core, rim * 0.8) * uAlpha;
   if (a < 0.008) discard;
-  vec3 col = mix(vec3(0.16, 0.52, 0.95), vec3(0.88, 0.98, 1.0), max(chev, dot * rail));
-  gl_FragColor = vec4(col, clamp(a, 0.0, 0.92));
+  vec3 col = mix(vec3(0.02, 0.12, 0.5), mix(vec3(0.3, 0.66, 1.0), vec3(1.0), bright), core);
+  gl_FragColor = vec4(col, a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
@@ -1124,6 +1128,118 @@ void main() {
   float a = glow * vDims.y * pulse;
   if (a < 0.006) discard;
   gl_FragColor = vec4(vColor * (0.96 + 0.22 * glow), clamp(a, 0.0, 0.92));
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
+`;
+
+// --- sentinel rings, launch spots and aim lines ---
+
+const GUIDE_VERT = /* glsl */ `
+attribute vec3 iPos;
+attribute vec4 iDir;
+attribute vec4 iParams;
+varying vec2 vLocal;
+varying vec4 vParams;
+varying vec2 vSize;
+void main() {
+  vec2 dir = iDir.xy;
+  vec2 perp = vec2(-dir.y, dir.x);
+  vec2 half_ = iDir.zw;
+  vec2 local = position.xz * half_;
+  vec2 xz = iPos.xz + perp * local.x + dir * local.y;
+  vLocal = local;
+  vSize = half_;
+  vParams = iParams;
+  gl_Position = projectionMatrix * viewMatrix * vec4(xz.x, iPos.y, xz.y, 1.0);
+}
+`;
+
+const GUIDE_FRAG = /* glsl */ `
+precision highp float;
+uniform float uTime;
+varying vec2 vLocal;
+varying vec4 vParams;
+varying vec2 vSize;
+float ell(vec2 p, vec2 c, vec2 r) {
+  return (length((p - c) / r) - 1.0) * min(r.x, r.y);
+}
+float paw(vec2 p) {
+  float d = ell(p, vec2(0.0, -0.05), vec2(0.1, 0.085));
+  d = min(d, ell(p, vec2(-0.11, 0.08), vec2(0.042, 0.052)));
+  d = min(d, ell(p, vec2(0.0, 0.125), vec2(0.044, 0.056)));
+  d = min(d, ell(p, vec2(0.11, 0.08), vec2(0.042, 0.052)));
+  return d;
+}
+void main() {
+  float kind = vParams.x;
+  float fill = vParams.y;
+  float bright = vParams.z;
+  vec3 col;
+  float a;
+  if (kind < 0.5) {
+    float r = length(vLocal) / vSize.x;
+    if (r > 1.0) discard;
+    float wake = step(0.001, fill);
+    float band = smoothstep(0.68, 0.73, r) * (1.0 - smoothstep(0.93, 0.99, r));
+    float disc = (1.0 - smoothstep(0.6, 0.72, r)) * 0.3;
+    // the ring winds full clockwise while they wake
+    float turn = fract(atan(vLocal.x, vLocal.y) / 6.28318 + 0.5);
+    float done = wake * step(turn, fill);
+    float pulse = 1.0 - 0.15 * wake * (0.5 + 0.5 * sin(uTime * 9.0));
+    col = mix(vec3(0.015, 0.07, 0.4), vec3(0.62, 0.4, 0.95), wake);
+    col = mix(col, vec3(0.3, 0.02, 0.72), done * band);
+    a = max(band * (0.92 - 0.3 * wake + 0.33 * done), disc + wake * fill * disc) * pulse;
+  } else if (kind < 1.5) {
+    float s = vSize.x;
+    vec2 p = vLocal / s;
+    float r = length(p);
+    float ring = 1.0 - smoothstep(0.06, 0.09, abs(r - 0.86));
+    float edge = 1.0 - smoothstep(0.11, 0.14, abs(r - 0.86));
+    float d = min(paw((p - vec2(-0.24, -0.18)) / 1.55), paw((p - vec2(0.24, 0.2)) / 1.55)) * 1.55;
+    float pad = 1.0 - smoothstep(-0.012, 0.012, d);
+    float padEdge = 1.0 - smoothstep(0.03, 0.055, d);
+    float gold = max(ring, pad);
+    float dark = max(edge, padEdge);
+    float glow = (1.0 - smoothstep(0.2, 1.0, r)) * (0.12 + 0.3 * bright);
+    col = mix(vec3(0.36, 0.14, 0.0), mix(vec3(1.0, 0.55, 0.03), vec3(1.0, 0.82, 0.25), bright), gold);
+    col = mix(vec3(1.0, 0.7, 0.15), col, max(gold, dark));
+    a = max(max(gold, dark * 0.75) * (0.8 + 0.2 * bright), glow);
+  } else {
+    float across = abs(vLocal.x) / vSize.x;
+    float along = vLocal.y + vSize.y;
+    float m = fract(along * 2.4 - uTime * (0.5 + bright));
+    float dot_ = length(vec2(across * 0.9, (m - 0.5) * 2.6));
+    float core = 1.0 - smoothstep(0.55, 0.72, dot_);
+    float rim = 1.0 - smoothstep(0.85, 1.0, dot_);
+    float ends = smoothstep(0.0, 0.3, along) * smoothstep(0.0, 0.3, vSize.y * 2.0 - along);
+    col = mix(vec3(0.3, 0.12, 0.0), mix(vec3(1.0, 0.62, 0.05), vec3(1.0, 0.86, 0.3), bright), core);
+    a = rim * ends * (0.38 + 0.57 * bright);
+  }
+  if (a < 0.008) discard;
+  gl_FragColor = vec4(col, a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
+`;
+
+// --- heavy-shot glint ---
+
+const GLINT_FRAG = /* glsl */ `
+precision highp float;
+uniform float uTime;
+varying vec2 vUv;
+void main() {
+  vec2 p = (vUv - 0.5) * 2.0;
+  float a_ = uTime * 1.8;
+  p = mat2(cos(a_), sin(a_), -sin(a_), cos(a_)) * p;
+  vec2 q = abs(p);
+  float star = sqrt(q.x) + sqrt(q.y);
+  float core = 1.0 - smoothstep(0.72, 0.84, star);
+  float rim = 1.0 - smoothstep(0.92, 1.06, star);
+  if (rim < 0.01) discard;
+  vec3 col = mix(vec3(0.02, 0.14, 0.55), vec3(1.0, 0.98, 0.82), core);
+  gl_FragColor = vec4(col, rim);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
@@ -2313,7 +2429,7 @@ export function createFrostViews(deps: ViewDeps): StageViews {
 
   // --- ice blocks and sentinels ---
   const iceMat = new THREE.ShaderMaterial({
-    uniforms: { uTime, uHull: { value: 0 } },
+    uniforms: { uTime, uHull: { value: 0 }, uSent: { value: 0 } },
     vertexShader: ICE_VERT,
     fragmentShader: ICE_FRAG,
     transparent: true,
@@ -2322,7 +2438,7 @@ export function createFrostViews(deps: ViewDeps): StageViews {
     side: THREE.FrontSide,
   });
   const hullMat = new THREE.ShaderMaterial({
-    uniforms: { uTime, uHull: { value: 1 } },
+    uniforms: { uTime, uHull: { value: 1 }, uSent: { value: 0 } },
     vertexShader: ICE_VERT,
     fragmentShader: ICE_HULL_FRAG,
     transparent: false,
@@ -2330,6 +2446,10 @@ export function createFrostViews(deps: ViewDeps): StageViews {
     depthTest: true,
     side: THREE.BackSide,
   });
+  const sentMat = iceMat.clone();
+  sentMat.uniforms = { uTime, uHull: { value: 0 }, uSent: { value: 1 } };
+  const sentHullMat = hullMat.clone();
+  sentHullMat.uniforms = { uTime, uHull: { value: 1 }, uSent: { value: 1 } };
   const blocksIce = makeIceInst(buildBlockGeometry(), iceMat, MAX_BLOCKS);
   blocksIce.mesh.name = 'frost_blocks';
   blocksIce.mesh.renderOrder = 3.2;
@@ -2337,11 +2457,11 @@ export function createFrostViews(deps: ViewDeps): StageViews {
   const blocksHull = makeIceInst(buildBlockGeometry(), hullMat, MAX_BLOCKS);
   blocksHull.mesh.renderOrder = 3.1;
   root.add(blocksHull.mesh);
-  const sentIce = makeIceInst(buildSentinelGeometry(), iceMat, MAX_SENT);
+  const sentIce = makeIceInst(buildSentinelGeometry(), sentMat, MAX_SENT);
   sentIce.mesh.name = 'frost_sentinels';
   sentIce.mesh.renderOrder = 3.2;
   root.add(sentIce.mesh);
-  const sentHull = makeIceInst(buildSentinelGeometry(), hullMat, MAX_SENT);
+  const sentHull = makeIceInst(buildSentinelGeometry(), sentHullMat, MAX_SENT);
   sentHull.mesh.renderOrder = 3.1;
   root.add(sentHull.mesh);
 
@@ -2708,6 +2828,71 @@ export function createFrostViews(deps: ViewDeps): StageViews {
   arrowInst.mesh.renderOrder = 0.74;
   arrowInst.mesh.visible = false;
   root.add(arrowInst.mesh);
+
+  // --- sentinel rings, launch spots and aim lines ---
+  const guideMat = new THREE.ShaderMaterial({
+    uniforms: { uTime },
+    vertexShader: GUIDE_VERT,
+    fragmentShader: GUIDE_FRAG,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const guideInst = makeInstanced(
+    buildFlatUnit(),
+    guideMat,
+    [
+      ['iPos', 3],
+      ['iDir', 4],
+      ['iParams', 4],
+    ],
+    MAX_GUIDES
+  );
+  guideInst.mesh.name = 'frost_guides';
+  guideInst.mesh.renderOrder = 0.9;
+  root.add(guideInst.mesh);
+  const guPos = guideInst.attrs.iPos!.array as Float32Array;
+  const guDir = guideInst.attrs.iDir!.array as Float32Array;
+  const guPar = guideInst.attrs.iParams!.array as Float32Array;
+  let guideCursor = 0;
+  const addGuide = (
+    kind: number,
+    x: number,
+    z: number,
+    dirX: number,
+    dirZ: number,
+    halfW: number,
+    halfL: number,
+    fill: number,
+    bright: number
+  ): void => {
+    if (guideCursor >= MAX_GUIDES) return;
+    const i = guideCursor++;
+    guPos[i * 3] = x;
+    guPos[i * 3 + 1] = world.heightAt(x, z) + 0.05 + i * 0.001;
+    guPos[i * 3 + 2] = z;
+    guDir[i * 4] = dirX;
+    guDir[i * 4 + 1] = dirZ;
+    guDir[i * 4 + 2] = halfW;
+    guDir[i * 4 + 3] = halfL;
+    guPar[i * 4] = kind;
+    guPar[i * 4 + 1] = fill;
+    guPar[i * 4 + 2] = bright;
+  };
+
+  const glintMat = new THREE.ShaderMaterial({
+    uniforms: { uTime, uPos: { value: new THREE.Vector3() }, uSize: { value: new THREE.Vector2(0.6, 0.6) } },
+    vertexShader: ORB_VERT,
+    fragmentShader: GLINT_FRAG,
+    transparent: true,
+    depthWrite: false,
+  });
+  const glintMesh = new THREE.Mesh(buildVerticalQuad(), glintMat);
+  glintMesh.name = 'frost_heavy_glint';
+  glintMesh.frustumCulled = false;
+  glintMesh.renderOrder = 3.4;
+  glintMesh.visible = false;
+  root.add(glintMesh);
 
   // --- heavy hit slide arrow ---
   const dotsMat = new THREE.ShaderMaterial({
@@ -3324,6 +3509,11 @@ export function createFrostViews(deps: ViewDeps): StageViews {
           addGlow(block.x, block.z, block.radius * 2.7, 0.56, 0.34, 1.0, sentGlow * 0.62, block.id * 0.7);
         }
       }
+      if (block.kind === 'sentinel' && block.state === 'rest') {
+        const waking = clamp(1 - left / 0.6, 0, 1);
+        const r = block.radius * 2.0;
+        addGuide(0, block.x, block.z, 0, 1, r, r, waking, 0);
+      }
       if (block.state === 'slide') {
         if (!tr.launched) {
           tr.launched = true;
@@ -3661,8 +3851,8 @@ export function createFrostViews(deps: ViewDeps): StageViews {
         arDir[o4 + 1] = dz;
         arDir[o4 + 2] = arrowAlpha * (0.86 + 0.14 * Math.sin(i * 1.7));
         arDir[o4 + 3] = i * 0.37;
-        arScale[o4] = def.radius * 0.09;
-        arScale[o4 + 1] = def.radius * 0.115;
+        arScale[o4] = def.radius * 0.1;
+        arScale[o4 + 1] = def.radius * 0.11;
         arScale[o4 + 2] = i * 1.31;
         arScale[o4 + 3] = 0;
       }
@@ -4215,18 +4405,21 @@ export function createFrostViews(deps: ViewDeps): StageViews {
     }
   };
 
+  // view stubs may lack the full game object
+  const heavyNext = (game: GameLike): boolean => {
+    try {
+      return nextHitHeavy(game as unknown as Game);
+    } catch {
+      return false;
+    }
+  };
+
   const syncDots = (game: GameLike, rule: FrostRuleLike | null): void => {
     dotsMesh.visible = false;
     if (!rule || !rule.blocks) return;
     const hero = activeHero(game);
     if (!hero || game.mode === 'paused' || game.mode === 'defeat' || game.mode === 'victory') return;
-    let heavy: boolean;
-    try {
-      heavy = nextHitHeavy(game as unknown as Game);
-    } catch {
-      heavy = false;
-    }
-    if (!heavy) return;
+    const heavy = heavyNext(game);
     const targetId = Number.isFinite(hero.targetId) ? hero.targetId : -1;
     let block: BlockView | null = null;
     for (let i = 0; i < rule.blocks.length; i++) {
@@ -4301,8 +4494,68 @@ export function createFrostViews(deps: ViewDeps): StageViews {
     dotsMesh.position.set(block.x + dx * startOff, gy + 0.085, block.z + dz * startOff);
     dotsMesh.rotation.set(0, Math.atan2(dx, dz), 0);
     dotsMesh.scale.set(Math.max(1.05, block.radius * 1.45), 1, 4.1);
-    dotsMat.uniforms.uAlpha!.value = 0.92;
+    dotsMat.uniforms.uAlpha!.value = heavy ? 1.0 : 0.6;
     dotsMesh.visible = true;
+  };
+
+  const spotPick: (LaunchSpot | null)[] = [null, null, null];
+  const spotDist = [0, 0, 0];
+
+  const syncSpots = (game: GameLike, rule: FrostRuleLike | null): void => {
+    const spots = rule?.launchSpots;
+    const boss = game.boss;
+    const hero = activeHero(game);
+    if (!spots || spots.length === 0 || !boss || !hero) return;
+    let n = 0;
+    for (let i = 0; i < spots.length; i++) {
+      const s = spots[i]!;
+      const d = Math.hypot(s.x - hero.x, s.z - hero.z);
+      let k = n;
+      while (k > 0 && d < spotDist[k - 1]!) {
+        if (k < spotPick.length) {
+          spotPick[k] = spotPick[k - 1]!;
+          spotDist[k] = spotDist[k - 1]!;
+        }
+        k--;
+      }
+      if (k < spotPick.length) {
+        spotPick[k] = s;
+        spotDist[k] = d;
+        if (n < spotPick.length) n++;
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      const s = spotPick[i]!;
+      const bright = spotDist[i]! < SPOT_STAND_DIST ? 1 : 0;
+      const dx = boss.x - s.x;
+      const dz = boss.z - s.z;
+      const l = Math.hypot(dx, dz);
+      if (l < 0.1) continue;
+      const ux = dx / l;
+      const uz = dz / l;
+      const from = SPOT_RADIUS;
+      const to = Math.max(from, l - boss.radius * 0.7);
+      const mid = (from + to) * 0.5;
+      addGuide(2, s.x + ux * mid, s.z + uz * mid, ux, uz, 0.13, (to - from) * 0.5, 0, bright);
+      addGuide(1, s.x, s.z, ux, uz, SPOT_RADIUS, SPOT_RADIUS, 0, bright);
+    }
+  };
+
+  const syncGlint = (game: GameLike): void => {
+    glintMesh.visible = false;
+    const hero = activeHero(game);
+    if (!hero || game.mode === 'paused' || game.mode === 'defeat' || game.mode === 'victory') return;
+    if (hero.down || PLAYABLES[hero.id].combo.length > 1) return;
+    if (!heavyNext(game)) return;
+    const yaw = hero.yaw ?? 0;
+    const a = time * 7;
+    const side = Math.cos(a) * 0.42;
+    (glintMat.uniforms.uPos!.value as THREE.Vector3).set(
+      hero.x + Math.sin(yaw) * 0.55 + Math.cos(yaw) * side,
+      world.heightAt(hero.x, hero.z) + (hero.y ?? 0) + 0.7 + Math.sin(a) * 0.3,
+      hero.z + Math.cos(yaw) * 0.55 - Math.sin(yaw) * side
+    );
+    glintMesh.visible = true;
   };
 
   const flushGlows = (): void => {
@@ -4349,6 +4602,9 @@ export function createFrostViews(deps: ViewDeps): StageViews {
     streakInst.mesh.visible = false;
     arrowInst.mesh.visible = false;
     dotsMesh.visible = false;
+    guideInst.geo.instanceCount = 0;
+    guideInst.mesh.visible = false;
+    glintMesh.visible = false;
     winterMesh.visible = false;
     sunriseMesh.visible = false;
     snowmanRoot.visible = false;
@@ -4407,6 +4663,7 @@ export function createFrostViews(deps: ViewDeps): StageViews {
       root.visible = true;
       glowCursor = 0;
       shadowCursor = 0;
+      guideCursor = 0;
       const ruleRaw = g.rule as unknown;
       const rule =
         ruleRaw && typeof ruleRaw === 'object' && Array.isArray((ruleRaw as FrostRuleLike).blocks)
@@ -4421,6 +4678,15 @@ export function createFrostViews(deps: ViewDeps): StageViews {
       syncCurios(g, rule, dt, ac);
       syncEcho(g, dt);
       syncDots(g, rule);
+      syncSpots(g, rule);
+      syncGlint(g);
+      guideInst.geo.instanceCount = guideCursor;
+      guideInst.mesh.visible = guideCursor > 0;
+      if (guideCursor > 0) {
+        guideInst.attrs.iPos!.needsUpdate = true;
+        guideInst.attrs.iDir!.needsUpdate = true;
+        guideInst.attrs.iParams!.needsUpdate = true;
+      }
       updateChunks(dt);
       trails.update(dt, time, world);
       flushGlows();

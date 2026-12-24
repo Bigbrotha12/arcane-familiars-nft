@@ -2504,3 +2504,31 @@
     overflow: visible;
   }
 }
+
+/* At a boss the hint sits right under the boss bar, clear of the boss and the familiar. */
+.af-ui:has([data-testid='hud-boss-bar']:not([hidden])) .hint-layer {
+  top: calc(clamp(10px, 1.8vh, 20px) + 82px);
+  bottom: auto !important;
+  align-items: flex-start;
+}
+.af-ui.is-touch:has([data-testid='hud-boss-bar']:not([hidden])) .hint-layer {
+  top: calc(env(safe-area-inset-top, 0px) + 62px);
+}
+@media (min-width: 2200px) {
+  .af-ui:not(.is-touch):has([data-testid='hud-boss-bar']:not([hidden])) .hint-layer {
+    top: 156px;
+  }
+}
+
+/* Short windows with a keyboard: the bottom bar gives the ground back, as the touch layout does. */
+@media (max-height: 420px) {
+  .af-ui:not(.is-touch) .hud-bottom-left {
+    left: 8px;
+    bottom: 6px;
+    transform: scale(0.66);
+    transform-origin: left bottom;
+  }
+  .af-ui:not(.is-touch) .hint-layer {
+    bottom: 84px;
+  }
+}

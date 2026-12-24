@@ -519,8 +519,9 @@ export class Animator {
       const bl = this.blight;
       this.rot('spine', 0.1 * bl, 0, 0);
       this.rot('chest', 0.06 * bl, 0, 0);
-      this.rot('neck', 0.16 * bl, 0, 0);
-      this.rot('head', 0.34 * bl, 0, 0);
+      // the Queen keeps her face up: it is what tells her apart from her own gown
+      this.rot('neck', (style === 'queen' ? 0.03 : 0.16) * bl, 0, 0);
+      this.rot('head', (style === 'queen' ? 0.02 : 0.34) * bl, 0, 0);
       this.rot('tail1', 0.26 * bl, 0, 0);
       this.rigScale.y *= 1 - 0.025 * bl;
     }
