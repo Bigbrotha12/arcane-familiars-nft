@@ -27,6 +27,7 @@ export class Director {
   allSpawned = true;
   waveAdvanceDelay = 0;
   clearedHandled = false;
+  extraEnemies = 0;
 
   reset(): void {
     this.islet = 0;
@@ -39,9 +40,11 @@ export class Director {
     this.allSpawned = true;
     this.waveAdvanceDelay = 0;
     this.clearedHandled = false;
+    this.extraEnemies = 0;
   }
 
   requestToken(game: Game, e: import('./entities.ts').EnemyState): boolean {
+    if (e.state === 'frozen') return false;
     if (e.tokenHeld) return true;
     if (game.tokenHolders.size >= game.maxTokens) return false;
     e.tokenHeld = true;
@@ -74,6 +77,7 @@ export class Director {
     this.waveTotal = def.waves.length;
     this.clearedHandled = false;
     game.maxTokens = tokensForStage(game.stageDef, islet);
+    this.extraEnemies = Math.max(0, Math.floor(game.rule?.extraEnemies?.(game, islet) ?? 0));
     this.beginWave(game, 0);
     game.events.push({ type: 'arenaStarted', islet });
   }
@@ -164,6 +168,28 @@ export class Director {
     return result;
   }
 
+  private withExtraEnemies(game: Game, entries: readonly WaveEntry[], extra: number): WaveEntry[] {
+    const firstElite = entries.findIndex((e) => e.elite);
+    const insertAt = firstElite >= 0 ? firstElite : entries.length;
+    const templates = entries.filter((e) => !e.elite);
+    const fallbackWild = entries[0]?.wild ?? game.stageDef.wilds[0] ?? 'fernhop';
+    const wilds: WildId[] = templates.length > 0 ? templates.map((e) => e.wild) : [fallbackWild];
+    let delayStart: number;
+    if (firstElite >= 0) {
+      const eliteDelay = entries[firstElite]!.delay;
+      delayStart = Math.max(0.2, eliteDelay - extra * 0.35);
+    } else {
+      let last = 0;
+      for (const e of entries) last = Math.max(last, e.delay + Math.max(0, e.count - 1) * e.gap);
+      delayStart = last + 0.35;
+    }
+    const added: WaveEntry[] = [];
+    for (let k = 0; k < extra; k++) {
+      added.push({ wild: wilds[k % wilds.length]!, count: 1, gap: 0.35, delay: delayStart + k * 0.35 });
+    }
+    return [...entries.slice(0, insertAt), ...added, ...entries.slice(insertAt)];
+  }
+
   private beginWave(game: Game, idx: number): void {
     const def = this.arenaDef(game, this.islet);
     if (!def) return;
@@ -173,9 +199,13 @@ export class Director {
     this.queue.length = 0;
     this.allSpawned = false;
     game.onWaveStarted(this.islet, idx);
-    for (let ei = 0; ei < wave.entries.length; ei++) {
-      const entry = wave.entries[ei]!;
-      const positions = this.formationPositions(game, wave.formation, wave.entries, ei);
+    const entries =
+      idx === this.waveTotal - 1 && this.extraEnemies > 0
+        ? this.withExtraEnemies(game, wave.entries, this.extraEnemies)
+        : wave.entries;
+    for (let ei = 0; ei < entries.length; ei++) {
+      const entry = entries[ei]!;
+      const positions = this.formationPositions(game, wave.formation, entries, ei);
       for (let i = 0; i < entry.count; i++) {
         const raw = positions[i] ?? { x: game.isletCenter(this.islet).x, z: game.isletCenter(this.islet).z };
         const pos = game.findSpawnPos(raw.x, raw.z, entry.elite ? 4.2 : 3.4);

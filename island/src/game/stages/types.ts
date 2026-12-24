@@ -51,12 +51,49 @@ export interface BossDef {
   dispose?(game: Game): void;
 }
 
+/** Something a hero can aim at that is not an enemy. Ids are negative, so they never clash with enemy ids. */
+export interface AimProp {
+  readonly id: number;
+  readonly x: number;
+  readonly z: number;
+  readonly radius: number;
+  readonly hoverY: number;
+  /** Added to the auto-aim score, in metres: the larger, the later it is picked. Infinity: never by itself. */
+  readonly reluctance: number;
+}
+
+/** One hit from the heroes' side, as the stage rule sees it. */
+export interface HitInfo {
+  /** Made by the active hero's own attack or ability, not by an ally, a reaction or damage over time. */
+  heroHit: boolean;
+  /** The last hit of a combo, every third shot of a familiar without one, or an ability. */
+  heavy: boolean;
+  ability: boolean;
+  /** Unit direction the blow points in. */
+  dirX: number;
+  dirZ: number;
+  /** The same number for every enemy and block one swing, shot or cast touches. */
+  castId: number;
+}
+
 /** Systems only one stage has. Everything random in here uses its own stream, never game.rng. */
 export interface StageRule {
   reset(game: Game): void;
   update(game: Game, dt: number): void;
   /** A combo went off. `element` is the mark it was triggered with. */
-  onReaction?(game: Game, x: number, z: number, element: Element): void;
+  onReaction?(game: Game, x: number, z: number, element: Element, target: EnemyState | null): void;
+  /** Runs after a reaction has dealt all its damage and staggers. `target` may be dead or wavering by then. */
+  onReactionEnd?(game: Game, target: EnemyState): void;
+  /** An enemy took a hit and survived it. Runs last, after marks, reactions and wavering. */
+  onEnemyHit?(game: Game, e: EnemyState, hit: HitInfo): void;
+  /** A hero's swing, shot or ability covered this circle. True when it struck something solid of the rule, which stops a shot. */
+  onStrike?(game: Game, x: number, z: number, radius: number, damage: number, hit: HitInfo): boolean;
+  /** Things auto-aim, lunges and homing shots may pick besides enemies. The same array every call. */
+  aimProps?(game: Game): readonly AimProp[];
+  /** Moves the active hero besides its own steps, in m/s, and scales its speed. The same object every call; null when still. */
+  heroDrift?(game: Game): { readonly vx: number; readonly vz: number; readonly speedMul: number } | null;
+  /** More enemies than the arena's waves hold, read when its first wave starts. */
+  extraEnemies?(game: Game, islet: number): number;
   /** A hero, enemy or boss slammed the ground hard. Hits from the heroes' side never hurt heroes. */
   onHeavySlam?(game: Game, x: number, z: number, friendly?: boolean): void;
   onPerfectDodge?(game: Game, attackerId: number | null): void;
@@ -111,7 +148,7 @@ export interface StageDef {
   /** Shown while the first bridge waits for startGateOpen. */
   startGateText?: string;
   /** Colours and light on the creatures. */
-  lighting: 'day' | 'cave' | 'ember';
+  lighting: 'day' | 'cave' | 'ember' | 'frost';
   /** The start islet is awake from the beginning. */
   startLit: boolean;
   /** Puddles that are there from the start of an arena. */

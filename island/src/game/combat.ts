@@ -2,10 +2,12 @@ import { Vector3 } from 'three';
 import type { Element, SfxName, WildId } from '../core/contracts.ts';
 import type { Game } from './sim.ts';
 import type { EnemyState } from './entities.ts';
+import type { HitInfo } from './stages/types.ts';
 import { COMBO_NAMES, TUNING, comboId, reactionKind, COMBO_EXTRAS } from './tuning.ts';
 import type { ComboId, ReactionKind } from './tuning.ts';
 import { angleDiff, clamp, dist, dist2, yawFromDir } from './util.ts';
 import { EMBER_KITS, emberApplyCloakBurn, emberConsumeCloakHit } from './ember/kits.ts';
+import { frostAbsorbHit, frostHuddleActive } from './frost/kits.ts';
 
 export interface DamageOpts {
   heroHit?: boolean;
@@ -23,6 +25,14 @@ export interface DamageOpts {
   leaveAtOne?: boolean;
   silentDeath?: boolean;
   suppressBoon?: boolean;
+  /** Never takes the enemy below this part of its health, nor below one point above the taming threshold. */
+  floorFrac?: number;
+  castId?: number;
+  ability?: boolean;
+  /** Override for the hook's heroHit flag when legacy behaviour keeps heroHit on. */
+  hitHeroHit?: boolean;
+  /** Override for the hook's heavy flag when a blow counts as heavy but sounds and feels light. */
+  hitHeavy?: boolean;
 }
 
 export function sfx(game: Game, name: SfxName, x?: number, z?: number, gain = 1, pitch?: number): void {
@@ -145,6 +155,9 @@ export function damageEnemy(
 
   const heroHit = opts.heroHit ?? false;
   const heavy = opts.heavy ?? false;
+  const ability = opts.ability ?? false;
+  const castId = opts.castId ?? 0;
+  const hitHeroHit = opts.hitHeroHit ?? heroHit;
   let dmg = amount;
   let cloakHit = false;
   if (heroHit && game.emberKits) {
@@ -194,8 +207,22 @@ export function damageEnemy(
 
   const training = game.trainingEnemy === e;
   const floorOne = training || !!opts.leaveAtOne;
-  const actual = floorOne ? Math.min(Math.max(0, e.hp - 1), dmg) : Math.min(e.hp, dmg);
-  e.hp -= floorOne ? actual : dmg;
+  // Ice protects the one chance to be tamed: only the first hit after it can start wavering.
+  const floored = opts.floorFrac !== undefined || e.state === 'frozen';
+  let actual: number;
+  if (floored) {
+    const floor = Math.max(opts.floorFrac ?? 0, TUNING.enemies.tameThreshold) * e.maxHp + 1;
+    let allowed = Math.max(0, e.hp - floor);
+    if (floorOne) allowed = Math.min(allowed, Math.max(0, e.hp - 1));
+    actual = Math.min(dmg, allowed);
+    e.hp -= actual;
+  } else if (floorOne) {
+    actual = Math.min(Math.max(0, e.hp - 1), dmg);
+    e.hp -= actual;
+  } else {
+    actual = Math.min(e.hp, dmg);
+    e.hp -= dmg;
+  }
   addDamageStat(game, source, actual);
   if (actual > 0 && (heroHit || opts.reaction)) {
     game.combo++;
@@ -228,7 +255,7 @@ export function damageEnemy(
   const crit = !!opts.crit;
 
   const kb = opts.knockback ?? 0;
-  if (kb > 0) {
+  if (kb > 0 && e.state !== 'frozen') {
     const terrain = game.rule?.knockbackFactor?.(game, e.x, e.z) ?? 1;
     const mul = (e.isBoss ? TUNING.impact.knockbackBossMul : frontArmored ? 0.5 : 1) * terrain;
     const speed = (kb * mul) / TUNING.impact.knockbackTau;
@@ -245,7 +272,14 @@ export function damageEnemy(
     e.hitDirZ = kz;
     e.hitStrength = opts.reaction ? 1.2 : heavy ? 1.25 : 0.55;
   }
-  if (!e.isBoss && e.state !== 'charge' && e.state !== 'stunned' && e.state !== 'waver' && e.state !== 'phase') {
+  if (
+    !e.isBoss &&
+    e.state !== 'charge' &&
+    e.state !== 'stunned' &&
+    e.state !== 'waver' &&
+    e.state !== 'phase' &&
+    e.state !== 'frozen'
+  ) {
     if (e.state !== 'telegraph' && actual > 0) {
       e.anim.name = 'hurt';
       e.anim.duration = 0.2;
@@ -300,6 +334,8 @@ export function damageEnemy(
   if (e.hp <= 0 && !training) {
     handleEnemyDeath(game, e, source, !!opts.silentDeath, !!opts.suppressBoon);
   } else if (
+    !floored &&
+    e.state !== 'frozen' &&
     !e.isBoss &&
     !training &&
     !e.waverUsed &&
@@ -308,6 +344,27 @@ export function damageEnemy(
     e.hp > 0
   ) {
     startWaver(game, e);
+  }
+  if (e.hp > 0 && (e.state as string) !== 'dead' && (e.state as string) !== 'purified' && game.rule?.onEnemyHit) {
+    let hdx = opts.dirX ?? 0;
+    let hdz = opts.dirZ ?? 0;
+    const hl = Math.hypot(hdx, hdz);
+    if (hl > 1e-4) {
+      hdx /= hl;
+      hdz /= hl;
+    } else {
+      hdx = 0;
+      hdz = 0;
+    }
+    const hit: HitInfo = {
+      heroHit: hitHeroHit,
+      heavy: opts.hitHeavy ?? heavy,
+      ability,
+      dirX: hdx,
+      dirZ: hdz,
+      castId,
+    };
+    game.rule.onEnemyHit(game, e, hit);
   }
   return actual;
 }
@@ -326,7 +383,7 @@ export function triggerReaction(
   const comboElement = nextElement ?? prevElement;
   const combo: ComboId = prevElement && nextElement ? (comboId(prevElement, nextElement) ?? kind) : kind;
   emitCombo(game, combo);
-  if (comboElement) game.rule?.onReaction?.(game, target.x, target.z, comboElement);
+  if (comboElement) game.rule?.onReaction?.(game, target.x, target.z, comboElement, target);
   const center = enemyHitPos(game, target, new Vector3());
   const r = TUNING.react;
   if (kind === 'steam') {
@@ -533,9 +590,11 @@ export function triggerReaction(
           color,
           0.3
         );
-        const pull = g.pullSpeed * (other.isBoss ? g.bossPullMul : 1);
-        other.vx += (odx / ol) * pull;
-        other.vz += (odz / ol) * pull;
+        if (other.state !== 'frozen') {
+          const pull = g.pullSpeed * (other.isBoss ? g.bossPullMul : 1);
+          other.vx += (odx / ol) * pull;
+          other.vz += (odz / ol) * pull;
+        }
       }
       damageEnemy(game, other, g.damage, null, 'reaction', {
         reaction: true,
@@ -663,6 +722,7 @@ export function triggerReaction(
     h.cooldowns.e *= 1 - TUNING.boons.chainSparkRefund;
     game.boonProc('chainSpark');
   }
+  game.rule?.onReactionEnd?.(game, target);
 }
 
 export function triggerSteamAt(game: Game, x: number, z: number, radius: number, quiet = false): void {
@@ -677,6 +737,7 @@ export function triggerSteamAt(game: Game, x: number, z: number, radius: number,
   const r = TUNING.react.steam;
   game.reactionLabel('steam', center);
   const list = game.enemies.slice();
+  const hitTargets: EnemyState[] = [];
   for (const e of list) {
     if (e.state === 'dead' || e.graceT > 0) continue;
     if (dist(e.x, e.z, x, z) <= radius + e.radius) {
@@ -692,6 +753,7 @@ export function triggerSteamAt(game: Game, x: number, z: number, radius: number,
         dirZ: odz / ol,
         heavy: true,
       });
+      hitTargets.push(e);
       if ((e.state as string) !== 'dead') {
         e.slowT = Math.max(e.slowT, r.slowDur);
         e.slowFactor = Math.min(e.slowFactor, r.slow);
@@ -703,9 +765,15 @@ export function triggerSteamAt(game: Game, x: number, z: number, radius: number,
     healTeam(game, TUNING.boons.steamEngineHeal);
     game.boonProc('steamEngine');
   }
+  if (game.rule?.onReactionEnd) {
+    // Closest first, so a rule freezing only the nearest of a steam cloud sees it first.
+    hitTargets.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
+    for (const target of hitTargets) game.rule.onReactionEnd(game, target);
+  }
 }
 
 export function staggerEnemy(game: Game, e: EnemyState, seconds: number): void {
+  if (e.state === 'frozen') return;
   if (e.isBoss) {
     const b = e as import('./entities.ts').BossState;
     if (b.state === 'purified' || b.state === 'dead') return;
@@ -842,7 +910,9 @@ export function damageHero(
   if (alive <= 1 && hero.hp < hero.maxHp * TUNING.lastStandingThreshold) {
     amount *= TUNING.lastStandingDamageMul;
   }
-  const absorbed = game.kits ? game.kits.absorb(game, amount) : 0;
+  const caveAbsorbed = game.kits ? game.kits.absorb(game, amount) : 0;
+  const shieldAbsorbed = frostAbsorbHit(game, hero, amount - caveAbsorbed);
+  const absorbed = caveAbsorbed + shieldAbsorbed;
   const taken = amount - absorbed;
   game.stats.damageTakenBySource[source] = (game.stats.damageTakenBySource[source] ?? 0) + amount;
   if (absorbed > 0 && taken <= 0) return 'hit';
@@ -862,7 +932,10 @@ export function damageHero(
         const l = Math.hypot(dx, dz) || 1;
         damageEnemy(game, e, TUNING.boons.stoneheartDamage, null, 'ability', {
           heroHit: true,
+          hitHeroHit: false,
           heavy: true,
+          ability: false,
+          castId: 0,
           knockback: 2.2,
           dirX: dx / l,
           dirZ: dz / l,
@@ -883,7 +956,7 @@ export function damageHero(
   hero.anim.duration = 0.28;
   hero.anim.seq++;
   game.vignette = Math.max(game.vignette, clamp(0.45 + taken / 45, 0.45, 1));
-  if (opts.knockback) {
+  if (opts.knockback && !frostHuddleActive(game, hero)) {
     const dx = opts.dirX ?? 0;
     const dz = opts.dirZ ?? 0;
     hero.vx += dx * opts.knockback * 4;
@@ -935,7 +1008,10 @@ export function perfectDodge(
         const l = Math.hypot(dx, dz) || 1;
         damageEnemy(game, e, TUNING.boons.galeDamage, null, 'ability', {
           heroHit: true,
+          hitHeroHit: false,
           heavy: true,
+          ability: false,
+          castId: 0,
           knockback: 2.2,
           dirX: dx / l,
           dirZ: dz / l,
@@ -970,6 +1046,10 @@ function reviveHeroState(game: Game, hero: import('./entities.ts').HeroState, fr
   hero.attackTimer = 0;
   hero.attackHitDone = false;
   hero.attackHits = 0;
+  hero.attackCastId = 0;
+  hero.attackHeavy = false;
+  hero.volleySeq = 0;
+  hero.castId = 0;
   hero.dashT = 0;
   hero.dashKind = null;
   hero.dashHits.clear();

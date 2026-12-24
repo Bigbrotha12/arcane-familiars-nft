@@ -17,6 +17,7 @@ import {
   musicSliderGain,
   setFileList,
   sfxSliderGain,
+  isMusicSet,
 } from './config.ts';
 import type { AudioManifest, MusicEntry, SfxEntry } from './config.ts';
 
@@ -435,7 +436,7 @@ export class AudioEngine implements AudioSystemExt {
 
   setMusicSet(set: MusicSet): Promise<void> {
     try {
-      if (set !== 'meadow' && set !== 'caves' && set !== 'ember') return Promise.resolve();
+      if (!isMusicSet(set)) return Promise.resolve();
       this.musicSet = set;
       this.cancelRelease(set);
       if (!this.ready || !this.ctx || !this.manifestLoaded) {

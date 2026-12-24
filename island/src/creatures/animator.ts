@@ -39,6 +39,10 @@ export interface AnimatorBones {
 
 const SLEEP_HIPS = 0.15;
 const SLEEP_TAIL_TURN = [0.9, 1.5, 2.1, 2.6, 2.9];
+const QUEEN_GOWN = ['gownF', 'gownB', 'gownL', 'gownR', 'gownFL', 'gownFR', 'gownBL', 'gownBR'] as const;
+const QUEEN_GOWN_X = [0, 0, 1, -1, 1, -1, 1, -1] as const;
+const HAIR_SIDES = ['L', 'R'] as const;
+const HAIR_SIGNS = [1, -1] as const;
 
 export class Animator {
   private readonly style: CreatureStyle;
@@ -135,6 +139,11 @@ export class Animator {
   rollBlend = 0;
   /** Crystal shimmer envelope during the Warden's happy animation. */
   crystalShimmer = 0;
+  /** Queen of Frostpeak star brightness during casts, 0..1. */
+  queenShine = 0;
+  /** Hushowl dazed crossed eyes 0..1. */
+  crossEye = 0;
+  private stillness = 0.7;
 
   // scratch
   private readonly tmpV = new THREE.Vector3();
@@ -264,6 +273,10 @@ export class Animator {
 
   setBlight(amount: number): void {
     this.blight = clamp01(amount);
+  }
+
+  setStillness(amount: number): void {
+    this.stillness = clamp01(amount);
   }
 
   setLook(yaw: number, pitch: number, weight: number): void {
@@ -406,6 +419,8 @@ export class Animator {
     this.rigEuler.set(0, 0, 0);
     this.rigScale.set(1, 1, 1);
     this.eyeOpen = 1;
+    this.queenShine = 0;
+    this.crossEye = 0;
     this.plantMode = 'soles';
     this.plantLift = 0;
     this.plantPose = false;
@@ -464,10 +479,12 @@ export class Animator {
       this.wingPhase += dt * Math.PI * 2 * (3.2 + 6.8 * sp);
     } else if (style === 'bat') {
       this.wingPhase += dt * Math.PI * 2 * (2.5 + 5.4 * sp);
+    } else if (style === 'owl') {
+      this.wingPhase += dt * Math.PI * 2 * (1.45 + 1.05 * sp);
     }
 
     // breathing & weight shift common to all
-    if (style === 'warden' || style === 'titan') {
+    if (style === 'warden' || style === 'titan' || style === 'queen') {
       const breath = Math.sin(t * 1.12);
       const shift = Math.sin(t * 0.38);
       this.rigScale.y *= 1 + 0.021 * breath;
@@ -498,12 +515,13 @@ export class Animator {
     // look up toward the 50-degree overhead game camera
     this.rot('head', -0.31, 0, 0);
     this.rot('neck', -0.03, 0, 0);
-    if ((style === 'stag' || style === 'warden' || style === 'titan') && this.blight > 0) {
+    if ((style === 'stag' || style === 'warden' || style === 'titan' || style === 'queen') && this.blight > 0) {
       const bl = this.blight;
       this.rot('spine', 0.1 * bl, 0, 0);
       this.rot('chest', 0.06 * bl, 0, 0);
-      this.rot('neck', 0.16 * bl, 0, 0);
-      this.rot('head', 0.34 * bl, 0, 0);
+      // the Queen keeps her face up: it is what tells her apart from her own gown
+      this.rot('neck', (style === 'queen' ? 0.03 : 0.16) * bl, 0, 0);
+      this.rot('head', (style === 'queen' ? 0.02 : 0.34) * bl, 0, 0);
       this.rot('tail1', 0.26 * bl, 0, 0);
       this.rigScale.y *= 1 - 0.025 * bl;
     }
@@ -518,7 +536,8 @@ export class Animator {
       case 'turtle':
       case 'fox':
       case 'bulldog':
-      case 'titan': {
+      case 'titan':
+      case 'mammoth': {
         const cfg =
           style === 'warden'
             ? { amp: 0.42, knee: 0.42, lean: 0.045, freq: 1 }
@@ -534,7 +553,9 @@ export class Animator {
                       ? { amp: 0.52, knee: 0.72, lean: 0.03, freq: 1 }
                       : style === 'titan'
                         ? { amp: 0.5, knee: 0.55, lean: 0.045, freq: 1 }
-                        : { amp: 0.62, knee: 1.0, lean: 0.06, freq: 1 };
+                        : style === 'mammoth'
+                          ? { amp: 0.48, knee: 0.68, lean: 0.04, freq: 1 }
+                          : { amp: 0.62, knee: 1.0, lean: 0.06, freq: 1 };
         const A = cfg.amp * sp;
         const phi = this.gaitPhase;
         const s = Math.sin(phi);
@@ -630,6 +651,30 @@ export class Animator {
           this.rot('pauldronR', 0.035 * sink, 0, 0.03 * s * sp);
           this.rot('backPlate', 0.03 * sink, 0, 0);
         }
+        if (style === 'mammoth') {
+          const st = Math.abs(s);
+          const sink = st * st * sp;
+          this.rigPos.x += 0.028 * sp * s * (this.height / 1.5);
+          this.rigEuler.z += 0.05 * sp * s;
+          this.rigScale.y *= 1 - 0.03 * sink;
+          this.rot('spine', 0.02 * sp * Math.sin(2 * phi), 0.05 * sp * s, 0.05 * sp * s);
+          this.rot('chest', 0, 0.06 * sp * s, 0.03 * sp * s);
+          this.rot('head', 0.03 * sp * Math.sin(2 * phi), -0.04 * sp * s, 0.03 * sp * s);
+          const tw = Math.sin(phi - 0.6) * sp;
+          this.rot('trunk1', 0.1 * sp + 0.07 * tw, 0.14 * tw, 0);
+          this.rot('trunk2', 0.05 * sp + 0.1 * Math.sin(phi - 1.1) * sp, 0.12 * Math.sin(phi - 1.3) * sp, 0);
+          this.rot('trunk3', 0.06 * Math.sin(phi - 1.5) * sp, 0.1 * Math.sin(phi - 1.6) * sp, 0);
+          this.rot('trunk4', -0.08 * sp, 0.08 * Math.sin(phi - 1.9) * sp, 0);
+          this.rot('earL1', 0.08 * sp * Math.sin(phi * 2), 0, 0.08 * sp);
+          this.rot('earR1', 0.08 * sp * Math.sin(phi * 2), 0, -0.08 * sp);
+        }
+        if (style === 'mammoth') {
+          const ts = Math.sin(t * 1.15);
+          this.rot('trunk1', 0.03 * ts, 0.05 * Math.sin(t * 0.75), 0);
+          this.rot('trunk2', 0.04 * Math.sin(t * 1.2 - 0.5), 0.06 * Math.sin(t * 0.75 - 0.4), 0);
+          this.rot('trunk3', 0.03 * Math.sin(t * 1.2 - 1), 0.05 * Math.sin(t * 0.75 - 0.8), 0);
+          this.rot('trunk4', -0.02 + 0.03 * Math.sin(t * 1.2 - 1.5), 0.04 * Math.sin(t * 0.75 - 1.2), 0);
+        }
         break;
       }
       case 'hop':
@@ -693,8 +738,145 @@ export class Animator {
         this.rigScale.z *= 1 + sq * 0.7;
         break;
       }
+      case 'hare': {
+        this.computeHareBound(sp);
+        break;
+      }
+      case 'owl': {
+        this.computeOwlBase(sp);
+        break;
+      }
+      case 'queen': {
+        this.computeQueenBase(t, sp, turn);
+        break;
+      }
     }
     this.applyLook();
+  }
+
+  private computeHareBound(sp: number): void {
+    const phi = this.gaitPhase;
+    const s = Math.sin(phi);
+    const c = Math.cos(phi);
+    const A = 0.86 * sp;
+    const foreUpper = -A * s;
+    const foreLift = 1.0 * sp * Math.pow(Math.max(0, c), 1.2);
+    const hindUpper = A * s;
+    const hindLift = 1.15 * sp * Math.pow(Math.max(0, -c), 1.2);
+    for (const side of ['L', 'R']) {
+      this.rot(`fore${side}Upper`, foreUpper, 0, 0);
+      this.rot(`fore${side}Lower`, foreLift, 0, 0);
+      this.rot(`fore${side}Paw`, -(foreUpper + foreLift) * 0.55, 0, 0);
+      this.rot(`hind${side}Upper`, hindUpper, 0, 0);
+      this.rot(`hind${side}Lower`, hindLift, 0, 0);
+      this.rot(`hind${side}Paw`, -(hindUpper + hindLift) * 0.55, 0, 0);
+    }
+    const arc = Math.pow(Math.max(0, Math.sin(phi + 0.9)), 1.4);
+    const lift = 0.15 * sp * arc;
+    this.rigPos.y += lift;
+    this.plantLift = this.rigPos.y;
+    const sq = 0.05 * sp * Math.max(0, -Math.sin(phi + 0.4));
+    this.rigScale.y *= 1 - sq + 0.04 * sp * arc;
+    this.rigScale.x *= 1 + sq * 0.6;
+    this.rigScale.z *= 1 + sq * 0.6;
+    this.rigEuler.x += 0.06 * sp + 0.1 * sp * Math.sin(phi * 2 + 0.4);
+    this.rigEuler.z += 0.02 * sp * s;
+    this.rot('spine', 0.04 * sp * Math.sin(2 * phi), 0.03 * sp * s, 0.03 * sp * s);
+    this.rot('chest', 0.03 * sp * Math.sin(2 * phi + 0.4), -0.03 * sp * s, 0);
+    this.rot('neck', -0.05 * sp + 0.03 * sp * Math.sin(2 * phi), 0, 0);
+    this.rot('head', -0.05 * sp + 0.02 * sp * Math.sin(2 * phi), 0.04 * sp * s, 0);
+    for (let k = 0; k < this.tailBones.length; k++) {
+      this.rotIdx(this.tailBones[k], 0.04 * sp * Math.sin(phi + k * 0.5), 0.1 * sp * Math.sin(phi - k * 0.4), 0);
+    }
+  }
+
+  private computeOwlBase(sp: number): void {
+    const t = this.time;
+    const hoverSm = ss(0.02, 0.3, sp);
+    if (hoverSm > 0.3) this.plantMode = 'none';
+    const hover = (0.2 + 0.04 * Math.sin(t * 2.2) + 0.08 * sp) * hoverSm;
+    this.rigPos.y += hover;
+    if (hoverSm > 0.3) this.plantLift = 0;
+    this.rigEuler.x += 0.08 * sp;
+    this.rigPos.x += 0.015 * Math.sin(t * 1.3) * hoverSm;
+    this.rigEuler.z += 0.03 * Math.sin(t * 1.1) * hoverSm;
+    const flap = Math.sin(this.wingPhase);
+    const flap2 = Math.sin(this.wingPhase - 0.55);
+    const spread = 0.95 * hoverSm;
+    const amp = (0.2 + 0.2 * sp) * hoverSm;
+    if (this.wingIdx.length === 2) {
+      const lz = spread * 0.9 + amp * flap;
+      const lz2 = spread * 0.35 + amp * 0.55 * flap2;
+      const tuck = 0.04 * (1 - hoverSm) * Math.sin(t * 1.4);
+      this.rotIdx(this.wingIdx[0][0], 0, -0.1 * hoverSm, tuck + lz);
+      this.rotIdx(this.wingIdx[0][1], 0, -0.04 * hoverSm, lz2);
+      this.rotIdx(this.wingIdx[1][0], 0, 0.1 * hoverSm, -tuck - lz);
+      this.rotIdx(this.wingIdx[1][1], 0, 0.04 * hoverSm, -lz2);
+    }
+    this.rot('spine', 0.02 * Math.sin(t * 1.8), 0, 0);
+    this.rot('head', 0.02 * Math.sin(t * 1.4) + 0.03 * (1 - hoverSm), 0.06 * Math.sin(t * 0.6), 0);
+    for (const side of ['L', 'R']) {
+      this.rot(`fore${side}Upper`, 0.22 * hoverSm, 0, 0);
+      this.rot(`fore${side}Lower`, 0.35 * hoverSm, 0, 0);
+      this.rot(`hind${side}Upper`, 0.25 * hoverSm, 0, 0);
+      this.rot(`hind${side}Lower`, 0.35 * hoverSm, 0, 0);
+    }
+    const sq = 0.012 * Math.sin(this.wingPhase * 2) * hoverSm;
+    this.rigScale.y *= 1 + sq;
+  }
+
+  private computeQueenBase(t: number, sp: number, turn: number): void {
+    const flow = Math.pow(Math.max(0, 1 - this.stillness), 1.5);
+    this.plantMode = 'none';
+    const hover = 0.18 + 0.03 * Math.sin(t * 1.5) + 0.07 * sp;
+    this.rigPos.y += hover;
+    this.rigEuler.x += 0.08 * sp + 0.012 * Math.sin(t * 1.1);
+    this.rigEuler.z += clamp(turn * 0.06, -0.22, 0.22) * sp + 0.01 * Math.sin(t * 0.85);
+    const hr = 0.035 + 0.13 * flow;
+    const hs = 0.05 + 0.16 * flow;
+    for (let i = 0; i < 2; i++) {
+      const side = HAIR_SIDES[i];
+      const sg = HAIR_SIGNS[i];
+      this.rot(
+        `hair${side}1`,
+        hr * Math.sin(t * 1.1 + sg * 0.3),
+        hr * 0.7 * Math.sin(t * 0.8 + sg),
+        hs * 0.55 * Math.sin(t * 1.2 + sg * 0.5) - 0.02 * sg
+      );
+      this.rot(
+        `hair${side}2`,
+        hr * 0.9 * Math.sin(t * 1.1 - 0.5 + sg * 0.3),
+        hr * 0.9 * Math.sin(t * 0.8 - 0.4 + sg),
+        hs * 0.7 * Math.sin(t * 1.2 - 0.5 + sg * 0.5)
+      );
+      this.rot(
+        `hair${side}3`,
+        hr * 1.1 * Math.sin(t * 1.1 - 1 + sg * 0.3),
+        hr * 1.1 * Math.sin(t * 0.8 - 0.8 + sg),
+        hs * 0.9 * Math.sin(t * 1.2 - 1 + sg * 0.5)
+      );
+    }
+    this.rot('hairB1', hr * 0.8 * Math.sin(t * 1.0), 0, 0);
+    this.rot('hairB2', hr * 1.2 * Math.sin(t * 1.0 - 0.5), 0, 0);
+    this.rot('hairB3', hr * 1.5 * Math.sin(t * 1.0 - 1.0), 0, 0);
+    const gs = 0.025 + 0.1 * flow;
+    const gb = 0.07 * sp;
+    for (let k = 0; k < QUEEN_GOWN.length; k++) {
+      const nm = QUEEN_GOWN[k];
+      const gx = QUEEN_GOWN_X[k];
+      const ph = t * 1.15 + k * 0.7;
+      const sway = gs * Math.sin(ph);
+      const rx = nm.includes('F') ? -gb : nm.includes('B') ? gb : gx === 0 ? sway * 0.5 : 0;
+      const rz = nm.includes('L') ? -gb * 0.7 : nm.includes('R') ? gb * 0.7 : gx !== 0 ? -gx * sway * 0.7 : 0;
+      this.rot(nm, rx, 0, rz);
+    }
+    this.rot('foreRUpper', 0.025 * Math.sin(t * 1.2), 0, 0.02);
+    this.rot('foreRLower', 0.035 * Math.sin(t * 1.2 + 0.5), 0, 0);
+    this.rot('foreLUpper', 0.05 * Math.sin(t * 1.2 + 0.6), 0, -0.04);
+    this.rot('foreLLower', 0.07 + 0.045 * Math.sin(t * 1.2 + 1.1), 0, 0);
+    this.rot('spine', 0.02 * Math.sin(t * 1.1), 0, 0.015 * Math.sin(t * 0.8));
+    this.rot('chest', 0.015 * Math.sin(t * 1.1), 0.02 * Math.sin(t * 0.6), 0);
+    this.rot('head', 0.13 + 0.02 * Math.sin(t * 0.9), 0.05 * Math.sin(t * 0.55), 0.015 * Math.sin(t * 0.7));
   }
 
   private applyLook(): void {
@@ -815,6 +997,38 @@ export class Animator {
 
   private sleepPose(a: ActionState): void {
     const t = this.time;
+    if (this.style === 'queen') {
+      this.plantMode = 'none';
+      const breath = Math.sin(t * 1.1);
+      this.rigPos.y += 0.1 + 0.015 * breath;
+      this.rigEuler.x += 0.06;
+      this.rigScale.y *= 1 + 0.015 * breath;
+      this.rot('spine', 0.24, 0, 0);
+      this.rot('chest', 0.2, 0, 0);
+      this.rot('neck', 0.22, 0, 0);
+      this.rot('head', 0.26 + 0.015 * breath, 0.08, 0.06);
+      this.rot('foreLUpper', 0.1, 0, -0.25);
+      this.rot('foreLLower', 0.3, 0, 0);
+      this.rot('foreRUpper', 0.1, 0, 0.12);
+      this.rot('foreRLower', 0.2, 0, 0);
+      for (let i = 0; i < 2; i++) {
+        const side = HAIR_SIDES[i];
+        const sg = HAIR_SIGNS[i];
+        this.rot(`hair${side}1`, 0.1, 0, sg * 0.08);
+        this.rot(`hair${side}2`, 0.14, 0, sg * 0.1);
+        this.rot(`hair${side}3`, 0.18, 0, sg * 0.08);
+      }
+      this.rot('hairB1', 0.14, 0, 0);
+      this.rot('hairB2', 0.18, 0, 0);
+      this.rot('hairB3', 0.22, 0, 0);
+      for (let k = 0; k < QUEEN_GOWN.length; k++) {
+        const nm = QUEEN_GOWN[k];
+        const gx = QUEEN_GOWN_X[k];
+        this.rot(nm, nm.includes('F') ? 0.1 : nm.includes('B') ? -0.1 : 0, 0, gx > 0 ? -0.08 : gx < 0 ? 0.08 : 0);
+      }
+      this.eyeOpen = 1 - 0.96 * ss(0, 0.5, a.time);
+      return;
+    }
     this.plantMode = 'mesh';
     this.plantPose = true;
     const breath = Math.sin(t * 1.45);
@@ -875,6 +1089,113 @@ export class Animator {
   private sitPose(): void {
     const style = this.style;
     const t = this.time;
+    if (style === 'queen') {
+      this.plantMode = 'none';
+      const breath = Math.sin(t * 1.2);
+      this.rigPos.y += 0.06 + 0.015 * breath;
+      this.rigEuler.x += 0.08;
+      this.rigScale.y *= 1 + 0.012 * breath;
+      this.rot('spine', 0.5, 0, 0);
+      this.rot('chest', 0.42, 0, 0);
+      this.rot('neck', 0.28, 0, 0);
+      this.rot('head', 0.22 + 0.02 * breath, 0, 0);
+      this.rot('foreRUpper', 0.25, 0, 0.12);
+      this.rot('foreRLower', 0.2, 0, 0);
+      this.rot('foreRPaw', -0.15, 0, 0);
+      this.rot('foreLUpper', 0.1, 0, -0.35);
+      this.rot('foreLLower', 0.3, 0, 0);
+      for (let i = 0; i < 2; i++) {
+        const side = HAIR_SIDES[i];
+        const sg = HAIR_SIGNS[i];
+        this.rot(`hair${side}1`, 0.12, 0, sg * 0.08);
+        this.rot(`hair${side}2`, 0.16, 0, sg * 0.1);
+        this.rot(`hair${side}3`, 0.2, 0, sg * 0.08);
+      }
+      this.rot('hairB1', 0.16, 0, 0);
+      this.rot('hairB2', 0.22, 0, 0);
+      this.rot('hairB3', 0.28, 0, 0);
+      for (let k = 0; k < QUEEN_GOWN.length; k++) {
+        const nm = QUEEN_GOWN[k];
+        const gx = QUEEN_GOWN_X[k];
+        const fl = 0.12;
+        this.rot(nm, nm.includes('F') ? fl : nm.includes('B') ? -fl : 0, 0, gx > 0 ? -fl * 0.6 : gx < 0 ? fl * 0.6 : 0);
+      }
+      this.eyeOpen = 1;
+      return;
+    }
+    if (style === 'owl') {
+      this.plantMode = 'mesh';
+      this.plantPose = true;
+      const breath = Math.sin(t * 1.6);
+      this.rigScale.y *= 1 + 0.01 * breath;
+      this.rigScale.x *= 1 - 0.004 * breath;
+      this.rot('spine', 0.02, 0, 0);
+      this.rot('head', 0.06 + 0.02 * Math.sin(t * 0.9), 0.08 * Math.sin(t * 0.5), 0);
+      if (this.wingIdx.length === 2) {
+        this.rotIdx(this.wingIdx[0][0], 0, -0.06, -0.04);
+        this.rotIdx(this.wingIdx[0][1], 0, 0, -0.02);
+        this.rotIdx(this.wingIdx[1][0], 0, 0.06, 0.04);
+        this.rotIdx(this.wingIdx[1][1], 0, 0, 0.02);
+      }
+      this.eyeOpen = 0.78;
+      this.applyLook();
+      return;
+    }
+    if (style === 'hare') {
+      this.plantMode = 'mesh';
+      this.plantPose = true;
+      const breath = Math.sin(t * 1.8);
+      const sway = Math.sin(t * 1.1);
+      this.rigScale.y *= 1 + 0.009 * breath;
+      this.rigScale.x *= 1 - 0.004 * breath;
+      this.rigPos.x += 0.008 * sway * (this.height / 1.5);
+      this.rot('spine', 0.03 + 0.006 * breath, 0, 0.015 * sway);
+      this.rot('chest', 0.02 + 0.007 * breath, 0, 0);
+      this.rot('neck', 0.05, 0.05 * sway, 0);
+      this.rot('head', 0.06 + 0.01 * breath, 0.08 * sway, -0.02 * sway);
+      for (const side of ['L', 'R']) {
+        this.rot(`fore${side}Upper`, 0.18, 0, 0);
+        this.rot(`fore${side}Lower`, 0.1, 0, 0);
+        this.rot(`fore${side}Paw`, 0.1, 0, 0);
+        this.rot(`hind${side}Upper`, -0.1, 0, 0);
+      }
+      this.rot('tail1', 0.05 * Math.sin(t * 1.4), 0.08 * Math.sin(t * 1.1), 0);
+      this.eyeOpen = 0.96;
+      this.applyLook();
+      return;
+    }
+    if (style === 'mammoth') {
+      this.plantMode = 'mesh';
+      this.plantPose = true;
+      const breath = Math.sin(t * 1.4);
+      const sway = Math.sin(t * 1.0);
+      this.rigEuler.x -= 0.4;
+      this.rigPos.z += 0.25;
+      this.rigScale.y *= 1 + 0.012 * breath;
+      this.rigPos.x += 0.012 * sway * (this.height / 2);
+      this.rot('spine', 0.12 + 0.01 * breath, 0, 0);
+      this.rot('chest', 0.1 + 0.008 * breath, 0, 0);
+      this.rot('neck', 0.16, 0.04 * sway, 0);
+      this.rot('head', 0.12 + 0.012 * breath, 0.06 * sway, -0.02 * sway);
+      for (const side of ['L', 'R']) {
+        const sg = side === 'L' ? 1 : -1;
+        this.rot(`fore${side}Upper`, -0.15, 0, sg * 0.06);
+        this.rot(`fore${side}Lower`, 0.25, 0, 0);
+        this.rot(`fore${side}Paw`, 0.15, 0, 0);
+        this.rot(`hind${side}Upper`, -0.95, 0, sg * 0.16);
+        this.rot(`hind${side}Lower`, 1.6, 0, 0);
+        this.rot(`hind${side}Paw`, -0.5, 0, 0);
+      }
+      this.rot('trunk1', -0.15, 0.08 * sway, 0);
+      this.rot('trunk2', -0.1, 0.06 * sway, 0);
+      this.rot('trunk3', 0.25 + 0.04 * sway, 0, 0);
+      this.rot('trunk4', 0.35 + 0.05 * sway, 0, 0);
+      this.rot('earL1', 0.12, 0, 0.08);
+      this.rot('earR1', 0.12, 0, -0.08);
+      this.eyeOpen = 0.92;
+      this.applyLook();
+      return;
+    }
     if (style === 'titan') {
       // kneels on his haunches and lowers his head to drink from the pool in front
       const breath = Math.sin(t * 1.35);
@@ -1034,6 +1355,87 @@ export class Animator {
 
   private windupPose(w: number): void {
     const t = this.time;
+    if (this.style === 'owl') {
+      this.plantMode = 'none';
+      this.rigPos.y += 0.34 * w;
+      this.rigPos.x += 0.01 * Math.sin(t * 7) * w;
+      this.rigEuler.x += -0.12 * w;
+      this.rigScale.y *= 1 + 0.05 * w;
+      this.rigScale.x *= 1 + 0.03 * w;
+      this.rigScale.z *= 1 + 0.03 * w;
+      const quiver = 0.04 * Math.sin(t * 9) * w;
+      const lz = 1.3 * w + quiver;
+      const lz2 = 0.5 * w + quiver * 0.5;
+      if (this.wingIdx.length === 2) {
+        this.rotIdx(this.wingIdx[0][0], 0, -0.35 * w, lz);
+        this.rotIdx(this.wingIdx[0][1], 0, -0.15 * w, lz2);
+        this.rotIdx(this.wingIdx[1][0], 0, 0.35 * w, -lz);
+        this.rotIdx(this.wingIdx[1][1], 0, 0.15 * w, -lz2);
+      }
+      this.rot('spine', -0.08 * w, 0, 0);
+      this.rot('chest', -0.06 * w, 0, 0);
+      this.rot('neck', -0.08 * w, 0, 0);
+      this.rot('head', -0.1 * w, 0, 0);
+      for (const side of ['L', 'R']) {
+        this.rot(`fore${side}Upper`, 0.45 * w, 0, 0);
+        this.rot(`fore${side}Lower`, 0.4 * w, 0, 0);
+        this.rot(`hind${side}Upper`, 0.45 * w, 0, 0);
+        this.rot(`hind${side}Lower`, 0.4 * w, 0, 0);
+      }
+      this.eyeOpen = 0.78;
+      return;
+    }
+    if (this.style === 'mammoth') {
+      const low = ss(0, 0.5, w);
+      const roll = Math.sin(t * 5.6) * w;
+      this.rigScale.y *= 1 - 0.07 * low;
+      this.rigScale.x *= 1 + 0.04 * low;
+      this.rigScale.z *= 1 + 0.03 * low;
+      this.rigEuler.x += 0.05 * low;
+      this.rot('spine', 0.08 * low, 0.12 * roll, 0);
+      this.rot('chest', 0.05 * low, -0.1 * roll, 0);
+      this.rot('neck', 0.14 * low, 0.16 * roll, 0);
+      this.rot('head', 0.12 * low, -0.12 * roll, 0);
+      this.rot('trunk1', 0.55 * low, 0.55 * roll, 0);
+      this.rot('trunk2', -0.25 * low, 0.45 * roll, 0);
+      this.rot('trunk3', -0.15 * low, 0.35 * roll, 0.1 * roll);
+      this.rot('trunk4', 0.35 * low, 0.25 * roll, 0);
+      for (const side of ['L', 'R']) {
+        const sg = side === 'L' ? 1 : -1;
+        this.rot(`fore${side}Upper`, -0.12 * low, 0, sg * 0.08 * low);
+        this.rot(`fore${side}Lower`, 0.22 * low, 0, 0);
+        this.rot(`hind${side}Upper`, -0.1 * low, 0, 0);
+        this.rot(`hind${side}Lower`, 0.2 * low, 0, 0);
+      }
+      this.rot('earL1', 0.15 * low, 0, 0.1 * low);
+      this.rot('earR1', 0.15 * low, 0, -0.1 * low);
+      this.eyeOpen = 0.82;
+      return;
+    }
+    if (this.style === 'queen') {
+      const flow = Math.pow(Math.max(0, 1 - this.stillness), 1.5);
+      this.plantMode = 'none';
+      this.rigPos.y += 0.13 * w;
+      this.rigEuler.x += -0.05 * w;
+      this.rigScale.y *= 1 + 0.025 * w;
+      this.rot('spine', -0.06 * w, 0, 0.02 * Math.sin(t * 4) * w);
+      this.rot('chest', -0.05 * w, 0, 0);
+      this.rot('neck', -0.04 * w, 0, 0);
+      this.rot('head', -0.05 * w, 0.04 * Math.sin(t * 2) * w, 0);
+      this.rot('foreRUpper', -0.35 * w, 0, 0.12 * w);
+      this.rot('foreRLower', -0.25 * w, 0, 0);
+      this.rot('foreRPaw', 0.25 * w, 0, 0);
+      this.rot('foreLUpper', -0.25 * w, 0, -0.5 * w);
+      this.rot('foreLLower', 0.2 * w, 0, 0);
+      for (let k = 0; k < QUEEN_GOWN.length; k++) {
+        const nm = QUEEN_GOWN[k];
+        const gx = QUEEN_GOWN_X[k];
+        const fl = (0.15 + 0.1 * flow) * w * (0.7 + 0.08 * Math.sin(t * 5 + k));
+        this.rot(nm, nm.includes('F') ? -fl : nm.includes('B') ? fl : 0, 0, gx > 0 ? -fl * 0.8 : gx < 0 ? fl * 0.8 : 0);
+      }
+      this.queenShine = 0.2 * w;
+      return;
+    }
     if (this.style === 'toad') {
       // swells like a kettle coming to the boil, quivering with pent-up steam
       const puff = ss(0, 0.55, w);
@@ -1206,6 +1608,117 @@ export class Animator {
 
   private chargePose(elapsed: number, dt: number): void {
     const style = this.style;
+    if (style === 'hare') {
+      this.gaitPhase = elapsed * Math.PI * 2 * 2.8;
+      this.computeHareBound(1);
+      this.rigEuler.x += 0.08;
+      this.eyeOpen = 0.85;
+      return;
+    }
+    if (style === 'owl') {
+      const t = this.time;
+      this.plantMode = 'none';
+      this.rigPos.y = 0.34 + 0.03 * Math.sin(t * 2);
+      this.rigEuler.x += 0.32;
+      this.wingPhase += dt * Math.PI * 2 * 1.8;
+      const flap = Math.sin(this.wingPhase);
+      const flap2 = Math.sin(this.wingPhase - 0.55);
+      if (this.wingIdx.length === 2) {
+        this.rotIdx(this.wingIdx[0][0], 0, -0.35 + 0.05 * flap, 0.95 + 0.2 * flap);
+        this.rotIdx(this.wingIdx[0][1], 0, -0.1, 0.35 + 0.12 * flap2);
+        this.rotIdx(this.wingIdx[1][0], 0, 0.35 - 0.05 * flap, -0.95 - 0.2 * flap);
+        this.rotIdx(this.wingIdx[1][1], 0, 0.1, -0.35 - 0.12 * flap2);
+      }
+      this.rot('spine', 0.05, 0, 0);
+      this.rot('head', 0.12, 0, 0);
+      for (const side of ['L', 'R']) {
+        this.rot(`fore${side}Upper`, 0.4, 0, 0);
+        this.rot(`fore${side}Lower`, 0.3, 0, 0);
+        this.rot(`hind${side}Upper`, 0.4, 0, 0);
+        this.rot(`hind${side}Lower`, 0.3, 0, 0);
+      }
+      this.eyeOpen = 0.78;
+      return;
+    }
+    if (style === 'mammoth') {
+      const phi = elapsed * Math.PI * 2 * 2.1 + this.gaitPhase;
+      const s = Math.sin(phi);
+      const c = Math.cos(phi);
+      const A = 0.58;
+      for (let li = 0; li < 2; li++) {
+        const side = li === 0 ? 'L' : 'R';
+        const sn = li === 0 ? s : -s;
+        const cs = li === 0 ? c : -c;
+        const upper = -A * sn;
+        const lift = 0.7 * Math.pow(Math.max(0, cs), 1.2);
+        this.rot(`fore${side}Upper`, upper, 0, 0);
+        this.rot(`fore${side}Lower`, lift, 0, 0);
+        this.rot(`fore${side}Paw`, -(upper + lift) * 0.5, 0, 0);
+        this.rot(`hind${side}Upper`, upper, 0, 0);
+        this.rot(`hind${side}Lower`, lift, 0, 0);
+        this.rot(`hind${side}Paw`, -(upper + lift) * 0.5, 0, 0);
+      }
+      this.rigPos.y += 0.04 * Math.abs(s) * (this.height / 1.5);
+      this.plantLift = this.rigPos.y;
+      const sq = 0.03 * Math.cos(2 * phi);
+      this.rigScale.y *= 1 - sq;
+      this.rigScale.x *= 1 + 0.025;
+      this.rigScale.z *= 1 + 0.03;
+      this.rigEuler.x += 0.1;
+      this.rigPos.x += 0.035 * s * (this.height / 1.5);
+      this.rot('spine', 0.08 + 0.03 * Math.sin(2 * phi), 0.07 * s, 0.05 * s);
+      this.rot('chest', 0.06, -0.07 * s, 0);
+      this.rot('neck', 0.14, 0, 0);
+      this.rot('head', 0.08, 0.05 * s, 0);
+      this.rot('jaw', 0.08, 0, 0);
+      this.rot('trunk1', 0.25, 0.18 * s, 0);
+      this.rot('trunk2', 0.16, 0.16 * Math.sin(phi - 0.6), 0);
+      this.rot('trunk3', 0.1, 0.12 * Math.sin(phi - 1.0), 0);
+      this.rot('trunk4', 0.05, 0.1 * Math.sin(phi - 1.4), 0);
+      this.rot('earL1', 0.18, 0, 0.12);
+      this.rot('earR1', 0.18, 0, -0.12);
+      this.eyeOpen = 0.82;
+      return;
+    }
+    if (style === 'queen') {
+      const t = this.time;
+      const flow = Math.pow(Math.max(0, 1 - this.stillness), 1.5);
+      this.plantMode = 'none';
+      this.rigPos.y += 0.2 + 0.03 * Math.sin(t * 2);
+      this.rigEuler.x += 0.2;
+      this.rigPos.z -= 0.04;
+      this.rot('spine', 0.06, 0, 0);
+      this.rot('chest', 0.04, 0, 0);
+      this.rot('neck', -0.08, 0, 0);
+      this.rot('head', -0.1, 0, 0);
+      for (let i = 0; i < 2; i++) {
+        const side = HAIR_SIDES[i];
+        const amp = 0.12 + 0.1 * flow;
+        this.rot(`hair${side}1`, 0.2 + amp * 0.3 * Math.sin(t * 3 + i), 0, 0.05);
+        this.rot(`hair${side}2`, 0.35 + amp * 0.5 * Math.sin(t * 3 - 0.5 + i), 0, 0.1);
+        this.rot(`hair${side}3`, 0.45 + amp * 0.6 * Math.sin(t * 3 - 1 + i), 0, 0.12);
+      }
+      this.rot('hairB1', 0.3, 0, 0);
+      this.rot('hairB2', 0.45, 0, 0);
+      this.rot('hairB3', 0.55, 0, 0);
+      for (let k = 0; k < QUEEN_GOWN.length; k++) {
+        const nm = QUEEN_GOWN[k];
+        const gx = QUEEN_GOWN_X[k];
+        const fl = 0.16 + 0.08 * flow * Math.sin(t * 3 + k * 0.6);
+        this.rot(
+          nm,
+          nm.includes('F') ? 0.18 + fl * 0.3 : nm.includes('B') ? -0.2 - fl * 0.3 : 0,
+          0,
+          gx > 0 ? 0.12 : gx < 0 ? -0.12 : 0
+        );
+      }
+      this.rot('foreRUpper', -0.2, 0, 0.05);
+      this.rot('foreRLower', -0.1, 0, 0);
+      this.rot('foreRPaw', 0.2, 0, 0);
+      this.rot('foreLUpper', 0.1, 0, -0.25);
+      this.eyeOpen = 1;
+      return;
+    }
     if (style === 'hop' || style === 'toad') {
       this.hopPhase += dt * 3.6;
       this.hopPhase -= Math.floor(this.hopPhase);
@@ -1453,6 +1966,113 @@ export class Animator {
 
   private stunPose(t: number): void {
     const hScale = this.height / 1.5;
+    if (this.style === 'owl') {
+      const w = clamp01(t / 0.25);
+      this.plantMode = 'soles';
+      const jitter = Math.sin(t * 9.5) * 0.015 * w;
+      this.rigScale.x *= 1 + 0.11 * w + jitter;
+      this.rigScale.z *= 1 + 0.1 * w;
+      this.rigScale.y *= 1 - 0.1 * w;
+      this.rigPos.x += 0.025 * Math.sin(t * 2.6) * w;
+      this.rigEuler.z += 0.07 * Math.sin(t * 4.2) * w;
+      this.rot('spine', 0.06 * Math.sin(t * 3.2) * w, 0.06 * Math.sin(t * 2.4) * w, 0);
+      this.rot('neck', 0.1 * w, 0.1 * Math.sin(t * 3) * w, 0);
+      this.rot(
+        'head',
+        0.12 * w + 0.12 * Math.sin(t * 4.6) * w,
+        0.22 * Math.sin(t * 3.6 + 0.7) * w,
+        0.2 * Math.cos(t * 4.1) * w
+      );
+      const ruffle = Math.sin(t * 11) * 0.06 * w;
+      if (this.wingIdx.length === 2) {
+        const lz = 0.3 * w + ruffle;
+        const lz2 = 0.12 * w + ruffle * 0.6;
+        this.rotIdx(this.wingIdx[0][0], 0, -0.12 * w, lz);
+        this.rotIdx(this.wingIdx[0][1], 0, 0, lz2);
+        this.rotIdx(this.wingIdx[1][0], 0, 0.12 * w, -lz);
+        this.rotIdx(this.wingIdx[1][1], 0, 0, -lz2);
+      }
+      for (const side of ['L', 'R']) {
+        const sg = side === 'L' ? 1 : -1;
+        this.rot(`fore${side}Upper`, 0.08 * w, 0, sg * 0.18 * w);
+        this.rot(`fore${side}Lower`, 0.2 * w, 0, 0);
+        this.rot(`hind${side}Upper`, -0.1 * w, 0, sg * 0.12 * w);
+        this.rot(`hind${side}Lower`, 0.2 * w, 0, 0);
+      }
+      this.crossEye = w;
+      this.eyeOpen = 0.85;
+      return;
+    }
+    if (this.style === 'mammoth') {
+      this.rigPos.x += 0.035 * Math.sin(t * 2.6) * (this.height / 2);
+      this.rigEuler.z += 0.07 * Math.sin(t * 3.3);
+      this.rigEuler.x += 0.04 * Math.sin(t * 2.2);
+      this.rigScale.y *= 0.96;
+      this.rot('spine', 0.05 * Math.sin(t * 2.5), 0.08 * Math.sin(t * 2.0), 0.07 * Math.sin(t * 3.1));
+      this.rot('chest', 0.03 * Math.sin(t * 2.5 + 0.4), 0.05 * Math.sin(t * 2.0), 0.04 * Math.sin(t * 3.1));
+      this.rot('neck', 0.14 + 0.1 * Math.sin(t * 2.4), 0.2 * Math.sin(t * 2.1 + 0.5), 0.1 * Math.sin(t * 2.7));
+      this.rot('head', 0.14 + 0.12 * Math.sin(t * 2.8), 0.32 * Math.sin(t * 2.3 + 0.7), 0.26 * Math.cos(t * 2.6));
+      this.rot('jaw', 0.14 + 0.05 * Math.sin(t * 2.2), 0, 0);
+      this.rot('trunk1', 0.3 + 0.08 * Math.sin(t * 2.6), 0.24 * Math.sin(t * 2.1), 0);
+      this.rot('trunk2', 0.22 + 0.1 * Math.sin(t * 2.6 - 0.6), 0.2 * Math.sin(t * 2.1 - 0.5), 0);
+      this.rot('trunk3', 0.12 + 0.1 * Math.sin(t * 2.6 - 1.1), 0.16 * Math.sin(t * 2.1 - 1), 0);
+      this.rot('trunk4', 0.05 + 0.08 * Math.sin(t * 2.6 - 1.6), 0.12 * Math.sin(t * 2.1 - 1.4), 0);
+      this.rot('earL1', 0.2, 0, 0.14);
+      this.rot('earR1', 0.2, 0, -0.14);
+      for (const side of ['L', 'R']) {
+        const sg = side === 'L' ? 1 : -1;
+        this.rot(`fore${side}Upper`, 0.08 * Math.sin(t * 2.6), 0, sg * 0.1);
+        this.rot(`hind${side}Upper`, -0.06 * Math.sin(t * 2.6), 0, sg * 0.08);
+      }
+      this.eyeOpen = 0.36 + 0.08 * Math.sin(t * 3.4);
+      return;
+    }
+    if (this.style === 'queen') {
+      this.plantMode = 'none';
+      const droop = Math.min(1, t / 0.35);
+      this.rigPos.y += -0.06 * droop;
+      this.rigEuler.x += 0.16 * droop;
+      this.rigEuler.z += 0.07 * Math.sin(t * 1.5) * droop;
+      this.rigScale.y *= 1 - 0.03 * droop;
+      this.rot('spine', 0.14 * droop, 0, 0.04 * Math.sin(t * 1.6) * droop);
+      this.rot('chest', 0.12 * droop, 0, 0);
+      this.rot('neck', 0.16 * droop, 0.05 * Math.sin(t * 1.3) * droop, 0);
+      this.rot(
+        'head',
+        0.14 * droop + 0.05 * Math.sin(t * 1.8) * droop,
+        0.08 * Math.sin(t * 1.2) * droop,
+        0.04 * Math.sin(t * 1.5) * droop
+      );
+      const hand = ss(0, 0.35, t);
+      this.rot('foreLUpper', -0.25 * hand, 0, 2.35 * hand);
+      this.rot('foreLLower', 0, 0, -0.95 * hand);
+      this.rot('foreLPaw', 0, 0, -0.35 * hand);
+      this.rot('foreRUpper', 0.12 * droop, 0, 0.1 * droop);
+      this.rot('foreRLower', 0.15 * droop, 0, 0);
+      for (let i = 0; i < 2; i++) {
+        const side = HAIR_SIDES[i];
+        const sg = HAIR_SIGNS[i];
+        this.rot(`hair${side}1`, 0.1 * droop, 0, sg * 0.1 * droop);
+        this.rot(`hair${side}2`, 0.14 * droop, 0, sg * 0.12 * droop);
+        this.rot(`hair${side}3`, 0.18 * droop, 0, sg * 0.1 * droop);
+      }
+      this.rot('hairB1', 0.15 * droop, 0, 0);
+      this.rot('hairB2', 0.2 * droop, 0, 0);
+      this.rot('hairB3', 0.25 * droop, 0, 0);
+      for (let k = 0; k < QUEEN_GOWN.length; k++) {
+        const nm = QUEEN_GOWN[k];
+        const gx = QUEEN_GOWN_X[k];
+        const sag = 0.1 * droop;
+        this.rot(
+          nm,
+          nm.includes('F') ? sag : nm.includes('B') ? -sag : 0,
+          0,
+          gx > 0 ? -sag * 0.6 : gx < 0 ? sag * 0.6 : 0
+        );
+      }
+      this.eyeOpen = 1;
+      return;
+    }
     if (this.style === 'titan') {
       // sits back on his haunches, arms slack, head lolling dazedly
       this.plantMode = 'mesh';
@@ -1604,6 +2224,18 @@ export class Animator {
     const style = this.style;
     if (style === 'titan') {
       this.titanAttackPose(u, side, big);
+      return;
+    }
+    if (style === 'queen') {
+      this.queenAttackPose(u, side, big);
+      return;
+    }
+    if (style === 'owl') {
+      this.owlAttackPose(u, side, big);
+      return;
+    }
+    if (style === 'mammoth') {
+      this.mammothAttackPose(u, side, big);
       return;
     }
     if (big) {
@@ -1770,6 +2402,18 @@ export class Animator {
       this.titanCastPose(u);
       return;
     }
+    if (this.style === 'queen') {
+      this.queenCastPose(u);
+      return;
+    }
+    if (this.style === 'owl') {
+      this.owlCastPose(u);
+      return;
+    }
+    if (this.style === 'mammoth') {
+      this.mammothCastPose(u);
+      return;
+    }
     if (this.style === 'warden') {
       this.wardenCastPose(u);
       return;
@@ -1832,7 +2476,410 @@ export class Animator {
     }
   }
 
+  private queenAttackPose(u: number, side: number, big: boolean): void {
+    const flow = Math.pow(Math.max(0, 1 - this.stillness), 1.5);
+    this.plantMode = 'none';
+    if (big) {
+      const spin = Math.PI * 2 * ss(0.04, 0.92, u);
+      const env = Math.sin(Math.PI * clamp01(u));
+      this.rigEuler.y += spin;
+      this.rigPos.y += 0.12 * env;
+      this.rigEuler.x += 0.04 * env;
+      this.rigScale.y *= 1 + 0.04 * env;
+      this.rot('spine', -0.03 * env, 0, 0);
+      this.rot('head', 0.02 * env, 0.2 * env, 0);
+      this.rot('foreLUpper', 0, 0, -1.0 * env);
+      this.rot('foreLLower', 0, 0, -0.2 * env);
+      this.rot('foreRUpper', -0.5 * env, 0, 0.55 * env);
+      this.rot('foreRLower', 0, 0, 0.2 * env);
+      this.rot('foreRPaw', 0.3 * env, 0, 0);
+      for (let k = 0; k < QUEEN_GOWN.length; k++) {
+        const nm = QUEEN_GOWN[k];
+        const gx = QUEEN_GOWN_X[k];
+        const fl = (0.25 + 0.15 * flow + 0.1 * Math.sin(spin * 2 + k)) * env;
+        this.rot(nm, nm.includes('F') ? -fl : nm.includes('B') ? fl : 0, 0, gx > 0 ? -fl * 0.7 : gx < 0 ? fl * 0.7 : 0);
+      }
+      for (let i = 0; i < 2; i++) {
+        const sideN = HAIR_SIDES[i];
+        const sg = HAIR_SIGNS[i];
+        const amp = (0.25 + 0.2 * flow) * env;
+        this.rot(`hair${sideN}1`, 0, -sg * amp, -sg * amp * 0.6);
+        this.rot(`hair${sideN}2`, 0, -sg * amp * 1.1, -sg * amp * 0.8);
+        this.rot(`hair${sideN}3`, 0, -sg * amp * 1.2, -sg * amp * 1.0);
+      }
+      this.rot('hairB1', 0, 0, 0);
+      this.rot('hairB2', -0.15 * env, 0, 0);
+      this.rot('hairB3', -0.2 * env, 0, 0);
+      this.queenShine = 0.35 * env;
+      this.eyeOpen = 1;
+      return;
+    }
+    if (side > 0) {
+      const winds = bump(u, 0, 0.26, 0.36);
+      const thrust = ss(0.3, 0.4, u) * (1 - ss(0.55, 0.95, u));
+      this.rigPos.z += -0.05 * winds + 0.14 * thrust;
+      this.rigPos.y += 0.03 * thrust;
+      this.rigEuler.x += -0.03 * winds + 0.07 * thrust;
+      this.rigEuler.y += 0.12 * thrust;
+      this.rot('spine', 0.05 * thrust, -0.1 * thrust, 0);
+      this.rot('chest', 0.04 * thrust, -0.08 * thrust, 0);
+      this.rot('neck', -0.05 * thrust, 0.06 * thrust, 0);
+      this.rot('head', -0.08 * thrust, 0.06 * thrust, 0);
+      this.rot('foreRUpper', -0.55 * winds - 0.9 * thrust, 0, 0.2 * thrust);
+      this.rot('foreRLower', -0.12 * thrust, 0, -0.1 * thrust);
+      this.rot('foreRPaw', 2.3 * thrust - 0.15 * winds, 0, 0);
+      this.rot('foreLUpper', -0.15 * thrust, 0, -0.55 * thrust);
+      this.rot('foreLLower', 0.2 * thrust, 0, -0.15 * thrust);
+      for (let k = 0; k < QUEEN_GOWN.length; k++) {
+        const nm = QUEEN_GOWN[k];
+        const gx = QUEEN_GOWN_X[k];
+        const fl = (0.12 * flow + 0.06) * thrust;
+        this.rot(nm, nm.includes('F') ? -fl : nm.includes('B') ? fl : 0, 0, gx > 0 ? fl * 0.4 : gx < 0 ? -fl * 0.4 : 0);
+      }
+      this.queenShine = 0.25 * thrust;
+      this.eyeOpen = 1;
+      return;
+    }
+    const sw = swipeCurve(u);
+    const sPos = Math.max(0, sw);
+    const sNeg = Math.max(0, -sw);
+    this.rigPos.z += 0.06 * sPos - 0.03 * sNeg;
+    this.rigEuler.y += 0.55 * sw;
+    this.rigEuler.x += 0.04 * sPos;
+    this.rot('hips', 0, 0.15 * sw, 0);
+    this.rot('spine', 0.03 * sPos, 0.3 * sw, 0.03 * sw);
+    this.rot('chest', 0.02 * sPos, 0.28 * sw, 0);
+    this.rot('neck', 0, 0.12 * sw, 0);
+    this.rot('head', 0, 0.1 * sw, 0);
+    this.rot('foreRUpper', -0.9 * Math.max(0, sw) - 0.4 * sNeg, 0, 0.25 * Math.max(0, sw));
+    this.rot('foreRLower', -0.1 * Math.max(0, sw), 0, 0);
+    this.rot('foreRPaw', 2.25 * Math.max(0, sw), 0, 0);
+    this.rot('foreLUpper', 0, 0, -0.45 * sPos);
+    this.rot('foreLLower', 0.15 * sPos, 0, 0);
+    for (let k = 0; k < QUEEN_GOWN.length; k++) {
+      const nm = QUEEN_GOWN[k];
+      const gx = QUEEN_GOWN_X[k];
+      const fl = 0.15 * sPos;
+      this.rot(nm, nm.includes('F') ? -fl : nm.includes('B') ? fl : 0, 0, 0.08 * sw * gx);
+    }
+    this.queenShine = 0.2 * sPos;
+    this.eyeOpen = 1;
+  }
+
+  private owlAttackPose(u: number, side: number, big: boolean): void {
+    const sw = swipeCurve(u);
+    const sPos = Math.max(0, sw);
+    const sNeg = Math.max(0, -sw);
+    this.plantMode = 'none';
+    this.rigPos.y += 0.16 + 0.06 * sPos;
+    this.rigEuler.x += 0.1 * sPos - 0.06 * sNeg;
+    this.rigEuler.y += 0.18 * sw * side;
+    this.rot('spine', 0.04 * sPos, 0.1 * sw * side, 0.04 * sw * side);
+    this.rot('chest', 0.03 * sPos, 0.12 * sw * side, 0);
+    this.rot('head', -0.04 * sPos, -0.16 * sw * side, 0);
+    const raise = Math.max(0, -sw) * 0.8 + 0.1;
+    if (this.wingIdx.length === 2) {
+      if (big) {
+        const lz = 0.6 * raise + 0.9 * sPos;
+        const lz2 = 0.2 * raise + 0.3 * sPos;
+        this.rotIdx(this.wingIdx[0][0], 0, -0.4 * sPos + 0.2 * raise, lz);
+        this.rotIdx(this.wingIdx[0][1], 0, -0.15 * sPos, lz2);
+        this.rotIdx(this.wingIdx[1][0], 0, 0.4 * sPos - 0.2 * raise, -lz);
+        this.rotIdx(this.wingIdx[1][1], 0, 0.15 * sPos, -lz2);
+      } else {
+        const l = side > 0 ? 1 : 0.15;
+        const r = side > 0 ? 0.15 : 1;
+        this.rotIdx(this.wingIdx[0][0], 0, -0.35 * sPos + 0.1 * raise, (0.55 * raise + 0.8 * sPos) * l + 0.1);
+        this.rotIdx(this.wingIdx[0][1], 0, -0.1 * sPos, (0.15 * raise + 0.3 * sPos) * l);
+        this.rotIdx(this.wingIdx[1][0], 0, 0.35 * sPos - 0.1 * raise, -((0.55 * raise + 0.8 * sPos) * r + 0.1));
+        this.rotIdx(this.wingIdx[1][1], 0, 0.1 * sPos, -((0.15 * raise + 0.3 * sPos) * r));
+      }
+    }
+    for (const sd of ['L', 'R']) {
+      this.rot(`fore${sd}Upper`, 0.35, 0, 0);
+      this.rot(`hind${sd}Upper`, 0.3, 0, 0);
+    }
+    this.rigPos.z += 0.06 * sPos;
+    this.eyeOpen = 0.82;
+  }
+
+  private mammothAttackPose(u: number, side: number, big: boolean): void {
+    if (big) {
+      const ant = ss(0, 0.28, u) * (1 - ss(0.28, 0.4, u));
+      const strike = ss(0.3, 0.4, u) * (1 - ss(0.45, 0.95, u));
+      this.rigPos.z += -0.08 * ant + 0.18 * strike;
+      this.rigScale.y *= 1 - 0.05 * ant + 0.05 * strike;
+      this.rigEuler.x += -0.08 * ant + 0.12 * strike;
+      this.rot('spine', -0.06 * ant + 0.08 * strike, 0, 0);
+      this.rot('chest', -0.05 * ant + 0.07 * strike, 0, 0);
+      this.rot('neck', -0.12 * ant + 0.16 * strike, 0, 0);
+      this.rot('head', -0.15 * ant + 0.16 * strike, 0, 0);
+      this.rot('jaw', 0.1 * ant + 0.35 * strike, 0, 0);
+      this.rot('trunk1', -1.0 * ant + 0.45 * strike, 0, 0);
+      this.rot('trunk2', -0.4 * ant + 0.25 * strike, 0, 0);
+      this.rot('trunk3', -0.25 * ant + 0.2 * strike, 0, 0);
+      this.rot('trunk4', -0.3 * ant + 0.25 * strike, 0, 0);
+      for (const sd of ['L', 'R']) {
+        const sg = sd === 'L' ? 1 : -1;
+        this.rot(`fore${sd}Upper`, 0.1 * ant - 0.08 * strike, 0, sg * 0.06 * strike);
+        this.rot(`fore${sd}Lower`, 0.15 * ant + 0.12 * strike, 0, 0);
+        this.rot(`hind${sd}Upper`, 0.12 * ant - 0.05 * strike, 0, 0);
+        this.rot(`hind${sd}Lower`, 0.22 * ant + 0.08 * strike, 0, 0);
+      }
+      this.rot('earL1', 0.15 * ant - 0.08 * strike, 0, 0.1 * strike);
+      this.rot('earR1', 0.15 * ant - 0.08 * strike, 0, -0.1 * strike);
+      this.eyeOpen = 0.86;
+      return;
+    }
+    const sw = swipeCurve(u);
+    const sPos = Math.max(0, sw);
+    const sNeg = Math.max(0, -sw);
+    const dir = side > 0 ? 1 : -1;
+    this.rigPos.z += 0.05 * sPos - 0.02 * sNeg;
+    this.rigPos.x += -0.03 * sw * dir;
+    this.rigEuler.y += 0.18 * sw * dir;
+    this.rigEuler.z += -0.03 * sw * dir;
+    this.rigEuler.x += 0.04 * sPos;
+    this.rigScale.y *= 1 - 0.04 * sNeg + 0.04 * sPos;
+    this.rot('spine', 0.03 * sPos, 0.22 * sw * dir, 0.04 * sw * dir);
+    this.rot('chest', 0.02 * sPos, 0.2 * sw * dir, 0);
+    this.rot('neck', 0.02 * sw, 0.16 * sw * dir, 0);
+    this.rot('head', 0, 0.14 * sw * dir, 0);
+    const swing = clamp(sw, -0.4, 1.15);
+    this.rot('trunk1', 0.15 * sPos, 0.55 * swing * dir, 0);
+    this.rot('trunk2', 0.1 * sPos, 0.55 * swing * dir, 0.08 * swing * dir);
+    this.rot('trunk3', 0.05 * sPos, 0.45 * swing * dir, 0.1 * swing * dir);
+    this.rot('trunk4', 0.25 * sPos, 0.35 * swing * dir, 0.1 * swing * dir);
+    for (const sd of ['L', 'R']) {
+      const sg = sd === 'L' ? 1 : -1;
+      this.rot(`fore${sd}Upper`, 0.06 * sNeg - 0.05 * sPos, 0, sg * 0.05 * sPos);
+      this.rot(`hind${sd}Lower`, 0.15 * sNeg + 0.04 * sPos, 0, 0);
+    }
+    this.rot('earL1', 0.12 * sPos, 0, 0.08 * sPos);
+    this.rot('earR1', 0.12 * sPos, 0, -0.08 * sPos);
+    this.rot('jaw', 0.08 + 0.2 * sPos, 0, 0);
+    this.eyeOpen = 0.86;
+  }
+
+  private queenCastPose(u: number): void {
+    const t = this.time;
+    const flow = Math.pow(Math.max(0, 1 - this.stillness), 1.5);
+    this.plantMode = 'none';
+    const releaseT = 0.45;
+    const inhale = ss(0, 0.42, u) * (u < releaseT ? 1 : 1 - ss(releaseT, 0.7, u));
+    const burst = u >= releaseT ? ss(releaseT, releaseT + 0.07, u) * (1 - ss(0.75, 1, u)) : 0;
+    const shine = ss(0.06, 0.38, u) * (1 - ss(0.72, 0.98, u));
+    this.queenShine = shine;
+    this.rigPos.y += 0.14 * inhale + 0.08 * burst;
+    this.rigEuler.x += -0.06 * inhale - 0.04 * burst;
+    this.rigScale.y *= 1 + 0.03 * inhale + 0.02 * burst;
+    this.rigScale.x *= 1 + 0.02 * inhale;
+    this.rot('spine', -0.1 * inhale - 0.06 * burst, 0, 0.02 * Math.sin(t * 14) * burst);
+    this.rot('chest', -0.08 * inhale - 0.05 * burst, 0, 0);
+    this.rot('neck', -0.1 * inhale - 0.06 * burst, 0, 0);
+    this.rot('head', -0.12 * inhale - 0.06 * burst, 0, 0);
+    const raise = inhale + burst * 0.4;
+    this.rot('foreRUpper', -2.15 * raise, 0, -0.25 * raise);
+    this.rot('foreRLower', -0.25 * raise, 0, 0.1 * raise);
+    this.rot('foreRPaw', 2.25 * raise, 0, 0.1 * raise);
+    this.rot('foreLUpper', 0, 0, -0.75 * raise);
+    this.rot('foreLLower', 0, 0, -0.25 * raise);
+    for (let k = 0; k < QUEEN_GOWN.length; k++) {
+      const nm = QUEEN_GOWN[k];
+      const gx = QUEEN_GOWN_X[k];
+      const fl = (0.18 * inhale + 0.16 * burst) * (0.8 + 0.2 * Math.sin(k * 1.3 + t * 3));
+      this.rot(nm, nm.includes('F') ? -fl : nm.includes('B') ? fl : 0, 0, gx > 0 ? -fl * 0.8 : gx < 0 ? fl * 0.8 : 0);
+    }
+    for (let i = 0; i < 2; i++) {
+      const side = HAIR_SIDES[i];
+      const sg = HAIR_SIGNS[i];
+      const amp = 0.12 + 0.18 * flow;
+      this.rot(`hair${side}1`, 0.05 * raise, 0, -sg * (0.25 * raise + amp * Math.sin(t * 2 + i)));
+      this.rot(`hair${side}2`, 0.08 * raise, 0, -sg * (0.35 * raise + amp * Math.sin(t * 2 - 0.5 + i)));
+      this.rot(`hair${side}3`, 0.1 * raise, 0, -sg * (0.4 * raise + amp * Math.sin(t * 2 - 1 + i)));
+    }
+    this.eyeOpen = 1;
+  }
+
+  private owlCastPose(u: number): void {
+    const t = this.time;
+    const releaseT = 0.45;
+    const inhale = ss(0, 0.4, u) * (u < releaseT ? 1 : 1 - ss(releaseT, 0.68, u));
+    const push = u >= releaseT ? ss(releaseT, releaseT + 0.07, u) * (1 - ss(0.62, 1, u)) : 0;
+    this.plantMode = 'none';
+    this.rigPos.y += 0.2 + 0.18 * inhale + 0.06 * push;
+    this.rigPos.z += -0.05 * inhale + 0.16 * push;
+    this.rigEuler.x += -0.1 * inhale + 0.14 * push;
+    this.rigScale.y *= 1 + 0.04 * inhale;
+    this.rot('spine', -0.08 * inhale + 0.08 * push, 0, 0.02 * Math.sin(t * 16) * push);
+    this.rot('chest', -0.06 * inhale + 0.06 * push, 0, 0);
+    this.rot('neck', -0.08 * inhale + 0.12 * push, 0, 0);
+    this.rot('head', -0.1 * inhale + 0.1 * push, 0, 0);
+    const spread = inhale * 0.95 + push * 0.75;
+    const flap = Math.sin(t * 14) * 0.12 * push;
+    if (this.wingIdx.length === 2) {
+      const lz = 1.15 * spread + 0.3 * inhale + flap;
+      const lz2 = 0.45 * spread + 0.15 * inhale + flap * 0.6;
+      this.rotIdx(this.wingIdx[0][0], 0, -0.15 * push, lz);
+      this.rotIdx(this.wingIdx[0][1], 0, -0.06 * push, lz2);
+      this.rotIdx(this.wingIdx[1][0], 0, 0.15 * push, -lz);
+      this.rotIdx(this.wingIdx[1][1], 0, 0.06 * push, -lz2);
+    }
+    for (const side of ['L', 'R']) {
+      this.rot(`fore${side}Upper`, 0.25, 0, 0);
+      this.rot(`hind${side}Upper`, 0.3, 0, 0);
+    }
+    this.eyeOpen = 0.85 + 0.15 * push;
+  }
+
+  private mammothCastPose(u: number): void {
+    const releaseT = 0.45;
+    const inhale = ss(0, 0.42, u) * (u < releaseT ? 1 : 1 - ss(releaseT, 0.68, u));
+    const shove = u >= releaseT ? ss(releaseT, releaseT + 0.06, u) * (1 - ss(0.6, 1, u)) : 0;
+    this.rigPos.z += -0.12 * inhale + 0.28 * shove;
+    this.rigPos.y += 0.02 * inhale - 0.02 * shove;
+    this.rigScale.y *= 1 - 0.07 * inhale - 0.03 * shove;
+    this.rigScale.x *= 1 + 0.05 * inhale + 0.04 * shove;
+    this.rigScale.z *= 1 + 0.03 * inhale + 0.05 * shove;
+    this.rigEuler.x += -0.12 * inhale + 0.2 * shove;
+    this.rot('spine', -0.1 * inhale + 0.14 * shove, 0, 0);
+    this.rot('chest', -0.08 * inhale + 0.12 * shove, 0, 0);
+    this.rot('neck', -0.16 * inhale + 0.24 * shove, 0, 0);
+    this.rot('head', -0.22 * inhale + 0.34 * shove, 0, 0);
+    this.rot('jaw', 0.1 * inhale + 0.28 * shove, 0, 0);
+    this.rot('trunk1', -0.35 * inhale - 0.2 * shove, 0.35 * inhale + 0.15 * shove, 0);
+    this.rot('trunk2', -0.25 * inhale - 0.15 * shove, 0.2 * inhale, 0);
+    this.rot('trunk3', 0.5 * inhale + 0.25 * shove, 0, 0);
+    this.rot('trunk4', 0.4 * inhale + 0.2 * shove, 0, 0);
+    for (const side of ['L', 'R']) {
+      const sg = side === 'L' ? 1 : -1;
+      this.rot(`fore${side}Upper`, 0.15 * inhale - 0.15 * shove, 0, sg * 0.06 * inhale);
+      this.rot(`fore${side}Lower`, 0.3 * inhale + 0.1 * shove, 0, 0);
+      this.rot(`hind${side}Upper`, -0.15 * inhale + 0.12 * shove, 0, 0);
+      this.rot(`hind${side}Lower`, 0.25 * inhale + 0.15 * shove, 0, 0);
+    }
+    this.rot('earL1', 0.12 * inhale - 0.1 * shove, 0, 0.1 * shove);
+    this.rot('earR1', 0.12 * inhale - 0.1 * shove, 0, -0.1 * shove);
+    this.eyeOpen = 0.78 + 0.22 * shove;
+  }
+
+  private owlLeapPose(u: number): void {
+    const rise = bump(u, 0, 0.22, 0.38);
+    const dive = ss(0.26, 0.46, u) * (1 - ss(0.78, 0.96, u));
+    const land = bump(u, 0.78, 0.86, 1);
+    this.plantMode = 'none';
+    this.rigPos.y += 0.22 * rise + 0.1 * dive;
+    this.rigPos.z += 0.16 * dive;
+    this.rigEuler.x += -0.12 * rise + 0.8 * dive - 0.05 * land;
+    this.rigScale.y *= 1 + 0.03 * rise - 0.03 * dive;
+    this.rigScale.z *= 1 + 0.06 * dive;
+    this.rot('spine', -0.06 * rise + 0.08 * dive, 0, 0);
+    this.rot('chest', -0.04 * rise + 0.06 * dive, 0, 0);
+    this.rot('neck', -0.1 * rise + 0.24 * dive, 0, 0);
+    this.rot('head', -0.08 * rise + 0.18 * dive, 0, 0);
+    const fold = dive;
+    if (this.wingIdx.length === 2) {
+      const lz = 0.85 * rise * (1 - fold) - 0.12 * fold;
+      const lz2 = 0.3 * rise * (1 - fold) - 0.25 * fold;
+      this.rotIdx(this.wingIdx[0][0], 0, 0.15 * rise + 0.9 * fold, lz);
+      this.rotIdx(this.wingIdx[0][1], 0, 0.1 * rise + 0.35 * fold, lz2);
+      this.rotIdx(this.wingIdx[1][0], 0, -0.15 * rise - 0.9 * fold, -lz);
+      this.rotIdx(this.wingIdx[1][1], 0, -0.1 * rise - 0.35 * fold, -lz2);
+    }
+    for (const side of ['L', 'R']) {
+      this.rot(`fore${side}Upper`, 0.3 + 0.25 * dive, 0, 0);
+      this.rot(`fore${side}Lower`, 0.35, 0, 0);
+      this.rot(`hind${side}Upper`, 0.35 + 0.3 * dive, 0, 0);
+      this.rot(`hind${side}Lower`, 0.35, 0, 0);
+    }
+    this.rot('tail1', -0.2 * dive, 0, 0);
+    this.rot('tail2', -0.15 * dive, 0, 0);
+    this.eyeOpen = 0.86;
+  }
+
+  private queenLeapPose(u: number): void {
+    const flow = Math.pow(Math.max(0, 1 - this.stillness), 1.5);
+    this.plantMode = 'none';
+    const rise = Math.sin(Math.PI * clamp01((u - 0.1) / 0.8));
+    const launch = bump(u, 0.2, 0.35, 0.55);
+    this.rigPos.y += 0.26 * rise;
+    this.rigPos.z += 0.12 * rise;
+    this.rigEuler.x += -0.08 * launch + 0.12 * rise;
+    this.rigScale.y *= 1 + 0.03 * rise;
+    this.rot('spine', -0.08 * rise, 0, 0);
+    this.rot('chest', -0.05 * rise, 0, 0);
+    this.rot('head', -0.06 * rise, 0, 0);
+    for (let k = 0; k < QUEEN_GOWN.length; k++) {
+      const nm = QUEEN_GOWN[k];
+      const gx = QUEEN_GOWN_X[k];
+      const fl = (0.2 + 0.1 * flow) * rise;
+      this.rot(nm, nm.includes('F') ? -fl : nm.includes('B') ? fl : 0, 0, gx > 0 ? -fl * 0.7 : gx < 0 ? fl * 0.7 : 0);
+    }
+    for (let i = 0; i < 2; i++) {
+      const side = HAIR_SIDES[i];
+      const sg = HAIR_SIGNS[i];
+      const amp = (0.15 + 0.15 * flow) * rise;
+      this.rot(`hair${side}1`, 0.12 * rise, 0, -sg * amp * 0.5);
+      this.rot(`hair${side}2`, 0.2 * rise, 0, -sg * amp * 0.7);
+      this.rot(`hair${side}3`, 0.26 * rise, 0, -sg * amp * 0.85);
+    }
+    this.rot('foreLUpper', 0, 0, -0.45 * rise);
+    this.rot('foreRUpper', -0.2 * rise, 0, 0.1 * rise);
+    this.rot('foreRPaw', 0.2 * rise, 0, 0);
+    this.eyeOpen = 1;
+  }
+
+  private queenHappyPose(u: number): void {
+    const flow = Math.pow(Math.max(0, 1 - this.stillness), 1.5);
+    this.plantMode = 'none';
+    const env = ss(0, 0.1, u) * (1 - ss(0.88, 1, u));
+    const rise = Math.sin(Math.PI * clamp01(u / 0.95));
+    const spin = Math.PI * 2 * ss(0.05, 0.9, u);
+    this.rigEuler.y += spin;
+    this.rigPos.y += 0.22 * rise;
+    this.rigPos.x += 0.03 * Math.sin(u * Math.PI * 4) * env * (this.height / 4.6);
+    this.rigEuler.x += -0.05 * rise;
+    this.rigScale.y *= 1 + 0.03 * rise;
+    this.rot('spine', -0.05 * rise, 0.06 * Math.sin(u * Math.PI * 4) * env, 0);
+    this.rot('chest', -0.04 * rise, 0.05 * Math.sin(u * Math.PI * 4) * env, 0);
+    this.rot(
+      'head',
+      -0.06 * rise + 0.04 * Math.sin(u * Math.PI * 6) * env,
+      0.12 * Math.sin(u * Math.PI * 4) * env,
+      0.05 * Math.sin(u * Math.PI * 6) * env
+    );
+    this.rot('foreLUpper', 0, 0, -0.9 * rise);
+    this.rot('foreLLower', 0, 0, -0.25 * rise);
+    this.rot('foreRUpper', -0.4 * rise, 0, 0.12 * rise);
+    this.rot('foreRLower', -0.1 * rise, 0, 0);
+    this.rot('foreRPaw', 0.35 * rise, 0, 0);
+    for (let k = 0; k < QUEEN_GOWN.length; k++) {
+      const nm = QUEEN_GOWN[k];
+      const gx = QUEEN_GOWN_X[k];
+      const fl = (0.2 + 0.1 * flow) * rise;
+      this.rot(nm, nm.includes('F') ? -fl : nm.includes('B') ? fl : 0, 0, gx > 0 ? -fl * 0.7 : gx < 0 ? fl * 0.7 : 0);
+    }
+    for (let i = 0; i < 2; i++) {
+      const side = HAIR_SIDES[i];
+      const sg = HAIR_SIGNS[i];
+      const amp = (0.18 + 0.16 * flow) * env;
+      this.rot(`hair${side}1`, 0, -sg * amp * 0.7, -sg * amp * 0.4);
+      this.rot(`hair${side}2`, 0, -sg * amp, -sg * amp * 0.6);
+      this.rot(`hair${side}3`, 0, -sg * amp * 1.1, -sg * amp * 0.8);
+    }
+    this.queenShine = 0.45 * env;
+    this.eyeOpen = 1;
+  }
+
   private leapPose(u: number): void {
+    if (this.style === 'owl') {
+      this.owlLeapPose(u);
+      return;
+    }
+    if (this.style === 'queen') {
+      this.queenLeapPose(u);
+      return;
+    }
     const crouch = bump(u, 0, 0.24, 0.36);
     const launch = bump(u, 0.26, 0.34, 0.48);
     const air = bump(u, 0.3, 0.45, 0.78);
@@ -1887,12 +2934,14 @@ export class Animator {
     const style = this.style;
     const e = ss(0, 0.12, u) * (1 - ss(0.85, 1, u));
     this.plantMode = 'mesh';
-    if (style === 'float' || style === 'bat') {
+    if (style === 'float' || style === 'bat' || style === 'owl' || style === 'queen') {
       // quick backward twirl dash
+      if (style === 'owl' || style === 'queen') this.plantMode = 'none';
       const sp = Math.sin(Math.PI * clamp01((u - 0.08) / 0.84));
       this.rigPos.z -= 0.25 * sp;
       this.rigEuler.y += Math.PI * 2 * ss(0.05, 0.95, u);
       this.rigEuler.x += 0.2 * sp;
+      if (style === 'owl' || style === 'queen') this.rigPos.y += 0.12 * e;
       this.rigScale.y *= 1 - 0.08 * e;
       if (style === 'float' && this.earIdx.length === 2) {
         this.rotIdx(this.earIdx[0][0], 0, 0, -0.45 * e);
@@ -1900,19 +2949,19 @@ export class Animator {
         this.rotIdx(this.earIdx[1][0], 0, 0, 0.45 * e);
         this.rotIdx(this.earIdx[1][1], 0, 0, 0.35 * e);
       }
-      if (style === 'bat' && this.wingIdx.length === 2) {
-        this.rotIdx(this.wingIdx[0][0], 0, 0.7 * e, -0.5 * e);
-        this.rotIdx(this.wingIdx[0][1], 0, 0.3 * e, -0.4 * e);
-        this.rotIdx(this.wingIdx[1][0], 0, -0.7 * e, 0.5 * e);
-        this.rotIdx(this.wingIdx[1][1], 0, -0.3 * e, 0.4 * e);
+      if ((style === 'bat' || style === 'owl') && this.wingIdx.length === 2) {
+        this.rotIdx(this.wingIdx[0][0], 0, 0.7 * e, -0.5 * e + 0.5 * e);
+        this.rotIdx(this.wingIdx[0][1], 0, 0.3 * e, -0.4 * e + 0.35 * e);
+        this.rotIdx(this.wingIdx[1][0], 0, -0.7 * e, 0.5 * e - 0.5 * e);
+        this.rotIdx(this.wingIdx[1][1], 0, -0.3 * e, 0.4 * e - 0.35 * e);
       }
       this.rot('head', 0.15 * e, 0, 0);
       return;
     }
-    if (style === 'stag' || style === 'warden' || style === 'titan') {
+    if (style === 'stag' || style === 'warden' || style === 'titan' || style === 'hare' || style === 'mammoth') {
       // quick side dash
       const sp = Math.sin(Math.PI * clamp01((u - 0.06) / 0.88));
-      const k = style === 'titan' ? 0.62 : 1;
+      const k = style === 'titan' ? 0.62 : style === 'mammoth' ? 0.72 : style === 'hare' ? 0.9 : 1;
       this.rigPos.x += 0.28 * sp * k;
       this.rigPos.y += 0.05 * sp * k;
       this.rigEuler.z += 0.28 * sp * k;
@@ -1987,6 +3036,10 @@ export class Animator {
 
   private happyPose(u: number): void {
     const hScale = this.height / 1.5;
+    if (this.style === 'queen') {
+      this.queenHappyPose(u);
+      return;
+    }
     if (this.style === 'titan') {
       // gentle bobbing bow and happy fist pump, warm not wild
       const env = ss(0, 0.1, u) * (1 - ss(0.9, 1, u));
@@ -2095,7 +3148,7 @@ export class Animator {
       this.rotIdx(this.earIdx[0][0], 0, 0, -0.5 * env + 0.3 * flap * env);
       this.rotIdx(this.earIdx[1][0], 0, 0, 0.5 * env + 0.3 * flap * env);
     }
-    if (this.style === 'bat' && this.wingIdx.length === 2) {
+    if ((this.style === 'bat' || this.style === 'owl') && this.wingIdx.length === 2) {
       const flap = Math.sin(u * Math.PI * 14);
       this.rotIdx(this.wingIdx[0][0], 0, 0, 0.3 * env + 0.45 * flap * env);
       this.rotIdx(this.wingIdx[0][1], 0, 0, 0.2 * flap * env);
@@ -2225,7 +3278,13 @@ export class Animator {
               ? 0.85
               : style === 'bulldog'
                 ? 1.35
-                : 1.0;
+                : style === 'hare'
+                  ? 1.25
+                  : style === 'owl'
+                    ? 0.85
+                    : style === 'mammoth'
+                      ? 1.15
+                      : 1.0;
       const blightDroop = heavyTail ? this.blight * 0.62 : 0;
       const baseX =
         (style === 'float' ? 0 : -0.2 * sp) -

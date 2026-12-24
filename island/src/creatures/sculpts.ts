@@ -1,5 +1,6 @@
 import type { CreatureId } from '../core/contracts.ts';
 import type { BoneDef, PaintDef, PartDef, Quat, SculptDef, Shape, Vec3 } from './sdf.ts';
+import { MAMMOSS_CUSHION } from './mammossShape.ts';
 import { qFromAxis, qMul } from './sdf.ts';
 import { WARDEN_ARCH_THETA, WARDEN_BAND_HALF_Z, WARDEN_BAND_THICK, WARDEN_BANDS, wardenArch } from './wardenShape.ts';
 import { TITAN_PIPES } from './titanShape.ts';
@@ -243,6 +244,34 @@ function qFromYTo(nx: number, ny: number, nz: number): Quat {
   const a = Math.atan2(s, y);
   const sh = Math.sin(a * 0.5) / s;
   return [z * sh, 0, -x * sh, Math.cos(a * 0.5)];
+}
+
+function qFromBasis(x: Vec3, y: Vec3, z: Vec3): Quat {
+  const m00 = x[0],
+    m10 = x[1],
+    m20 = x[2],
+    m01 = y[0],
+    m11 = y[1],
+    m21 = y[2],
+    m02 = z[0],
+    m12 = z[1],
+    m22 = z[2];
+  const tr = m00 + m11 + m22;
+  let s: number;
+  if (tr > 0) {
+    s = Math.sqrt(tr + 1) * 2;
+    return [(m21 - m12) / s, (m02 - m20) / s, (m10 - m01) / s, 0.25 * s];
+  }
+  if (m00 > m11 && m00 > m22) {
+    s = Math.sqrt(1 + m00 - m11 - m22) * 2;
+    return [0.25 * s, (m01 + m10) / s, (m02 + m20) / s, (m21 - m12) / s];
+  }
+  if (m11 > m22) {
+    s = Math.sqrt(1 + m11 - m00 - m22) * 2;
+    return [(m01 + m10) / s, 0.25 * s, (m12 + m21) / s, (m02 - m20) / s];
+  }
+  s = Math.sqrt(1 + m22 - m00 - m11) * 2;
+  return [(m02 + m20) / s, (m12 + m21) / s, 0.25 * s, (m10 - m01) / s];
 }
 
 // ---------------------------------------------------------------------------
@@ -2986,6 +3015,1194 @@ function emberTitanDef(): SculptDef {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Glinthare
+// ---------------------------------------------------------------------------
+
+function glinthareDef(): SculptDef {
+  const bones: BoneDef[] = [];
+  const b = makeBuilder(bones);
+  const COAT = 0xfff3df;
+  const WHITE = 0xfffdf7;
+  const UNDER = 0x8199c6;
+  const UNDER_DARK = 0x6680b0;
+  const INNER_EAR = 0x9ed2ff;
+  const ICE_A = 0xd8f1ff;
+  const ICE_B = 0x8fd0ff;
+  const GOLD = 0xf2c35a;
+  const PAW = 0xfff1d6;
+
+  b.bone('root', null, [0, 0, 0]);
+  b.bone('hips', 'root', [0, 0.48, -0.1]);
+  b.bone('spine', 'hips', [0, 0.58, -0.02]);
+  b.bone('chest', 'spine', [0, 0.68, 0.06]);
+  b.bone('neck', 'chest', [0, 0.83, 0.1]);
+  b.bone('head', 'neck', [0, 0.98, 0.14]);
+  b.bone('jaw', 'head', [0, 0.82, 0.34]);
+  b.bone('earL1', 'head', [0.16, 1.14, 0.06]);
+  b.bone('earL2', 'earL1', [0.24, 1.38, 0.015]);
+  b.bone('earR1', 'head', [-0.16, 1.14, 0.06]);
+  b.bone('earR2', 'earR1', [-0.24, 1.38, 0.015]);
+  for (const s of [1, -1]) {
+    const side = s > 0 ? 'L' : 'R';
+    b.bone(`fore${side}Upper`, 'chest', [0.145 * s, 0.62, 0.17]);
+    b.bone(`fore${side}Lower`, `fore${side}Upper`, [0.145 * s, 0.36, 0.23]);
+    b.bone(`fore${side}Paw`, `fore${side}Lower`, [0.145 * s, 0.12, 0.27]);
+    b.bone(`hind${side}Upper`, 'hips', [0.22 * s, 0.42, -0.06]);
+    b.bone(`hind${side}Lower`, `hind${side}Upper`, [0.23 * s, 0.22, 0.04]);
+    b.bone(`hind${side}Paw`, `hind${side}Lower`, [0.21 * s, 0.08, 0.2]);
+  }
+  b.bone('tail1', 'hips', [0.02, 0.54, -0.32]);
+  b.bone('tail2', 'tail1', [0.16, 0.64, -0.42]);
+  b.bone('tail3', 'tail2', [0.2, 0.78, -0.47]);
+
+  // Body: warm cream top, clear blue-grey underside
+  b.ell([0, 0.48, 0.02], [0.27, 0.2, 0.29], { bone: 'hips', color: UNDER, k: 0.07 });
+  b.ell([0, 0.66, 0.02], [0.27, 0.25, 0.27], { bone: 'chest', color: COAT, k: 0.09 });
+  b.ell([0, 0.73, -0.05], [0.24, 0.19, 0.24], { bone: 'chest', color: COAT, k: 0.07 });
+  b.ell([0, 0.83, 0.08], [0.18, 0.16, 0.18], { bone: 'neck', color: COAT, k: 0.07 });
+
+  // Chest ruff
+  b.ell([0, 0.68, 0.2], [0.19, 0.17, 0.13], { bone: 'chest', color: WHITE, k: 0.045 });
+  b.cone([0, 0.66, 0.29], [0, 0.52, 0.31], 0.08, 0.025, { bone: 'chest', color: WHITE, k: 0.035 });
+  b.cone([0.09, 0.68, 0.27], [0.14, 0.55, 0.28], 0.065, 0.022, { bone: 'chest', color: WHITE, k: 0.035 });
+  b.cone([-0.09, 0.68, 0.27], [-0.14, 0.55, 0.28], 0.065, 0.022, { bone: 'chest', color: WHITE, k: 0.035 });
+
+  // Haunches and hind feet
+  for (const s of [1, -1]) {
+    const side = s > 0 ? 'L' : 'R';
+    b.ell([0.23 * s, 0.4, -0.08], [0.23, 0.26, 0.25], { bone: `hind${side}Upper`, color: COAT, k: 0.07 });
+    b.ell([0.23 * s, 0.23, -0.01], [0.2, 0.15, 0.21], { bone: `hind${side}Upper`, color: UNDER, k: 0.045 });
+    b.cone([0.22 * s, 0.24, 0.03], [0.21 * s, 0.1, 0.16], 0.085, 0.07, {
+      bone: `hind${side}Lower`,
+      color: UNDER_DARK,
+      k: 0.04,
+    });
+    b.ell([0.21 * s, 0.08, 0.2], [0.105, 0.075, 0.2], { bone: `hind${side}Paw`, color: PAW, k: 0.035 });
+    b.pEll([0.21 * s, 0.055, 0.37], [0.1, 0.06, 0.06], GOLD, { edge: 0.018 });
+  }
+
+  // Forelegs with gold-tipped paws
+  for (const s of [1, -1]) {
+    const side = s > 0 ? 'L' : 'R';
+    b.cone([0.145 * s, 0.62, 0.17], [0.145 * s, 0.38, 0.23], 0.092, 0.078, {
+      bone: `fore${side}Upper`,
+      color: COAT,
+      k: 0.05,
+    });
+    b.cone([0.145 * s, 0.38, 0.23], [0.145 * s, 0.14, 0.27], 0.078, 0.062, {
+      bone: `fore${side}Lower`,
+      color: 0xcbd8ea,
+      k: 0.035,
+    });
+    b.ell([0.145 * s, 0.075, 0.31], [0.095, 0.075, 0.135], { bone: `fore${side}Paw`, color: PAW, k: 0.03 });
+    b.pEll([0.145 * s, 0.055, 0.415], [0.09, 0.055, 0.06], GOLD, { edge: 0.018 });
+  }
+
+  // Big round fluffy tail, peeking out beside the back
+  b.ell([0.04, 0.54, -0.34], [0.18, 0.18, 0.17], { bone: 'tail1', color: COAT, k: 0.07 });
+  b.ell([0.16, 0.64, -0.42], [0.25, 0.25, 0.23], { bone: 'tail2', color: COAT, k: 0.09 });
+  b.ell([0.22, 0.8, -0.46], [0.19, 0.19, 0.18], { bone: 'tail3', color: COAT, k: 0.08 });
+  b.ell([0.06, 0.83, -0.46], [0.12, 0.12, 0.12], { bone: 'tail3', color: WHITE, k: 0.06 });
+  b.pEll([0.16, 0.42, -0.4], [0.21, 0.14, 0.18], UNDER, { edge: 0.028 });
+  b.pEll([0.24, 0.9, -0.44], [0.16, 0.11, 0.14], WHITE, { edge: 0.034 });
+
+  // Head
+  b.ell([0, 0.98, 0.18], [0.33, 0.31, 0.3], { bone: 'head', color: COAT, k: 0.075 });
+  for (const s of [1, -1]) {
+    b.ell([0.21 * s, 0.88, 0.24], [0.15, 0.13, 0.14], { bone: 'head', color: COAT, k: 0.05 });
+    b.cone([0.3 * s, 0.85, 0.18], [0.46 * s, 0.8, 0.08], 0.1, 0.025, { bone: 'head', color: WHITE, k: 0.04 });
+    b.cone([0.27 * s, 0.78, 0.16], [0.4 * s, 0.7, 0.07], 0.075, 0.02, { bone: 'head', color: WHITE, k: 0.04 });
+    b.pEll([0.265 * s, 0.88, 0.3], [0.055, 0.035, 0.03], 0xffd4d4, { edge: 0.016 });
+  }
+  b.ell([0, 0.835, 0.42], [0.12, 0.085, 0.1], { bone: 'head', color: WHITE, k: 0.025 });
+  b.ell([0, 0.9, 0.42], [0.08, 0.07, 0.095], { bone: 'head', color: COAT, k: 0.02 });
+  b.bent([0, 1.24, 0.18], [0.03, 1.37, 0.22], [0.07, 1.45, 0.11], 0.07, 0.022, {
+    bone: 'head',
+    color: COAT,
+    k: 0.04,
+  });
+  b.bent([-0.05, 1.23, 0.17], [-0.09, 1.33, 0.19], [-0.1, 1.4, 0.1], 0.055, 0.02, {
+    bone: 'head',
+    color: COAT,
+    k: 0.035,
+  });
+
+  // Tall ears with pale blue insides
+  for (const s of [1, -1]) {
+    const side = s > 0 ? 'L' : 'R';
+    const rot = qFromAxis('z', -0.15 * s);
+    b.ell([0.17 * s, 1.24, 0.06], [0.115, 0.16, 0.068], { bone: `ear${side}1`, color: COAT, k: 0.05, rot });
+    b.ell([0.235 * s, 1.44, 0.025], [0.102, 0.23, 0.058], { bone: `ear${side}2`, color: COAT, k: 0.04, rot });
+    b.cone([0.285 * s, 1.6, 0.0], [0.32 * s, 1.72, -0.01], 0.062, 0.015, {
+      bone: `ear${side}2`,
+      color: COAT,
+      k: 0.03,
+    });
+    b.pEll([0.18 * s, 1.25, 0.115], [0.085, 0.135, 0.052], INNER_EAR, { edge: 0.018, rot });
+    b.pEll([0.24 * s, 1.44, 0.075], [0.072, 0.185, 0.042], INNER_EAR, { edge: 0.016, rot });
+    b.pEll([0.245 * s, 1.43, 0.09], [0.04, 0.13, 0.036], 0x78b8f5, { edge: 0.016, rot });
+    b.ell([0.14 * s, 1.13, 0.08], [0.06, 0.07, 0.05], { bone: `ear${side}1`, color: WHITE, k: 0.03 });
+  }
+
+  // Collar of small ice crystals
+  b.torus(0.215, 0.042, [0, 0.775, 0.13], { bone: 'chest', color: ICE_A, k: 0.012 });
+  for (let i = 0; i < 11; i++) {
+    const a = -2.15 + (4.3 * i) / 10;
+    const x = Math.sin(a) * 0.225;
+    const z = 0.13 + Math.cos(a) * 0.225;
+    const len = 0.17 + (i % 2 === 0 ? 0.05 : 0.0);
+    const out = 0.225 + len * 0.6;
+    b.cone([x, 0.77, z], [Math.sin(a) * out, 0.77 - len, 0.13 + Math.cos(a) * out], 0.055, 0.016, {
+      bone: 'chest',
+      color: i % 2 === 0 ? ICE_A : ICE_B,
+      k: 0.012,
+    });
+  }
+  b.cone([0, 0.76, 0.36], [0, 0.56, 0.42], 0.06, 0.016, { bone: 'chest', color: ICE_B, k: 0.012 });
+  b.cone([0.12, 0.76, 0.33], [0.17, 0.6, 0.38], 0.05, 0.014, { bone: 'chest', color: ICE_A, k: 0.012 });
+  b.cone([-0.12, 0.76, 0.33], [-0.17, 0.6, 0.38], 0.05, 0.014, { bone: 'chest', color: ICE_A, k: 0.012 });
+
+  // Lower jaw and mouth interior
+  b.ell([0, 0.805, 0.39], [0.1, 0.045, 0.1], { bone: 'jaw', color: WHITE, k: 0.025 });
+  b.ell([0, 0.81, 0.405], [0.078, 0.04, 0.08], { bone: 'jaw', color: 0x8f2f52, k: 0.008 });
+
+  return {
+    parts: b.parts,
+    paints: b.paints,
+    bones,
+    weightSigma: 0.06,
+    height: 1.7,
+    radius: 0.58,
+    bakeCell: 0.028,
+    colorEdge: 0.014,
+    decimateTo: 6900,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Hushowl
+// ---------------------------------------------------------------------------
+
+function hushowlDef(): SculptDef {
+  const bones: BoneDef[] = [];
+  const b = makeBuilder(bones);
+  const NAVY = 0x24376f;
+  const DEEP = 0x1a2854;
+  const WING_MID = 0x2d437c;
+  const LIGHT_NAVY = 0x38508e;
+  const FACE = 0xf8faff;
+  const RUFF = 0xd6f3ff;
+  const RUFF_B = 0x9fe0ff;
+  const SPECK = 0x8ea2d2;
+  const TALON = 0xf2f6ff;
+
+  b.bone('root', null, [0, 0, 0]);
+  b.bone('hips', 'root', [0, 0.42, 0]);
+  b.bone('spine', 'hips', [0, 0.53, 0]);
+  b.bone('chest', 'spine', [0, 0.64, 0.01]);
+  b.bone('neck', 'chest', [0, 0.76, 0.02]);
+  b.bone('head', 'neck', [0, 0.87, 0.04]);
+  b.bone('jaw', 'head', [0, 0.75, 0.18]);
+  b.bone('earL1', 'head', [0.2, 1.04, 0.02]);
+  b.bone('earL2', 'earL1', [0.32, 1.24, -0.01]);
+  b.bone('earR1', 'head', [-0.2, 1.04, 0.02]);
+  b.bone('earR2', 'earR1', [-0.32, 1.24, -0.01]);
+  for (const s of [1, -1]) {
+    const side = s > 0 ? 'L' : 'R';
+    b.bone(`wing${side}1`, 'chest', [0.3 * s, 0.72, -0.02]);
+    b.bone(`wing${side}2`, `wing${side}1`, [0.47 * s, 0.46, -0.05]);
+    b.bone(`fore${side}Upper`, 'chest', [0.13 * s, 0.36, 0.1]);
+    b.bone(`fore${side}Lower`, `fore${side}Upper`, [0.13 * s, 0.2, 0.12]);
+    b.bone(`fore${side}Paw`, `fore${side}Lower`, [0.13 * s, 0.06, 0.16]);
+    b.bone(`hind${side}Upper`, 'hips', [0.11 * s, 0.3, 0]);
+    b.bone(`hind${side}Lower`, `hind${side}Upper`, [0.11 * s, 0.17, 0.02]);
+    b.bone(`hind${side}Paw`, `hind${side}Lower`, [0.11 * s, 0.06, 0.08]);
+  }
+  b.bone('tail1', 'hips', [0, 0.38, -0.22]);
+  b.bone('tail2', 'tail1', [0, 0.3, -0.34]);
+  b.bone('tail3', 'tail2', [0, 0.25, -0.44]);
+
+  // Round midnight body
+  b.ell([0, 0.42, 0], [0.34, 0.34, 0.31], { bone: 'hips', color: NAVY, k: 0.08 });
+  b.ell([0, 0.62, 0.02], [0.37, 0.36, 0.33], { bone: 'chest', color: NAVY, k: 0.1 });
+  b.ell([0, 0.76, 0.03], [0.25, 0.18, 0.23], { bone: 'neck', color: NAVY, k: 0.07 });
+
+  // Speckled white belly
+  b.ell([0, 0.5, 0.19], [0.27, 0.28, 0.17], { bone: 'chest', color: FACE, k: 0.03 });
+  const speckRows: [number, number][][] = [
+    [
+      [-0.16, 0.62],
+      [-0.05, 0.64],
+      [0.07, 0.62],
+      [0.17, 0.59],
+    ],
+    [
+      [-0.2, 0.51],
+      [-0.09, 0.53],
+      [0.03, 0.52],
+      [0.14, 0.5],
+      [0.22, 0.47],
+    ],
+    [
+      [-0.16, 0.4],
+      [-0.05, 0.4],
+      [0.06, 0.39],
+      [0.16, 0.38],
+    ],
+    [
+      [-0.1, 0.3],
+      [0.01, 0.3],
+      [0.11, 0.3],
+    ],
+  ];
+  for (const row of speckRows) {
+    for (const [x, y] of row) {
+      const dx = x / 0.27;
+      const dy = (y - 0.5) / 0.28;
+      const z = 0.19 + 0.17 * Math.sqrt(Math.max(0.05, 1 - dx * dx - dy * dy));
+      b.pEll([x, y, z - 0.006], [0.021, 0.032, 0.03], SPECK, { edge: 0.012 });
+    }
+  }
+
+  // Head
+  b.ell([0, 0.89, 0.05], [0.33, 0.3, 0.29], { bone: 'head', color: NAVY, k: 0.08 });
+  // Horn tufts sweeping up and out
+  for (const s of [1, -1]) {
+    const side = s > 0 ? 'L' : 'R';
+    const rot = qFromAxis('z', -0.28 * s);
+    b.ell([0.24 * s, 1.1, 0.01], [0.1, 0.15, 0.08], { bone: `ear${side}1`, color: NAVY, k: 0.05, rot });
+    b.cone([0.29 * s, 1.18, 0.0], [0.37 * s, 1.37, -0.02], 0.075, 0.02, {
+      bone: `ear${side}2`,
+      color: NAVY,
+      k: 0.045,
+    });
+    b.cone([0.28 * s, 1.01, 0.02], [0.45 * s, 1.13, -0.02], 0.065, 0.018, {
+      bone: `ear${side}1`,
+      color: DEEP,
+      k: 0.04,
+    });
+    b.cone([0.2 * s, 0.98, 0.12], [0.31 * s, 1.08, 0.14], 0.065, 0.02, { bone: `ear${side}1`, color: NAVY, k: 0.035 });
+  }
+
+  // White heart-shaped face painted onto the head
+  b.pEll([0.13, 0.9, 0.28], [0.19, 0.19, 0.24], FACE, { edge: 0.022, mirror: true });
+  b.pEll([0, 0.77, 0.29], [0.135, 0.12, 0.24], FACE, { edge: 0.022 });
+  b.pEll([0, 1.0, 0.26], [0.19, 0.13, 0.22], FACE, { edge: 0.022 });
+  // soft icy brow ridge above the face and a dark heart notch between the eyes
+  b.pEll([0, 1.09, 0.22], [0.14, 0.05, 0.2], 0xb9d4f2, { edge: 0.02 });
+  b.pEll([0, 1.055, 0.29], [0.075, 0.085, 0.17], NAVY, { edge: 0.016 });
+
+  // Hooked slate beak
+  b.bent([0, 0.88, 0.33], [0, 0.85, 0.39], [0, 0.775, 0.385], 0.062, 0.018, {
+    bone: 'head',
+    color: 0x4f6288,
+    k: 0.02,
+  });
+  b.pEll([0, 0.875, 0.36], [0.03, 0.045, 0.035], 0x788eb4, { edge: 0.012 });
+
+  // Pale icy feather ruff on the shoulders
+  b.ell([0, 0.74, 0.2], [0.19, 0.09, 0.08], { bone: 'chest', color: RUFF, k: 0.025 });
+  for (const s of [1, -1]) {
+    b.ell([0.35 * s, 0.72, 0], [0.17, 0.11, 0.17], { bone: 'chest', color: RUFF, k: 0.025 });
+    b.cone([0.3 * s, 0.75, 0.05], [0.58 * s, 0.6, 0.03], 0.085, 0.016, { bone: 'chest', color: RUFF_B, k: 0.018 });
+    b.cone([0.29 * s, 0.77, 0.13], [0.5 * s, 0.62, 0.24], 0.08, 0.016, {
+      bone: 'chest',
+      color: 0xf4fcff,
+      k: 0.018,
+    });
+    b.cone([0.26 * s, 0.79, -0.05], [0.43 * s, 0.67, -0.17], 0.075, 0.016, {
+      bone: 'chest',
+      color: 0xb2e5ff,
+      k: 0.018,
+    });
+    b.cone([0.21 * s, 0.79, 0.2], [0.34 * s, 0.61, 0.3], 0.07, 0.016, { bone: 'chest', color: RUFF, k: 0.018 });
+    b.cone([0.43 * s, 0.72, -0.02], [0.65 * s, 0.76, -0.04], 0.055, 0.015, {
+      bone: 'chest',
+      color: 0xe6f7ff,
+      k: 0.016,
+    });
+    b.cone([0.38 * s, 0.7, 0.08], [0.61 * s, 0.52, 0.12], 0.065, 0.015, { bone: 'chest', color: 0xd4f2ff, k: 0.016 });
+  }
+
+  // Wings hanging at the sides (spread and flap on the wing bones)
+  for (const s of [1, -1]) {
+    const side = s > 0 ? 'L' : 'R';
+    b.ell([0.42 * s, 0.52, -0.015], [0.16, 0.25, 0.085], { bone: `wing${side}1`, color: DEEP, k: 0.04 });
+    b.ell([0.4 * s, 0.62, -0.01], [0.17, 0.14, 0.1], { bone: `wing${side}1`, color: LIGHT_NAVY, k: 0.04 });
+    b.pEll([0.4 * s, 0.44, 0.045], [0.12, 0.16, 0.075], LIGHT_NAVY, { edge: 0.02 });
+    b.ell([0.55 * s, 0.34, -0.04], [0.16, 0.26, 0.075], { bone: `wing${side}2`, color: WING_MID, k: 0.04 });
+    b.ell([0.55 * s, 0.13, -0.05], [0.11, 0.16, 0.06], { bone: `wing${side}2`, color: DEEP, k: 0.035 });
+    b.ell([0.67 * s, 0.21, -0.05], [0.09, 0.15, 0.055], { bone: `wing${side}2`, color: WING_MID, k: 0.03 });
+    b.ell([0.45 * s, 0.17, -0.055], [0.1, 0.14, 0.055], { bone: `wing${side}2`, color: LIGHT_NAVY, k: 0.03 });
+    b.pEll([0.6 * s, 0.15, 0.005], [0.12, 0.13, 0.045], 0x4b68a8, { edge: 0.02 });
+  }
+
+  // Short feathered tail
+  b.ell([0, 0.3, -0.26], [0.12, 0.1, 0.13], { bone: 'tail1', color: DEEP, k: 0.04 });
+  b.ell([0, 0.25, -0.36], [0.09, 0.07, 0.1], { bone: 'tail2', color: WING_MID, k: 0.035 });
+  b.cone([0, 0.22, -0.4], [0, 0.18, -0.5], 0.07, 0.02, { bone: 'tail3', color: LIGHT_NAVY, k: 0.03 });
+
+  // Front legs and talons, tucked hind legs
+  for (const s of [1, -1]) {
+    const side = s > 0 ? 'L' : 'R';
+    b.cone([0.13 * s, 0.36, 0.12], [0.13 * s, 0.2, 0.14], 0.075, 0.06, {
+      bone: `fore${side}Upper`,
+      color: 0xcdddf5,
+      k: 0.035,
+    });
+    b.cone([0.13 * s, 0.2, 0.14], [0.13 * s, 0.075, 0.16], 0.06, 0.05, {
+      bone: `fore${side}Lower`,
+      color: 0xb7cbe8,
+      k: 0.03,
+    });
+    b.ell([0.13 * s, 0.055, 0.17], [0.085, 0.055, 0.1], { bone: `fore${side}Paw`, color: TALON, k: 0.028 });
+    for (const dx of [-0.045, 0, 0.045]) {
+      b.ell([(0.13 + dx) * s, 0.04, 0.24], [0.028, 0.03, 0.06], {
+        bone: `fore${side}Paw`,
+        color: TALON,
+        k: 0.02,
+      });
+    }
+    b.cone([0.11 * s, 0.3, 0], [0.11 * s, 0.16, 0.03], 0.06, 0.045, {
+      bone: `hind${side}Upper`,
+      color: DEEP,
+      k: 0.03,
+    });
+    b.cone([0.11 * s, 0.16, 0.03], [0.11 * s, 0.08, 0.06], 0.045, 0.038, {
+      bone: `hind${side}Lower`,
+      color: DEEP,
+      k: 0.028,
+    });
+    b.ell([0.11 * s, 0.05, 0.08], [0.065, 0.05, 0.085], { bone: `hind${side}Paw`, color: DEEP, k: 0.025 });
+  }
+
+  // Jaw underside
+  b.ell([0, 0.77, 0.2], [0.06, 0.03, 0.05], { bone: 'jaw', color: DEEP, k: 0.02 });
+
+  return {
+    parts: b.parts,
+    paints: b.paints,
+    bones,
+    weightSigma: 0.06,
+    height: 1.35,
+    radius: 0.55,
+    bakeCell: 0.028,
+    colorEdge: 0.015,
+    decimateTo: 6600,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Mammoss
+// ---------------------------------------------------------------------------
+
+function mammossDef(): SculptDef {
+  const bones: BoneDef[] = [];
+  const b = makeBuilder(bones);
+  const COAT = 0x8f6644;
+  const COAT_LIGHT = 0xa87c56;
+  const COAT_CREAM = 0xb98e66;
+  const COAT_DARK = 0x7a573a;
+  const TIP_DARK = 0x4f3420;
+  const TIP_MID = 0x60402a;
+  const UNDER = 0x63452e;
+  const FOOT = 0x5b3c26;
+  const TOE = 0xe9d5b0;
+  const TRUNK = 0xb38960;
+  const TRUNK_DARK = 0x9c724e;
+  const TUSK = 0xfff1d0;
+  const CHEEK = 0xf29d96;
+  const MOSS_DARK = 0x5e7a30;
+  const MOSS = 0x748c34;
+  const MOSS_LIGHT = 0x88a63e;
+  const MOSS_SPRING = 0x93b84a;
+  const CUSHION = 0x8fbd4a;
+
+  b.bone('root', null, [0, 0, 0]);
+  b.bone('hips', 'root', [0, 0.94, -0.3]);
+  b.bone('spine', 'hips', [0, 0.98, -0.04]);
+  b.bone('chest', 'spine', [0, 1.04, 0.2]);
+  b.bone('neck', 'chest', [0, 1.08, 0.32]);
+  b.bone('head', 'neck', [0, 1.1, 0.42]);
+  b.bone('jaw', 'head', [0, 0.9, 0.82]);
+  b.bone('trunk1', 'head', [0, 1.02, 0.86]);
+  b.bone('trunk2', 'trunk1', [0, 0.88, 1.0]);
+  b.bone('trunk3', 'trunk2', [0, 0.755, 1.09]);
+  b.bone('trunk4', 'trunk3', [0, 0.92, 1.2]);
+  b.bone('earL1', 'head', [0.58, 1.26, 0.42]);
+  b.bone('earL2', 'earL1', [0.68, 1.32, 0.42]);
+  b.bone('earR1', 'head', [-0.58, 1.26, 0.42]);
+  b.bone('earR2', 'earR1', [-0.68, 1.32, 0.42]);
+  for (const s of [1, -1]) {
+    const side = s > 0 ? 'L' : 'R';
+    b.bone(`fore${side}Upper`, 'chest', [0.34 * s, 0.64, 0.26]);
+    b.bone(`fore${side}Lower`, `fore${side}Upper`, [0.34 * s, 0.34, 0.28]);
+    b.bone(`fore${side}Paw`, `fore${side}Lower`, [0.34 * s, 0.1, 0.32]);
+    b.bone(`hind${side}Upper`, 'hips', [0.36 * s, 0.62, -0.4]);
+    b.bone(`hind${side}Lower`, `hind${side}Upper`, [0.36 * s, 0.34, -0.4]);
+    b.bone(`hind${side}Paw`, `hind${side}Lower`, [0.36 * s, 0.1, -0.36]);
+  }
+  b.bone('tail1', 'hips', [0, 0.9, -0.72]);
+  b.bone('tail2', 'tail1', [0, 0.82, -0.84]);
+  b.bone('tail3', 'tail2', [0, 0.7, -0.88]);
+
+  const curl = (
+    base: Vec3,
+    mid: Vec3,
+    tip: Vec3,
+    r0: number,
+    r1: number,
+    color: number,
+    colorTip: number | null,
+    bone: string,
+    k = 0.04,
+    bulge = 0,
+    tipPaintH = 0.105
+  ) => {
+    const ctrl: Vec3 = [
+      2 * mid[0] - 0.5 * (base[0] + tip[0]),
+      2 * mid[1] - 0.5 * (base[1] + tip[1]),
+      2 * mid[2] - 0.5 * (base[2] + tip[2]),
+    ];
+    b.bent(base, ctrl, tip, r0, r1, { bone, color, k });
+    if (bulge > 0) b.ell(mid, [bulge, bulge * 1.08, bulge], { bone, color, k: 0.045 });
+    if (colorTip !== null) {
+      const pr = Math.max(r0 * 0.62, bulge * 0.86);
+      b.pEll(
+        [tip[0] * 0.97 + mid[0] * 0.03, tip[1] + tipPaintH * 0.95, tip[2] * 0.97 + mid[2] * 0.03],
+        [pr, tipPaintH, pr],
+        colorTip,
+        { edge: 0.03 }
+      );
+    }
+  };
+
+  const coatLock = (
+    deg: number,
+    baseY: number,
+    baseR: number,
+    midR: number,
+    tipR: number,
+    tipY: number,
+    r: number,
+    colTop: number,
+    colTip: number,
+    bone: string
+  ) => {
+    const a = (deg * Math.PI) / 180;
+    const ux = Math.sin(a);
+    const uz = Math.cos(a);
+    const zc = -0.06;
+    const base: Vec3 = [ux * baseR, baseY, zc + uz * baseR];
+    const mid: Vec3 = [ux * midR, (baseY + tipY) * 0.5 + 0.02, zc + uz * midR];
+    const tip: Vec3 = [ux * tipR, tipY, zc + uz * tipR];
+    curl(base, mid, tip, r, 0.028, colTop, colTip, bone, 0.04, r * 0.92, 0.105);
+  };
+
+  // Round, short body with the head taking up half of it.
+  b.ell([0, 0.94, -0.3], [0.6, 0.55, 0.52], { bone: 'hips', color: COAT_DARK, k: 0.1 });
+  b.ell([0, 0.98, -0.02], [0.64, 0.58, 0.56], { bone: 'spine', color: COAT, k: 0.1 });
+  b.ell([0, 1.02, 0.2], [0.58, 0.54, 0.46], { bone: 'chest', color: COAT, k: 0.1 });
+  b.ell([0, 0.64, -0.02], [0.5, 0.3, 0.48], { bone: 'hips', color: UNDER, k: 0.08 });
+  b.ell([0, 1.1, 0.42], [0.57, 0.55, 0.5], { bone: 'head', color: COAT, k: 0.08 });
+  b.ell([0, 1.44, 0.32], [0.45, 0.33, 0.42], { bone: 'head', color: COAT_LIGHT, k: 0.1 });
+  b.ell([0, 1.0, 0.8], [0.31, 0.26, 0.24], { bone: 'head', color: COAT_LIGHT, k: 0.08 });
+  for (const s of [1, -1]) {
+    b.ell([0.4 * s, 1.0, 0.58], [0.22, 0.2, 0.22], { bone: 'head', color: COAT_LIGHT, k: 0.07 });
+    b.pEll([0.38 * s, 0.99, 0.79], [0.13, 0.085, 0.06], CHEEK, { edge: 0.05 });
+  }
+  b.ell([0, 0.95, 0.34], [0.5, 0.36, 0.36], { bone: 'chest', color: COAT, k: 0.1 });
+
+  // Small lower jaw under the trunk.
+  b.ell([0, 0.86, 0.86], [0.2, 0.12, 0.17], { bone: 'jaw', color: COAT_DARK, k: 0.05 });
+
+  // Short trunk curling up at the tip.
+  b.cone([0, 1.02, 0.86], [0, 0.86, 1.0], 0.22, 0.16, { bone: 'trunk1', color: TRUNK, k: 0.06 });
+  b.cone([0, 0.86, 1.0], [0, 0.755, 1.08], 0.16, 0.125, { bone: 'trunk2', color: 0xa07a58, k: 0.035 });
+  b.bent([0, 0.755, 1.08], [0, 0.735, 1.17], [0, 0.88, 1.21], 0.125, 0.095, {
+    bone: 'trunk3',
+    color: 0x9a7252,
+    k: 0.03,
+  });
+  b.bent([0, 0.88, 1.21], [0, 1.03, 1.22], [0, 1.085, 1.13], 0.095, 0.068, {
+    bone: 'trunk4',
+    color: TRUNK_DARK,
+    k: 0.025,
+  });
+  b.ell([0, 1.068, 1.148], [0.072, 0.07, 0.066], { bone: 'trunk4', color: TRUNK_DARK, k: 0.025 });
+  b.pEll([0.02, 1.075, 1.207], [0.018, 0.012, 0.018], 0x4d2f1e, { edge: 0.012, mirror: true });
+
+  // Two tiny cream tusk buttons flanking the trunk.
+  for (const s of [1, -1]) {
+    const rot = qE(0, 0.25 * s, -0.22 * s);
+    b.ell([0.21 * s, 0.91, 0.955], [0.082, 0.072, 0.07], { bone: 'jaw', color: TUSK, k: 0.018, rot });
+  }
+
+  // Small furry ears with a rosy inner hollow.
+  for (const s of [1, -1]) {
+    const side = s > 0 ? 'L' : 'R';
+    const rot = qE(0.1, 0.36 * s, -0.16 * s);
+    b.ell([0.58 * s, 1.26, 0.43], [0.18, 0.195, 0.085], { bone: `ear${side}1`, color: COAT_DARK, k: 0.05, rot });
+    b.pEll([0.605 * s, 1.26, 0.505], [0.1, 0.12, 0.04], 0xd8a58a, { edge: 0.03, rot });
+    b.ell([0.67 * s, 1.35, 0.41], [0.09, 0.09, 0.065], { bone: `ear${side}2`, color: COAT_DARK, k: 0.04, rot });
+    curl(
+      [0.67 * s, 1.39, 0.41],
+      [0.75 * s, 1.39, 0.38],
+      [0.75 * s, 1.3, 0.37],
+      0.05,
+      0.016,
+      COAT_LIGHT,
+      TIP_MID,
+      `ear${side}2`,
+      0.03,
+      0.05,
+      0.07
+    );
+    curl(
+      [0.65 * s, 1.2, 0.42],
+      [0.72 * s, 1.16, 0.39],
+      [0.72 * s, 1.09, 0.37],
+      0.045,
+      0.016,
+      COAT_DARK,
+      TIP_MID,
+      `ear${side}2`,
+      0.03,
+      0.045,
+      0.07
+    );
+  }
+
+  // Fluffy topknot of hair on the high domed head.
+  b.ell([0, 1.68, 0.24], [0.3, 0.16, 0.28], { bone: 'head', color: COAT_LIGHT, k: 0.07 });
+  curl([0, 1.72, 0.24], [0.02, 1.85, 0.25], [0.05, 1.97, 0.18], 0.15, 0.02, 0xcfaa7c, null, 'head', 0.05, 0.125, 0.1);
+  curl(
+    [-0.13, 1.7, 0.3],
+    [-0.21, 1.82, 0.34],
+    [-0.17, 1.93, 0.31],
+    0.115,
+    0.02,
+    0xc29568,
+    null,
+    'head',
+    0.05,
+    0.1,
+    0.095
+  );
+  curl([0.14, 1.7, 0.28], [0.24, 1.81, 0.3], [0.3, 1.9, 0.23], 0.12, 0.02, 0xd2ab7c, null, 'head', 0.05, 0.1, 0.095);
+  curl(
+    [0, 1.68, 0.14],
+    [-0.04, 1.82, 0.06],
+    [-0.02, 1.94, 0.02],
+    0.13,
+    0.02,
+    0xbd8f62,
+    null,
+    'head',
+    0.05,
+    0.11,
+    0.095
+  );
+  curl([0.18, 1.68, 0.16], [0.3, 1.78, 0.14], [0.36, 1.86, 0.1], 0.11, 0.02, 0xc79c6e, null, 'head', 0.05, 0.09, 0.09);
+  curl(
+    [-0.18, 1.68, 0.18],
+    [-0.28, 1.77, 0.2],
+    [-0.34, 1.84, 0.24],
+    0.11,
+    0.02,
+    0xc99f72,
+    null,
+    'head',
+    0.05,
+    0.09,
+    0.09
+  );
+  curl([0, 1.66, 0.36], [0.07, 1.76, 0.46], [0.0, 1.86, 0.44], 0.105, 0.02, 0xd6b082, null, 'head', 0.05, 0.085, 0.09);
+
+  // Little moss cushion on the topknot; the two snowdrops grow from it.
+  b.ell([MAMMOSS_CUSHION.x, MAMMOSS_CUSHION.y - 0.015, MAMMOSS_CUSHION.z], [0.175, 0.055, 0.15], {
+    bone: 'head',
+    color: 0x8fb544,
+    k: 0.03,
+    rot: qE(-0.12, 0, 0.06),
+  });
+  b.ell([MAMMOSS_CUSHION.x, MAMMOSS_CUSHION.y, MAMMOSS_CUSHION.z], [0.155, 0.062, 0.135], {
+    bone: 'head',
+    color: CUSHION,
+    k: 0.035,
+    rot: qE(-0.12, 0, 0.06),
+  });
+  b.ell([MAMMOSS_CUSHION.x - 0.08, MAMMOSS_CUSHION.y + 0.03, MAMMOSS_CUSHION.z + 0.03], [0.075, 0.045, 0.07], {
+    bone: 'head',
+    color: MOSS_LIGHT,
+    k: 0.03,
+  });
+
+  // Shaggy coat: overlapping chunky pointed locks from the shoulders to the ankles, two tones with dark tips.
+  b.ell([0, 0.88, -0.06], [0.6, 0.38, 0.52], { bone: 'spine', color: COAT_DARK, k: 0.08 });
+  const mainLocks: [number, number, number, number, number, number, number, number, string][] = [
+    [-180, 0.97, 0.5, 0.62, 0.58, 0.2, 0.145, COAT_DARK, 'hips'],
+    [-155, 0.98, 0.52, 0.65, 0.6, 0.24, 0.15, COAT, 'hips'],
+    [-128, 1.0, 0.54, 0.68, 0.63, 0.2, 0.145, COAT_LIGHT, 'hips'],
+    [-102, 1.02, 0.55, 0.69, 0.64, 0.26, 0.155, COAT_DARK, 'spine'],
+    [-76, 1.04, 0.54, 0.68, 0.63, 0.21, 0.15, COAT, 'spine'],
+    [-50, 1.02, 0.54, 0.66, 0.62, 0.25, 0.145, COAT_LIGHT, 'chest'],
+    [-24, 1.0, 0.5, 0.62, 0.57, 0.2, 0.15, COAT, 'chest'],
+    [0, 0.98, 0.46, 0.6, 0.55, 0.24, 0.15, COAT_DARK, 'chest'],
+    [24, 1.0, 0.5, 0.62, 0.57, 0.26, 0.145, COAT_LIGHT, 'chest'],
+    [50, 1.02, 0.54, 0.66, 0.62, 0.21, 0.15, COAT, 'chest'],
+    [76, 1.04, 0.55, 0.68, 0.63, 0.25, 0.15, COAT_DARK, 'spine'],
+    [102, 1.02, 0.55, 0.69, 0.64, 0.2, 0.155, COAT_LIGHT, 'spine'],
+    [128, 1.0, 0.54, 0.68, 0.63, 0.26, 0.145, COAT, 'hips'],
+    [155, 0.98, 0.52, 0.65, 0.6, 0.22, 0.15, COAT_LIGHT, 'hips'],
+  ];
+  for (const l of mainLocks) {
+    coatLock(l[0], l[1], l[2], l[3], l[4], l[5], l[6], l[7], TIP_DARK, l[8]);
+  }
+  const upperLocks: [number, number, number, number, number, number, number, number, string][] = [
+    [-168, 1.08, 0.46, 0.58, 0.55, 0.62, 0.12, COAT_LIGHT, 'hips'],
+    [-141, 1.12, 0.5, 0.63, 0.6, 0.66, 0.125, COAT, 'hips'],
+    [-115, 1.14, 0.52, 0.66, 0.62, 0.6, 0.12, COAT_LIGHT, 'spine'],
+    [-89, 1.15, 0.52, 0.66, 0.62, 0.68, 0.13, COAT_CREAM, 'spine'],
+    [-63, 1.14, 0.5, 0.64, 0.6, 0.62, 0.12, COAT, 'chest'],
+    [-37, 1.12, 0.48, 0.6, 0.57, 0.68, 0.125, COAT_LIGHT, 'chest'],
+    [37, 1.12, 0.48, 0.6, 0.57, 0.63, 0.12, COAT_CREAM, 'chest'],
+    [63, 1.14, 0.5, 0.64, 0.6, 0.69, 0.13, COAT_LIGHT, 'chest'],
+    [89, 1.15, 0.52, 0.66, 0.62, 0.62, 0.12, COAT, 'spine'],
+    [115, 1.14, 0.52, 0.66, 0.62, 0.67, 0.125, COAT_LIGHT, 'spine'],
+    [141, 1.12, 0.5, 0.63, 0.6, 0.61, 0.12, COAT, 'hips'],
+    [168, 1.08, 0.46, 0.58, 0.55, 0.65, 0.12, COAT_LIGHT, 'hips'],
+  ];
+  for (const l of upperLocks) {
+    coatLock(l[0], l[1], l[2], l[3], l[4], l[5], l[6], l[7], TIP_MID, l[8]);
+  }
+
+  // Shaggy cheek and jaw fringe framing the face.
+  for (const s of [1, -1]) {
+    curl(
+      [0.5 * s, 1.12, 0.56],
+      [0.64 * s, 0.98, 0.57],
+      [0.65 * s, 0.7, 0.53],
+      0.12,
+      0.026,
+      COAT_DARK,
+      TIP_DARK,
+      'head',
+      0.045,
+      0.112,
+      0.095
+    );
+    curl(
+      [0.5 * s, 1.0, 0.62],
+      [0.62 * s, 0.82, 0.66],
+      [0.6 * s, 0.54, 0.62],
+      0.115,
+      0.024,
+      COAT_LIGHT,
+      TIP_DARK,
+      'head',
+      0.04,
+      0.105,
+      0.09
+    );
+    curl(
+      [0.38 * s, 0.9, 0.79],
+      [0.44 * s, 0.73, 0.85],
+      [0.4 * s, 0.5, 0.82],
+      0.095,
+      0.022,
+      COAT,
+      TIP_DARK,
+      'head',
+      0.04,
+      0.088,
+      0.085
+    );
+  }
+  curl([0, 0.84, 0.8], [0, 0.71, 0.86], [0, 0.5, 0.82], 0.085, 0.02, COAT_DARK, TIP_DARK, 'jaw', 0.035, 0.078, 0.08);
+
+  // Stubby legs and round feet, mostly hidden by the coat.
+  for (const s of [1, -1]) {
+    const side = s > 0 ? 'L' : 'R';
+    b.cone([0.34 * s, 0.66, 0.26], [0.34 * s, 0.34, 0.28], 0.2, 0.18, {
+      bone: `fore${side}Upper`,
+      color: COAT_DARK,
+      k: 0.05,
+    });
+    b.cone([0.34 * s, 0.34, 0.28], [0.34 * s, 0.14, 0.3], 0.18, 0.16, {
+      bone: `fore${side}Lower`,
+      color: 0x7a583a,
+      k: 0.04,
+    });
+    b.ell([0.34 * s, 0.105, 0.34], [0.2, 0.095, 0.24], { bone: `fore${side}Paw`, color: FOOT, k: 0.04 });
+    for (const dx of [-0.09, 0, 0.09]) {
+      b.ell([(0.34 + dx) * s, 0.065, 0.555], [0.05, 0.045, 0.055], { bone: `fore${side}Paw`, color: TOE, k: 0.02 });
+    }
+    b.cone([0.36 * s, 0.62, -0.4], [0.36 * s, 0.34, -0.4], 0.2, 0.18, {
+      bone: `hind${side}Upper`,
+      color: COAT_DARK,
+      k: 0.05,
+    });
+    b.cone([0.36 * s, 0.34, -0.4], [0.36 * s, 0.14, -0.38], 0.18, 0.16, {
+      bone: `hind${side}Lower`,
+      color: 0x7a583a,
+      k: 0.04,
+    });
+    b.ell([0.36 * s, 0.105, -0.34], [0.21, 0.095, 0.24], { bone: `hind${side}Paw`, color: FOOT, k: 0.04 });
+    for (const dx of [-0.09, 0, 0.09]) {
+      b.ell([(0.36 + dx) * s, 0.065, -0.125], [0.05, 0.045, 0.055], { bone: `hind${side}Paw`, color: TOE, k: 0.02 });
+    }
+  }
+
+  // Soft uneven moss blanket draped over the back, olive to spring green.
+  b.ell([0, 1.5, 0.13], [0.44, 0.105, 0.23], { bone: 'chest', color: MOSS, k: 0.05, rot: qE(0.22, 0, 0) });
+  b.ell([0, 1.57, -0.1], [0.5, 0.115, 0.26], { bone: 'spine', color: MOSS_LIGHT, k: 0.055 });
+  b.ell([0, 1.53, -0.34], [0.47, 0.12, 0.25], { bone: 'spine', color: MOSS, k: 0.055 });
+  b.ell([0, 1.42, -0.56], [0.4, 0.115, 0.23], { bone: 'hips', color: MOSS_DARK, k: 0.05, rot: qE(-0.42, 0, 0) });
+  for (const s of [1, -1]) {
+    b.ell([0.33 * s, 1.43, 0.1], [0.21, 0.095, 0.22], { bone: 'chest', color: MOSS_LIGHT, k: 0.05 });
+    b.ell([0.38 * s, 1.4, -0.14], [0.2, 0.095, 0.25], { bone: 'spine', color: MOSS, k: 0.05 });
+    b.ell([0.38 * s, 1.38, -0.4], [0.19, 0.095, 0.23], { bone: 'hips', color: MOSS_DARK, k: 0.05 });
+    b.ell([0.25 * s, 1.58, 0.04], [0.15, 0.07, 0.15], { bone: 'spine', color: MOSS_SPRING, k: 0.045 });
+    b.ell([0.22 * s, 1.59, -0.24], [0.14, 0.07, 0.13], { bone: 'spine', color: MOSS, k: 0.045 });
+  }
+  b.ell([0.12, 1.66, -0.08], [0.14, 0.06, 0.12], { bone: 'spine', color: MOSS_LIGHT, k: 0.04 });
+  b.ell([-0.18, 1.65, -0.3], [0.13, 0.06, 0.11], { bone: 'spine', color: MOSS, k: 0.04 });
+  b.ell([0.06, 1.59, -0.52], [0.13, 0.06, 0.1], { bone: 'hips', color: MOSS_LIGHT, k: 0.04 });
+  b.ell([-0.3, 1.61, 0.03], [0.11, 0.05, 0.11], { bone: 'chest', color: MOSS_SPRING, k: 0.04 });
+  b.ell([0.18, 1.66, 0.08], [0.1, 0.05, 0.1], { bone: 'chest', color: MOSS, k: 0.04 });
+  b.ell([0.28, 1.55, -0.36], [0.11, 0.055, 0.1], { bone: 'hips', color: MOSS_SPRING, k: 0.04 });
+  b.ell([-0.12, 1.58, -0.5], [0.1, 0.05, 0.09], { bone: 'hips', color: MOSS_DARK, k: 0.04 });
+
+  // Ragged fringe hanging from the blanket edges.
+  const fringe: [number, number, number, number, number, number, number, number][] = [
+    [0.49, 1.36, 0.14, 0.58, 1.1, 0.16, MOSS, 0.075],
+    [0.52, 1.34, -0.04, 0.62, 1.08, -0.04, MOSS_DARK, 0.07],
+    [0.53, 1.32, -0.24, 0.63, 1.06, -0.24, MOSS_LIGHT, 0.075],
+    [0.5, 1.3, -0.44, 0.58, 1.06, -0.44, MOSS_SPRING, 0.07],
+    [0.36, 1.26, -0.62, 0.4, 0.98, -0.66, MOSS_DARK, 0.075],
+  ];
+  for (const s of [1, -1]) {
+    for (let i = 0; i < fringe.length; i++) {
+      const f = fringe[i];
+      curl(
+        [f[0] * s, f[1], f[2]],
+        [f[3] * s, (f[1] + f[4]) * 0.5 + 0.02, (f[2] + f[5]) * 0.5],
+        [f[3] * s, f[4], f[5]],
+        f[7],
+        0.02,
+        f[6],
+        null,
+        'spine',
+        0.04,
+        0.055,
+        0.1
+      );
+    }
+  }
+  curl([0, 1.36, -0.68], [0, 1.22, -0.74], [0, 1.02, -0.72], 0.08, 0.022, MOSS_DARK, null, 'hips', 0.04, 0.068, 0.1);
+  curl([0.2, 1.34, -0.64], [0.22, 1.18, -0.7], [0.2, 0.98, -0.68], 0.07, 0.02, MOSS, null, 'hips', 0.04, 0.06, 0.1);
+  curl(
+    [-0.2, 1.34, -0.64],
+    [-0.22, 1.2, -0.7],
+    [-0.2, 1.02, -0.68],
+    0.07,
+    0.02,
+    MOSS_LIGHT,
+    null,
+    'hips',
+    0.04,
+    0.06,
+    0.1
+  );
+
+  // Small tufts on the blanket.
+  curl(
+    [0.2, 1.66, -0.12],
+    [0.24, 1.72, -0.1],
+    [0.27, 1.79, -0.08],
+    0.035,
+    0.01,
+    MOSS_LIGHT,
+    null,
+    'spine',
+    0.03,
+    0.03,
+    0.06
+  );
+  curl(
+    [-0.12, 1.65, -0.36],
+    [-0.16, 1.71, -0.38],
+    [-0.18, 1.78, -0.38],
+    0.032,
+    0.01,
+    MOSS_SPRING,
+    null,
+    'spine',
+    0.03,
+    0.028,
+    0.06
+  );
+  curl([0.2, 1.57, -0.5], [0.25, 1.63, -0.52], [0.28, 1.7, -0.52], 0.032, 0.01, MOSS, null, 'hips', 0.03, 0.028, 0.06);
+  curl(
+    [-0.26, 1.62, 0.06],
+    [-0.31, 1.68, 0.08],
+    [-0.34, 1.75, 0.08],
+    0.03,
+    0.01,
+    MOSS_LIGHT,
+    null,
+    'chest',
+    0.03,
+    0.027,
+    0.06
+  );
+
+  // Shaggy tail tuft.
+  curl(
+    [0, 0.92, -0.72],
+    [0.02, 0.82, -0.84],
+    [0.05, 0.68, -0.88],
+    0.12,
+    0.024,
+    COAT_DARK,
+    TIP_DARK,
+    'tail1',
+    0.045,
+    0.105,
+    0.09
+  );
+  curl(
+    [0.14, 0.88, -0.72],
+    [0.22, 0.8, -0.8],
+    [0.22, 0.7, -0.84],
+    0.085,
+    0.02,
+    COAT,
+    TIP_DARK,
+    'tail2',
+    0.04,
+    0.075,
+    0.08
+  );
+  curl(
+    [-0.14, 0.88, -0.72],
+    [-0.22, 0.8, -0.8],
+    [-0.21, 0.72, -0.83],
+    0.085,
+    0.02,
+    COAT_LIGHT,
+    TIP_DARK,
+    'tail3',
+    0.04,
+    0.075,
+    0.08
+  );
+
+  return {
+    parts: b.parts,
+    paints: b.paints,
+    bones,
+    weightSigma: 0.1,
+    height: 2.0,
+    radius: 1.0,
+    bakeCell: 0.03,
+    colorEdge: 0.018,
+    decimateTo: 6900,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Queen of Frostpeak
+// ---------------------------------------------------------------------------
+
+function frostQueenDef(): SculptDef {
+  const bones: BoneDef[] = [];
+  const b = makeBuilder(bones);
+  const FACE = 0x77b4ec;
+  const FACE_LIGHT = 0x95c9f5;
+  const HAIR = 0xf7fcff;
+  const HAIR_SHADE = 0xcfe9fb;
+  const BODICE = 0xb6e0fb;
+  const TIER1_BODY = 0xb6e0fb;
+  const TIER1_TIP = 0x7cc8f6;
+  const TIER1_RIDGE = 0xeaf8ff;
+  const TIER2_BODY = 0x4ea3ee;
+  const TIER2_TIP = 0x2572d0;
+  const TIER2_RIDGE = 0x9bd9ff;
+  const TIER3_BODY = 0x2f7fdc;
+  const TIER3_TIP = 0x113596;
+  const TIER3_RIDGE = 0x6fc2f6;
+  const CORE = 0x3f7fd0;
+  const FEATHER_WHITE = 0xeefaff;
+  const FEATHER_PALE = 0x93d2fb;
+  const FEATHER_BLUE = 0x5fb2ee;
+  const SLEEVE = 0xa9dcfb;
+  const SLEEVE_SHADE = 0x86c4f0;
+  const CRYSTAL_LIGHT = 0xc2ecff;
+  const CRYSTAL_MID = 0x5aa8ee;
+  const CRYSTAL_DEEP = 0x1e56c4;
+
+  b.bone('root', null, [0, 0, 0]);
+  b.bone('hips', 'root', [0, 2.2, 0]);
+  b.bone('spine', 'hips', [0, 2.6, 0]);
+  b.bone('chest', 'spine', [0, 3.0, 0.01]);
+  b.bone('neck', 'chest', [0, 3.28, 0.03]);
+  b.bone('head', 'neck', [0, 3.6, 0.05]);
+  b.bone('jaw', 'head', [0, 3.36, 0.2]);
+  b.bone('foreLUpper', 'chest', [0.38, 3.1, 0.02]);
+  b.bone('foreLLower', 'foreLUpper', [0.52, 2.84, 0.08]);
+  b.bone('foreLPaw', 'foreLLower', [0.58, 2.58, 0.2]);
+  b.bone('foreRUpper', 'chest', [-0.38, 3.1, 0.02]);
+  b.bone('foreRLower', 'foreRUpper', [-0.64, 2.88, 0.2]);
+  b.bone('foreRPaw', 'foreRLower', [-0.96, 2.7, 0.46]);
+  for (const s of [1, -1]) {
+    const side = s > 0 ? 'L' : 'R';
+    b.bone(`hind${side}Upper`, 'hips', [0.2 * s, 1.8, 0]);
+    b.bone(`hind${side}Lower`, `hind${side}Upper`, [0.2 * s, 1.3, 0]);
+    b.bone(`hind${side}Paw`, `hind${side}Lower`, [0.2 * s, 0.85, 0]);
+  }
+  b.bone('tail1', 'hips', [0, 2.0, -0.5]);
+  b.bone('tail2', 'tail1', [0, 1.7, -0.8]);
+  b.bone('tail3', 'tail2', [0, 1.35, -0.9]);
+  b.bone('hairL1', 'head', [0.3, 3.68, -0.1]);
+  b.bone('hairL2', 'hairL1', [0.46, 3.3, -0.38]);
+  b.bone('hairL3', 'hairL2', [0.54, 2.82, -0.52]);
+  b.bone('hairR1', 'head', [-0.3, 3.68, -0.1]);
+  b.bone('hairR2', 'hairR1', [-0.46, 3.3, -0.38]);
+  b.bone('hairR3', 'hairR2', [-0.54, 2.82, -0.52]);
+  b.bone('hairB1', 'head', [0, 3.74, -0.18]);
+  b.bone('hairB2', 'hairB1', [0, 3.28, -0.46]);
+  b.bone('hairB3', 'hairB2', [0, 2.74, -0.58]);
+  b.bone('gownF', 'hips', [0, 1.9, 0.86]);
+  b.bone('gownB', 'hips', [0, 1.9, -0.86]);
+  b.bone('gownL', 'hips', [0.86, 1.9, 0]);
+  b.bone('gownR', 'hips', [-0.86, 1.9, 0]);
+  b.bone('gownFL', 'hips', [0.62, 1.84, 0.62]);
+  b.bone('gownFR', 'hips', [-0.62, 1.84, 0.62]);
+  b.bone('gownBL', 'hips', [0.62, 1.84, -0.62]);
+  b.bone('gownBR', 'hips', [-0.62, 1.84, -0.62]);
+
+  const gownBone = (a: number): string => {
+    const x = Math.sin(a);
+    const z = Math.cos(a);
+    if (x > 0.35 && z > 0.35) return 'gownFL';
+    if (x < -0.35 && z > 0.35) return 'gownFR';
+    if (x > 0.35 && z < -0.35) return 'gownBL';
+    if (x < -0.35 && z < -0.35) return 'gownBR';
+    if (z > 0.35) return 'gownF';
+    if (z < -0.35) return 'gownB';
+    return x > 0 ? 'gownL' : 'gownR';
+  };
+
+  // Flat leaf with a raised centre ridge and a pointed, slightly lifted tip.
+  const leaf = (
+    base: Vec3,
+    tip: Vec3,
+    normal: Vec3,
+    w: number,
+    t: number,
+    colBody: number,
+    colTip: number,
+    colRidge: number,
+    bone: string,
+    k = 0.03
+  ) => {
+    const dx = tip[0] - base[0];
+    const dy = tip[1] - base[1];
+    const dz = tip[2] - base[2];
+    const L = Math.hypot(dx, dy, dz);
+    const d: Vec3 = [dx / L, dy / L, dz / L];
+    const dn = d[0] * normal[0] + d[1] * normal[1] + d[2] * normal[2];
+    let n: Vec3 = [normal[0] - d[0] * dn, normal[1] - d[1] * dn, normal[2] - d[2] * dn];
+    const nl = Math.hypot(n[0], n[1], n[2]) || 1;
+    n = [n[0] / nl, n[1] / nl, n[2] / nl];
+    const xl: Vec3 = [d[1] * n[2] - d[2] * n[1], d[2] * n[0] - d[0] * n[2], d[0] * n[1] - d[1] * n[0]];
+    const rot = qFromBasis(xl, d, n);
+    const P = (s: number, off = 0): Vec3 => [
+      base[0] + d[0] * s + n[0] * off,
+      base[1] + d[1] * s + n[1] * off,
+      base[2] + d[2] * s + n[2] * off,
+    ];
+    b.ell(P(0.43 * L), [w, 0.46 * L, t], { bone, color: colBody, k, rot });
+    b.cone(P(0.72 * L, t * 0.15), P(1.02 * L, t * 0.9), w * 0.66, 0.02, {
+      bone,
+      color: colTip,
+      k: 0.02,
+    });
+    b.ell(P(0.44 * L, t * 0.68), [w * 0.15, 0.4 * L, t * 0.7], { bone, color: colRidge, k: 0.016, rot });
+  };
+
+  const gownTier = (
+    count: number,
+    phase: number,
+    r0: number,
+    y0: number,
+    r1: number,
+    y1: number,
+    w: number,
+    t: number,
+    colBody: number,
+    colTip: number,
+    colRidge: number
+  ) => {
+    const dr = r1 - r0;
+    const dy = y1 - y0;
+    const nl = Math.hypot(dr, dy);
+    for (let i = 0; i < count; i++) {
+      const a = phase + (i / count) * Math.PI * 2;
+      const ux = Math.sin(a);
+      const uz = Math.cos(a);
+      const base: Vec3 = [ux * r0, y0, uz * r0];
+      const tip: Vec3 = [ux * r1, y1, uz * r1];
+      const normal: Vec3 = [(ux * -dy) / nl, dr / nl, (uz * -dy) / nl];
+      leaf(base, tip, normal, w, t, colBody, colTip, colRidge, gownBone(a), 0.022);
+    }
+  };
+
+  // Bell gown: three shingled tiers of long petals, 8 over 10 over 12.
+  gownTier(12, 0, 0.35, 2.16, 1.53, 0.42, 0.222, 0.072, TIER3_BODY, TIER3_TIP, TIER3_RIDGE);
+  gownTier(10, Math.PI / 10, 0.34, 2.24, 1.2, 0.98, 0.22, 0.066, TIER2_BODY, TIER2_TIP, TIER2_RIDGE);
+  gownTier(8, 0, 0.35, 2.3, 0.92, 1.5, 0.225, 0.06, TIER1_BODY, TIER1_TIP, TIER1_RIDGE);
+  b.cone([0, 2.02, 0], [0, 1.02, 0], 0.25, 0.7, { bone: 'hips', color: CORE, k: 0.02 });
+
+  // Slim hanging crystal under the bell.
+  b.cone([0, 1.12, 0.06], [0, 0.74, 0.06], 0.04, 0.105, { bone: 'hips', color: CRYSTAL_MID, k: 0.03 });
+  b.ell([0, 0.64, 0.06], [0.11, 0.16, 0.11], { bone: 'hips', color: CRYSTAL_MID, k: 0.02 });
+  b.cone([0, 0.58, 0.06], [0, 0.04, 0.06], 0.105, 0.012, { bone: 'hips', color: CRYSTAL_DEEP, k: 0.015 });
+  b.pEll([0, 0.7, 0.135], [0.045, 0.2, 0.05], CRYSTAL_LIGHT, { edge: 0.02 });
+
+  // One smooth high-collared ice bodice in a single colour.
+  b.ell([0, 2.26, 0], [0.33, 0.36, 0.27], { bone: 'hips', color: BODICE, k: 0.1 });
+  b.ell([0, 2.62, 0.01], [0.29, 0.42, 0.235], { bone: 'spine', color: BODICE, k: 0.1 });
+  b.ell([0, 2.98, 0.02], [0.36, 0.3, 0.25], { bone: 'chest', color: BODICE, k: 0.1 });
+  b.ell([0, 3.2, 0.02], [0.24, 0.17, 0.19], { bone: 'neck', color: BODICE, k: 0.09 });
+  b.ell([0, 3.42, -0.1], [0.3, 0.24, 0.13], { bone: 'neck', color: BODICE, k: 0.08, rot: qFromAxis('x', -0.16) });
+  for (const s of [1, -1]) {
+    b.ell([0.21 * s, 3.42, -0.03], [0.12, 0.24, 0.15], {
+      bone: 'neck',
+      color: BODICE,
+      k: 0.07,
+      rot: qE(0, 0, 0.28 * s),
+    });
+  }
+  b.ell([0, 3.3, 0.03], [0.13, 0.17, 0.13], { bone: 'neck', color: 0xbfe6ff, k: 0.06 });
+
+  // Collar of ice feathers: a standing snowflake fan behind the head plus wide shoulders.
+  const fanBase: Vec3 = [0, 3.1, -0.3];
+  const fanAngles = [-1.42, -0.95, -0.47, 0, 0.47, 0.95, 1.42];
+  const fanLens = [0.58, 0.64, 0.7, 0.74, 0.7, 0.64, 0.58];
+  for (let i = 0; i < fanAngles.length; i++) {
+    const th = fanAngles[i];
+    const L = fanLens[i];
+    const back = 0.3;
+    const d: Vec3 = [Math.sin(th) * Math.cos(back * 0.5), Math.cos(th) * Math.cos(back * 0.5), -Math.sin(back)];
+    const dl = Math.hypot(d[0], d[1], d[2]);
+    const dir: Vec3 = [d[0] / dl, d[1] / dl, d[2] / dl];
+    const start: Vec3 = [fanBase[0] + dir[0] * 0.12, fanBase[1] + dir[1] * 0.12, fanBase[2] + dir[2] * 0.12];
+    const end: Vec3 = [start[0] + dir[0] * L, start[1] + dir[1] * L, start[2] + dir[2] * L];
+    const body = i % 2 === 0 ? FEATHER_WHITE : FEATHER_PALE;
+    const tipCol = i === 3 ? 0xe2f6ff : i % 2 === 0 ? FEATHER_PALE : FEATHER_BLUE;
+    leaf(start, end, [0, 0, 1], 0.155 + (i === 3 ? 0.01 : 0), 0.055, body, tipCol, 0xffffff, 'chest', 0.026);
+  }
+  for (const s of [1, -1]) {
+    const shoulder: Vec3 = [0.44, 3.15, 0.0];
+    const target: [number, number, number][] = [
+      [1.42, 3.86, -0.24],
+      [1.74, 3.38, -0.14],
+      [1.58, 2.9, 0.0],
+      [1.12, 3.3, 0.55],
+      [1.28, 3.24, -0.66],
+    ];
+    for (let i = 0; i < target.length; i++) {
+      const tgt = target[i];
+      const tip: Vec3 = [tgt[0] * s, tgt[1], tgt[2]];
+      const body = i % 2 === 0 ? FEATHER_WHITE : FEATHER_PALE;
+      const tipCol = i === 0 ? FEATHER_BLUE : i % 2 === 0 ? FEATHER_PALE : FEATHER_BLUE;
+      const normal: Vec3 = i >= 3 ? [0, 0.45, 0.9] : [0, 0.82, 0.57];
+      leaf(
+        [shoulder[0] * s, shoulder[1], shoulder[2]],
+        tip,
+        normal,
+        0.17,
+        0.058,
+        body,
+        tipCol,
+        0xffffff,
+        'chest',
+        0.026
+      );
+    }
+  }
+
+  // Sleeved arms; the right hand holds the staff.
+  b.cone([0.38, 3.1, 0.02], [0.52, 2.84, 0.08], 0.135, 0.105, { bone: 'foreLUpper', color: SLEEVE, k: 0.06 });
+  b.cone([0.52, 2.84, 0.08], [0.58, 2.58, 0.2], 0.105, 0.085, { bone: 'foreLLower', color: SLEEVE_SHADE, k: 0.05 });
+  b.ell([0.585, 2.55, 0.215], [0.08, 0.095, 0.07], { bone: 'foreLPaw', color: FACE, k: 0.03 });
+  b.cone([0.5, 2.76, 0.1], [0.62, 2.42, 0.3], 0.1, 0.025, { bone: 'foreLLower', color: FEATHER_PALE, k: 0.035 });
+  b.cone([-0.38, 3.1, 0.02], [-0.64, 2.88, 0.2], 0.135, 0.105, { bone: 'foreRUpper', color: SLEEVE, k: 0.06 });
+  b.cone([-0.64, 2.88, 0.2], [-0.96, 2.7, 0.46], 0.105, 0.085, { bone: 'foreRLower', color: SLEEVE_SHADE, k: 0.05 });
+  b.ell([-0.97, 2.7, 0.47], [0.1, 0.105, 0.08], { bone: 'foreRPaw', color: FACE, k: 0.03 });
+  b.cone([-0.64, 2.8, 0.22], [-0.82, 2.44, 0.5], 0.1, 0.025, { bone: 'foreRLower', color: FEATHER_PALE, k: 0.035 });
+
+  // Calm oval face.
+  b.ell([0, 3.6, 0.05], [0.4, 0.44, 0.35], { bone: 'head', color: FACE, k: 0.09 });
+  b.ell([0, 3.34, 0.13], [0.21, 0.16, 0.22], { bone: 'head', color: FACE, k: 0.1 });
+  b.ell([0, 3.8, 0.03], [0.36, 0.28, 0.31], { bone: 'head', color: FACE, k: 0.1 });
+  for (const s of [1, -1]) {
+    b.ell([0.2 * s, 3.49, 0.2], [0.15, 0.13, 0.14], { bone: 'head', color: FACE_LIGHT, k: 0.08 });
+  }
+
+  // Hair swept back from the brow in three wide smooth strands.
+  b.ell([0, 3.78, -0.06], [0.43, 0.32, 0.4], { bone: 'head', color: HAIR, k: 0.08 });
+  b.ell([0, 3.62, -0.18], [0.4, 0.34, 0.3], { bone: 'head', color: HAIR_SHADE, k: 0.08 });
+  for (const s of [1, -1]) {
+    const side = s > 0 ? 'L' : 'R';
+    b.ell([0.33 * s, 3.72, 0.0], [0.16, 0.24, 0.28], { bone: 'head', color: HAIR, k: 0.07 });
+    b.ell([0.34 * s, 3.64, -0.22], [0.18, 0.3, 0.2], { bone: `hair${side}1`, color: HAIR, k: 0.08 });
+    b.ell([0.5 * s, 3.32, -0.42], [0.19, 0.36, 0.15], {
+      bone: `hair${side}2`,
+      color: HAIR,
+      k: 0.07,
+      rot: qE(0.28, 0, 0.18 * s),
+    });
+    b.ell([0.6 * s, 2.84, -0.54], [0.18, 0.36, 0.13], {
+      bone: `hair${side}3`,
+      color: HAIR_SHADE,
+      k: 0.07,
+      rot: qE(0.18, 0, 0.06 * s),
+    });
+    b.cone([0.61 * s, 2.6, -0.55], [0.52 * s, 2.08, -0.48], 0.125, 0.028, {
+      bone: `hair${side}3`,
+      color: HAIR,
+      k: 0.05,
+    });
+    b.ell([0.56 * s, 2.96, -0.44], [0.1, 0.34, 0.12], {
+      bone: `hair${side}3`,
+      color: HAIR,
+      k: 0.05,
+      rot: qE(0.26, 0, 0.1 * s),
+    });
+  }
+  b.ell([0, 3.7, -0.22], [0.27, 0.32, 0.17], { bone: 'hairB1', color: HAIR, k: 0.09 });
+  b.ell([0, 3.22, -0.5], [0.27, 0.38, 0.15], { bone: 'hairB2', color: HAIR, k: 0.07, rot: qE(0.25, 0, 0) });
+  b.ell([0, 2.7, -0.6], [0.24, 0.36, 0.13], { bone: 'hairB3', color: HAIR_SHADE, k: 0.06, rot: qE(0.1, 0, 0) });
+  b.cone([0, 2.5, -0.62], [0, 2.02, -0.54], 0.18, 0.032, { bone: 'hairB3', color: HAIR, k: 0.06 });
+
+  return {
+    parts: b.parts,
+    paints: b.paints,
+    bones,
+    weightSigma: 0.14,
+    height: 4.6,
+    radius: 2.1,
+    bakeCell: 0.042,
+    colorEdge: 0.02,
+    decimateTo: 13250,
+  };
+}
+
 export const SCULPTS: Record<CreatureId, () => SculptDef> = {
   cinderKit: cinderKitDef,
   cometPup: cometPupDef,
@@ -3002,4 +4219,8 @@ export const SCULPTS: Record<CreatureId, () => SculptDef> = {
   basaltusk: basaltuskDef,
   kettletoad: kettletoadDef,
   emberTitan: emberTitanDef,
+  glinthare: glinthareDef,
+  hushowl: hushowlDef,
+  mammoss: mammossDef,
+  frostQueen: frostQueenDef,
 };

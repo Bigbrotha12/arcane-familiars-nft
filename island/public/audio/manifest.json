@@ -405,6 +405,62 @@
         "sfx/kettleWhistle_2.ogg"
       ],
       "loop": false
+    },
+    "freeze": {
+      "files": [
+        "sfx/freeze_1.ogg",
+        "sfx/freeze_2.ogg"
+      ],
+      "loop": false
+    },
+    "iceCrack": {
+      "files": [
+        "sfx/iceCrack_1.ogg",
+        "sfx/iceCrack_2.ogg"
+      ],
+      "loop": false
+    },
+    "iceLaunch": {
+      "files": [
+        "sfx/iceLaunch_1.ogg",
+        "sfx/iceLaunch_2.ogg"
+      ],
+      "loop": false
+    },
+    "iceShatter": {
+      "files": [
+        "sfx/iceShatter_1.ogg",
+        "sfx/iceShatter_2.ogg"
+      ],
+      "loop": false
+    },
+    "sweep": {
+      "files": [
+        "sfx/sweep_1.ogg",
+        "sfx/sweep_2.ogg"
+      ],
+      "loop": false
+    },
+    "windSigh": {
+      "files": [
+        "sfx/windSigh_1.ogg",
+        "sfx/windSigh_2.ogg"
+      ],
+      "loop": false
+    },
+    "owlDive": {
+      "files": [
+        "sfx/owlDive_1.ogg",
+        "sfx/owlDive_2.ogg"
+      ],
+      "loop": false
+    },
+    "snowRoll": {
+      "files": [
+        "sfx/snowRoll_1.ogg",
+        "sfx/snowRoll_2.ogg"
+      ],
+      "loop": false
     }
   },
   "ambient": {
@@ -498,6 +554,49 @@
       "ambient": {
         "files": [
           "ambient/ember.ogg"
+        ],
+        "loop": true,
+        "duration": 24.0
+      }
+    },
+    "frost": {
+      "explore": {
+        "files": [
+          "music/frost_explore.ogg"
+        ],
+        "bpm": 60,
+        "beatsPerBar": 3,
+        "bars": 20,
+        "loop": true,
+        "duration": 60.0
+      },
+      "battle": {
+        "files": [
+          "music/frost_battle_base.ogg",
+          "music/frost_battle_intensity.ogg"
+        ],
+        "bpm": 128,
+        "beatsPerBar": 4,
+        "bars": 32,
+        "loop": true,
+        "stems": true,
+        "duration": 60.0
+      },
+      "boss": {
+        "files": [
+          "music/frost_boss_base.ogg",
+          "music/frost_boss_intensity.ogg"
+        ],
+        "bpm": 120,
+        "beatsPerBar": 3,
+        "bars": 48,
+        "loop": true,
+        "stems": true,
+        "duration": 72.0
+      },
+      "ambient": {
+        "files": [
+          "ambient/frost.ogg"
         ],
         "loop": true,
         "duration": 24.0

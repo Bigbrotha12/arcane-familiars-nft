@@ -88,6 +88,14 @@ export const SFX_NAMES: SfxName[] = [
   'glassShatter',
   'lavaSurge',
   'kettleWhistle',
+  'freeze',
+  'iceCrack',
+  'iceLaunch',
+  'iceShatter',
+  'sweep',
+  'windSigh',
+  'owlDive',
+  'snowRoll',
 ];
 
 export const SFX_VARIANTS: Record<SfxName, number> = {
@@ -141,6 +149,14 @@ export const SFX_VARIANTS: Record<SfxName, number> = {
   glassShatter: 2,
   lavaSurge: 2,
   kettleWhistle: 2,
+  freeze: 2,
+  iceCrack: 3,
+  iceLaunch: 2,
+  iceShatter: 2,
+  sweep: 1,
+  windSigh: 2,
+  owlDive: 2,
+  snowRoll: 2,
 };
 
 export const SFX_GAIN: Record<SfxName, number> = {
@@ -194,6 +210,14 @@ export const SFX_GAIN: Record<SfxName, number> = {
   glassShatter: 0.88,
   lavaSurge: 0.82,
   kettleWhistle: 0.72,
+  freeze: 0.78,
+  iceCrack: 0.55,
+  iceLaunch: 0.78,
+  iceShatter: 0.88,
+  sweep: 0.82,
+  windSigh: 0.72,
+  owlDive: 0.62,
+  snowRoll: 0.72,
 };
 
 export interface DuckSpec {
@@ -275,6 +299,14 @@ export const SFX_VOICE_LIMITS: Partial<Record<SfxName, number>> = {
   glassShatter: 2,
   lavaSurge: 2,
   kettleWhistle: 2,
+  freeze: 2,
+  iceCrack: 3,
+  iceLaunch: 3,
+  iceShatter: 2,
+  sweep: 1,
+  windSigh: 1,
+  owlDive: 2,
+  snowRoll: 2,
 };
 
 export const CAVES_FOOTSTEP_ECHO = { delay: 0.16, gain: 0.22, pitch: 0.98 };
@@ -316,7 +348,7 @@ export function fallbackMusic(): Partial<Record<Exclude<MusicState, 'none'>, Mus
 }
 
 export function fallbackMusicSets(): Partial<Record<MusicSet, MusicSetEntry>> {
-  return {
+  const sets: Partial<Record<MusicSet, MusicSetEntry>> = {
     ember: {
       explore: {
         files: ['music/ember_explore.ogg'],
@@ -375,7 +407,37 @@ export function fallbackMusicSets(): Partial<Record<MusicSet, MusicSetEntry>> {
       },
       ambient: { files: ['ambient/caves.ogg'], loop: true },
     },
+    frost: {
+      explore: {
+        files: ['music/frost_explore.ogg'],
+        bpm: 60,
+        beatsPerBar: 3,
+        bars: 20,
+        loop: true,
+        duration: 60,
+      },
+      battle: {
+        files: ['music/frost_battle_base.ogg', 'music/frost_battle_intensity.ogg'],
+        bpm: 128,
+        beatsPerBar: 4,
+        bars: 32,
+        loop: true,
+        stems: true,
+        duration: 60,
+      },
+      boss: {
+        files: ['music/frost_boss_base.ogg', 'music/frost_boss_intensity.ogg'],
+        bpm: 120,
+        beatsPerBar: 3,
+        bars: 48,
+        loop: true,
+        stems: true,
+        duration: 72,
+      },
+      ambient: { files: ['ambient/frost.ogg'], loop: true },
+    },
   };
+  return sets;
 }
 
 export function fallbackManifest(): AudioManifest {
@@ -451,7 +513,7 @@ export function mergeManifest(raw: unknown): AudioManifest {
     if (merged) base.ambient.meadow = merged;
   }
   if (isObject(raw.sets)) {
-    for (const setId of ['caves', 'ember'] as const) {
+    for (const setId of Object.keys(base.sets) as MusicSet[]) {
       const setRaw = raw.sets[setId];
       const setFallback = base.sets[setId];
       if (!isObject(setRaw) || !setFallback) continue;
@@ -470,6 +532,10 @@ export function mergeManifest(raw: unknown): AudioManifest {
     }
   }
   return base;
+}
+
+export function isMusicSet(value: MusicSet): boolean {
+  return value === 'meadow' || value in fallbackMusicSets();
 }
 
 export function musicEntryFor(

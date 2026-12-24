@@ -8,6 +8,20 @@ import type { CaveThreatOut, CrystalTargetOut } from './caves/bot-caves.ts';
 import { isCaveEnemy } from './caves/enemies.ts';
 import { emberThreatForEnemy } from './ember/bot-kits.ts';
 import type { EmberThreatOut } from './ember/bot-kits.ts';
+import type { FrostThreatOut } from './frost/bot-kits.ts';
+import {
+  collectFrostQueenThreats,
+  frostCurioAllowed,
+  frostFrozenNear,
+  frostHasWorthwhileFrozen,
+  frostPlan,
+  frostQueenThreatAt,
+  frostUpdatePlan,
+  frostWildThreat,
+  frostWouldWaverFrozen,
+  isFrostWild,
+} from './frost/bot-frost.ts';
+import { nextHitHeavy } from './frost/blocks.ts';
 import {
   emberBlocksRegularAbility,
   emberCurioAllowed,
@@ -29,6 +43,7 @@ import {
 
 const caveThreatScratch: CaveThreatOut = { time: Infinity, dirX: 0, dirZ: 1, sub: 0 };
 const emberThreatScratch: EmberThreatOut = { time: Infinity, dirX: 0, dirZ: 1, sub: 0 };
+const frostThreatScratch: FrostThreatOut = { time: Infinity, dirX: 0, dirZ: 1, sub: 0 };
 const crystalScratch: CrystalTargetOut = { x: 0, z: 0 };
 
 const CURIO_USE_RANGE = 2.0;
@@ -72,6 +87,9 @@ export interface BotState {
   wantsBoon: string[];
   orbitT: number;
   emberSeen: Map<number, number>;
+  frostSeen: Map<number, number>;
+  frostImmune: Map<number, number>;
+  frostWasFrozen: Set<number>;
 }
 
 export function createBot(seed: number, autoAim = false): BotState {
@@ -102,6 +120,9 @@ export function createBot(seed: number, autoAim = false): BotState {
     wantsBoon: [],
     orbitT: 0,
     emberSeen: new Map(),
+    frostSeen: new Map(),
+    frostImmune: new Map(),
+    frostWasFrozen: new Set(),
   };
 }
 
@@ -152,6 +173,14 @@ function evaluateThreats(game: Game, hero: HeroState, bot: BotState): void {
       }
       continue;
     }
+    if (e.isBoss && e.wild === 'frostQueen') {
+      const n = collectFrostQueenThreats(game, e as import('./entities.ts').BossState, hero);
+      for (let i = 0; i < n; i++) {
+        const fq = frostQueenThreatAt(i);
+        addThreat(bot, fq.time, fq.dirX, fq.dirZ, `${keyBase}:q${fq.sub}`);
+      }
+      continue;
+    }
     if (isCaveEnemy(e)) {
       if (caveThreatForEnemy(game, e, hero, caveThreatScratch)) {
         const key = caveThreatScratch.sub ? `${keyBase}:${caveThreatScratch.sub}` : keyBase;
@@ -162,6 +191,12 @@ function evaluateThreats(game: Game, hero: HeroState, bot: BotState): void {
     if (emberThreatForEnemy(game, e, hero, emberThreatScratch)) {
       const key = emberThreatScratch.sub ? `${keyBase}:${emberThreatScratch.sub}` : keyBase;
       addThreat(bot, emberThreatScratch.time, emberThreatScratch.dirX, emberThreatScratch.dirZ, key);
+      continue;
+    }
+    if (isFrostWild(e)) {
+      if (!frostWildThreat(game, e, hero, frostThreatScratch)) continue;
+      const key = frostThreatScratch.sub ? `${keyBase}:${frostThreatScratch.sub}` : keyBase;
+      addThreat(bot, frostThreatScratch.time, frostThreatScratch.dirX, frostThreatScratch.dirZ, key);
       continue;
     }
     if (e.state === 'telegraph') {
@@ -318,6 +353,7 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
   const hero = game.activeHero();
   if (hero.down) return;
   const ember = game.stageDef.id === 'ember';
+  const frost = game.stageDef.id === 'frost';
   bot.swapHoldT = Math.max(0, bot.swapHoldT - dt);
   bot.aimErrorT -= dt;
   if (bot.aimErrorT <= 0) {
@@ -335,15 +371,28 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
     const d = dist(e.x, e.z, hero.x, hero.z);
     if (d < nearestEnemyD) nearestEnemyD = d;
     if (e.wavering) continue;
+    if (frost && e.state === 'frozen') continue;
     if (d < bestD) {
       bestD = d;
       combatTarget = e;
     }
   }
+  if (frost && !combatTarget) {
+    for (const e of game.enemies) {
+      if (e.state !== 'frozen') continue;
+      const d = dist(e.x, e.z, hero.x, hero.z);
+      if (d < bestD) {
+        bestD = d;
+        combatTarget = e;
+      }
+    }
+  }
   // tame target candidate (bot skill affects how eagerly it goes for tames)
   let tameTarget: EnemyState | null = null;
   let tameD = Infinity;
+  const frostFrozen = frost && frostHasWorthwhileFrozen(game);
   for (const e of game.enemies) {
+    if (frostFrozen) break;
     if (!e.wavering || e.state === 'dead' || e.state === 'purified') continue;
     const d = dist(e.x, e.z, hero.x, hero.z);
     if (d > 10.5) continue;
@@ -385,6 +434,7 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
     // attack any remaining wavering enemy we decided not to tame
     for (const e of game.enemies) {
       if (e.state === 'dead' || e.state === 'purified') continue;
+      if (frost && e.state === 'frozen') continue;
       const d = dist(e.x, e.z, hero.x, hero.z);
       if (d < bestD) {
         bestD = d;
@@ -465,6 +515,9 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
   if (ember) {
     emberUpdatePlan(game, hero, bot, frame, dt, !braceForDodge && !dodgingNow);
   }
+  if (frost) {
+    frostUpdatePlan(game, hero, bot, bot.autoAim, !dodgingNow, taming);
+  }
 
   // swap logic
   let desiredSwap = -1;
@@ -481,30 +534,62 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
       frame.pickHero = emberPlan.swapHero;
       frame.attackHeld = false;
       bot.swapHoldT = TUNING.bot.swapInterval;
-    } else if (!(
-      ember &&
-      (emberPlan.active ||
-        (!emberMonoElement(game) && game.islet > 0 && game.islet < 4 && emberNearPool(game, hero, target)))
-    )) {
+    } else if (
+      !(frost && frostPlan.active && frostPlan.noSwap) &&
+      !(
+        ember &&
+        (emberPlan.active ||
+          (!emberMonoElement(game) && game.islet > 0 && game.islet < 4 && emberNearPool(game, hero, target)))
+      )
+    ) {
       // reaction swap: enemy marked with the active element -> swap to a different element to detonate it
       let reactTarget: EnemyState | null = null;
       let reactD = Infinity;
+      let reactHp = -Infinity;
       for (const e of game.enemies) {
         if (e.state === 'dead' || e.state === 'purified' || e.graceT > 0) continue;
         if (!e.mark || e.mark !== hero.element) continue;
+        if (frost) {
+          if (e.state === 'frozen' || e.wavering) continue;
+          if (!e.isBoss) {
+            const immune = bot.frostImmune.get(e.id);
+            if (immune !== undefined && immune > game.time) continue;
+          }
+        }
         const d = dist(e.x, e.z, hero.x, hero.z);
-        if (d <= 3.0 + e.radius && d < reactD) {
+        if (d > 3.0 + e.radius) continue;
+        if (frost) {
+          // Freezing needs the swap hit to land without killing or wavering the target, so pick the healthiest marked foe.
+          const surplus = e.hp - e.maxHp * TUNING.enemies.tameThreshold;
+          if (surplus > reactHp) {
+            reactHp = surplus;
+            reactTarget = e;
+          }
+        } else if (d < reactD) {
           reactD = d;
           reactTarget = e;
         }
       }
+      if (reactTarget && frost && frostHasWorthwhileFrozen(game)) reactTarget = null;
       if (reactTarget) {
         let bestCand = -1;
+        let heavyCand = -1;
         for (const h of game.heroes) {
           if (h.down || h.index === hero.index || h.cooldowns.swap > 0) continue;
           if (h.element === reactTarget.mark) continue;
           if (bestCand < 0) bestCand = h.index;
+          if (frost && heavyCand < 0) {
+            const hp = PLAYABLES[h.id];
+            const n = hp.combo.length;
+            const heavyNext =
+              hp.melee &&
+              (n > 1
+                ? h.attackStep % n === n - 1
+                : (h.attacking && h.attackPhase !== 'recovery' ? h.volleySeq : h.volleySeq + 1) % 3 === 0);
+            if (heavyNext) heavyCand = h.index;
+          }
         }
+        if (heavyCand >= 0) bestCand = heavyCand;
         if (bestCand >= 0) desiredSwap = bestCand;
       }
       if (desiredSwap < 0 && !taming) {
@@ -518,8 +603,11 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
           }
           const bothCooling = hero.cooldowns.q > 0.2 && hero.cooldowns.e > 0.2;
           const lowHp = hero.hp < hero.maxHp * 0.62;
-          if (alt && (lowHp || bothCooling || alt.hp / alt.maxHp > hero.hp / hero.maxHp + 0.18)) {
-            desiredSwap = alt.index;
+          if (alt) {
+            const dupWant = frost
+              ? bothCooling && hero.hp < hero.maxHp * 0.35
+              : lowHp || bothCooling || alt.hp / alt.maxHp > hero.hp / hero.maxHp + 0.18;
+            if (dupWant) desiredSwap = alt.index;
           }
         }
       }
@@ -554,7 +642,9 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
   ) {
     const allowed = ember
       ? emberCurioAllowed(game, curio.kind)
-      : curio.kind === 'nest' || game.heroes.every((h) => !h.down && h.hp > CURIO_POOL_MIN_HP);
+      : frost
+        ? frostCurioAllowed(game, curio.kind)
+        : curio.kind === 'nest' || game.heroes.every((h) => !h.down && h.hp > CURIO_POOL_MIN_HP);
     if (allowed) {
       const dx = curio.x - hero.x;
       const dz = curio.z - hero.z;
@@ -599,6 +689,9 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
   } else if (ember && emberPlan.active) {
     moveX = emberPlan.moveX;
     moveZ = emberPlan.moveZ;
+  } else if (frost && frostPlan.active) {
+    moveX = frostPlan.moveX;
+    moveZ = frostPlan.moveZ;
   } else if (curioWalking || curioHold) {
     // walking to a curio, or holding the tame button on it
   } else if (crystalWalking) {
@@ -668,11 +761,21 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
           ((!emberMonoElement(game) && emberBlocksRegularAbility(game, hero, target)) || emberHoldForDrink(game));
         const poolHoldQ = grasp;
         const poolHoldE = grasp;
-        const qUse = !poolHoldQ && !!qDef.botUse?.(botCtx);
+        const frostNoCast = frost && frostFrozenNear(game, hero, 4.5);
+        const qUse = !poolHoldQ && !frostNoCast && !!qDef.botUse?.(botCtx);
         const eUse =
-          !poolHoldE && (ember && eDef.id === 'healingSpring' ? hero.hp < hero.maxHp * 0.12 : !!eDef.botUse?.(botCtx));
+          !poolHoldE &&
+          !frostNoCast &&
+          (ember
+            ? eDef.id === 'healingSpring'
+              ? hero.hp < hero.maxHp * 0.12
+              : !!eDef.botUse?.(botCtx)
+            : frost && eDef.id === 'healingSpring'
+              ? hero.hp < hero.maxHp * 0.75
+              : !!eDef.botUse?.(botCtx));
         const qGuard = ember && qDef.id === 'cinderCloak';
-        const eGuard = ember && (eDef.id === 'basaltHide' || eDef.id === 'royalGuard' || eDef.id === 'starGuard');
+        const eGuard =
+          (ember || frost) && (eDef.id === 'basaltHide' || eDef.id === 'royalGuard' || eDef.id === 'starGuard');
         if (cdQ <= 0 && qUse && (!braceForDodge || qGuard)) frame.qPressed = true;
         if (cdE <= 0 && eUse && (!braceForDodge || eGuard)) frame.ePressed = true;
       }
@@ -720,6 +823,46 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
     }
   }
 
+  if (frost && frostPlan.active && frostPlan.kind === 'launch' && frostPlan.attack && !dodgingNow) {
+    const canActBase = !hero.dodgeActive && hero.leapDur <= 0 && hero.dashT <= 0 && hero.castKind === null;
+    if (canActBase) {
+      const pdef = PLAYABLES[hero.id];
+      const qDef = ABILITY_DEFS[pdef.qId];
+      const eDef = ABILITY_DEFS[pdef.eId];
+      const td = target ? dist(target.x, target.z, hero.x, hero.z) : 99;
+      const bossThreat = !!(game.boss && game.boss.state !== 'purified' && game.boss.state !== 'stunned');
+      const many = game.enemies.length >= 2;
+      const botCtx = { game, hero, target, d: td, bossThreat, many };
+      const planCastOk = (id: string): boolean =>
+        id === 'blazeRing' ||
+        id === 'starGuard' ||
+        id === 'healingSpring' ||
+        id === 'tidalShell' ||
+        id === 'royalGuard' ||
+        id === 'basaltHide' ||
+        id === 'cinderCloak' ||
+        id === 'blizzardWings' ||
+        id === 'snowball' ||
+        id === 'woollyHuddle';
+      const qUse = planCastOk(qDef.id) && !!qDef.botUse?.(botCtx);
+      const eUse =
+        planCastOk(eDef.id) && (eDef.id === 'healingSpring' ? hero.hp < hero.maxHp * 0.75 : !!eDef.botUse?.(botCtx));
+      if (hero.cooldowns.q <= 0 && qUse) frame.qPressed = true;
+      if (hero.cooldowns.e <= 0 && eUse) frame.ePressed = true;
+    }
+  }
+  if (frost && frostPlan.active && !dodgingNow) {
+    if (frostPlan.attack && hero.hp > hero.maxHp * 0.12 && frame.pickHero < 0) {
+      frame.attackHeld = true;
+    }
+    if (!bot.autoAim) {
+      frame.aimX = frostPlan.aimX;
+      frame.aimZ = frostPlan.aimZ;
+      frame.cursorX = hero.x + frostPlan.aimX * 5;
+      frame.cursorZ = hero.z + frostPlan.aimZ * 5;
+    }
+  }
+
   // stuck detection while trying to travel
   if (moveX !== 0 || moveZ !== 0) {
     if (bot.moveBlockT > 0) {
@@ -746,6 +889,9 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
     if (moveX === 0 && moveZ === 0) {
       // stand point reached: nothing to walk this frame
     }
+  }
+  if (frost && frame.attackHeld && !nextHitHeavy(game) && frostWouldWaverFrozen(game, hero, moveX, moveZ)) {
+    frame.attackHeld = false;
   }
   frame.moveX = moveX;
   frame.moveZ = moveZ;

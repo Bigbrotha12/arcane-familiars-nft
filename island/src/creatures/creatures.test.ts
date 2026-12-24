@@ -9,6 +9,8 @@ import {
   setCreaturePlates,
   setCreatureLighting,
   setFurnace,
+  setQueen,
+  setCreatureQueen,
 } from './index.ts';
 import { createBodyMaterial } from './material.ts';
 import { Animator } from './animator.ts';
@@ -18,6 +20,7 @@ import { PROFILES } from './profiles.ts';
 
 const NEW_IDS: CreatureId[] = ['driftshell', 'geodig', 'pingwing', 'caveWarden'];
 const EMBER_IDS: CreatureId[] = ['foxfire', 'basaltusk', 'kettletoad', 'emberTitan'];
+const FROST_IDS: CreatureId[] = ['glinthare', 'hushowl', 'mammoss', 'frostQueen'];
 const ALL_ANIMS: AnimName[] = [
   'attack1',
   'attack2',
@@ -130,9 +133,10 @@ describe('new creatures assets', () => {
       'honeyguard',
       'meadowGuardian',
     ]);
-    expect(CREATURE_IDS.length).toBe(15);
+    expect(CREATURE_IDS.length).toBe(19);
     for (const id of NEW_IDS) expect(CREATURE_IDS).toContain(id);
     for (const id of EMBER_IDS) expect(CREATURE_IDS).toContain(id);
+    for (const id of FROST_IDS) expect(CREATURE_IDS).toContain(id);
   });
 
   it('bakes every new creature under its size budget with a real rig', () => {
@@ -469,5 +473,227 @@ describe('ember lighting and furnace helper', () => {
     expect(heat).toBe(1);
     expect(door).toBe(0);
     expect(() => setFurnace({} as Parameters<typeof setFurnace>[0], 0.5, 0.5)).not.toThrow();
+  });
+});
+
+describe('Frostpeak creature assets', () => {
+  it('bakes every Frostpeak creature under its size budget with a real rig', () => {
+    for (const id of FROST_IDS) {
+      const asset = JSON.parse(readFileSync(assetPath(id, 'json'), 'utf8')) as CreatureAsset;
+      const bytes = statSync(assetPath(id, 'bin')).size + statSync(assetPath(id, 'json')).size;
+      const budget = id === 'frostQueen' ? 650 * 1024 : 350 * 1024;
+      expect(bytes).toBeLessThan(budget);
+      expect(asset.triangleCount).toBeGreaterThan(8000);
+      const names = new Set(asset.bones.map((b) => b.name));
+      for (const req of ['root', 'hips', 'spine', 'chest', 'neck', 'head', 'jaw', 'tail1']) {
+        expect(names.has(req)).toBe(true);
+      }
+      for (const leg of ['foreL', 'foreR', 'hindL', 'hindR']) {
+        for (const part of ['Upper', 'Lower', 'Paw']) expect(names.has(leg + part)).toBe(true);
+      }
+      expect(asset.anchors.eyes.length).toBe(2);
+    }
+  });
+
+  it('gives the Frostpeak creatures their own profiles', () => {
+    expect(PROFILES.glinthare.style).toBe('hare');
+    expect(PROFILES.glinthare.starMarks?.length).toBeGreaterThanOrEqual(5);
+    expect(PROFILES.hushowl.style).toBe('owl');
+    expect(PROFILES.hushowl.eyes.heavyLid).toBe(true);
+    expect(PROFILES.hushowl.glowCracks?.length).toBeGreaterThanOrEqual(4);
+    expect(PROFILES.hushowl.crystals?.length).toBe(2);
+    expect(PROFILES.mammoss.style).toBe('mammoth');
+    expect(PROFILES.frostQueen.style).toBe('queen');
+    expect(PROFILES.frostQueen.height).toBeCloseTo(4.6, 1);
+    expect(PROFILES.frostQueen.blightCracks).toBe(true);
+    expect(PROFILES.frostQueen.queenDress).toBe(true);
+  });
+});
+
+describe('Frostpeak creature animations', () => {
+  it('runs every animation on each Frostpeak creature without breaking the rig', () => {
+    for (const id of FROST_IDS) {
+      for (const mode of ['idle', 'run', ...ALL_ANIMS] as const) {
+        const f = loadRig(id);
+        if (mode === 'idle') {
+          f.animator.setLocomotion(0, 0);
+        } else if (mode === 'run') {
+          f.animator.setLocomotion(1, 0);
+        } else {
+          f.animator.play(mode, 0.8);
+        }
+        step(f, 0.55);
+        f.rigRoot.updateMatrixWorld(true);
+        expect(Number.isFinite(f.rigRoot.position.y)).toBe(true);
+        expect(Number.isFinite(f.rigRoot.quaternion.x)).toBe(true);
+        for (const b of f.bones) {
+          expect(Number.isFinite(b.quaternion.x)).toBe(true);
+          expect(Number.isFinite(b.quaternion.w)).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('rests sleep and sit near the ground for every Frostpeak creature', () => {
+    for (const id of FROST_IDS) {
+      for (const anim of ['sleep', 'sit'] as AnimName[]) {
+        const f = loadRig(id);
+        f.animator.play(anim, 10);
+        step(f, 2.2);
+        expect(f.animator.currentAnim).toBe(anim);
+        const y = lowestBodyY(f);
+        expect(y).toBeGreaterThan(-0.03);
+        expect(y).toBeLessThan(id === 'frostQueen' ? 0.3 : 0.08);
+        f.animator.stopAnim();
+        step(f, 0.8);
+        expect(f.animator.currentAnim).toBeNull();
+      }
+    }
+  });
+
+  it('bounds Glinthare with both forelegs together and a lifted body', () => {
+    const f = loadRig('glinthare');
+    f.animator.setLocomotion(1, 0);
+    let maxLift = 0;
+    let maxPairDiff = 0;
+    const fl = f.bones.find((b) => b.name === 'foreLUpper')!;
+    const fr = f.bones.find((b) => b.name === 'foreRUpper')!;
+    for (let i = 0; i < 90; i++) {
+      f.animator.update(1 / 60, f.rigRoot);
+      maxLift = Math.max(maxLift, f.rigRoot.position.y);
+      maxPairDiff = Math.max(maxPairDiff, fl.quaternion.angleTo(fr.quaternion));
+    }
+    expect(maxLift).toBeGreaterThan(0.05);
+    expect(maxPairDiff).toBeLessThan(0.02);
+  });
+
+  it('makes Hushowl sit at idle, hover when moving, rise and spread wings in windup', () => {
+    const idle = loadRig('hushowl');
+    idle.animator.setLocomotion(0, 0);
+    step(idle, 0.6);
+    const idleY = idle.rigRoot.position.y;
+    expect(idleY).toBeLessThan(0.12);
+    const run = loadRig('hushowl');
+    run.animator.setLocomotion(1, 0);
+    step(run, 0.6);
+    expect(run.rigRoot.position.y).toBeGreaterThan(0.15);
+    const wind = loadRig('hushowl');
+    wind.animator.play('windup', 0.9);
+    step(wind, 0.8);
+    expect(wind.rigRoot.position.y).toBeGreaterThan(0.25);
+    const wing = wind.bones.find((b) => b.name === 'wingL1')!;
+    expect(wing.quaternion.angleTo(new THREE.Quaternion())).toBeGreaterThan(0.5);
+  });
+
+  it('dives with folded wings and sits dazed with crossed eyes for Hushowl', () => {
+    const leap = loadRig('hushowl');
+    leap.animator.play('leap', 0.8);
+    step(leap, 0.5);
+    const e = new THREE.Euler().setFromQuaternion(leap.rigRoot.quaternion, 'XYZ');
+    expect(e.x).toBeGreaterThan(0.3);
+    const stun = loadRig('hushowl');
+    stun.animator.play('stun', 1.4);
+    step(stun, 0.7);
+    expect(stun.animator.crossEye).toBeGreaterThan(0.8);
+    expect(stun.rigRoot.scale.x).toBeGreaterThan(1.04);
+  });
+
+  it('rolls Mammoss\u2019s trunk in windup, swings it in attacks and shoves with the head in cast', () => {
+    const wind = loadRig('mammoss');
+    wind.animator.play('windup', 0.9);
+    step(wind, 0.6);
+    const trunk = wind.bones.find((b) => b.name === 'trunk1')!;
+    const q0 = trunk.quaternion.clone();
+    step(wind, 0.15);
+    expect(trunk.quaternion.angleTo(q0)).toBeGreaterThan(0.08);
+    const a1 = loadRig('mammoss');
+    a1.animator.play('attack1', 0.45);
+    step(a1, 0.17);
+    const a2 = loadRig('mammoss');
+    a2.animator.play('attack2', 0.45);
+    step(a2, 0.17);
+    const t1 = a1.bones.find((b) => b.name === 'trunk1')!;
+    const t2 = a2.bones.find((b) => b.name === 'trunk1')!;
+    expect(t1.quaternion.angleTo(new THREE.Quaternion())).toBeGreaterThan(0.3);
+    expect(t2.quaternion.angleTo(new THREE.Quaternion())).toBeGreaterThan(0.3);
+    expect(t1.quaternion.angleTo(t2.quaternion)).toBeGreaterThan(0.2);
+    const cast = loadRig('mammoss');
+    cast.animator.play('cast', 0.8);
+    step(cast, 0.42);
+    expect(cast.rigRoot.position.z).toBeGreaterThan(0.1);
+  });
+
+  it('gives the Queen her own action poses, star shine and stillness control', () => {
+    const cast = loadRig('frostQueen');
+    cast.animator.play('cast', 0.8);
+    step(cast, 0.36);
+    expect(cast.animator.queenShine).toBeGreaterThan(0.5);
+    const spin = loadRig('frostQueen');
+    spin.animator.play('attack3', 0.65);
+    step(spin, 0.3);
+    expect(spin.rigRoot.quaternion.angleTo(new THREE.Quaternion())).toBeGreaterThan(1.0);
+    const idle = loadRig('frostQueen');
+    idle.animator.setLocomotion(0, 0);
+    step(idle, 0.6);
+    const sit = loadRig('frostQueen');
+    sit.animator.play('sit', 10);
+    step(sit, 1);
+    const idleHead = idle.bones.find((b) => b.name === 'head')!.getWorldPosition(new THREE.Vector3()).y;
+    const sitHead = sit.bones.find((b) => b.name === 'head')!.getWorldPosition(new THREE.Vector3()).y;
+    expect(sitHead).toBeLessThan(idleHead - 0.15);
+    const still = loadRig('frostQueen');
+    still.animator.setStillness(0.7);
+    still.animator.setLocomotion(0, 0);
+    const flowing = loadRig('frostQueen');
+    flowing.animator.setStillness(0);
+    flowing.animator.setLocomotion(0, 0);
+    step(still, 0.4);
+    step(flowing, 0.4);
+    const sh = still.bones.find((b) => b.name === 'hairL2')!;
+    const fh = flowing.bones.find((b) => b.name === 'hairL2')!;
+    const sq = sh.quaternion.clone();
+    const fq = fh.quaternion.clone();
+    step(still, 0.5);
+    step(flowing, 0.5);
+    const stillMove = sh.quaternion.angleTo(sq);
+    const flowMove = fh.quaternion.angleTo(fq);
+    expect(flowMove).toBeGreaterThan(stillMove * 2);
+  });
+});
+
+describe('frost lighting and Queen helper', () => {
+  it('lights frost with a peach side key, lavender-blue fill and cool rim, then restores day', () => {
+    const a = createBodyMaterial({ height: 2 });
+    const b = createBodyMaterial({ height: 4 });
+    setCreatureLighting('frost');
+    expect(a.uniforms.uSunColor.value.getHex()).toBe(0xffd0a4);
+    expect(a.uniforms.uSkyFill.value.getHex()).toBe(0xaebcff);
+    expect(a.uniforms.uGroundBounce.value.getHex()).toBe(0x9fa4ec);
+    expect(a.uniforms.uRimColor.value.getHex()).toBe(0xd4efff);
+    expect(a.uniforms.uFillMul.value).toBeCloseTo(0.26, 6);
+    expect(a.uniforms.uRimMul.value).toBeCloseTo(1.1, 6);
+    expect(a.uniforms.uSunColor.value).toBe(b.uniforms.uSunColor.value);
+    setCreatureLighting('day');
+    expect(a.uniforms.uSunColor.value.getHex()).toBe(0xffe2b0);
+    expect(a.uniforms.uSkyFill.value.getHex()).toBe(0xa9b8ff);
+    expect(a.uniforms.uGroundBounce.value.getHex()).toBe(0xffc9a0);
+    expect(a.uniforms.uRimColor.value.getHex()).toBe(0xfff0d0);
+    expect(a.uniforms.uFillMul.value).toBeCloseTo(0.1, 6);
+    expect(a.uniforms.uRimMul.value).toBeCloseTo(0.45, 6);
+  });
+
+  it('calls the optional setQueen through the helper and tolerates its absence', () => {
+    let got: unknown = null;
+    const view = {
+      setQueen(opts: unknown) {
+        got = opts;
+      },
+    } as unknown as Parameters<typeof setQueen>[0];
+    const opts = { crown: 1, eyes01: 0.4, stillness01: 0.2 };
+    setQueen(view, opts);
+    expect(got).toEqual(opts);
+    setCreatureQueen(view, { crown: 0 });
+    expect(got).toEqual({ crown: 0 });
+    expect(() => setQueen({} as Parameters<typeof setQueen>[0], { crown: 2 })).not.toThrow();
   });
 });

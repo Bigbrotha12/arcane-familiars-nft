@@ -7,6 +7,7 @@ import { TUNING } from './tuning.ts';
 import type { AbilityId } from './tuning.ts';
 import { cancelEnemyAttack, damageEnemy, sfx } from './combat.ts';
 import { dirTowardTarget, leapLanding } from './targeting.ts';
+import type { AimPoint } from './targeting.ts';
 import { clamp, dist, elementBurst, lerp, yawFromDir } from './util.ts';
 import {
   CAVE_KITS,
@@ -34,12 +35,23 @@ import {
   updateTuskRush,
 } from './ember/kits.ts';
 import { emberKitBotUse } from './ember/bot-kits.ts';
+import {
+  FROST_KITS,
+  castBlizzardWings,
+  castGlitterRun,
+  castSilentDive,
+  castSnowDouble,
+  castSnowball,
+  castWoollyHuddle,
+  updateSilentDive,
+} from './frost/kits.ts';
+import { frostKitBotUse } from './frost/bot-kits.ts';
 
 export interface AbilityCastCtx {
   frame: InputFrame;
   aimX: number;
   aimZ: number;
-  target: EnemyState | null;
+  target: AimPoint | null;
   auto: boolean;
   prefYaw: number;
 }
@@ -157,6 +169,7 @@ function launchLeap(
   game.moveEntity(hero.x, hero.z, tx - hero.x, tz - hero.z, hero.radius);
   tx = game.moveResX;
   tz = game.moveResZ;
+  game.beginCast(hero);
   hero.cooldowns.q = cooldown;
   hero.attacking = false;
   hero.leapKind = kind;
@@ -187,6 +200,7 @@ const cinderDash: AbilityDef = {
   icon: 'dash',
   cast(game, hero, ctx) {
     const ab = TUNING.abilities.cinderDash;
+    game.beginCast(hero);
     hero.cooldowns.q = ab.cooldown;
     hero.dashKind = 'cinderDash';
     hero.dashT = ab.duration;
@@ -236,13 +250,22 @@ function updateCinderDash(game: Game, hero: HeroState, dt: number): void {
       damageEnemy(game, e, cfg.damage, 'fire', 'ability', {
         heroHit: true,
         heavy: true,
+        ability: true,
+        castId: hero.castId,
         knockback: cfg.knockback,
         dirX: dx / l,
         dirZ: dz / l,
       });
     }
   }
-  game.damageCrystalsAt(hero.x, hero.z, cfg.radius + 0.3, cfg.damage * 0.6);
+  game.damageCrystalsAt(hero.x, hero.z, cfg.radius + 0.3, cfg.damage * 0.6, {
+    heroHit: true,
+    heavy: true,
+    ability: true,
+    dirX: hero.dashDirX,
+    dirZ: hero.dashDirZ,
+    castId: hero.castId,
+  });
   if (hero.dashT <= 0) {
     hero.dashT = 0;
     hero.dashKind = null;
@@ -262,6 +285,7 @@ const blazeRing: AbilityDef = {
   icon: 'ring',
   cast(game, hero) {
     const ab = TUNING.abilities.blazeRing;
+    game.beginCast(hero);
     hero.cooldowns.e = ab.cooldown;
     hero.attacking = false;
     hero.castKind = 'blazeRing';
@@ -300,7 +324,14 @@ function updateBlazeRing(game: Game, hero: HeroState, dt: number): void {
     game.shake(0.3);
     game.abilityArea(cx, cz, cfg.radius, 'fire');
     game.igniteFire(cx, cz, cfg.radius);
-    game.damageCrystalsAt(cx, cz, cfg.radius, cfg.damage);
+    game.damageCrystalsAt(cx, cz, cfg.radius, cfg.damage, {
+      heroHit: true,
+      heavy: true,
+      ability: true,
+      dirX: 0,
+      dirZ: 1,
+      castId: hero.castId,
+    });
     const list = game.enemies.slice();
     for (const e of list) {
       if (e.state === 'dead' || e.graceT > 0) continue;
@@ -311,6 +342,8 @@ function updateBlazeRing(game: Game, hero: HeroState, dt: number): void {
         damageEnemy(game, e, cfg.damage, 'fire', 'ability', {
           heroHit: true,
           heavy: true,
+          ability: true,
+          castId: hero.castId,
           knockback: cfg.knockback,
           dirX: dx / l,
           dirZ: dz / l,
@@ -389,6 +422,8 @@ function updateCometDive(game: Game, hero: HeroState, dt: number): void {
         damageEnemy(game, e, ab.damage, 'light', 'ability', {
           heroHit: true,
           heavy: true,
+          ability: true,
+          castId: hero.castId,
           knockback: ab.knockback,
           dirX: dx / l,
           dirZ: dz / l,
@@ -396,7 +431,14 @@ function updateCometDive(game: Game, hero: HeroState, dt: number): void {
       }
     }
     game.electrifyAt(hero.x, hero.z, ab.radius);
-    game.damageCrystalsAt(hero.x, hero.z, ab.radius, ab.damage);
+    game.damageCrystalsAt(hero.x, hero.z, ab.radius, ab.damage, {
+      heroHit: true,
+      heavy: true,
+      ability: true,
+      dirX: 0,
+      dirZ: 1,
+      castId: hero.castId,
+    });
     if (game.boons.has('cometTail')) {
       game.boonProc('cometTail');
       for (let i = 0; i < TUNING.boons.cometTailCount; i++) {
@@ -415,6 +457,8 @@ function updateCometDive(game: Game, hero: HeroState, dt: number): void {
           friendly: true,
           done: false,
           vfx: 'lightBurst',
+          castId: hero.castId,
+          ability: true,
         });
       }
     }
@@ -478,12 +522,14 @@ function updateCloverLeap(game: Game, hero: HeroState, dt: number): void {
         damageEnemy(game, e, cfg.damage, 'earth', 'ability', {
           heroHit: true,
           heavy: true,
+          ability: true,
+          castId: hero.castId,
           knockback: cfg.knockback,
           dirX: dx / l,
           dirZ: dz / l,
           stagger: undefined,
         });
-        if ((e.state as string) !== 'dead' && !e.isBoss && !e.rootImmune && e.hp > 0) {
+        if ((e.state as string) !== 'dead' && e.state !== 'frozen' && !e.isBoss && !e.rootImmune && e.hp > 0) {
           cancelEnemyAttack(game, e);
           e.state = 'stunned';
           e.stunT = Math.max(e.stunT, cfg.rootTime);
@@ -493,7 +539,14 @@ function updateCloverLeap(game: Game, hero: HeroState, dt: number): void {
         }
       }
     }
-    game.damageCrystalsAt(hero.x, hero.z, cfg.radius, cfg.damage);
+    game.damageCrystalsAt(hero.x, hero.z, cfg.radius, cfg.damage, {
+      heroHit: true,
+      heavy: true,
+      ability: true,
+      dirX: 0,
+      dirZ: 1,
+      castId: hero.castId,
+    });
   }
 }
 
@@ -507,6 +560,8 @@ const starGuard: AbilityDef = {
   cast(game, hero) {
     if (isBurrowLocked(game, hero)) return false;
     const ab = TUNING.abilities.starGuard;
+    game.beginCast(hero);
+    game.starGuardCastId = hero.castId;
     hero.cooldowns.e = ab.cooldown;
     game.starGuardT = ab.duration;
     game.starCometT = 0.2;
@@ -539,6 +594,7 @@ const tideRush: AbilityDef = {
   icon: 'wave',
   cast(game, hero, ctx) {
     const t = TUNING.abilities.tideRush;
+    game.beginCast(hero);
     hero.cooldowns.q = t.cooldown;
     hero.attacking = false;
     hero.vx = 0;
@@ -562,6 +618,7 @@ const tideRush: AbilityDef = {
       puddleDist: 0,
       dead: false,
       vfxT: 0,
+      castId: hero.castId,
     });
     sfx(game, 'waterCast', hero.x, hero.z, 0.9);
     game.vfx.burst(
@@ -583,6 +640,7 @@ const healingSpring: AbilityDef = {
   icon: 'spring',
   cast(game, hero) {
     const h = TUNING.abilities.healingSpring;
+    game.beginCast(hero);
     hero.cooldowns.e = h.cooldown;
     hero.attacking = false;
     hero.vx = 0;
@@ -615,6 +673,7 @@ const thornGarden: AbilityDef = {
   cast(game, hero, ctx) {
     const cfg = TUNING.abilities.thornGarden;
     const p = castPoint(game, hero, ctx, cfg.range, 4.0);
+    game.beginCast(hero);
     hero.cooldowns.e = cfg.cooldown;
     hero.attacking = false;
     hero.vx = 0;
@@ -636,6 +695,7 @@ const thornGarden: AbilityDef = {
       slowDur: cfg.slowDur,
       element: 'earth',
       view,
+      castId: hero.castId,
     });
     const py = game.world.heightAt(p.x, p.z);
     game.vfx.burst('earthBurst', { x: p.x, y: py + 0.2, z: p.z } as never, { radius: cfg.radius, color: 0x10b981 });
@@ -659,6 +719,7 @@ const featherBlink: AbilityDef = {
   icon: 'blink',
   cast(game, hero, ctx) {
     const cfg = TUNING.abilities.featherBlink;
+    game.beginCast(hero);
     const near = ctx.target ?? nearestEnemy(game, hero, 8.5);
     let dx: number;
     let dz: number;
@@ -726,6 +787,7 @@ const whirlwind: AbilityDef = {
   cast(game, hero, ctx) {
     const cfg = TUNING.abilities.whirlwind;
     const p = castPoint(game, hero, ctx, cfg.range, cfg.castAhead);
+    game.beginCast(hero);
     hero.cooldowns.e = cfg.cooldown;
     hero.attacking = false;
     hero.vx = 0;
@@ -749,6 +811,7 @@ const whirlwind: AbilityDef = {
       pull: cfg.pull,
       view,
       viewT: 0,
+      castId: hero.castId,
     });
     const py = game.world.heightAt(p.x, p.z);
     game.vfx.burst('windBurst', { x: p.x, y: py + 0.5, z: p.z } as never, { radius: cfg.radius, color: 0x22d3ee });
@@ -768,6 +831,7 @@ const honeyCharge: AbilityDef = {
   icon: 'charge',
   cast(game, hero, ctx) {
     const cfg = TUNING.abilities.honeyCharge;
+    game.beginCast(hero);
     hero.cooldowns.q = cfg.cooldown;
     hero.dashKind = 'honeyCharge';
     hero.dashT = cfg.duration;
@@ -822,12 +886,19 @@ function updateHoneyCharge(game: Game, hero: HeroState, dt: number): void {
       damageEnemy(game, e, cfg.damage, 'earth', 'ability', {
         heroHit: true,
         heavy: true,
+        ability: true,
+        castId: hero.castId,
         knockback: 0,
         dirX: dx / l,
         dirZ: dz / l,
         leaveAtOne: e.wavering,
       });
-      if ((e.state as string) !== 'dead' && (e.state as string) !== 'purified' && isSmallEnemy(e)) {
+      if (
+        (e.state as string) !== 'dead' &&
+        (e.state as string) !== 'purified' &&
+        e.state !== 'frozen' &&
+        isSmallEnemy(e)
+      ) {
         cancelEnemyAttack(game, e);
         hero.carryIds.add(e.id);
         e.state = 'stunned';
@@ -842,7 +913,7 @@ function updateHoneyCharge(game: Game, hero: HeroState, dt: number): void {
     let slotIdx = 0;
     for (const id of Array.from(hero.carryIds)) {
       const e = game.enemies.find((x) => x.id === id);
-      if (!e || e.state === 'dead' || e.state === 'purified') {
+      if (!e || e.state === 'dead' || e.state === 'purified' || e.state === 'frozen') {
         hero.carryIds.delete(id);
         continue;
       }
@@ -863,7 +934,14 @@ function updateHoneyCharge(game: Game, hero: HeroState, dt: number): void {
       slotIdx++;
     }
   }
-  game.damageCrystalsAt(hero.x, hero.z, cfg.radius + 0.2, cfg.damage * 0.5);
+  game.damageCrystalsAt(hero.x, hero.z, cfg.radius + 0.2, cfg.damage * 0.5, {
+    heroHit: true,
+    heavy: true,
+    ability: true,
+    dirX: hero.dashDirX,
+    dirZ: hero.dashDirZ,
+    castId: hero.castId,
+  });
   if (hero.dashT <= 0) {
     hero.dashT = 0;
     hero.dashKind = null;
@@ -897,6 +975,7 @@ const royalGuard: AbilityDef = {
   icon: 'guard',
   cast(game, hero) {
     const cfg = TUNING.abilities.royalGuard;
+    game.beginCast(hero);
     hero.cooldowns.e = cfg.cooldown;
     hero.attacking = false;
     hero.vx = 0;
@@ -1104,6 +1183,92 @@ const sonar: AbilityDef = {
   botUse: (ctx) => caveKitBotUse('sonar', ctx),
 };
 
+const snowDouble: AbilityDef = {
+  id: 'snowDouble',
+  name: 'Snow Double',
+  slot: 'q',
+  cooldown: FROST_KITS.snowDouble.cooldown,
+  usefulRange: FROST_KITS.snowDouble.usefulRange,
+  icon: 'dash',
+  cast(game, hero, ctx) {
+    return castSnowDouble(game, hero, { aimX: ctx.aimX, aimZ: ctx.aimZ });
+  },
+  botUse: (ctx) => frostKitBotUse('snowDouble', ctx),
+};
+
+const glitterRun: AbilityDef = {
+  id: 'glitterRun',
+  name: 'Glitter Run',
+  slot: 'e',
+  cooldown: FROST_KITS.glitterRun.cooldown,
+  usefulRange: FROST_KITS.glitterRun.usefulRange,
+  icon: 'blink',
+  cast(game, hero) {
+    return castGlitterRun(game, hero);
+  },
+  botUse: (ctx) => frostKitBotUse('glitterRun', ctx),
+};
+
+const silentDive: AbilityDef = {
+  id: 'silentDive',
+  name: 'Silent Dive',
+  slot: 'q',
+  cooldown: FROST_KITS.silentDive.cooldown,
+  usefulRange: FROST_KITS.silentDive.usefulRange,
+  icon: 'dive',
+  cast(game, hero, ctx) {
+    return castSilentDive(game, hero, {
+      aimX: ctx.aimX,
+      aimZ: ctx.aimZ,
+      auto: ctx.auto,
+      target: ctx.target,
+      cursorX: ctx.frame.cursorX,
+      cursorZ: ctx.frame.cursorZ,
+    });
+  },
+  update: updateSilentDive,
+  botUse: (ctx) => frostKitBotUse('silentDive', ctx),
+};
+
+const blizzardWings: AbilityDef = {
+  id: 'blizzardWings',
+  name: 'Blizzard Wings',
+  slot: 'e',
+  cooldown: FROST_KITS.blizzardWings.cooldown,
+  usefulRange: FROST_KITS.blizzardWings.usefulRange,
+  icon: 'whirlwind',
+  cast(game, hero, ctx) {
+    return castBlizzardWings(game, hero, { aimX: ctx.aimX, aimZ: ctx.aimZ });
+  },
+  botUse: (ctx) => frostKitBotUse('blizzardWings', ctx),
+};
+
+const snowball: AbilityDef = {
+  id: 'snowball',
+  name: 'Snowball',
+  slot: 'q',
+  cooldown: FROST_KITS.snowball.cooldown,
+  usefulRange: FROST_KITS.snowball.usefulRange,
+  icon: 'shellSpin',
+  cast(game, hero, ctx) {
+    return castSnowball(game, hero, { aimX: ctx.aimX, aimZ: ctx.aimZ });
+  },
+  botUse: (ctx) => frostKitBotUse('snowball', ctx),
+};
+
+const woollyHuddle: AbilityDef = {
+  id: 'woollyHuddle',
+  name: 'Woolly Huddle',
+  slot: 'e',
+  cooldown: FROST_KITS.woollyHuddle.cooldown,
+  usefulRange: 0,
+  icon: 'guard',
+  cast(game, hero) {
+    return castWoollyHuddle(game, hero);
+  },
+  botUse: (ctx) => frostKitBotUse('woollyHuddle', ctx),
+};
+
 export const ABILITY_DEFS: Record<AbilityId, AbilityDef> = {
   cinderDash,
   blazeRing,
@@ -1129,6 +1294,12 @@ export const ABILITY_DEFS: Record<AbilityId, AbilityDef> = {
   basaltHide,
   bigHop,
   boilOver,
+  snowDouble,
+  glitterRun,
+  silentDive,
+  blizzardWings,
+  snowball,
+  woollyHuddle,
 };
 
 export function abilityDef(id: AbilityId): AbilityDef {

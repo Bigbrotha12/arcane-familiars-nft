@@ -41,6 +41,8 @@ import { icon } from './icons.ts';
 
 export type UiWithControls = Omit<UiSystem, 'showPause'> & {
   assistAttack(info?: { wild: WildId; id: number }): void;
+  /** Short soft flash across the HUD when a slide bowls over a sweep. */
+  sweepFlash(): void;
   controls: UiControls;
   showPause(
     settings: Settings,
@@ -186,6 +188,9 @@ export function createUi(root: HTMLElement): UiWithControls {
     },
     assistAttack(info?: { wild: WildId; id: number }): void {
       hud.pulseAssist(info?.id);
+    },
+    sweepFlash(): void {
+      hud.sweepFlash();
     },
     chooseBoon(choices: Boon[]): Promise<string> {
       story.cancel();

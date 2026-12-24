@@ -45,6 +45,8 @@ const SHAPE_ROCK = 11;
 const SHAPE_PLUS = 13;
 const SHAPE_ROUND_FLAME = 14;
 const SHAPE_SOFT_PUFF = 15;
+const SHAPE_FLAKE = 16;
+const SHAPE_CHUNK = 17;
 
 const COL = {
   white: PAL.white,
@@ -81,6 +83,12 @@ const COL = {
   blight: PAL.blight,
   sunOut: hdr(rgb(0xff7a1c), 1.28),
   sunCore: hdr(rgb(0xffd15c), 1.48),
+  frostWhite: hdr(rgb(0xf4fbff), 1.18),
+  frostCyan: hdr(rgb(0x9fe6ff), 1.24),
+  frostBlue: rgb(0x3f93dc),
+  frostDeep: rgb(0x1b5598),
+  frostMist: rgb(0xc2dcf6),
+  frostMistDeep: rgb(0x8aa6d2),
 };
 
 export class Effects {
@@ -391,6 +399,15 @@ export class Effects {
         break;
       case 'rockfall':
         this.rockfall(x, y, z, opt.radius ?? 2.2);
+        break;
+      case 'freeze':
+        this.freeze(x, y, z, opt.radius ?? 1.4);
+        break;
+      case 'iceShatter':
+        this.iceShatter(x, y, z, opt.radius ?? 1.6);
+        break;
+      case 'snowPuff':
+        this.snowPuff(x, y, z, opt.radius ?? 1.2);
         break;
       default:
         break;
@@ -2498,6 +2515,263 @@ export class Effects {
         rgb(0xb4aed6),
         rgb(0x6a6498),
         { drag: 1.8, ay: -11, erodeStart: 0.5 }
+      );
+    }
+  }
+
+  private flake(
+    x: number,
+    y: number,
+    z: number,
+    vx: number,
+    vy: number,
+    vz: number,
+    w0: number,
+    life: number,
+    ca: RGB,
+    cb: RGB,
+    cc: RGB,
+    opts: { drag?: number; ay?: number; spin?: number; w1?: number; delay?: number; erodeStart?: number } = {}
+  ): void {
+    const w1 = opts.w1 ?? w0 * 1.25;
+    this.c.particles.spawn({
+      shape: SHAPE_FLAKE,
+      x,
+      y,
+      z,
+      vx,
+      vy,
+      vz,
+      ay: opts.ay ?? 0,
+      drag: opts.drag ?? 2.0,
+      life,
+      w0,
+      h0: w0,
+      w1,
+      h1: w1,
+      rot: this.r(0, Math.PI * 2),
+      spin: opts.spin ?? this.r(-2.6, 2.6),
+      a: ca,
+      b: cb,
+      c: cc,
+      erodeStart: opts.erodeStart ?? 0.48,
+      erodeMax: 1.15,
+      attack: 0.18,
+      delay: opts.delay ?? 0,
+    });
+  }
+
+  snowPuff(x: number, y: number, z: number, radius: number): void {
+    const R = Math.max(0.7, radius);
+    const k = Math.min(1.35, Math.max(0.55, R / 1.8));
+    const pn = Math.min(9, 4 + Math.round(R));
+    for (let i = 0; i < pn; i++) {
+      const a = (i / pn) * Math.PI * 2 + this.r(-0.35, 0.35);
+      const d = R * this.r(0.16, 0.62);
+      this.softPuff(
+        x + Math.sin(a) * d,
+        y + this.r(0.08, 0.3) * k,
+        z + Math.cos(a) * d,
+        Math.sin(a) * this.r(0.5, 1.5) * k,
+        this.r(0.45, 1.15) * k,
+        Math.cos(a) * this.r(0.5, 1.5) * k,
+        this.r(0.3, 0.5) * k,
+        this.r(0.42, 0.68),
+        COL.frostWhite,
+        COL.frostMist,
+        COL.frostMistDeep,
+        { end: 0.56, drag: 2.3, delay: this.r(0, 0.04), sway: this.r(0.2, 0.6) }
+      );
+    }
+    const fn = Math.min(6, 2 + Math.round(R * 1.5));
+    for (let i = 0; i < fn; i++) {
+      const a = this.r(0, Math.PI * 2);
+      const d = R * this.r(0.1, 0.6);
+      this.flake(
+        x + Math.sin(a) * d,
+        y + this.r(0.18, 0.55) * k,
+        z + Math.cos(a) * d,
+        Math.sin(a) * this.r(0.5, 1.6),
+        this.r(0.7, 1.9) * k,
+        Math.cos(a) * this.r(0.5, 1.6),
+        this.r(0.07, 0.13) * k,
+        this.r(0.4, 0.72),
+        COL.frostWhite,
+        COL.frostCyan,
+        COL.frostBlue,
+        { drag: 1.7, ay: -1.6, delay: this.r(0, 0.06) }
+      );
+    }
+  }
+
+  freeze(x: number, y: number, z: number, radius: number): void {
+    const R = Math.max(1.0, radius);
+    const k = Math.min(1.4, Math.max(0.75, R / 1.4));
+    this.ringBillboard(x, y, z, R * 0.22, R * 0.92, COL.frostWhite, COL.frostCyan, COL.frostBlue, 0.32, 0.42, {
+      thin: 0.22,
+    });
+    this.flake(x, y + 0.08, z, 0, 0.25, 0, 0.72 * k, 0.32, COL.frostWhite, COL.frostCyan, COL.frostBlue, {
+      drag: 0.5,
+      w1: 1.38 * k,
+      spin: 0.7,
+      erodeStart: 0.36,
+      ay: 0.2,
+    });
+    const shards = 12;
+    for (let i = 0; i < shards; i++) {
+      const a = (i / shards) * Math.PI * 2 + this.r(-0.22, 0.22);
+      const sp = this.r(2.4, 5.0) * k;
+      const w0 = this.r(0.12, 0.23) * k;
+      this.c.particles.spawn({
+        shape: SHAPE_SHARD,
+        x: x + Math.sin(a) * R * 0.28,
+        y: y + this.r(-0.2, 0.4) * k,
+        z: z + Math.cos(a) * R * 0.28,
+        vx: Math.sin(a) * sp,
+        vy: this.r(0.5, 3.0),
+        vz: Math.cos(a) * sp,
+        ay: -6.5,
+        drag: 1.7,
+        life: this.r(0.38, 0.62),
+        w0,
+        h0: w0 * 1.45,
+        w1: w0 * 0.82,
+        h1: w0 * 1.2,
+        rot: this.r(0, Math.PI * 2),
+        spin: this.r(-5, 5),
+        a: COL.frostWhite,
+        b: COL.frostCyan,
+        c: COL.frostBlue,
+        erodeStart: 0.62,
+        erodeMax: 1.15,
+        attack: 0.16,
+      });
+    }
+    for (let i = 0; i < 9; i++) {
+      const a = this.r(0, Math.PI * 2);
+      const r0 = R * this.r(0.25, 0.8);
+      this.flake(
+        x + Math.sin(a) * r0,
+        y + this.r(-0.25, 0.55) * k,
+        z + Math.cos(a) * r0,
+        Math.sin(a) * this.r(0.5, 1.8),
+        this.r(0.5, 1.9),
+        Math.cos(a) * this.r(0.5, 1.8),
+        this.r(0.08, 0.15) * k,
+        this.r(0.38, 0.66),
+        COL.frostWhite,
+        COL.frostCyan,
+        COL.frostBlue,
+        { drag: 2.0, ay: -1.0, delay: this.r(0, 0.05) }
+      );
+    }
+    for (let i = 0; i < 3; i++) {
+      const a = this.r(0, Math.PI * 2);
+      const d = R * this.r(0.2, 0.55);
+      this.softPuff(
+        x + Math.sin(a) * d,
+        y + this.r(-0.1, 0.3),
+        z + Math.cos(a) * d,
+        Math.sin(a) * 0.5,
+        0.5 + this.r(0, 0.4),
+        Math.cos(a) * 0.5,
+        0.34 * k,
+        this.r(0.42, 0.6),
+        COL.frostWhite,
+        COL.frostMist,
+        COL.frostMistDeep,
+        { end: 0.55, drag: 2.4 }
+      );
+    }
+  }
+
+  iceShatter(x: number, y: number, z: number, radius: number): void {
+    const R = Math.max(1.1, radius);
+    const k = Math.min(1.35, Math.max(0.65, R / 1.75));
+    const chunks = 12;
+    for (let i = 0; i < chunks; i++) {
+      const a = (i / chunks) * Math.PI * 2 + this.r(-0.24, 0.24);
+      const sp = this.r(2.2, 5.4) * k;
+      const w0 = this.r(0.2, 0.38) * k;
+      const pale = i % 2 === 0;
+      this.c.particles.spawn({
+        shape: SHAPE_CHUNK,
+        x: x + Math.sin(a) * R * 0.22,
+        y: y + this.r(0.1, 0.45),
+        z: z + Math.cos(a) * R * 0.22,
+        vx: Math.sin(a) * sp,
+        vy: this.r(4.0, 7.8) * Math.sqrt(k),
+        vz: Math.cos(a) * sp,
+        ay: -15.5,
+        drag: 0.12,
+        life: this.r(0.62, 0.98),
+        w0,
+        h0: w0 * (0.85 + (i % 3) * 0.1),
+        w1: w0 * 0.94,
+        h1: w0 * 0.84,
+        rot: this.r(0, Math.PI * 2),
+        spin: this.r(-6.5, 6.5),
+        a: COL.frostWhite,
+        b: pale ? COL.frostCyan : rgb(0x7cc9f4),
+        c: pale ? COL.frostBlue : COL.frostDeep,
+        erodeStart: 0.78,
+        erodeMax: 1.1,
+        attack: 0.14,
+        delay: this.r(0, 0.03),
+      });
+    }
+    for (let i = 0; i < 14; i++) {
+      const a = this.r(0, Math.PI * 2);
+      const d = R * this.r(0.15, 0.85);
+      this.flake(
+        x + Math.sin(a) * d,
+        y + this.r(0.25, 0.95),
+        z + Math.cos(a) * d,
+        Math.sin(a) * this.r(1.0, 3.0),
+        this.r(1.8, 4.6),
+        Math.cos(a) * this.r(1.0, 3.0),
+        this.r(0.09, 0.18) * k,
+        this.r(0.45, 0.9),
+        COL.frostWhite,
+        COL.frostCyan,
+        COL.frostBlue,
+        { drag: 1.4, ay: -6.5, delay: this.r(0, 0.06), erodeStart: 0.55 }
+      );
+    }
+    for (let i = 0; i < 5; i++) {
+      const a = this.r(0, Math.PI * 2);
+      const d = R * this.r(0.2, 0.7);
+      this.softPuff(
+        x + Math.sin(a) * d,
+        y + this.r(0.05, 0.35),
+        z + Math.cos(a) * d,
+        Math.sin(a) * this.r(0.6, 1.6),
+        this.r(0.7, 1.6),
+        Math.cos(a) * this.r(0.6, 1.6),
+        this.r(0.32, 0.52) * k,
+        this.r(0.45, 0.72),
+        COL.frostWhite,
+        COL.frostMist,
+        COL.frostMistDeep,
+        { end: 0.55, drag: 2.2, delay: this.r(0, 0.05) }
+      );
+    }
+    for (let i = 0; i < 6; i++) {
+      const a = this.r(0, Math.PI * 2);
+      const d = R * this.r(0.1, 0.6);
+      this.spark(
+        x + Math.sin(a) * d,
+        y + this.r(0.2, 0.6),
+        z + Math.cos(a) * d,
+        Math.sin(a) * this.r(1.2, 2.8),
+        this.r(2.4, 5.0),
+        Math.cos(a) * this.r(1.2, 2.8),
+        this.r(0.06, 0.12),
+        this.r(0.35, 0.62),
+        COL.frostWhite,
+        COL.frostCyan,
+        COL.frostBlue,
+        { drag: 1.4, ay: -11, erodeStart: 0.45 }
       );
     }
   }

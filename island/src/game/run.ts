@@ -44,17 +44,19 @@ import { BOON_PREFS } from './tuning.ts';
 import { Tutorial } from './tutorial.ts';
 import { allyRole } from './assist.ts';
 import { MEADOW } from './stages/meadow.ts';
-import { isStageReleased, stageById, stageOrder } from './stages/index.ts';
+import { isStageReleased, releasedNextStage, stageById, stageOrder } from './stages/index.ts';
 import type { StageDef, StageRule } from './stages/types.ts';
 import { RULE_TUNING } from './caves/tuning-rule.ts';
 import { comboBook, comboDef } from './combo-book.ts';
 import { titanStateOf } from './ember/titan.ts';
 import { TITAN_TUNING } from './ember/tuning-enemies.ts';
+import { getFrostRule } from './frost/shared.ts';
 
 export type RunMode = 'title' | 'playing' | 'transition' | 'story' | 'paused' | 'ending' | 'summary';
 
 const LOAD_FAIL_HINT = 'Could not load the next place. Check your connection and try again.';
 export const BOSS_DRINK_HINT = 'Cool the pool before he drinks';
+export const BOSS_CROWN_HINT = 'Slide her ice into her crown';
 const ECHO_HINT_RANGE = 1.8;
 const PREPARE_TIMEOUT_MS = 25000;
 
@@ -77,9 +79,14 @@ export interface RunDeps {
   forceStory?: boolean;
 }
 
-type HudBossExt = NonNullable<HudState['boss']> & { thirst?: number | null };
+type HudBossExt = NonNullable<HudState['boss']> & {
+  thirst?: number | null;
+  crown?: { left: number; total: number };
+};
 
-type HudStateExt = Omit<HudState, 'boss'> & { boss: HudBossExt | null };
+type HudEnemyExt = HudState['enemies'][number] & { frozen?: number };
+
+type HudStateExt = Omit<HudState, 'boss' | 'enemies'> & { boss: HudBossExt | null; enemies: HudEnemyExt[] };
 
 interface HudHeroObj {
   id: PlayableId;
@@ -132,8 +139,8 @@ export class RunFlow {
   private lastVignette = 0;
   private hud: HudStateExt;
   private hudHeroes: HudHeroObj[];
-  private hudEnemies: HudState['enemies'] = [];
-  private hudEnemyPool: HudState['enemies'] = [];
+  private hudEnemies: HudEnemyExt[] = [];
+  private hudEnemyPool: HudEnemyExt[] = [];
   private hudArena: NonNullable<HudState['arena']> = { index: 0, total: 3, label: '', enemiesLeft: 0 };
   private hudCrystals: NonNullable<HudState['crystals']> = { lit: 0, total: 0 };
   private hudBoss: HudBossExt = {
@@ -197,6 +204,11 @@ export class RunFlow {
   private stepZ = NaN;
   private titanPrevState = '';
   private titanPrevMode = '';
+  private frostSentinelCount = 0;
+  private frostCrownPrev = -1;
+  private bossCrownHintDone = false;
+  private bossCrownHintSeen = false;
+  private bossCrownHintT = 0;
 
   private delayScale: number;
 
@@ -451,6 +463,9 @@ export class RunFlow {
     this.arenaBoonBusy = false;
     this.endingStoryDone = true;
     this.bossWalkHintDone = false;
+    this.bossCrownHintDone = false;
+    this.bossCrownHintSeen = false;
+    this.bossCrownHintT = 0;
     this.resetSteps();
     this.postFade = null;
     world.reset();
@@ -538,9 +553,13 @@ export class RunFlow {
     const remembered = validTeamForUnlocked(save.team, save.tamed);
     const unlocked = unlockedWilds(save);
     if (unlocked.length === 0) return remembered;
-    const options = isStageUnlocked(save, 'ember')
-      ? { unlocked, team: remembered, unlockedStages: ['ember'] as StageId[] }
-      : { unlocked, team: remembered };
+    const unlockedStages: StageId[] = [];
+    for (const def of stageOrder()) {
+      if (def.id === 'meadow' || !isStageReleased(def.id)) continue;
+      if (isStageUnlocked(save, def.id)) unlockedStages.push(def.id);
+    }
+    const options =
+      unlockedStages.length > 0 ? { unlocked, team: remembered, unlockedStages } : { unlocked, team: remembered };
     const pick = await this.guard(ui.showTeamSelect(options));
     if (!pick.ok || this.gen !== gen) return undefined;
     if (!pick.value) return null;
@@ -698,6 +717,9 @@ export class RunFlow {
     this.ruleHintIndex = 0;
     this.ruleHintT = 0;
     this.bossWalkHintDone = false;
+    this.bossCrownHintDone = false;
+    this.bossCrownHintSeen = false;
+    this.bossCrownHintT = 0;
     this.resetSteps();
     this.postFade = null;
     this.runSkipped = islet > 0;
@@ -853,6 +875,8 @@ export class RunFlow {
         }
       } else if (ev.type === 'curioBoon') {
         this.curioQueue.push(Math.max(0, Math.floor(ev.choices ?? 2)));
+      } else if (ev.type === 'sweep') {
+        (this.deps.ui as unknown as { sweepFlash?: () => void }).sweepFlash?.();
       } else if (ev.type === 'arenaCleared') {
         if (this.clearedHandledFor !== (ev.islet ?? -1)) {
           this.clearedHandledFor = ev.islet ?? -1;
@@ -1027,7 +1051,7 @@ export class RunFlow {
     if (!b) return { x: isl.x, z: isl.z };
     // Beside the guardian, towards the middle: straight in front would hide behind the speech card.
     const side = b.x > isl.x ? -1 : 1;
-    return { x: b.x + side * 6, z: b.z + 0.8 };
+    return { x: b.x + side * 7.2, z: b.z + 1.2 };
   }
 
   private async playFreedStory(game: Game, gen: number, def: StageDef): Promise<void> {
@@ -1240,6 +1264,8 @@ export class RunFlow {
     if (this.noticeText !== null) return this.noticeText;
     const bossHint = this.bossWalkHint(game);
     if (bossHint !== null) return bossHint;
+    const crownHint = this.bossCrownHint(game, realDt);
+    if (crownHint !== null) return crownHint;
     return this.tutorialHint(game, realDt);
   }
 
@@ -1265,6 +1291,35 @@ export class RunFlow {
     if (game.islet !== 4 || !game.boss || this.bossWalkHintDone) return null;
     const walking = (game.boss as { attackKind?: string | null }).attackKind === 'drinkWalk';
     return walking ? BOSS_DRINK_HINT : null;
+  }
+
+  /** While the Queen's first sentinels stand, until one of them cracks her crown or they wake. */
+  private bossCrownHint(game: Game, realDt: number): string | null {
+    if (this.stageDef.id !== 'frost' || game.islet !== 4 || !game.boss || this.bossCrownHintDone) return null;
+    const blocks = getFrostRule(game)?.blocks;
+    let standing = false;
+    if (blocks) {
+      for (let i = 0; i < blocks.length; i++) {
+        if (blocks[i]!.kind === 'sentinel') {
+          standing = true;
+          break;
+        }
+      }
+    }
+    if (standing) {
+      if (!this.bossCrownHintSeen) {
+        this.bossCrownHintSeen = true;
+        this.bossCrownHintT = 0;
+      }
+      this.bossCrownHintT += realDt;
+      if (this.bossCrownHintT >= 9) {
+        this.bossCrownHintDone = true;
+        return null;
+      }
+      return BOSS_CROWN_HINT;
+    }
+    if (this.bossCrownHintSeen) this.bossCrownHintDone = true;
+    return null;
   }
 
   private tutorialHint(game: Game, realDt: number): string | null {
@@ -1380,11 +1435,33 @@ export class RunFlow {
           lx += (frame.moveX / ml) * TUNING.cameraAuto.moveLead;
           lz += (frame.moveZ / ml) * TUNING.cameraAuto.moveLead;
         }
-        if (hero.targetId >= 0) {
-          const t = game.enemies.find((en) => en.id === hero.targetId);
-          if (t) {
-            const dx = t.x - hero.x;
-            const dz = t.z - hero.z;
+        if (hero.targetId !== -1) {
+          let tx = 0;
+          let tz = 0;
+          let has = false;
+          if (hero.targetId >= 0) {
+            const t = game.enemies.find((en) => en.id === hero.targetId);
+            if (t) {
+              tx = t.x;
+              tz = t.z;
+              has = true;
+            }
+          } else {
+            const props = game.rule?.aimProps?.(game);
+            if (props) {
+              for (const p of props) {
+                if (p.id === hero.targetId) {
+                  tx = p.x;
+                  tz = p.z;
+                  has = true;
+                  break;
+                }
+              }
+            }
+          }
+          if (has) {
+            const dx = tx - hero.x;
+            const dz = tz - hero.z;
             const d = Math.hypot(dx, dz);
             if (d > 1e-4) {
               lx += (dx / d) * TUNING.cameraAuto.targetLead;
@@ -1437,7 +1514,8 @@ export class RunFlow {
     if (h.down) return;
     if (Math.hypot(h.x - spot.x, h.z - spot.z) <= ECHO_HINT_RANGE) {
       this.echoShown = true;
-      this.queueNotice(`Carved in the wall: "${this.stageDef.story.echo}"`, 5.5);
+      const lead = this.stageDef.id === 'frost' ? 'Frozen in the ice' : 'Carved in the wall';
+      this.queueNotice(`${lead}: "${this.stageDef.story.echo}"`, 5.5);
     }
   }
 
@@ -1510,15 +1588,20 @@ export class RunFlow {
     this.stepZ = NaN;
     this.titanPrevState = '';
     this.titanPrevMode = '';
+    this.frostSentinelCount = 0;
+    this.frostCrownPrev = -1;
   }
 
-  /** Ember Hollow's stage mix: dry boot steps on basalt plus the Titan's drink and denied bite. */
+  /** Stage mix for footsteps plus the kept stage systems that announce themselves only through state. */
   private trackStageAudio(game: Game): void {
-    if (this.stageDef.id !== 'ember') {
+    if (this.stageDef.id === 'ember') {
+      this.trackTitanAudio(game);
+    } else if (this.stageDef.id === 'frost') {
+      this.trackQueenAudio(game);
+    } else {
       this.resetSteps();
       return;
     }
-    this.trackTitanAudio(game);
     if (game.mode !== 'playing') {
       this.resetSteps();
       return;
@@ -1546,6 +1629,40 @@ export class RunFlow {
     this.titanPrevMode = mode;
   }
 
+  /** The Queen's court rising is the one event the rule does not voice itself; the rest of her sounds live in her own code. */
+  private trackQueenAudio(game: Game): void {
+    const boss = game.boss;
+    if (!boss || boss.wild !== 'frostQueen' || boss.state === 'purified' || boss.state === 'dead') {
+      this.frostSentinelCount = 0;
+      this.frostCrownPrev = -1;
+      return;
+    }
+    const blocks = getFrostRule(game)?.blocks;
+    let sentinels = 0;
+    let sx = 0;
+    let sz = 0;
+    if (blocks) {
+      for (let i = 0; i < blocks.length; i++) {
+        const b = blocks[i]!;
+        if (b.kind !== 'sentinel') continue;
+        if (sentinels === 0) {
+          sx = b.x;
+          sz = b.z;
+        }
+        sentinels++;
+      }
+    }
+    if (sentinels > this.frostSentinelCount) {
+      this.deps.audio.play('freeze', { x: sx, z: sz, gain: 0.62, pitch: 0.82 });
+    }
+    this.frostSentinelCount = sentinels;
+    const crown = (boss as { crown?: number }).crown;
+    if (typeof crown === 'number') {
+      if (this.frostCrownPrev >= 0 && crown < this.frostCrownPrev) this.bossCrownHintDone = true;
+      this.frostCrownPrev = crown;
+    }
+  }
+
   private trackSteps(game: Game): void {
     const h = game.activeHero();
     if (h.down) {
@@ -1560,7 +1677,11 @@ export class RunFlow {
     this.stepZ = h.z;
     if (this.stepAccum >= 1.05) {
       this.stepAccum = 0;
-      this.deps.audio.play('footstep', { x: h.x, z: h.z, gain: 0.42, pitch: 0.8 });
+      if (this.stageDef.id === 'frost') {
+        this.deps.audio.play('footstep', { x: h.x, z: h.z, gain: 0.28, pitch: 0.74 });
+      } else {
+        this.deps.audio.play('footstep', { x: h.x, z: h.z, gain: 0.42, pitch: 0.8 });
+      }
     }
   }
 
@@ -1623,8 +1744,14 @@ export class RunFlow {
       this.hudBoss.phase = game.boss.phase;
       this.hudBoss.portrait = game.stageDef.boss.portrait;
       const plates = game.stageDef.boss.plates?.(game.boss);
-      if (plates) this.hudBoss.plates = plates;
-      else delete this.hudBoss.plates;
+      if (plates && game.boss.wild === 'frostQueen') {
+        this.hudBoss.crown = { left: plates.left, total: plates.total };
+        delete this.hudBoss.plates;
+      } else {
+        delete this.hudBoss.crown;
+        if (plates) this.hudBoss.plates = plates;
+        else delete this.hudBoss.plates;
+      }
       const thirst = this.titanThirst(game);
       if (thirst === null) delete this.hudBoss.thirst;
       else this.hudBoss.thirst = thirst;
@@ -1768,6 +1895,7 @@ export class RunFlow {
 
     // enemy pips
     let count = 0;
+    const frostBlocks = this.stageDef.id === 'frost' ? getFrostRule(game)?.blocks : undefined;
     for (const e of game.enemies) {
       if (e.state === 'dead' || e.state === 'purified' || e.isBoss || e.graceT > 0) continue;
       let slot = this.hudEnemyPool[count];
@@ -1783,6 +1911,20 @@ export class RunFlow {
       slot.hp = onScreen ? Math.max(0, e.hp / e.maxHp) : -1;
       slot.mark = e.markT > 0 ? e.mark : null;
       slot.wavering = e.wavering;
+      slot.frost = e.frost;
+      if (frostBlocks && e.state === 'frozen') {
+        let left = 1;
+        for (let bi = 0; bi < frostBlocks.length; bi++) {
+          const b = frostBlocks[bi]!;
+          if (b.kind === 'enemy' && b.enemyId === e.id) {
+            left = b.left;
+            break;
+          }
+        }
+        slot.frozen = left;
+      } else {
+        slot.frozen = undefined;
+      }
       slot.targeted = hero.targetId === e.id;
       count++;
     }
@@ -1894,9 +2036,7 @@ export class RunFlow {
       if (this.outcomeWon && game.boss) {
         const b = game.boss;
         const s =
-          this.stageDef.id === 'meadow' || (this.stageDef.id === 'caves' && isStageReleased('ember'))
-            ? this.stairPoint(game)
-            : b;
+          this.stageDef.id === 'meadow' || releasedNextStage(this.stageDef) !== null ? this.stairPoint(game) : b;
         const cx = b.x + (s.x - b.x) * 0.45;
         const cz = b.z + (s.z - b.z) * 0.45;
         this.camTarget.set(cx, this.deps.world.heightAt(b.x, b.z) + 2.4, cz);
@@ -1928,14 +2068,7 @@ export class RunFlow {
   }
 
   private registeredNextStage(): StageId | null {
-    const next = this.stageDef.next;
-    if (!next || !isStageReleased(next)) return null;
-    try {
-      stageById(next);
-      return next;
-    } catch {
-      return null;
-    }
+    return releasedNextStage(this.stageDef)?.id ?? null;
   }
 
   private hasStageChoice(): boolean {
@@ -1959,8 +2092,12 @@ export class RunFlow {
       bestSeconds: save.bestSeconds,
       tutorialDone: save.tutorialDone,
     };
-    if (isStageUnlocked(save, 'ember')) return { ...base, unlockedStages: ['ember'] };
-    return base;
+    const unlockedStages: StageId[] = [];
+    for (const def of stageOrder()) {
+      if (def.id === 'meadow' || !isStageReleased(def.id)) continue;
+      if (isStageUnlocked(save, def.id)) unlockedStages.push(def.id);
+    }
+    return unlockedStages.length > 0 ? { ...base, unlockedStages } : base;
   }
 }
 
@@ -2018,6 +2155,10 @@ export function curioDisplayName(kind: string | null): string {
       return 'Old Brazier';
     case 'spring':
       return 'Hot Spring';
+    case 'fishingHole':
+      return 'Fishing Hole';
+    case 'woolTent':
+      return 'Wool Tent';
     default:
       return '';
   }

@@ -1,14 +1,18 @@
 import type { PlayableId } from '../core/contracts.ts';
+import type { AimProp } from './stages/types.ts';
 import { PLAYABLES } from './tuning.ts';
 import { ABILITY_DEFS } from './abilities.ts';
 import type { AbilitySlot } from './tuning.ts';
 import { angleDiff, wrapAngle, yawFromDir } from './util.ts';
 
-export interface Targetable {
+export interface AimPoint {
   id: number;
   x: number;
   z: number;
   radius: number;
+}
+
+export interface Targetable extends AimPoint {
   state: string;
   graceT: number;
   wavering: boolean;
@@ -22,7 +26,9 @@ export interface SoftLockOptions {
   range: number;
   currentId?: number;
   /** Foes failing this are only picked when no other is in range. */
-  clearShot?: (e: Targetable) => boolean;
+  clearShot?: (e: AimPoint) => boolean;
+  /** Stage rule preference added to the score; negative prefers a foe. */
+  enemyBias?: (e: Targetable) => number;
 }
 
 export function isTargetable(e: Targetable): boolean {
@@ -38,35 +44,65 @@ export function preferredYawOf(heroYaw: number, moveX: number, moveZ: number): {
 /** Larger than any score within range. */
 const BLOCKED_PENALTY = 100;
 
-function scoreTarget(e: Targetable, o: SoftLockOptions): number {
+function scoreTarget(e: AimPoint, o: SoftLockOptions, bias = 0): number {
   const dx = e.x - o.heroX;
   const dz = e.z - o.heroZ;
   const d = Math.hypot(dx, dz);
   const ang = Math.abs(angleDiff(yawFromDir(dx, dz), o.preferredYaw));
   const angleWeight = o.moving ? 2.4 : 0;
   const bonus = o.currentId !== undefined && e.id === o.currentId ? 0.65 : 0;
-  return d + angleWeight * ang - bonus;
+  return d + angleWeight * ang - bonus + bias;
 }
 
-export function pickSoftLockTarget<T extends Targetable>(enemies: readonly T[], o: SoftLockOptions): T | null {
+function scoreProp(p: AimProp, o: SoftLockOptions): number {
+  const dx = p.x - o.heroX;
+  const dz = p.z - o.heroZ;
+  const d = Math.hypot(dx, dz);
+  const ang = Math.abs(angleDiff(yawFromDir(dx, dz), o.preferredYaw));
+  const angleWeight = o.moving ? 2.4 : 0;
+  const bonus = o.currentId !== undefined && p.id === o.currentId ? 0.65 : 0;
+  return d + p.reluctance + angleWeight * ang - bonus;
+}
+
+export function pickSoftLockTarget<T extends Targetable>(
+  enemies: readonly T[],
+  o: SoftLockOptions,
+  props: readonly AimProp[] = []
+): T | AimProp | null {
   const inRange = (e: T): boolean => isTargetable(e) && Math.hypot(e.x - o.heroX, e.z - o.heroZ) <= o.range + e.radius;
-  let best: T | null = null;
+  let best: T | AimProp | null = null;
   let bestScore = Infinity;
+  let foundEnemy = false;
   for (const e of enemies) {
     if (!inRange(e) || e.wavering) continue;
-    const s = scoreTarget(e, o) + (o.clearShot && !o.clearShot(e) ? BLOCKED_PENALTY : 0);
+    const bias = o.enemyBias ? o.enemyBias(e) : 0;
+    const s = scoreTarget(e, o, bias) + (o.clearShot && !o.clearShot(e) ? BLOCKED_PENALTY : 0);
     if (s < bestScore) {
       bestScore = s;
       best = e;
+      foundEnemy = true;
     }
   }
-  if (best) return best;
-  for (const e of enemies) {
-    if (!inRange(e)) continue;
-    const s = scoreTarget(e, o);
-    if (s < bestScore) {
-      bestScore = s;
-      best = e;
+  if (!foundEnemy) {
+    for (const e of enemies) {
+      if (!inRange(e)) continue;
+      const bias = o.enemyBias ? o.enemyBias(e) : 0;
+      const s = scoreTarget(e, o, bias);
+      if (s < bestScore) {
+        bestScore = s;
+        best = e;
+      }
+    }
+  }
+  if (props.length > 0) {
+    for (const p of props) {
+      const d = Math.hypot(p.x - o.heroX, p.z - o.heroZ);
+      if (d > o.range + p.radius) continue;
+      const s = scoreProp(p, o) + (o.clearShot && !o.clearShot(p) ? BLOCKED_PENALTY : 0);
+      if (s < bestScore) {
+        bestScore = s;
+        best = p;
+      }
     }
   }
   return best;
@@ -79,9 +115,11 @@ export function pickFacingTarget<T extends Targetable>(
   heroZ: number,
   yaw: number,
   cone: number,
-  range: number
-): T | null {
-  let best: T | null = null;
+  range: number,
+  props: readonly AimProp[] = [],
+  bias?: (e: Targetable) => number
+): T | AimProp | null {
+  let best: T | AimProp | null = null;
   let bestScore = Infinity;
   for (const e of enemies) {
     if (!isTargetable(e)) continue;
@@ -91,10 +129,23 @@ export function pickFacingTarget<T extends Targetable>(
     if (d > range + e.radius) continue;
     const ang = Math.abs(angleDiff(yawFromDir(dx, dz), yaw));
     if (ang > cone + Math.atan2(e.radius, Math.max(d, 0.01))) continue;
-    const score = d + 6 * ang;
+    const score = d + 6 * ang + (bias ? bias(e) : 0);
     if (score < bestScore) {
       bestScore = score;
       best = e;
+    }
+  }
+  for (const p of props) {
+    const dx = p.x - heroX;
+    const dz = p.z - heroZ;
+    const d = Math.hypot(dx, dz);
+    if (d > range + p.radius) continue;
+    const ang = Math.abs(angleDiff(yawFromDir(dx, dz), yaw));
+    if (ang > cone + Math.atan2(p.radius, Math.max(d, 0.01))) continue;
+    const score = d + 6 * ang + p.reluctance;
+    if (score < bestScore) {
+      bestScore = score;
+      best = p;
     }
   }
   return best;
@@ -123,7 +174,7 @@ export function pickAutoAimTarget<T extends Targetable>(
   moveZ: number,
   range: number,
   currentId = -1
-): { target: T | null; preferredYaw: number; moving: boolean } {
+): { target: T | AimProp | null; preferredYaw: number; moving: boolean } {
   const pref = preferredYawOf(heroYaw, moveX, moveZ);
   const target = pickSoftLockTarget(enemies, {
     heroX,
@@ -141,10 +192,10 @@ export interface Dir2 {
   z: number;
 }
 
-export function dirTowardTarget<T extends Targetable>(
+export function dirTowardTarget(
   heroX: number,
   heroZ: number,
-  target: T | null,
+  target: { x: number; z: number } | null,
   preferredYaw: number
 ): Dir2 {
   if (target) {
@@ -160,7 +211,7 @@ export function leapLanding(
   heroX: number,
   heroZ: number,
   maxRange: number,
-  target: Targetable | null,
+  target: { x: number; z: number } | null,
   preferredYaw: number,
   ahead = 4.5
 ): Dir2 {

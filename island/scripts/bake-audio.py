@@ -191,6 +191,7 @@ class Song:
 # ---------------------------------------------------------------------------
 CHORDS = {
     "D": ["D", "F#", "A"],
+    "E": ["E", "G#", "B"],
     "Bm": ["B", "D", "F#"],
     "G": ["G", "B", "D"],
     "A": ["A", "C#", "E"],
@@ -2275,6 +2276,531 @@ def _build_ember_boss_intensity():
 
 
 # ---------------------------------------------------------------------------
+# MUSIC: frost_explore, frost_battle, frost_boss (Frostpeak Summit, D lydian)
+# ---------------------------------------------------------------------------
+FROST_THEME = [
+    [(0, 2, "D5"), (2, 1, "F#5")],
+    [(0, 3, "A5")],
+    [(0, 1, "G#5"), (1, 1, "A5"), (2, 1, "B5")],
+    [(0, 3, "F#5")],
+    [(0, 2, "E5"), (2, 1, "G#5")],
+    [(0, 1, "F#5"), (1, 1, "E5"), (2, 1, "D5")],
+    [(0, 2, "B4"), (2, 1, "E5")],
+    [(0, 3, "A4")],
+]
+FROST_A_CHORDS = ["D", "D", "E/D", "Bm", "E", "D/F#", "Em7", "A"]
+FROST_B_CHORDS = ["D", "A", "Bm", "E", "D/F#", "G", "E", "A"]
+FROST_BREAK_CHORDS = ["D", "D", "E", "E", "Bm", "D/F#", "Em7", "A"]
+FROST_BOSS_B_CHORDS = ["Bm", "Bm", "E", "E", "D", "D/F#", "E", "A"]
+FROST_FAST = [
+    [(0, .5, "D5"), (.5, .5, "F#5"), (1, 1, "A5"), (2, .5, "A5"), (2.5, .5, "F#5"), (3, 1, "D5")],
+    [(0, 2, "A5"), (2, .5, "F#5"), (2.5, .5, "G#5"), (3, 1, "A5")],
+    [(0, .5, "G#5"), (.5, .5, "A5"), (1, 1, "B5"), (2, .5, "B5"), (2.5, .5, "A5"), (3, 1, "G#5")],
+    [(0, 2, "F#5"), (2, .5, "D5"), (2.5, .5, "E5"), (3, 1, "F#5")],
+    [(0, .5, "E5"), (.5, .5, "F#5"), (1, 1, "G#5"), (2, .5, "G#5"), (2.5, .5, "F#5"), (3, 1, "E5")],
+    [(0, .5, "F#5"), (.5, .5, "E5"), (1, 1, "D5"), (2, .5, "F#5"), (2.5, .5, "E5"), (3, 1, "D5")],
+    [(0, 1, "B4"), (1, .5, "D5"), (1.5, .5, "B4"), (2, 1.5, "E5"), (3.5, .5, "D5")],
+    [(0, 1.5, "A4"), (1.5, .5, "C#5"), (2, 1, "A4"), (3, 1, "E5")],
+]
+FROST_B_MELODY = [
+    [(0, 1, "F#5"), (1, 1, "A5"), (2, 1, "D5"), (3, 1, "F#5")],
+    [(0, 1, "E5"), (1, 1, "C#5"), (2, 1, "A4"), (3, 1, "C#5")],
+    [(0, 1, "D5"), (1, 1, "F#5"), (2, 1, "B4"), (3, 1, "D5")],
+    [(0, 1, "E5"), (1, 1, "G#5"), (2, 1.5, "B5"), (3.5, .5, "A5")],
+    [(0, 1, "F#5"), (1, 1, "A5"), (2, 1, "D5"), (3, 1, "F#5")],
+    [(0, 1, "G5"), (1, 1, "B5"), (2, 1, "D6"), (3, 1, "B5")],
+    [(0, 1, "G#5"), (1, 1, "B5"), (2, 1, "E5"), (3, 1, "G#5")],
+    [(0, 1.5, "A5"), (1.5, .5, "E5"), (2, 1, "C#5"), (3, 1, "A4")],
+]
+FROST_BOSS_B_MELODY = [
+    [(0, 2, "B4"), (2, 1, "D5")],
+    [(0, 3, "F#5")],
+    [(0, 1, "E5"), (1, 1, "G#5"), (2, 1, "B5")],
+    [(0, 3, "A5")],
+    [(0, 2, "F#5"), (2, 1, "D5")],
+    [(0, 1, "E5"), (1, 1, "F#5"), (2, 1, "A5")],
+    [(0, 2, "B5"), (2, 1, "G#5")],
+    [(0, 3, "A5")],
+]
+FROST_BOSS_CLIMAX = [
+    [(0, 1, "D5"), (1, 1, "F#5"), (2, 1, "A5")],
+    [(0, 3, "B5")],
+    [(0, 1, "A5"), (1, 1, "G#5"), (2, 1, "A5")],
+    [(0, 2, "F#5"), (2, 1, "D5")],
+    [(0, 1, "E5"), (1, 1, "G#5"), (2, 1, "B5")],
+    [(0, 2, "A5"), (2, 1, "F#5")],
+    [(0, 2, "E5"), (2, 1, "B4")],
+    [(0, 3, "A4")],
+]
+FROST_ARP = {
+    "D": ["D3", "A3", "D4", "F#4", "A4", "D5"],
+    "E/D": ["D3", "B3", "E4", "G#4", "B4", "E5"],
+    "Bm": ["B2", "F#3", "B3", "D4", "F#4", "B4"],
+    "E": ["E3", "B3", "E4", "G#4", "B4", "E5"],
+    "D/F#": ["F#2", "D3", "A3", "D4", "F#4", "A4"],
+    "Em7": ["E2", "B2", "G3", "B3", "D4", "G4"],
+    "A": ["A2", "E3", "A3", "C#4", "E4", "A4"],
+    "G": ["G2", "D3", "G3", "B3", "D4", "G4"],
+}
+FROST_ROOTS = {
+    "D": "D2", "E/D": "D2", "Bm": "B1", "E": "E2", "D/F#": "F#2",
+    "Em7": "E2", "A": "A2", "G": "G2",
+}
+
+
+def build_frost_explore():
+    s = Song("frost_explore", 60, 3, 20, seed=181)
+    cel = s.track(0, 8, "celesta", pan=70, vol=112, timing_ms=10, vel_jitter=5)
+    flute = s.track(1, 73, "low wooden flute", pan=48, vol=96, timing_ms=12, vel_jitter=5)
+    glass = s.track(2, 89, "glass pad", pan=34, vol=84, timing_ms=15, vel_jitter=4)
+    shimmer = s.track(3, 11, "glass shimmer", pan=84, vol=78, timing_ms=11, vel_jitter=5)
+    strings = s.track(4, 48, "bowed high strings", pan=58, vol=76, timing_ms=14, vel_jitter=4)
+    bell = s.track(5, 14, "copper bell", pan=92, vol=66, timing_ms=13, vel_jitter=4)
+    frame = s.track(9, 0, "frame drum", pan=62, vol=82, drum=True, timing_ms=6, vel_jitter=6)
+
+    bar_chords = [["D"], ["D"]] + [[c] for c in FROST_A_CHORDS] + [["E"], ["A"]] + \
+        [[c] for c in FROST_A_CHORDS]
+    prev_pad = None
+    prev_str = None
+    for bar, chords in enumerate(bar_chords):
+        base = bar * 3
+        ch = chords[0]
+        part = 0 if bar < 2 else 1 if bar < 10 else 2 if bar < 12 else 3
+        pat = FROST_ARP[ch]
+        vp = _smooth_voicing(ch, prev_pad, size=3)
+        prev_pad = vp
+        vs = _smooth_voicing(ch, prev_str, size=3)
+        prev_str = vs
+        if part == 0:
+            continue
+        if bar == 11:
+            continue
+        if part == 2:
+            glass.swell(base, 2.86, 34, 66, 40, vibrato=4)
+            glass.chord(base, 2.82, vp, 42)
+            for b, ni in [(0, 2), (1, 4), (2, 5)]:
+                shimmer.note(base + b, 0.6, pat[ni], 44)
+            continue
+        # glass harmonica-like pad, with breaths: bars 6 and 18 rest the pad
+        pad_on = bar not in (6, 18)
+        if pad_on:
+            glass.swell(base, 2.86, 36 + (4 if part == 3 else 0), 68 + (6 if part == 3 else 0), 42, vibrato=3)
+            glass.chord(base, 2.82, vp, 44 + (4 if part == 3 else 0))
+        # sparse glass shimmer
+        if part == 1:
+            if bar % 2 == 0:
+                for b, ni in [(0, 3), (1, 4), (2, 5)]:
+                    shimmer.note(base + b, 0.55, pat[ni], 46)
+        else:
+            for b, ni in [(0.5, 2), (1.5, 3), (2.5, 4)]:
+                shimmer.note(base + b, 0.5, pat[ni], 52)
+        # low wooden flute: sustained low roots / fifths in the first pass
+        if part == 1 and bar in (3, 5, 7, 9):
+            flute.note(base, 2.7, pat[0], 54)
+            flute.note(base + 1.5, 1.2, pat[1], 46)
+        # bowed high strings enter in the reprise
+        if part == 3 and bar >= 14:
+            strings.swell(base, 2.85, 40, 74, 44, vibrato=18)
+            strings.chord(base, 2.8, [p + 12 for p in vs[:2]], 48)
+        # soft frame drum
+        if part == 1:
+            if bar == 2:
+                frame.note(base, 0.4, 64, 50)
+            elif bar == 4:
+                frame.note(base, 0.4, 41, 50)
+                frame.note(base + 2.0, 0.3, 64, 42)
+            elif bar == 6:
+                frame.note(base, 0.4, 64, 48)
+            elif bar == 8:
+                frame.note(base, 0.4, 41, 52)
+                frame.note(base + 2.0, 0.3, 64, 44)
+        else:
+            if bar % 2 == 0:
+                frame.note(base, 0.45, 41 if bar % 4 == 2 else 64, 56)
+                frame.note(base + 2.0, 0.32, 64 if bar % 4 == 2 else 61, 42)
+            else:
+                frame.note(base, 0.4, 64, 52)
+                if bar % 4 == 1:
+                    frame.note(base + 1.5, 0.28, 61, 38)
+        # far copper bell on some bars
+        if bar in (0, 4, 8, 12, 16, 18):
+            bp = {"D": "A4", "E/D": "B4", "Bm": "F#4", "E": "B4", "D/F#": "A4",
+                  "Em7": "B4", "A": "E4"}[ch]
+            bell.note(base, 2.6, bp, 46 if bar in (0, 12) else 42)
+
+    # intro: a single soft celesta motif on bar 1 (bar 0 is bell only)
+    cel.note(3, 1.2, "D5", 58)
+    cel.note(4.5, 1.4, "F#5", 52)
+    # theme: celesta bars 2-9, celesta + low flute octave below bars 12-19
+    add_melody(cel, FROST_THEME, 2, 3, vel=84, accent=7, legato=0.98)
+    add_melody(cel, FROST_THEME, 12, 3, vel=86, accent=7, legato=0.98)
+    add_melody(flute, FROST_THEME, 12, 3, transpose=-12, vel=80, accent=6, legato=0.96)
+    # bridge bar 10 (bar 11 is a full bar of silence)
+    for b, d, p, v in [(0, 1.6, "G#5", 68), (1.7, 1.1, "B5", 60)]:
+        cel.note(10 * 3 + b, d, p, v)
+    flute.note(10 * 3, 2.6, "E3", 52)
+    # grace ornaments in the reprise
+    for bar, b, p in [(14, 2.72, "F#5"), (16, 2.72, "E5"), (18, 2.72, "A4")]:
+        cel.note(bar * 3 + b, 0.15, p, 44)
+    return s
+
+
+def _frost_battle_chord_at(bar):
+    if bar < 8:
+        return FROST_A_CHORDS[bar]
+    if bar < 16:
+        return FROST_B_CHORDS[bar - 8]
+    if bar < 24:
+        return FROST_BREAK_CHORDS[bar - 16]
+    return FROST_A_CHORDS[bar - 24]
+
+
+def _build_frost_battle_base():
+    s = Song("frost_battle_base", 128, 4, 32, seed=191)
+    bass = s.track(0, 43, "contrabass", pan=58, vol=102, timing_ms=4.5, vel_jitter=5)
+    cello = s.track(1, 42, "cello", pan=68, vol=88, timing_ms=4.5, vel_jitter=5)
+    flute = s.track(2, 73, "low wooden flute", pan=50, vol=90, timing_ms=6, vel_jitter=6)
+    cel = s.track(3, 8, "celesta", pan=72, vol=88, timing_ms=5.5, vel_jitter=6)
+    glass = s.track(4, 89, "glass pad", pan=34, vol=78, timing_ms=9, vel_jitter=5)
+    strings = s.track(5, 48, "bowed high strings", pan=44, vol=72, timing_ms=9, vel_jitter=5)
+    frame = s.track(9, 0, "frame drum", pan=62, vol=102, drum=True, timing_ms=3.5, vel_jitter=6)
+
+    prev_glass = None
+    prev_str = None
+    for bar in range(32):
+        base = bar * 4
+        ch = _frost_battle_chord_at(bar)
+        section = 0 if bar < 8 else 1 if bar < 16 else 2 if bar < 24 else 3
+        root = m(FROST_ROOTS[ch])
+        if root < 26:
+            root += 12
+        fifth = root + 7
+        octv = root + 12
+        cro = root
+        pat = FROST_ARP[ch]
+        hi_pat = [m(p) + 12 for p in pat]
+        vg = _smooth_voicing(ch, prev_glass, size=3)
+        prev_glass = vg
+        vs = _smooth_voicing(ch, prev_str, size=3)
+        prev_str = vs
+
+        if section == 2:
+            for b, p, d, v in [(0, root, 1.45, 104), (1.5, root, 0.42, 66), (2, octv, 1.1, 86),
+                               (3, fifth, 0.42, 72), (3.5, root, 0.38, 64)]:
+                bass.note(base + b, d * 0.88, p, v)
+            cello.swell(base, 3.85, 52, 84, 56, vibrato=8)
+            cello.note(base, 3.75, cro + 12, 72)
+            cello.note(base, 3.75, fifth + 12, 56)
+            glass.swell(base, 3.88, 42, 78, 48, vibrato=4)
+            glass.chord(base, 3.84, vg, 48)
+            strings.swell(base, 3.85, 36, 70, 42, vibrato=12)
+            strings.chord(base, 3.8, [p + 12 for p in vs[:2]], 42)
+            flute.note(base, 1.8, pat[0], 58)
+            flute.note(base + 2, 1.6, pat[2], 52)
+            for b, ni in [(0, 0), (1.5, 2), (2.5, 1), (3.0, 2)]:
+                cel.note(base + b, 0.7, hi_pat[ni], 58 + (6 if b == 0 else 0))
+            for b, note, v in [(0, 41, 94), (0, 64, 84), (1.5, 61, 50), (2.5, 41, 76), (3.5, 64, 58)]:
+                frame.note(base + b, 0.35, note, v)
+        else:
+            pat_notes = [root, root, octv, root, fifth, root, octv, fifth]
+            pat_vel = [104, 68, 82, 66, 94, 68, 86, 70]
+            for i in range(8):
+                bass.note(base + i * 0.5, 0.38, pat_notes[i], pat_vel[i])
+            if section == 1:
+                cello.swell(base, 3.86, 52, 84, 56, vibrato=8)
+                cello.note(base, 3.78, cro + 12, 80)
+                cello.note(base, 3.78, cro + 19, 66)
+                cello.note(base + 2, 1.7, cro + 24, 60)
+            else:
+                cello_notes = [cro + 12, cro + 19, cro + 24, cro + 19]
+                cello_vel = [88, 70, 84, 72]
+                for i in range(4):
+                    cello.note(base + i, 0.78, cello_notes[i], cello_vel[i] + (4 if section == 3 else 0))
+            glass.swell(base, 3.86, 40 + (4 if section in (1, 3) else 0),
+                        76 + (6 if section in (1, 3) else 0), 46, vibrato=4)
+            glass.chord(base, 3.8, vg, 46 + (4 if section in (1, 3) else 0))
+            strings.swell(base, 3.86, 38 + (4 if section == 1 else 0), 74, 44, vibrato=10)
+            strings.chord(base, 3.8, [p + 12 for p in vs[:2]], 42 + (4 if section == 1 else 0))
+            if section == 1:
+                for b, ni, d in [(0, 2, 1.9), (2, 4, 1.9)]:
+                    flute.note(base + b, d, pat[ni], 68 if b == 0 else 62)
+            else:
+                for i, ni in enumerate([2, 3, 4, 5, 4, 3, 4, 2]):
+                    v = 62 + (6 if i in (0, 4) else 0) + (4 if section == 3 else 0)
+                    flute.note(base + i * 0.5, 0.3, pat[ni], v)
+            arp_idx = [0, 2, 4, 3, 2, 4, 3, 5] if section != 1 else [0, 2, 3, 4, 5, 4, 3, 2]
+            for i, ni in enumerate(arp_idx):
+                v = 58 + (10 if i in (0, 4) else 0) + (4 if section == 3 else 0)
+                cel.note(base + i * 0.5, 0.36, hi_pat[ni], v)
+            if section == 1:
+                groove = [(0, 41, 88), (0, 64, 82), (0.5, 61, 48), (1, 63, 64), (1.5, 64, 54),
+                          (2, 41, 82), (2, 64, 78), (2.5, 61, 50), (3, 63, 66), (3.5, 66, 54)]
+            else:
+                groove = [(0, 41, 98), (0, 64, 88), (0.5, 61, 52), (1, 63, 70), (1.5, 64, 58),
+                          (2, 41, 90), (2, 64, 84), (2.5, 61, 54), (3, 63, 72), (3.5, 64, 60)]
+                if section == 3 and bar % 2 == 1:
+                    groove += [(3.75, 66, 60)]
+            for b, note, v in groove:
+                frame.note(base + b, 0.28, note, v)
+        if bar in (0, 8, 16, 24):
+            frame.note(base, 0.8, 41, 104)
+            frame.note(base, 0.8, 64, 96)
+    return s
+
+
+def _build_frost_battle_intensity():
+    s = Song("frost_battle_intensity", 128, 4, 32, seed=193)
+    lead = s.track(0, 8, "celesta lead", pan=64, vol=116, timing_ms=5.5, vel_jitter=6)
+    violin = s.track(1, 40, "bowed high strings", pan=46, vol=98, timing_ms=6.5, vel_jitter=5)
+    shimmer = s.track(2, 11, "glass shimmer", pan=80, vol=90, timing_ms=6, vel_jitter=6)
+    pad = s.track(3, 89, "glass pad", pan=38, vol=76, timing_ms=9, vel_jitter=5)
+    choir = s.track(4, 91, "choir pad", pan=82, vol=72, timing_ms=10, vel_jitter=4)
+    bell = s.track(5, 14, "copper bell", pan=88, vol=72, timing_ms=8, vel_jitter=5)
+    frame = s.track(9, 0, "frame drum accents", pan=44, vol=96, drum=True, timing_ms=3.5, vel_jitter=6)
+
+    add_melody(lead, FROST_FAST, 0, 4, vel=92, accent=8, legato=0.94)
+    add_melody(lead, FROST_B_MELODY, 8, 4, vel=90, accent=7, legato=0.94)
+    add_melody(lead, FROST_FAST, 24, 4, vel=95, accent=8, legato=0.94)
+    add_melody(violin, FROST_FAST, 0, 4, vel=78, accent=5, legato=0.96)
+    add_melody(violin, FROST_B_MELODY, 8, 4, vel=80, accent=5, legato=0.96)
+    add_melody(violin, FROST_FAST, 24, 4, vel=84, accent=6, legato=0.96)
+
+    prev_pad = None
+    prev_choir = None
+    prev_v = None
+    sust = ["A5", "F#5", "G#5", "B5", "F#5", "D5", "B4", "E5"]
+    for bar in range(32):
+        base = bar * 4
+        ch = _frost_battle_chord_at(bar)
+        section = 0 if bar < 8 else 1 if bar < 16 else 2 if bar < 24 else 3
+        pat = FROST_ARP[ch]
+        hi_pat = [m(p) + 12 for p in pat]
+        vp = _smooth_voicing(ch, prev_pad, size=3)
+        prev_pad = vp
+        vc = _smooth_voicing(ch, prev_choir, size=3)
+        prev_choir = vc
+        vv = _smooth_voicing(ch, prev_v, size=3)
+        prev_v = vv
+        if section == 2:
+            lead.note(base, 3.2, sust[bar - 16], 72)
+            lead.swell(base, 3.2, 62, 86, 66, vibrato=10)
+            violin.swell(base, 3.85, 56, 86, 60, vibrato=22)
+            violin.chord(base, 3.8, [p + 12 for p in vv[:2]], 56)
+            if bar == 22:
+                for i, p in enumerate(["D4", "E4", "F#4", "G#4", "A4", "B4", "C#5", "D5"]):
+                    violin.note(base + 2 + i * 0.25, 0.22, p, 78 + i * 4)
+            if bar == 23:
+                for i, p in enumerate(["D5", "E5", "F#5", "A5"]):
+                    violin.note(base + i * 0.5, 0.4, p, 92)
+            for i, ni in enumerate([1, 3, 4, 5]):
+                shimmer.note(base + 2 + i * 0.5, 0.5, hi_pat[ni], 58)
+            pad.swell(base, 3.88, 44, 86, 52, vibrato=4)
+            pad.chord(base, 3.84, vp, 50)
+            choir.swell(base, 3.88, 40, 84, 48, vibrato=14)
+            choir.chord(base, 3.84, vc, 46)
+            if bar % 2 == 0:
+                frame.note(base, 0.8, 41, 96)
+            frame.note(base + 1.5, 0.25, 64, 54)
+            frame.note(base + 3.0, 0.22, 61, 48)
+        else:
+            if section in (0, 3):
+                for i, ni in enumerate([1, 3, 4, 3, 2, 4, 3, 5]):
+                    v = 58 + (8 if i % 4 == 0 else 0) + (4 if section == 3 else 0)
+                    shimmer.note(base + i * 0.5, 0.34, hi_pat[ni], v)
+            else:
+                for i, ni in enumerate([2, 4, 3, 5, 4, 3, 4, 5]):
+                    shimmer.note(base + i * 0.5, 0.36, hi_pat[ni], 60 + (8 if i % 4 == 0 else 0))
+            pad.swell(base, 3.88, 40 + (4 if section in (1, 3) else 0),
+                      78 + (6 if section in (1, 3) else 0), 48, vibrato=4)
+            pad.chord(base, 3.84, vp, 46 + (4 if section in (1, 3) else 0))
+            if section in (1, 3) or 4 <= bar < 8:
+                choir.swell(base, 3.88, 38, 82, 46, vibrato=16)
+                choir.chord(base, 3.84, vc, 44)
+            if section in (0, 3):
+                frame.note(base + 1.75, 0.22, 63, 58)
+                frame.note(base + 2.75, 0.22, 61, 52)
+                if bar % 2 == 0:
+                    frame.note(base + 3.75, 0.2, 66, 56)
+            else:
+                for b, n, v in [(0.25, 61, 52), (1.25, 63, 56), (2.25, 61, 52), (3.25, 66, 58)]:
+                    frame.note(base + b, 0.2, n, v)
+            if bar in (7, 15, 23, 31):
+                for b, n, v in [(3.0, 66, 64), (3.25, 61, 62), (3.5, 63, 70), (3.75, 64, 76)]:
+                    frame.note(base + b, 0.2, n, v)
+        if bar in (0, 4, 8, 12, 16, 20, 24, 28):
+            bell.note(base, 2.5, pat[-1], 54 if bar % 8 == 0 else 44)
+            if bar in (0, 8, 16, 24):
+                bell.note(base, 2.5, pat[3], 46)
+    return s
+
+
+FROST_BOSS_SECTIONS = [
+    FROST_A_CHORDS,
+    FROST_A_CHORDS,
+    FROST_BOSS_B_CHORDS,
+    FROST_BOSS_B_CHORDS,
+    FROST_A_CHORDS,
+    FROST_A_CHORDS,
+]
+
+
+def _frost_boss_chord_at(bar):
+    return FROST_BOSS_SECTIONS[bar // 8][bar % 8]
+
+
+def _build_frost_boss_base():
+    s = Song("frost_boss_base", 120, 3, 48, seed=197)
+    bass = s.track(0, 43, "contrabass", pan=58, vol=96, timing_ms=4, vel_jitter=5)
+    cello = s.track(1, 42, "cello", pan=68, vol=86, timing_ms=4, vel_jitter=5)
+    flute = s.track(2, 73, "low wooden flute", pan=52, vol=86, timing_ms=6, vel_jitter=6)
+    glass = s.track(3, 89, "glass pad", pan=34, vol=78, timing_ms=10, vel_jitter=4)
+    strings = s.track(4, 48, "bowed high strings", pan=44, vol=72, timing_ms=10, vel_jitter=4)
+    bell = s.track(5, 14, "copper bell", pan=92, vol=64, timing_ms=8, vel_jitter=4)
+    frame = s.track(9, 0, "frame drum", pan=62, vol=96, drum=True, timing_ms=4, vel_jitter=6)
+
+    prev_glass = None
+    prev_str = None
+    for bar in range(48):
+        base = bar * 3
+        ch = _frost_boss_chord_at(bar)
+        sec = bar // 8
+        root = m(FROST_ROOTS[ch])
+        if root < 26:
+            root += 12
+        fifth = root + 7
+        octv = root + 12
+        cro = root
+        pat = FROST_ARP[ch]
+        vg = _smooth_voicing(ch, prev_glass, size=3)
+        prev_glass = vg
+        vs = _smooth_voicing(ch, prev_str, size=3)
+        prev_str = vs
+
+        # waltz bass: root on 1, fifth/octave on 2 and 3
+        bass.note(base, 1.35, root, 92 + (6 if sec in (1, 4, 5) else 0))
+        bass.note(base + 1, 0.85, octv if sec >= 4 else fifth, 62 + (4 if sec >= 2 else 0))
+        bass.note(base + 2, 0.85, fifth, 66 + (4 if sec >= 2 else 0))
+        # cello pad
+        cello.swell(base, 2.84, 54, 82, 58, vibrato=7)
+        cello.note(base, 2.78, cro + 12, 66 + (4 if sec >= 4 else 0))
+        if sec >= 2:
+            cello.note(base, 2.78, fifth + 12, 54)
+        # glass harmonica-like pad
+        glass.swell(base, 2.86, 38 + (4 if sec >= 4 else 0), 74 + (6 if sec >= 4 else 0), 44, vibrato=4)
+        glass.chord(base, 2.82, vg, 44 + (4 if sec >= 4 else 0))
+        # bowed high strings
+        strings.swell(base, 2.85, 40 + (4 if sec >= 4 else 0), 72 + (6 if sec >= 4 else 0), 44,
+                      vibrato=16)
+        strings.chord(base, 2.8, [p + 12 for p in vs[:2]], 40 + (6 if sec >= 1 else 0) +
+                      (4 if sec >= 4 else 0))
+        # low wooden flute waltz figuration
+        if sec in (2, 3):
+            flute.note(base, 2.7, pat[2], 56)
+            flute.note(base + 1.5, 1.2, pat[4], 48)
+        else:
+            for k, ni in [(0.5, 2), (1.5, 3), (2.5, 4)]:
+                flute.note(base + k, 0.55, pat[ni], 52 + (4 if sec >= 4 else 0))
+        # soft frame drum waltz
+        if sec == 0:
+            frame.note(base, 0.45, 41, 70)
+            frame.note(base + 1, 0.3, 64, 36)
+        else:
+            frame.note(base, 0.45, 41, 84 + (8 if sec >= 4 else 0))
+            frame.note(base + 1, 0.3, 64, 48 + (4 if sec >= 4 else 0))
+            frame.note(base + 2, 0.32, 64 if sec < 2 else 61, 44 + (4 if sec >= 4 else 0))
+            if sec >= 4 and bar % 2 == 1:
+                frame.note(base + 2.5, 0.25, 61, 44)
+        # far copper bell on some bars
+        if bar % 8 == 0 and sec in (2, 3, 4, 5):
+            bell.note(base, 2.6, pat[-1], 46)
+        if bar % 8 == 4:
+            bell.note(base, 2.6, pat[3], 44)
+    return s
+
+
+def _build_frost_boss_intensity():
+    s = Song("frost_boss_intensity", 120, 3, 48, seed=199)
+    lead = s.track(0, 8, "celesta lead", pan=64, vol=118, timing_ms=6, vel_jitter=6)
+    violin = s.track(1, 40, "bowed high strings", pan=46, vol=100, timing_ms=7, vel_jitter=5)
+    shimmer = s.track(2, 11, "glass shimmer", pan=80, vol=92, timing_ms=6, vel_jitter=6)
+    choir = s.track(3, 91, "choir pad", pan=38, vol=88, timing_ms=10, vel_jitter=4)
+    choir2 = s.track(4, 52, "choir aahs", pan=78, vol=84, timing_ms=11, vel_jitter=4)
+    strings = s.track(5, 48, "bowed high strings pad", pan=56, vol=80, timing_ms=10, vel_jitter=4)
+    bell = s.track(6, 14, "copper bell", pan=90, vol=72, timing_ms=8, vel_jitter=5)
+    frame = s.track(9, 0, "frame drum accents", pan=44, vol=98, drum=True, timing_ms=4, vel_jitter=6)
+
+    add_melody(lead, FROST_THEME, 0, 3, vel=86, accent=7, legato=0.97)
+    add_melody(lead, FROST_THEME, 8, 3, vel=90, accent=7, legato=0.97)
+    add_melody(lead, FROST_BOSS_B_MELODY, 16, 3, vel=88, accent=7, legato=0.97)
+    add_melody(lead, FROST_BOSS_B_MELODY, 24, 3, vel=92, accent=7, legato=0.97)
+    add_melody(lead, FROST_THEME, 32, 3, vel=96, accent=8, legato=0.97)
+    add_melody(lead, FROST_BOSS_CLIMAX, 40, 3, vel=96, accent=8, legato=0.97)
+    add_melody(violin, FROST_THEME, 8, 3, vel=78, accent=5, legato=0.96)
+    add_melody(violin, FROST_BOSS_B_MELODY, 24, 3, vel=82, accent=5, legato=0.96)
+    add_melody(violin, FROST_THEME, 32, 3, vel=84, accent=6, legato=0.96)
+    add_melody(violin, FROST_BOSS_CLIMAX, 40, 3, vel=88, accent=6, legato=0.96)
+
+    prev_choir = None
+    prev_choir2 = None
+    prev_str = None
+    for bar in range(48):
+        base = bar * 3
+        ch = _frost_boss_chord_at(bar)
+        sec = bar // 8
+        pat = FROST_ARP[ch]
+        hi_pat = [m(p) + 12 for p in pat]
+        vc = _smooth_voicing(ch, prev_choir, size=3)
+        prev_choir = vc
+        vc2 = _smooth_voicing(ch, prev_choir2, size=3)
+        prev_choir2 = vc2
+        vs = _smooth_voicing(ch, prev_str, size=3)
+        prev_str = vs
+
+        if sec == 0:
+            for b, ni in [(0.5, 3), (1.5, 4)]:
+                shimmer.note(base + b, 0.6, hi_pat[ni], 46)
+        elif sec in (1, 2, 3):
+            for i, ni in enumerate([2, 4, 5]):
+                shimmer.note(base + i, 0.55, hi_pat[ni], 50 + (4 if i == 0 else 0) + (4 if sec >= 2 else 0))
+        else:
+            for i, ni in enumerate([2, 3, 4, 5, 4, 3]):
+                shimmer.note(base + i * 0.5, 0.34, hi_pat[ni], 54 + (8 if i == 0 else 0) +
+                             (4 if sec == 5 else 0))
+        # choir-like pad
+        choir.swell(base, 2.86, 38 + (4 if sec >= 4 else 0), 80 + (6 if sec >= 4 else 0), 46,
+                    vibrato=14)
+        choir.chord(base, 2.82, vc, 46 + (4 if sec >= 1 else 0) + (4 if sec >= 4 else 0))
+        if sec >= 2:
+            choir2.swell(base, 2.86, 36, 78 + (6 if sec >= 4 else 0), 44, vibrato=18)
+            choir2.chord(base, 2.82, vc2, 42 + (4 if sec >= 4 else 0))
+        strings.swell(base, 2.85, 40 + (4 if sec >= 4 else 0), 76 + (6 if sec >= 4 else 0), 46,
+                      vibrato=16)
+        strings.chord(base, 2.8, [p + 12 for p in vs[:2]], 44 + (4 if sec >= 4 else 0))
+        # frame drum accents in upper register
+        if sec == 0:
+            frame.note(base, 0.4, 64, 56)
+            if bar % 2 == 1:
+                frame.note(base + 2, 0.28, 61, 42)
+        elif sec in (1, 2, 3):
+            frame.note(base, 0.42, 64, 66 + (4 if sec >= 2 else 0))
+            frame.note(base + 1, 0.28, 61, 46)
+            frame.note(base + 2, 0.28, 64, 50)
+        else:
+            frame.note(base, 0.45, 64, 80)
+            frame.note(base + 1, 0.3, 61, 54)
+            frame.note(base + 2, 0.3, 63, 58)
+            if bar % 2 == 1:
+                frame.note(base + 2.5, 0.25, 66, 52)
+        # far copper bell on some bars
+        if bar in (4, 12, 20, 28, 36, 44):
+            bell.note(base, 2.6, pat[-1], 48)
+        if bar in (8, 24, 32, 40):
+            bell.note(base, 2.6, pat[3], 50)
+            bell.note(base, 2.6, pat[-1], 56)
+    return s
+
+
+# ---------------------------------------------------------------------------
 # Rendering pipeline
 # ---------------------------------------------------------------------------
 def run(cmd, **kw):
@@ -3929,6 +4455,251 @@ def sfx_kettleWhistle(rng, v):
     return finish_sfx(z, peak_db=-2.5, fade_in=0.02, fade_out=0.06, trim=False)
 
 
+def sfx_freeze(rng, v):
+    dur = 0.4
+    n = int(dur * SR)
+    t = tt(n)
+    y = np.zeros(n)
+    crackle = bandpass(white(n, rng), 1400, 5200) * (1 - np.exp(-t / 0.002)) * np.exp(-t / 0.055)
+    y += 0.5 * crackle
+    add_crackles(y, rng, 16 + 3 * v, 1800, 4600, dur_range=(0.002, 0.008), gain=0.35, span=(0.0, 0.55))
+    scale = [86, 88, 90, 93, 95, 98] if v == 0 else [88, 90, 93, 95, 98, 100]
+    for _ in range(5 + 2 * v):
+        st_t = 0.01 + 0.20 * rng.random()
+        st = int(st_t * SR)
+        ln = min(n - st, int(0.05 * SR))
+        if ln < 16:
+            continue
+        tl = tt(ln)
+        f = freq_of(int(rng.choice(scale))) * rng.uniform(0.99, 1.01)
+        ping = (np.sin(2 * np.pi * f * tl) + 0.25 * np.sin(2 * np.pi * 2.2 * f * tl)) * \
+            np.exp(-tl / rng.uniform(0.006, 0.014)) * (1 - np.exp(-tl / 0.0008))
+        y[st:st + ln] += rng.uniform(0.12, 0.24) * ping
+    # clear closing tick: short noise click plus a glassy ping
+    tick_t = 0.30 + 0.015 * v
+    st = int(tick_t * SR)
+    ln = n - st
+    tl = tt(ln)
+    tick = 0.8 * bandpass(rng.standard_normal(ln), 2200, 5600) * np.exp(-tl / 0.003) * \
+        (1 - np.exp(-tl / 0.0002))
+    f_tick = freq_of(93 if v == 0 else 95) * rng.uniform(0.998, 1.002)
+    tick += 0.55 * (np.sin(2 * np.pi * f_tick * tl) + 0.3 * np.sin(2 * np.pi * 2.76 * f_tick * tl)) * \
+        np.exp(-tl / 0.018) * (1 - np.exp(-tl / 0.0006))
+    tick += 0.2 * np.sin(2 * np.pi * f_tick * 0.5 * tl) * np.exp(-tl / 0.035) * (1 - np.exp(-tl / 0.001))
+    y[st:st + ln] += 0.9 * tick
+    y = lowpass(y, 7000)
+    y = np.tanh(y * 1.08) / 1.08
+    z = reverb_mono(y, 0.14, 0.16, 0.35, seed=610 + v)[:n]
+    return finish_sfx(z, peak_db=-2.2, fade_in=0.0015, fade_out=0.04, trim=False)
+
+
+def sfx_iceCrack(rng, v):
+    dur = 0.2
+    n = int(dur * SR)
+    t = tt(n)
+    y = 0.15 * bandpass(white(n, rng), 1800, 4600) * exp_env(n, 0.006, 0.0004)
+    st = int((0.010 + 0.008 * v) * SR)
+    ln = n - st
+    tl = tt(ln)
+    crack = bandpass(white(ln, rng), 900, 4200) * exp_env(ln, 0.011, 0.0004)
+    crack += 0.5 * bandpass(white(ln, rng), 2000, 5200) * exp_env(ln, 0.005, 0.0003)
+    crack += 0.35 * sine(1100 * np.exp(-tl / 0.022) + 380, ln) * exp_env(ln, 0.009, 0.0004)
+    y[st:st + ln] += 0.9 * crack
+    st2 = min(n - 16, st + int(0.012 * SR))
+    ln2 = min(n - st2, int(0.13 * SR))
+    if ln2 > 16:
+        t2 = tt(ln2)
+        f = freq_of(93 if v == 0 else 95) * rng.uniform(0.995, 1.005)
+        y[st2:st2 + ln2] += 0.18 * (np.sin(2 * np.pi * f * t2) + 0.3 * np.sin(2 * np.pi * 2.37 * f * t2)) * \
+            np.exp(-t2 / 0.028) * (1 - np.exp(-t2 / 0.001))
+    y += 0.22 * sine(240 + 120 * np.exp(-t / 0.02), n) * exp_env(n, 0.03, 0.0006)
+    y = lowpass(y, 6200)
+    y = np.tanh(y * 1.12) / 1.12
+    z = reverb_mono(y, 0.12, 0.12, 0.25, seed=620 + v)[:n]
+    return finish_sfx(z, peak_db=-2.0, fade_in=0.0008, fade_out=0.03, trim=False)
+
+
+def sfx_iceLaunch(rng, v):
+    dur = 0.8
+    n = int(dur * SR)
+    t = tt(n)
+    y = np.zeros(n)
+    # low push as the stone starts moving
+    y += 0.75 * sine(62 + 38 * np.exp(-t / 0.07), n) * (1 - np.exp(-t / 0.008)) * np.exp(-t / 0.11)
+    y += 0.3 * sine(124 + 50 * np.exp(-t / 0.05), n) * exp_env(n, 0.075, 0.006)
+    y += 0.35 * lowpass(white(n, rng), 420) * exp_env(n, 0.075, 0.01)
+    # gliding hum of the stone on ice
+    f0, f1 = [(108.0, 148.0), (118.0, 160.0)][v % 2]
+    glide = f0 + (f1 - f0) * (1 - np.exp(-t / 0.16))
+    ph = 2 * np.pi * np.cumsum(glide) / SR
+    hum = np.sin(ph) + 0.35 * np.sin(2 * ph + 0.4) + 0.16 * np.sin(3 * ph + 1.1)
+    onset = 1 - np.exp(-np.clip(t - 0.03, 0, None) / 0.07)
+    env_hum = onset * (0.65 + 0.35 * np.exp(-t / 0.4)) * np.clip((dur - t) / 0.18, 0, 1)
+    hum *= env_hum * (0.88 + 0.12 * np.sin(2 * np.pi * 7.5 * t + rng.uniform(0, 6)))
+    y += 0.8 * hum
+    scrape = bandpass(white(n, rng), 650, 2400) * (1 - np.exp(-t / 0.05)) * \
+        np.clip((dur - t) / 0.25, 0, 1) * (0.5 + 0.5 * np.exp(-t / 0.5))
+    y += 0.22 * scrape
+    add_crackles(y, rng, 8 + 2 * v, 1400, 3600, dur_range=(0.002, 0.007), gain=0.08, span=(0.08, 0.8))
+    y = highpass(y, 28)
+    y = lowpass(y, 5200)
+    y = np.tanh(y * 1.08) / 1.08
+    z = reverb_mono(y, 0.16, 0.22, 0.5, seed=630 + v)[:n]
+    return finish_sfx(z, peak_db=-2.0, fade_in=0.002, fade_out=0.06, trim=False)
+
+
+def sfx_iceShatter(rng, v):
+    dur = 0.7
+    n = int(dur * SR)
+    t = tt(n)
+    y = np.zeros(n)
+    f = 48 + 86 * np.exp(-t / 0.028)
+    y += 0.85 * sine(f, n) * exp_env(n, 0.12, 0.0015)
+    y += 0.22 * sine(f * 2, n) * exp_env(n, 0.055, 0.0015)
+    for _ in range(4 + v):
+        st_t = 0.008 + 0.10 * rng.random() ** 1.2
+        st = int(st_t * SR)
+        ln = min(n - st, int(rng.uniform(0.04, 0.09) * SR))
+        if ln < 16:
+            continue
+        tl = tt(ln)
+        fk = rng.uniform(190, 520)
+        knock = (np.sin(2 * np.pi * fk * tl) + 0.4 * np.sin(2 * np.pi * fk * 1.58 * tl) +
+                 0.2 * np.sin(2 * np.pi * fk * 2.4 * tl)) * np.exp(-tl / rng.uniform(0.012, 0.03)) * \
+            (1 - np.exp(-tl / 0.0008))
+        y[st:st + ln] += rng.uniform(0.16, 0.3) * (1.0 - st_t) * knock
+    y += 0.85 * bandpass(white(n, rng), 900, 4200) * exp_env(n, 0.03, 0.0006)
+    y += 0.45 * bandpass(white(n, rng), 500, 2400) * exp_env(n, 0.055, 0.0008)
+    scale = [86, 88, 90, 93, 95, 98, 100, 102]
+    for _ in range(16 + 4 * v):
+        st_t = 0.015 + 0.35 * rng.random() ** 1.5
+        st = int(st_t * SR)
+        ln = min(n - st, int(rng.uniform(0.05, 0.15) * SR))
+        if ln < 32:
+            continue
+        tl = tt(ln)
+        fs = freq_of(int(rng.choice(scale))) * rng.uniform(0.985, 1.015)
+        shard = (np.sin(2 * np.pi * fs * tl) + 0.28 * np.sin(2 * np.pi * fs * 2.37 * tl)) * \
+            np.exp(-tl / rng.uniform(0.02, 0.055)) * (1 - np.exp(-tl / 0.0015))
+        y[st:st + ln] += rng.uniform(0.08, 0.2) * (1.0 - st_t * 1.2) * shard
+    y = lowpass(y, 5000)
+    y = np.tanh(y * 1.15) / 1.15
+    z = reverb_mono(y, 0.16, 0.22, 0.5, seed=640 + v)[:n]
+    return finish_sfx(z, peak_db=-2.0, fade_in=0.0008, fade_out=0.05, trim=False)
+
+
+def sfx_sweep(rng, v):
+    dur = 0.8
+    n = int(dur * SR)
+    y = np.zeros(n)
+    seq = [([86, 90, 93], [0.0, 0.085, 0.17]), ([86, 92, 95], [0.0, 0.085, 0.17])][v % 2]
+    pitches, starts = seq
+    for i, (pitch, st_t) in enumerate(zip(pitches, starts)):
+        f = freq_of(pitch) * rng.uniform(0.998, 1.002)
+        st = int(st_t * SR)
+        ln = min(n - st, int(0.6 * SR))
+        tl = tt(ln)
+        b = bell_tone(f, 0.6, decay=0.24, bright=1.0, rng=rng)[:ln]
+        warm = (np.sin(2 * np.pi * f * tl) + 0.25 * np.sin(4 * np.pi * f * tl)) * \
+            (1 - np.exp(-tl / 0.006)) * np.exp(-tl / 0.24)
+        y[st:st + ln] += [0.5, 0.38, 0.3][i] * (0.65 * b[:ln] + 0.55 * warm[:len(b)])
+    # tumbling pins of ice
+    for _ in range(12 + 3 * v):
+        st_t = 0.20 + 0.42 * rng.random() ** 0.85
+        st = int(st_t * SR)
+        ln = min(n - st, int(rng.uniform(0.015, 0.045) * SR))
+        if ln < 12:
+            continue
+        tl = tt(ln)
+        fs = freq_of(int(rng.choice([90, 93, 95, 98, 100]))) * rng.uniform(0.98, 1.02)
+        pin = (np.sin(2 * np.pi * fs * tl) + 0.35 * np.sin(2 * np.pi * fs * 2.37 * tl)) * \
+            np.exp(-tl / rng.uniform(0.006, 0.016)) * (1 - np.exp(-tl / 0.0008))
+        pin += 0.4 * bandpass(rng.standard_normal(ln), 2200, 5000) * np.exp(-tl / 0.003)
+        y[st:st + ln] += rng.uniform(0.06, 0.14) * pin
+    y = lowpass(y, 7500)
+    y = np.tanh(y * 1.08) / 1.08
+    z = reverb_mono(y, 0.2, 0.24, 0.5, seed=650 + v)[:n]
+    return finish_sfx(z, peak_db=-2.0, fade_in=0.001, fade_out=0.06, trim=False)
+
+
+def sfx_windSigh(rng, v):
+    dur = 2.2
+    n = int(dur * SR)
+    t = tt(n)
+    u = np.clip(t / dur, 0.0, 1.0)
+    env = (1 - np.exp(-t / 0.28)) * np.exp(-np.clip(t - 0.35, 0, None) / 0.62) * \
+        np.clip((dur - t) / 0.45, 0, 1)
+    env *= 0.85 + 0.15 * np.sin(2 * np.pi * 0.6 * t + 0.5)
+    base_pitch = [720.0, 660.0][v % 2]
+    f1 = base_pitch * (1.0 - 0.32 * u ** 0.8)
+    f2 = f1 * 2.05
+    air1 = svf_bp(white(n, rng), f1, q=1.15 + 0.15 * v)
+    air2 = svf_bp(white(n, rng), f2, q=1.9)
+    air3 = bandpass(white(n, rng), 250, 1800)
+    y = (0.8 * air1 + 0.28 * air2 + 0.16 * air3) * env
+    y += 0.08 * bandpass(white(n, rng), 1800, 4200) * env
+    y = highpass(y, 90)
+    y = lowpass(y, 4200)
+    z = reverb_mono(y, 0.2, 0.35, 0.7, seed=660 + v)[:n]
+    return finish_sfx(z, peak_db=-3.0, fade_in=0.03, fade_out=0.15, trim=False)
+
+
+def sfx_owlDive(rng, v):
+    dur = 0.6
+    n = int(dur * SR)
+    y = np.zeros(n)
+    wn = int(0.40 * SR)
+    tw = tt(wn)
+    uw = tw / 0.40
+    fc = 780 - 440 * uw + 80 * np.sin(np.pi * uw)
+    whoosh = svf_bp(white(wn, rng), fc, q=1.4) * (np.sin(np.pi * uw) ** 1.4) * (0.7 + 0.3 * uw)
+    y[:wn] += 0.075 * whoosh
+    st = int((0.38 + 0.02 * v) * SR)
+    ln = n - st
+    tl = tt(ln)
+    thud = 0.9 * sine(52 + 38 * np.exp(-tl / 0.035), ln) * exp_env(ln, 0.12, 0.004)
+    thud += 0.5 * lowpass(white(ln, rng), 320) * exp_env(ln, 0.055, 0.006)
+    thud += 0.28 * bandpass(white(ln, rng), 350, 1400) * exp_env(ln, 0.028, 0.003)
+    y[st:st + ln] += 0.95 * thud
+    y = lowpass(y, 4200)
+    y = np.tanh(y * 1.05) / 1.05
+    z = reverb_mono(y, 0.14, 0.2, 0.4, seed=670 + v)[:n]
+    return finish_sfx(z, peak_db=-2.5, fade_in=0.004, fade_out=0.06, trim=False)
+
+
+def sfx_snowRoll(rng, v):
+    dur = 0.9
+    n = int(dur * SR)
+    t = tt(n)
+    u = t / dur
+    y = np.zeros(n)
+    rate = 3.0 + 0.4 * v
+    roll_env = (0.35 + 0.65 * (0.5 - 0.5 * np.cos(2 * np.pi * rate * u))) * \
+        (1 - np.exp(-t / 0.03)) * np.clip((dur - t) / 0.12, 0, 1)
+    roll_env *= 0.6 + 0.4 * np.sin(np.pi * u) ** 0.7
+    body = bandpass(white(n, rng), 110, 750)
+    body += 0.5 * lowpass(white(n, rng), 220)
+    crunch = bandpass(white(n, rng), 500, 3200)
+    am = 0.55 + 0.45 * np.sin(2 * np.pi * (rate * 7.0) * t + rng.uniform(0, 6)) ** 2 * \
+        (0.7 + 0.3 * np.sin(2 * np.pi * rate * u))
+    y += 0.55 * body * roll_env + 0.32 * crunch * roll_env * am
+    for _ in range(36 + 6 * v):
+        st_t = rng.uniform(0.02, 0.84)
+        st = int(st_t * SR)
+        ln = max(16, int(rng.uniform(0.008, 0.035) * SR))
+        if st + ln > n:
+            continue
+        g = bandpass(rng.standard_normal(ln), rng.uniform(450, 1200), rng.uniform(1800, 3600)) * \
+            np.exp(-np.linspace(0, 4, ln))
+        e = np.interp(st_t, u, roll_env)
+        y[st:st + ln] += g * rng.uniform(0.05, 0.14) * (0.3 + 0.7 * e)
+    y = highpass(y, 35)
+    y = lowpass(y, 4500)
+    y = np.tanh(y * 1.1) / 1.1
+    z = reverb_mono(y, 0.12, 0.2, 0.4, seed=680 + v)[:n]
+    return finish_sfx(z, peak_db=-2.0, fade_in=0.005, fade_out=0.06, trim=False)
+
+
 SFX_FUNCS = {
     "uiHover": sfx_uiHover, "uiClick": sfx_uiClick, "uiPick": sfx_uiPick,
     "swing1": lambda r, v: sfx_swing(r, v, 0),
@@ -3951,6 +4722,9 @@ SFX_FUNCS = {
     "crystalChime": sfx_crystalChime, "resonance": sfx_resonance, "rockfall": sfx_rockfall,
     "lavaHarden": sfx_lavaHarden, "glassShatter": sfx_glassShatter, "lavaSurge": sfx_lavaSurge,
     "kettleWhistle": sfx_kettleWhistle,
+    "freeze": sfx_freeze, "iceCrack": sfx_iceCrack, "iceLaunch": sfx_iceLaunch,
+    "iceShatter": sfx_iceShatter, "sweep": sfx_sweep, "windSigh": sfx_windSigh,
+    "owlDive": sfx_owlDive, "snowRoll": sfx_snowRoll,
 }
 
 SFX_VARIANTS = {
@@ -3967,6 +4741,13 @@ SFX_VARIANTS = {
     "gale": 2, "bloom": 2,
     "crystalChime": 2, "resonance": 1, "rockfall": 2,
     "lavaHarden": 2, "glassShatter": 2, "lavaSurge": 2, "kettleWhistle": 2,
+    "freeze": 2, "iceCrack": 2, "iceLaunch": 2, "iceShatter": 2,
+    "sweep": 2, "windSigh": 2, "owlDive": 2, "snowRoll": 2,
+}
+
+SFX_DURATIONS = {
+    "freeze": 0.4, "iceCrack": 0.2, "iceLaunch": 0.8, "iceShatter": 0.7,
+    "sweep": 0.8, "windSigh": 2.2, "owlDive": 0.6, "snowRoll": 0.9,
 }
 
 
@@ -4250,6 +5031,117 @@ def synth_ambient_ember(dur=24.0, seed=97):
     for ch in range(2):
         wet = np.fft.irfft(np.fft.rfft(out[:, ch], n) * ir_fft * (1.0 + 0.05 * (ch * 2 - 1)), n)
         out[:, ch] += 0.2 * wet
+    for ch in range(2):
+        out[:, ch] -= np.mean(out[:, ch])
+    peak = np.max(np.abs(out)) + 1e-9
+    out *= 0.5 / peak
+    return out
+
+
+def synth_ambient_frost(dur=24.0, seed=113):
+    rng = np.random.default_rng(seed)
+    n = int(dur * SR)
+    t = tt(n)
+    T = dur
+    out = np.zeros((n, 2))
+    freqs = np.fft.rfftfreq(n, 1.0 / SR)
+
+    def circ_filter(x, fn):
+        return np.fft.irfft(np.fft.rfft(x) * fn(freqs), n)
+
+    def add_circ(buf, sig, start, pan):
+        l = math.sqrt((1 - pan) / 2)
+        r = math.sqrt((1 + pan) / 2)
+        idx = (start + np.arange(len(sig))) % n
+        np.add.at(buf[:, 0], idx, sig * l)
+        np.add.at(buf[:, 1], idx, sig * r)
+
+    def bump(center, width):
+        d = ((t - center + T / 2) % T) - T / 2
+        return np.exp(-(d ** 2) / (2 * width ** 2))
+
+    # very soft high wind that comes and goes: two gated gusts per loop, no steady hiss
+    gust1 = bump(4.6, 2.6)
+    gust2 = bump(17.1, 2.9)
+    env_base = np.clip(gust1 + 0.85 * gust2, 0.0, 1.0)
+    for ch in range(2):
+        env = np.clip(bump(4.6 + 0.5 * ch, 2.6) + 0.85 * bump(17.1 - 0.4 * ch, 2.9), 0.0, 1.0)
+        env = env ** 1.8
+        high = circ_filter(rng.standard_normal(n),
+                           lambda f: np.exp(-((np.log2(np.maximum(f, 1.0) / 2150.0)) ** 2) / (2 * 0.38 ** 2)))
+        high /= np.std(high) + 1e-9
+        peak_air = circ_filter(rng.standard_normal(n),
+                               lambda f: np.exp(-((np.log2(np.maximum(f, 1.0) / 3400.0)) ** 2) / (2 * 0.28 ** 2)))
+        peak_air /= np.std(peak_air) + 1e-9
+        mid = circ_filter(rng.standard_normal(n),
+                          lambda f: np.exp(-((np.log2(np.maximum(f, 1.0) / 900.0)) ** 2) / (2 * 0.55 ** 2)))
+        mid /= np.std(mid) + 1e-9
+        out[:, ch] += 0.50 * high * env + 0.16 * peak_air * (env ** 1.6) + 0.10 * mid * env
+
+    # far flags: soft flapping bursts with a slow flap rate, distant and reverberant
+    def flag(dur_f, rate, gain):
+        ln = max(64, int(dur_f * SR))
+        tf = tt(ln)
+        u = tf / dur_f
+        base = bandpass(rng.standard_normal(ln), 240, 1000)
+        flap = 0.25 + 0.75 * np.abs(np.sin(np.pi * rate * tf + rng.uniform(0, 0.7))) ** 2.2
+        env = np.sin(np.pi * u) ** 0.7 * np.exp(-u * 1.2)
+        y = base * flap * env
+        # a little cloth snap on each flap
+        for k in range(int(rate * dur_f) + 1):
+            st = int((k / max(rate, 1e-6) + 0.02) * SR)
+            if st >= ln - 8:
+                continue
+            nl = min(ln - st, int(0.045 * SR))
+            y[st:st + nl] += 0.55 * bandpass(rng.standard_normal(nl), 450, 1600) * \
+                np.exp(-np.linspace(0, 5, nl))
+        return y * gain
+
+    for (ft, pan, dur_f, rate, gain) in [(2.8, -0.62, 1.35, 4.2, 0.32),
+                                         (10.8, 0.58, 1.5, 4.8, 0.30),
+                                         (19.3, -0.45, 1.25, 3.8, 0.26)]:
+        fseg = flag(dur_f, rate, gain)
+        add_circ(out, fseg, int(ft * SR), pan)
+        add_circ(out, lowpass(fseg, 700) * 0.32, int((ft + 0.37) * SR), -pan)
+
+    # rare far copper bell, two distant strikes
+    def copper_bell(freq, dur_b):
+        ln = int(dur_b * SR)
+        tb = tt(ln)
+        y = np.zeros(ln)
+        for ratio, amp, dec in [(1.0, 1.0, 0.95), (2.0, 0.42, 0.7), (2.42, 0.34, 0.55),
+                                (2.76, 0.28, 0.5), (4.07, 0.13, 0.32), (5.4, 0.08, 0.24)]:
+            f = freq * ratio
+            if f > SR * 0.42:
+                continue
+            y += amp * np.sin(2 * np.pi * f * tb + rng.uniform(0, 2 * np.pi)) * \
+                np.exp(-tb / (dec * 1.5)) * (1 - np.exp(-tb / 0.006))
+        y = lowpass(y, 2400)
+        return y / (np.max(np.abs(y)) + 1e-9)
+
+    b1 = copper_bell(freq_of("D4") * 0.997, 4.0)
+    add_circ(out, b1 * 0.10, int(12.6 * SR), -0.58)
+    b2 = copper_bell(freq_of("A3") * 1.004, 3.6)
+    add_circ(out, b2 * 0.085, int(21.1 * SR), 0.52)
+
+    # circular cold open-air reverb
+    n_ir = int(2.2 * SR)
+    ti = tt(n_ir)
+    ir = rng.standard_normal(n_ir) * np.exp(-ti / 0.56) * (1 - np.exp(-ti / 0.009))
+    spec_ir = np.fft.rfft(ir)
+    fr_ir = np.fft.rfftfreq(n_ir, 1.0 / SR)
+    spec_ir *= 1.0 / np.sqrt(1.0 + (fr_ir / 3000.0) ** 2)
+    spec_ir[fr_ir < 180] *= (fr_ir[fr_ir < 180] / 180.0)
+    ir = np.fft.irfft(spec_ir, n_ir)
+    ir /= np.sqrt(np.sum(ir ** 2)) + 1e-9
+    ir_wrap = np.zeros(n)
+    for k in range(0, n_ir, n):
+        seg = ir[k:k + n]
+        ir_wrap[:len(seg)] += seg
+    ir_fft = np.fft.rfft(ir_wrap, n)
+    for ch in range(2):
+        wet = np.fft.irfft(np.fft.rfft(out[:, ch], n) * ir_fft * (1.0 + 0.05 * (ch * 2 - 1)), n)
+        out[:, ch] += 0.22 * wet
     for ch in range(2):
         out[:, ch] -= np.mean(out[:, ch])
     peak = np.max(np.abs(out)) + 1e-9
@@ -4604,6 +5496,127 @@ def bake_ember_ambient(manifest, verify):
     print("  ember ambient", info)
 
 
+FROST_EQ = {
+    "explore": "highpass=f=28,equalizer=f=160:t=q:w=0.8:g=0.4,equalizer=f=360:t=q:w=1.0:g=-1.2,equalizer=f=3000:t=q:w=0.8:g=0.8,treble=g=0.8:f=7800,lowpass=f=15500",
+    "battle": "highpass=f=30,equalizer=f=95:t=q:w=0.8:g=1.6,equalizer=f=300:t=q:w=1.0:g=-1.2,equalizer=f=2600:t=q:w=0.8:g=0.7,treble=g=0.4:f=7500,lowpass=f=15500",
+    "boss": "highpass=f=28,equalizer=f=85:t=q:w=0.8:g=1.8,equalizer=f=300:t=q:w=1.0:g=-1.1,equalizer=f=2500:t=q:w=0.8:g=0.7,treble=g=0.4:f=7500,lowpass=f=15500",
+}
+FROST_WET = {"explore": 0.42, "battle": 0.28, "boss": 0.34}
+
+
+def scale_loop_wav(path, gain_db):
+    x, _ = read_wav_float(path)
+    write_float_wav(x * (10 ** (gain_db / 20.0)), path)
+    return path
+
+
+def bake_frost_music(ir_path, manifest, verify):
+    def prep_loop(song):
+        return render_loop_wrapped(song, song.name)
+
+    frost_set = manifest.setdefault("sets", {}).setdefault("frost", {})
+    print("Rendering frost music...")
+
+    song = build_frost_explore()
+    wav, loop_len, loop_sec = prep_loop(song)
+    dst = OUT / "music" / "frost_explore.ogg"
+    info = loudnorm_limited_loop_to_ogg(wav, dst, ir_path, FROST_EQ["explore"], FROST_WET["explore"],
+                                        loop_len=loop_len)
+    frost_set["explore"] = {
+        "files": ["music/frost_explore.ogg"], "bpm": 60, "beatsPerBar": 3, "bars": 20,
+        "loop": True, "duration": round(loop_sec, 4),
+    }
+    print("  frost_explore", info)
+    verify["music"]["frost_explore"] = verify_audio_file(dst, loop=True, expected_dur=loop_sec)
+    verify["melody"]["frost_explore"] = verify_melody_presence(
+        dst,
+        melody_events_from_theme(FROST_THEME, 2, 3, 60, song.tempo_us)
+        + melody_events_from_theme(FROST_THEME, 12, 3, 60, song.tempo_us))
+
+    s_base = _build_frost_battle_base()
+    s_int = _build_frost_battle_intensity()
+    wav_b, loop_len, loop_sec = prep_loop(s_base)
+    wav_i, loop_len_i, loop_sec_i = render_loop_wrapped(s_int, "frost_battle_intensity")
+    if loop_len_i != loop_len:
+        raise RuntimeError("frost battle stems have different loop lengths")
+    scale_loop_wav(wav_b, 3.1)
+    dst_b = OUT / "music" / "frost_battle_base.ogg"
+    dst_i = OUT / "music" / "frost_battle_intensity.ogg"
+    info = loudnorm_pair_to_ogg(wav_b, wav_i, dst_b, dst_i, ir_path, FROST_EQ["battle"],
+                                FROST_WET["battle"], loop_len)
+    frost_set["battle"] = {
+        "files": ["music/frost_battle_base.ogg", "music/frost_battle_intensity.ogg"],
+        "bpm": 128, "beatsPerBar": 4, "bars": 32, "loop": True, "stems": True,
+        "duration": round(loop_sec, 4),
+    }
+    print("  frost_battle", info)
+    verify["music"]["frost_battle_base"] = verify_audio_file(dst_b, loop=True, expected_dur=loop_sec)
+    verify["music"]["frost_battle_intensity"] = verify_audio_file(dst_i, loop=True, expected_dur=loop_sec)
+    xb, _ = decode_audio(dst_b)
+    xi, _ = decode_audio(dst_i)
+    n = min(len(xb), len(xi))
+    mix = xb[:n] + xi[:n]
+    write_mix_wav(mix, CACHE / "frost_battle_mix.wav")
+    encode_ogg(CACHE / "frost_battle_mix.wav", CACHE / "frost_battle_mix.ogg")
+    m = measure_loudnorm(CACHE / "frost_battle_mix.ogg")
+    verify["stem_pairs"]["frost_battle"] = {"sum_lufs": round(float(m["input_i"]), 2),
+                                            "sum_tp": round(float(m["input_tp"]), 2)}
+    events = (melody_events_from_theme(FROST_FAST, 0, 4, 128, s_base.tempo_us)
+              + melody_events_from_theme(FROST_B_MELODY, 8, 4, 128, s_base.tempo_us)
+              + melody_events_from_theme(FROST_FAST, 24, 4, 128, s_base.tempo_us))
+    verify["melody"]["frost_battle"] = verify_melody_presence(dst_i, events)
+
+    s_base = _build_frost_boss_base()
+    s_int = _build_frost_boss_intensity()
+    wav_b, loop_len, loop_sec = prep_loop(s_base)
+    wav_i, loop_len_i, loop_sec_i = render_loop_wrapped(s_int, "frost_boss_intensity")
+    if loop_len_i != loop_len:
+        raise RuntimeError("frost boss stems have different loop lengths")
+    scale_loop_wav(wav_b, 4.7)
+    dst_b = OUT / "music" / "frost_boss_base.ogg"
+    dst_i = OUT / "music" / "frost_boss_intensity.ogg"
+    info = loudnorm_pair_to_ogg(wav_b, wav_i, dst_b, dst_i, ir_path, FROST_EQ["boss"],
+                                FROST_WET["boss"], loop_len)
+    frost_set["boss"] = {
+        "files": ["music/frost_boss_base.ogg", "music/frost_boss_intensity.ogg"],
+        "bpm": 120, "beatsPerBar": 3, "bars": 48, "loop": True, "stems": True,
+        "duration": round(loop_sec, 4),
+    }
+    print("  frost_boss", info)
+    verify["music"]["frost_boss_base"] = verify_audio_file(dst_b, loop=True, expected_dur=loop_sec)
+    verify["music"]["frost_boss_intensity"] = verify_audio_file(dst_i, loop=True, expected_dur=loop_sec)
+    xb, _ = decode_audio(dst_b)
+    xi, _ = decode_audio(dst_i)
+    n = min(len(xb), len(xi))
+    mix = xb[:n] + xi[:n]
+    write_mix_wav(mix, CACHE / "frost_boss_mix.wav")
+    encode_ogg(CACHE / "frost_boss_mix.wav", CACHE / "frost_boss_mix.ogg")
+    m = measure_loudnorm(CACHE / "frost_boss_mix.ogg")
+    verify["stem_pairs"]["frost_boss"] = {"sum_lufs": round(float(m["input_i"]), 2),
+                                          "sum_tp": round(float(m["input_tp"]), 2)}
+    events = (melody_events_from_theme(FROST_THEME, 0, 3, 120, s_base.tempo_us)
+              + melody_events_from_theme(FROST_THEME, 8, 3, 120, s_base.tempo_us)
+              + melody_events_from_theme(FROST_BOSS_B_MELODY, 16, 3, 120, s_base.tempo_us)
+              + melody_events_from_theme(FROST_BOSS_B_MELODY, 24, 3, 120, s_base.tempo_us)
+              + melody_events_from_theme(FROST_THEME, 32, 3, 120, s_base.tempo_us)
+              + melody_events_from_theme(FROST_BOSS_CLIMAX, 40, 3, 120, s_base.tempo_us))
+    verify["melody"]["frost_boss"] = verify_melody_presence(dst_i, events)
+
+
+def bake_frost_ambient(manifest, verify):
+    print("  synthesising frost ambience...")
+    y = synth_ambient_frost(24.0)
+    wav_path = CACHE / "ambient_frost.wav"
+    write_wav(wav_path, y, SR)
+    ogg_path = OUT / "ambient" / "frost.ogg"
+    info = loudnorm_linear_to_ogg(wav_path, ogg_path, None, "anull", 0.0,
+                                  target_lufs=-21.0, tp=-1.0, max_samples=len(y))
+    frost_set = manifest.setdefault("sets", {}).setdefault("frost", {})
+    frost_set["ambient"] = {"files": ["ambient/frost.ogg"], "loop": True, "duration": 24.0}
+    verify["ambient"]["frost"] = verify_audio_file(ogg_path, loop=True, expected_dur=24.0)
+    print("  frost ambient", info)
+
+
 def bake_music(ir_path, manifest, verify):
     def prep_loop(song):
         loop_wav, L, loop_sec = render_loop_wrapped(song, song.name)
@@ -4782,7 +5795,8 @@ def bake_sfx(manifest, verify, only_names=None):
                  "-c:a", "libvorbis", "-q:a", "5", "-ar", str(SR), str(ogg_path)])
             files.append(f"sfx/{name}_{v + 1}.ogg")
             if v == 0:
-                verify["sfx"][name] = verify_audio_file(ogg_path, loop=(name == "tameLoop"))
+                verify["sfx"][name] = verify_audio_file(
+                    ogg_path, loop=(name == "tameLoop"), expected_dur=SFX_DURATIONS.get(name))
         manifest["sfx"][name] = {"files": files, "loop": name == "tameLoop"}
         print(f"    {name}: {len(files)} variant(s)")
 
@@ -4808,7 +5822,9 @@ def make_spectrograms():
                 ("hit", "critHit", "hitHeavy", "abilityReady", "denied", "tutorialStep",
                  "gale", "bloom", "fireBurst", "waterBurst", "lightBurst", "bossRoar", "tameLoop", "solarFlare", "victory",
                  "crystalChime", "resonance", "rockfall",
-                 "lavaHarden", "glassShatter", "lavaSurge", "kettleWhistle")]
+                 "lavaHarden", "glassShatter", "lavaSurge", "kettleWhistle",
+                 "freeze", "iceCrack", "iceLaunch", "iceShatter",
+                 "sweep", "windSigh", "owlDive", "snowRoll")]
     for p in targets:
         if p.exists():
             render_spectrogram(p, spec_dir / (p.stem + ".png"))
@@ -4856,10 +5872,24 @@ def main():
             else:
                 groups.add("sfx")
                 only_sfx = ["lavaHarden", "glassShatter", "lavaSurge", "kettleWhistle"]
+        elif raw_only in ("frost", "frost:music", "frost:ambient", "frost:sfx"):
+            frost_sfx = ["freeze", "iceCrack", "iceLaunch", "iceShatter",
+                         "sweep", "windSigh", "owlDive", "snowRoll"]
+            if raw_only == "frost":
+                groups.update(("frost_music", "frost_ambient", "sfx"))
+                only_sfx = frost_sfx
+            elif raw_only == "frost:music":
+                groups.add("frost_music")
+            elif raw_only == "frost:ambient":
+                groups.add("frost_ambient")
+            else:
+                groups.add("sfx")
+                only_sfx = frost_sfx
         else:
             raise SystemExit(f"unknown --only value: {raw_only}")
     if not partial:
-        groups = {"music", "caves_music", "ember_music", "sfx", "ambient", "caves_ambient", "ember_ambient"}
+        groups = {"music", "caves_music", "ember_music", "frost_music", "sfx",
+                  "ambient", "caves_ambient", "ember_ambient", "frost_ambient"}
     CACHE.mkdir(parents=True, exist_ok=True)
     (OUT / "music").mkdir(parents=True, exist_ok=True)
     (OUT / "sfx").mkdir(parents=True, exist_ok=True)
@@ -4873,6 +5903,9 @@ def main():
     cave_ir_path = CACHE / "cave_reverb_ir.wav"
     if "caves_music" in groups:
         make_reverb_ir(cave_ir_path, length=2.8, decay=0.72, predelay=0.028, seed=97)
+    frost_ir_path = CACHE / "frost_reverb_ir.wav"
+    if "frost_music" in groups or not frost_ir_path.exists():
+        make_reverb_ir(frost_ir_path, length=2.2, decay=0.58, predelay=0.026, seed=113)
 
     if "music" in groups:
         print("Rendering music...")
@@ -4881,6 +5914,8 @@ def main():
         bake_caves_music(cave_ir_path, manifest, verify)
     if "ember_music" in groups:
         bake_ember_music(ir_path, manifest, verify)
+    if "frost_music" in groups:
+        bake_frost_music(frost_ir_path, manifest, verify)
     if "sfx" in groups:
         bake_sfx(manifest, verify, only_sfx)
     if "ambient" in groups:
@@ -4889,6 +5924,8 @@ def main():
         bake_caves_ambient(manifest, verify)
     if "ember_ambient" in groups:
         bake_ember_ambient(manifest, verify)
+    if "frost_ambient" in groups:
+        bake_frost_ambient(manifest, verify)
 
     # merge manifest pieces if partial run
     manifest_path = OUT / "manifest.json"
@@ -4946,7 +5983,8 @@ def main():
         if abs(r["sum_lufs"] - (-16.0)) > 1.0:
             problems.append(f"stem pair {k}: sum LUFS {r['sum_lufs']}")
     for new_k, old_k in (("caves_battle", "battle"), ("caves_boss", "boss"),
-                         ("ember_battle", "caves_battle"), ("ember_boss", "caves_boss")):
+                         ("ember_battle", "caves_battle"), ("ember_boss", "caves_boss"),
+                         ("frost_battle", "ember_battle"), ("frost_boss", "ember_boss")):
         if new_k in verify["stem_pairs"] and old_k in verify["stem_pairs"]:
             diff = verify["stem_pairs"][new_k]["sum_lufs"] - verify["stem_pairs"][old_k]["sum_lufs"]
             if abs(diff) > 1.0:
@@ -4961,7 +5999,25 @@ def main():
             b = verify["music"][old_k].get("lufs")
             if a is not None and b is not None and abs(a - b) > 1.0:
                 problems.append(f"ember track {new_k}: {a - b:+.2f} LU vs {old_k}")
+    for new_k, old_k in (("frost_explore", "ember_explore"),
+                         ("frost_battle_base", "ember_battle_base"),
+                         ("frost_battle_intensity", "ember_battle_intensity"),
+                         ("frost_boss_base", "ember_boss_base"),
+                         ("frost_boss_intensity", "ember_boss_intensity")):
+        if new_k in verify["music"] and old_k in verify["music"]:
+            a = verify["music"][new_k].get("lufs")
+            b = verify["music"][old_k].get("lufs")
+            if a is not None and b is not None and abs(a - b) > 1.0:
+                problems.append(f"frost track {new_k}: {a - b:+.2f} LU vs {old_k}")
     amb = verify["ambient"]
+    if "frost" in amb and amb["frost"].get("lufs") is not None:
+        if abs(amb["frost"]["lufs"] - (-21.0)) > 1.0:
+            problems.append(f"ambient/frost: LUFS {amb['frost']['lufs']} (target -21)")
+        for old_k in ("meadow", "caves", "ember"):
+            if old_k in amb and amb[old_k].get("lufs") is not None:
+                diff = amb["frost"]["lufs"] - amb[old_k]["lufs"]
+                if abs(diff) > 1.0:
+                    problems.append(f"ambient/frost: {diff:+.2f} LU vs {old_k}")
     if "ember" in amb and amb["ember"].get("lufs") is not None:
         if abs(amb["ember"]["lufs"] - (-21.0)) > 1.0:
             problems.append(f"ambient/ember: LUFS {amb['ember']['lufs']} (target -21)")

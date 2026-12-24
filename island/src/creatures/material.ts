@@ -43,6 +43,13 @@ export interface CreatureRenderState {
   /** Roll cross-fade 0..1 (Warden ball) and crystal shimmer 0..1. */
   roll: number;
   shimmer: number;
+  /** Queen of Frostpeak: eyes open 0..1, freed 0..1, crown 0..3, star shine 0..1. */
+  queenEyes: number;
+  queenFreed: number;
+  queenCrown: number;
+  queenShine: number;
+  /** Hushowl dazed crossed eyes 0..1. */
+  crossEye: number;
 }
 
 export function makeRenderState(): CreatureRenderState {
@@ -62,12 +69,17 @@ export function makeRenderState(): CreatureRenderState {
     door: 0,
     roll: 0,
     shimmer: 0,
+    queenEyes: 0,
+    queenFreed: 0,
+    queenCrown: 3,
+    queenShine: 0,
+    crossEye: 0,
   };
 }
 
 // Shared lighting uniforms: every creature material references these same objects,
 // so setCreatureLighting switches the whole cast at once.
-export type CreatureLighting = 'day' | 'cave' | 'ember';
+export type CreatureLighting = 'day' | 'cave' | 'ember' | 'frost';
 
 const LIGHT_UNIFORMS = {
   uSunDir: { value: SUN_DIR.clone() },
@@ -87,8 +99,21 @@ const LIGHT_UNIFORMS = {
 let currentLighting: CreatureLighting = 'day';
 
 export function setCreatureLighting(mode: CreatureLighting): void {
-  currentLighting = mode === 'cave' ? 'cave' : mode === 'ember' ? 'ember' : 'day';
-  if (currentLighting === 'cave') {
+  currentLighting = mode === 'cave' ? 'cave' : mode === 'ember' ? 'ember' : mode === 'frost' ? 'frost' : 'day';
+  if (currentLighting === 'frost') {
+    LIGHT_UNIFORMS.uSunDir.value.set(-0.74, 0.52, 0.42).normalize();
+    LIGHT_UNIFORMS.uSunColor.value.setHex(0xffd0a4);
+    LIGHT_UNIFORMS.uSkyFill.value.setHex(0xaebcff);
+    LIGHT_UNIFORMS.uGroundBounce.value.setHex(0x9fa4ec);
+    LIGHT_UNIFORMS.uRimColor.value.setHex(0xd4efff);
+    LIGHT_UNIFORMS.uShadeMul.value = 0.95;
+    LIGHT_UNIFORMS.uFillMul.value = 0.26;
+    LIGHT_UNIFORMS.uRimMul.value = 1.1;
+    LIGHT_UNIFORMS.uFaceMul.value = 1;
+    LIGHT_UNIFORMS.uFaceTint.value.setHex(0xfff6ee);
+    LIGHT_UNIFORMS.uPropMul.value = 1.04;
+    LIGHT_UNIFORMS.uPropTint.value.setHex(0xf0f6ff);
+  } else if (currentLighting === 'cave') {
     LIGHT_UNIFORMS.uSunDir.value.set(-0.42, 0.8, 0.43).normalize();
     LIGHT_UNIFORMS.uSunColor.value.setHex(0xa9c2f2);
     LIGHT_UNIFORMS.uSkyFill.value.setHex(0x46d6cf);
@@ -229,6 +254,8 @@ uniform float uRoll;
 uniform float uCracks;
 uniform float uHeat;
 uniform float uHeatGlow;
+uniform float uQueenDress;
+uniform float uQueenFreed;
 uniform vec3 uOutlineColor;
 uniform vec3 uOutlineGlow;
 
@@ -271,15 +298,51 @@ void main() {
   float foot = smoothstep(0.0, 0.26, vBindY / max(uHeight, 0.001));
   base *= mix(0.78, 1.0, foot);
 
+  if (uQueenDress > 0.5 && uQueenFreed > 0.001) {
+    float hem = 1.0 - smoothstep(0.06, 0.2, vBindY / max(uHeight, 0.001));
+    vec3 blossom = vec3(1.0, 0.9, 0.93);
+    base = mix(base, mix(base, blossom, 0.88), hem * clamp(uQueenFreed, 0.0, 1.0));
+  }
+
   // Dark furnace armour takes a lighter tint so its plates stay readable.
   bool furnace = uHeatGlow > 0.5;
-  float tint = uBlight * (furnace ? 0.3 : 1.0);
+  bool queen = uQueenDress > 0.5;
+  float tint = uBlight * (furnace ? 0.3 : queen ? 0.0 : 1.0);
+  float queenBody = 1.0;
+  float queenPale = 0.0;
 
-  // blight: sickly violet desaturation
-  float lum = dot(base, vec3(0.3, 0.5, 0.2));
-  vec3 sick = mix(vec3(lum), base, 0.4) * vec3(1.12, 0.62, 0.98) + vec3(0.09, 0.0, 0.07);
-  base = mix(base, sick, clamp(tint, 0.0, 1.0));
-  if (uCracks > 0.5) base = mix(base, mix(vec3(0.06, 0.03, 0.17), base * vec3(0.5, 0.3, 0.62), 0.45), clamp(tint, 0.0, 1.0));
+  if (queen) {
+    // Head, hair and collar stay pale ice while the gown freezes blue-violet: the fight needs her shape readable.
+    float headDist = length(vec3(vBindPos.x / 0.52, (vBindPos.y - 3.64) / 0.56, (vBindPos.z - 0.02) / 0.46));
+    float headClear = 1.0 - smoothstep(0.82, 1.02, headDist);
+    float hair = smoothstep(-0.1, -0.24, vBindPos.z) * smoothstep(1.95, 2.1, vBindPos.y) * smoothstep(0.5, 0.58, vColor.r) * (1.0 - smoothstep(0.76, 0.86, abs(vBindPos.x)));
+    float collar =
+      smoothstep(2.8, 2.92, vBindPos.y) * max(smoothstep(-0.08, -0.18, vBindPos.z), smoothstep(0.34, 0.42, abs(vBindPos.x)));
+    queenPale = max(max(headClear, hair), collar);
+    queenBody = 1.0 - queenPale;
+
+    float lum = dot(base, vec3(0.3, 0.5, 0.2));
+    vec3 gown = mix(vec3(0.045, 0.035, 0.26), vec3(0.17, 0.22, 0.7), smoothstep(0.05, 0.62, lum));
+    float y = vBindPos.y;
+    if (y < 2.2) {
+      float lo = y < 0.98 ? 0.42 : y < 1.5 ? 0.98 : 1.5;
+      float k = clamp((y - lo) / (y < 1.5 ? 0.54 : 0.7), 0.0, 1.0);
+      gown = mix(gown, vec3(0.5, 0.72, 1.0), (1.0 - smoothstep(0.14, 0.3, k)) * 0.85);
+      if (y < 1.5) gown *= 1.0 - 0.52 * smoothstep(0.62, 0.95, k);
+    }
+    base = mix(base, gown, clamp(uBlight, 0.0, 1.0) * queenBody);
+    base = mix(base, vec3(0.62, 0.78, 1.0), 0.7 * headClear * smoothstep(0.05, 0.2, vBindPos.z) * (1.0 - smoothstep(3.85, 3.95, y)));
+
+    vec3 hairCol = mix(vec3(0.008, 0.035, 0.24), vec3(0.38, 0.62, 1.0), smoothstep(2.3, 3.9, y));
+    hairCol *= 0.84 + 0.16 * smoothstep(-0.5, 0.5, sin(vBindPos.x * 36.0 + sin(y * 3.4) * 1.5));
+    base = mix(base, hairCol, hair * (1.0 - 0.7 * clamp(uQueenFreed, 0.0, 1.0)));
+  } else {
+    // blight: sickly violet desaturation
+    float lum = dot(base, vec3(0.3, 0.5, 0.2));
+    vec3 sick = mix(vec3(lum), base, 0.4) * vec3(1.12, 0.62, 0.98) + vec3(0.09, 0.0, 0.07);
+    base = mix(base, sick, clamp(tint, 0.0, 1.0));
+    if (uCracks > 0.5) base = mix(base, mix(vec3(0.06, 0.03, 0.17), base * vec3(0.5, 0.3, 0.62), 0.45), clamp(tint, 0.0, 1.0));
+  }
 
   // guardian blight: glowing violet cracks crawling over the body
   float crackMask = 0.0;
@@ -288,10 +351,17 @@ void main() {
     float ridge = abs(n1 - 0.5) * 2.0;
     float n2 = vnoise(vBindPos * 4.6 + 9.0);
     float fine = abs(n2 - 0.5) * 2.0;
-    float line = (1.0 - smoothstep(0.0, 0.075, ridge)) + 0.5 * (1.0 - smoothstep(0.0, 0.05, fine));
-    if (furnace) line = 0.85 * (1.0 - smoothstep(0.0, 0.034, ridge));
-    crackMask = clamp(line, 0.0, 1.0) * smoothstep(0.06, 0.7, uBlight);
-    base = mix(base, vec3(0.035, 0.01, 0.075), crackMask * 0.9);
+    if (queen) {
+      float qridge = abs(fbm3(vBindPos * 1.9 + 3.1) - 0.5) * 2.0;
+      float qzone = smoothstep(0.45, 0.6, fbm3(vBindPos * 0.85 + 11.0)) * (1.0 - smoothstep(0.95, 1.45, vBindPos.y));
+      crackMask = (1.0 - smoothstep(0.0, 0.035, qridge)) * qzone * smoothstep(0.08, 0.65, uBlight) * queenBody;
+      base = mix(base, vec3(0.2, 0.05, 0.45), crackMask * 0.85);
+    } else {
+      float line = (1.0 - smoothstep(0.0, 0.075, ridge)) + 0.5 * (1.0 - smoothstep(0.0, 0.05, fine));
+      if (furnace) line = 0.85 * (1.0 - smoothstep(0.0, 0.034, ridge));
+      crackMask = clamp(line, 0.0, 1.0) * smoothstep(0.06, 0.7, uBlight);
+      base = mix(base, vec3(0.035, 0.01, 0.075), crackMask * 0.9);
+    }
   }
 
   float d = dot(N, L);
@@ -315,9 +385,17 @@ void main() {
   float sunSide = smoothstep(-0.25, 0.55, dot(N, normalize(L + vec3(0.0, 0.25, 0.0))));
   col += uRimColor * fres * (0.2 + 0.55 * sunSide) * uRimMul;
 
-  col += vec3(1.0, 0.2, 0.62) * tint * fres * 0.55;
-  col += vec3(0.5, 0.1, 0.42) * tint * (0.12 + 0.08 * sin(uTime * 3.2 + vWorldPos.y * 3.0)) * (0.45 + fres);
-  col += (furnace ? vec3(0.62, 0.14, 0.95) : vec3(1.0, 0.16, 0.72)) * crackMask * (1.5 + 0.4 * sin(uTime * 3.4 + vBindPos.y * 4.0 + vBindPos.z * 3.0));
+  if (queen) {
+    float qpulse = 0.82 + 0.18 * sin(uTime * 3.0 + vBindPos.y * 4.5 + vBindPos.z * 3.0);
+    col += vec3(0.55, 0.22, 1.0) * crackMask * 0.7 * qpulse;
+    float cool = 1.0 - clamp(uQueenFreed, 0.0, 1.0);
+    col *= mix(vec3(1.0), vec3(0.82, 0.94, 1.12), cool * mix(0.55, 1.0, queenPale));
+    col += vec3(0.16, 0.48, 0.95) * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.4) * queenPale * cool * 0.45 * smoothstep(2.5, 3.5, vBindPos.y);
+  } else {
+    col += vec3(1.0, 0.2, 0.62) * tint * fres * 0.55;
+    col += vec3(0.5, 0.1, 0.42) * tint * (0.12 + 0.08 * sin(uTime * 3.2 + vWorldPos.y * 3.0)) * (0.45 + fres);
+    col += (furnace ? vec3(0.62, 0.14, 0.95) : vec3(1.0, 0.16, 0.72)) * crackMask * (1.5 + 0.4 * sin(uTime * 3.4 + vBindPos.y * 4.0 + vBindPos.z * 3.0));
+  }
 
   if (uHeatGlow > 0.5) {
     float er = vColor.r / max(vColor.g, 0.001);
@@ -351,6 +429,7 @@ export interface BodyMaterialOpts {
   cracks?: boolean;
   cracksColor?: number;
   heatGlow?: boolean;
+  queen?: boolean;
 }
 
 export function createBodyMaterial(opts: BodyMaterialOpts): THREE.ShaderMaterial {
@@ -375,6 +454,8 @@ export function createBodyMaterial(opts: BodyMaterialOpts): THREE.ShaderMaterial
     uHeatGlow: { value: opts.heatGlow ? 1 : 0 },
     uOutlineColor: { value: new THREE.Color(0x1e1b4b) },
     uOutlineGlow: { value: new THREE.Color(0xc9a6ff) },
+    uQueenDress: { value: opts.queen ? 1 : 0 },
+    uQueenFreed: { value: 0 },
     uRoll: { value: 0 },
     uWidthPx: { value: 2.5 },
     uResolution: { value: new THREE.Vector2(1280, 720) },
@@ -395,6 +476,7 @@ export function createBodyMaterial(opts: BodyMaterialOpts): THREE.ShaderMaterial
     u.uRoll.value = st.roll;
     u.uTime.value = st.time;
     u.uHeat.value = st.heat;
+    u.uQueenFreed.value = st.queenFreed;
     (u.uOutlineColor.value as THREE.Color).copy(st.outlineColor);
     (u.uResolution.value as THREE.Vector2).set(Math.max(1, st.viewW), Math.max(1, st.viewH));
   });
@@ -519,19 +601,25 @@ attribute vec3 aColor;
 attribute float aEye;
 attribute vec3 aEyeC;
 uniform float uEyeOpen;
+uniform float uQueenFace;
 varying float vShut;
 varying vec2 vUv;
 varying vec3 vColor;
 varying float vEye;
+varying float vEyeSide;
 varying vec3 vLocal;
 void main() {
   vec3 p = position;
-  vShut = 0.0;
-  if (aEye > 0.5) {
-    float shut = 1.0 - smoothstep(0.04, 0.2, uEyeOpen);
+  float shutAll = 1.0 - smoothstep(0.04, 0.2, uEyeOpen);
+  vShut = aEye > 1.5 ? shutAll : 0.0;
+  if (aEye > 0.5 && aEye < 1.5) {
+    float shut = shutAll;
     float across = uv.x * 2.0 - 1.0;
     p.y = aEyeC.y + (p.y - aEyeC.y) * max(uEyeOpen, 0.12 * shut);
     p.y -= shut * (0.045 * (1.0 - across * across) - 0.012);
+    if (uQueenFace > 0.5) {
+      p = mix(p, aEyeC, shut);
+    }
     vShut = shut;
   }
   vec3 transformed = p;
@@ -540,6 +628,7 @@ void main() {
   vUv = uv;
   vColor = aColor;
   vEye = aEye;
+  vEyeSide = aEye > 0.5 ? (aEyeC.x >= 0.0 ? 1.0 : -1.0) : 0.0;
   vLocal = transformed;
   vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
   gl_Position = projectionMatrix * mvPosition;
@@ -559,6 +648,9 @@ uniform float uGlow;
 uniform float uRoll;
 uniform float uHeat;
 uniform float uHeatGlow;
+uniform float uCrossEye;
+uniform float uQueenFace;
+uniform vec3 uLidColor;
 uniform float uFaceMul;
 uniform vec3 uFaceTint;
 uniform vec3 uFlashColor;
@@ -568,6 +660,7 @@ varying float vShut;
 varying vec2 vUv;
 varying vec3 vColor;
 varying float vEye;
+varying float vEyeSide;
 varying vec3 vLocal;
 ${NOISE_GLSL}
 void main() {
@@ -581,22 +674,30 @@ void main() {
     if (n < uDissolve * 1.02) discard;
   }
   vec3 col;
-  if (vEye > 0.5) {
-    vec4 tex = texture2D(uMap, vUv);
+  if (vEye > 0.5 && vEye < 1.5) {
+    vec2 euv = vUv;
+    if (uCrossEye > 0.001) euv.x += vEyeSide * uCrossEye * 0.26;
+    vec4 tex = texture2D(uMap, euv);
     col = tex.rgb;
     col += col * uGlow * (0.65 + 0.35 * sin(uTime * 2.2));
-    float lum = dot(col, vec3(0.3, 0.5, 0.2));
-    vec3 bl = mix(uBlightA, uBlightB, smoothstep(0.25, 0.8, lum));
-    col = mix(col, bl * (0.95 + 0.18 * sin(uTime * 4.0)), clamp(uBlight, 0.0, 1.0));
+    if (uQueenFace < 0.5) {
+      float lum = dot(col, vec3(0.3, 0.5, 0.2));
+      vec3 bl = mix(uBlightA, uBlightB, smoothstep(0.25, 0.8, lum));
+      col = mix(col, bl * (0.95 + 0.18 * sin(uTime * 4.0)), clamp(uBlight, 0.0, 1.0));
+    }
     col = mix(col, vec3(0.03, 0.02, 0.06), vShut);
     if (uHeatGlow > 0.5) {
       float h = clamp(uHeat, 0.0, 1.0);
       vec3 eyeHot = mix(vec3(1.0, 0.36, 0.05), vec3(1.0, 0.93, 0.78), smoothstep(0.55, 0.98, h));
       col = mix(col, eyeHot * mix(0.85, 1.55, h), 0.14 + 0.3 * h);
     }
+  } else if (vEye > 1.5) {
+    col = mix(uLidColor, vColor, vShut);
   } else {
     col = vColor;
-    col = mix(col, col * vec3(0.72, 0.52, 1.0) + vec3(0.09, 0.03, 0.22), clamp(uBlight * 0.75, 0.0, 1.0));
+    if (uQueenFace < 0.5) {
+      col = mix(col, col * vec3(0.72, 0.52, 1.0) + vec3(0.09, 0.03, 0.22), clamp(uBlight * 0.75, 0.0, 1.0));
+    }
   }
   col *= uFaceMul * uFaceTint;
   col = mix(col, uFlashColor * 1.4 + col * 0.3, clamp(uFlash, 0.0, 1.0));
@@ -614,6 +715,8 @@ export interface FaceMaterialOpts {
   blightA?: [number, number, number];
   blightB?: [number, number, number];
   heatGlow?: boolean;
+  queen?: boolean;
+  lidColor?: number;
 }
 
 export function createFaceMaterial(opts: FaceMaterialOpts): {
@@ -633,7 +736,10 @@ export function createFaceMaterial(opts: FaceMaterialOpts): {
     uGlow: { value: opts.glow ?? 0 },
     uHeat: { value: 0.5 },
     uHeatGlow: { value: opts.heatGlow ? 1 : 0 },
+    uCrossEye: { value: 0 },
     uEyeOpen: { value: 1 },
+    uQueenFace: { value: opts.queen ? 1 : 0 },
+    uLidColor: { value: new THREE.Color(opts.lidColor ?? 0xa9d8fb) },
     uFaceMul: LIGHT_UNIFORMS.uFaceMul,
     uFaceTint: LIGHT_UNIFORMS.uFaceTint,
     uFlashColor: { value: new THREE.Color(0xffffff) },
@@ -656,6 +762,7 @@ export function createFaceMaterial(opts: FaceMaterialOpts): {
     u.uTime.value = st.time;
     u.uEyeOpen.value = st.eyeOpen;
     u.uHeat.value = st.heat;
+    u.uCrossEye.value = st.crossEye;
   });
   return { material: mat, texture };
 }
@@ -1557,6 +1664,97 @@ export function createFurnaceMaterial(): THREE.ShaderMaterial {
     u.uFlash.value = st.flash;
     (u.uFlashColor.value as THREE.Color).copy(st.flashColor);
     u.uDissolve.value = st.dissolve;
+  });
+  return mat;
+}
+
+// ---------------------------------------------------------------------------
+// Queen of Frostpeak: crown icicles, forehead scar and staff star
+// ---------------------------------------------------------------------------
+
+const QUEEN_GLOW_FRAGMENT = /* glsl */ `
+#include <common>
+#include <fog_pars_fragment>
+uniform float uEmissive;
+uniform float uPulse;
+uniform float uShine;
+uniform float uFreed;
+uniform float uCrack;
+uniform float uFlash;
+uniform float uBlight;
+uniform float uDissolve;
+uniform float uTime;
+uniform float uPropMul;
+uniform vec3 uPropTint;
+uniform vec3 uFlashColor;
+varying vec3 vColor;
+varying vec3 vLocal;
+${NOISE_GLSL}
+void main() {
+  if (uDissolve > 0.001) {
+    float n = fbm3(vLocal * 5.2 + 1.7);
+    if (n < uDissolve * 1.02) discard;
+  }
+  float pulse = 1.0 + uPulse * sin(uTime * 2.8 + vLocal.y * 2.4 + vLocal.x * 1.6);
+  vec3 icy = vColor;
+  vec3 gold = mix(vColor, vec3(1.0, 0.56, 0.12), 0.92) + vec3(0.04, 0.02, 0.0);
+  float fr = clamp(uFreed, 0.0, 1.0);
+  vec3 col = mix(icy, gold, fr);
+  if (uCrack > 0.001) {
+    float n = fbm3(vLocal * 4.6 + 2.2);
+    float line = 1.0 - smoothstep(0.0, 0.09, abs(n - 0.5) * 2.0);
+    float n2 = vnoise(vLocal * 11.0 + 4.0);
+    line = clamp(line + 0.5 * (1.0 - smoothstep(0.0, 0.06, abs(n2 - 0.5) * 2.0)), 0.0, 1.0);
+    col = mix(col, vec3(0.28, 0.09, 0.55), line * clamp(uCrack, 0.0, 1.0) * 0.92);
+  }
+  float bright = mix(0.94, 1.06, fr) + uShine * 1.45;
+  col *= uEmissive * bright * pulse * uPropMul * uPropTint;
+  col += vec3(0.62, 0.84, 1.0) * uShine * (0.45 + 0.55 * pulse);
+  col = mix(col, col * vec3(0.75, 0.55, 1.0) + vec3(0.04, 0.01, 0.1), clamp(uBlight * 0.3, 0.0, 1.0));
+  col = mix(col, uFlashColor * 1.5 + col * 0.3, clamp(uFlash, 0.0, 1.0));
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}
+`;
+
+export interface QueenGlowOpts {
+  emissive?: number;
+  pulse?: number;
+  star?: boolean;
+}
+
+export function createQueenGlowMaterial(opts: QueenGlowOpts = {}): THREE.ShaderMaterial {
+  const uniforms: Record<string, THREE.IUniform> = {
+    uEmissive: { value: opts.emissive ?? 1.15 },
+    uPulse: { value: opts.pulse ?? 0.08 },
+    uShine: { value: 0 },
+    uFreed: { value: 0 },
+    uCrack: { value: 0 },
+    uFlash: { value: 0 },
+    uBlight: { value: 0 },
+    uDissolve: { value: 0 },
+    uTime: { value: 0 },
+    uFlashColor: { value: new THREE.Color(0xffffff) },
+    uPropMul: LIGHT_UNIFORMS.uPropMul,
+    uPropTint: LIGHT_UNIFORMS.uPropTint,
+    ...FOG_UNIFORMS(),
+  };
+  const mat = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: SKIN_PROP_VERTEX,
+    fragmentShader: QUEEN_GLOW_FRAGMENT,
+    fog: true,
+  });
+  bindState(mat, (u, st) => {
+    u.uFlash.value = st.flash;
+    (u.uFlashColor.value as THREE.Color).copy(st.flashColor);
+    u.uBlight.value = st.blight;
+    u.uDissolve.value = st.dissolve;
+    u.uTime.value = st.time;
+    u.uFreed.value = st.queenFreed;
+    if (opts.star) u.uShine.value = st.queenShine;
   });
   return mat;
 }

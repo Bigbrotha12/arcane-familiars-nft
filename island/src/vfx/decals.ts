@@ -163,7 +163,8 @@ void main() {
       float halfW = sector * 0.5 * 0.34 * rr;
       float maxLen = R * mix(0.62, 1.02, mod(idx, 2.0));
       float ray = cov(abs(pa) * rr - halfW, aa) * cov(rr - maxLen, aa) * cov(R * 0.24 - rr, aa);
-      res = overLayer(res, vec4(uInk, cov(ray - 0.05, aa) * 0.6));
+      float rayInk = cov(abs(pa) * rr - halfW - 0.05, aa) * cov(rr - maxLen - 0.05, aa) * cov(R * 0.24 - rr - 0.05, aa);
+      res = overLayer(res, vec4(uInk, rayInk * 0.6));
       res = overLayer(res, vec4(uColor * 1.75, ray * 0.9));
     }
     res.a *= uAlpha;

@@ -7,6 +7,7 @@ import { angleDiff, damp, dist, elementBurst, yawFromDir } from './util.ts';
 import { damageEnemy, healHero, healTeam, reviveLongestDown, sfx, startWaver } from './combat.ts';
 import { ABILITY_DEFS } from './abilities.ts';
 import type { AbilityCastCtx } from './abilities.ts';
+import type { AimProp } from './stages/types.ts';
 import {
   attackUsefulRange,
   autoDodgeDirection,
@@ -16,6 +17,7 @@ import {
 } from './targeting.ts';
 import type { Targetable } from './targeting.ts';
 import { emberOnHeroSwap, emberTonguePull } from './ember/kits.ts';
+import { frostHuddleActive, frostOnHeroSwap, frostSpeedMul } from './frost/kits.ts';
 
 export function createHeroState(index: number, id: PlayableId): HeroState {
   const def = PLAYABLES[id];
@@ -63,6 +65,10 @@ export function createHeroState(index: number, id: PlayableId): HeroState {
     attackDirZ: -1,
     attackHitDone: false,
     attackHits: 0,
+    attackCastId: 0,
+    attackHeavy: false,
+    volleySeq: 0,
+    castId: 0,
     dashKind: null,
     dashT: 0,
     dashDirX: 0,
@@ -88,6 +94,33 @@ export function createHeroState(index: number, id: PlayableId): HeroState {
     stepDist: 0,
     targetId: -1,
   };
+}
+
+const NO_AIM_PROPS: readonly AimProp[] = [];
+
+/** Stage rules may weigh an ability differently from the next basic hit. */
+interface AbilityAimRule {
+  aimProps?(game: Game, ability: boolean): readonly AimProp[];
+  aimBias?(game: Game, e: EnemyState, ability: boolean): number;
+}
+
+function aimPropsOf(game: Game, ability = false): readonly AimProp[] {
+  return (game.rule as AbilityAimRule | null)?.aimProps?.(game, ability) ?? NO_AIM_PROPS;
+}
+
+type AimBias = (e: Targetable) => number;
+const aimBiases = new WeakMap<Game, { basic: AimBias; ability: AimBias }>();
+
+function aimBiasOf(game: Game, ability = false): AimBias | undefined {
+  if (!(game.rule as AbilityAimRule | null)?.aimBias) return undefined;
+  let pair = aimBiases.get(game);
+  if (!pair) {
+    const bias = (e: Targetable, forAbility: boolean): number =>
+      (game.rule as AbilityAimRule | null)?.aimBias?.(game, e as EnemyState, forAbility) ?? 0;
+    pair = { basic: (e) => bias(e, false), ability: (e) => bias(e, true) };
+    aimBiases.set(game, pair);
+  }
+  return ability ? pair.ability : pair.basic;
 }
 
 export function createHeroStates(team: readonly PlayableId[] = HERO_ORDER): HeroState[] {
@@ -241,15 +274,20 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
     }
     aimX = Math.sin(prefYaw);
     aimZ = Math.cos(prefYaw);
-    const lock = pickSoftLockTarget(game.enemies, {
-      heroX: hero.x,
-      heroZ: hero.z,
-      preferredYaw: prefYaw,
-      moving,
-      range: attackUsefulRange(hero.id, hero.attackStep),
-      currentId: hero.targetId,
-      clearShot: clearShotFor(game, hero),
-    });
+    const lock = pickSoftLockTarget(
+      game.enemies,
+      {
+        heroX: hero.x,
+        heroZ: hero.z,
+        preferredYaw: prefYaw,
+        moving,
+        range: attackUsefulRange(hero.id, hero.attackStep),
+        currentId: hero.targetId,
+        clearShot: clearShotFor(game, hero),
+        enemyBias: aimBiasOf(game),
+      },
+      aimPropsOf(game)
+    );
     hero.targetId = lock ? lock.id : -1;
   } else {
     hero.targetId = -1;
@@ -263,8 +301,19 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
     }
   }
   const cone = auto ? 0 : frame.facingCone;
-  const facingTarget = (range: number): EnemyState | null =>
-    cone > 0 ? pickFacingTarget(game.enemies, hero.x, hero.z, yawFromDir(aimX, aimZ), cone, range) : null;
+  const facingTarget = (range: number, ability = false): EnemyState | AimProp | null =>
+    cone > 0
+      ? pickFacingTarget(
+          game.enemies,
+          hero.x,
+          hero.z,
+          yawFromDir(aimX, aimZ),
+          cone,
+          range,
+          aimPropsOf(game, ability),
+          aimBiasOf(game, ability)
+        )
+      : null;
   const strikeTarget = facingTarget(attackUsefulRange(hero.id, hero.attackStep));
   if (strikeTarget) hero.targetId = strikeTarget.id;
   const strike = dirTowardTarget(hero.x, hero.z, strikeTarget, yawFromDir(aimX, aimZ));
@@ -333,22 +382,27 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
     const qDef = ABILITY_DEFS[pdef.qId];
     let qx = aimX;
     let qz = aimZ;
-    let qTarget: EnemyState | null = null;
+    let qTarget: EnemyState | AimProp | null = null;
     if (auto && qDef.usefulRange > 0) {
-      qTarget = pickSoftLockTarget(game.enemies, {
-        heroX: hero.x,
-        heroZ: hero.z,
-        preferredYaw: prefYaw,
-        moving,
-        range: qDef.usefulRange,
-        currentId: hero.targetId,
-      });
+      qTarget = pickSoftLockTarget(
+        game.enemies,
+        {
+          heroX: hero.x,
+          heroZ: hero.z,
+          preferredYaw: prefYaw,
+          moving,
+          range: qDef.usefulRange,
+          currentId: hero.targetId,
+          enemyBias: aimBiasOf(game, true),
+        },
+        aimPropsOf(game, true)
+      );
       if (qTarget) hero.targetId = qTarget.id;
       const d = dirTowardTarget(hero.x, hero.z, qTarget, prefYaw);
       qx = d.x;
       qz = d.z;
     } else if (cone > 0) {
-      qTarget = facingTarget(qDef.usefulRange);
+      qTarget = facingTarget(qDef.usefulRange, true);
       const d = dirTowardTarget(hero.x, hero.z, qTarget, yawFromDir(aimX, aimZ));
       qx = d.x;
       qz = d.z;
@@ -369,17 +423,22 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
     const eDef = ABILITY_DEFS[pdef.eId];
     let ex = aimX;
     let ez = aimZ;
-    let eTarget: EnemyState | null = null;
+    let eTarget: EnemyState | AimProp | null = null;
     if (auto) {
       if (eDef.usefulRange > 0) {
-        eTarget = pickSoftLockTarget(game.enemies, {
-          heroX: hero.x,
-          heroZ: hero.z,
-          preferredYaw: prefYaw,
-          moving,
-          range: eDef.usefulRange,
-          currentId: hero.targetId,
-        });
+        eTarget = pickSoftLockTarget(
+          game.enemies,
+          {
+            heroX: hero.x,
+            heroZ: hero.z,
+            preferredYaw: prefYaw,
+            moving,
+            range: eDef.usefulRange,
+            currentId: hero.targetId,
+            enemyBias: aimBiasOf(game, true),
+          },
+          aimPropsOf(game, true)
+        );
         if (eTarget) hero.targetId = eTarget.id;
         const d = dirTowardTarget(hero.x, hero.z, eTarget, prefYaw);
         ex = d.x;
@@ -389,7 +448,7 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
         ez = Math.cos(prefYaw);
       }
     } else if (cone > 0) {
-      eTarget = facingTarget(eDef.usefulRange);
+      eTarget = facingTarget(eDef.usefulRange, true);
       const d = dirTowardTarget(hero.x, hero.z, eTarget, yawFromDir(aimX, aimZ));
       ex = d.x;
       ez = d.z;
@@ -448,7 +507,7 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
 function facingCastFrame(
   frame: InputFrame,
   hero: HeroState,
-  target: EnemyState | null,
+  target: { x: number; z: number } | null,
   dir: { x: number; z: number }
 ): InputFrame {
   return {
@@ -459,7 +518,10 @@ function facingCastFrame(
 }
 
 /** Bolts and darts stop at rocks, so ranged familiars should not lock onto a foe behind one. */
-function clearShotFor(game: Game, hero: HeroState): ((e: Targetable) => boolean) | undefined {
+function clearShotFor(
+  game: Game,
+  hero: HeroState
+): ((e: { x: number; z: number; radius: number }) => boolean) | undefined {
   const def = PLAYABLES[hero.id];
   if (!def.bolt && !def.darts) return undefined;
   return (e) => {
@@ -480,15 +542,20 @@ function autoAttackDir(
   prefYaw: number,
   moving: boolean
 ): { x: number; z: number } {
-  const target = pickSoftLockTarget(game.enemies, {
-    heroX: hero.x,
-    heroZ: hero.z,
-    preferredYaw: prefYaw,
-    moving,
-    range: attackUsefulRange(hero.id, stepIdx),
-    currentId: hero.targetId,
-    clearShot: clearShotFor(game, hero),
-  });
+  const target = pickSoftLockTarget(
+    game.enemies,
+    {
+      heroX: hero.x,
+      heroZ: hero.z,
+      preferredYaw: prefYaw,
+      moving,
+      range: attackUsefulRange(hero.id, stepIdx),
+      currentId: hero.targetId,
+      clearShot: clearShotFor(game, hero),
+      enemyBias: aimBiasOf(game),
+    },
+    aimPropsOf(game)
+  );
   if (target) {
     hero.targetId = target.id;
     return dirTowardTarget(hero.x, hero.z, target, prefYaw);
@@ -507,15 +574,20 @@ function moveHero(game: Game, hero: HeroState, frame: InputFrame, dt: number, fa
     mx = 0;
     mz = 0;
   }
-  const targetVx = mx * hero.speed * factor;
-  const targetVz = mz * hero.speed * factor;
+  const rawDrift = game.rule?.heroDrift?.(game) ?? null;
+  const drift = rawDrift && !frostHuddleActive(game, hero) ? rawDrift : null;
+  const speedMul = (drift ? drift.speedMul : 1) * frostSpeedMul(game, hero);
+  const targetVx = mx * hero.speed * factor * speedMul;
+  const targetVz = mz * hero.speed * factor * speedMul;
   const accel = factor > 0 ? TUNING.moveAccelTime : 0.05;
   hero.vx = damp(hero.vx, targetVx, accel, dt);
   hero.vz = damp(hero.vz, targetVz, accel, dt);
   if (Math.abs(hero.vx) < 0.01) hero.vx = 0;
   if (Math.abs(hero.vz) < 0.01) hero.vz = 0;
-  if (hero.vx !== 0 || hero.vz !== 0) {
-    game.moveHeroWalk(hero.x, hero.z, hero.vx * dt, hero.vz * dt, hero.radius, dt);
+  const driftVx = drift ? drift.vx : 0;
+  const driftVz = drift ? drift.vz : 0;
+  if (hero.vx !== 0 || hero.vz !== 0 || driftVx !== 0 || driftVz !== 0) {
+    game.moveHeroWalk(hero.x, hero.z, (hero.vx + driftVx) * dt, (hero.vz + driftVz) * dt, hero.radius, dt);
     const movedX = game.moveResX - hero.x;
     const movedZ = game.moveResZ - hero.z;
     hero.x = game.moveResX;
@@ -540,8 +612,8 @@ function findLungeTarget(
   yaw: number,
   cone: number,
   range: number
-): EnemyState | null {
-  let best: EnemyState | null = null;
+): EnemyState | AimProp | null {
+  let best: EnemyState | AimProp | null = null;
   let bestD = Infinity;
   for (const e of game.enemies) {
     if (e.state === 'dead' || e.graceT > 0) continue;
@@ -553,6 +625,17 @@ function findLungeTarget(
     if (ang <= cone && d < bestD) {
       bestD = d;
       best = e;
+    }
+  }
+  for (const p of aimPropsOf(game)) {
+    const dx = p.x - x;
+    const dz = p.z - z;
+    const d = Math.hypot(dx, dz);
+    if (d > range + p.radius) continue;
+    const ang = Math.abs(angleDiff(yaw, Math.atan2(dx, dz)));
+    if (ang <= cone && d + p.reluctance < bestD) {
+      bestD = d + p.reluctance;
+      best = p;
     }
   }
   return best;
@@ -617,6 +700,9 @@ function startAttackWithDir(game: Game, hero: HeroState, dirX: number, dirZ: num
   const def = PLAYABLES[hero.id];
   const stepIdx = hero.attackStep % def.combo.length;
   const cfg = def.combo[stepIdx];
+  hero.volleySeq++;
+  hero.attackCastId = ++game.castSeq;
+  hero.attackHeavy = def.combo.length > 1 ? stepIdx === def.combo.length - 1 : hero.volleySeq % 3 === 0;
   hero.attacking = true;
   hero.attackPhase = 'windup';
   hero.attackTimer = cfg.windup;
@@ -702,8 +788,10 @@ function doAttackHit(
       const nz = d > 1e-4 ? dz / d : hero.attackDirZ;
       damageEnemy(game, e, cfg.damage, def.element, 'melee', {
         heroHit: true,
-        heavy: stepIdx === def.combo.length - 1,
-        knockback: stepIdx === def.combo.length - 1 ? TUNING.impact.knockbackFinisher : TUNING.impact.knockbackLight,
+        heavy: hero.attackHeavy,
+        ability: false,
+        castId: hero.attackCastId,
+        knockback: hero.attackHeavy ? TUNING.impact.knockbackFinisher : TUNING.impact.knockbackLight,
         dirX: nx,
         dirZ: nz,
       });
@@ -718,7 +806,15 @@ function doAttackHit(
       hero.x + hero.attackDirX * cfg.range * 0.5,
       hero.z + hero.attackDirZ * cfg.range * 0.5,
       cfg.range * 0.65 + 0.45,
-      cfg.damage
+      cfg.damage,
+      {
+        heroHit: true,
+        heavy: hero.attackHeavy,
+        ability: false,
+        dirX: hero.attackDirX,
+        dirZ: hero.attackDirZ,
+        castId: hero.attackCastId,
+      }
     );
   } else if (def.bolt) {
     const mods = game.boons.has('riptide') && def.element === 'water';
@@ -745,6 +841,9 @@ function doAttackHit(
         damage: dmg,
         maxT: def.bolt.range / def.bolt.speed,
         homing: def.bolt.homing,
+        heavy: hero.attackHeavy,
+        castId: hero.attackCastId,
+        ability: false,
       });
     }
   } else if (def.darts) {
@@ -769,6 +868,9 @@ function doAttackHit(
         damage: cfgD.damage,
         maxT: cfgD.range / cfgD.speed,
         homing: cfgD.homing,
+        heavy: hero.attackHeavy,
+        castId: hero.attackCastId,
+        ability: false,
       });
     }
   }
@@ -806,6 +908,9 @@ function spawnHeroShard(game: Game, hero: HeroState, cfg: { range: number }): vo
     damage: shard.damage,
     maxT: shard.range / shard.speed,
     homing: 0,
+    heavy: hero.attackHeavy,
+    castId: hero.attackCastId,
+    ability: false,
   });
   void cfg;
 }
@@ -815,16 +920,21 @@ function startDodge(game: Game, hero: HeroState, frame: InputFrame, auto = false
   let dz = frame.moveZ;
   const l = Math.hypot(dx, dz);
   if (auto) {
-    let target: EnemyState | null = null;
+    let target: EnemyState | AimProp | null = null;
     if (l <= 1e-4) {
-      target = pickSoftLockTarget(game.enemies, {
-        heroX: hero.x,
-        heroZ: hero.z,
-        preferredYaw: hero.yaw,
-        moving: false,
-        range: attackUsefulRange(hero.id, hero.attackStep),
-        currentId: hero.targetId,
-      });
+      target = pickSoftLockTarget(
+        game.enemies,
+        {
+          heroX: hero.x,
+          heroZ: hero.z,
+          preferredYaw: hero.yaw,
+          moving: false,
+          range: attackUsefulRange(hero.id, hero.attackStep),
+          currentId: hero.targetId,
+          enemyBias: aimBiasOf(game),
+        },
+        aimPropsOf(game)
+      );
     }
     const dir = autoDodgeDirection(hero.x, hero.z, target, hero.yaw, frame.moveX, frame.moveZ);
     dx = dir.x;
@@ -878,6 +988,8 @@ function startDodge(game: Game, hero: HeroState, frame: InputFrame, auto = false
       radius: TUNING.boons.afterimageRadius,
       damage: TUNING.boons.afterimageDamage,
       done: false,
+      castId: 0,
+      ability: false,
     });
     game.vfx.burst('swapIn', { x: hero.x, y: game.world.heightAt(hero.x, hero.z) + 0.7, z: hero.z } as never, {
       color: game.elementColor(hero.element),
@@ -887,8 +999,18 @@ function startDodge(game: Game, hero: HeroState, frame: InputFrame, auto = false
 
 function updateDodge(game: Game, hero: HeroState, dt: number): void {
   hero.dodgeT += dt;
-  const speed = TUNING.dodge.distance / TUNING.dodge.duration;
-  game.moveEntity(hero.x, hero.z, hero.dodgeDirX * speed * dt, hero.dodgeDirZ * speed * dt, hero.radius);
+  const rawDrift = game.rule?.heroDrift?.(game) ?? null;
+  const drift = rawDrift && !frostHuddleActive(game, hero) ? rawDrift : null;
+  const speed = (TUNING.dodge.distance / TUNING.dodge.duration) * (drift ? drift.speedMul : 1);
+  const driftVx = drift ? drift.vx : 0;
+  const driftVz = drift ? drift.vz : 0;
+  game.moveEntity(
+    hero.x,
+    hero.z,
+    (hero.dodgeDirX * speed + driftVx) * dt,
+    (hero.dodgeDirZ * speed + driftVz) * dt,
+    hero.radius
+  );
   hero.x = game.moveResX;
   hero.z = game.moveResZ;
   hero.y = 0;
@@ -929,6 +1051,7 @@ export function trySwap(game: Game, hero: HeroState, pick: number, swapEdge: boo
   }
   if (!target) return false;
   emberOnHeroSwap(game, hero);
+  frostOnHeroSwap(game, hero);
   const swapCd = TUNING.swap.cooldown * (game.boons.has('relayRunner') ? TUNING.boons.relayRunnerCooldownMul : 1);
   hero.attacking = false;
   hero.castKind = null;
@@ -976,6 +1099,7 @@ export function trySwap(game: Game, hero: HeroState, pick: number, swapEdge: boo
   );
   sfx(game, 'swap', target.x, target.z, 0.75);
   game.shake(0.15);
+  const swapCastId = ++game.castSeq;
   const list = game.enemies.slice();
   for (const e of list) {
     if (e.state === 'dead' || e.graceT > 0) continue;
@@ -985,6 +1109,9 @@ export function trySwap(game: Game, hero: HeroState, pick: number, swapEdge: boo
       const l = Math.hypot(dx, dz) || 1;
       damageEnemy(game, e, TUNING.swap.damage, target.element, 'swap', {
         heroHit: true,
+        heavy: false,
+        ability: false,
+        castId: swapCastId,
         knockback: TUNING.swap.knockback,
         dirX: dx / l,
         dirZ: dz / l,

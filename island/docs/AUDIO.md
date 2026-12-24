@@ -40,15 +40,20 @@ leaves every meadow audio file untouched; `--only caves:music`,
 `ambient/ember.ogg`, and `lavaHarden` / `glassShatter` / `lavaSurge` /
 `kettleWhistle`) and leaves every other audio file untouched;
 `--only ember:music`, `--only ember:ambient` and `--only ember:sfx` narrow
-that to one group. The v2 sound updates were baked with `--only sfx`; v4
-added `gale` and `bloom` with `--only sfx:gale,bloom` and left every other
-audio file byte-identical (SHA-256 checked); Crystal Caves was baked with
-`--only caves` and left all 85 previously existing audio files
-byte-identical; Ember Hollow was baked with `--only ember` and left all 96
-previously existing audio files and all existing manifest entries
-byte-identical (SHA-256 checked). A full bake now writes 110 audio files
-plus `manifest.json` (14 new Ember Hollow files added 6.30 MB across the
-pre-existing 15.43 MB).
+that to one group. `--only frost` re-bakes all Frostpeak Summit assets (five
+music files, `ambient/frost.ogg`, and `freeze` / `iceCrack` / `iceLaunch` /
+`iceShatter` / `sweep` / `windSigh` / `owlDive` / `snowRoll`); `--only
+frost:music`, `--only frost:ambient` and `--only frost:sfx` narrow that to
+one group. The v2 sound updates were baked with `--only sfx`; v4 added `gale`
+and `bloom` with `--only sfx:gale,bloom` and left every other audio file
+byte-identical (SHA-256 checked); Crystal Caves was baked with `--only caves`
+and left all 85 previously existing audio files byte-identical; Ember Hollow
+was baked with `--only ember` and left all 96 previously existing audio files
+and all existing manifest entries byte-identical (SHA-256 checked). Frostpeak
+Summit was baked with `--only frost` and left all 110 pre-existing audio files
+and all existing manifest entries byte-identical (SHA-256 checked). A full
+bake now writes 132 audio files plus `manifest.json` (22 new Frostpeak files
+added 6.56 MB across the pre-existing 21.72 MB).
 
 ## The theme and the score
 
@@ -87,6 +92,16 @@ ending. Its palette is dulcimer/santur-like plucks, warm horn/brass/
 trombone, cello and contrabass, low hand drums (congas, bongos, floor toms),
 off-beat anvil (ride bell, cowbell) and metal-bowl (open triangle) hits,
 with a short meadow-length 1.5 s reverb instead of the caves' long dark hall.
+
+Frostpeak Summit keeps the same eight-bar melody in **D lydian**: the G of
+bar 5 becomes G♯ (`E5 G#5`), the chords become `D D E/D Bm E D/F# Em7 A`
+(the E major / E over D lydian II colour), and its fast 4/4 battle and slow
+3/4 boss variations stay in the same mode. Its palette is celesta, glass
+harmonica-like warm-voice pads and vibraphone shimmer, a soft frame drum,
+bowed high strings, a low wooden flute, and a far copper bell (tubular bell
+patch) on selected bars; no sleigh bells or bright percussion. It uses a
+cold open 2.2 s reverb (decay 0.58 s, wet 0.42 explore / 0.28 battle / 0.34
+boss) and a clear, wide EQ with gentle air rather than Ember's warm tilt.
 
 ### Music files
 
@@ -135,11 +150,14 @@ caves battle and boss use the same linked-limiter stem-pair master.
 ### Crystal Caves music and ambience
 
 `manifest.json` keeps the existing `music`, `sfx`, `ambient` and `version`
-keys as they are and adds a top-level `sets` object holding `sets.caves`
-and `sets.ember`, each with `explore`, `battle`, `boss` entries shaped like
-the meadow music entries plus an `ambient` bed. The Ember bake left every
-existing entry in `music`, `sfx`, `ambient` and `sets.caves` unchanged: it
-only appended the four new Ember SFX names to `sfx` and added `sets.ember`.
+keys as they are and adds a top-level `sets` object holding `sets.caves`,
+`sets.ember` and `sets.frost`, each with `explore`, `battle`, `boss` entries
+shaped like the meadow music entries plus an `ambient` bed. The Ember bake
+left every existing entry in `music`, `sfx`, `ambient` and `sets.caves`
+unchanged: it only appended the four new Ember SFX names to `sfx` and added
+`sets.ember`. The Frostpeak bake left every existing entry (including
+`sets.caves` and `sets.ember`) unchanged: it only appended the eight Frost
+SFX names to `sfx` and added `sets.frost`.
 
 | Cue | File(s) | Tempo / meter | Length | Arrangement |
 | --- | --- | --- | --- | --- |
@@ -180,6 +198,7 @@ resonators, short synthetic convolution reverb, and soft saturation.
 | Boss & stings | `bossRoar` ×1, `bossCharge` ×1, `bossPhase` ×1, `victory` ×1, `defeat` ×1 | `bossRoar` is a layered saw/noise source through three swept formants with growl AM and sub; bossPhase adds boom, crash, dark choir cluster and bells; victory is a synthesised brass fanfare |
 | Crystal Caves | `crystalChime` ×2, `resonance` ×1, `rockfall` ×2 | `crystalChime` is a warm bell in D major / B minor pentatonic (B4–F♯5–B5 or D5–A5–D6, soft sine warmth and glass octave, 0.78 s); `resonance` answers with four staggered B-minor-7 bells (B4, D5, F♯5, A5) over octave shimmer and a deep B1/B2/D3/F♯3 body with sub thump, 1.42 s; `rockfall` layers a sharp crack, a falling band-passed whoosh, a stone crash with low thump and rubble crackles, 0.92–0.94 s |
 | Ember Hollow | `lavaHarden` ×2, `glassShatter` ×2, `lavaSurge` ×2, `kettleWhistle` ×2 | `lavaHarden` is a stuttering band-swept sizzle decaying into a clear glassy bell ring, 0.70 s; `glassShatter` is a low thump plus a smoothed bright burst and scattered glass-shard partials, 0.80 s; `lavaSurge` is a rising band-swept rush with sub rumble and rising bubbles, 1.40 s; `kettleWhistle` is a cute rising gliding whistle with soft second harmonic, vibrato and breath, strictly below 3 kHz, 1.20 s |
+| Frostpeak Summit | `freeze` ×2, `iceCrack` ×2, `iceLaunch` ×2, `iceShatter` ×2, `sweep` ×2, `windSigh` ×2, `owlDive` ×2, `snowRoll` ×2 | `freeze` is quick crystalline crackle and pings closing with a clear glassy tick, 0.40 s; `iceCrack` is a small sharp crack with a tiny glassy tail, 0.20 s; `iceLaunch` is a low push into a gliding fluttering hum, 0.80 s; `iceShatter` is a low thump and chunky ice-block knocks with a smooth glassy burst and shards, 0.70 s; `sweep` is a bright rising three-note bell reward over tumbling icy pins, 0.80 s; `windSigh` is a long soft breath-noise sigh with gliding formants, 2.20 s; `owlDive` is an almost silent swooping whoosh into a soft snow thud, 0.60 s; `snowRoll` is a rolling body of crunching snow granules, 0.90 s |
 
 Ambient bed: `ambient/meadow.ogg` — 24.0 s seamless stereo loop of rolling
 filtered-noise wind with gust LFOs and 14 panned multi-note birdsong chirps
@@ -190,7 +209,9 @@ circular buffer placement so the loop seam is continuous. It sits around
 far water, circular reverb), also 24.0 s and −21 LUFS. `ambient/ember.ogg`
 is the Ember Hollow counterpart (deep slow lava rumble, sparse soft pops
 and crackles, far crater wind, circular warm reverb), also 24.0 s and
-−21 LUFS.
+−21 LUFS. `ambient/frost.ogg` is the Frostpeak Summit counterpart (two
+gated high-wind gusts, three far flapping flags, two rare distant copper
+bell strikes, circular cold open-air reverb), also 24.0 s and −21 LUFS.
 
 ## Runtime (`src/audio/`)
 
@@ -638,6 +659,140 @@ crackles/pops (large window-to-window spread), not a steady noise floor.
 - **Bake verification:** `python3 scripts/bake-audio.py --only ember` exits
   with `Verification: all checks passed.`
 
+### Frostpeak Summit (f8a)
+
+Baked with `python3 scripts/bake-audio.py --only frost` (music, ambient and
+eight new SFX, two variants each = 22 new audio files). Every one of the 110
+pre-existing audio files matched its SHA-256 before/after
+(`.cache/audio/f8a-pre-checksums.txt`; pre-bake manifest copy
+`.cache/audio/manifest-pre-f8a.json`). Existing entries in `music`, `sfx`,
+`ambient`, `sets.caves`, `sets.ember` and `version` are unchanged; the bake
+only appended the eight Frost SFX names to `sfx` and added `sets.frost` with
+`explore`, `battle`, `boss` and `ambient`.
+
+#### Music cue plan
+
+| Cue | File(s) | Tempo / meter | Length | Arrangement |
+| --- | --- | --- | --- | --- |
+| Frost explore | `music/frost_explore.ogg` | 60 bpm, 3/4, 20 bars | 60.0 s loop | bars 0–1 sparse intro (bar 0 bell only, bar 1 celesta two-note motif); bars 2–9 `FROST_THEME` on celesta over glass-pad chords (pad drops out on bar 6), sparse glass shimmer, low-flute roots, very sparse frame drum and far copper bell on bars 4 and 8; bars 10–11 bridge with celesta/flute/pad on bar 10 and a full bar of silence on bar 11; bars 12–19 reprise with celesta at pitch plus low wooden flute an octave below, bowed high strings entering bars 14–19, glass pad returning (dropping on bar 18), sparse frame drum and far bell on bars 12 and 16 |
+| Frost battle | `music/frost_battle_base.ogg`, `music/frost_battle_intensity.ogg` | 128 bpm, 4/4, 32 bars | 60.0 s loop | A (`FROST_FAST`, D lydian), B (`FROST_B_MELODY` over `D A Bm E D/F# G E A`), half-time lightweight breakdown (`D D E E Bm D/F# Em7 A`), A″. Base: contrabass 8th ostinato, cello quarters/pad, low wooden flute 8th figuration, celesta 8th arpeggios, glass pad, soft bowed-string pad and frame-drum groove. Intensity: celesta lead + bowed high-string melody, glass shimmer 8th arpeggios, glass/choir pad, frame-drum accents/fills and far copper bell on A/B/A″ bars |
+| Frost boss | `music/frost_boss_base.ogg`, `music/frost_boss_intensity.ogg` | 120 bpm, 3/4, 48 bars | 72.0 s loop | stately waltz in six 8-bar sections that grows icy and grand: S1 theme (celesta, sparse base), S2 theme with bowed strings + choir opening, S3/S4 B melody (`FROST_BOSS_B_MELODY` over `Bm Bm E E D D/F# E A`), S5 theme full and S6 `FROST_BOSS_CLIMAX`. Base: waltz contrabass, cello chords, low wooden flute figuration, glass pad, bowed high strings, soft frame drum waltz and far copper bell on selected bars; intensity: celesta lead, bowed high-string doubling, glass shimmer, choir pad (+ choir aahs from S3), bowed high-string pad, frame-drum accents and far bell |
+
+All tracks use the cold 2.2 s open-air reverb (`FROST_WET` explore 0.42,
+battle 0.28, boss 0.34) and clear/wide EQ (`FROST_EQ`) with a gentle high
+shelf and lowpass at 15.5 kHz. Explore uses the circular limiter master;
+battle and boss use the linked-limiter stem-pair master so base + intensity
+sit at −16 LUFS, with stem gain trims (battle base +3.1 dB, boss base +4.7 dB
+before mastering) to match the ember base/intensity balance.
+
+| File | Duration (s) | Peak dBFS | True peak dBTP | LUFS | Ember counterpart LUFS | Δ LU | Seam jump | Seam / p99.9 | Head / tail RMS dBFS | DC offset |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `music/frost_explore.ogg` | 60.000 | −3.83 | −3.81 | −15.99 | −16.00 | +0.01 | 0.00026 | 0.003 | −46.40 / −36.54 | 0.000001 |
+| `music/frost_battle_base.ogg` | 60.000 | −1.36 | −1.35 | −18.27 | −18.29 | +0.02 | 0.00135 | 0.021 | −25.26 / −26.77 | 0.000119 |
+| `music/frost_battle_intensity.ogg` | 60.000 | −7.37 | −7.32 | −19.78 | −19.84 | +0.06 | 0.00034 | 0.005 | −33.82 / −31.22 | 0.000006 |
+| `music/frost_boss_base.ogg` | 72.000 | −5.29 | −5.17 | −19.22 | −19.50 | +0.28 | 0.00634 | 0.164 | −24.82 / −28.64 | 0.000020 |
+| `music/frost_boss_intensity.ogg` | 72.000 | −5.14 | −5.11 | −18.38 | −18.68 | +0.30 | 0.00199 | 0.028 | −22.61 / −26.10 | 0.000001 |
+| `ambient/frost.ogg` | 24.000 | −9.14 | −9.04 | −21.32 | −21.00 | −0.32 | 0.00271 | 0.041 | −45.00 / −45.73 | 0.000000 |
+
+- **Loudness within 1 LU of every ember counterpart:** explore +0.01, battle
+  base +0.02, battle intensity +0.06, boss base +0.28, boss intensity +0.30,
+  ambient −0.32 LU. Stem pairs **base + intensity** measure `frost_battle`
+  −16.02 LUFS / −1.15 dBTP (ember_battle −16.06, Δ +0.04 LU) and
+  `frost_boss` −15.98 LUFS / −1.78 dBTP (ember_boss −16.05, Δ +0.07 LU).
+  These limits are enforced by the bake summary.
+- **No clipping, clean DC:** every file peaks below −1.35 dBFS with true peak
+  at or below −1.35 dBTP; DC offsets ≤ 0.00012 across Frost music/ambient.
+- **Loop seams:** jump/p99.9 ratios 0.003–0.164 for music and 0.041 for the
+  ambient (all `loop_ok = true`). Explore's head is a near-silent intro
+  leading into the bell/theme; its seam jump is 0.00026 against normal
+  waveform motion.
+- **Melody presence:** `frost_explore` 30/30 theme notes, `frost_battle`
+  114/114 (A, B, A″), `frost_boss` 92/92 (theme, B, theme, climax).
+- **Spectrograms** (`.cache/audio/spectrograms/frost_explore.png`,
+  `frost_battle_base.png`, `frost_battle_intensity.png`,
+  `frost_boss_base.png`, `frost_boss_intensity.png`, `frost.png`): visible
+  sparse intro/bridge/full reprise with the empty bar around 30–36 s in
+  explore; section changes at 15/30/45 s in battle with a lighter break;
+  waltz sections growing denser toward 48–72 s in boss; and the ambient's
+  two gated wind gust arcs, flag flap transients and quiet inter-gust gaps.
+
+#### `ambient/frost.ogg`
+
+24.0 s seamless stereo loop at −21.32 LUFS. Built circularly: two soft high
+wind gusts (around 2.2 kHz with a faint 3.4 kHz peak layer, gated by wrapped
+Gaussian envelopes centred at 4.6 s and 17.1 s with L/R offsets so they come
+and go), three far fabric-flag flapping bursts (240–1000 Hz band-passed noise
+with 3.8–4.8 Hz flap modulation plus a wrapped echo, panned −0.62/+0.58/−0.45),
+two rare far copper-bell strikes (D4 at 12.6 s pan −0.58, A3 at 21.1 s pan
++0.52, inharmonic copper partials low-passed at 2.4 kHz) and a circular 2.2 s
+cold open-air reverb. There is no constant hiss: octave bands 0–60/60–150/
+150–400/400–1000/1000–2500/2500–5000/5000–12000/>12k Hz measure
+−71.5/−54.6/−28.4/−16.5/−1.6/−5.4/−36.4/−67.8 dB rel, and 0.4 s windows above
+4 kHz measure median −44.9 dBFS (p10 −60.8, p90 −36.2, min −62.2, max −34.2
+dBFS), i.e. energy appears only during gusts and falls to a very low floor
+between them.
+
+#### New SFX (all 16 files, both variants measured)
+
+| File | Duration (s) | Peak dBFS | True peak dBTP | RMS dBFS | LUFS | DC offset | Size |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `sfx/freeze_1.ogg` | 0.3971 | −2.54 | −2.45 | −19.51 | −inf | 0.000004 | 8.5 KB |
+| `sfx/freeze_2.ogg` | 0.3971 | −2.45 | −2.41 | −19.64 | −inf | 0.000026 | 8.2 KB |
+| `sfx/iceCrack_1.ogg` | 0.1971 | −1.63 | −1.56 | −20.65 | −inf | 0.000139 | 6.0 KB |
+| `sfx/iceCrack_2.ogg` | 0.1971 | −1.90 | −1.86 | −20.34 | −inf | 0.000031 | 6.0 KB |
+| `sfx/iceLaunch_1.ogg` | 0.7971 | −1.88 | −1.87 | −9.58 | −9.82 | 0.000034 | 10.7 KB |
+| `sfx/iceLaunch_2.ogg` | 0.7971 | −1.87 | −1.86 | −10.30 | −10.39 | 0.000483 | 10.7 KB |
+| `sfx/iceShatter_1.ogg` | 0.6971 | −1.69 | −1.69 | −16.31 | −19.54 | 0.000197 | 10.1 KB |
+| `sfx/iceShatter_2.ogg` | 0.6971 | −1.63 | −1.63 | −15.53 | −18.12 | 0.000121 | 10.2 KB |
+| `sfx/sweep_1.ogg` | 0.7971 | −2.10 | −2.05 | −16.61 | −14.08 | 0.000022 | 13.1 KB |
+| `sfx/sweep_2.ogg` | 0.7971 | −1.68 | −1.63 | −14.74 | −13.28 | 0.000014 | 12.7 KB |
+| `sfx/windSigh_1.ogg` | 2.2000 | −3.47 | −3.30 | −20.19 | −18.02 | 0.000000 | 24.6 KB |
+| `sfx/windSigh_2.ogg` | 2.2000 | −2.95 | −2.93 | −20.34 | −18.18 | 0.000001 | 24.5 KB |
+| `sfx/owlDive_1.ogg` | 0.5971 | −2.50 | −2.50 | −14.76 | −18.71 | 0.000240 | 8.9 KB |
+| `sfx/owlDive_2.ogg` | 0.5971 | −2.34 | −2.34 | −14.97 | −17.05 | 0.000472 | 8.9 KB |
+| `sfx/snowRoll_1.ogg` | 0.8971 | −2.45 | −2.35 | −16.60 | −15.35 | 0.000076 | 12.2 KB |
+| `sfx/snowRoll_2.ogg` | 0.8971 | −1.80 | −1.80 | −16.43 | −15.14 | 0.000022 | 12.3 KB |
+
+(Durations are decoded lengths; Vorbis trims 0.0029 s from each end, so the
+nominal 0.4/0.2/0.8/0.7/0.8/2.2/0.6/0.9 s sounds decode at 0.397/0.197/0.797/
+0.697/0.797/2.200/0.597/0.897 s. Variant 1 values are stored in
+`verify.json`; variant 2 values were measured with the same tool.)
+
+- `freeze`: crackle/ping burst over ~0.22 s, then a clear glassy tick at
+  0.30/0.315 s (50 ms RMS −15…−29 dBFS crackle, tick segment −14 dBFS);
+  dominant band 500–2000 Hz, low-passed at 7 kHz.
+- `iceCrack`: 15 ms crack with band 500–2000 Hz dominant and a 0.13 s glassy
+  ping; decays to −36 dBFS by 0.15 s.
+- `iceLaunch`: 62→100 Hz low push plus 108→148 Hz (variant 2: 118→160 Hz)
+  gliding hum with 7.5 Hz flutter and light ice scrape; energy 500–2000 Hz
+  dominant body, 20–120 Hz −21 dB rel, 50 ms RMS sustains ~−7 to −12 dBFS
+  from 0.05–0.65 s before fading to −19 dBFS at 0.75 s.
+- `iceShatter`: 48→134 Hz thump, 4–5 chunky 190–520 Hz knocks, smoothed
+  0.9–4.2 kHz burst and 16–20 glass shards, low-passed at 5 kHz; 50 ms RMS
+  falls from −8 to −43 dBFS; no harsh narrow resonance.
+- `sweep`: three bell notes rising D6–F♯6–A6 (variant 2: D6–G♯6–B6) at
+  0 / 0.085 / 0.17 s with 12–15 tumbling icy pins from 0.20–0.62 s; 500–2000
+  and 2–5 kHz dominant.
+- `windSigh`: 2.2 s soft breath noise with a gliding vowel-like formant
+  (720→~490 Hz, variant 2 660→~450 Hz) and gentle swell peaking around
+  0.4–0.7 s, decaying to −64 dBFS by the end; 50 ms RMS −32 dBFS rising to
+  −14 dBFS and falling smoothly.
+- `owlDive`: almost-silent descending whoosh (50 ms RMS −56…−39 dBFS) until
+  0.38/0.40 s, then a soft snow thud with 52→90 Hz body, low-passed snow
+  puff and soft crunch (50 ms peak −7 dBFS).
+- `snowRoll`: three undulating crunch cycles per 0.9 s, 110–750 Hz rolling
+  body plus 500–3200 Hz granular crunch and 36–42 weighted grains; 50 ms RMS
+  oscillates between about −28 dBFS and −12 dBFS.
+
+#### Size and verification
+
+- **Size:** added 22 audio files (6,560,295 bytes) plus 1,945 manifest bytes
+  = **6,562,240 bytes (6.56 MB)**, under the 7 MB budget. `public/audio/` now
+  totals 28,285,298 bytes (28.29 MB) in 132 files: 24 music, 104 SFX files
+  across 58 names, 4 ambience, `manifest.json`.
+- **Bake verification:** `python3 scripts/bake-audio.py --only frost` exits
+  with `Verification: all checks passed.`
+
 ### Known limits
 
 - Everything was verified by measurement and spectrogram inspection, not by
@@ -674,3 +829,12 @@ crackles/pops (large window-to-window spread), not a steady noise floor.
   −28.0 vs −32.9 dB), coming from dulcimer/santur pluck attack; its 12–22
   kHz air band matches the caves' (−56.5 dB rel) and it has no harsh
   narrow resonance.
+- Frostpeak Summit music, ambience and SFX were likewise verified by
+  measurement and spectrogram inspection, not by listening. The battle and
+  boss stem balance uses explicit dry-stem gain trims before the linked
+  limiter so the individual base/intensity LUFS match the ember counterparts;
+  the music itself is composed at the levels in the score. `ambient/frost.ogg`
+  is intentionally quiet-peaked (−9.1 dBFS) because it is a soft high wind
+  with deep gaps between gusts; its seam sits in a quiet gap so head/tail RMS
+  are both low. Frost SFX variant 2 measurements were taken directly with the
+  same ffmpeg/NumPy verification functions as variant 1.

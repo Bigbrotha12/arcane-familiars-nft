@@ -1,4 +1,5 @@
 import guardian from '@/assets/landing/skybound/guardian.webp';
+import queen from '@/assets/landing/skybound/queen.webp';
 import titan from '@/assets/landing/skybound/titan.webp';
 import warden from '@/assets/landing/skybound/warden.webp';
 import { ISLET_PATH, JOURNEY_STEPS } from './skyboundData';
@@ -103,6 +104,33 @@ function Journey(): JSX.Element {
             <img
               src={titan}
               alt="The Ember Titan, a hulking furnace guardian with a crown of flame, beside a pool of lava"
+              width={1280}
+              height={720}
+              loading="lazy"
+              decoding="async"
+              className="w-full rounded-lg border border-border shadow-card-hover"
+            />
+          </div>
+        </div>
+
+        <div className="mt-3xl grid items-center gap-2xl lg:grid-cols-12 lg:gap-xl">
+          <div className="lg:order-last lg:col-span-6">
+            <h2 className="font-display text-[2rem] font-semibold leading-tight text-text-primary">
+              High above, Frostpeak Summit stands still.
+            </h2>
+            <p className="mt-md max-w-[52ch] font-body text-base leading-relaxed text-text-secondary">
+              Even the snowflakes have stopped in the air. Mix two elements and your target freezes into a block of ice.
+              Finish a combo on it and it slides off to bowl over the rest.
+            </p>
+            <p className="mt-md max-w-[52ch] font-body text-base leading-relaxed text-text-secondary">
+              Glinthare, Hushowl and Mammoss live up here. The Queen of Frostpeak raises sentinels of ice around her, so
+              send them sliding into her crown.
+            </p>
+          </div>
+          <div className="lg:col-span-6">
+            <img
+              src={queen}
+              alt="The Queen of Frostpeak, a floating ice spirit with a tall crown, facing Cinder Kit on the frozen lake between two sentinels"
               width={1280}
               height={720}
               loading="lazy"

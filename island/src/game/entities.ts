@@ -116,6 +116,10 @@ export interface HeroState {
   attackDirZ: number;
   attackHitDone: boolean;
   attackHits: number;
+  attackCastId: number;
+  attackHeavy: boolean;
+  volleySeq: number;
+  castId: number;
   // ability states
   dashT: number;
   dashDirX: number;
@@ -215,6 +219,8 @@ export interface EnemyState {
   hitDirZ: number;
   hitStrength: number;
   isBoss: boolean;
+  /** Frost marks, 0..3; three freeze. */
+  frost?: number;
 }
 
 export type EnemyStateName =
@@ -228,6 +234,7 @@ export type EnemyStateName =
   | 'waver'
   | 'phase'
   | 'storm'
+  | 'frozen'
   | 'purified'
   | 'dead';
 
@@ -322,6 +329,9 @@ export interface ProjectileState {
   assistWild: WildId | null;
   ignoreHero: boolean;
   ownerId: number | null;
+  heavy: boolean;
+  castId: number;
+  ability: boolean;
 }
 
 export interface FireZone {
@@ -376,6 +386,7 @@ export interface WaveEffect {
   puddleDist: number;
   dead: boolean;
   vfxT: number;
+  castId: number;
 }
 
 export interface DelayedStrike {
@@ -391,6 +402,8 @@ export interface DelayedStrike {
   friendly: boolean;
   done: boolean;
   vfx: VfxName | null;
+  castId: number;
+  ability: boolean;
 }
 
 export interface Decoy {
@@ -402,6 +415,8 @@ export interface Decoy {
   radius: number;
   damage: number;
   done: boolean;
+  castId: number;
+  ability: boolean;
 }
 
 export interface TutorialFlags {
@@ -486,6 +501,7 @@ export interface ThornZone {
   slowDur: number;
   element: Element;
   view: TelegraphView | null;
+  castId: number;
 }
 
 export interface TornadoZone {
@@ -504,6 +520,7 @@ export interface TornadoZone {
   pull: number;
   view: TelegraphView | null;
   viewT: number;
+  castId: number;
 }
 
 export interface HeroGust {
@@ -554,7 +571,10 @@ export interface GameEvent {
     | 'curioBoon'
     | 'lavaHarden'
     | 'glassBurst'
-    | 'lavaSurge';
+    | 'lavaSurge'
+    | 'freeze'
+    | 'blockLaunch'
+    | 'sweep';
   /** Combo id for 'combo'. */
   id?: string;
   /** How many power-ups to choose from, for 'curioBoon'. */

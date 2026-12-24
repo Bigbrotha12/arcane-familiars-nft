@@ -5,32 +5,40 @@ import type { EnemyState, HeroState } from '../game/entities.ts';
 import { createCavesViews } from '../view/caves.ts';
 import { createKitViews } from '../view/kits.ts';
 import { createEmberViews } from '../view/ember.ts';
+import { createFrostViews } from '../view/frost.ts';
 import { createCrystalStair } from '../view/stair.ts';
 import { createVfx, type VfxSystemFull } from '../vfx/index.ts';
 import { createCavesWorld, getCavesWorldDev } from '../world/caves/world.ts';
 import { createEmberWorld, getEmberWorldDev } from '../world/ember/world.ts';
+import { createFrostWorld, getFrostWorldDev } from '../world/frost/world.ts';
 import { CAVE_ISLET_DEFS, CAVES_CRYSTALS, CAVES_ECHO } from '../world/caves/layout.ts';
 import { EMBER_CHANNELS, EMBER_CURIO, EMBER_ECHO, EMBER_ISLET_DEFS, EMBER_POOLS } from '../world/ember/layout.ts';
+import { FROST_CURIO, FROST_ECHO, FROST_ISLET_DEFS, FROST_SNOWMAN, FROST_WALL } from '../world/frost/layout.ts';
 import { createWorld, getWorldDev } from '../world/index.ts';
 import { ISLET_DEFS } from '../world/layout.ts';
 import { CAVE_KITS } from '../game/caves/kits.ts';
 import type { KitVisual } from '../game/caves/kits.ts';
 import { RULE_TUNING } from '../game/caves/tuning-rule.ts';
-import { TUNING } from '../game/tuning.ts';
+import { FROST_KITS } from '../game/frost/kits.ts';
+import type { FrostKitState, FrostRollState } from '../game/frost/kits.ts';
+import { RULE_TUNING as FROST_RULE_TUNING } from '../game/frost/tuning-rule.ts';
+import { PLAYABLES, TUNING } from '../game/tuning.ts';
 import type { WorldView } from '../core/contracts.ts';
 import type { CreatureId, CreatureView } from '../core/contracts.ts';
-import { createCreature, ensureCreatures, loadCreatures } from '../creatures/index.ts';
+import { createCreature, ensureCreatures, loadCreatures, setCreatureLighting } from '../creatures/index.ts';
 
 const params = new URLSearchParams(location.search);
 const quality: 'high' | 'low' = params.get('quality') === 'low' ? 'low' : 'high';
-const emberStage = params.get('stage') === 'ember';
+const stageView = params.get('stage');
+const emberStage = stageView === 'ember';
+const frostStage = stageView === 'frost';
 const emberMode = params.get('view') ?? 'overview';
-const mode = emberStage ? emberMode : (params.get('view') ?? 'overview');
+const mode = emberStage || frostStage ? emberMode : (params.get('view') ?? 'overview');
 const usedParam = params.get('used') === '1';
 const holdParam = Math.max(0, Math.min(1, Number(params.get('hold') ?? 0) || 0));
 const freezeParam = params.get('freeze');
 const freezeT = freezeParam !== null && freezeParam !== '' ? Math.max(0, Number(freezeParam) || 0) : null;
-const caveMode = !emberStage && mode !== 'kits' && mode !== 'stair';
+const caveMode = !emberStage && !frostStage && mode !== 'kits' && mode !== 'stair';
 const meadowIslet = 4;
 
 const canvas = document.getElementById('c') as HTMLCanvasElement;
@@ -49,9 +57,48 @@ const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerH
 let world: WorldView;
 let caveIslet = 0;
 let emberIslet = 2;
+let frostIslet = 2;
 const focus = new THREE.Vector3();
 let zoom = 1;
 const EMBER_KIT_MODES = ['kits', 'cloak', 'hide', 'tusk', 'hop', 'boil', 'tongue'];
+const FROST_KIT_MODES = ['kits', 'snowDouble', 'glitter', 'dive', 'blizzard', 'snowball', 'huddle'];
+const FROST_BOSS_MODES = ['sentinels', 'wake', 'spots', 'queen', 'crown', 'winter', 'winter-bite', 'freed'];
+const FROST_CURIO_FISH = FROST_CURIO.find((c) => c.kind === 'fishingHole') ?? FROST_CURIO[0]!;
+const FROST_CURIO_TENT = FROST_CURIO.find((c) => c.kind === 'woolTent') ?? FROST_CURIO[1]!;
+const FROST_MODES = [
+  'overview',
+  'blocks',
+  'shatter',
+  'marks',
+  'glinthare',
+  'hushowl',
+  'mammoss',
+  'sigh-warn',
+  'sigh-blow',
+  'snowman',
+  'snowman-pop',
+  'wall',
+  'sentinels',
+  'wake',
+  'spots',
+  'queen',
+  'crown',
+  'winter',
+  'winter-bite',
+  'freed',
+  'fishing',
+  'fishing-used',
+  'tent',
+  'tent-used',
+  'echo',
+  'kits',
+  'snowDouble',
+  'glitter',
+  'dive',
+  'blizzard',
+  'snowball',
+  'huddle',
+];
 if (emberStage) {
   world = createEmberWorld(quality);
   if (EMBER_KIT_MODES.includes(mode)) {
@@ -84,6 +131,44 @@ if (emberStage) {
     focus.set(def.x, 0, def.z);
     zoom = 1.0;
   }
+} else if (frostStage) {
+  world = createFrostWorld(quality);
+  if (mode === 'snowman' || mode === 'snowman-pop' || mode === 'wall') {
+    frostIslet = 0;
+    if (mode === 'wall') {
+      focus.set((FROST_SNOWMAN.x + FROST_WALL.x) * 0.5, 0, (FROST_SNOWMAN.z + FROST_WALL.z) * 0.5);
+    } else {
+      focus.set(FROST_SNOWMAN.x, 0, FROST_SNOWMAN.z);
+    }
+    zoom = 0.76;
+  } else if (mode === 'fishing' || mode === 'fishing-used') {
+    frostIslet = FROST_CURIO_FISH.islet;
+    focus.set(FROST_CURIO_FISH.x, 0, FROST_CURIO_FISH.z);
+    zoom = 0.78;
+  } else if (mode === 'tent' || mode === 'tent-used') {
+    frostIslet = FROST_CURIO_TENT.islet;
+    focus.set(FROST_CURIO_TENT.x, 0, FROST_CURIO_TENT.z);
+    zoom = 0.78;
+  } else if (mode === 'echo') {
+    frostIslet = 0;
+    focus.set(FROST_ECHO.x, 0, FROST_ECHO.z);
+    zoom = 0.8;
+  } else if (FROST_BOSS_MODES.includes(mode)) {
+    frostIslet = 4;
+    const def = FROST_ISLET_DEFS[4]!;
+    focus.set(def.x, 0, def.z + (mode === 'winter' || mode === 'winter-bite' ? 0.6 : 1.2));
+    zoom = mode === 'winter' || mode === 'winter-bite' ? 0.82 : 1.05;
+  } else if (FROST_KIT_MODES.includes(mode)) {
+    frostIslet = 1;
+    const def = FROST_ISLET_DEFS[1]!;
+    focus.set(def.x, 0, def.z);
+    zoom = 0.86;
+  } else {
+    frostIslet = 2;
+    const def = FROST_ISLET_DEFS[2]!;
+    focus.set(def.x, 0, def.z);
+    zoom = 0.74;
+  }
 } else if (caveMode) {
   caveIslet = mode === 'echo' ? 0 : 1;
   world = createCavesWorld(quality);
@@ -108,7 +193,13 @@ if (emberStage) {
   const themeColor = 0xd9887c;
   scene.background = new THREE.Color(themeColor);
 }
-if (!caveMode && !emberStage) getWorldDev(world)?.forceBloom(4, 1);
+if (frostStage) {
+  const fdev = getFrostWorldDev(world);
+  if (fdev) {
+    for (let i = 0; i < FROST_ISLET_DEFS.length; i++) fdev.forceBloom(i, 1);
+  }
+}
+if (!caveMode && !emberStage && !frostStage) getWorldDev(world)?.forceBloom(4, 1);
 
 const vfx: VfxSystemFull = createVfx();
 vfx.setGround((x, z) => world.heightAt(x, z));
@@ -914,10 +1005,1050 @@ function emberTrigger(kind: string, arg = 0): void {
   }
 }
 
+// ======================= frost stage dev =======================
+
+interface FrostBlockStub {
+  id: number;
+  kind: 'enemy' | 'sentinel' | 'snowman';
+  enemyId: number;
+  x: number;
+  z: number;
+  radius: number;
+  state: 'rest' | 'slide';
+  vx: number;
+  vz: number;
+  t: number;
+  left: number;
+  cracks: number;
+  travelled: number;
+  hits: number;
+}
+
+function frostHeroState(id: string, x: number, z: number, yaw = 0, extra: Record<string, unknown> = {}): HeroState {
+  const element = id === 'glinthare' ? 'light' : id === 'hushowl' ? 'wind' : id === 'mammoss' ? 'earth' : 'fire';
+  return {
+    index: 0,
+    id,
+    name: id,
+    element,
+    hp: 110,
+    maxHp: 110,
+    speed: 7,
+    radius: 0.45,
+    height: 1.5,
+    x,
+    y: 0,
+    z,
+    prevX: x,
+    prevY: 0,
+    prevZ: z,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    yaw,
+    prevYaw: yaw,
+    active: true,
+    down: false,
+    attacking: false,
+    attackStep: 0,
+    attackPhase: 'recovery',
+    attackTimer: 0,
+    attackDirX: Math.sin(yaw),
+    attackDirZ: Math.cos(yaw),
+    volleySeq: 1,
+    targetId: -1,
+    castId: 0,
+    leapKind: null,
+    leapT: 0,
+    leapDur: 0,
+    leapStartX: x,
+    leapStartZ: z,
+    leapTargetX: x,
+    leapTargetZ: z,
+    dashKind: null,
+    dashT: 0,
+    dashDirX: 0,
+    dashDirZ: 0,
+    anim: { name: null, duration: 0, seq: 0 },
+    carryIds: new Set<number>(),
+    dashHits: new Set<number>(),
+    guardT: 0,
+    ...extra,
+  } as unknown as HeroState;
+}
+
+function frostEnemyState(
+  id: number,
+  wild: string,
+  x: number,
+  z: number,
+  extra: Record<string, unknown> = {}
+): EnemyState {
+  const cfg = TUNING.enemies[wild as keyof typeof TUNING.enemies] as { radius: number; height: number } | undefined;
+  const scale = TUNING.visual.enemyScale;
+  return {
+    id,
+    wild,
+    name: wild,
+    hp: 100,
+    maxHp: 100,
+    radius: (cfg?.radius ?? 0.5) * scale,
+    height: (cfg?.height ?? 1.3) * scale,
+    x,
+    y: 0,
+    z,
+    yaw: 0,
+    state: 'idle',
+    stateT: 0,
+    attackKind: null,
+    attackDir: 0,
+    attackX: x,
+    attackZ: z,
+    attackDone: false,
+    attackT: 0,
+    attackDur: 1,
+    attackSeq: 0,
+    anim: { name: null, duration: 0, seq: 0 },
+    elite: false,
+    down: false,
+    graceT: 0,
+    isBoss: false,
+    frost: 0,
+    wavering: false,
+    tameProgress: 0,
+    slowT: 0,
+    missT: 0,
+    attackCd: 0,
+    chargeDist: 0,
+    ...extra,
+  } as unknown as EnemyState;
+}
+
+function frostBlock(
+  id: number,
+  kind: 'enemy' | 'sentinel' | 'snowman',
+  enemyId: number,
+  x: number,
+  z: number,
+  extra: Partial<FrostBlockStub> = {}
+): FrostBlockStub {
+  return {
+    id,
+    kind,
+    enemyId,
+    x,
+    z,
+    radius: kind === 'sentinel' ? FROST_RULE_TUNING.sentinel.radius : 0.5,
+    state: 'rest',
+    vx: 0,
+    vz: 0,
+    t: 0,
+    left: 1,
+    cracks: 0,
+    travelled: 0,
+    hits: 0,
+    ...extra,
+  };
+}
+
+function makeQueenState(
+  x: number,
+  z: number,
+  yaw: number,
+  extra: Record<string, unknown> = {}
+): Record<string, unknown> {
+  return {
+    id: 900,
+    wild: 'frostQueen',
+    name: 'Queen of Frostpeak',
+    isBoss: true,
+    x,
+    y: 0,
+    z,
+    yaw,
+    radius: 1.7 * TUNING.visual.enemyScale,
+    height: 4.6 * TUNING.visual.enemyScale,
+    hp: 7600,
+    maxHp: 7600,
+    state: 'idle',
+    stateT: 0,
+    phase: 3,
+    attackKind: null,
+    attackDir: yaw,
+    attackT: 0,
+    attackDur: 1,
+    crown: 3,
+    eyes01: 0,
+    staff01: 0,
+    winter: {
+      t: 0,
+      dur: 0,
+      phase: 0,
+      spots: [
+        { x: 0, z: 0, r: 0 },
+        { x: 0, z: 0, r: 0 },
+        { x: 0, z: 0, r: 0 },
+      ],
+    },
+    anim: { name: null, duration: 0, seq: 0 },
+    elite: false,
+    down: false,
+    graceT: 0,
+    ...extra,
+  };
+}
+
+interface DevActor {
+  view: CreatureView;
+  kind: 'hero' | 'enemy' | 'boss';
+  index: number;
+  scale: number;
+}
+
+const frostActors: DevActor[] = [];
+let frostViews: ReturnType<typeof createFrostViews> | null = null;
+let frostReady: Promise<void> = Promise.resolve();
+let frostFrozen = false;
+
+function syncFrostActors(dt: number): void {
+  if (!stub || !frostStage) return;
+  const game = stub.game;
+  for (const a of frostActors) {
+    const root = a.view.root;
+    if (a.kind === 'hero') {
+      const h = game.heroes[a.index];
+      if (!h || h.active === false || h.down) {
+        root.visible = false;
+        a.view.update(dt);
+        continue;
+      }
+      root.visible = true;
+      root.position.set(h.x, world.heightAt(h.x, h.z) + (h.y ?? 0), h.z);
+      root.rotation.y = h.yaw;
+      a.view.setLocomotion(0, 0);
+    } else if (a.kind === 'boss') {
+      const b = game.boss as unknown as { x: number; z: number; yaw: number } | null;
+      if (!b) {
+        root.visible = false;
+        a.view.update(dt);
+        continue;
+      }
+      root.visible = true;
+      root.position.set(b.x, world.heightAt(b.x, b.z), b.z);
+      root.rotation.y = b.yaw;
+      a.view.setLocomotion(0, 0);
+    } else {
+      const e = game.enemies[a.index];
+      if (!e || e.state === 'dead' || e.state === 'purified') {
+        root.visible = false;
+        a.view.update(dt);
+        continue;
+      }
+      root.visible = true;
+      root.position.set(e.x, world.heightAt(e.x, e.z) + (e.y ?? 0), e.z);
+      root.rotation.y = e.yaw;
+      a.view.setLocomotion(0, 0);
+      if (e.wild === 'hushowl' && e.state !== 'charge') {
+        root.position.y += 0.32 + Math.sin(time * 3 + e.id) * 0.06;
+      }
+    }
+    a.view.update(dt);
+  }
+}
+
+function setupFrostStage(): Stub {
+  const def = FROST_ISLET_DEFS[frostIslet]!;
+  const cx = def.x;
+  const cz = def.z;
+  const arenaR = frostIslet === 4 ? 11 : def.arenaRadius;
+  const boons = new Set<string>();
+  if (params.get('avalanche') === '1') boons.add('avalanche');
+  const blocks: FrostBlockStub[] = [];
+  const launchSpots: { x: number; z: number; id: number }[] = [];
+  const enemies: EnemyState[] = [];
+  const heroes: HeroState[] = [];
+  const frostKits: FrostKitState = { hares: [], trails: [], rolls: [], runs: [], huddles: [], trailTick: 1 };
+  const sigh = { state: 'idle' as 'idle' | 'warn' | 'blow', t: 0, dirX: 1, dirZ: 0, strength: 0 };
+  const wall = { state: 'whole' as 'whole' | 'broken', t: 0 };
+  const snowman = {
+    present: true,
+    x: FROST_SNOWMAN.x,
+    z: FROST_SNOWMAN.z,
+    radius: FROST_RULE_TUNING.snowman.radius,
+    respawnT: 0,
+  };
+  const curio: {
+    kind: 'fishingHole' | 'woolTent' | null;
+    x: number;
+    z: number;
+    islet: number;
+    prompt: string;
+    progress: number;
+    used: boolean;
+  } = { kind: null, x: 0, z: 0, islet: -1, prompt: '', progress: 0, used: false };
+  let boss: Record<string, unknown> | null = null;
+  let activeIndex = 0;
+  let nextBlockId = 700;
+  let updateFn: (dt: number, t: number) => void = () => {};
+
+  // ---------- per-mode setup ----------
+  if (mode === 'overview' || mode === 'blocks') {
+    heroes.push(
+      // shot=volley: a familiar without a combo, third shot ready; shot=light: the next hit is light
+      frostHeroState(
+        params.get('shot') === 'volley' ? 'zephyrPip' : 'glinthare',
+        cx - 2.9,
+        cz + 2.3,
+        Math.atan2(5.5, -0.8),
+        {
+          attackStep: params.get('shot') === 'light' ? 0 : 2,
+          volleySeq: 2,
+          targetId: 102,
+        }
+      )
+    );
+    const eA = frostEnemyState(101, 'glinthare', cx + 0.5, cz - 1.6, { state: 'frozen', yaw: 0.6 });
+    const eB = frostEnemyState(102, 'hushowl', cx - 0.7, cz + 0.7, { state: 'frozen', yaw: -0.4 });
+    const eC = frostEnemyState(103, 'mammoss', cx + 2.6, cz + 1.5, { state: 'frozen', yaw: 0.2 });
+    const eD = frostEnemyState(104, 'glinthare', cx - 4.1, cz + 2.7, { state: 'frozen', yaw: 1.56 });
+    enemies.push(eA, eB, eC, eD);
+    blocks.push(
+      frostBlock(101, 'enemy', 101, eA.x, eA.z, { left: 1, cracks: 0, radius: eA.radius }),
+      frostBlock(102, 'enemy', 102, eB.x, eB.z, { left: 0.4, cracks: 0.5, radius: eB.radius }),
+      frostBlock(103, 'enemy', 103, eC.x, eC.z, { left: 0.16, cracks: 0.25, radius: eC.radius })
+    );
+    blocks.push(
+      frostBlock(501, 'sentinel', 0, cx + 3.1, cz - 2.4, { left: 0.42, radius: FROST_RULE_TUNING.sentinel.radius })
+    );
+    const slide = frostBlock(600, 'enemy', 104, cx - 4.2, cz + 3.6, {
+      state: 'slide',
+      vx: 13,
+      vz: 0,
+      radius: eD.radius,
+      travelled: 0.4,
+    });
+    blocks.push(slide);
+    updateFn = (dt): void => {
+      if (slide.state === 'slide') {
+        slide.x += slide.vx * dt;
+        slide.travelled += slide.vx * dt;
+        slide.t += dt;
+        if (slide.x > cx + 4.4) {
+          slide.id = nextBlockId++;
+          slide.x = cx - 4.2;
+          slide.travelled = 0;
+          slide.hits = 0;
+          slide.t = 0;
+        }
+      }
+    };
+  } else if (mode === 'shatter') {
+    heroes.push(frostHeroState('glinthare', cx - 1.6, cz - 2.4, 0.5));
+    const eE = frostEnemyState(111, 'glinthare', cx - 3.8, cz + 0.5, { state: 'frozen', yaw: 1.56 });
+    const eF = frostEnemyState(112, 'hushowl', cx + 2.8, cz + 0.9, { state: 'frozen', yaw: -0.5 });
+    enemies.push(eE, eF);
+    let cyc = 0;
+    const resetShatter = (): void => {
+      eE.state = 'frozen';
+      eE.x = cx - 3.8;
+      eE.z = cz + 0.5;
+      blocks.length = 0;
+      blocks.push(
+        frostBlock(nextBlockId++, 'enemy', 111, cx - 3.9, cz + 0.5, {
+          state: 'slide',
+          vx: 13,
+          vz: 0,
+          radius: eE.radius,
+        }),
+        frostBlock(511, 'enemy', 112, eF.x, eF.z, { left: 0.55, cracks: 0.25, radius: eF.radius })
+      );
+    };
+    resetShatter();
+    updateFn = (dt): void => {
+      cyc += dt;
+      const mover = blocks.find((b) => b.state === 'slide');
+      if (mover) {
+        mover.x += mover.vx * dt;
+        mover.travelled += mover.vx * dt;
+        mover.t += dt;
+        if (mover.x >= cx + 0.3) {
+          const gy = world.heightAt(mover.x, mover.z);
+          blocks.splice(blocks.indexOf(mover), 1);
+          eE.state = 'dead';
+          vfx.burst('iceShatter', { x: mover.x, y: gy + 0.5, z: mover.z } as never, { radius: 1.38 });
+        }
+      }
+      if (cyc > 2.5) {
+        cyc = 0;
+        resetShatter();
+      }
+    };
+  } else if (mode === 'marks') {
+    heroes.push(frostHeroState('glinthare', cx - 1.2, cz - 2.3, 0.2));
+    const e1 = frostEnemyState(121, 'glinthare', cx - 2.4, cz + 0.6, { frost: 1, yaw: 0.6 });
+    const e2 = frostEnemyState(122, 'hushowl', cx + 0.3, cz + 0.2, { frost: 2, yaw: -0.3 });
+    const e3 = frostEnemyState(123, 'mammoss', cx + 2.4, cz + 1.5, { frost: 2, yaw: -0.7 });
+    enemies.push(e1, e2, e3);
+  } else if (mode === 'glinthare') {
+    heroes.push(frostHeroState('hushowl', cx + 0.2, cz - 1.9, 0.2));
+    const e = frostEnemyState(131, 'glinthare', cx - 1.6, cz + 2.3, { state: 'charge', attackKind: 'bound' });
+    enemies.push(e);
+    const spots: [number, number][] = [
+      [cx + 0.9, cz + 1.5],
+      [cx - 0.7, cz + 0.7],
+      [cx + 0.4, cz - 0.7],
+    ];
+    const starts: [number, number] = [cx - 1.6, cz + 2.3];
+    let gt = 0;
+    let landed = -1;
+    const spotDecals: { destroy(): void; setProgress(p: number): void }[] = [];
+    const clearSpot = (): void => {
+      for (const d of spotDecals) d.destroy();
+      spotDecals.length = 0;
+    };
+    const begin = (): void => {
+      clearSpot();
+      for (let k = 0; k < 3; k++) {
+        const v = vfx.telegraph({ kind: 'circle', x: spots[k]![0], z: spots[k]![1], radius: 1.3 }, true);
+        v.setProgress(0);
+        spotDecals.push(v);
+      }
+      e.attackSeq++;
+      e.x = starts[0];
+      e.z = starts[1];
+      e.state = 'charge';
+      e.attackKind = 'bound';
+      gt = 0;
+      landed = -1;
+    };
+    begin();
+    updateFn = (dt): void => {
+      gt += dt;
+      const t1 = 0.75;
+      const gap = 0.32;
+      e.yaw = Math.atan2(heroes[0]!.x - e.x, heroes[0]!.z - e.z);
+      if (gt >= t1 + gap * 2 + 0.5 && gt > 2.4) {
+        begin();
+      }
+      for (let k = 0; k < 3; k++) {
+        const v = spotDecals[k];
+        if (!v) continue;
+        const st = k === 0 ? 0 : t1 + gap * (k - 1);
+        const landT = t1 + gap * k;
+        if (gt < landT) {
+          v.setProgress(Math.max(0, Math.min(1, (gt - st) / (k === 0 ? t1 : gap))));
+        }
+      }
+      let nowLand = -1;
+      if (gt >= t1 + gap * 2) nowLand = 2;
+      else if (gt >= t1 + gap) nowLand = 1;
+      else if (gt >= t1) nowLand = 0;
+      if (nowLand !== landed) {
+        landed = nowLand;
+        for (let k = 0; k <= landed; k++) {
+          const v = spotDecals[k];
+          if (v) {
+            v.destroy();
+            spotDecals[k] = undefined as never;
+          }
+        }
+        if (landed >= 0) {
+          e.x = spots[landed]![0];
+          e.z = spots[landed]![1];
+          const gy = world.heightAt(e.x, e.z);
+          vfx.burst('lightBurst', { x: e.x, y: gy + 0.3, z: e.z } as never, { radius: 0.95 });
+          vfx.burst('snowPuff', { x: e.x, y: gy + 0.2, z: e.z } as never, { radius: 0.8 });
+        }
+      }
+      if (gt > t1 + gap * 2 + 0.35) {
+        e.state = 'recovery';
+        e.attackKind = null;
+        e.y = 0;
+      } else if (landed >= 0) {
+        e.state = 'charge';
+        e.attackKind = 'bound';
+        const hop = gt - (landed === 0 ? t1 : t1 + gap * landed);
+        e.y = Math.abs(Math.sin(hop * 9.0)) * 0.18;
+      }
+    };
+  } else if (mode === 'hushowl') {
+    const hero = frostHeroState('glinthare', cx + 0.6, cz + 0.4, Math.PI);
+    heroes.push(hero);
+    const sx = cx - 2.3;
+    const sz = cz + 2.0;
+    const e = frostEnemyState(141, 'hushowl', sx, sz, { state: 'charge', attackKind: 'dive', attackSeq: 1 });
+    e.yaw = Math.atan2(hero.x - sx, hero.z - sz);
+    enemies.push(e);
+    let ht = 0;
+    let started = false;
+    let shadowDecal: { destroy(): void; setProgress(p: number): void } | null = null;
+    updateFn = (dt): void => {
+      if (!started) {
+        started = true;
+        ht = 0;
+        e.attackSeq++;
+        e.x = sx;
+        e.z = sz;
+        shadowDecal = vfx.telegraph({ kind: 'circle', x: hero.x, z: hero.z, radius: 1.8 }, true);
+        shadowDecal.setProgress(0);
+      }
+      ht += dt;
+      if (ht < 1.7) {
+        e.state = 'charge';
+        e.attackKind = 'dive';
+        const rise = Math.min(1, ht / 0.25);
+        e.y = 0.3 + rise * 3.1;
+        e.x = sx;
+        e.z = sz;
+        shadowDecal?.setProgress(Math.min(1, ht / 1.7));
+      } else if (ht < 3.4) {
+        e.state = 'recovery';
+        e.attackKind = null;
+        e.y = 0;
+        e.x = hero.x;
+        e.z = hero.z - 0.9;
+        if (shadowDecal) {
+          shadowDecal.destroy();
+          shadowDecal = null;
+        }
+      } else {
+        ht = 0;
+        e.attackSeq++;
+        e.x = sx;
+        e.z = sz;
+        e.y = 3.4;
+        shadowDecal = vfx.telegraph({ kind: 'circle', x: hero.x, z: hero.z, radius: 1.8 }, true);
+        shadowDecal.setProgress(0);
+      }
+    };
+  } else if (mode === 'mammoss') {
+    heroes.push(frostHeroState('glinthare', cx + 2.4, cz - 2.2, -0.6));
+    const ex = cx - 2.9;
+    const ez = cz + 0.2;
+    const e = frostEnemyState(151, 'mammoss', ex, ez, {
+      state: 'charge',
+      attackKind: 'roll',
+      attackDir: Math.PI / 2,
+      chargeDist: 0,
+      yaw: Math.PI / 2,
+    });
+    enemies.push(e);
+    let mt = 0;
+    let lineDecal: { destroy(): void; setProgress(p: number): void } | null = null;
+    updateFn = (dt): void => {
+      mt += dt;
+      if (!lineDecal) {
+        lineDecal = vfx.telegraph({ kind: 'line', x: ex, z: ez, dir: Math.PI / 2, length: 9.2, width: 1.8 }, true);
+      }
+      const period = 2.6;
+      const ph = mt % period;
+      e.state = 'charge';
+      e.attackKind = 'roll';
+      e.attackDir = Math.PI / 2;
+      e.chargeDist = Math.min(6.4, Math.max(0, (ph - 0.1) * 6.0));
+      lineDecal.setProgress(Math.min(1, ph / 1.2));
+      if (mt > period * 1000) mt = 0;
+    };
+  } else if (mode === 'sigh-warn' || mode === 'sigh-blow') {
+    heroes.push(frostHeroState('glinthare', cx - 1.0, cz - 1.4, 0.4));
+    const e1 = frostEnemyState(161, 'glinthare', cx + 2.4, cz + 0.6, { state: 'frozen', yaw: 1.2 });
+    enemies.push(e1);
+    blocks.push(frostBlock(161, 'enemy', 161, e1.x, e1.z, { left: 0.8, cracks: 0.25, radius: e1.radius }));
+    blocks.push(
+      frostBlock(521, 'sentinel', 0, cx - 2.6, cz + 1.6, { left: 0.45, radius: FROST_RULE_TUNING.sentinel.radius })
+    );
+    sigh.dirX = 0.85;
+    sigh.dirZ = 0.52;
+    const dl = Math.hypot(sigh.dirX, sigh.dirZ);
+    sigh.dirX /= dl;
+    sigh.dirZ /= dl;
+    sigh.state = mode === 'sigh-warn' ? 'warn' : 'blow';
+    updateFn = (dt): void => {
+      if (sigh.state === 'warn') {
+        sigh.t += dt;
+        if (sigh.t >= FROST_RULE_TUNING.sigh.warnTime) sigh.t = 0;
+        world.setWind?.(sigh.dirX, sigh.dirZ, 0);
+      } else {
+        sigh.t += dt;
+        if (sigh.t >= FROST_RULE_TUNING.sigh.blowTime) sigh.t = 0.15;
+        world.setWind?.(sigh.dirX, sigh.dirZ, 1);
+      }
+    };
+  } else if (mode === 'snowman' || mode === 'snowman-pop' || mode === 'wall') {
+    const dx = FROST_SNOWMAN.x - FROST_WALL.x;
+    const dz = FROST_SNOWMAN.z - FROST_WALL.z;
+    const dl = Math.hypot(dx, dz) || 1;
+    const ux = dx / dl;
+    const uz = dz / dl;
+    heroes.push(frostHeroState('glinthare', FROST_SNOWMAN.x + 1.8, FROST_SNOWMAN.z - 0.9, Math.atan2(-1.8, 0.9)));
+    if (mode === 'snowman') {
+      // static portrait of the frozen snowman and ice wall
+    } else {
+      let wt = mode === 'snowman-pop' ? 3.34 : 0;
+      let respawned = false;
+      updateFn = (dt): void => {
+        if (mode === 'snowman-pop' && wt < 3.34) wt = 3.34;
+        wt += dt;
+        if (wt < 0.55) {
+          snowman.present = true;
+          snowman.x = FROST_SNOWMAN.x;
+          snowman.z = FROST_SNOWMAN.z;
+          wall.state = 'whole';
+          wall.t = 0;
+          respawned = false;
+        } else if (wt < 1.55) {
+          const k = (wt - 0.55) / 1.0;
+          snowman.x = FROST_SNOWMAN.x - ux * dl * k;
+          snowman.z = FROST_SNOWMAN.z - uz * dl * k;
+          snowman.present = true;
+          wall.state = 'whole';
+        } else if (wt < 3.55) {
+          if (wall.state !== 'broken') {
+            wall.state = 'broken';
+            wall.t = 0;
+            snowman.present = false;
+            snowman.respawnT = 2;
+            const gy = world.heightAt(FROST_WALL.x, FROST_WALL.z);
+            vfx.burst('iceShatter', { x: FROST_WALL.x, y: gy + 1.1, z: FROST_WALL.z } as never, { radius: 2.4 });
+          }
+          wall.t += dt;
+          snowman.respawnT = Math.max(0, snowman.respawnT - dt);
+        } else if (wt < 5.2) {
+          if (!respawned) {
+            respawned = true;
+            snowman.present = true;
+            snowman.x = FROST_SNOWMAN.x;
+            snowman.z = FROST_SNOWMAN.z;
+            snowman.respawnT = 0;
+          }
+        } else {
+          wt = 0;
+        }
+      };
+    }
+  } else if (FROST_BOSS_MODES.includes(mode)) {
+    const hx = cx - 1.2;
+    const hz = cz - 2.0;
+    const hero = frostHeroState('cinderKit', hx, hz, 0.1);
+    heroes.push(hero);
+    const bx = cx + 0.9;
+    const bz = cz + 4.4;
+    const byaw = Math.atan2(hx - bx, hz - bz);
+    boss = makeQueenState(bx, bz, params.get('face') === 'front' ? 0 : byaw);
+    if (mode === 'sentinels') {
+      blocks.push(
+        frostBlock(531, 'sentinel', 0, cx - 3.9, cz - 0.5, { left: 0.66, radius: FROST_RULE_TUNING.sentinel.radius }),
+        frostBlock(532, 'sentinel', 0, cx + 3.3, cz - 0.9, { left: 0.34, radius: FROST_RULE_TUNING.sentinel.radius }),
+        frostBlock(533, 'sentinel', 0, cx + 3.5, cz + 2.0, { left: 0.08, radius: FROST_RULE_TUNING.sentinel.radius })
+      );
+    } else if (mode === 'wake') {
+      const sx = cx - 0.6;
+      const sz = cz + 0.9;
+      blocks.push(frostBlock(534, 'sentinel', 0, sx, sz, { left: 0.04, radius: FROST_RULE_TUNING.sentinel.radius }));
+      const aim = Math.atan2(hx - sx, hz - sz);
+      const lances: { destroy(): void; setProgress(p: number): void }[] = [];
+      updateFn = (_dt, t): void => {
+        if (lances.length === 0) {
+          for (let k = 0; k < 4; k++) {
+            const v = vfx.telegraph(
+              { kind: 'line', x: sx, z: sz, dir: aim + (k / 4) * Math.PI * 2, length: 6, width: 1.1 },
+              true
+            );
+            lances.push(v);
+          }
+        }
+        const p = (t % 1.2) / 1.2;
+        for (const v of lances) v.setProgress(p);
+      };
+    } else if (mode === 'spots') {
+      boss.crown = 2;
+      const ids = [541, 542, 543, 544];
+      const at: [number, number][] = [
+        [cx - 2.6, cz + 3.4],
+        [cx + 4.4, cz + 2.8],
+        [cx - 1.0, cz + 0.2],
+        [cx + 3.6, cz - 1.6],
+      ];
+      for (let k = 0; k < at.length; k++) {
+        const [x, z] = at[k]!;
+        blocks.push(
+          frostBlock(ids[k]!, 'sentinel', 0, x, z, {
+            left: k === 1 ? 0.2 : 0.8,
+            radius: FROST_RULE_TUNING.sentinel.radius,
+          })
+        );
+        const d = Math.hypot(x - bx, z - bz);
+        launchSpots.push({ id: ids[k]!, x: x + ((x - bx) / d) * 1.6, z: z + ((z - bz) / d) * 1.6 });
+      }
+      hero.x = launchSpots[0]!.x;
+      hero.z = launchSpots[0]!.z;
+      hero.yaw = Math.atan2(bx - hero.x, bz - hero.z);
+      hero.targetId = ids[0]!;
+    } else if (mode === 'queen') {
+      boss.crown = Number(params.get('crown') ?? 2);
+      blocks.push(
+        frostBlock(535, 'sentinel', 0, cx - 3.4, cz - 0.4, { left: 0.5, radius: FROST_RULE_TUNING.sentinel.radius }),
+        frostBlock(536, 'sentinel', 0, cx + 2.6, cz - 1.1, { left: 0.22, radius: FROST_RULE_TUNING.sentinel.radius })
+      );
+    } else if (mode === 'crown') {
+      let ct = 0;
+      updateFn = (dt): void => {
+        ct += dt;
+        boss!.crown = ct < 0.75 ? 3 : ct < 1.15 ? 2 : ct < 1.55 ? 1 : ct < 2.6 ? 0 : 3;
+        if (ct > 3.2) ct = 0;
+      };
+    } else if (mode === 'winter' || mode === 'winter-bite') {
+      const spots: [number, number][] = [
+        [cx - 1.6, cz - 1.2],
+        [cx + 3.6, cz + 1.4],
+        [cx - 4.0, cz + 3.0],
+      ];
+      hero.x = cx - 1.5;
+      hero.z = cz - 1.3;
+      const w = boss.winter as { t: number; dur: number; phase: number; spots: { x: number; z: number; r: number }[] };
+      w.dur = 4.2;
+      w.t = mode === 'winter' ? 0.2 : 2.86;
+      w.spots = spots.map(([x, z]) => ({ x, z, r: 2.6 }));
+      boss.state = 'storm';
+      updateFn = (dt): void => {
+        w.t += dt;
+        if (mode === 'winter') {
+          if (w.t > 2.98) w.t = 0.15;
+        } else if (w.t > 4.12) {
+          w.t = 2.86;
+        }
+        w.phase = w.t < 3.0 ? 1 : 2;
+      };
+    } else if (mode === 'freed') {
+      boss.state = 'purified';
+      boss.eyes01 = 1;
+      boss.crown = 3;
+      updateFn = (): void => {};
+    }
+  } else if (mode === 'fishing' || mode === 'fishing-used') {
+    curio.kind = 'fishingHole';
+    curio.x = FROST_CURIO_FISH.x;
+    curio.z = FROST_CURIO_FISH.z;
+    curio.islet = FROST_CURIO_FISH.islet;
+    curio.progress = mode === 'fishing-used' ? 1 : 0.55;
+    curio.used = mode === 'fishing-used';
+    const hx = curio.x + 1.55;
+    const hz = curio.z + 0.95;
+    heroes.push(frostHeroState('glinthare', hx, hz, Math.atan2(curio.x - hx, curio.z - hz)));
+  } else if (mode === 'tent' || mode === 'tent-used') {
+    curio.kind = 'woolTent';
+    curio.x = FROST_CURIO_TENT.x;
+    curio.z = FROST_CURIO_TENT.z;
+    curio.islet = FROST_CURIO_TENT.islet;
+    curio.progress = mode === 'tent-used' ? 1 : 0.5;
+    curio.used = mode === 'tent-used';
+    const hx = curio.x + 1.6;
+    const hz = curio.z + 1.1;
+    heroes.push(frostHeroState('glinthare', hx, hz, Math.atan2(curio.x - hx, curio.z - hz)));
+  } else if (mode === 'echo') {
+    const nx = Math.cos(FROST_ECHO.angle);
+    const nz = Math.sin(FROST_ECHO.angle);
+    const hx = FROST_ECHO.x + nx * 1.95;
+    const hz = FROST_ECHO.z + nz * 1.95;
+    heroes.push(frostHeroState('glinthare', hx, hz, Math.atan2(-nx, -nz)));
+  } else {
+    // kit modes
+    if (mode === 'snowDouble') {
+      heroes.push(frostHeroState('glinthare', cx - 1.6, cz + 0.1, 0.7));
+      frostKits.hares.push({ x: cx + 0.7, z: cz + 0.8, remaining: 2.3, duration: 2.5, castId: 1, view: null });
+      let at = 0;
+      updateFn = (dt): void => {
+        at += dt;
+        const h = frostKits.hares[0]!;
+        const cyc = at % 2.9;
+        h.remaining = Math.max(0.08, 2.5 - cyc);
+      };
+    } else if (mode === 'glitter') {
+      const hero = frostHeroState('glinthare', cx - 2.0, cz, 0.2);
+      heroes.push(hero);
+      frostKits.runs.push({
+        heroIndex: 0,
+        remaining: 4,
+        speedMul: 1.35,
+        dropT: 0.08,
+        lastX: hero.x,
+        lastZ: hero.z,
+        castId: 1,
+      });
+      let gt = 0;
+      let dropT = 0;
+      updateFn = (dt, t): void => {
+        gt += dt;
+        const ang = t * 1.25 + 0.4;
+        hero.x = cx + Math.cos(ang) * 2.2;
+        hero.z = cz + Math.sin(ang) * 2.1;
+        const tx = -Math.sin(ang) * 2.2;
+        const tz = Math.cos(ang) * 2.1;
+        hero.yaw = Math.atan2(tx, tz);
+        hero.castId = 1;
+        const run = frostKits.runs[0]!;
+        run.remaining = Math.max(0.2, 4 - (gt % 4.2));
+        dropT += dt;
+        if (dropT > 0.42) {
+          dropT = 0;
+          const view = vfx.telegraph({ kind: 'circle', x: hero.x, z: hero.z, radius: 0.95 }, false, 0xffd15c);
+          view.setProgress(1);
+          frostKits.trails.push({
+            x: hero.x,
+            z: hero.z,
+            radius: 0.95,
+            remaining: 2,
+            castId: 1,
+            view,
+          });
+          vfx.burst('dashTrail', { x: hero.x, y: world.heightAt(hero.x, hero.z) + 0.25, z: hero.z } as never, {
+            color: 0xffd15c,
+          });
+        }
+        for (let i = frostKits.trails.length - 1; i >= 0; i--) {
+          const tr = frostKits.trails[i]!;
+          tr.remaining -= dt;
+          if (tr.remaining <= 0) {
+            tr.view?.destroy();
+            frostKits.trails.splice(i, 1);
+          }
+        }
+      };
+    } else if (mode === 'dive') {
+      const hero = frostHeroState('hushowl', cx - 1.5, cz + 1.6, Math.atan2(3.0, -2.4));
+      heroes.push(hero);
+      const sx = cx - 1.5;
+      const sz = cz + 1.6;
+      const tx = cx + 1.5;
+      const tz = cz - 0.8;
+      let dtT = 0;
+      updateFn = (dt): void => {
+        dtT += dt;
+        const cyc = dtT % 1.75;
+        if (cyc < 0.95) {
+          const k = Math.min(1, cyc / 0.7);
+          hero.leapDur = 0.7;
+          hero.leapT = Math.max(0.001, k * 0.7);
+          hero.leapKind = null;
+          hero.x = sx + (tx - sx) * k;
+          hero.z = sz + (tz - sz) * k;
+          hero.y = Math.sin(k * Math.PI) * 2.2;
+          hero.anim = { name: 'leap', duration: 0.7, seq: 1 };
+          if (cyc > 0.72) hero.leapT = 0.7;
+        } else {
+          hero.leapDur = 0;
+          hero.leapT = 0;
+          hero.y = 0;
+          hero.x = tx;
+          hero.z = tz;
+          hero.anim = { name: null, duration: 0, seq: 2 };
+        }
+      };
+    } else if (mode === 'blizzard') {
+      const yaw = 2.0;
+      const hero = frostHeroState('hushowl', cx - 1.9, cz + 0.7, yaw);
+      heroes.push(hero);
+      let bt = 0;
+      let castId = 0;
+      let seq = 0;
+      const begin = (): void => {
+        bt = 0;
+        castId++;
+        seq++;
+        hero.castId = castId;
+        hero.anim = { name: 'cast', duration: 0.3, seq };
+      };
+      begin();
+      updateFn = (dt): void => {
+        bt += dt;
+        if (bt > 1.5) begin();
+        if (bt > 0.32 && hero.anim.name === 'cast') {
+          hero.anim = { name: null, duration: 0, seq: ++seq };
+        }
+      };
+    } else if (mode === 'snowball') {
+      const hero = frostHeroState('mammoss', cx - 2.6, cz + 0.3, Math.PI / 2);
+      heroes.push(hero);
+      const roll: FrostRollState = {
+        x: hero.x,
+        z: hero.z,
+        dirX: 1,
+        dirZ: 0,
+        travelled: 0,
+        maxDist: FROST_KITS.snowball.range * 0.66,
+        radius: FROST_KITS.snowball.radiusStart,
+        damage: FROST_KITS.snowball.damageStart,
+        castId: 1,
+        hitIds: new Set<number>(),
+        hitCrystalIds: new Set<number>(),
+        vfxT: 0,
+      };
+      frostKits.rolls.push(roll);
+      let vfxT = 0;
+      updateFn = (dt): void => {
+        roll.travelled += FROST_KITS.snowball.speed * dt;
+        if (roll.travelled > roll.maxDist - 0.6) roll.travelled = 0;
+        const k = Math.min(1, roll.travelled / roll.maxDist);
+        roll.x = hero.x + roll.travelled;
+        roll.z = hero.z;
+        roll.radius =
+          FROST_KITS.snowball.radiusStart + (FROST_KITS.snowball.radiusEnd - FROST_KITS.snowball.radiusStart) * k;
+        roll.damage =
+          FROST_KITS.snowball.damageStart + (FROST_KITS.snowball.damageEnd - FROST_KITS.snowball.damageStart) * k;
+        vfxT -= dt;
+        if (vfxT <= 0) {
+          vfxT = FROST_KITS.snowball.vfxInterval;
+          const py = world.heightAt(roll.x, roll.z);
+          vfx.burst('snowPuff', { x: roll.x, y: py + 0.2, z: roll.z } as never, { radius: roll.radius });
+        }
+      };
+    } else if (mode === 'huddle') {
+      heroes.push(frostHeroState('mammoss', cx, cz, 0.4));
+      frostKits.huddles.push({ heroIndex: 0, remaining: 2.4, shield: 20, castId: 1 });
+      let ht = 0;
+      updateFn = (dt): void => {
+        ht += dt;
+        const rem = 3 - (ht % 3.45);
+        frostKits.huddles[0]!.remaining = rem > 0.05 ? rem : 0.05;
+      };
+    } else {
+      // kits overview
+      const h0 = frostHeroState('glinthare', cx - 2.1, cz + 0.4, 0.6);
+      const h1 = frostHeroState('hushowl', cx + 0.3, cz - 0.7, 2.0);
+      const h2 = frostHeroState('mammoss', cx + 2.1, cz + 0.6, -0.4);
+      heroes.push(h0, h1, h2);
+      activeIndex = 0;
+      frostKits.hares.push({ x: cx - 0.9, z: cz + 1.3, remaining: 2.2, duration: 2.5, castId: 1, view: null });
+      frostKits.huddles.push({ heroIndex: 2, remaining: 2.4, shield: 20, castId: 1 });
+      const roll: FrostRollState = {
+        x: h2.x,
+        z: h2.z + 0.3,
+        dirX: -0.55,
+        dirZ: 0.83,
+        travelled: 0,
+        maxDist: 5,
+        radius: 0.75,
+        damage: 18,
+        castId: 1,
+        hitIds: new Set<number>(),
+        hitCrystalIds: new Set<number>(),
+        vfxT: 0,
+      };
+      frostKits.rolls.push(roll);
+      const view = vfx.telegraph({ kind: 'circle', x: roll.x, z: roll.z, radius: 0.95 }, false, 0xffd15c);
+      view.setProgress(1);
+      frostKits.trails.push({ x: roll.x - 1.2, z: roll.z - 1.8, radius: 0.95, remaining: 1.6, castId: 1, view });
+      let kt = 0;
+      updateFn = (dt): void => {
+        kt += dt;
+        frostKits.hares[0]!.remaining = Math.max(0.08, 2.5 - (kt % 2.9));
+        const rem = 3 - (kt % 3.45);
+        frostKits.huddles[0]!.remaining = rem > 0.05 ? rem : 0.05;
+        const rk = (kt * 1.3) % 1;
+        roll.travelled = rk * roll.maxDist;
+        roll.x = h2.x + roll.dirX * roll.travelled;
+        roll.z = h2.z + roll.dirZ * roll.travelled;
+        h1.castId = Math.floor(kt / 1.5) + 1;
+        h1.anim = { name: kt % 1.5 < 0.32 ? 'cast' : null, duration: 0.3, seq: Math.floor(kt / 1.5) + 1 };
+      };
+    }
+  }
+
+  // ---------- stub wiring ----------
+  const game = {
+    mode: 'playing',
+    time: 0,
+    islet: frostIslet,
+    activeIndex,
+    heroes,
+    enemies,
+    assists: [],
+    projectiles: [],
+    kits: { visuals: [] as KitVisual[] },
+    frostKits,
+    boons,
+    vfx,
+    boss,
+    arenaCenterX: cx,
+    arenaCenterZ: cz,
+    arenaRadius: arenaR,
+    activeHero(): HeroState | null {
+      return heroes[activeIndex] ?? heroes[0] ?? null;
+    },
+    rule: {
+      blocks,
+      launchSpots,
+      sigh,
+      wall,
+      snowman,
+      curio,
+      crystals: [],
+      stalactites: [],
+      lights: [],
+    },
+  } as unknown as Game;
+
+  const stubObj: Stub = {
+    game,
+    update(dt: number): void {
+      const g = game as unknown as { time: number };
+      g.time += dt;
+      updateFn(dt, g.time);
+      for (const b of blocks) {
+        if (b.kind !== 'enemy') continue;
+        for (const e of enemies) {
+          if (e.id === b.enemyId && e.state === 'frozen') {
+            e.x = b.x;
+            e.z = b.z;
+          }
+        }
+      }
+    },
+  };
+
+  frostReady = (async () => {
+    await loadCreatures();
+    const ids = new Set<CreatureId>();
+    for (const h of heroes) ids.add(h.id as CreatureId);
+    for (const e of enemies) ids.add(e.wild as CreatureId);
+    if (boss) ids.add('frostQueen');
+    if (ids.size > 0) await ensureCreatures([...ids]);
+    for (let i = 0; i < heroes.length; i++) {
+      const h = heroes[i]!;
+      const view = createCreature(h.id as CreatureId);
+      const scale = PLAYABLES[h.id as keyof typeof PLAYABLES]?.viewScale ?? 1.0;
+      view.root.scale.setScalar(scale);
+      scene.add(view.root);
+      frostActors.push({ view, kind: 'hero', index: i, scale });
+    }
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i]!;
+      const view = createCreature(e.wild as CreatureId);
+      const scale = TUNING.visual.enemyScale * (e.elite ? TUNING.visual.eliteScale : 1);
+      view.root.scale.setScalar(scale);
+      scene.add(view.root);
+      frostActors.push({ view, kind: 'enemy', index: i, scale });
+    }
+    if (boss) {
+      const view = createCreature('frostQueen');
+      view.setBlight(mode === 'freed' ? 0 : 1);
+      const scale = TUNING.visual.enemyScale;
+      view.root.scale.setScalar(scale);
+      scene.add(view.root);
+      frostActors.push({ view, kind: 'boss', index: 0, scale });
+    }
+  })();
+
+  return stubObj;
+}
+
 const def1 = CAVE_ISLET_DEFS[1]!;
 const c1 = { x: def1.x, z: def1.z };
 
-if (emberStage) {
+if (frostStage) {
+  setCreatureLighting('frost');
+  stub = setupFrostStage();
+} else if (emberStage) {
   stub = setupEmberStage();
 } else if (mode === 'overview' || mode === 'stalactites') {
   const crystals = CAVES_CRYSTALS[1]!.map((s, i) => ({
@@ -1120,6 +2251,9 @@ const viewDeps = { scene, world, quality };
 if (emberStage) {
   emberViews = createEmberViews(viewDeps);
   kitViews = createKitViews(viewDeps);
+} else if (frostStage) {
+  frostViews = createFrostViews(viewDeps);
+  kitViews = createKitViews(viewDeps);
 } else {
   if (caveMode) cavesViews = createCavesViews(viewDeps);
   if (mode === 'kits') kitViews = createKitViews(viewDeps);
@@ -1141,8 +2275,10 @@ function simulate(dt: number): void {
   placeCamera();
   world.update(dt, worldFocus);
   if (emberStage) syncEmberActors(dt);
+  if (frostStage) syncFrostActors(dt);
   if (cavesViews && stub) cavesViews.sync(stub.game, dt, time);
   if (emberViews && stub) emberViews.sync(stub.game, dt, time);
+  if (frostViews && stub) frostViews.sync(stub.game, dt, time);
   if (kitViews && stub) kitViews.sync(stub.game, dt, time);
   if (stair && freezeT === null) stair.update(dt);
   vfx.update(dt, camera);
@@ -1150,10 +2286,11 @@ function simulate(dt: number): void {
 
 // draw one frame before capturing memory baseline
 if (params.get('ui') === '1') document.body.classList.add('ui');
-if (emberStage && freezeT !== null) {
+if ((emberStage || frostStage) && freezeT !== null) {
   const steps = Math.ceil(freezeT / (1 / 60));
   for (let i = 0; i < steps; i++) simulate(1 / 60);
-  emberFrozen = true;
+  if (emberStage) emberFrozen = true;
+  else frostFrozen = true;
   renderer.render(scene, camera);
 } else {
   simulate(0.016);
@@ -1162,31 +2299,33 @@ if (emberStage && freezeT !== null) {
 
 const buttons = document.getElementById('modes');
 if (buttons) {
-  const names = emberStage
-    ? [
-        'overview',
-        'cool',
-        'glass',
-        'empty',
-        'surges',
-        'surge-drain',
-        'titan',
-        'drink',
-        'denied',
-        'hot',
-        'freed',
-        'kits',
-        'cloak',
-        'hide',
-        'tusk',
-        'hop',
-        'boil',
-        'tongue',
-        'brazier',
-        'spring',
-        'echo',
-      ]
-    : ['overview', 'stalactites', 'pool', 'nest', 'echo', 'kits', 'stair'];
+  const names = frostStage
+    ? FROST_MODES
+    : emberStage
+      ? [
+          'overview',
+          'cool',
+          'glass',
+          'empty',
+          'surges',
+          'surge-drain',
+          'titan',
+          'drink',
+          'denied',
+          'hot',
+          'freed',
+          'kits',
+          'cloak',
+          'hide',
+          'tusk',
+          'hop',
+          'boil',
+          'tongue',
+          'brazier',
+          'spring',
+          'echo',
+        ]
+      : ['overview', 'stalactites', 'pool', 'nest', 'echo', 'kits', 'stair'];
   for (const name of names) {
     const b = document.createElement('button');
     b.textContent = name;
@@ -1201,6 +2340,7 @@ if (buttons) {
   }
 }
 if (emberStage) document.title = 'Ember Hollow — Stage Views';
+if (frostStage) document.title = 'Frostpeak Summit — Stage Views';
 
 window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -1246,17 +2386,20 @@ const hooks: ViewsHooks = {
   ourMetrics(): Record<string, unknown> {
     const worldVisible = world.root.visible;
     const vfxVisible = vfx.root.visible;
-    const actorVisible = emberActors.map((a) => a.view.root.visible);
+    const emberVisible = emberActors.map((a) => a.view.root.visible);
+    const frostVisible = frostActors.map((a) => a.view.root.visible);
     world.root.visible = false;
     vfx.root.visible = false;
     for (const a of emberActors) a.view.root.visible = false;
+    for (const a of frostActors) a.view.root.visible = false;
     renderer.info.reset();
     renderer.render(scene, camera);
     const calls = renderer.info.render.calls;
     const triangles = renderer.info.render.triangles;
     world.root.visible = worldVisible;
     vfx.root.visible = vfxVisible;
-    for (let i = 0; i < emberActors.length; i++) emberActors[i]!.view.root.visible = actorVisible[i]!;
+    for (let i = 0; i < emberActors.length; i++) emberActors[i]!.view.root.visible = emberVisible[i]!;
+    for (let i = 0; i < frostActors.length; i++) frostActors[i]!.view.root.visible = frostVisible[i]!;
     renderer.info.reset();
     renderer.render(scene, camera);
     return { mode, quality, drawCalls: calls, triangles };
@@ -1271,7 +2414,7 @@ const hooks: ViewsHooks = {
     const deps = { scene, world, quality };
     const game = stub ? stub.game : (null as unknown as Game);
     for (let i = 0; i < count; i++) {
-      const cv = emberStage ? createEmberViews(deps) : createCavesViews(deps);
+      const cv = frostStage ? createFrostViews(deps) : emberStage ? createEmberViews(deps) : createCavesViews(deps);
       if (stub) cv.sync(game, 1 / 60, 10 + i * 0.2);
       renderer.render(scene, camera);
       cv.dispose();
@@ -1279,7 +2422,7 @@ const hooks: ViewsHooks = {
       if (stub) kv.sync(game, 1 / 60, 10 + i * 0.2);
       renderer.render(scene, camera);
       kv.dispose();
-      if (!emberStage) {
+      if (!emberStage && !frostStage) {
         const st = createCrystalStair(deps);
         st.open(focus.x + 1.6, focus.z + 2.0);
         for (let k = 0; k < 12; k++) st.update(1 / 60);
@@ -1309,6 +2452,14 @@ const hooks: ViewsHooks = {
     if (c) c.flashSeq++;
   },
   whenReady(): Promise<void> {
+    if (frostStage) {
+      return frostReady.then(() => {
+        if (!stub) return;
+        syncFrostActors(0);
+        if (frostViews) frostViews.sync(stub.game, 0, time);
+        renderer.render(scene, camera);
+      });
+    }
     return emberStage
       ? emberReady.then(() => {
           if (!stub) return;
@@ -1320,12 +2471,15 @@ const hooks: ViewsHooks = {
   },
   advance(seconds: number): void {
     const step = Math.max(0, Math.min(5, Number.isFinite(seconds) ? seconds : 0));
-    const wasFrozen = emberFrozen;
+    const wasEmberFrozen = emberFrozen;
+    const wasFrostFrozen = frostFrozen;
     emberFrozen = false;
+    frostFrozen = false;
     const steps = Math.max(1, Math.ceil(step * 60));
     const dt = step / steps;
     for (let i = 0; i < steps; i++) simulate(dt);
-    emberFrozen = wasFrozen;
+    emberFrozen = wasEmberFrozen;
+    frostFrozen = wasFrostFrozen;
     renderer.render(scene, camera);
   },
   emberTrigger(kind: string, arg = 0): void {
@@ -1353,7 +2507,7 @@ function frame(now: number): void {
   last = now;
   const dt = Math.min(Math.max(rawDt, 0), 0.05);
   frameCount++;
-  if (!(emberStage && emberFrozen)) simulate(dt);
+  if (!((emberStage && emberFrozen) || (frostStage && frostFrozen))) simulate(dt);
   renderer.render(scene, camera);
   const hud = document.getElementById('hud');
   if (hud && params.get('hud') === '1') {

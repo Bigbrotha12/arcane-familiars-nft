@@ -11,7 +11,7 @@ const require = createRequire(import.meta.url);
 const pw = require(process.env.PLAYWRIGHT_DIR ?? 'playwright');
 const base = (process.argv[2] ?? process.env.BASE ?? 'http://localhost:5191').replace(/\/+$/, '');
 const prefix = process.argv[3] ?? '.cache/keyboard-run';
-const stageQuery = process.env.STAGE === 'caves' || process.env.STAGE === 'ember' ? `?stage=${process.env.STAGE}` : '';
+const stageQuery = ['caves', 'ember', 'frost'].includes(process.env.STAGE) ? `?stage=${process.env.STAGE}` : '';
 
 const cache = path.join(os.homedir(), '.cache/ms-playwright');
 const dir = fs

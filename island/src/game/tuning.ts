@@ -23,6 +23,9 @@ export const WILD_PLAYABLE_ORDER: readonly WildId[] = [
   'foxfire',
   'basaltusk',
   'kettletoad',
+  'glinthare',
+  'hushowl',
+  'mammoss',
 ];
 export const PLAYABLE_ORDER: readonly PlayableId[] = [...HERO_ORDER, ...WILD_PLAYABLE_ORDER];
 export const ALL_TEAMS: readonly (readonly PlayableId[])[] = [
@@ -72,7 +75,13 @@ export type AbilityId =
   | 'tuskRush'
   | 'basaltHide'
   | 'bigHop'
-  | 'boilOver';
+  | 'boilOver'
+  | 'snowDouble'
+  | 'glitterRun'
+  | 'silentDive'
+  | 'blizzardWings'
+  | 'snowball'
+  | 'woollyHuddle';
 
 export const HERO_NAMES: Record<HeroId, string> = {
   cinderKit: 'Cinder Kit',
@@ -90,6 +99,9 @@ export const WILD_NAMES: Record<WildId, string> = {
   foxfire: 'Foxfire',
   basaltusk: 'Basaltusk',
   kettletoad: 'Kettletoad',
+  glinthare: 'Glinthare',
+  hushowl: 'Hushowl',
+  mammoss: 'Mammoss',
 };
 
 export interface ComboStep {
@@ -402,6 +414,71 @@ export const HEROES: Record<PlayableId, HeroDef> = {
     preferredRange: 2.4,
     viewScale: 1.15,
   },
+  glinthare: {
+    id: 'glinthare',
+    name: 'Glinthare',
+    element: 'light',
+    hp: 92,
+    speed: 7.9,
+    radius: 0.4,
+    height: 1.3,
+    melee: true,
+    combo: [
+      { windup: 0.07, active: 0.08, recovery: 0.24, damage: 9, range: 1.9, arc: 0.95, lunge: 0.8 },
+      { windup: 0.07, active: 0.08, recovery: 0.26, damage: 9, range: 1.9, arc: 1.0, lunge: 0.8 },
+      { windup: 0.14, active: 0.12, recovery: 0.44, damage: 16, range: 2.4, arc: 1.15, lunge: 1.8 },
+    ],
+    q: 'Snow Double',
+    e: 'Glitter Run',
+    qId: 'snowDouble',
+    eId: 'glitterRun',
+    role: 'Quick trickster',
+    attack: 'Three fast kicks; the last one hops in hard.',
+    preferredRange: 1.9,
+    viewScale: 1.25,
+  },
+  hushowl: {
+    id: 'hushowl',
+    name: 'Hushowl',
+    element: 'wind',
+    hp: 98,
+    speed: 7.1,
+    radius: 0.45,
+    height: 1.35,
+    melee: false,
+    combo: [{ windup: 0.1, active: 0.06, recovery: 0.34, damage: 0, range: 0, arc: 0, lunge: 0 }],
+    darts: { count: 3, spread: 0.22, damage: 5, speed: 18, range: 7.5, radius: 0.24, homing: 2.2 },
+    q: 'Silent Dive',
+    e: 'Blizzard Wings',
+    qId: 'silentDive',
+    eId: 'blizzardWings',
+    role: 'Silent hunter',
+    attack: 'A short-range fan of three wind feathers.',
+    preferredRange: 5.6,
+    viewScale: 1.2,
+  },
+  mammoss: {
+    id: 'mammoss',
+    name: 'Mammoss',
+    element: 'earth',
+    hp: 142,
+    speed: 5.9,
+    radius: 0.65,
+    height: 1.45,
+    melee: true,
+    combo: [
+      { windup: 0.18, active: 0.13, recovery: 0.56, damage: 17, range: 2.9, arc: 1.5, lunge: 0.9 },
+      { windup: 0.22, active: 0.15, recovery: 0.66, damage: 24, range: 3.1, arc: 1.7, lunge: 1.3 },
+    ],
+    q: 'Snowball',
+    e: 'Woolly Huddle',
+    qId: 'snowball',
+    eId: 'woollyHuddle',
+    role: 'Gentle bulwark',
+    attack: 'Two slow trunk swings with a wide arc.',
+    preferredRange: 2.4,
+    viewScale: 0.95,
+  },
 };
 
 export const PLAYABLES: Record<PlayableId, HeroDef> = HEROES;
@@ -695,6 +772,42 @@ export const TUNING = {
       ringWidth: 1,
       ringDamage: 12,
     },
+    glinthare: {
+      hp: 84,
+      speed: 4.8,
+      radius: 0.48,
+      height: 1.25,
+      attackCooldown: 1.3,
+      boundTelegraph: 0.75,
+      boundRadius: 1.3,
+      boundDamage: 14,
+      boundGap: 0.32,
+      restTime: 1.4,
+    },
+    hushowl: {
+      hp: 92,
+      speed: 4.2,
+      radius: 0.5,
+      height: 1.3,
+      attackCooldown: 1.5,
+      shadowTime: 1.2,
+      lockTime: 0.5,
+      diveRadius: 1.8,
+      diveDamage: 18,
+      dazeTime: 1.6,
+    },
+    mammoss: {
+      hp: 165,
+      speed: 2.9,
+      radius: 0.75,
+      height: 1.45,
+      attackCooldown: 1.5,
+      rollTime: 1.2,
+      ballSpeed: 8,
+      ballLength: 13,
+      ballWidth: 1.6,
+      ballDamage: 17,
+    },
   },
   boss: {
     hp: 5300,
@@ -762,6 +875,9 @@ export const TUNING = {
     foxfire: { damage: 15, radius: 1.5, cooldown: 1.8, reach: 7 },
     basaltusk: { damage: 18, radius: 1.4, cooldown: 2.0, lunge: 5, reach: 6 },
     kettletoad: { damage: 8, radius: 3, cooldown: 2.0, reach: 6, hardenEvery: 12 },
+    glinthare: { damage: 12, radius: 1.2, cooldown: 1.7, reach: 7 },
+    hushowl: { damage: 15, radius: 1.5, cooldown: 2.0, reach: 8 },
+    mammoss: { damage: 14, radius: 1.2, cooldown: 2.2, reach: 7, slow: 0.3, slowTime: 1.5 },
   },
   boons: {
     rarityWeight: { common: 6, rare: 3, epic: 1.5 } as Record<Rarity, number>,
@@ -1313,6 +1429,38 @@ export const BOON_DEFS: BoonDef[] = [
     stage: 'ember',
     description: 'Perfect dodges harden the nearest pool within 8 m and mark enemies near it with water.',
   },
+  {
+    id: 'curlingStone',
+    name: 'Curling Stone',
+    element: 'earth',
+    rarity: 'common',
+    stage: 'frost',
+    description: 'Blocks slide 50% farther and hit 40% harder.',
+  },
+  {
+    id: 'avalanche',
+    name: 'Avalanche',
+    element: 'earth',
+    rarity: 'rare',
+    stage: 'frost',
+    description: 'Shattering blocks reach 4.5 m instead of 2.5 m.',
+  },
+  {
+    id: 'deepFreeze',
+    name: 'Deep Freeze',
+    element: 'water',
+    rarity: 'rare',
+    stage: 'frost',
+    description: 'Enemies stay frozen 6 s, and freezing one adds two frost marks to its neighbours within 3 m.',
+  },
+  {
+    id: 'coldSnap',
+    name: 'Cold Snap',
+    element: 'water',
+    rarity: 'epic',
+    stage: 'frost',
+    description: 'A perfect dodge freezes the attacker.',
+  },
 ];
 
 export const BOON_BY_ID: Record<string, BoonDef> = Object.fromEntries(BOON_DEFS.map((b) => [b.id, b]));
@@ -1342,6 +1490,10 @@ export function boonUsefulForTeam(id: string, team: readonly PlayableId[]): bool
     case 'bigBang':
     case 'fireWalker':
     case 'glassblower':
+    case 'curlingStone':
+    case 'avalanche':
+    case 'deepFreeze':
+    case 'coldSnap':
       return true;
     default:
       return true;
@@ -1373,4 +1525,8 @@ export const BOON_PREFS = [
   'bigBang',
   'fireWalker',
   'glassblower',
+  'curlingStone',
+  'avalanche',
+  'deepFreeze',
+  'coldSnap',
 ];

@@ -56,7 +56,11 @@ export type CreatureStyle =
   | 'fox'
   | 'bulldog'
   | 'toad'
-  | 'titan';
+  | 'titan'
+  | 'hare'
+  | 'owl'
+  | 'mammoth'
+  | 'queen';
 
 export interface PendantSpec {
   bone: string;
@@ -207,6 +211,8 @@ export interface CreatureProfile {
   sonarRings?: SonarRingSpec[];
   /** Round shell-and-crystal ball shown during the Warden's charge. */
   rollBall?: RollBallSpec;
+  /** Dress hem shifts from deep blue to blossom white as the Queen is freed. */
+  queenDress?: boolean;
 }
 
 const HEX = (x: number, y: number, z: number): Vec3 => {
@@ -1897,6 +1903,291 @@ const BASE_PROFILES: Record<CreatureId, CreatureProfile> = {
     crownFlame: { anchor: [0, 4.0, 0.6], scale: 0.9 },
     furnace: { bone: 'spine', center: [0, 2.36, 0.92], radius: 0.8, tilt: -0.68 },
     smearColor: 0xffb066,
+  },
+
+  glinthare: {
+    id: 'glinthare',
+    height: 1.7,
+    radius: 0.58,
+    style: 'hare',
+    eyes: {
+      x: 0.145,
+      y: 1.0,
+      rx: 0.108,
+      ry: 0.126,
+      depth: 0.062,
+      forwardBlend: 0.5,
+      yawOut: 0.08,
+      pitch: 0.02,
+      colors: {
+        sclera: 0xf8fbff,
+        irisDark: 0x0a1f5c,
+        irisMid: 0x1c4bd0,
+        irisLight: 0x6fa8ff,
+        pupil: 0x080e24,
+        rim: 0x121c4a,
+        highlight: 0xffffff,
+      },
+    },
+    face: {
+      nose: { x: 0, y: 0.86, r: [0.046, 0.036, 0.036], color: 0xf58fa8, lift: 0.012 },
+      mouth: {
+        points: [
+          [-0.075, 0.805],
+          [-0.04, 0.782],
+          [0, 0.776],
+          [0.04, 0.782],
+          [0.075, 0.805],
+        ],
+        radius: 0.008,
+        color: 0x5a4a6a,
+        lift: 0.01,
+      },
+      brows: {
+        points: [
+          [0.07, 1.145],
+          [0.12, 1.165],
+          [0.17, 1.15],
+        ],
+        radius: 0.009,
+        color: 0x8fa7d8,
+        lift: 0.01,
+      },
+    },
+    muzzle: [0, 0.83, 0.56],
+    mouthInterior: { center: [0, 0.8, 0.43], radii: [0.075, 0.036, 0.05], color: 0x8f2f52 },
+    starMarks: [
+      { pos: [0.32, 1.7, 0.04], normal: [0.25, 0.2, 0.95], size: 0.105, bone: 'earL2' },
+      { pos: [-0.32, 1.7, 0.04], normal: [-0.25, 0.2, 0.95], size: 0.105, bone: 'earR2' },
+      { pos: [0.3, 0.925, 0.39], normal: [0.32, 0.1, 0.95], size: 0.075, bone: 'head' },
+      { pos: [-0.3, 0.925, 0.39], normal: [-0.32, 0.1, 0.95], size: 0.075, bone: 'head' },
+      { pos: [0, 0.69, 0.41], normal: [0, 0.25, 0.97], size: 0.085, bone: 'chest' },
+      { pos: [0.24, 0.75, 0.33], normal: [0.5, 0.2, 0.84], size: 0.068, bone: 'chest' },
+      { pos: [-0.24, 0.75, 0.33], normal: [-0.5, 0.2, 0.84], size: 0.068, bone: 'chest' },
+    ],
+    smearColor: 0xfff2c8,
+  },
+
+  hushowl: {
+    id: 'hushowl',
+    height: 1.35,
+    radius: 0.55,
+    style: 'owl',
+    eyes: {
+      x: 0.135,
+      y: 0.92,
+      rx: 0.098,
+      ry: 0.082,
+      depth: 0.05,
+      forwardBlend: 0.55,
+      yawOut: 0.04,
+      pitch: 0.0,
+      heavyLid: true,
+      colors: {
+        sclera: 0xfff8e0,
+        irisDark: 0x6b3a00,
+        irisMid: 0xe8960f,
+        irisLight: 0xffdf66,
+        pupil: 0x1a0f00,
+        rim: 0x1c2440,
+        highlight: 0xffffff,
+        lid: 0x1d2c58,
+      },
+    },
+    face: {
+      nose: { x: 0, y: 0.86, r: [0, 0, 0], color: 0x62769c, lift: 0 },
+      mouth: {
+        points: [[0, 0.78]],
+        radius: 0,
+        color: 0x1a2854,
+        lift: 0,
+      },
+      brows: {
+        points: [
+          [0.07, 1.035],
+          [0.155, 1.06],
+          [0.235, 1.045],
+        ],
+        radius: 0.016,
+        color: 0x1b2a55,
+        lift: 0.012,
+      },
+    },
+    muzzle: [0, 0.84, 0.44],
+    glowCracks: [
+      {
+        bone: 'wingL2',
+        points: [
+          [0.55, 0.35, 0.06],
+          [0.61, 0.39, 0.06],
+          [0.63, 0.33, 0.06],
+          [0.58, 0.29, 0.06],
+          [0.52, 0.32, 0.06],
+          [0.53, 0.38, 0.06],
+        ],
+        radius: 0.016,
+        color: 0x66ecff,
+      },
+      {
+        bone: 'wingR2',
+        points: [
+          [-0.55, 0.35, 0.06],
+          [-0.61, 0.39, 0.06],
+          [-0.63, 0.33, 0.06],
+          [-0.58, 0.29, 0.06],
+          [-0.52, 0.32, 0.06],
+          [-0.53, 0.38, 0.06],
+        ],
+        radius: 0.016,
+        color: 0x66ecff,
+      },
+      {
+        bone: 'wingL1',
+        points: [
+          [0.4, 0.57, 0.07],
+          [0.45, 0.6, 0.07],
+          [0.47, 0.55, 0.07],
+          [0.42, 0.51, 0.07],
+          [0.37, 0.54, 0.07],
+        ],
+        radius: 0.013,
+        color: 0x8af2ff,
+      },
+      {
+        bone: 'wingR1',
+        points: [
+          [-0.4, 0.57, 0.07],
+          [-0.45, 0.6, 0.07],
+          [-0.47, 0.55, 0.07],
+          [-0.42, 0.51, 0.07],
+          [-0.37, 0.54, 0.07],
+        ],
+        radius: 0.013,
+        color: 0x8af2ff,
+      },
+    ],
+    crystals: [
+      { bone: 'earL2', pos: [0.3, 1.23, 0.01], dir: [0.18, 0.95, -0.05], length: 0.17, radius: 0.058, color: 0x78dcff },
+      {
+        bone: 'earR2',
+        pos: [-0.3, 1.23, 0.01],
+        dir: [-0.18, 0.95, -0.05],
+        length: 0.17,
+        radius: 0.058,
+        color: 0x78dcff,
+      },
+    ],
+    smearColor: 0x9ff2ff,
+  },
+
+  mammoss: {
+    id: 'mammoss',
+    height: 2.0,
+    radius: 1.0,
+    style: 'mammoth',
+    eyes: {
+      x: 0.3,
+      y: 1.14,
+      rx: 0.118,
+      ry: 0.128,
+      depth: 0.062,
+      forwardBlend: 0.5,
+      yawOut: 0.16,
+      pitch: 0.0,
+      colors: {
+        sclera: 0x2a170e,
+        irisDark: 0x120a06,
+        irisMid: 0x2a180d,
+        irisLight: 0x5c3a20,
+        pupil: 0x070403,
+        rim: 0x190e08,
+        highlight: 0xffffff,
+      },
+    },
+    face: {
+      nose: { x: 0, y: 1.04, r: [0, 0, 0], color: 0x3b2118, lift: 0 },
+      mouth: {
+        points: [
+          [-0.05, 0.915],
+          [-0.025, 0.9],
+          [0, 0.895],
+          [0.025, 0.9],
+          [0.05, 0.915],
+        ],
+        radius: 0,
+        color: 0x3b2118,
+        lift: 0,
+      },
+      brows: {
+        points: [
+          [0.14, 1.46],
+          [0.25, 1.49],
+          [0.36, 1.46],
+        ],
+        radius: 0.0001,
+        color: 0x83603e,
+        lift: 0.012,
+      },
+    },
+    muzzle: [0, 0.96, 1.06],
+    smearColor: 0xd6b08a,
+  },
+
+  frostQueen: {
+    id: 'frostQueen',
+    height: 4.6,
+    radius: 2.1,
+    style: 'queen',
+    eyes: {
+      x: 0.16,
+      y: 3.64,
+      rx: 0.112,
+      ry: 0.108,
+      depth: 0.06,
+      forwardBlend: 0.55,
+      yawOut: 0.1,
+      pitch: 0.0,
+      colors: {
+        sclera: 0xfffdf2,
+        irisDark: 0x9c6c1e,
+        irisMid: 0xdfae3e,
+        irisLight: 0xffe68e,
+        pupil: 0x3a2407,
+        rim: 0x7a4d17,
+        highlight: 0xffffff,
+      },
+    },
+    face: {
+      nose: { x: 0, y: 3.54, r: [0.028, 0.036, 0.028], color: 0x8fc4ef, lift: 0.003 },
+      mouth: {
+        points: [
+          [-0.06, 3.47],
+          [-0.03, 3.453],
+          [0, 3.447],
+          [0.03, 3.453],
+          [0.06, 3.47],
+        ],
+        radius: 0.016,
+        color: 0x2f5d94,
+        lift: 0.012,
+      },
+      brows: {
+        points: [
+          [0.062, 3.765],
+          [0.16, 3.81],
+          [0.272, 3.785],
+        ],
+        radius: 0.017,
+        color: 0x7fb3e2,
+        lift: 0.014,
+      },
+    },
+    muzzle: [0, 3.47, 0.42],
+    queenDress: true,
+    blightCracks: true,
+    blightPose: true,
+    blightEye: [0.72, 0.22, 1.0],
+    smearColor: 0xcfeaff,
   },
 };
 

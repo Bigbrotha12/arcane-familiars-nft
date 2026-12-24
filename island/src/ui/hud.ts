@@ -22,10 +22,17 @@ interface HudCrystals {
 }
 
 type HudStateWithCrystals = HudState & { crystals?: HudCrystals | null };
-type HudBossExt = NonNullable<HudState['boss']> & { thirst?: number | null };
+type HudBossExt = NonNullable<HudState['boss']> & {
+  thirst?: number | null;
+  crown?: { left: number; total: number };
+};
+type HudEnemyExt = HudState['enemies'][number] & { frozen?: number };
 
 const CRYSTAL_PIP_MARKUP =
   '<i class="crystal-pip"><svg viewBox="0 0 12 16" aria-hidden="true"><path class="crystal-body" d="M6 0.8 10.8 4.4 9.2 15.2H2.8L1.2 4.4Z"/><path class="crystal-facet" d="M6 1.4v13.2M1.7 4.7h8.6"/></svg></i>';
+
+const FROST_PIP_COUNT = 3;
+const FROST_NAMES = ['', 'first mark', 'two marks', 'frozen'] as const;
 
 interface AbilityRefs {
   slot: 'q' | 'e';
@@ -78,6 +85,9 @@ interface EnemyMarker {
   el: HTMLElement;
   fill: HTMLElement;
   mark: HTMLElement;
+  frost: HTMLElement;
+  frostPips: HTMLElement[];
+  freezeRing: SVGGeometryElement;
   visible: boolean;
   lastX: number;
   lastY: number;
@@ -86,6 +96,9 @@ interface EnemyMarker {
   lastAway: boolean;
   lastWaver: boolean | null;
   lastTargeted: boolean | null;
+  lastFrost: number | null;
+  lastFrostShown: boolean | null;
+  lastFrozen: number | null;
 }
 
 interface TameRefs {
@@ -161,6 +174,8 @@ export class HudView {
   private bossNameEl: HTMLElement;
   private bossBadgeImg: HTMLImageElement;
   private bossPlatesEl: HTMLElement;
+  private bossCrownEl: HTMLElement;
+  private bossCrownPipsEl: HTMLElement;
   private bossThirstEl: HTMLElement;
   private bossThirstFill: HTMLElement;
   private objectiveCrystals: HTMLElement;
@@ -172,6 +187,12 @@ export class HudView {
   private plateTimers: number[] = [];
   private lastPlateTotal = -1;
   private lastPlateLeft = -1;
+  private crownEls: HTMLElement[] = [];
+  private crownTimers: number[] = [];
+  private lastCrownTotal = -1;
+  private lastCrownLeft = -1;
+  private flashEl: HTMLElement;
+  private flashAnim: Animation | null = null;
   private lastBossPortrait = '';
   private lastObjectiveKey = '';
   private lastBossPct = -1;
@@ -288,6 +309,10 @@ export class HudView {
               <span class="boss-phase">Phase 1</span>
             </div>
             <div class="boss-plates" data-testid="hud-boss-plates" aria-hidden="true" hidden></div>
+            <span class="boss-crown" data-testid="hud-boss-crown" role="img" aria-label="Crown" hidden>
+              <span class="boss-crown-label">Crown</span>
+              <span class="boss-crown-pips" aria-hidden="true"></span>
+            </span>
             <span class="crystal-pips boss-crystals" data-testid="hud-boss-crystals" hidden></span>
             <span class="boss-thirst" data-testid="hud-boss-thirst" role="meter" aria-label="Thirst: how close the next drink is" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
               <span class="boss-thirst-ico" aria-hidden="true">${icon('flame')}</span>
@@ -433,6 +458,8 @@ export class HudView {
     this.bossNameEl = this.bossEl.querySelector('.boss-name') as HTMLElement;
     this.bossBadgeImg = this.bossEl.querySelector('.boss-badge img') as HTMLImageElement;
     this.bossPlatesEl = this.bossEl.querySelector('.boss-plates') as HTMLElement;
+    this.bossCrownEl = this.bossEl.querySelector('.boss-crown') as HTMLElement;
+    this.bossCrownPipsEl = this.bossCrownEl.querySelector('.boss-crown-pips') as HTMLElement;
     this.bossThirstEl = this.bossEl.querySelector('.boss-thirst') as HTMLElement;
     this.bossThirstFill = this.bossThirstEl.querySelector('.boss-thirst-fill') as HTMLElement;
     this.objectiveCrystals = this.layer.querySelector('.objective-crystals') as HTMLElement;
@@ -485,6 +512,37 @@ export class HudView {
     this.vignette.className = 'hud-vignette';
     this.vignette.dataset.testid = 'hud-vignette';
     this.vignette.setAttribute('aria-hidden', 'true');
+
+    this.flashEl = document.createElement('div');
+    this.flashEl.className = 'hud-flash';
+    this.flashEl.dataset.testid = 'hud-flash';
+    this.flashEl.setAttribute('aria-hidden', 'true');
+    this.layer.appendChild(this.flashEl);
+  }
+
+  /** A short soft icy flash when a slide bowls over three or more enemies. */
+  sweepFlash(): void {
+    if (!this.visible || !this.flashEl) return;
+    if (this.flashAnim) this.flashAnim.cancel();
+    if (this.reduced) {
+      this.flashEl.animate([{ opacity: 0.22 }, { opacity: 0 }], { duration: 320, easing: 'ease-out' });
+      return;
+    }
+    this.flashAnim = this.flashEl.animate(
+      [
+        { opacity: 0, offset: 0 },
+        { opacity: 1, offset: 0.18 },
+        { opacity: 0.55, offset: 0.55 },
+        { opacity: 0, offset: 1 },
+      ],
+      { duration: 560, easing: 'ease-out' }
+    );
+    this.flashAnim.onfinish = () => {
+      this.flashAnim = null;
+    };
+    this.flashAnim.oncancel = () => {
+      this.flashAnim = null;
+    };
   }
 
   private buildAbility(slot: 'q' | 'e'): AbilityRefs {
@@ -1106,6 +1164,7 @@ export class HudView {
         this.bossBadgeImg.src = portrait;
       }
       this.updateBossPlates(boss.plates);
+      this.updateBossCrown((boss as HudBossExt).crown);
       const thirst = (boss as HudBossExt).thirst;
       this.updateBossThirst(
         typeof thirst === 'number' && Number.isFinite(thirst) ? Math.max(0, Math.min(1, thirst)) : null
@@ -1144,6 +1203,7 @@ export class HudView {
 
     if (!this.bossEl.hidden) this.bossEl.hidden = true;
     this.updateBossPlates(undefined);
+    this.updateBossCrown(undefined);
     this.updateBossThirst(null);
     const arena = state.arena;
     const objective = state.objective || '';
@@ -1458,12 +1518,15 @@ export class HudView {
           <path d="M15 8H6V24H15M65 8H74V24H65" fill="none" stroke="#FFF8F0" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
           <path d="M34 27L40 38L46 27Z" fill="#1E1B4B" stroke="#1E1B4B" stroke-width="3" stroke-linejoin="round"/>
           <path d="M36.2 28L40 34.4L43.8 28Z" fill="#FBBF24"/>
-        </svg></span><div class="enemy-pip"><span class="enemy-pip-fill"></span><span class="enemy-waver-ring"></span></div><span class="enemy-mark"></span><span class="enemy-away"></span>`;
+        </svg></span><div class="enemy-pip"><span class="enemy-pip-fill"></span><span class="enemy-waver-ring"></span><svg class="enemy-freeze-ring" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><rect x="2" y="2" width="96" height="26" rx="13" pathLength="100"/></svg></div><span class="enemy-frost" aria-hidden="true"><i class="enemy-frost-pip"></i><i class="enemy-frost-pip"></i><i class="enemy-frost-pip"></i></span><span class="enemy-mark"></span><span class="enemy-away"></span>`;
       this.enemyLayer.appendChild(m);
       this.enemyMarkers.push({
         el: m,
         fill: m.querySelector('.enemy-pip-fill') as HTMLElement,
         mark: m.querySelector('.enemy-mark') as HTMLElement,
+        frost: m.querySelector('.enemy-frost') as HTMLElement,
+        frostPips: Array.from(m.querySelectorAll('.enemy-frost-pip')) as HTMLElement[],
+        freezeRing: m.querySelector('.enemy-freeze-ring rect') as SVGGeometryElement,
         visible: true,
         lastX: NaN,
         lastY: NaN,
@@ -1472,6 +1535,9 @@ export class HudView {
         lastWaver: null,
         lastAway: false,
         lastTargeted: null,
+        lastFrost: null,
+        lastFrostShown: null,
+        lastFrozen: null,
       });
     }
     for (let i = 0; i < this.enemyMarkers.length; i++) {
@@ -1522,6 +1588,30 @@ export class HudView {
       if (e.wavering !== ref.lastWaver) {
         ref.el.classList.toggle('is-wavering', e.wavering);
         ref.lastWaver = e.wavering;
+      }
+      const frostRaw = (e as HudEnemyExt).frost;
+      const hasFrost = typeof frostRaw === 'number' && Number.isFinite(frostRaw);
+      if (hasFrost !== ref.lastFrostShown) {
+        ref.frost.classList.toggle('is-on', hasFrost);
+        ref.lastFrostShown = hasFrost;
+        ref.lastFrost = null;
+      }
+      if (hasFrost) {
+        const n = Math.max(0, Math.min(FROST_PIP_COUNT, Math.floor(frostRaw)));
+        if (n !== ref.lastFrost) {
+          for (let k = 0; k < ref.frostPips.length; k++) ref.frostPips[k].classList.toggle('is-lit', k < n);
+          ref.frost.dataset.marks = String(n);
+          ref.frost.setAttribute('aria-label', n > 0 ? `Frost: ${FROST_NAMES[n]}` : 'Frost: none');
+          ref.lastFrost = n;
+        }
+      }
+      const frozenRaw = (e as HudEnemyExt).frozen;
+      const frozen =
+        typeof frozenRaw === 'number' && Number.isFinite(frozenRaw) ? Math.max(0, Math.min(1, frozenRaw)) : null;
+      if (frozen !== ref.lastFrozen) {
+        ref.el.classList.toggle('is-frozen', frozen !== null);
+        if (frozen !== null) ref.freezeRing.style.strokeDashoffset = (100 - frozen * 100).toFixed(1);
+        ref.lastFrozen = frozen;
       }
     }
   }
@@ -1639,6 +1729,102 @@ export class HudView {
     const bossName = this.bossNameEl.textContent || 'Boss';
     this.bossTrack.setAttribute('aria-label', `${bossName} health, ${plateLabel}`);
     this.bossPlatesEl.setAttribute('aria-label', `Armour: ${plateLabel}`);
+  }
+
+  private buildCrownPip(): HTMLElement {
+    const pip = document.createElement('span');
+    pip.className = 'crown-pip';
+    pip.innerHTML = `<svg viewBox="0 0 16 24" aria-hidden="true">
+      <path class="crown-glow" d="M8 1.2 12.7 6.4 11 20.5H5L3.3 6.4z"/>
+      <path class="crown-point" d="M8 1.2 12.6 6.4 10.9 20.4H5.1L3.4 6.4z" stroke-linejoin="round"/>
+      <path class="crown-ridge" d="M8 1.7v18.5M3.9 7.1l4.1 2.5 4.1-2.5" fill="none" stroke-linejoin="round"/>
+      <path class="crown-crack" d="M8 4.4 6.6 8.2l2.2 2.3-1.5 3.8 1.8 2.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`;
+    return pip;
+  }
+
+  /** The Queen's crown: three crown-point pips that crack on a hit and grow back whole. */
+  private updateBossCrown(crown: { left: number; total: number } | undefined): void {
+    if (!crown) {
+      if (!this.bossCrownEl.hidden) this.bossCrownEl.hidden = true;
+      if (this.lastCrownTotal !== -1) {
+        for (const t of this.crownTimers) window.clearTimeout(t);
+        this.crownTimers = [];
+        this.crownEls = [];
+        this.bossCrownPipsEl.innerHTML = '';
+        this.lastCrownTotal = -1;
+        this.lastCrownLeft = -1;
+      }
+      return;
+    }
+    const total = Math.max(1, Math.round(crown.total));
+    const left = Math.max(0, Math.min(total, Math.round(crown.left)));
+    if (total !== this.lastCrownTotal) {
+      for (const t of this.crownTimers) window.clearTimeout(t);
+      this.crownTimers = [];
+      this.bossCrownPipsEl.innerHTML = '';
+      this.crownEls = [];
+      for (let i = 0; i < total; i++) {
+        const pip = this.buildCrownPip();
+        this.bossCrownPipsEl.appendChild(pip);
+        this.crownEls.push(pip);
+      }
+      this.lastCrownTotal = total;
+      this.lastCrownLeft = -1;
+    }
+    this.bossCrownEl.hidden = false;
+    const prevLeft = this.lastCrownLeft;
+    for (let i = 0; i < this.crownEls.length; i++) {
+      const pip = this.crownEls[i];
+      const broken = i >= left;
+      pip.classList.toggle('is-broken', broken);
+      pip.dataset.state = broken ? 'broken' : 'whole';
+    }
+    if (prevLeft >= 0 && left < prevLeft) {
+      for (let i = left; i < Math.min(prevLeft, this.crownEls.length); i++) {
+        const pip = this.crownEls[i];
+        pip.classList.remove('is-cracking', 'is-refilled');
+        void pip.offsetWidth;
+        pip.classList.add('is-cracking');
+        if (!this.reduced) {
+          pip.animate(
+            [
+              { transform: 'translate(0,0) rotate(0deg) scale(1)' },
+              { transform: 'translate(-2px,1px) rotate(-12deg) scale(1.2)', offset: 0.22 },
+              { transform: 'translate(2px,0) rotate(9deg) scale(0.94)', offset: 0.5 },
+              { transform: 'translate(0,0) rotate(0deg) scale(1)' },
+            ],
+            { duration: 400, easing: 'ease-out' }
+          );
+        }
+        const timer = window.setTimeout(() => pip.classList.remove('is-cracking'), 480);
+        this.crownTimers.push(timer);
+      }
+    } else if (prevLeft >= 0 && left > prevLeft) {
+      for (let i = prevLeft; i < Math.min(left, this.crownEls.length); i++) {
+        const pip = this.crownEls[i];
+        pip.classList.remove('is-refilled', 'is-cracking');
+        void pip.offsetWidth;
+        pip.classList.add('is-refilled');
+        if (!this.reduced) {
+          pip.animate(
+            [
+              { transform: 'scale(0.65)', opacity: 0.4 },
+              { transform: 'scale(1.22)', opacity: 1, offset: 0.55 },
+              { transform: 'scale(1)', opacity: 1 },
+            ],
+            { duration: 360, easing: 'cubic-bezier(.34,1.56,.64,1)' }
+          );
+        }
+        const timer = window.setTimeout(() => pip.classList.remove('is-refilled'), 440);
+        this.crownTimers.push(timer);
+      }
+    }
+    this.lastCrownLeft = left;
+    const label = `Crown: ${left} of ${total} points whole`;
+    const bossName = this.bossNameEl.textContent || 'Boss';
+    this.bossTrack.setAttribute('aria-label', `${bossName} health, ${label}`);
+    this.bossCrownEl.setAttribute('aria-label', label);
   }
 
   private syncTouchTameButton(): void {
