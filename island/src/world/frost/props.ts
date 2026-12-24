@@ -1,7 +1,5 @@
 import * as THREE from 'three';
 import {
-  BRIDGE_WIDTH,
-  FROST_BRIDGES,
   FROST_ECHO,
   FROST_ISLET_DEFS,
   FROST_LANDMARK_COLLIDERS,
@@ -15,8 +13,9 @@ import {
 } from './layout.ts';
 import type { FrostIsletDef } from './layout.ts';
 import { createFrostToonMaterial } from './toon.ts';
-import { FROST_UNIFORMS, frostBloomUniformDecl, frostFunctions, frostNoiseGLSL, glslHex } from './uniforms.ts';
+import { FROST_UNIFORMS, frostNoiseGLSL, glslHex } from './uniforms.ts';
 import { mulberry32 } from '../noise.ts';
+import { rimPieces } from './rim.ts';
 
 export interface FrostPropsView {
   root: THREE.Group;
@@ -173,7 +172,7 @@ function pushPrism(
     tz = dz / len;
   const vertical = Math.abs(ty) > 0.92;
   let sx = vertical ? 1 : -tz;
-  let sy = 0;
+  const sy = 0;
   let sz = vertical ? 0 : tx;
   const sl = Math.hypot(sx, sy, sz) || 1;
   sx /= sl;
@@ -299,8 +298,8 @@ function pushTube(
     ty = dy / len,
     tz = dz / len;
   let sx = 1,
-    sy = 0,
     sz = 0;
+  const sy = 0;
   if (Math.abs(tx) > 0.9) {
     sx = 0;
     sz = 1;
@@ -332,41 +331,118 @@ function pushTube(
   }
 }
 
-function pushRing(
+function pushArchFan(
   buf: PropBuf,
   cx: number,
   cy: number,
   cz: number,
   radius: number,
-  tubeR: number,
-  colorHex: number,
+  flatDir: number,
+  color: THREE.Color,
   glow = 0,
-  segs = 14,
-  sides = 5
+  segs = 12
 ): void {
-  const base = col(colorHex);
-  const loops: V3[][] = [];
-  for (let i = 0; i <= segs; i++) {
-    const a = (i / segs) * Math.PI * 2;
-    const px = cx + Math.cos(a) * radius;
-    const pz = cz + Math.sin(a) * radius;
-    const ring: V3[] = [];
-    for (let s = 0; s < sides; s++) {
-      const b = (s / sides) * Math.PI * 2;
-      ring.push([
-        px + Math.cos(a) * Math.cos(b) * tubeR,
-        cy + Math.sin(b) * tubeR,
-        pz + Math.sin(a) * Math.cos(b) * tubeR,
-      ]);
-    }
-    loops.push(ring);
+  const center: V3 = [cx, cy, cz];
+  void flatDir;
+  for (let k = 0; k < segs; k++) {
+    const a0 = (k / segs) * Math.PI;
+    const a1 = ((k + 1) / segs) * Math.PI;
+    const p0: V3 = [cx + Math.cos(a0) * radius, cy + Math.sin(a0) * radius, cz];
+    const p1: V3 = [cx + Math.cos(a1) * radius, cy + Math.sin(a1) * radius, cz];
+    pushTri(buf, center, p0, p1, color, glow);
+    pushTri(buf, center, p1, p0, color, glow);
   }
-  for (let i = 0; i < segs; i++) {
-    for (let s = 0; s < sides; s++) {
-      const s1 = (s + 1) % sides;
-      const c = base.clone().multiplyScalar(0.82 + 0.24 * Math.sin(i * 1.3 + s * 1.9));
-      pushQuad(buf, loops[i]![s]!, loops[i]![s1]!, loops[i + 1]![s1]!, loops[i + 1]![s]!, c, glow);
+}
+
+function pushRimShelf(
+  ice: PropBuf,
+  cx: number,
+  cz: number,
+  ox: number,
+  oz: number,
+  halfW: number,
+  reach: number,
+  seed: number,
+  rnd: () => number,
+  front: boolean
+): void {
+  const tx = -oz;
+  const tz = ox;
+  const rows = 2;
+  const cols = 3;
+  const topY = front ? 0.045 : 0.085;
+  const deep = new THREE.Color(0x2f78a4);
+  const mid = new THREE.Color(0x4fa6cc);
+  const pale = new THREE.Color(0x8fd2ea);
+  const snow = new THREE.Color(0xdcecf8);
+  const grid: V3[][] = [];
+  for (let r = 0; r <= rows; r++) {
+    const row: V3[] = [];
+    const tz0 = -0.22 + (reach + 0.22) * (r / rows);
+    for (let c = 0; c <= cols; c++) {
+      const s = c / cols - 0.5;
+      const jx = s * halfW * 1.75 + (rnd() - 0.5) * 0.12;
+      const jz = tz0 + (rnd() - 0.5) * 0.16;
+      const edge = 1 - Math.pow(Math.abs(s) * 2, 2.2);
+      const y = topY * (0.55 + 0.45 * edge) + (rnd() - 0.5) * 0.05 - (r > 0 ? 0.03 * s * s : 0);
+      row.push([cx + tx * jx + ox * jz, y, cz + tz * jx + oz * jz]);
     }
+    grid.push(row);
+  }
+  const bottom: V3[][] = [];
+  for (let r = 0; r <= rows; r++) {
+    const row: V3[] = [];
+    const tz0 = -0.22 + (reach + 0.22) * (r / rows);
+    for (let c = 0; c <= cols; c++) {
+      const s = c / cols - 0.5;
+      const jx = s * halfW * 1.55;
+      const by = r === 0 ? -0.3 : -0.42 - 0.1 * (1 - Math.abs(s) * 2);
+      row.push([cx + tx * jx + ox * tz0, by, cz + tz * jx + oz * tz0]);
+    }
+    bottom.push(row);
+  }
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const a = grid[r]![c]!;
+      const b = grid[r]![c + 1]!;
+      const d = grid[r + 1]![c]!;
+      const e = grid[r + 1]![c + 1]!;
+      const topC = pale.clone().lerp(snow, Math.max(0, Math.sin(c * 2.3 + r * 1.7 + seed * 9)) * 0.55);
+      pushQuad(ice, a, d, e, b, topC);
+      const ba = bottom[r]![c]!;
+      const bb = bottom[r]![c + 1]!;
+      const bd = bottom[r + 1]![c]!;
+      const be = bottom[r + 1]![c + 1]!;
+      pushQuad(ice, a, d, bd, ba, mid.clone().lerp(deep, 0.3));
+      if (c === cols - 1) pushQuad(ice, b, e, be, bb, mid.clone().lerp(pale, 0.3));
+      if (c === 0) pushQuad(ice, a, ba, bd, d, mid.clone().lerp(deep, 0.5));
+    }
+  }
+  // icicles hanging from the outer lip
+  const nIc = front ? 4 : 5 + (rnd() < 0.5 ? 1 : 0);
+  for (let k = 0; k < nIc; k++) {
+    const s = (k + 0.5) / nIc - 0.5;
+    const lx = s * halfW * 1.5 + (rnd() - 0.5) * 0.1;
+    const lz = front ? reach * 0.92 : reach * (0.86 + rnd() * 0.14);
+    const px = cx + tx * lx + ox * lz;
+    const pz = cz + tz * lx + oz * lz;
+    const len = 0.45 + rnd() * (front ? 0.75 : 1.15);
+    const yTop = -0.16 + (rnd() - 0.5) * 0.08;
+    pushPrism(
+      ice,
+      px,
+      yTop,
+      pz,
+      px + (rnd() - 0.5) * 0.06,
+      yTop - len,
+      pz + (rnd() - 0.5) * 0.06,
+      0.065 + rnd() * 0.05,
+      0.012,
+      5,
+      0x7fb6dc,
+      0xdcf2fe,
+      seed * 3 + k * 1.3
+    );
   }
 }
 
@@ -536,22 +612,25 @@ function buildShrine(buf: PropBuf): void {
   const bp = framePoint(f, 0, 2.46, 0.94);
   pushTube(buf, bp[0], bp[1] + 0.18, bp[2], bp[0], bp[1] - 0.1, bp[2], 0.035, 5, 0x8a7054);
   pushPrism(buf, bp[0], bp[1] - 0.1, bp[2], bp[0], bp[1] - 0.54, bp[2], 0.15, 0.32, 8, copper, copperLight, 2.1, 0.12);
+  // verdigris patina band on the copper bell
   pushPrism(
     buf,
     bp[0],
-    bp[1] - 0.54,
+    bp[1] - 0.27,
     bp[2],
     bp[0],
-    bp[1] - 0.65,
+    bp[1] - 0.42,
     bp[2],
-    0.32,
-    0.35,
+    0.235,
+    0.288,
     8,
-    0x9a6036,
-    copperLight,
-    3.2,
-    0.12
+    0x4f9e8c,
+    0x8ad2be,
+    3.6,
+    0.14
   );
+  // warm highlight along the flared lip
+  pushPrism(buf, bp[0], bp[1] - 0.54, bp[2], bp[0], bp[1] - 0.65, bp[2], 0.32, 0.35, 8, 0xd89a58, 0xffd28c, 3.2, 0.26);
   pushPrism(buf, bp[0], bp[1] - 0.65, bp[2], bp[0], bp[1] - 0.79, bp[2], 0.055, 0.03, 5, 0x6c6c7c, 0x9a9aa8, 4.1);
   // stone lanterns flanking the steps
   for (const sx of [-1.35, 1.35]) {
@@ -561,13 +640,24 @@ function buildShrine(buf: PropBuf): void {
     pushBox(buf, lp[0], 0.87, lp[2], f.a, 0.27, 0.075, 0.27, shade(stoneLight, 1.05), stoneDark);
     pushBox(buf, lp[0], 0.97, lp[2], f.a, 0.23, 0.05, 0.23, col(snowHi), col(snow));
   }
-  // snow on the roof shoulders and lichen crust
-  const rnd = mulberry32(6632);
-  for (let k = 0; k < 5; k++) {
-    const a = rnd() * Math.PI * 2;
-    const rr = 0.6 + rnd() * 1.3;
-    const p = framePoint(f, Math.cos(a) * rr, 0.28, Math.sin(a) * rr * 0.8);
-    pushRock(buf, p[0], p[1], p[2], 0.3 + rnd() * 0.2, 0.16, 0.28, k * 1.9, 0xd88642, 0xf0b064);
+  // thick rounded snow cap over the roof and soft shoulders
+  const capP = framePoint(f, 0, 3.6, 0);
+  pushRock(buf, capP[0], capP[1] + 0.04, capP[2], 1.2, 0.3, 0.98, 5.4, snow, snowHi);
+  pushRock(buf, capP[0], capP[1] + 0.24, capP[2], 0.84, 0.26, 0.7, 2.2, snowHi, 0xf8fbff);
+  for (const [ox, oz, rr] of [
+    [-0.58, 0.6, 0.44],
+    [0.58, 0.6, 0.42],
+    [-0.5, -0.56, 0.4],
+    [0.5, -0.56, 0.42],
+  ] as const) {
+    const sp = framePoint(f, ox, 0, oz);
+    pushRock(buf, sp[0], 2.94, sp[2], rr, 0.22, rr * 0.9, ox * 3 + oz, snow, snowHi);
+  }
+  // pale lichen rosettes at the stone base instead of orange stains
+  for (let k = 0; k < 4; k++) {
+    const a = 0.5 + k * 1.6;
+    const p = framePoint(f, Math.cos(a) * 1.9, 0.08, Math.sin(a) * 1.5);
+    pushRock(buf, p[0], p[1], p[2], 0.11, 0.035, 0.1, k * 1.9, 0xd8c488, 0xf0e2b2);
   }
   // wooden flag poles at the sides of the shrine
   for (const sx of [-1, 1]) {
@@ -656,20 +746,20 @@ function buildBellsFrames(buf: PropBuf): void {
   }
 }
 
-function buildWaterfallCliff(buf: PropBuf, quality: 'high' | 'low'): void {
+function buildWaterfallCliff(buf: PropBuf, iceBuf: PropBuf, quality: 'high' | 'low'): void {
   const w = FROST_LANDMARKS.waterfall;
   const f: Frame = { x: w.x, y: 0, z: w.z, a: w.angle };
   const rnd = mulberry32(8851);
-  const rock = 0x5f6e96;
-  const rockDark = 0x43517a;
-  const rockLight = 0x8090b4;
-  const snow = 0xdbe6f4;
-  const snowHi = 0xf2f6fd;
-  // huge cliff wall behind the fall, jagged shoulders
+  const rock = 0x56508a;
+  const rockDark = 0x383466;
+  const rockLight = 0x736aa8;
+  const snow = 0xd6e2f2;
+  const snowHi = 0xf0f6fe;
+  // slate cliff wall behind the fall, jagged shoulders
   for (let k = 0; k < 11; k++) {
     const lx = -9.2 + k * (18.4 / 10);
-    const h = w.height * (0.66 + 0.24 * Math.sin(k * 1.27 + 0.5) + 0.09 * rnd());
-    const z = -2.4 - rnd() * 1.1;
+    const h = w.height * (0.7 + 0.24 * Math.sin(k * 1.27 + 0.5) + 0.09 * rnd());
+    const z = -2.6 - rnd() * 1.1;
     const p = framePoint(f, lx, 0, z);
     pushPrism(
       buf,
@@ -679,133 +769,220 @@ function buildWaterfallCliff(buf: PropBuf, quality: 'high' | 'low'): void {
       p[0] + (rnd() - 0.5) * 1.2,
       h,
       p[2],
-      2.1 + rnd() * 0.6,
-      1.1 + rnd() * 0.42,
+      2.2 + rnd() * 0.6,
+      1.15 + rnd() * 0.42,
       7,
       rockDark,
       rock,
       k * 1.3
     );
     const capP = framePoint(f, lx, h, z);
-    pushRock(buf, capP[0], capP[1] + 0.1, capP[2], 1.7, 0.5, 1.4, k * 2.1, snow, snowHi);
+    pushRock(buf, capP[0], capP[1] + 0.1, capP[2], 1.8, 0.55, 1.5, k * 2.1, snow, snowHi);
   }
   for (const sx of [-1, 1]) {
-    const p = framePoint(f, sx * (w.width * 0.5 + 2.7), 0, -0.6);
-    pushPrism(buf, p[0], -5.5, p[2], p[0] + sx * 0.4, w.height * 0.44, p[2], 2.9, 1.2, 7, rock, rockLight, sx * 2.2);
-    pushRock(buf, p[0] + sx * 0.4, w.height * 0.44 + 0.2, p[2], 2.3, 0.65, 1.9, sx * 3.4, snow, snowHi);
-    // icicle teeth along the cliff shoulders
-    for (let k = 0; k < 4; k++) {
-      const q = framePoint(f, sx * (w.width * 0.5 + 0.5 + k * 0.6), w.height * (0.34 - k * 0.03), 0.4);
+    const p = framePoint(f, sx * (w.width * 0.5 + 2.9), 0, -0.9);
+    pushPrism(buf, p[0], -5.5, p[2], p[0] + sx * 0.4, w.height * 0.5, p[2], 3.0, 1.25, 7, rock, rockLight, sx * 2.2);
+    pushRock(buf, p[0] + sx * 0.4, w.height * 0.5 + 0.2, p[2], 2.4, 0.7, 2.0, sx * 3.4, snow, snowHi);
+    // ice shoulder buttresses
+    const q = framePoint(f, sx * (w.width * 0.5 + 0.9), 0, -0.5);
+    pushPrism(
+      iceBuf,
+      q[0],
+      -1.0,
+      q[2],
+      q[0] + sx * 0.3,
+      w.height * 0.72,
+      q[2],
+      1.1,
+      0.45,
+      6,
+      0x4a94bc,
+      0xc4e8f6,
+      sx * 1.7,
+      0.1
+    );
+    for (let k = 0; k < 5; k++) {
+      const ip = framePoint(f, sx * (w.width * 0.5 + 0.5 + k * 0.55), w.height * (0.4 - k * 0.04), 0.35);
       pushPrism(
-        buf,
-        q[0],
-        q[1],
-        q[2],
-        q[0],
-        q[1] - (1.4 + rnd() * 1.4),
-        q[2],
-        0.28,
+        iceBuf,
+        ip[0],
+        ip[1],
+        ip[2],
+        ip[0],
+        ip[1] - (1.1 + rnd() * 1.4),
+        ip[2],
+        0.24,
         0.02,
         5,
-        0x9fb6da,
-        0xd2e2f6,
-        k + sx
+        0x86bce0,
+        0xe2f4ff,
+        k + sx,
+        k < 2 ? 0.12 : 0
       );
     }
   }
-  // frozen icicle columns cascading over the cliff face
-  const columnCount = quality === 'high' ? 11 : 6;
-  for (let k = 0; k < columnCount; k++) {
-    const t = k / (columnCount - 1);
-    const xNorm = t * 2 - 1;
-    const lx = xNorm * (w.width * 0.5 - 0.35);
-    const colH = w.height * (0.62 + 0.2 * Math.sin(xNorm * 2.4 + k * 0.5) + rnd() * 0.08);
-    const rad = 0.42 + 0.24 * (1 - Math.abs(xNorm) * 0.55) + rnd() * 0.1;
-    const zBase = 1.05 + 0.35 * Math.cos(xNorm * 1.4) + (rnd() - 0.5) * 0.2;
-    // stacked segments from icy blue base to frosted lip
-    const segs = 3;
-    for (let s = 0; s < segs; s++) {
-      const y0 = (colH * s) / segs;
-      const y1 = (colH * (s + 1)) / segs;
-      const rr0 = rad * (1.06 - 0.12 * s);
-      const rr1 = rad * (0.98 - 0.12 * s);
-      const pA = framePoint(f, lx + (rnd() - 0.5) * 0.08, 0, zBase - 0.06 * s);
-      const pB = framePoint(f, lx + (rnd() - 0.5) * 0.08, 0, zBase - 0.06 * s);
-      const c0 = s === 0 ? 0x6a8ec4 : s === 1 ? 0x93b4de : 0xc2d8f2;
-      const c1 = s === 0 ? 0x86a8d6 : s === 1 ? 0xb4cdea : 0xe2eefc;
-      pushPrism(buf, pA[0], y0 - 0.15, pA[2], pB[0], y1, pB[2], rr0, rr1, 7, c0, c1, k * 1.7 + s * 0.6);
-    }
-    // icicle tip hanging at the foot
-    const tipP = framePoint(f, lx, 0, zBase);
-    const tipLen = 0.35 + rnd() * 0.55;
+  // icicle fringe hanging from the lip of the curtain
+  const fringe = quality === 'high' ? 15 : 9;
+  const topY = w.height * 0.92;
+  for (let k = 0; k < fringe; k++) {
+    const t = (k + 0.5) / fringe;
+    const xn = t * 2 - 1;
+    const lx = xn * (w.width * 0.5 - 0.4);
+    const p = framePoint(f, lx, 0, 0.95 - 0.8 * xn * xn);
+    const len = 0.65 + 0.9 * Math.abs(Math.sin(k * 2.13 + 0.7)) + rnd() * 0.3;
+    const yTop = topY - 0.32 * xn * xn - 0.12;
     pushPrism(
-      buf,
-      tipP[0],
-      0.28,
-      tipP[2],
-      tipP[0],
-      -0.15 - tipLen * 0.25,
-      tipP[2],
-      rad * 0.76,
-      0.08,
-      6,
-      0x6f92c8,
-      0x9cbae0,
-      k * 2.3
+      iceBuf,
+      p[0],
+      yTop,
+      p[2],
+      p[0] + (rnd() - 0.5) * 0.08,
+      yTop - len,
+      p[2] + 0.06,
+      0.13 + rnd() * 0.06,
+      0.016,
+      5,
+      0x7cb4da,
+      0xe2f6ff,
+      k * 1.7 + 0.3,
+      k % 3 === 0 ? 0.14 : 0
     );
-    // snow crown on top of the column
-    pushRock(buf, tipP[0], colH + 0.04, tipP[2], rad * 0.7, 0.16, rad * 0.58, k * 1.9, 0xc8d8ee, 0xe8f2fc);
+    // snow crown over each fringe root
+    pushRock(buf, p[0], yTop + 0.08, p[2] - 0.1, 0.34, 0.14, 0.26, k * 1.9, snowHi, snowHi);
   }
-  // ice cornice along the cliff lip
-  for (let k = 0; k < 6; k++) {
-    const p = framePoint(
-      f,
-      -w.width * 0.5 + 0.6 + k * ((w.width - 1.2) / 5),
-      w.height * 0.76,
-      0.85 + (rnd() - 0.5) * 0.35
+  // icicles and snowy rocks at the foot of the fall
+  for (let k = 0; k < (quality === 'high' ? 10 : 6); k++) {
+    const t = (k + 0.5) / (quality === 'high' ? 10 : 6);
+    const xn = t * 2 - 1;
+    const lx = xn * (w.width * 0.5 - 1.2) + (rnd() - 0.5) * 0.5;
+    const p = framePoint(f, lx, 0, 0.9 - 0.45 * xn * xn);
+    const len = 0.3 + rnd() * 0.55;
+    pushPrism(
+      iceBuf,
+      p[0],
+      0.24,
+      p[2],
+      p[0],
+      0.24 - len,
+      p[2],
+      0.11 + rnd() * 0.07,
+      0.02,
+      5,
+      0x74acd2,
+      0xd8f0fc,
+      k * 2.1 + 5
     );
-    pushRock(buf, p[0], p[1] + 0.12, p[2], 0.95, 0.26, 0.62, k * 2.7, 0xc6d6ee, 0xe4eefc);
   }
-  // snow boulders at the base of the cliff
-  for (let k = 0; k < 6; k++) {
-    const p = framePoint(f, -6 + k * 2.4, 0, -0.6 + (rnd() - 0.5) * 0.8);
-    pushRock(buf, p[0], 0.15, p[2], 1.1 + rnd() * 0.5, 0.45 + rnd() * 0.25, 0.9, k * 2.3, snow, snowHi);
+  for (let k = 0; k < 7; k++) {
+    const p = framePoint(f, -7 + k * 2.2, 0, -0.2 + (rnd() - 0.5) * 0.8);
+    pushRock(buf, p[0], 0.16, p[2], 1.1 + rnd() * 0.5, 0.46 + rnd() * 0.25, 0.9, k * 2.3, snow, snowHi);
   }
-  // posts flanking the fall
+  // old posts flanking the fall with snow caps
   for (const sx of [-1, 1]) {
-    const p0 = framePoint(f, sx * (w.width * 0.5 + 2.0), 0, 1.3);
-    pushPrism(buf, p0[0], 0, p0[2], p0[0], 3.9, p0[2], 0.15, 0.1, 6, 0x6b4d3c, 0x8d6a4d, sx * 4.4);
+    const p0 = framePoint(f, sx * (w.width * 0.5 + 2.0), 0, 1.6);
+    pushPrism(buf, p0[0], 0, p0[2], p0[0], 3.9, p0[2], 0.15, 0.1, 6, 0x5c4a3c, 0x8d6a4d, sx * 4.4);
     pushPrism(buf, p0[0], 3.9, p0[2], p0[0], 4.12, p0[2], 0.17, 0.03, 6, snowHi, snowHi, sx * 2.4);
   }
 }
 
-function buildPalace(buf: PropBuf, quality: 'high' | 'low'): void {
+function buildPalace(ice: PropBuf, buf: PropBuf, quality: 'high' | 'low'): void {
   const p = FROST_LANDMARKS.palace;
   const f: Frame = { x: p.x, y: 0, z: p.z, a: p.angle };
-  const ice = 0x9abae6;
-  const iceLight = 0xcfe0f8;
-  const icePale = 0xecf3fe;
-  const iceDeep = 0x5377b2;
-  const snow = 0xc6d8ef;
-  const snowHi = 0xeaf3fe;
-  const windowGlow = 0xffd27a;
-  const windowCool = 0xa8e2ff;
   const rnd = mulberry32(7711);
+  const deep = 0x3d7aaa;
+  const mid = 0x69acd0;
+  const light = 0xa2d8ec;
+  const pale = 0xd4eefa;
+  const snow = 0xd2dfef;
+  const snowHi = 0xf2f8ff;
+  const warm = 0xffc66c;
+  const warmDeep = 0xff9c56;
+  const cool = 0x9fe4ff;
 
-  // foundation and approach
-  pushBoxF(buf, f, 0, 0.25, 0, 8.2, 0.25, 4.8, shade(ice, 0.95), shade(iceDeep, 0.86));
-  pushBoxF(buf, f, 0, 0.85, 0, 7.4, 0.38, 4.2, shade(iceLight, 0.98), shade(ice, 0.86));
-  pushBoxF(buf, f, 0, 1.36, 0, 6.6, 0.16, 3.6, shade(ice, 1.12), shade(iceDeep, 0.95));
-  // glowing doorway at the foot of the central tower
-  pushBoxF(buf, f, 0, 2.1, 4.0, 0.72, 0.85, 0.12, col(0xffd27a), col(0xffb050), 1.2);
-  pushBoxF(buf, f, 0, 2.98, 4.05, 0.95, 0.12, 0.16, col(icePale), col(iceLight));
-  // stairs descending toward the court
-  for (let k = 0; k < 3; k++) {
-    pushBoxF(buf, f, 0, 0.36 - k * 0.12, 4.5 + k * 0.55, 2.2, 0.14, 0.35, shade(iceLight, 1.0), shade(iceDeep, 0.95));
-    pushBoxF(buf, f, 0, 0.5 - k * 0.12, 4.5 + k * 0.55, 2.26, 0.04, 0.1, col(snowHi), col(snow));
+  const local = (lx: number, ly: number, lz: number): V3 => framePoint(f, lx, ly, lz);
+
+  // stepped ice plinth, kept inside the palace collider footprint
+  pushBoxF(ice, f, 0, 0.21, 0.0, 8.3, 0.21, 1.6, col(pale), col(light));
+  pushBoxF(ice, f, 0, 0.55, -0.18, 7.0, 0.13, 1.36, col(light), col(mid));
+  pushBoxF(buf, f, 0, 0.7, -0.18, 6.86, 0.03, 1.26, col(snowHi), col(snow));
+
+  // wide low stair: four broad steps rising to the court front
+  for (let k = 0; k < 4; k++) {
+    const topY = 0.16 + k * 0.16;
+    const lz = 2.68 - k * 0.3;
+    const hw = 5.15 - k * 0.16;
+    pushBoxF(ice, f, 0, topY * 0.5, lz, hw, topY * 0.5, 0.165, col(pale), col(light));
+    pushBoxF(buf, f, 0, topY + 0.018, lz, hw - 0.14, 0.026, 0.1, col(snowHi), col(snow));
+  }
+  for (const sx of [-1, 1]) {
+    pushBoxF(ice, f, sx * 5.75, 0.34, 2.1, 0.46, 0.34, 0.86, col(light), col(deep));
+    pushBoxF(buf, f, sx * 5.75, 0.72, 2.1, 0.52, 0.1, 0.9, col(snowHi), col(snow));
+    const np = local(sx * 5.75, 0, 2.85);
+    pushRock(buf, np[0], 0.34, np[2], 0.52, 0.26, 0.46, sx * 2.2, snow, snowHi);
+    pushPrism(ice, np[0], 0.4, np[2], np[0], 1.55, np[2], 0.22, 0.12, 6, light, pale, sx * 1.5 + 2, 0.18);
   }
 
-  const tower = (
+  // front facade wall
+  pushBoxF(ice, f, 0, 2.38, -0.7, 6.5, 1.68, 1.42, col(light), col(mid));
+  pushBoxF(ice, f, 0, 4.1, -0.72, 6.72, 0.18, 1.5, col(pale), col(light));
+  pushBoxF(buf, f, 0, 4.32, -0.75, 6.56, 0.07, 1.44, col(snowHi), col(snow));
+  // central gable panel carrying the rose window
+  pushBoxF(ice, f, 0, 4.62, -0.3, 1.72, 0.68, 1.0, col(light), col(mid));
+  pushBoxF(ice, f, 0, 5.38, -0.35, 1.05, 0.2, 0.85, col(pale), col(light));
+  pushBoxF(buf, f, 0, 5.58, -0.35, 1.12, 0.06, 0.88, col(snowHi), col(snow));
+  const fin = local(0, 0, -0.35);
+  pushPrism(ice, fin[0], 5.58, fin[2], fin[0], 8.0, fin[2], 0.28, 0.025, 6, pale, 0xecfaff, 4.4, 0.3);
+
+  // glowing doorway with arched head on the facade front
+  const doorZ = 0.76;
+  pushBoxF(ice, f, 0, 1.4, doorZ, 0.64, 0.72, 0.05, col(warm), col(warmDeep), 1.4);
+  const archC = local(0, 2.12, doorZ);
+  pushArchFan(ice, archC[0], archC[1], archC[2], 0.64, 1, col(warm), 1.4, 12);
+  for (const sx of [-1, 1]) {
+    pushBoxF(ice, f, sx * 1.06, 1.72, doorZ + 0.05, 0.22, 1.04, 0.18, col(light), col(deep));
+    const cp = local(sx * 1.06, 2.82, doorZ + 0.05);
+    pushRock(buf, cp[0], cp[1], cp[2], 0.3, 0.13, 0.28, sx * 1.3, snowHi, snowHi);
+    pushBoxF(ice, f, sx * 1.56, 2.1, doorZ + 0.02, 0.14, 0.72, 0.12, col(pale), col(mid), 0.14);
+  }
+
+  // fluted ice pilasters, narrow glowing lights and rime icicles across the facade
+  for (let k = -5; k <= 5; k++) {
+    const lx = k * 1.18;
+    if (Math.abs(lx) < 1.75) continue;
+    pushBoxF(ice, f, lx, 2.36, 0.75, 0.16, 1.62, 0.1, col(pale), col(light), 0.08);
+    if (Math.abs(lx) > 2.1) {
+      const wx = lx + 0.59;
+      pushBoxF(ice, f, wx, 2.7, 0.74, 0.14, 0.42, 0.04, col(warm), col(warmDeep), 1.3);
+    }
+  }
+  for (let k = 0; k < (quality === 'high' ? 24 : 14); k++) {
+    const lx = -6.4 + (k + 0.5) * (12.8 / (quality === 'high' ? 24 : 14));
+    const zz = 0.79 + (rnd() - 0.5) * 0.06;
+    const pp = local(lx, 0, zz);
+    const len = 0.2 + rnd() * 0.34;
+    pushPrism(
+      ice,
+      pp[0],
+      4.06,
+      pp[2],
+      pp[0],
+      4.06 - len,
+      pp[2],
+      0.06 + rnd() * 0.03,
+      0.01,
+      5,
+      0x86bce0,
+      0xe2f4ff,
+      k * 1.3 + 2.1
+    );
+  }
+  // crenels and snow caps along the facade top
+  for (const k of [-2.9, -2.1, 2.1, 2.9]) {
+    pushBoxF(ice, f, k, 4.66, -0.7, 0.42, 0.34, 1.42, col(light), col(deep));
+    pushBoxF(buf, f, k, 5.04, -0.7, 0.48, 0.07, 1.46, col(snowHi), col(snow));
+  }
+
+  const spire = (
     lx: number,
     lz: number,
     baseY: number,
@@ -813,219 +990,160 @@ function buildPalace(buf: PropBuf, quality: 'high' | 'low'): void {
     r0: number,
     r1: number,
     seed: number,
-    spired: boolean
+    needle: number,
+    winRows: number
   ): void => {
-    const steps = height > 13 ? 4 : 3;
+    const tiers = Math.max(3, Math.round(height / 4.6));
     let y = baseY;
-    for (let s = 0; s < steps; s++) {
-      const segH = (height / steps) * (1.0 + 0.06 * s);
-      const rr0 = r0 + (r1 - r0) * (s / steps);
-      const rr1 = r0 + (r1 - r0) * ((s + 1) / steps);
-      const p0 = framePoint(f, lx, y, lz);
-      const p1 = framePoint(f, lx + (rnd() - 0.5) * 0.1, y + segH, lz + (rnd() - 0.5) * 0.1);
+    for (let t = 0; t < tiers; t++) {
+      const f0 = t / tiers;
+      const f1 = (t + 1) / tiers;
+      const rr0 = r0 + (r1 - r0) * f0;
+      const rr1 = r0 + (r1 - r0) * f1;
+      const segH = (height / tiers) * (1 + 0.05 * t);
+      const a0 = local(lx, y, lz);
+      const a1 = local(lx, y + segH, lz);
       pushPrism(
-        buf,
-        p0[0],
-        p0[1],
-        p0[2],
-        p1[0],
-        p1[1],
-        p1[2],
+        ice,
+        a0[0],
+        a0[1],
+        a0[2],
+        a1[0],
+        a1[1],
+        a1[2],
         rr0,
         rr1,
         8,
-        s % 2 === 0 ? ice : iceDeep,
-        iceLight,
-        seed + s
+        t % 2 === 0 ? mid : light,
+        pale,
+        seed + t,
+        0.1
       );
-      // ice collar
-      if (s > 0) {
-        const cp = framePoint(f, lx, y, lz);
-        pushBox(buf, cp[0], cp[1], cp[2], f.a, rr0 * 1.16, 0.2, rr0 * 1.16, col(snowHi), col(snow));
+      // organ-pipe collar ring at every tier
+      const cp0 = local(lx, y + segH - 0.34, lz);
+      const cp1 = local(lx, y + segH - 0.05, lz);
+      pushPrism(
+        ice,
+        cp0[0],
+        cp0[1],
+        cp0[2],
+        cp1[0],
+        cp1[1],
+        cp1[2],
+        rr1 * 1.22,
+        rr1 * 1.12,
+        8,
+        light,
+        pale,
+        seed + t + 0.4,
+        0.2
+      );
+      if (t > 0) {
+        const sp = local(lx, y + segH + 0.02, lz);
+        pushBox(buf, sp[0], y + segH + 0.02, sp[2], -f.a, rr1 * 1.06, 0.045, rr1 * 1.06, col(snowHi), col(snow));
       }
       y += segH;
     }
-    // glowing window slits around the shaft
-    const winCount = 6;
-    const winRows = height > 13 ? 4 : 3;
-    for (let row = 0; row < winRows; row++) {
-      const wy = baseY + height * (0.28 + 0.52 * (row / Math.max(1, winRows - 1)));
-      const rr = r0 + (r1 - r0) * ((wy - baseY) / height) + 0.03;
-      for (let k = 0; k < winCount; k++) {
-        if ((k + row + seed) % 2 === 0 && r0 < 1.3) continue;
-        const a = (k / winCount) * Math.PI * 2 + row * 0.35 + seed;
-        const wx = lx + Math.cos(a) * rr;
-        const wz = lz + Math.sin(a) * rr;
-        const wp = framePoint(f, wx, wy, wz);
-        const cool = (k + row + seed) % 3 === 0;
-        const cc = col(cool ? windowCool : windowGlow);
-        pushBoxF(buf, f, wx, wy, wz, 0.13, 0.58, 0.07, cc, cc, cool ? 1.15 : 1.5);
+    const topP = local(lx, y, lz);
+    pushRock(buf, topP[0], y + 0.06, topP[2], r1 * 1.28, 0.2, r1 * 1.28, seed, snow, snowHi);
+    if (needle > 0) {
+      const baseP = local(lx, y + 0.1, lz);
+      const tipP = local(lx, y + 0.1 + needle, lz);
+      pushPrism(
+        ice,
+        baseP[0],
+        baseP[1],
+        baseP[2],
+        tipP[0],
+        tipP[1],
+        tipP[2],
+        r1 * 1.08,
+        0.025,
+        6,
+        pale,
+        0xeafaff,
+        seed + 9,
+        0.22
+      );
+      for (let k = 0; k < 3; k++) {
+        const a = k * 2.094 + seed;
+        const q0 = local(lx + Math.cos(a) * r1 * 1.05, y + 0.15, lz + Math.sin(a) * r1 * 1.05);
+        const q1 = local(lx + Math.cos(a) * r1 * 0.75, y + 1.0 + r1 * 0.5, lz + Math.sin(a) * r1 * 0.75);
+        pushPrism(ice, q0[0], q0[1], q0[2], q1[0], q1[1], q1[2], r1 * 0.22, 0.018, 5, pale, 0xf2fcff, seed + k, 0.16);
       }
     }
-    // crown of icicles and snow
-    const topP = framePoint(f, lx, y, lz);
-    pushRock(buf, topP[0], topP[1] + 0.1, topP[2], r1 * 1.35, 0.35, r1 * 1.35, seed * 1.7, snow, snowHi);
-    if (spired) {
-      const spTop = framePoint(f, lx, y + (height > 13 ? 5.4 : 4.0), lz);
-      pushPrism(
-        buf,
-        topP[0],
-        topP[1] + 0.2,
-        topP[2],
-        spTop[0],
-        spTop[1],
-        spTop[2],
-        r1 * 1.1,
-        0.06,
-        6,
-        iceLight,
-        icePale,
-        seed + 4.2,
-        0.12
-      );
-      for (let k = 0; k < 4; k++) {
-        if (quality === 'low' && k > 1) break;
-        const a = k * 1.57 + seed;
-        const q0 = framePoint(f, lx + Math.cos(a) * r1 * 1.2, y + 0.2, lz + Math.sin(a) * r1 * 1.2);
-        const q1 = framePoint(f, lx + Math.cos(a) * r1 * 0.9, y + 1.5 + r1 * 0.4, lz + Math.sin(a) * r1 * 0.9);
-        pushPrism(buf, q0[0], q0[1], q0[2], q1[0], q1[1], q1[2], r1 * 0.28, 0.02, 5, iceLight, icePale, seed + k, 0.1);
+    // glowing window slits on the lower tiers facing the court
+    for (let row = 0; row < winRows; row++) {
+      const fy = baseY + height * (0.16 + 0.38 * (row / Math.max(1, winRows - 1)));
+      const rr = r0 + (r1 - r0) * ((fy - baseY) / height);
+      const count = row % 2 === 0 ? 3 : 2;
+      for (let k = 0; k < count; k++) {
+        const ang = (k / count - 0.5) * 1.7 + (row % 2 === 0 ? 0.25 : -0.2);
+        const wx = lx + Math.sin(ang) * rr * 0.92;
+        const wz = lz + Math.cos(ang) * rr * 0.92;
+        const coolWin = (k + row) % 3 === 0;
+        const cc = col(coolWin ? cool : warm);
+        pushBoxF(ice, f, wx, fy, wz, 0.09 + rr * 0.05, 0.34, 0.07, cc, cc, coolWin ? 1.15 : 1.5);
       }
     }
   };
 
-  // central spire tower
-  tower(0, -1.4, 1.4, 16.5, 2.35, 1.15, 1.3, true);
-  // flanking towers
-  tower(-6.4, -1.0, 1.1, 10.5, 1.35, 0.85, 2.7, true);
-  tower(6.4, -1.0, 1.1, 11.5, 1.35, 0.85, 4.1, true);
-  tower(-3.6, -2.4, 1.25, 13.0, 1.55, 0.88, 5.3, true);
-  tower(3.6, -2.4, 1.25, 14.2, 1.55, 0.88, 6.4, true);
+  // crescent of slender glowing spires behind the court, stepped like organ pipes
+  const crescent: [number, number, number, number, number, number, number][] = [
+    [-8.7, -0.9, 8.6, 0.8, 0.44, 3.4, 2],
+    [-6.1, -1.8, 12.4, 0.94, 0.48, 4.2, 3],
+    [-3.3, -2.3, 16.4, 1.04, 0.52, 4.8, 3],
+    [0.0, -2.5, 21.5, 1.2, 0.58, 5.6, 4],
+    [3.3, -2.3, 16.4, 1.04, 0.52, 4.8, 3],
+    [6.1, -1.8, 12.4, 0.94, 0.48, 4.2, 3],
+    [8.7, -0.9, 8.6, 0.8, 0.44, 3.4, 2],
+  ];
+  for (let k = 0; k < crescent.length; k++) {
+    if (quality === 'low' && (k === 0 || k === crescent.length - 1)) continue;
+    const [lx, lz, h, r0, r1, needle, rows] = crescent[k]!;
+    spire(lx, lz, 0.68, h, r0, r1, 1.3 + k * 1.9, needle, rows);
+  }
+  // gate towers flanking the doorway
+  spire(-2.72, -0.15, 0.68, 4.4, 0.7, 0.44, 12.4, 1.7, 2);
+  spire(2.72, -0.15, 0.68, 4.4, 0.7, 0.44, 15.6, 1.7, 2);
   if (quality === 'high') {
-    tower(-8.6, -2.8, 0.8, 7.5, 1.05, 0.7, 7.9, true);
-    tower(8.6, -2.8, 0.8, 8.2, 1.05, 0.7, 8.6, true);
+    spire(-6.6, 0.15, 0.68, 3.8, 0.58, 0.38, 18.2, 1.3, 2);
+    spire(6.6, 0.15, 0.68, 3.8, 0.58, 0.38, 20.4, 1.3, 2);
   }
-  // flying ice bridges between towers
-  for (const spec of [
-    [-5.0, 8.7, -1.7, 3.6, 0.22],
-    [5.0, 9.2, -1.7, 3.6, 0.22],
-    [-2.2, 11.8, -2.0, 2.6, 0.18],
-    [2.2, 12.4, -2.0, 2.6, 0.18],
+  // slender flying ice bridges between the inner spires
+  for (const [ax, ay, az, bx, by, bz] of [
+    [-6.1, 6.9, -1.8, -3.3, 8.4, -2.3],
+    [6.1, 6.9, -1.8, 3.3, 8.4, -2.3],
+    [-3.3, 9.3, -2.3, 0.0, 10.6, -2.5],
+    [3.3, 9.3, -2.3, 0.0, 10.6, -2.5],
   ] as const) {
-    const [lx, ly, lz, hx, hy] = spec;
-    pushBoxF(buf, f, lx, ly, lz, hx, hy, 0.35, col(icePale), col(ice), 0.08);
-    pushBoxF(buf, f, lx, ly + 0.26, lz, hx * 0.94, 0.06, 0.3, col(snowHi), col(snow));
+    const a = local(ax, ay, az);
+    const b = local(bx, by, bz);
+    pushPrism(ice, a[0], a[1], a[2], b[0], b[1], b[2], 0.13, 0.13, 4, pale, 0xeafaff, ax + az, 0.22);
   }
-  // ice crystal garden at the base
-  const crystalCount = quality === 'high' ? 12 : 6;
-  for (let k = 0; k < crystalCount; k++) {
+  // crystal garden on the plinth corners
+  const crystals = quality === 'high' ? 10 : 5;
+  for (let k = 0; k < crystals; k++) {
     const sx = k % 2 === 0 ? -1 : 1;
-    const lx = sx * (3.0 + (k % 5) * 1.3 + rnd() * 0.5);
-    const lz = 1.6 + rnd() * 2.2;
-    const h = 1.2 + rnd() * 2.2;
-    const p0 = framePoint(f, lx, 0, lz);
-    const p1 = framePoint(f, lx + (rnd() - 0.5) * 0.5, h, lz + (rnd() - 0.5) * 0.5);
-    pushPrism(
-      buf,
-      p0[0],
-      p0[1],
-      p0[2],
-      p1[0],
-      p1[1],
-      p1[2],
-      0.26 + rnd() * 0.14,
-      0.02,
-      6,
-      iceLight,
-      icePale,
-      k * 2.3,
-      0.14
-    );
+    const lx = sx * (6.0 + (k % 5) * 0.52 + rnd() * 0.3);
+    const lz = 0.1 + rnd() * 1.1;
+    const h = 0.8 + rnd() * 1.1;
+    const p0 = local(lx, 0.62, lz);
+    const p1 = local(lx + (rnd() - 0.5) * 0.3, 0.62 + h, lz + (rnd() - 0.5) * 0.28);
+    pushPrism(ice, p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], 0.17 + rnd() * 0.09, 0.02, 6, light, pale, k * 2.3, 0.18);
+    const bp = local(lx, 0.62, lz);
+    pushRock(buf, bp[0], 0.66, bp[2], 0.34, 0.1, 0.3, k * 1.7, snow, snowHi);
   }
-}
-
-function buildBridgePosts(buf: PropBuf): void {
-  const wood = 0x6b4d3c;
-  const woodLight = 0x8d6a4d;
-  const rope = 0x9a7e5e;
-  const snowHi = 0xeef4fc;
-  const snow = 0xd0dcee;
-  for (const b of FROST_BRIDGES) {
-    const ends = [
-      { x: b.startX - b.dirX * 0.35, z: b.startZ - b.dirZ * 0.35 },
-      { x: b.endX + b.dirX * 0.35, z: b.endZ + b.dirZ * 0.35 },
-    ];
-    for (const side of [-1, 1]) {
-      const pA = {
-        x: ends[0]!.x + b.nx * side * (BRIDGE_WIDTH * 0.5 + 0.34),
-        z: ends[0]!.z + b.nz * side * (BRIDGE_WIDTH * 0.5 + 0.34),
-      };
-      const pB = {
-        x: ends[1]!.x + b.nx * side * (BRIDGE_WIDTH * 0.5 + 0.34),
-        z: ends[1]!.z + b.nz * side * (BRIDGE_WIDTH * 0.5 + 0.34),
-      };
-      const h = 1.42;
-      const yaw = Math.atan2(b.dirZ, b.dirX);
-      pushPrism(
-        buf,
-        pA.x,
-        0,
-        pA.z,
-        pA.x + side * b.nx * 0.1,
-        h,
-        pA.z + side * b.nz * 0.1,
-        0.15,
-        0.115,
-        6,
-        wood,
-        woodLight,
-        b.index + side
-      );
-      pushPrism(
-        buf,
-        pB.x,
-        0,
-        pB.z,
-        pB.x + side * b.nx * 0.1,
-        h,
-        pB.z + side * b.nz * 0.1,
-        0.15,
-        0.115,
-        6,
-        wood,
-        woodLight,
-        b.index + side + 2.3
-      );
-      pushRock(buf, pA.x, h + 0.04, pA.z, 0.18, 0.08, 0.18, b.index + side, snow, snowHi);
-      pushRock(buf, pB.x, h + 0.04, pB.z, 0.18, 0.08, 0.18, b.index + side + 1, snow, snowHi);
-      // sagging side rope
-      const segs = 9;
-      let prevX = pA.x + side * b.nx * 0.1;
-      let prevZ = pA.z + side * b.nz * 0.1;
-      let prevY = h - 0.12;
-      for (let k = 1; k <= segs; k++) {
-        const t = k / segs;
-        const sag = Math.sin(t * Math.PI) * 0.45;
-        const x = pA.x + (pB.x - pA.x) * t + side * b.nx * 0.1;
-        const z = pA.z + (pB.z - pA.z) * t + side * b.nz * 0.1;
-        const y = h - 0.12 - sag;
-        pushTube(buf, prevX, prevY, prevZ, x, y, z, 0.026, 4, rope);
-        prevX = x;
-        prevY = y;
-        prevZ = z;
-      }
-      void yaw;
-    }
+  // snow banks hugging the base sides
+  for (const sx of [-1, 1]) {
+    const bp = local(sx * 7.1, 0, -0.2);
+    pushRock(buf, bp[0], 0.1, bp[2], 2.0, 0.24, 1.5, sx * 2.5, snow, snowHi);
   }
-}
-
-function appendScaled(dst: PropBuf, src: PropBuf, cx: number, cz: number, sx: number, sy: number): void {
-  const base = dst.pos.length / 3;
-  for (let i = 0; i < src.pos.length; i += 3) {
-    dst.pos.push(cx + (src.pos[i]! - cx) * sx, src.pos[i + 1]! * sy, cz + (src.pos[i + 2]! - cz) * sx);
+  // snow drifts on the stair cheeks and plinth edges
+  for (const sx of [-1, 1]) {
+    const bp = local(sx * 4.6, 0, 1.5);
+    pushRock(buf, bp[0], 0.14, bp[2], 0.8, 0.16, 0.5, sx * 4.1, snowHi, snowHi);
   }
-  for (let i = 0; i < src.col.length; i++) dst.col.push(src.col[i]!);
-  for (let i = 0; i < src.glow.length; i++) dst.glow.push(src.glow[i]!);
-  for (let i = 0; i < src.idx.length; i++) dst.idx.push(src.idx[i]! + base);
 }
 
 function buildArenaLanterns(buf: PropBuf): void {
@@ -1059,137 +1177,159 @@ function buildArenaLanterns(buf: PropBuf): void {
   }
 }
 
-function buildRocks(buf: PropBuf, quality: 'high' | 'low'): void {
+function buildRocks(buf: PropBuf, iceBuf: PropBuf, quality: 'high' | 'low'): void {
   const rnd = mulberry32(3389);
   for (const r of FROST_ROCKS) {
-    const h = r.r * (0.88 + rnd() * 0.18);
-    pushRock(buf, r.x, h * 0.52, r.z, r.r * 1.02, h, r.r * 0.92, r.x * 0.13 + r.z, 0x5e6c92, 0x8b99b8);
-    // snow cap
+    const h = r.r * (0.95 + rnd() * 0.2);
+    // dark blue-violet slate body
+    pushRock(buf, r.x, h * 0.48, r.z, r.r * 1.0, h, r.r * 0.9, r.x * 0.13 + r.z, 0x37325f, 0x5c5394);
+    // snow drift at the foot
     pushRock(
       buf,
-      r.x + (rnd() - 0.5) * 0.25,
-      h * 1.03,
-      r.z + (rnd() - 0.5) * 0.25,
-      r.r * 0.82,
-      h * 0.3,
-      r.r * 0.76,
+      r.x + (rnd() - 0.5) * 0.35,
+      0.03,
+      r.z + r.r * 0.55 + rnd() * 0.2,
+      r.r * 1.04,
+      0.13,
+      r.r * 0.78,
+      r.z * 0.2,
+      0xc6d4ec,
+      0xe6f0fb
+    );
+    // thick rounded snow cap overhanging the slate
+    pushRock(
+      buf,
+      r.x + (rnd() - 0.5) * 0.16,
+      h * 0.99,
+      r.z + (rnd() - 0.5) * 0.14,
+      r.r * 0.99,
+      h * 0.46,
+      r.r * 0.9,
       r.z * 0.11,
-      0xd6e2f2,
-      0xf0f5fd
+      0xd0dcee,
+      0xf2f7ff
     );
-    // orange lichen patch on the base
-    const la = rnd() * Math.PI * 2;
     pushRock(
       buf,
-      r.x + Math.cos(la) * r.r * 0.75,
-      0.12,
-      r.z + Math.sin(la) * r.r * 0.75,
-      r.r * 0.36,
-      0.08,
-      r.r * 0.3,
-      la,
-      0xd88642,
-      0xf2b05e
+      r.x + (rnd() - 0.5) * 0.26,
+      h * 1.16,
+      r.z + (rnd() - 0.5) * 0.2,
+      r.r * 0.62,
+      h * 0.3,
+      r.r * 0.58,
+      r.x * 0.2,
+      0xdde7f6,
+      0xf8fbff
     );
-    if (quality === 'high') {
-      for (let k = 0; k < 3; k++) {
-        const a = rnd() * Math.PI * 2;
-        pushPrism(
-          buf,
-          r.x + Math.cos(a) * r.r * 0.8,
-          0.1,
-          r.z + Math.sin(a) * r.r * 0.8,
-          r.x + Math.cos(a) * r.r * 0.82,
-          0.55 + rnd() * 0.25,
-          r.z + Math.sin(a) * r.r * 0.82,
-          0.09,
-          0.02,
-          5,
-          0xb8d0ee,
-          0xe4eefc,
-          k + r.x
-        );
-      }
+    // icicles hanging from the cap lip
+    const nIc = quality === 'high' ? 6 : 4;
+    for (let k = 0; k < nIc; k++) {
+      const a = (k / nIc) * Math.PI * 2 + rnd() * 0.6;
+      const rr = r.r * (0.72 + rnd() * 0.2);
+      const px = r.x + Math.cos(a) * rr;
+      const pz = r.z + Math.sin(a) * rr * 0.9;
+      const len = 0.3 + rnd() * 0.55;
+      pushPrism(
+        iceBuf,
+        px,
+        h * 0.86,
+        pz,
+        px + (rnd() - 0.5) * 0.05,
+        h * 0.86 - len,
+        pz + (rnd() - 0.5) * 0.05,
+        0.07 + rnd() * 0.04,
+        0.012,
+        5,
+        0x7db4da,
+        0xdcf4ff,
+        k * 1.7 + r.x
+      );
     }
   }
 }
 
-function buildRimChunks(buf: PropBuf, def: FrostIsletDef, quality: 'high' | 'low'): void {
+function buildRimChunks(buf: PropBuf, iceBuf: PropBuf, def: FrostIsletDef, quality: 'high' | 'low'): void {
   const rnd = mulberry32(6200 + def.index * 131);
-  const count = quality === 'high' ? 26 : 12;
-  const snow = 0xcdd9ec;
-  const snowHi = 0xe8f0fc;
-  const ice = 0x8ea6d0;
-  const iceHi = 0xb8cce8;
-  const bridgeHeads = FROST_BRIDGES.filter((b) => b.from === def.index || b.to === def.index).map((b) =>
-    b.from === def.index ? { x: b.startX, z: b.startZ } : { x: b.endX, z: b.endZ }
-  );
-  const landmarks: { x: number; z: number }[] = [];
-  if (def.index === 0) landmarks.push(FROST_LANDMARKS.gate);
-  if (def.index === 1) landmarks.push(FROST_LANDMARKS.shrine);
-  if (def.index === 2) landmarks.push(FROST_LANDMARKS.bells);
-  if (def.index === 3) landmarks.push(FROST_LANDMARKS.waterfall);
-  if (def.index === 4) landmarks.push(FROST_LANDMARKS.palace);
-  const placed: { x: number; z: number; r: number }[] = [];
-  for (let k = 0; k < count; k++) {
-    const a = (k / count) * Math.PI * 2 + (rnd() - 0.5) * 0.12;
-    const R = boundaryRadius(def.index, a) + 0.12 + rnd() * 0.42;
-    const x = def.x + Math.cos(a) * R;
-    const z = def.z + Math.sin(a) * R;
-    let skip = false;
-    for (const h of bridgeHeads) if (Math.hypot(x - h.x, z - h.z) < 2.3) skip = true;
-    for (const lm of landmarks) if (Math.hypot(x - lm.x, z - lm.z) < 4.2) skip = true;
-    for (const p of placed) if (Math.hypot(x - p.x, z - p.z) < p.r + 0.5) skip = true;
-    if (skip) continue;
-    const front = Math.sin(a) > -0.22;
-    const r = front ? 0.28 + rnd() * 0.34 : 0.42 + rnd() * 0.55;
-    placed.push({ x, z, r });
-    if (front) {
-      // low snow drifts and small ice shards on the camera side
-      const h = 0.18 + rnd() * 0.28;
-      pushRock(buf, x, h * 0.5, z, r * 1.5, h, r * 1.2, k * 1.7, snow, snowHi);
-      if (rnd() < 0.45) {
-        pushPrism(
+  for (const piece of rimPieces(def)) {
+    if (piece.kind === 3) continue;
+    const R = boundaryRadius(def.index, piece.mid);
+    const cx = def.x + Math.cos(piece.mid) * R;
+    const cz = def.z + Math.sin(piece.mid) * R;
+    const ox = Math.cos(piece.mid);
+    const oz = Math.sin(piece.mid);
+    const tx = -oz;
+    const tz = ox;
+    const span = (piece.a1 - piece.a0) * R;
+    const front = Math.sin(piece.mid) > 0.1;
+    if (piece.kind === 0) {
+      // soft snow lobes riding on the cornice crest for a hand-sculpted lip
+      const n = Math.max(1, Math.round(span / 0.75));
+      for (let k = 0; k < n; k++) {
+        const t = (k + 0.5) / n - 0.5;
+        const out = piece.reach * 0.5;
+        const px = cx + tx * t * span + ox * out;
+        const pz = cz + tz * t * span + oz * out;
+        pushRock(
           buf,
-          x + (rnd() - 0.5) * 0.2,
-          h * 0.6,
-          z + (rnd() - 0.5) * 0.2,
-          x,
-          h + 0.28 + rnd() * 0.16,
-          z,
-          0.13,
-          0.02,
-          5,
-          ice,
-          iceHi,
-          k * 2.3
+          px,
+          0.055,
+          pz,
+          0.36 + rnd() * 0.14,
+          0.07 + rnd() * 0.03,
+          0.26 + rnd() * 0.08,
+          piece.seed * 9 + k,
+          0xe8f0fb,
+          0xf8fbff
         );
       }
-    } else {
-      const h = 0.55 + rnd() * 0.95;
-      pushRock(buf, x, h * 0.45, z, r, h, r * 0.85, k * 1.9, ice, snowHi);
-      // ice crystal cluster on the back rim
-      const spikes = quality === 'high' ? 3 : 2;
-      for (let s = 0; s < spikes; s++) {
-        const ox = (rnd() - 0.5) * r * 0.9;
-        const oz = (rnd() - 0.5) * r * 0.9;
-        const sh = 0.7 + rnd() * 1.25;
-        const lean = (rnd() - 0.5) * 0.26;
+      if (!front && quality === 'high' && rnd() < 0.3) {
+        // small ice drape trickling over the cornice lip
+        const px = cx + ox * (piece.reach * 0.95);
+        const pz = cz + oz * (piece.reach * 0.95);
+        pushPrism(
+          iceBuf,
+          px,
+          0.02,
+          pz,
+          px + ox * 0.04,
+          -0.45 - rnd() * 0.3,
+          pz + oz * 0.04,
+          0.16,
+          0.05,
+          5,
+          0x7cb8de,
+          0xd4f0fc,
+          piece.seed * 5
+        );
+      }
+    } else if (piece.kind === 1) {
+      // blue ice shelf protruding out and down, hung with icicles
+      pushRimShelf(iceBuf, cx, cz, ox, oz, Math.min(0.62, span * 0.42), piece.reach, piece.seed, rnd, front);
+    } else if (piece.kind === 2) {
+      // few jagged slate teeth on the sides and back rim
+      const n = 2 + Math.floor(rnd() * 2);
+      for (let k = 0; k < n; k++) {
+        const t = n === 1 ? 0 : (k / (n - 1) - 0.5) * span * 0.68;
+        const bx = cx + tx * t - ox * 0.08;
+        const bz = cz + tz * t - oz * 0.08;
+        const h = 0.55 + rnd() * 0.8;
+        const lean = 0.2 + rnd() * 0.32;
         pushPrism(
           buf,
-          x + ox,
-          h * 0.4,
-          z + oz,
-          x + ox + lean,
-          h * 0.4 + sh,
-          z + oz + lean * 0.5,
-          0.19 + rnd() * 0.1,
-          0.02,
+          bx,
+          -0.38,
+          bz,
+          bx + ox * lean + tx * (rnd() - 0.5) * 0.2,
+          h,
+          bz + oz * lean + tz * (rnd() - 0.5) * 0.2,
+          0.22 + rnd() * 0.13,
+          0.025,
           6,
-          ice,
-          iceHi,
-          k + s * 1.8 + 0.2
+          0x37325f,
+          0x6f65aa,
+          piece.seed * 7 + k
         );
+        pushRock(buf, bx + ox * 0.04, 0.04, bz + oz * 0.04, 0.44, 0.14, 0.38, k + piece.seed, 0xe2ecf9, 0xf8fbff);
       }
     }
   }
@@ -1468,12 +1608,13 @@ function createFlagsMesh(): THREE.Mesh {
 function createBellGeometry(): THREE.BufferGeometry {
   const buf = newBuf();
   const copper = 0xc47a44;
-  const copperLight = 0xeaa65e;
-  const copperDark = 0x8a4f2f;
+  const copperLight = 0xffd08a;
+  const copperDark = 0x7c4a30;
+  const verdigris = 0x4fa390;
+  const verdigrisLight = 0x8fd6c0;
   const sides = 10;
   // crown loop
   pushPrism(buf, 0, 0.06, 0, 0, -0.12, 0, 0.075, 0.06, 6, copperDark, copper, 0.4);
-  // body: stacked flared rings (lathe style)
   const profile: [number, number][] = [
     [-0.1, 0.22],
     [-0.34, 0.28],
@@ -1497,20 +1638,28 @@ function createBellGeometry(): THREE.BufferGeometry {
     for (let s = 0; s < sides; s++) {
       const s1 = (s + 1) % sides;
       const t = r / (rings.length - 1);
-      const c = mixHex(copperDark, copperLight, 0.25 + 0.65 * t).multiplyScalar(
-        0.82 + 0.24 * Math.sin(s * 2.0 + r * 1.3)
-      );
       const a = rings[r]![s]!;
       const b = rings[r]![s1]!;
       const c2 = rings[r + 1]![s1]!;
       const d = rings[r + 1]![s]!;
+      // verdigris patina in the upper grooves and warm polished highlight on the shoulder
+      const ang = ((s + 0.5) / sides) * Math.PI * 2;
+      const patina = Math.max(0, 1 - Math.abs(t - 0.24) * 5.5) * 0.85 + Math.max(0, 1 - Math.abs(t - 0.72) * 8) * 0.5;
+      const drip = 0.5 + 0.5 * Math.sin(ang * 3 + 1.2);
+      const baseC = mixHex(copperDark, copper, 0.3 + 0.55 * t);
+      const c = baseC
+        .clone()
+        .lerp(patina > 0.25 ? mixHex(verdigris, verdigrisLight, drip) : baseC, Math.min(0.9, patina));
+      c.multiplyScalar(0.84 + 0.22 * Math.sin(s * 2.0 + r * 1.3));
+      if (Math.abs(t - 0.52) < 0.14) c.lerp(col(copperLight), 0.35 * (0.5 + 0.5 * Math.sin(ang * 2 + 0.7)));
       pushQuad(buf, a, b, c2, d, c);
     }
   }
-  // rim ring
+  // warm polished rim ring
   for (let s = 0; s < sides; s++) {
     const s1 = (s + 1) % sides;
-    pushTri(buf, rings[rings.length - 1]![s]!, rings[rings.length - 1]![s1]!, [0, -0.92, 0], col(0x6f3d26));
+    const rimC = mixHex(copper, copperLight, 0.65 + 0.25 * Math.sin(s * 1.9));
+    pushTri(buf, rings[rings.length - 1]![s]!, rings[rings.length - 1]![s1]!, [0, -0.92, 0], rimC);
   }
   // clapper
   pushPrism(buf, 0, -0.94, 0, 0, -1.14, 0, 0.06, 0.09, 6, 0x6c6c7c, 0x9a9aa8, 0.9);
@@ -1524,40 +1673,34 @@ function createBellGeometry(): THREE.BufferGeometry {
 
 // --- frozen waterfall mesh ---
 
-function createWaterfallMesh(): THREE.Mesh {
+function createWaterfallMesh(quality: 'high' | 'low'): THREE.Mesh {
   const w = FROST_LANDMARKS.waterfall;
   const f: Frame = { x: w.x, y: 0, z: w.z, a: w.angle };
-  const cols = 18;
-  const rows = 14;
+  const cols = quality === 'high' ? 46 : 26;
+  const rows = 16;
   const topY = w.height * 0.92;
   const botY = -0.18;
   const pos: number[] = [];
   const uv: number[] = [];
   const idx: number[] = [];
   const rnd = mulberry32(9152);
-  const colDrop: number[] = [];
-  for (let c = 0; c <= cols; c++) {
-    const edge = Math.abs(c / cols - 0.5) * 2;
-    colDrop.push(c % 2 === 1 ? 0.45 + rnd() * 0.75 * (0.4 + 0.6 * (1 - edge)) : 0.05 + rnd() * 0.15);
-  }
+  const colsJitter: number[] = [];
+  for (let c = 0; c <= cols; c++) colsJitter.push(rnd());
   for (let r = 0; r <= rows; r++) {
     const v = r / rows;
     for (let c = 0; c <= cols; c++) {
       const u = c / cols;
-      const edge = Math.abs(u - 0.5) * 2;
       const xNorm = (u - 0.5) * 2;
-      const halfW = w.width * 0.5 * (0.98 - 0.12 * v);
+      const halfW = w.width * 0.5 * (0.99 - 0.1 * v);
       const lx = xNorm * halfW;
-      const curve = -0.85 * xNorm * xNorm + 0.32 * Math.sin(xNorm * 4.5 + v * 5.0) * (0.35 + 0.65 * v);
-      const lz = 0.34 + curve;
-      const topDrop = 0.35 * xNorm * xNorm;
-      const bottomDrop = colDrop[c]! * (1 - edge * 0.55);
-      const y =
-        r === 0
-          ? topY - topDrop
-          : r === rows
-            ? botY - bottomDrop
-            : topY - topDrop + (botY - bottomDrop - (topY - topDrop)) * v;
+      const fold =
+        Math.sin(xNorm * 10.5 + 0.6) * 0.26 + Math.sin(xNorm * 23.0 + 1.7) * 0.08 + Math.sin(xNorm * 4.2 + 0.2) * 0.1;
+      const lz = 0.0 - 0.8 * xNorm * xNorm + (0.22 + 0.78 * v) * fold;
+      const topDrop = 0.3 * xNorm * xNorm;
+      const bottomDrop = 0.16 + 0.3 * (0.5 + 0.5 * Math.sin(xNorm * 7.3 + 0.9)) + 0.12 * colsJitter[c]!;
+      const y0 = topY - topDrop;
+      const y1 = botY - bottomDrop;
+      const y = r === 0 ? y0 : r === rows ? y1 : y0 + (y1 - y0) * v;
       const p = framePoint(f, lx, 0, lz);
       pos.push(p[0], y, p[2]);
       uv.push(u, v);
@@ -1611,46 +1754,49 @@ function createWaterfallMesh(): THREE.Mesh {
         float waveR = b * (uIsletRadius[3] * 1.2 + 4.0);
         float lb = (1.0 - smoothstep(waveR - 1.8, waveR + 1.8, d)) * smoothstep(0.0, 0.08, b);
         float lt = uClock[3] * lb;
+        float xn = (u - 0.5) * 2.0;
 
-        // sculpted ice curtain: long vertical ribs like frozen falls
-        float colN = frostFbm(vec2(u * 26.0 + sin(v * 2.2) * 0.25, v * 1.3));
-        float rib = frostFbm(vec2(u * 44.0, v * 0.9 + 1.0));
-        float ridge = 1.0 - abs(colN * 2.0 - 1.0);
-        float ribLine = 1.0 - abs(rib * 2.0 - 1.0);
-        vec3 deep = ${glslHex(0x4e70aa)};
-        vec3 mid = ${glslHex(0x7696cc)};
-        vec3 light = ${glslHex(0xaec8e8)};
-        vec3 col = mix(deep, mid, smoothstep(0.25, 0.75, colN));
-        col = mix(col, light, smoothstep(0.45, 0.9, rib) * 0.42);
-        col = mix(col, light, smoothstep(0.82, 0.99, ridge) * 0.36);
-        col *= 0.84 + 0.26 * smoothstep(0.3, 0.9, ribLine);
-        // deep blue hollows between the ribs
-        col = mix(col, deep * 0.82, smoothstep(0.55, 0.9, 1.0 - colN) * 0.55);
-        // streaked highlight running down the centre
-        float center = 1.0 - smoothstep(0.0, 0.55, abs(u - 0.5) * 2.0 - 0.15);
-        col += light * center * 0.08;
-
-        // meltwater streams when time moves again
-        float streamN = frostNoise(vec2(u * 22.0, v * 2.2 + 2.0));
-        float flow = sin(v * 20.0 + streamN * 5.0 - lt * 5.2 + u * 9.0) * 0.5 + 0.5;
-        float streamMask = smoothstep(0.52, 0.78, rib + streamN * 0.18);
-        float cascade = smoothstep(0.5, 0.92, flow) * streamMask;
-        vec3 water = mix(${glslHex(0x4f9ec6)}, ${glslHex(0xb8e8f0)}, smoothstep(0.4, 0.9, flow));
-        water = mix(water, ${glslHex(0xf0fbff)}, smoothstep(0.86, 0.99, flow) * 0.45);
-        col = mix(col, water, cascade * lb * 0.55);
-        // frozen glints and snow crest
-        float spark = pow(max(0.0, sin(v * 140.0 + u * 56.0 + colN * 18.0)), 14.0);
-        col += ${glslHex(0xeaf4ff)} * spark * (0.2 + 0.16 * lb);
-        float crest = 1.0 - smoothstep(0.0, 0.075, v);
-        col = mix(col, ${glslHex(0xd0e0f4)}, crest * 0.72);
-        float baseSpray = smoothstep(0.84, 1.0, v) * smoothstep(0.45, 0.85, colN);
-        col = mix(col, ${glslHex(0xc2d8f2)}, baseSpray * (0.25 + 0.3 * lb));
-        // side edges fold into shadow
-        float edge = smoothstep(0.36, 0.5, abs(u - 0.5));
-        col = mix(col, deep * 0.86, edge * 0.55);
-        // gentle dusk/dawn shift
-        col = mix(col * vec3(0.7, 0.75, 0.95), col * vec3(1.02, 1.0, 0.98), smoothstep(0.1, 0.9, lb));
-        col += ${glslHex(0x8fe4ee)} * cascade * lb * 0.1;
+        // rounded vertical folds of frozen water
+        float fold = cos(xn * 10.5 + 0.6) * 0.62 + cos(xn * 23.0 + 1.7) * 0.3 + cos(xn * 4.2 + 0.2) * 0.35;
+        float crest = smoothstep(-0.25, 0.9, fold);
+        float valley = smoothstep(0.05, 0.9, -fold);
+        float colN = frostFbm(vec2(u * 22.0 + sin(v * 2.0) * 0.2, v * 1.2));
+        float rib = frostFbm(vec2(u * 38.0, v * 0.8 + 1.0));
+        vec3 deep = ${glslHex(0x2d7898)};
+        vec3 mid = ${glslHex(0x5fb0ce)};
+        vec3 light = ${glslHex(0xbfe9f8)};
+        vec3 white = ${glslHex(0xf2fbff)};
+        vec3 col = mix(mid, light, crest * 0.72);
+        col = mix(col, deep, valley * 0.68);
+        // soft vertical streaks and inner cracks
+        col = mix(col, light, smoothstep(0.55, 0.9, rib) * 0.3);
+        col = mix(col, deep * 0.9, smoothstep(0.55, 0.9, 1.0 - colN) * 0.3);
+        vec2 cp = vec2(u * 18.0 + v * 1.7, v * 7.0 - u * 3.0);
+        cp += vec2(frostFbm(cp * 1.4 + 2.0), frostFbm(cp * 1.4 + 7.0)) * 0.7;
+        float crack = 1.0 - smoothstep(0.0, 0.05, abs(frostFbm(cp * 2.1) * 2.0 - 1.0));
+        col = mix(col, white, crack * 0.42 * smoothstep(0.08, 0.3, v));
+        // frozen glints
+        float spark = pow(max(0.0, sin(v * 150.0 + u * 60.0 + colN * 16.0)), 14.0);
+        col += white * spark * (0.24 + 0.16 * lb);
+        // snow crest along the lip and icy spray at the foot
+        float crestSnow = 1.0 - smoothstep(0.0, 0.085, v + 0.02 * sin(xn * 9.0));
+        col = mix(col, ${glslHex(0xe8f4fd)}, crestSnow * 0.86);
+        float baseSpray = smoothstep(0.8, 1.0, v) * smoothstep(0.38, 0.82, colN);
+        col = mix(col, ${glslHex(0xd2e9f8)}, baseSpray * (0.36 + 0.24 * lb));
+        // bright rounded edges
+        float edge = smoothstep(0.82, 1.0, abs(xn));
+        col = mix(col, ${glslHex(0xa8dcee)}, edge * 0.4);
+        // meltwater streams when time moves again, with mist glow at the foot
+        float streamN = frostNoise(vec2(u * 24.0, v * 2.4 + 2.0));
+        float flow = sin(v * 22.0 + streamN * 5.0 - lt * 5.6 + u * 8.0) * 0.5 + 0.5;
+        float streamMask = smoothstep(0.46, 0.74, rib + streamN * 0.16) * smoothstep(0.08, 0.26, v);
+        float cascade = smoothstep(0.42, 0.9, flow) * streamMask;
+        vec3 water = mix(${glslHex(0x3f94bc)}, ${glslHex(0xa8e8f2)}, smoothstep(0.35, 0.9, flow));
+        water = mix(water, ${glslHex(0xf4fdff)}, smoothstep(0.85, 0.99, flow) * 0.5);
+        col = mix(col, water, cascade * lb * 0.66);
+        col = mix(col, water, smoothstep(0.0, 0.4, lb) * smoothstep(0.78, 0.98, v) * smoothstep(0.4, 0.8, colN) * 0.4);
+        col = mix(col * vec3(0.74, 0.78, 0.95), col * vec3(1.02, 1.0, 0.98), smoothstep(0.1, 0.9, lb));
+        col += ${glslHex(0x8fe4ee)} * cascade * lb * 0.12;
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -1666,24 +1812,115 @@ function createWaterfallMesh(): THREE.Mesh {
   return mesh;
 }
 
+function createRoseWindowMesh(): THREE.Mesh {
+  const p = FROST_LANDMARKS.palace;
+  const f: Frame = { x: p.x, y: 0, z: p.z, a: p.angle };
+  const geo = new THREE.CircleGeometry(1.18, 48);
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    uniforms: {
+      uClock: FROST_UNIFORMS.uClock,
+      uCenter: FROST_UNIFORMS.uCenter,
+      uIsletRadius: FROST_UNIFORMS.uIsletRadius,
+      uBloom: FROST_UNIFORMS.uBloom,
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWPos;
+      void main() {
+        vUv = uv * 2.0 - 1.0;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uClock[5];
+      uniform vec2 uCenter[5];
+      uniform float uIsletRadius[5];
+      uniform float uBloom[5];
+      varying vec2 vUv;
+      varying vec3 vWPos;
+      void main() {
+        vec2 q = vUv;
+        float r = length(q);
+        if (r > 1.0) discard;
+        float a = atan(q.y, q.x);
+        float aa = fwidth(r) * 1.1 + 0.006;
+        float b = uBloom[4];
+        float waveR = b * (uIsletRadius[4] * 1.2 + 4.0);
+        float d = distance(vWPos.xz, uCenter[4]);
+        float lb = (1.0 - smoothstep(waveR - 1.8, waveR + 1.8, d)) * smoothstep(0.0, 0.08, b);
+        float pulse = 0.86 + 0.14 * sin(uClock[4] * lb * 0.9);
+        // warm light behind the tracery
+        vec3 amber = mix(${glslHex(0xe06a4e)}, ${glslHex(0xffd27a)}, smoothstep(1.0, 0.08, r));
+        amber = mix(amber, ${glslHex(0xfff2c8)}, exp(-r * r * 4.5) * 0.75);
+        amber *= (0.62 + 0.42 * lb) * pulse;
+        // six-fold snowflake tracery
+        float sec = 6.2831853 / 6.0;
+        float ang = mod(a + sec * 0.5, sec) - sec * 0.5;
+        vec2 pp = vec2(cos(ang), sin(ang)) * r;
+        float lw = 0.042;
+        float arm = (1.0 - smoothstep(lw, lw + aa * 1.5, abs(pp.y))) * step(0.08, pp.x) * step(pp.x, 0.94);
+        float snow = arm;
+        for (int k = 0; k < 3; k++) {
+          float x0 = 0.3 + float(k) * 0.22;
+          float len = 0.26 - float(k) * 0.04;
+          vec2 rel = pp - vec2(x0, 0.0);
+          float ca = 0.5;
+          float sa = 0.866;
+          vec2 b1 = vec2(ca * rel.x + sa * rel.y, -sa * rel.x + ca * rel.y);
+          vec2 b2 = vec2(ca * rel.x - sa * rel.y, sa * rel.x + ca * rel.y);
+          float br = max(
+            (1.0 - smoothstep(lw * 0.72, lw * 0.72 + aa * 1.5, abs(b1.y))) * step(0.0, b1.x) * step(b1.x, len),
+            (1.0 - smoothstep(lw * 0.72, lw * 0.72 + aa * 1.5, abs(b2.y))) * step(0.0, b2.x) * step(b2.x, len)
+          );
+          snow = max(snow, br);
+        }
+        float ring1 = 1.0 - smoothstep(lw * 0.9, lw * 0.9 + aa * 1.5, abs(r - 0.92));
+        float ring2 = 1.0 - smoothstep(lw * 0.62, lw * 0.62 + aa * 1.5, abs(r - 0.62));
+        float hub = 1.0 - smoothstep(0.15, 0.17 + aa, r);
+        float tip = 1.0 - smoothstep(0.07, 0.09 + aa, length(vec2(pp.x - 0.86, pp.y)));
+        snow = clamp(max(max(snow, ring1), max(ring2, max(hub, tip))), 0.0, 1.0);
+        vec3 tracery = mix(${glslHex(0xcfe6f8)}, ${glslHex(0xf6fcff)}, clamp(lb * 0.6 + 0.2, 0.0, 1.0));
+        vec3 col = mix(amber, tracery, snow);
+        float rimDark = smoothstep(0.93, 1.0, r);
+        col = mix(col, ${glslHex(0x4a8cb4)}, rimDark * 0.8);
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  mat.customProgramCacheKey = () => 'frost_rose_window';
+  const mesh = new THREE.Mesh(geo, mat);
+  const wp = framePoint(f, 0, 3.98, 0.95);
+  mesh.position.set(wp[0], wp[1], wp[2]);
+  mesh.rotation.y = Math.PI / 2 - f.a;
+  mesh.name = 'frost_rose_window';
+  mesh.frustumCulled = false;
+  mesh.castShadow = false;
+  mesh.receiveShadow = false;
+  mesh.userData.fadeNearFocus = true;
+  return mesh;
+}
+
 export function createFrostProps(quality: 'high' | 'low'): FrostPropsView {
   const root = new THREE.Group();
   root.name = 'frost_props';
   const buf = newBuf();
+  const iceBuf = newBuf();
 
   buildGate(buf);
   buildEchoStone(buf);
   buildBasaltChunks(buf);
   buildShrine(buf);
   buildBellsFrames(buf);
-  buildWaterfallCliff(buf, quality);
-  const palaceBuf = newBuf();
-  buildPalace(palaceBuf, quality);
-  appendScaled(buf, palaceBuf, FROST_LANDMARKS.palace.x, FROST_LANDMARKS.palace.z, 0.72, 0.3);
-  buildBridgePosts(buf);
+  buildWaterfallCliff(buf, iceBuf, quality);
+  buildPalace(iceBuf, buf, quality);
   buildArenaLanterns(buf);
-  buildRocks(buf, quality);
-  for (const def of FROST_ISLET_DEFS) buildRimChunks(buf, def, quality);
+  buildRocks(buf, iceBuf, quality);
+  for (const def of FROST_ISLET_DEFS) buildRimChunks(buf, iceBuf, def, quality);
   buildFlagRopes(buf);
 
   const geo = bufToGeometry(buf);
@@ -1704,11 +1941,34 @@ export function createFrostProps(quality: 'high' | 'low'): FrostPropsView {
   staticMesh.userData.fadeNearFocus = true;
   root.add(staticMesh);
 
+  const iceGeo = bufToGeometry(iceBuf);
+  const iceMat = createFrostToonMaterial({
+    vertexColors: true,
+    flatShading: true,
+    islet: -2,
+    rim: 0.42,
+    glowAttr: true,
+    glowStrength: 1.75,
+    snowDust: 0.1,
+    ice: true,
+    side: THREE.DoubleSide,
+    fadeNearFocus: true,
+  });
+  const iceMesh = new THREE.Mesh(iceGeo, iceMat);
+  iceMesh.name = 'frost_ice_props';
+  iceMesh.castShadow = true;
+  iceMesh.receiveShadow = true;
+  iceMesh.userData.fadeNearFocus = true;
+  root.add(iceMesh);
+
   const flags = createFlagsMesh();
   root.add(flags);
 
-  const waterfall = createWaterfallMesh();
+  const waterfall = createWaterfallMesh(quality);
   root.add(waterfall);
+
+  const rose = createRoseWindowMesh();
+  root.add(rose);
 
   // swinging copper bells
   const bellGeo = createBellGeometry();

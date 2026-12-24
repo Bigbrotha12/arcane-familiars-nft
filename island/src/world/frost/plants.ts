@@ -5,6 +5,7 @@ import {
   FROST_CURIO,
   FROST_ECHO,
   FROST_LANDMARKS,
+  FROST_PATHS,
   FROST_ROCKS,
   FROST_SNOWMAN,
   PATH_WIDTH,
@@ -14,7 +15,7 @@ import {
 } from './layout.ts';
 import { FROST_PUSHERS, FROST_UNIFORMS, frostBloomUniformDecl, frostFunctions, glslHex } from './uniforms.ts';
 import { focusConeGLSL, focusFadeGLSL, getGradientMap } from '../toon.ts';
-import { mulberry32, smoothstep } from '../noise.ts';
+import { mulberry32 } from '../noise.ts';
 
 export interface FrostPlantsView {
   root: THREE.Group;
@@ -245,6 +246,144 @@ function addGrassTuft(buf: FlowerBuf, rnd: () => number, x: number, z: number, s
       GRASS_TIP,
       phase
     );
+  }
+}
+
+const GOLD_BASE = new THREE.Color(0x9a7a46);
+const GOLD_TIP = new THREE.Color(0xe2c276);
+const GOLD_PALE = new THREE.Color(0xf2de9c);
+
+function addGoldenTuft(buf: FlowerBuf, rnd: () => number, x: number, z: number, scale: number): void {
+  const phase = rnd();
+  const n = 7 + Math.floor(rnd() * 5);
+  for (let b = 0; b < n; b++) {
+    const a = rnd() * Math.PI * 2;
+    const rr = 0.02 + rnd() * 0.22;
+    const h = (0.26 + rnd() * 0.34) * scale;
+    const tip = rnd() < 0.4 ? GOLD_PALE : GOLD_TIP;
+    addBlade(
+      buf,
+      x + Math.cos(a) * rr,
+      z + Math.sin(a) * rr,
+      a + (rnd() - 0.5) * 1.1,
+      h,
+      0.06,
+      0.1 + rnd() * 0.14,
+      GOLD_BASE,
+      tip,
+      phase
+    );
+  }
+  // a few green blades at the foot
+  for (let b = 0; b < 3; b++) {
+    const a = rnd() * Math.PI * 2;
+    addBlade(
+      buf,
+      x + (rnd() - 0.5) * 0.16,
+      z + (rnd() - 0.5) * 0.16,
+      a,
+      0.14 * scale,
+      0.06,
+      0.05,
+      GRASS_BASE,
+      GRASS_TIP,
+      phase
+    );
+  }
+}
+
+function addBerryBush(buf: PineBuf, x: number, z: number, scale: number, seed: number): void {
+  const rnd = mulberry32(Math.floor(seed * 991) + 31);
+  const greenDark = col(0x27524a);
+  const greenMid = col(0x3b7262);
+  const greenLight = col(0x579478);
+  const snow = col(0xe6f0fb);
+  const snowHi = col(0xf8fbff);
+  const berryA = col(0xc4394c);
+  const berryB = col(0xe05262);
+  const lobes: [number, number, number, number][] = [
+    [0, 0.42, 0, 0.46],
+    [-0.36, 0.34, 0.14, 0.36],
+    [0.34, 0.36, -0.08, 0.38],
+    [0.08, 0.36, -0.32, 0.34],
+    [-0.12, 0.66, 0.05, 0.3],
+  ];
+  for (let li = 0; li < lobes.length; li++) {
+    const [ox, oy, oz, rad] = lobes[li]!;
+    const cx = x + ox * scale;
+    const cy = oy * scale;
+    const cz = z + oz * scale;
+    const rr = rad * scale;
+    const sides = 7;
+    const rings = 3;
+    const pts: [number, number, number][][] = [];
+    for (let r = 0; r <= rings; r++) {
+      const phi = (r / rings) * Math.PI;
+      const ringR = Math.sin(phi) * rr;
+      const yy = cy + Math.cos(phi) * rr * 0.86;
+      const row: [number, number, number][] = [];
+      for (let s = 0; s < sides; s++) {
+        const a = (s / sides) * Math.PI * 2 + li * 0.7 + r * 0.25;
+        const lump = 1 + 0.14 * Math.sin(a * 3 + li * 2.1 + r);
+        row.push([cx + Math.cos(a) * ringR * lump, yy, cz + Math.sin(a) * ringR * lump]);
+      }
+      pts.push(row);
+    }
+    for (let r = 0; r < rings; r++) {
+      for (let s = 0; s < sides; s++) {
+        const s1 = (s + 1) % sides;
+        const lit = Math.sin(((s + 0.5) / sides) * Math.PI * 2 + li) > 0.15;
+        const c = (lit ? greenLight : greenDark).clone().lerp(greenMid, 0.35 + 0.25 * (r / rings));
+        const w0 = Math.max(0, (pts[r]![s]![1] / (1.2 * scale)) * 0.5);
+        pushPineQuad(buf, pts[r]![s]!, pts[r]![s1]!, pts[r + 1]![s1]!, pts[r + 1]![s]!, c, w0, w0, w0 + 0.1, w0 + 0.1);
+      }
+    }
+    // snow cap on the upper crown of each lobe
+    if (li !== 1 && li !== 3) {
+      const capY = cy + rr * 0.62;
+      const cap: [number, number, number][] = [];
+      for (let s = 0; s < sides; s++) {
+        const a = (s / sides) * Math.PI * 2 + 0.4;
+        cap.push([cx + Math.cos(a) * rr * 0.78, capY - 0.04 + 0.06 * Math.sin(a * 3), cz + Math.sin(a) * rr * 0.78]);
+      }
+      const top: [number, number, number] = [cx, capY + rr * 0.36, cz];
+      for (let s = 0; s < sides; s++) {
+        pushPineTri(buf, cap[s]!, cap[(s + 1) % sides]!, top, s % 2 === 0 ? snow : snowHi, 0.2, 0.2, 0.25);
+      }
+    }
+  }
+  // red berries clustered on the outer foliage, facing the camera side
+  const berryCount = Math.round(22 * scale);
+  for (let k = 0; k < berryCount; k++) {
+    const a = rnd() * Math.PI * 2;
+    const el = -0.15 + rnd() * 0.95;
+    const rad = 0.56 + rnd() * 0.18;
+    const bx = x + Math.cos(a) * rad * scale;
+    const by = (0.42 + Math.sin(el) * 0.42) * scale;
+    const bz = z + Math.sin(a) * rad * scale;
+    const br = 0.055 * scale;
+    const bc = rnd() < 0.5 ? berryA : berryB;
+    const oct: [number, number, number][] = [
+      [bx, by + br, bz],
+      [bx, by - br, bz],
+      [bx + br, by, bz],
+      [bx - br, by, bz],
+      [bx, by, bz + br],
+      [bx, by, bz - br],
+    ];
+    const faces = [
+      [0, 2, 4],
+      [0, 4, 3],
+      [0, 3, 5],
+      [0, 5, 2],
+      [1, 4, 2],
+      [1, 3, 4],
+      [1, 5, 3],
+      [1, 2, 5],
+    ];
+    for (const fi of faces) {
+      pushPineTri(buf, oct[fi[0]!]!, oct[fi[1]!]!, oct[fi[2]!]!, bc, 0.05, 0.05, 0.05);
+    }
   }
 }
 
@@ -724,7 +863,6 @@ export function createFrostPlants(
 ): FrostPlantsView {
   const root = new THREE.Group();
   root.name = 'frost_plants';
-  const density = quality === 'high' ? 1 : 0.5;
   let totalClumps = 0;
   let totalFlowers = 0;
   let totalPines = 0;
@@ -733,70 +871,106 @@ export function createFrostPlants(
     const def = defs[i]!;
     const rnd = mulberry32(8100 + i * 193);
     const buf = newFlowerBuf();
-    const target = Math.max(8, Math.round(def.radius * def.radius * 0.09 * density));
     const bridges = FROST_BRIDGES.filter((b) => b.from === i || b.to === i);
     const curio = FROST_CURIO.filter((c) => c.islet === i);
-    const rMin = def.clearRadius * 0.78;
-    const rMax = def.radius * 0.99;
     let clumps = 0;
-    let attempts = 0;
-    const maxAttempts = target * 50;
-    while (clumps < target && attempts < maxAttempts) {
-      attempts++;
-      const a = rnd() * Math.PI * 2;
-      const rr = rMin + Math.sqrt(rnd()) * (rMax - rMin);
-      const x = def.x + Math.cos(a) * rr;
-      const z = def.z + Math.sin(a) * rr;
-      if (!insideIslet(i, x, z, 0.75)) continue;
-      if (Math.hypot(x - def.x, z - def.z) > boundaryRadius(i, Math.atan2(z - def.z, x - def.x)) * 0.955) continue;
-      const pd = pathDistanceAt(i, x, z);
-      if (pd < 1.5) continue;
-      let ok = true;
+    let flowersHere = 0;
+    const spotOk = (x: number, z: number, margin: number, minPath: number, extraR: number): boolean => {
+      if (!insideIslet(i, x, z, margin)) return false;
+      if (Math.hypot(x - def.x, z - def.z) > boundaryRadius(i, Math.atan2(z - def.z, x - def.x)) * 0.955) return false;
+      if (pathDistanceAt(i, x, z) < minPath) return false;
       for (const b of bridges) {
         const hx = b.from === i ? b.startX : b.endX;
         const hz = b.from === i ? b.startZ : b.endZ;
-        if (Math.hypot(x - hx, z - hz) < 2.8) ok = false;
+        if (Math.hypot(x - hx, z - hz) < 2.7) return false;
       }
-      for (const c of curio) if (Math.hypot(x - c.x, z - c.z) < 1.6) ok = false;
+      for (const c of curio) if (Math.hypot(x - c.x, z - c.z) < 1.6 + extraR) return false;
       if (i === 0) {
-        if (Math.hypot(x - FROST_ECHO.x, z - FROST_ECHO.z) < 1.8) ok = false;
-        if (Math.hypot(x - FROST_SNOWMAN.x, z - FROST_SNOWMAN.z) < 2.2) ok = false;
-        if (Math.hypot(x - FROST_LANDMARKS.footprint.x, z - FROST_LANDMARKS.footprint.z) < 3.0) ok = false;
+        if (Math.hypot(x - FROST_ECHO.x, z - FROST_ECHO.z) < 1.8 + extraR) return false;
+        if (Math.hypot(x - FROST_SNOWMAN.x, z - FROST_SNOWMAN.z) < 2.2 + extraR) return false;
+        if (Math.hypot(x - FROST_LANDMARKS.footprint.x, z - FROST_LANDMARKS.footprint.z) < 3.0 + extraR) return false;
       }
       for (const r of FROST_ROCKS) {
-        if (r.islet === i && Math.hypot(x - r.x, z - r.z) < r.r + 0.8) ok = false;
+        if (r.islet === i && Math.hypot(x - r.x, z - r.z) < r.r + 0.7 + extraR) return false;
       }
-      for (const cl of colliders) if (Math.hypot(x - cl.x, z - cl.z) < cl.r + 0.7) ok = false;
-      if (!ok) continue;
-      const dc = Math.hypot(x - def.x, z - def.z);
-      const outer = smoothstep(def.clearRadius * 0.82, def.clearRadius * 1.32, dc);
-      const patch = 0.55 + 0.45 * Math.sin(x * 0.41 + def.phase) * Math.cos(z * 0.37 - def.phase * 0.8);
-      const rimBoost = 0.72 + 0.36 * smoothstep(def.radius * 0.7, def.radius * 0.95, dc);
-      const accept = outer * rimBoost * (0.7 + 0.3 * patch);
-      if (rnd() > accept) continue;
-      const crocusBias = 0.54 + 0.18 * Math.sin(x * 0.23 + z * 0.19 + i);
-      const kindRoll = rnd();
-      if (kindRoll < 0.16) {
-        addGrassTuft(buf, rnd, x, z, 0.9 + rnd() * 0.3);
-        clumps++;
-        continue;
-      }
-      const sub = 4 + Math.floor(rnd() * 4);
-      const isCrocus = kindRoll < crocusBias + 0.16;
-      const clusterR = 0.46 + rnd() * 0.36;
-      for (let s = 0; s < sub; s++) {
+      for (const cl of colliders) if (Math.hypot(x - cl.x, z - cl.z) < cl.r + 0.6 + extraR) return false;
+      return true;
+    };
+    const addCluster = (x: number, z: number, isCrocus: boolean, count: number, spread: number): void => {
+      const scaleDown = quality === 'high' ? 1 : 0.68;
+      const sub = Math.max(10, Math.round(count * scaleDown));
+      for (let sN = 0; sN < sub; sN++) {
         const sa = rnd() * Math.PI * 2;
-        const sr = s === 0 ? 0 : Math.sqrt(rnd()) * clusterR;
+        const sr = Math.sqrt(rnd()) * spread;
         const px = x + Math.cos(sa) * sr;
         const pz = z + Math.sin(sa) * sr;
-        if (isCrocus) addCrocus(buf, px, pz, 1.05 + rnd() * 0.34, rnd());
-        else addSnowdrop(buf, px, pz, 1.05 + rnd() * 0.38, rnd());
-        totalFlowers++;
+        if (!insideIslet(i, px, pz, 0.45)) continue;
+        if (isCrocus) addCrocus(buf, px, pz, 1.0 + rnd() * 0.36, rnd());
+        else addSnowdrop(buf, px, pz, 1.0 + rnd() * 0.4, rnd());
+        flowersHere++;
       }
-      // a few grass blades woven through the cluster
-      addGrassTuft(buf, rnd, x + (rnd() - 0.5) * 0.8, z + (rnd() - 0.5) * 0.8, 0.75 + rnd() * 0.3);
+      // green and golden blades woven through the carpet
+      addGrassTuft(buf, rnd, x + (rnd() - 0.5) * 0.6, z + (rnd() - 0.5) * 0.6, 0.8 + rnd() * 0.3);
+      if (rnd() < 0.45)
+        addGoldenTuft(buf, rnd, x + (rnd() - 0.5) * spread, z + (rnd() - 0.5) * spread, 0.8 + rnd() * 0.35);
       clumps++;
+    };
+
+    // carpets along the path where snow has melted
+    for (const seg of FROST_PATHS[i] ?? []) {
+      const dx = seg.bx - seg.ax;
+      const dz = seg.bz - seg.az;
+      const len = Math.hypot(dx, dz);
+      if (len < 0.8) continue;
+      const stations = Math.max(1, Math.round(len / 2.9));
+      for (let k = 0; k < stations; k++) {
+        const t = (k + 0.2 + rnd() * 0.6) / stations;
+        const nx = -dz / len;
+        const nz = dx / len;
+        for (const side of [-1, 1]) {
+          if (rnd() < 0.3) continue;
+          const lat = PATH_WIDTH * 0.5 + 0.55 + rnd() * 0.55;
+          const x = seg.ax + dx * t + nx * side * lat;
+          const z = seg.az + dz * t + nz * side * lat;
+          if (!spotOk(x, z, 0.7, PATH_WIDTH * 0.5 + 0.2, 0)) continue;
+          const count = 15 + Math.floor(rnd() * 26);
+          addCluster(x, z, rnd() < 0.58, count, 0.42 + rnd() * 0.3);
+        }
+      }
     }
+
+    // generous carpets around the rim, outside the calm middle
+    const wantRim = Math.round(6 + def.radius * 0.34);
+    const placed: { x: number; z: number }[] = [];
+    for (let k = 0; k < 140 && placed.length < wantRim; k++) {
+      const a = rnd() * Math.PI * 2;
+      const R = boundaryRadius(i, a);
+      const rr = R * (0.62 + rnd() * 0.3);
+      const x = def.x + Math.cos(a) * rr;
+      const z = def.z + Math.sin(a) * rr;
+      if (!spotOk(x, z, 0.9, PATH_WIDTH * 0.5 + 0.55, 0.2)) continue;
+      let ok = true;
+      for (const p of placed) if (Math.hypot(x - p.x, z - p.z) < 2.3) ok = false;
+      if (!ok) continue;
+      placed.push({ x, z });
+      const count = 15 + Math.floor(rnd() * 26);
+      addCluster(x, z, rnd() < 0.56, count, 0.45 + rnd() * 0.4);
+    }
+    // extra golden tussocks near the rim
+    for (let k = 0; k < 6; k++) {
+      for (let att = 0; att < 12; att++) {
+        const a = rnd() * Math.PI * 2;
+        const R = boundaryRadius(i, a);
+        const rr = R * (0.63 + rnd() * 0.3);
+        const x = def.x + Math.cos(a) * rr;
+        const z = def.z + Math.sin(a) * rr;
+        if (!spotOk(x, z, 0.8, PATH_WIDTH * 0.5 + 0.4, 0.1)) continue;
+        addGoldenTuft(buf, rnd, x, z, 1.0 + rnd() * 0.5);
+        clumps++;
+        break;
+      }
+    }
+    totalFlowers += flowersHere;
     const geo = flowerGeometry(buf);
     const mesh = new THREE.Mesh(geo, createFlowerMaterial(i));
     mesh.name = `frost_flowers_${i}`;
@@ -819,6 +993,65 @@ export function createFrostPlants(
       const lz = Math.sin(s.angle) * s.lean * 0.35;
       addPine(pineBuf, s.x, s.z, s.height, s.angle + def.phase, lx, lz);
       totalPines++;
+    }
+  }
+  // dwarf pines with snow-laden branches and a berry bush in the outer ring
+  for (let i = 0; i < defs.length; i++) {
+    const def = defs[i]!;
+    const rnd = mulberry32(9300 + i * 211);
+    const bridges = FROST_BRIDGES.filter((b) => b.from === i || b.to === i);
+    const curio = FROST_CURIO.filter((c) => c.islet === i);
+    const clear = (x: number, z: number, margin: number, minPath: number): boolean => {
+      if (!insideIslet(i, x, z, margin)) return false;
+      if (pathDistanceAt(i, x, z) < minPath) return false;
+      for (const b of bridges) {
+        const hx = b.from === i ? b.startX : b.endX;
+        const hz = b.from === i ? b.startZ : b.endZ;
+        if (Math.hypot(x - hx, z - hz) < 3.0) return false;
+      }
+      for (const c of curio) if (Math.hypot(x - c.x, z - c.z) < 2.0) return false;
+      if (i === 0) {
+        if (Math.hypot(x - FROST_ECHO.x, z - FROST_ECHO.z) < 2.2) return false;
+        if (Math.hypot(x - FROST_SNOWMAN.x, z - FROST_SNOWMAN.z) < 2.4) return false;
+        if (Math.hypot(x - FROST_LANDMARKS.footprint.x, z - FROST_LANDMARKS.footprint.z) < 3.2) return false;
+      }
+      for (const r of FROST_ROCKS) if (r.islet === i && Math.hypot(x - r.x, z - r.z) < r.r + 1.2) return false;
+      for (const cl of colliders) if (Math.hypot(x - cl.x, z - cl.z) < cl.r + 1.0) return false;
+      return true;
+    };
+    const placedD: { x: number; z: number }[] = [];
+    const wantDwarf = quality === 'high' ? 6 + (i === 4 ? 2 : 0) : 4;
+    for (let k = 0; k < 90 && placedD.length < wantDwarf; k++) {
+      const a = rnd() * Math.PI * 2;
+      const R = boundaryRadius(i, a);
+      const rr = R * (0.64 + rnd() * 0.26);
+      const x = def.x + Math.cos(a) * rr;
+      const z = def.z + Math.sin(a) * rr;
+      if (!clear(x, z, 0.8, PATH_WIDTH * 0.5 + 0.9)) continue;
+      let ok = true;
+      for (const p of placedD) if (Math.hypot(x - p.x, z - p.z) < 2.4) ok = false;
+      if (!ok) continue;
+      placedD.push({ x, z });
+      const h = 1.05 + rnd() * 0.75;
+      const la = rnd() * Math.PI * 2;
+      addPine(pineBuf, x, z, h, rnd() * 9, Math.cos(la) * 0.14, Math.sin(la) * 0.14);
+      totalPines++;
+    }
+    // one red-berry bush near the rim, two on the palace terrace
+    const wantBush = i === 4 ? 2 : 1;
+    for (let k = 0, made = 0; k < 60 && made < wantBush; k++) {
+      const a = rnd() * Math.PI * 2;
+      const R = boundaryRadius(i, a);
+      const rr = R * (0.68 + rnd() * 0.2);
+      const x = def.x + Math.cos(a) * rr;
+      const z = def.z + Math.sin(a) * rr;
+      if (!clear(x, z, 1.0, PATH_WIDTH * 0.5 + 1.1)) continue;
+      let ok = true;
+      for (const p of placedD) if (Math.hypot(x - p.x, z - p.z) < 2.2) ok = false;
+      if (!ok) continue;
+      addBerryBush(pineBuf, x, z, 1.15 + rnd() * 0.35, rnd() + i * 3.1);
+      placedD.push({ x, z });
+      made++;
     }
   }
   const pineGeo = new THREE.BufferGeometry();

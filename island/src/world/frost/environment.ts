@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FROST_ISLET_DEFS, FROST_LANDMARKS, boundaryRadius } from './layout.ts';
+import { FROST_ISLET_DEFS, FROST_LANDMARKS } from './layout.ts';
 import {
   FROST_COLORS,
   FROST_UNIFORMS,
@@ -9,7 +9,6 @@ import {
   glslHex,
 } from './uniforms.ts';
 import { mulberry32 } from '../noise.ts';
-import { createFrostToonMaterial } from './toon.ts';
 
 export const FROST_CLOUD_Y = -24;
 const ROUTE_CX = 18;
@@ -48,143 +47,169 @@ function createBackdrop(): { mesh: THREE.Mesh; mat: THREE.ShaderMaterial } {
       uniform float uSkyTime;
       varying vec2 vUv;
       ${frostNoiseGLSL}
-      float ridge(float x, float base, float amp, float seed) {
-        float n = frostFbm(vec2(x * 11.0 + seed * 4.1, seed * 1.7));
-        float peaks = pow(max(0.0, sin(x * (7.0 + seed * 1.7) + seed * 2.3)), 1.6) * 0.46
-          + pow(max(0.0, sin(x * (17.0 + seed * 4.0) + 1.7)), 2.4) * 0.25
-          + pow(max(0.0, sin(x * (37.0 + seed * 3.0) + 4.2)), 3.5) * 0.11;
-        return base + amp * (peaks + (n - 0.5) * 0.55);
+      float ridgeProfile(float x, float seed) {
+        float p1 = x * 5.2 + seed * 2.3;
+        float p2 = x * 9.1 + seed * 4.1 + 0.8 * sin(x * 4.7 + seed);
+        float p3 = x * 17.5 + seed * 1.9 + 0.6 * sin(x * 7.3 + seed * 2.0);
+        float p4 = x * 33.0 + seed * 5.3;
+        return 0.3 + 0.32 * sin(p1) + 0.22 * pow(max(0.0, sin(p2)), 1.2)
+          + 0.1 * pow(max(0.0, sin(p3)), 1.4) + 0.04 * pow(max(0.0, sin(p4)), 1.6);
       }
-      vec3 peaksLayer(float x, float y, float base, float amp, float seed, vec3 litCol, vec3 shadeCol, vec3 snowCol, vec3 snowShade) {
-        float h = ridge(x, base, amp, seed);
-        float inside = smoothstep(h + 0.0012, h - 0.0012, y);
-        if (inside < 0.5) return vec3(-1.0);
-        float dh = ridge(x + 0.006, base, amp, seed) - ridge(x - 0.006, base, amp, seed);
-        float lit = smoothstep(-0.006, 0.006, -dh);
-        float facet = 0.5 + 0.5 * sin(x * 130.0 + y * 170.0 + seed * 7.0 + frostNoise(vec2(x * 40.0, y * 55.0)) * 4.0);
-        vec3 rock = mix(shadeCol, litCol, clamp(lit * 0.75 + facet * 0.3, 0.0, 1.0));
-        float depth = clamp((h - y) / max(amp * 1.4, 0.01), 0.0, 1.0);
-        rock *= 0.86 + 0.22 * frostNoise(vec2(x * 120.0 + seed * 9.0, y * 160.0));
-        float capH = amp * 0.36;
-        float capLine = h - capH * (0.78 + 0.36 * frostFbm(vec2(x * 30.0 + seed * 5.0, seed * 2.0)));
-        float cap = smoothstep(capLine - 0.012, capLine + 0.016, y);
-        vec3 snow = mix(snowShade, snowCol, clamp(lit * 0.8 + facet * 0.25, 0.0, 1.0));
-        rock = mix(rock, snow, cap * 0.92);
-        // bright rim along the silhouette
-        float rim = 1.0 - smoothstep(0.0, 0.02, h - y);
-        rock = mix(rock, snowCol, rim * 0.35 * (0.4 + 0.6 * lit));
-        rock = mix(rock, shadeCol * 0.86, depth * 0.45);
+      float ridgeH(float x, float baseH, float amp, float seed) {
+        return baseH + amp * ridgeProfile(x, seed);
+      }
+      vec3 peaksLayer(
+        float x, float y, float baseH, float amp, float seed,
+        vec3 litCol, vec3 shadeCol, vec3 snowLit, vec3 snowShade, vec3 hazeCol, float hazeAmt
+      ) {
+        float h = ridgeH(x, baseH, amp, seed);
+        float aa = 0.006;
+        if (y > h + aa) return vec3(-1.0);
+        float hL = ridgeH(x - 0.006, baseH, amp, seed);
+        float hR = ridgeH(x + 0.006, baseH, amp, seed);
+        float slope = (hR - hL) / 0.012;
+        float lit = clamp(0.5 + slope * 0.3, 0.0, 1.0);
+        lit = smoothstep(0.08, 0.92, lit);
+        float depth = clamp((h - y) / max(amp, 0.01), 0.0, 1.0);
+        float facet = frostFbm(vec2(x * 46.0 + seed * 5.0, y * 30.0 + seed));
+        float rockMix = clamp(lit * 0.72 + (facet - 0.5) * 0.46 + (depth - 0.35) * 0.12, 0.0, 1.0);
+        vec3 rock = mix(shadeCol, litCol, rockMix);
+        rock *= 0.88 + 0.2 * frostNoise(vec2(x * 86.0 + seed * 3.0 + slope * 0.25, y * 62.0 + seed));
+        float snowLine = h - amp * (0.12 + 0.09 * frostFbm(vec2(x * 22.0 + seed * 7.0, seed * 2.0))) - amp * 0.018 * lit;
+        float snowAA = 0.007;
+        float cap = smoothstep(snowLine - snowAA, snowLine + snowAA, y);
+        float gullyCoord = x * 68.0 + seed * 11.0 - (h - y) * 16.0;
+        float gully = smoothstep(0.52, 0.78, frostFbm(vec2(gullyCoord, seed + 3.0)));
+        float gullyMask = smoothstep(snowLine - amp * 0.34, snowLine, y) * (1.0 - cap);
+        vec3 snowCol = mix(snowShade, snowLit, clamp(lit * 0.72 + (facet - 0.5) * 0.4 + 0.14, 0.0, 1.0));
+        rock = mix(rock, snowCol, clamp(cap + gully * gullyMask * 0.82, 0.0, 1.0));
+        float rim = 1.0 - smoothstep(0.0, aa * 2.2 + 0.006, h - y);
+        rock = mix(rock, snowLit, rim * 0.42 * (0.35 + 0.65 * lit));
+        rock = mix(rock, hazeCol, depth * hazeAmt);
         return rock;
       }
       void main() {
         vec2 uv = vUv;
         float x = uv.x;
-        float y = clamp((uv.y - 0.82) / 0.18, 0.0, 1.0);
-        float b = uSkyBloom;
+        float h = (uv.y - 0.5) * 2.0;
+        float ux = (x - 0.5) * 1.75 + 0.5;
+        float b = clamp(uSkyBloom, 0.0, 1.0);
+        float flow = uSkyTime;
 
-        // ---- sky gradient: cool grey-violet dusk to warm peach dawn ----
-        vec3 horizonDusk = ${glslHex(0xaaa6ca)};
-        vec3 lowDusk = ${glslHex(0x8285b0)};
-        vec3 midDusk = ${glslHex(0x626a98)};
-        vec3 topDusk = ${glslHex(0x4a5284)};
-        vec3 horizonDawn = ${glslHex(0xffcfa8)};
-        vec3 lowDawn = ${glslHex(0xff9e79)};
-        vec3 midDawn = ${glslHex(0xc47aa6)};
-        vec3 topDawn = ${glslHex(0x3f56a8)};
-        vec3 horizon = mix(horizonDusk, horizonDawn, b);
-        vec3 low = mix(lowDusk, lowDawn, b);
-        vec3 mid = mix(midDusk, midDawn, b);
-        vec3 top = mix(topDusk, topDawn, b);
-        vec3 sky = mix(horizon, low, smoothstep(0.32, 0.46, y));
-        sky = mix(sky, mid, smoothstep(0.46, 0.68, y));
-        sky = mix(sky, top, smoothstep(0.68, 0.95, y));
+        // ---- smooth sky gradient ----
+        vec3 topD = ${glslHex(0x666fa0)};
+        vec3 midD = ${glslHex(0x8c91ba)};
+        vec3 lowD = ${glslHex(0xb3b0d0)};
+        vec3 horD = ${glslHex(0xdcd0dc)};
+        vec3 topW = ${glslHex(0x3554a8)};
+        vec3 midW = ${glslHex(0x9676b2)};
+        vec3 lowW = ${glslHex(0xff9c7c)};
+        vec3 horW = ${glslHex(0xffd6a8)};
+        vec3 topC = mix(topD, topW, b);
+        vec3 midC = mix(midD, midW, b);
+        vec3 lowC = mix(lowD, lowW, b);
+        vec3 horC = mix(horD, horW, b);
+        vec3 sky = mix(horC, lowC, smoothstep(0.15, 0.42, h));
+        sky = mix(sky, midC, smoothstep(0.42, 0.68, h));
+        sky = mix(sky, topC, smoothstep(0.68, 1.05, h));
 
-        // stars near the top
-        vec2 st = floor(uv * vec2(160.0, 100.0));
-        float star = step(0.996, frostHash21(st)) * smoothstep(0.7, 0.9, y);
-        sky += vec3(0.9, 0.92, 1.0) * star * mix(0.5, 0.25, b);
+        // low sun behind the peaks, left of centre
+        vec2 sunPos = vec2(-0.24, 0.24);
+        vec2 sunD = vec2((x - 0.5) * 1.75 - sunPos.x, (h - sunPos.y) * 1.4);
+        float sd = length(sunD);
+        float sunGlow = exp(-sd * sd * 9.0) * 0.4 + exp(-sd * sd * 46.0) * 0.55;
+        vec3 sunCol = mix(${glslHex(0xd8c6e4)}, ${glslHex(0xfff0d2)}, b);
+        sky += sunCol * sunGlow * mix(0.22, 0.8, b);
 
-        // low sun glow behind the peaks on the left
-        vec2 sunPos = vec2(0.3, 0.36);
-        float sd = length((uv - sunPos) * vec2(1.0, 2.2));
-        float sunGlow = exp(-sd * sd * 22.0) * 0.45 + exp(-sd * sd * 120.0) * 0.55;
-        sky += mix(${glslHex(0xa8b4e4)}, ${glslHex(0xffeccc)}, b) * sunGlow * mix(0.2, 0.75, b);
-
-        // a few wispy high clouds
-        float cl = frostFbm(vec2(x * 4.2 + uSkyTime * 0.014, y * 12.0 + 1.3));
-        float cloud = smoothstep(0.68, 0.9, cl) * smoothstep(0.5, 0.72, y);
-        vec3 cloudCol = mix(mix(${glslHex(0x6c76a6)}, ${glslHex(0xe8a8b8)}, b), mix(${glslHex(0xb4bada)}, ${glslHex(0xffe4d0)}, b), smoothstep(0.4, 0.8, cl));
-        sky = mix(sky, cloudCol, cloud * 0.1);
+        // round twinkling stars high in the dusk
+        vec2 sg = uv * vec2(110.0, 64.0);
+        vec2 sid = floor(sg);
+        vec2 sf = fract(sg) - 0.5;
+        float sh = frostHash21(sid + 3.1);
+        vec2 so = (vec2(frostHash21(sid + 1.3), frostHash21(sid + 7.7)) - 0.5) * 0.56;
+        float starDot = (1.0 - smoothstep(0.0, 0.04 + 0.04 * sh, length(sf - so))) * step(0.86, sh);
+        float twinkle = 0.75 + 0.25 * sin(flow * 1.7 + sh * 50.0);
+        sky += vec3(0.92, 0.94, 1.0) * starDot * twinkle * smoothstep(0.45, 0.8, h) * mix(0.55, 0.16, b);
 
         // ---- aurora curtains: still when stopped, flowing when healed ----
-        float flow = uSkyTime;
-        float skyAurora = 0.0;
+        float auroraSum = 0.0;
         vec3 auroraCol = vec3(0.0);
-        for (int k = 0; k < 4; k++) {
+        for (int k = 0; k < 3; k++) {
           float fk = float(k);
-          float bx = 0.1 + fk * 0.21;
-          float wave = sin(x * (10.0 + fk * 1.4) + flow * (0.45 + 0.14 * fk) + fk * 1.9)
-            + 0.5 * sin(x * 23.0 - flow * (0.6 + 0.2 * fk) + fk * 4.1);
-          float band = sin((x - bx) * 7.5 + wave * 1.35 + fk * 2.1) * 0.5 + 0.5;
-          float curtain = pow(band, 4.5);
-          float vertical = smoothstep(0.54 + fk * 0.04, 0.66 + fk * 0.04, y) * (1.0 - smoothstep(0.95, 1.04, y));
-          float streak = 0.5 + 0.5 * sin(x * 110.0 + flow * (0.9 + 0.3 * fk) + sin(y * 26.0 + flow * 0.7) * 2.4 + fk * 5.0);
-          float a = curtain * vertical * (0.45 + 0.55 * streak) * (0.36 - 0.04 * fk);
-          vec3 ac = k == 0 ? ${glslHex(0x46e2c6)} : (k == 1 ? ${glslHex(0x6fa8ff)} : (k == 2 ? ${glslHex(0x9472ff)} : ${glslHex(0xff7fb2)}));
-          skyAurora += a;
+          float baseH = 0.58 + fk * 0.1;
+          float curve = baseH
+            + 0.09 * sin(ux * (7.0 + fk * 1.8) + flow * (0.28 + fk * 0.06) + fk * 2.1 + 0.6)
+            + 0.04 * sin(ux * (15.0 + fk * 2.0) - flow * (0.2 + fk * 0.04) + fk * 1.4);
+          float thick = 0.34 + 0.1 * sin(ux * 9.0 + flow * 0.22 + fk * 3.0);
+          float vc = (h - curve) / thick;
+          float inside = smoothstep(-0.03, 0.04, vc) * (1.0 - smoothstep(0.95, 1.05, vc));
+          float rayX = ux * (88.0 + fk * 24.0) + flow * (0.42 + fk * 0.14) + sin(h * 12.0 + flow * 0.3 + fk) * 1.1;
+          float rays = 0.5 + 0.5 * sin(rayX + 1.8 * sin(rayX * 0.37 + fk * 2.0));
+          float rays2 = 0.5 + 0.5 * sin(rayX * 2.4 + 1.3);
+          float ray = mix(0.28, 1.0, rays * 0.62 + rays2 * 0.38);
+          float hem = exp(-max(vc, 0.0) * 4.2) * 0.92 + 0.24 * (1.0 - clamp(vc, 0.0, 1.0));
+          float wisp = smoothstep(0.22, 0.78, frostFbm(vec2(ux * 11.0 + flow * 0.08 + fk * 3.0, h * 4.0)));
+          float a = inside * ray * hem * (0.55 + 0.45 * wisp) * (0.46 - 0.07 * fk);
+          vec3 lowA = k == 0 ? ${glslHex(0x52f0c2)} : (k == 1 ? ${glslHex(0x66d4ea)} : ${glslHex(0x8a8cff)});
+          vec3 highA = k == 0 ? ${glslHex(0x3a9ed6)} : (k == 1 ? ${glslHex(0x7a7cff)} : ${glslHex(0xc27ce0)});
+          vec3 ac = mix(lowA, highA, smoothstep(0.0, 0.8, vc));
           auroraCol += ac * a;
+          auroraSum += a;
         }
-        sky += auroraCol * mix(0.28, 0.55, b);
-        sky += vec3(0.02, 0.02, 0.04) * skyAurora;
+        sky += auroraCol * mix(0.28, 0.82, b);
+        sky += vec3(0.02, 0.03, 0.05) * auroraSum;
 
-        // ---- cloud sea and foothills ----
-        vec2 ccp = vec2(x * 5.6 + uSkyTime * 0.012, y * 15.0);
+        // ---- soft sea of clouds drifting slowly when time moves ----
+        float drift = flow * 0.03;
+        vec2 ccp = vec2(ux * 6.5 + drift, h * 5.2);
         float cf1 = frostFbm(ccp + vec2(2.0, 5.0));
-        float cf2 = frostFbm(ccp * vec2(2.3, 2.1) + vec2(8.0, 1.0) - vec2(uSkyTime * 0.008, 0.0));
-        float cf3 = frostFbm(ccp * vec2(4.2, 3.4) + vec2(1.0, 6.0));
-        float billow = cf1 * 0.52 + cf2 * 0.32 + cf3 * 0.16;
-        float cloudTop = 0.22 + 0.11 * (billow - 0.5) + 0.025 * sin(x * 17.0 + cf1 * 5.0);
-        float cloudMask = smoothstep(cloudTop + 0.02, cloudTop - 0.045, y);
-        vec3 cLit = mix(${glslHex(0xb2b4d0)}, ${glslHex(0xfff1e2)}, b);
-        vec3 cShade = mix(${glslHex(0x7379a2)}, ${glslHex(0xc9a8ce)}, b);
-        vec3 cDeep = mix(${glslHex(0x5a608a)}, ${glslHex(0x9a88b8)}, b);
-        vec3 sea = mix(cShade, cLit, smoothstep(0.36, 0.78, billow));
-        sea = mix(sea, cDeep, smoothstep(0.35, 0.05, y) * 0.5);
-        sea = mix(sea, horizon, smoothstep(0.26, 0.42, y) * 0.32);
-        sea += cLit * smoothstep(0.045, 0.0, abs(y - cloudTop)) * 0.35;
+        float cf2 = frostFbm(ccp * vec2(2.3, 2.1) + vec2(8.0, 1.0) - vec2(drift * 1.7, 0.0));
+        float cf3 = frostFbm(ccp * vec2(4.6, 3.4) + vec2(1.0, 6.0));
+        float billow = cf1 * 0.52 + cf2 * 0.3 + cf3 * 0.18;
+        float cloudTop = 0.2 + 0.14 * (billow - 0.5) + 0.035 * sin(ux * 16.0 + cf1 * 5.0);
+        float cloudMask = smoothstep(cloudTop + 0.02, cloudTop - 0.04, h);
+        vec3 cLit = mix(${glslHex(0xb8bddc)}, ${glslHex(0xffdfc4)}, b);
+        vec3 cMid = mix(${glslHex(0x8b93bc)}, ${glslHex(0xd4a6bc)}, b);
+        vec3 cShade = mix(${glslHex(0x6a72a1)}, ${glslHex(0x9476b0)}, b);
+        vec3 cDeep = mix(${glslHex(0x4f5682)}, ${glslHex(0x615c92)}, b);
+        float puff = billow + (cloudTop - h) * 1.35;
+        vec3 sea = mix(cShade, cMid, smoothstep(0.38, 0.58, puff));
+        sea = mix(sea, cLit, smoothstep(0.58, 0.86, puff));
+        sea = mix(sea, cDeep, smoothstep(0.45, 0.2, puff) * 0.55 + smoothstep(0.2, -0.5, h - cloudTop) * 0.45);
+        float crest = smoothstep(0.04, 0.0, cloudTop - h) * smoothstep(0.34, 0.72, billow + 0.2);
+        sea += cLit * crest * 0.32;
 
-        // ---- distant snow peaks in three ranges ----
-        vec3 farLit = mix(${glslHex(0x5c6c9e)}, ${glslHex(0xae90b0)}, b);
-        vec3 farShade = mix(${glslHex(0x344272)}, ${glslHex(0x5e5a90)}, b);
-        vec3 farSnow = mix(${glslHex(0xc2cde8)}, ${glslHex(0xffd6bc)}, b);
-        vec3 farSnowSh = mix(${glslHex(0x8494c0)}, ${glslHex(0xa488b4)}, b);
-        vec3 midLit = mix(${glslHex(0x4d5d90)}, ${glslHex(0x947ca8)}, b);
-        vec3 midShade = mix(${glslHex(0x2c3a6a)}, ${glslHex(0x4c4a84)}, b);
-        vec3 midSnow = mix(${glslHex(0xb8c6e4)}, ${glslHex(0xffc8ac)}, b);
-        vec3 midSnowSh = mix(${glslHex(0x7686b6)}, ${glslHex(0x9c7fb0)}, b);
-        vec3 nearLit = mix(${glslHex(0x42528a)}, ${glslHex(0x7c6a9c)}, b);
-        vec3 nearShade = mix(${glslHex(0x253260)}, ${glslHex(0x3d3d76)}, b);
-        vec3 nearSnow = mix(${glslHex(0xa8b8de)}, ${glslHex(0xffbea4)}, b);
-        vec3 nearSnowSh = mix(${glslHex(0x6c7cae)}, ${glslHex(0x9074a6)}, b);
+        // ---- crisp layered peaks in three depths ----
+        vec3 farLit = mix(${glslHex(0x7482b0)}, ${glslHex(0xd0a2aa)}, b);
+        vec3 farShade = mix(${glslHex(0x4b5788)}, ${glslHex(0x78608f)}, b);
+        vec3 farSnow = mix(${glslHex(0xc4cbe8)}, ${glslHex(0xffd8bc)}, b);
+        vec3 farSnowSh = mix(${glslHex(0x8f99c6)}, ${glslHex(0xc398b8)}, b);
+        vec3 midLit = mix(${glslHex(0x5e6c9e)}, ${glslHex(0xb0829c)}, b);
+        vec3 midShade = mix(${glslHex(0x3b4779)}, ${glslHex(0x5c5084)}, b);
+        vec3 midSnow = mix(${glslHex(0xcfd6ec)}, ${glslHex(0xffc8aa)}, b);
+        vec3 midSnowSh = mix(${glslHex(0x8e96c2)}, ${glslHex(0xb48ab0)}, b);
+        vec3 nearLit = mix(${glslHex(0x4a5684)}, ${glslHex(0x76608e)}, b);
+        vec3 nearShade = mix(${glslHex(0x2b3560)}, ${glslHex(0x3f3a70)}, b);
+        vec3 nearSnow = mix(${glslHex(0xaebbd9)}, ${glslHex(0xffb896)}, b);
+        vec3 nearSnowSh = mix(${glslHex(0x727ea9)}, ${glslHex(0x91759f)}, b);
+        vec3 hazeCol = mix(${glslHex(0xc6c2d8)}, ${glslHex(0xffd8bc)}, b);
 
         vec3 col = sky;
-        vec3 f = peaksLayer(x, y, 0.3, 0.58, 1.3, farLit, farShade, farSnow, farSnowSh);
-        if (f.r >= 0.0) col = mix(f, horizon, 0.05);
-        vec3 m = peaksLayer(x + 0.06, y, 0.25, 0.5, 3.7, midLit, midShade, midSnow, midSnowSh);
-        if (m.r >= 0.0) col = mix(m, horizon, 0.02);
-        float nearMask = 1.0 - smoothstep(0.4, 0.64, x) + smoothstep(0.76, 0.92, x);
-        vec3 n = peaksLayer(x * 1.0 - 0.12, y, 0.18, 0.46, 6.2, nearLit, nearShade, nearSnow, nearSnowSh);
-        if (n.r >= 0.0 && nearMask > 0.02) col = mix(col, n, clamp(nearMask, 0.0, 1.0));
+        vec3 f = peaksLayer(ux + 0.1, h, 0.18, 0.56, 1.3, farLit, farShade, farSnow, farSnowSh, hazeCol, 0.34);
+        if (f.r >= 0.0) col = mix(f, col, 0.28);
+        vec3 m = peaksLayer(ux * 1.02 - 0.3, h, 0.13, 0.47, 3.7, midLit, midShade, midSnow, midSnowSh, hazeCol, 0.16);
+        if (m.r >= 0.0) col = mix(m, col, 0.07);
+        float nearMask = smoothstep(0.43, 0.54, abs(x - 0.5) * 1.75) * 0.95;
+        vec3 n = peaksLayer(ux * 1.06 + 0.7, h, 0.08, 0.42, 6.2, nearLit, nearShade, nearSnow, nearSnowSh, hazeCol, 0.05);
+        if (n.r >= 0.0 && nearMask > 0.02) col = mix(col, n, nearMask);
 
-        // aurora glow spills softly over the upper sky and the highest ridges
-        col += auroraCol * mix(0.16, 0.38, b) * smoothstep(0.42, 0.8, y);
-
+        col += auroraCol * mix(0.1, 0.2, b) * smoothstep(0.35, 0.8, h);
         if (cloudMask > 0.01) col = mix(col, sea, cloudMask);
-        col = mix(col, cDeep, smoothstep(0.16, 0.0, y) * 0.45);
 
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
+        gl_FragColor.rgb += (frostHash21(gl_FragCoord.xy * vec2(0.73, 1.31)) - 0.5) * (3.4 / 255.0);
       }
     `,
   });
@@ -197,7 +222,7 @@ function createBackdrop(): { mesh: THREE.Mesh; mat: THREE.ShaderMaterial } {
   return { mesh, mat };
 }
 
-function createCloudSea(quality: 'high' | 'low'): THREE.Mesh {
+function createCloudSea(_quality: 'high' | 'low'): THREE.Mesh {
   const geo = new THREE.PlaneGeometry(520, 520, 1, 1);
   geo.rotateX(-Math.PI / 2);
   geo.translate(ROUTE_CX, FROST_CLOUD_Y, ROUTE_CZ);
@@ -252,127 +277,6 @@ function createCloudSea(quality: 'high' | 'low'): THREE.Mesh {
   mesh.name = 'frost_cloud_sea';
   mesh.renderOrder = -6;
   mesh.frustumCulled = false;
-  return mesh;
-}
-
-function createPeaks(quality: 'high' | 'low'): THREE.Mesh {
-  const rnd = mulberry32(9241);
-  const pos: number[] = [];
-  const cols: number[] = [];
-  const idx: number[] = [];
-  const cRock = new THREE.Color(0x66729c);
-  const cRockLit = new THREE.Color(0x8b90bc);
-  const cShade = new THREE.Color(0x444f7e);
-  const cSnow = new THREE.Color(0xd6e0f2);
-  const cSnowWarm = new THREE.Color(0xffe4d2);
-
-  const pushTri = (
-    a: [number, number, number],
-    b: [number, number, number],
-    c: [number, number, number],
-    col: THREE.Color
-  ): void => {
-    const start = pos.length / 3;
-    pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
-    for (let k = 0; k < 3; k++) cols.push(col.r, col.g, col.b);
-    idx.push(start, start + 1, start + 2);
-  };
-
-  const count = quality === 'high' ? 14 : 8;
-  const peaks: { x: number; z: number; R: number; H: number; seed: number }[] = [];
-  for (let i = 0; i < 90 && peaks.length < count; i++) {
-    const ang = rnd() * Math.PI * 2;
-    const ring = i < count ? 76 + rnd() * 26 : 88 + rnd() * 52;
-    const x = ROUTE_CX + Math.cos(ang) * ring;
-    const z = ROUTE_CZ + Math.sin(ang) * ring * 0.9;
-    let ok = true;
-    for (const d of FROST_ISLET_DEFS) {
-      if (Math.hypot(x - d.x, z - d.z) < d.radius + 22) ok = false;
-    }
-    if (!ok) continue;
-    const R = 13 + rnd() * 16;
-    const H = 18 + rnd() * 24;
-    peaks.push({ x, z, R, H, seed: rnd() * 9 });
-    void boundaryRadius;
-  }
-
-  for (const pk of peaks) {
-    const sides = 9;
-    const rings = 4;
-    const baseY = FROST_CLOUD_Y - 2;
-    const ringsPts: [number, number, number][][] = [];
-    for (let r = 0; r <= rings; r++) {
-      const t = r / rings;
-      const rr = pk.R * Math.pow(1 - t, 0.72) * (1 + 0.12 * Math.sin(r * 2.1 + pk.seed));
-      const yy = baseY + pk.H * Math.pow(t, 1.12);
-      const row: [number, number, number][] = [];
-      for (let s = 0; s < sides; s++) {
-        const a = (s / sides) * Math.PI * 2 + pk.seed;
-        const lump = 1 + 0.16 * Math.sin(a * 3 + pk.seed * 2.0 + r) + 0.08 * Math.sin(a * 5 - pk.seed + r * 2.0);
-        row.push([
-          pk.x + Math.cos(a) * rr * lump,
-          yy + (r === rings ? 0 : (rnd() - 0.5) * 1.5),
-          pk.z + Math.sin(a) * rr * lump,
-        ]);
-      }
-      ringsPts.push(row);
-    }
-    const apex: [number, number, number] = [
-      pk.x + Math.sin(pk.seed) * 1.2,
-      baseY + pk.H * 1.03,
-      pk.z + Math.cos(pk.seed) * 1.2,
-    ];
-    for (let r = 0; r < rings; r++) {
-      for (let s = 0; s < sides; s++) {
-        const s1 = (s + 1) % sides;
-        const t = (r + 0.5) / rings;
-        const lit = Math.sin(s * 1.9 + pk.seed) > 0.15;
-        const base = (lit ? cRockLit : cRock).clone().lerp(cShade, t * 0.55);
-        base.multiplyScalar(0.9 + 0.18 * rnd());
-        pushTri(ringsPts[r]![s]!, ringsPts[r]![s1]!, ringsPts[r + 1]![s1]!, base);
-        pushTri(ringsPts[r]![s]!, ringsPts[r + 1]![s1]!, ringsPts[r + 1]![s]!, base);
-      }
-    }
-    for (let s = 0; s < sides; s++) {
-      const s1 = (s + 1) % sides;
-      const snowCol = rnd() < 0.4 ? cSnowWarm : cSnow;
-      pushTri(ringsPts[rings]![s]!, ringsPts[rings]![s1]!, apex, snowCol);
-    }
-    // snow shoulders lower down on the sunlit side
-    for (let k = 0; k < 4; k++) {
-      const s = Math.floor(rnd() * sides);
-      const r = 2 + Math.floor(rnd() * 2);
-      const p0 = ringsPts[r]![s]!;
-      const p1 = ringsPts[r]![(s + 1) % sides]!;
-      const p2 = ringsPts[r - 1]![(s + 1) % sides]!;
-      pushTri(
-        [p0[0] * 0.985 + apex[0] * 0.015, p0[1] + 0.1, p0[2] * 0.985 + apex[2] * 0.015],
-        [p1[0], p1[1] + 0.05, p1[2]],
-        [p2[0], p2[1], p2[2]],
-        cSnow.clone().multiplyScalar(0.92)
-      );
-    }
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  const mat = createFrostToonMaterial({
-    vertexColors: true,
-    flatShading: true,
-    islet: -1,
-    skyTint: true,
-    rim: 0.22,
-    snowDust: 0.0,
-    fog: false,
-  });
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.name = 'frost_distant_peaks';
-  mesh.frustumCulled = false;
-  mesh.castShadow = false;
-  mesh.receiveShadow = false;
   return mesh;
 }
 
@@ -444,42 +348,116 @@ function createMistSheet(
   return mesh;
 }
 
-function createSnow(quality: 'high' | 'low'): THREE.Points {
+function createSnow(quality: 'high' | 'low'): THREE.Mesh {
   const rnd = mulberry32(7133);
-  const perIslet = quality === 'high' ? 230 : 120;
-  const count = perIslet * FROST_ISLET_DEFS.length;
-  const pos = new Float32Array(count * 3);
-  const seed = new Float32Array(count * 3);
-  const islet = new Float32Array(count);
-  let n = 0;
+  const H = 9.2;
+  const baseY = 0.3;
+  const perIsletArr = FROST_ISLET_DEFS.map((d) =>
+    Math.round((quality === 'high' ? 300 : 230) * Math.min(2.05, Math.max(0.78, (d.radius * d.radius) / 256)))
+  );
+  const count = perIsletArr.reduce((a, b2) => a + b2, 0);
+  const pos = new Float32Array(count * 4 * 3);
+  const corner = new Float32Array(count * 4 * 2);
+  const meta = new Float32Array(count * 4 * 4);
+  const orbit = new Float32Array(count * 4 * 4);
+  const idx = new Uint32Array(count * 6);
+  let v = 0;
+  let t = 0;
   for (let i = 0; i < FROST_ISLET_DEFS.length; i++) {
     const d = FROST_ISLET_DEFS[i]!;
-    for (let k = 0; k < perIslet; k++) {
+    const perIslet = perIsletArr[i]!;
+    const swirlCount = quality === 'high' ? Math.round(perIslet / 18) : Math.round(perIslet / 20);
+    const swirls: { x: number; y: number; z: number; r: number; spin: number; seed: number }[] = [];
+    for (let k = 0; k < swirlCount; k++) {
       const a = rnd() * Math.PI * 2;
-      const rr = Math.sqrt(rnd()) * d.radius * 1.08;
-      const x = d.x + Math.cos(a) * rr;
-      const z = d.z + Math.sin(a) * rr;
-      const y = 0.4 + rnd() * 13.0;
-      pos[n * 3] = x;
-      pos[n * 3 + 1] = y;
-      pos[n * 3 + 2] = z;
-      seed[n * 3] = rnd();
-      seed[n * 3 + 1] = rnd();
-      seed[n * 3 + 2] = rnd();
-      islet[n] = i;
-      n++;
+      const rr = Math.sqrt(rnd()) * d.radius * 0.78;
+      swirls.push({
+        x: d.x + Math.cos(a) * rr,
+        y: 0.95 + rnd() * 3.8,
+        z: d.z + Math.sin(a) * rr,
+        r: 0.2 + rnd() * 0.38,
+        spin: (rnd() < 0.5 ? -1 : 1) * (0.35 + rnd() * 0.55),
+        seed: rnd(),
+      });
+    }
+    let made = 0;
+    let swirlIdx = 0;
+    let swirlFlake = 0;
+    let swirlMembers = 5 + Math.floor(rnd() * 3);
+    while (made < perIslet) {
+      const inSwirl = made >= 20 && swirlIdx < swirlCount;
+      let px: number;
+      let py: number;
+      let pz: number;
+      let orbitR = 0;
+      let orbitPhase = 0;
+      let spin = 0;
+      let size = 0.042 + rnd() * 0.038;
+      if (inSwirl) {
+        const sw = swirls[swirlIdx]!;
+        orbitR = sw.r * (0.45 + 0.55 * ((swirlFlake + 0.5) / swirlMembers));
+        orbitPhase = sw.seed * Math.PI * 2 + (swirlFlake / swirlMembers) * Math.PI * 1.55;
+        spin = sw.spin;
+        px = sw.x;
+        pz = sw.z;
+        py = sw.y + (swirlFlake - swirlMembers * 0.5) * 0.16 + (rnd() - 0.5) * 0.12;
+        size = 0.034 + rnd() * 0.03;
+        swirlFlake++;
+        if (swirlFlake >= swirlMembers) {
+          swirlFlake = 0;
+          swirlIdx++;
+          swirlMembers = 5 + Math.floor(rnd() * 3);
+        }
+      } else {
+        const a = rnd() * Math.PI * 2;
+        const rr = Math.sqrt(rnd()) * d.radius * 1.04;
+        px = d.x + Math.cos(a) * rr;
+        pz = d.z + Math.sin(a) * rr;
+        py = baseY + rnd() * H;
+      }
+      const seed = rnd();
+      const kind = rnd() < 0.58 ? 0 : 1;
+      const speed = 0.24 + rnd() * 0.34;
+      for (let k = 0; k < 4; k++) {
+        const cx = k === 0 || k === 3 ? -1 : 1;
+        const cy = k < 2 ? -1 : 1;
+        pos[v * 3] = px;
+        pos[v * 3 + 1] = py;
+        pos[v * 3 + 2] = pz;
+        corner[v * 2] = cx;
+        corner[v * 2 + 1] = cy;
+        meta[v * 4] = seed;
+        meta[v * 4 + 1] = size;
+        meta[v * 4 + 2] = speed;
+        meta[v * 4 + 3] = i;
+        orbit[v * 4] = orbitR;
+        orbit[v * 4 + 1] = orbitPhase;
+        orbit[v * 4 + 2] = spin;
+        orbit[v * 4 + 3] = kind;
+        v++;
+      }
+      const b = v - 4;
+      idx[t++] = b;
+      idx[t++] = b + 1;
+      idx[t++] = b + 2;
+      idx[t++] = b;
+      idx[t++] = b + 2;
+      idx[t++] = b + 3;
+      made++;
     }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 3));
-  geo.setAttribute('aIslet', new THREE.BufferAttribute(islet, 1));
+  geo.setAttribute('aCorner', new THREE.BufferAttribute(corner, 2));
+  geo.setAttribute('aMeta', new THREE.BufferAttribute(meta, 4));
+  geo.setAttribute('aOrbit', new THREE.BufferAttribute(orbit, 4));
+  geo.setIndex(new THREE.BufferAttribute(idx, 1));
   const mat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
+    side: THREE.DoubleSide,
     fog: false,
     uniforms: {
-      uTime: FROST_UNIFORMS.uTime,
       uClock: FROST_UNIFORMS.uClock,
       uCenter: FROST_UNIFORMS.uCenter,
       uIsletRadius: FROST_UNIFORMS.uIsletRadius,
@@ -494,68 +472,74 @@ function createSnow(quality: 'high' | 'low'): THREE.Points {
       uniform float uBloom[5];
       uniform vec2 uWindDir;
       uniform float uWindStrength;
-      attribute vec3 aSeed;
-      attribute float aIslet;
-      varying float vAlpha;
-      varying float vSeed;
-      varying float vTwinkle;
+      attribute vec2 aCorner;
+      attribute vec4 aMeta;
+      attribute vec4 aOrbit;
+      varying vec2 vUv;
+      varying vec4 vMeta;
       void main() {
-        int idx = int(aIslet + 0.5);
+        int idx = int(aMeta.w + 0.5);
         float d = distance(position.xz, uCenter[idx]);
         float b = uBloom[idx];
         float waveR = b * (uIsletRadius[idx] * 1.2 + 4.0);
         float lb = (1.0 - smoothstep(waveR - 1.8, waveR + 1.8, d)) * smoothstep(0.0, 0.08, b);
         float lt = uClock[idx] * lb;
-        float H = 13.0;
-        float speed = 0.5 + aSeed.x * 0.55;
-        float baseY = position.y - 0.4;
-        float y = 0.4 + mod(baseY - lt * speed + 130.0, H);
-        float f1 = 0.55 + aSeed.y * 0.6;
-        float swayX = (sin(lt * f1 + aSeed.z * 31.0) - sin(aSeed.z * 31.0)) * (0.35 + 0.45 * aSeed.x) * 1.0;
-        float swayZ = (cos(lt * (0.45 + aSeed.z * 0.5) + aSeed.y * 27.0) - cos(aSeed.y * 27.0)) * (0.3 + 0.35 * aSeed.z);
+        float seed = aMeta.x;
+        float kind = aOrbit.w;
+        float glint = 0.72 + 0.28 * pow(max(0.0, sin(lt * (1.3 + seed * 2.0) + seed * 40.0)), 6.0);
         vec3 p = position;
+        if (aOrbit.x > 0.0) {
+          float oa = aOrbit.y + lt * aOrbit.z;
+          p.x += cos(oa) * aOrbit.x;
+          p.z += sin(oa) * aOrbit.x;
+        }
+        float H = 9.2;
+        float baseY = 0.3;
+        float y = baseY + mod((p.y - baseY) - lt * aMeta.z, H);
         p.y = y;
-        p.x += swayX;
-        p.z += swayZ;
-        float windDrift = uWindStrength * (0.8 + 2.6 * aSeed.z);
-        p.x += uWindDir.x * windDrift * sin(lt * 0.4 + aSeed.y * 12.0) * 1.0;
-        p.z += uWindDir.y * windDrift * sin(lt * 0.4 + aSeed.y * 12.0) * 1.0;
-        vec4 mv = viewMatrix * vec4(p, 1.0);
-        float dist = max(1.0, -mv.z);
-        gl_PointSize = clamp((4.2 + aSeed.z * 5.0) * (17.0 / dist), 1.3, 9.5);
-        vAlpha = smoothstep(0.0, 0.35, y) * (1.0 - smoothstep(H - 1.4, H, y)) * (0.55 + 0.4 * aSeed.x);
-        vSeed = aSeed.y;
-        vTwinkle = 0.75 + 0.25 * sin(lt * 1.7 + aSeed.x * 40.0);
-        gl_Position = projectionMatrix * mv;
+        p.xz += uWindDir * uWindStrength * (0.25 + 0.55 * seed) * (0.6 + 0.4 * sin(lt * 0.9 + seed * 18.0));
+        vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+        vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+        float ang = seed * 6.2831 + lt * (0.25 + seed * 0.5) * (aOrbit.x > 0.0 ? sign(aOrbit.z) : 1.0);
+        float ca = cos(ang);
+        float sa = sin(ang);
+        vec2 c = vec2(ca * aCorner.x - sa * aCorner.y, sa * aCorner.x + ca * aCorner.y);
+        float size = aMeta.y * (0.94 + 0.12 * glint) * (kind < 0.5 ? 1.12 : 1.0);
+        vec3 wp = p + right * c.x * size + up * c.y * size;
+        vUv = aCorner;
+        vMeta = vec4(seed, kind, glint, 1.0);
+        gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
       }
     `,
     fragmentShader: /* glsl */ `
-      uniform float uSkyTime;
-      varying float vAlpha;
-      varying float vSeed;
-      varying float vTwinkle;
+      varying vec2 vUv;
+      varying vec4 vMeta;
       void main() {
-        vec2 q = gl_PointCoord - 0.5;
-        float a0 = vSeed * 6.2831;
-        vec2 r = vec2(q.x * cos(a0) - q.y * sin(a0), q.x * sin(a0) + q.y * cos(a0));
-        float dCore = length(q);
-        float dStar = length(r * vec2(1.0, 2.4));
-        float flake = (1.0 - smoothstep(0.12, 0.42, dCore)) * 0.85 + (1.0 - smoothstep(0.05, 0.16, dStar)) * 0.35;
-        float alpha = clamp(flake, 0.0, 1.0) * vAlpha * vTwinkle;
+        vec2 q = vUv;
+        float r = length(q);
+        float a = atan(q.y, q.x);
+        float arms = pow(max(0.0, abs(cos(3.0 * a))), 18.0);
+        float spokes = arms * (1.0 - smoothstep(0.18, 0.94, r));
+        float core = exp(-r * r * 15.0);
+        float halo = (1.0 - smoothstep(0.22, 0.86, r)) * 0.2;
+        float star = clamp(core * 0.9 + spokes * 0.78 + halo, 0.0, 1.0);
+        float round = clamp(core * 1.0 + halo * 0.85 + (1.0 - smoothstep(0.2, 0.56, r)) * 0.22, 0.0, 1.0);
+        float shape = mix(round, star, step(vMeta.y, 0.5));
+        float alpha = clamp(shape * (0.64 + 0.3 * vMeta.z), 0.0, 0.95);
         if (alpha < 0.012) discard;
-        vec3 col = mix(${glslHex(0xf4f8ff)}, ${glslHex(0xd0dcf4)}, vSeed);
-        gl_FragColor = vec4(col, alpha * 0.86);
+        vec3 col = mix(${glslHex(0xf2f6ff)}, ${glslHex(0xffffff)}, vMeta.z * 0.8);
+        gl_FragColor = vec4(col, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
     `,
   });
-  mat.customProgramCacheKey = () => 'frost_snowfall';
-  const pts = new THREE.Points(geo, mat);
-  pts.frustumCulled = false;
-  pts.renderOrder = 6;
-  pts.name = 'frost_snowfall';
-  return pts;
+  mat.customProgramCacheKey = () => 'frost_hanging_snow';
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 6;
+  mesh.name = 'frost_snowfall';
+  return mesh;
 }
 
 function createWindStreaks(quality: 'high' | 'low'): THREE.Mesh {

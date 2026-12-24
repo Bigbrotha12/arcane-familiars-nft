@@ -2,10 +2,10 @@ import * as THREE from 'three';
 import { FROST_ISLET_DEFS } from './layout.ts';
 
 export const FROST_COLORS = {
-  fog: 0xa6aed0,
-  fogDusk: 0x8c90b0,
-  fogDawn: 0xd8c4d4,
-  bg: 0xb4bddc,
+  fog: 0xb6b8d4,
+  fogDusk: 0xbdbbd6,
+  fogDawn: 0xe4d3d8,
+  bg: 0xbdbbd6,
   iceDeep: 0x6d84b6,
   iceMid: 0x8fa3c8,
   iceLight: 0xa9b8d8,
@@ -159,14 +159,14 @@ float frostLocalTime(vec2 p, int idx) {
 
 vec3 frostTint(vec3 c, float lb) {
   float lum = dot(c, vec3(0.299, 0.587, 0.114));
-  vec3 dusk = mix(c * vec3(0.62, 0.65, 0.84), vec3(lum) * vec3(0.52, 0.56, 0.76), 0.38);
-  dusk = mix(dusk, vec3(lum) * vec3(0.70, 0.68, 0.88) + c * 0.12, 0.28);
+  vec3 dusk = mix(c * vec3(0.84, 0.84, 0.96), vec3(lum) * vec3(0.80, 0.82, 0.96), 0.26);
+  dusk = mix(dusk, vec3(lum) * vec3(0.86, 0.86, 0.97) + c * 0.08, 0.2);
   vec3 day = c * vec3(1.06, 1.01, 0.97);
   return mix(dusk, day, lb);
 }
 
 vec3 frostRimColor(float lb) {
-  return mix(${glslHex(0x9aa8d8)}, ${glslHex(0xffc9a2)}, lb);
+  return mix(${glslHex(0xb9bede)}, ${glslHex(0xffc9a2)}, lb);
 }
 `;
 

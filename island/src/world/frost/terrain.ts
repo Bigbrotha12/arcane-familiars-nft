@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { FrostIsletDef, PathSeg, RockSpot } from './layout.ts';
+import type { FrostIsletDef, PathSeg } from './layout.ts';
 import {
   FROST_CURIO,
   FROST_ECHO,
@@ -15,7 +15,8 @@ import type { SurfaceField } from '../surfaces.ts';
 import { FROST_UNIFORMS, frostBloomUniformDecl, frostFunctions, frostNoiseGLSL, glslHex } from './uniforms.ts';
 import { createFrostToonMaterial } from './toon.ts';
 import { getGradientMap } from '../toon.ts';
-import { mulberry32 } from '../noise.ts';
+import { mulberry32, smoothstep } from '../noise.ts';
+import { rimPieces } from './rim.ts';
 
 export interface FrostTerrainView {
   ground: THREE.Mesh;
@@ -70,148 +71,90 @@ function buildLipGeometry(def: FrostIsletDef, quality: 'high' | 'low'): THREE.Bu
   const col: number[] = [];
   const idx: number[] = [];
   const rnd = mulberry32(5100 + def.index * 89);
-  const circ = Math.PI * 2 * def.radius;
-  const colW = quality === 'high' ? 0.74 : 1.3;
-  const nCols = Math.max(28, Math.round(circ / colW));
-  const cTopLit = new THREE.Color(0xe3ecf8);
-  const cTopMid = new THREE.Color(0xc4d2e8);
-  const cTopDark = new THREE.Color(0x9cadd0);
-  const cFaceA = new THREE.Color(0x7f91b6);
-  const cFaceB = new THREE.Color(0x5f7098);
-  const cFaceDeep = new THREE.Color(0x45557c);
-  const cSkirtA = new THREE.Color(0x4c5c84);
-  const cSkirtB = new THREE.Color(0x36446a);
+  const spacing = quality === 'high' ? 0.52 : 0.92;
   const tmp = new THREE.Color();
+  const rowCols = [0xe9f1fb, 0xf4f8ff, 0xdae6f6, 0xc6d6ee, 0x8ea3d0, 0x7489bc, 0x5d71a6, 0x4b5d90].map(
+    (h) => new THREE.Color(h)
+  );
+  const rowRMul = [0.99, 1.0, 1.008, 1.012, 1.008, 1.0, 0.985, 0.955];
+  const rowY = [0.026, 0.07, 0.058, 0.008, -0.11, -0.27, -0.46, -0.62];
+  const rowReach = [0, 0.35, 0.8, 1.0, 0.9, 0.45, 0, 0];
 
-  const pushQuad = (
-    a: [number, number, number],
-    b: [number, number, number],
-    c: [number, number, number],
-    d: [number, number, number],
-    ca: THREE.Color,
-    cb: THREE.Color,
-    cc: THREE.Color,
-    cd: THREE.Color
-  ): void => {
-    const base = pos.length / 3;
-    pos.push(
-      a[0],
-      a[1],
-      a[2],
-      b[0],
-      b[1],
-      b[2],
-      c[0],
-      c[1],
-      c[2],
-      a[0],
-      a[1],
-      a[2],
-      c[0],
-      c[1],
-      c[2],
-      d[0],
-      d[1],
-      d[2]
-    );
-    col.push(
-      ca.r,
-      ca.g,
-      ca.b,
-      cb.r,
-      cb.g,
-      cb.b,
-      cc.r,
-      cc.g,
-      cc.b,
-      ca.r,
-      ca.g,
-      ca.b,
-      cc.r,
-      cc.g,
-      cc.b,
-      cd.r,
-      cd.g,
-      cd.b
-    );
-    idx.push(base, base + 1, base + 2, base + 3, base + 4, base + 5);
+  const pushColumn = (ang: number, reach: number, taper: number, bump: number, rows: number[]): void => {
+    const R = boundaryRadius(def.index, ang);
+    for (let r = 0; r < rowRMul.length; r++) {
+      const rr = R * rowRMul[r]! + reach * rowReach[r]! * taper;
+      const yy = rowY[r]! + bump * (r < 4 ? 1 : 0.4) - (r >= 6 ? 0.08 * bump : 0);
+      pos.push(Math.cos(ang) * rr, yy, Math.sin(ang) * rr);
+      tmp.copy(rowCols[r]!).multiplyScalar(0.94 + 0.1 * rnd());
+      col.push(tmp.r, tmp.g, tmp.b);
+    }
+    void rows;
   };
-  const pt = (ang: number, rad: number, y: number): [number, number, number] => [
-    Math.cos(ang) * rad,
-    y,
-    Math.sin(ang) * rad,
-  ];
 
-  for (let k = 0; k < nCols; k++) {
-    const a0 = (k / nCols) * Math.PI * 2;
-    const a1 = ((k + 1) / nCols) * Math.PI * 2;
-    const ac = (a0 + a1) * 0.5;
-    const r1 = rnd();
-    const r2 = rnd();
-    const r3 = rnd();
-    const RL = boundaryRadius(def.index, a0);
-    const RR = boundaryRadius(def.index, a1);
-    const RM = boundaryRadius(def.index, ac);
-    const topH = 0.01 + r1 * 0.055;
-    const shoulder = 1.022 + r2 * 0.03;
-    const drop = 0.9 + r3 * 0.65;
-    const p = {
-      tiL: pt(a0, RL * 0.993, topH),
-      tiR: pt(a1, RR * 0.993, topH),
-      toL: pt(a0, RL * shoulder, topH - 0.025),
-      toR: pt(a1, RR * shoulder, topH - 0.025),
-      soL: pt(a0, RL * (shoulder + 0.02), topH - drop * 0.5),
-      soR: pt(a1, RR * (shoulder + 0.02), topH - drop * 0.5),
-      boL: pt(a0, RM * (shoulder - 0.005), topH - drop),
-      boR: pt(a1, RM * (shoulder - 0.005), topH - drop),
-    };
-    tmp
-      .copy(cTopDark)
-      .lerp(cTopMid, r2)
-      .lerp(cTopLit, Math.max(0, r3 - 0.42) * 1.1);
-    const topIn = tmp.clone().multiplyScalar(0.96);
-    const topOut = tmp.clone().multiplyScalar(1.03);
-    const faceTop = cFaceA
-      .clone()
-      .lerp(cFaceB, r1)
-      .multiplyScalar(0.9 + 0.22 * r2);
-    const faceMid = cFaceB.clone().lerp(cFaceDeep, r3 * 0.7);
-    const faceBot = cFaceDeep.clone().multiplyScalar(0.85 + 0.25 * r1);
-    pushQuad(p.tiL, p.toL, p.toR, p.tiR, topIn, topOut, topOut, topIn);
-    pushQuad(p.toL, p.soL, p.soR, p.toR, topOut, faceTop, faceTop, topOut);
-    pushQuad(p.soL, p.boL, p.boR, p.soR, faceMid, faceBot, faceBot, faceMid);
+  for (const piece of rimPieces(def)) {
+    if (piece.kind !== 0) continue;
+    const Rm = boundaryRadius(def.index, piece.mid);
+    const arc = (piece.a1 - piece.a0) * Rm;
+    const cols = Math.max(4, Math.ceil(arc / spacing));
+    const rows = rowRMul.length;
+    const base = pos.length / 3;
+    for (let i = 0; i <= cols; i++) {
+      const s = i / cols;
+      const ang = piece.a0 + (piece.a1 - piece.a0) * s;
+      const taper = Math.min(1, smoothstep(0.0, 0.14, s)) * Math.min(1, smoothstep(0.0, 0.14, 1 - s));
+      const lump =
+        0.82 +
+        0.18 * Math.sin(ang * 11 + def.phase) * Math.sin(ang * 4.3 + piece.seed * 9) +
+        0.08 * Math.sin(ang * 23 + piece.seed * 5);
+      const reach = piece.reach * lump;
+      const bump = 0.022 * lump;
+      pushColumn(ang, reach, taper, bump, rowY);
+    }
+    for (let i = 0; i < cols; i++) {
+      for (let r = 0; r < rows - 1; r++) {
+        const a = base + i * rows + r;
+        const b = base + (i + 1) * rows + r;
+        const c = base + i * rows + r + 1;
+        const d = base + (i + 1) * rows + r + 1;
+        idx.push(a, b, c, b, d, c);
+      }
+    }
   }
 
-  const skirtRows: [number, number, number][] = [
-    [1.02, -1.0, 0],
-    [1.0, -1.9, 1],
-    [0.95, -2.75, 2],
-    [0.86, -3.5, 3],
-  ];
+  // dark slate skirt under the lip down to the rock body
   const segs = quality === 'high' ? 64 : 36;
-  const skirtCols = [cFaceDeep, cSkirtA, cSkirtB, cSkirtB];
-  for (let r = 0; r < skirtRows.length - 1; r++) {
-    const [m0, y0] = skirtRows[r]!;
-    const [m1, y1] = skirtRows[r + 1]!;
-    for (let s = 0; s < segs; s++) {
-      const a0 = (s / segs) * Math.PI * 2;
-      const a1 = ((s + 1) / segs) * Math.PI * 2;
+  const skirtRows: [number, number][] = [
+    [1.0, -0.55],
+    [1.018, -1.05],
+    [1.03, -1.75],
+    [1.005, -2.55],
+    [0.94, -3.2],
+    [0.86, -3.75],
+  ];
+  const skirtCols = [0x4d5688, 0x434b7c, 0x3a4270, 0x333a64, 0x2d335c, 0x272c50].map((h) => new THREE.Color(h));
+  const skirtBase = pos.length / 3;
+  for (let r = 0; r < skirtRows.length; r++) {
+    const [mul, y] = skirtRows[r]!;
+    for (let s2 = 0; s2 < segs; s2++) {
+      const a0 = (s2 / segs) * Math.PI * 2;
       const R0 = boundaryRadius(def.index, a0);
-      const R1 = boundaryRadius(def.index, a1);
-      const wob0 = 1 + 0.03 * Math.sin(a0 * 7 + def.phase * 2);
-      const wob1 = 1 + 0.03 * Math.sin(a1 * 7 + def.phase * 2);
-      const p0: [number, number, number] = [Math.cos(a0) * R0 * m0 * wob0, y0, Math.sin(a0) * R0 * m0 * wob0];
-      const p1: [number, number, number] = [Math.cos(a1) * R1 * m0 * wob1, y0, Math.sin(a1) * R1 * m0 * wob1];
-      const p2: [number, number, number] = [Math.cos(a0) * R0 * m1 * wob0, y1, Math.sin(a0) * R0 * m1 * wob0];
-      const p3: [number, number, number] = [Math.cos(a1) * R1 * m1 * wob1, y1, Math.sin(a1) * R1 * m1 * wob1];
-      const ca = skirtCols[r]!.clone().multiplyScalar(0.9 + 0.16 * Math.sin(a0 * 3 + def.phase));
-      const cb = skirtCols[r]!.clone().multiplyScalar(0.9 + 0.16 * Math.sin(a1 * 3 + def.phase));
-      const cc = skirtCols[r + 1]!.clone();
-      const cd = skirtCols[r + 1]!.clone();
-      const base = pos.length / 3;
-      pos.push(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2], p3[0], p3[1], p3[2]);
-      col.push(ca.r, ca.g, ca.b, cb.r, cb.g, cb.b, cc.r, cc.g, cc.b, cd.r, cd.g, cd.b);
-      idx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+      const wob = 1 + 0.03 * Math.sin(a0 * 7 + def.phase * 2);
+      pos.push(Math.cos(a0) * R0 * mul * wob, y, Math.sin(a0) * R0 * mul * wob);
+      tmp
+        .copy(skirtCols[Math.min(r, skirtCols.length - 1)]!)
+        .multiplyScalar(0.92 + 0.14 * Math.sin(a0 * 3 + def.phase));
+      col.push(tmp.r, tmp.g, tmp.b);
+    }
+  }
+  for (let r = 0; r < skirtRows.length - 1; r++) {
+    for (let s2 = 0; s2 < segs; s2++) {
+      const s1 = (s2 + 1) % segs;
+      const a = skirtBase + r * segs + s2;
+      const b = skirtBase + r * segs + s1;
+      const c = skirtBase + (r + 1) * segs + s2;
+      const d = skirtBase + (r + 1) * segs + s1;
+      idx.push(a, b, c, b, d, c);
     }
   }
 
@@ -274,10 +217,10 @@ function buildRockGeometry(def: FrostIsletDef, quality: 'high' | 'low'): THREE.B
   const verts: number[] = [];
   const cols: number[] = [];
   const indices: number[] = [];
-  const cTop = new THREE.Color(0x64769e);
-  const cMid = new THREE.Color(0x4a5b84);
-  const cDeep = new THREE.Color(0x2e3c60);
-  const cGlint = new THREE.Color(0x8fa8cf);
+  const cTop = new THREE.Color(0x5a5488);
+  const cMid = new THREE.Color(0x433d70);
+  const cDeep = new THREE.Color(0x2c2854);
+  const cGlint = new THREE.Color(0x7f76b0);
   const rowCount = layers * 2;
   for (let r = 0; r < rowCount; r++) {
     const layer = Math.floor(r / 2);
@@ -581,15 +524,76 @@ vec4 frostSurface(vec2 p) {
   return s / 16.0;
 }
 
-float frostFish(vec2 p, vec2 c, float ang, float len, float wid) {
+const vec2 FROST_WIND = vec2(0.82, 0.57);
+const vec2 FROST_LIGHT = vec2(-0.628, 0.778);
+
+float frostPlate(vec2 p, out vec2 cellId, out vec2 toCenter) {
+  vec2 q = p / 3.15;
+  vec2 ip = floor(q);
+  vec2 fp = fract(q);
+  float f1 = 9.0;
+  float f2 = 9.0;
+  vec2 bestId = vec2(0.0);
+  vec2 bestC = vec2(0.0);
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 g = vec2(float(i), float(j));
+      vec2 o = vec2(frostHash21(ip + g + 17.3), frostHash21(ip + g + 41.7));
+      vec2 c = g + o * 0.84 + 0.08;
+      vec2 dd = fp - c;
+      float dist = dot(dd, dd);
+      if (dist < f1) {
+        f2 = f1;
+        f1 = dist;
+        bestId = ip + g;
+        bestC = c;
+      } else if (dist < f2) {
+        f2 = dist;
+      }
+    }
+  }
+  cellId = bestId;
+  toCenter = bestC - fp;
+  return (sqrt(f2) - sqrt(f1)) * 3.15;
+}
+
+float frostSnowField(vec2 p, float dc, float R, float edgeD, float halfW) {
+  float d = dc / R;
+  vec2 w = vec2(dot(p, FROST_WIND), dot(p, vec2(-FROST_WIND.y, FROST_WIND.x)));
+  float drift = frostFbm(vec2(w.x * 0.17 + 3.1, w.y * 0.62 + 1.7));
+  drift += 0.42 * frostFbm(vec2(w.x * 0.42 + 8.2, w.y * 1.55 + 4.4));
+  drift /= 1.42;
+  float outer = smoothstep(0.60, 0.86, d + (frostFbm(p * 0.24 + vec2(7.0, 3.0)) - 0.5) * 0.2);
+  float rim = smoothstep(0.86, 1.0, d);
+  float field = outer * 0.86 + rim * 0.3 + (drift - 0.5) * (0.74 + outer * 0.5) + 0.08;
+  float wisp = smoothstep(0.64, 0.84, drift + rim * 0.35) * (1.0 - outer) * 0.5;
+  field = max(field, wisp);
+  field -= (1.0 - smoothstep(halfW - 0.1, halfW + 0.55, edgeD)) * 0.8;
+  return field;
+}
+
+float frostSnowHeight(vec2 p, float dc, float R, float edgeD, float halfW) {
+  float f = frostSnowField(p, dc, R, edgeD, halfW);
+  return smoothstep(0.16, 0.46, f) * (0.74 + 0.26 * smoothstep(0.46, 1.0, f));
+}
+
+void frostFish(vec2 p, vec2 c, float ang, float s, out float body, out float tail, out float fins, out float pat) {
   vec2 d = p - c;
-  float ca = cos(ang), sa = sin(ang);
-  vec2 q = vec2(ca * d.x + sa * d.y, -sa * d.x + ca * d.y);
-  float body = 1.0 - smoothstep(0.72, 1.0, length(q / vec2(len, wid)));
-  vec2 tq = vec2(q.x + len * 1.45, q.y);
-  float tail = step(q.x, -len * 0.55) * (1.0 - smoothstep(0.0, len * 0.62, length(tq / vec2(len * 0.62, wid * 1.5))));
-  float fin = 1.0 - smoothstep(0.0, 1.0, length((q - vec2(-len * 0.1, 0.0)) / vec2(len * 0.34, wid * 2.1)));
-  return max(max(body, tail * 0.9), fin * 0.8);
+  float ca = cos(ang);
+  float sa = sin(ang);
+  vec2 q = vec2(ca * d.x + sa * d.y, -sa * d.x + ca * d.y) / s;
+  float taper = mix(0.42, 1.0, smoothstep(-0.62, 0.25, q.x));
+  body = 1.0 - smoothstep(0.84, 1.0, length(vec2(q.x / 0.62, q.y / (0.13 * taper))));
+  vec2 tq = q - vec2(-0.6, 0.0);
+  float tf = clamp((-tq.x) / 0.36, 0.0, 1.0);
+  float tailW = 0.015 + 0.215 * tf * tf + 0.04 * tf;
+  tail = step(tq.x, 0.03) * step(-0.38, tq.x) * (1.0 - smoothstep(tailW * 0.5, tailW, abs(tq.y + 0.03 * sin(tf * 2.4))))
+    * (1.0 - smoothstep(0.92, 1.0, tf)) * 0.85;
+  float fUp = 1.0 - smoothstep(0.78, 1.0, length((q - vec2(0.1, 0.13)) / vec2(0.15, 0.085)));
+  float fDn = 1.0 - smoothstep(0.78, 1.0, length((q - vec2(0.1, -0.13)) / vec2(0.15, 0.085)));
+  float dorsal = 1.0 - smoothstep(0.78, 1.0, length((q - vec2(-0.1, 0.0)) / vec2(0.18, 0.075)));
+  fins = max(max(fUp, fDn), dorsal * 0.72) * 0.85;
+  pat = smoothstep(0.42, 0.78, frostNoise(q * 4.6 + c * 1.7 + ang * 2.0));
 }
 
 vec3 frostGround(vec2 p, out vec3 glow) {
@@ -599,166 +603,19 @@ vec3 frostGround(vec2 p, out vec3 glow) {
   float dc = length(lp);
   float R = max(uIsletRadius[ii], 1.0);
   float lt = uClock[ii] * lbRaw;
+  float fidx = float(ii);
   glow = vec3(0.0);
 
+  float d = dc / R;
+  float ang = atan(lp.y, lp.x);
   float n1 = frostFbm(frostRot2(p * 0.14) + vec2(3.1, 1.7));
   float n2 = frostFbm(p * 0.33 + vec2(7.7, 2.2));
   float n3 = frostNoise(p * 1.35 + vec2(11.0, 4.0));
   float spreadN = frostFbm(frostRot2(p * 0.4) + vec2(4.0, 9.0)) - 0.5;
   float lb = smoothstep(0.06, 0.94, lbRaw * 1.08 + spreadN * 0.22);
-  float calm = smoothstep(uClearR * 0.42, uClearR * 1.1, dc);
+  float calm = smoothstep(uClearR * 0.5, uClearR * 1.25, dc);
 
-  const vec3 cIceDeep = ${glslHex(0x4c69a8)};
-  const vec3 cIceMid = ${glslHex(0x7490c7)};
-  const vec3 cIceLight = ${glslHex(0x9eb8e2)};
-  const vec3 cIcePale = ${glslHex(0xbacbe8)};
-  const vec3 cSnowMid = ${glslHex(0x98acd4)};
-  const vec3 cSnowLight = ${glslHex(0xb6c6e6)};
-  const vec3 cSnowDrift = ${glslHex(0xd0ddf1)};
-  const vec3 cSnowHi = ${glslHex(0xecf3fd)};
-  const vec3 cCrackDark = ${glslHex(0x455a88)};
-  const vec3 cCrackLight = ${glslHex(0xc6d6ee)};
-
-  // ---- polished ice and packed snow base ----
-  float iceField = frostFbm(frostRot2(p * 0.31) + vec2(5.2, 2.8));
-  float iceThreshold = mix(0.5, 0.2, uIsLake);
-  float iceMask = smoothstep(iceThreshold - 0.055, iceThreshold + 0.055, iceField);
-  if (uIsLake > 0.5) iceMask = max(iceMask, 0.86);
-  float lakeEdge = uIsLake > 0.5 ? smoothstep(0.78, 0.98, dc / R) : 0.0;
-  iceMask *= 1.0 - lakeEdge * 0.7;
-
-  // ice body: deep blue under current, pale streaks
-  vec3 iceCol = mix(cIceDeep, cIceMid, smoothstep(0.22, 0.7, n1 * 0.5 + n2 * 0.5));
-  iceCol = mix(iceCol, cIceLight, smoothstep(0.48, 0.9, frostFbm(frostRot2(p * 0.52) + vec2(8.0, 1.0))) * 0.55);
-  float grainIce = frostNoise(frostRot2(p * 2.6) + vec2(1.0, 3.0));
-  iceCol *= 0.91 + 0.16 * grainIce;
-  // soft streaked reflections drawn in the shader
-  vec2 rdir = vec2(0.72, 0.69);
-  vec2 rperp = vec2(-0.69, 0.72);
-  float rcoord = dot(p, rperp);
-  float rAlong = dot(p, rdir);
-  float rw = rcoord + (frostFbm(p * 0.23 + vec2(5.0, 1.0)) - 0.5) * 3.5;
-  float band1 = frostFbm(vec2(rw * 1.9 + rAlong * 0.07, rAlong * 0.07) + vec2(2.2, 7.4));
-  float band2 = frostFbm(vec2(rw * 4.2 - rAlong * 0.05, rAlong * 0.1) + vec2(9.1, 3.3));
-  float streak = smoothstep(0.56, 0.75, band1) * 0.36 + smoothstep(0.64, 0.83, band2) * 0.22;
-  float gloss = smoothstep(0.38, 0.82, band1) * (0.4 + 0.6 * frostNoise(vec2(rcoord * 0.8, rAlong * 0.08) + 4.0));
-  vec3 reflCol = mix(${glslHex(0x93a8d4)}, ${glslHex(0xc2d4ee)}, lb);
-  iceCol = mix(iceCol, reflCol, streak * (0.34 + 0.18 * lb));
-  iceCol += ${glslHex(0xf6e6d8)} * gloss * streak * (0.05 + 0.08 * lb) * uSkyBloom;
-  float wipe = sin(rcoord * 1.6 + frostNoise(p * 0.4) * 2.0) * 0.5 + 0.5;
-  iceCol = mix(iceCol, iceCol * 1.1 + ${glslHex(0xb9c8e8)} * 0.06, wipe * 0.2);
-  float microGlint = smoothstep(0.9, 0.985, frostNoise(p * 7.0 + vec2(3.0, 1.0)));
-  iceCol += ${glslHex(0xeaf2ff)} * microGlint * 0.12 * iceMask;
-
-  // hairline cracks on the ice
-  vec2 cp = frostRot2(p * 0.44) + vec2(2.0, 5.0);
-  cp += vec2(frostFbm(cp * 1.3 + 3.0), frostFbm(cp * 1.3 + 9.0)) * 0.65;
-  float c1 = abs(frostFbm(cp * 2.3) * 2.0 - 1.0);
-  float c2 = abs(frostNoise(frostRot2(p * 1.15) + vec2(6.0, 1.0)) * 2.0 - 1.0);
-  float crack1 = 1.0 - smoothstep(0.0, 0.032, c1);
-  float crack2 = 1.0 - smoothstep(0.0, 0.02, c2);
-  float crackRegion = smoothstep(0.3, 0.74, frostFbm(frostRot2(p * 0.27) + vec2(1.3, 6.2)));
-  float crack = clamp((crack1 * 0.85 + crack2 * 0.6) * crackRegion, 0.0, 1.0) * iceMask;
-  iceCol = mix(iceCol, cCrackDark, crack * 0.62);
-  iceCol = mix(iceCol, cCrackLight, smoothstep(0.035, 0.075, c1) * crackRegion * iceMask * 0.2);
-
-  // packed snow patches
-  vec3 snowCol = mix(cSnowMid, cSnowLight, smoothstep(0.25, 0.8, n1 * 0.55 + n2 * 0.45));
-  float snowGrain = frostNoise(frostRot2(p * 3.1) + vec2(2.0, 8.0));
-  float snowSpeck = frostNoise(p * 7.5 + vec2(1.0, 2.0));
-  snowCol *= 0.92 + 0.14 * snowGrain;
-  snowCol += ${glslHex(0xdbe8f8)} * smoothstep(0.86, 0.98, snowSpeck) * 0.11;
-  snowCol = mix(snowCol, cIcePale, smoothstep(0.56, 0.84, n2) * 0.26);
-  float snowWob = (frostFbm(p * 0.85 + vec2(4.2, 1.1)) - 0.5) * 0.18;
-  float iceMix = smoothstep(-0.045, 0.045, iceMask + snowWob - 0.1);
-  vec3 col = mix(snowCol, iceCol, iceMix);
-  // gentle darkening toward the calm middle of an arena
-  col = mix(col, col * vec3(0.95, 0.96, 1.0), calm * 0.35);
-
-  // ---- frozen lake shelf: fish glimmering under the ice ----
-  if (uIsLake > 0.5) {
-    vec3 lakeCol = mix(cIceDeep, cIceMid, smoothstep(0.2, 0.8, frostFbm(frostRot2(p * 0.18) + vec2(3.0, 6.0))));
-    lakeCol = mix(lakeCol, cIceLight, smoothstep(0.45, 0.85, frostFbm(vec2(rcoord * 1.4, rAlong * 0.1) + vec2(5.0, 2.0))) * 0.45);
-    lakeCol *= 0.9 + 0.18 * frostNoise(p * 1.6 + vec2(2.0, 4.0));
-    col = mix(col, lakeCol, smoothstep(0.7, 0.92, 1.0 - lakeEdge) * 0.78);
-    float lmask = smoothstep(0.94, 0.72, dc / R) * smoothstep(0.0, 0.05, lbRaw);
-    float fishSum = 0.0;
-    float glintSum = 0.0;
-    float edgeSum = 0.0;
-    for (int k = 0; k < 6; k++) {
-      float fk = float(k);
-      float ph = fk * 1.73 + 0.4;
-      vec2 c = vec2(sin(lt * 0.16 + ph) * (3.0 + fk * 0.85) + (fk - 2.5) * 1.9,
-                    cos(lt * 0.13 + ph * 1.4) * (4.6 - fk * 0.25) + (fk - 2.5) * -1.3);
-      vec2 vel = vec2(cos(lt * 0.16 + ph) * (3.0 + fk * 0.85) * 0.16, -sin(lt * 0.13 + ph * 1.4) * (4.6 - fk * 0.25) * 0.13);
-      float ang = atan(vel.y, vel.x);
-      float f0 = frostFish(lp, c, ang, 0.86 + 0.12 * mod(fk, 2.0), 0.3 + 0.05 * mod(fk, 3.0));
-      float f1 = frostFish(lp, c + vec2(0.07, 0.04), ang, 0.82 + 0.12 * mod(fk, 2.0), 0.27 + 0.05 * mod(fk, 3.0));
-      fishSum += f0;
-      edgeSum += clamp(f0 - f1, 0.0, 1.0);
-      float gl = sin(lt * 1.3 + fk * 2.1 + p.x * 0.8 + p.y * 0.6) * 0.5 + 0.5;
-      glintSum += f0 * smoothstep(0.72, 0.98, gl);
-    }
-    fishSum = clamp(fishSum, 0.0, 1.0);
-    edgeSum = clamp(edgeSum, 0.0, 1.0);
-    glintSum = clamp(glintSum, 0.0, 1.0);
-    vec3 fishCol = mix(${glslHex(0x35588e)}, ${glslHex(0x6488bc)}, smoothstep(0.25, 0.8, n3));
-    col = mix(col, fishCol, fishSum * lmask * 0.72);
-    col = mix(col, ${glslHex(0xa9c2e2)}, edgeSum * lmask * 0.5);
-    col = mix(col, mix(${glslHex(0x9fb6da)}, ${glslHex(0xffc07a)}, lb), glintSum * lmask * 0.6);
-    glow += ${glslHex(0xffbe6a)} * glintSum * lmask * (0.04 + 0.1 * lb);
-    float mirror = smoothstep(0.36, 0.72, frostFbm(vec2(dot(lp, rperp) * 0.6, dot(lp, rdir) * 0.12) + vec2(3.0, 8.0)));
-    col = mix(col, mix(${glslHex(0x9db2d8)}, ${glslHex(0xe0d2d8)}, lb * uSkyBloom), mirror * 0.3 * (1.0 - fishSum * 0.55));
-  }
-
-  // ---- snow drifts in the lee of props and at the rim ----
-  float driftMask = 0.0;
-  vec2 leeDir = vec2(0.55, -0.835);
-  vec2 leePerp = vec2(0.835, 0.55);
-  for (int k = 0; k < 12; k++) {
-    vec3 dr = uDrifts[k];
-    if (dr.z <= 0.01) continue;
-    vec2 rel = p - dr.xy;
-    float al = dot(rel, leeDir);
-    float pe = dot(rel, leePerp);
-    vec2 el = vec2(al / (dr.z * 1.75 + 0.9), pe / (dr.z * 0.92 + 0.5));
-    float dd = length(el);
-    float dn = 0.7 + 0.55 * n3;
-    driftMask = max(driftMask, 1.0 - smoothstep(0.25, 1.15, dd / dn));
-  }
-  driftMask *= 0.45 + 0.55 * frostNoise(p * 1.8 + vec2(1.3, 4.2));
-  float rimN = frostFbm(p * 0.55 + vec2(8.1, 3.4));
-  float rimBand = smoothstep(0.82, 0.995, dc / R);
-  float rimDrift = rimBand * smoothstep(0.28, 0.74, rimN * 0.6 + n2 * 0.4);
-  float snowBank = max(driftMask * 0.62, rimDrift * 0.7);
-  vec3 driftCol = mix(cSnowDrift, cSnowHi, smoothstep(0.3, 0.85, n2 * 0.5 + n3 * 0.5));
-  col = mix(col, driftCol, snowBank * (0.5 + 0.32 * lb));
-  // snow thins where the path and wind scrape it
-
-  // ---- frozen rills at the edges; they run when time moves ----
-  float ang = atan(lp.y, lp.x);
-  float rillSeed = frostFbm(vec2(ang * 2.3 + uClock[ii] * 0.0, 1.5));
-  float rillBand = smoothstep(0.58, 0.72, dc / (R * 1.02)) * (1.0 - smoothstep(0.96, 1.02, dc / R));
-  float rillWob = frostFbm(p * 1.7 + vec2(4.0, 2.0)) * 0.4;
-  float rillA = abs(fract(ang * 7.2 / 6.2831853 + rillWob * 0.24) - 0.5);
-  float rillB = abs(fract(ang * 11.5 / 6.2831853 + 0.37 - rillWob * 0.18) - 0.5);
-  float rillLine = (1.0 - smoothstep(0.012, 0.04, rillA)) * (1.0 - smoothstep(0.01, 0.035, rillB) * 0.65);
-  float rill = clamp(rillLine, 0.0, 1.0) * rillBand * smoothstep(0.22, 0.44, rillSeed + n2 * 0.3);
-  float rillFlow = sin(dc * 4.2 - lt * 3.4 + ang * 7.0) * 0.5 + 0.5;
-  vec3 iceRill = mix(${glslHex(0x8ea6d2)}, ${glslHex(0xb6c8e6)}, 0.5);
-  vec3 waterRill = mix(${glslHex(0x3f86a8)}, ${glslHex(0x6fc4d8)}, smoothstep(0.35, 0.9, rillFlow));
-  waterRill = mix(waterRill, ${glslHex(0xdcf1f8)}, smoothstep(0.82, 0.99, rillFlow) * 0.45);
-  col = mix(col, mix(iceRill, waterRill, lb), rill * 0.72);
-  glow += ${glslHex(0x8fd8e6)} * rill * lb * smoothstep(0.72, 0.98, rillFlow) * 0.055;
-
-  // ---- orange lichen accents near the rim and rocks ----
-  float lichenN = frostFbm(frostRot2(p * 0.85) + vec2(3.4, 7.9));
-  float lichenMask = smoothstep(0.66, 0.8, lichenN) * smoothstep(0.55, 0.9, dc / R);
-  float lichenSpot = smoothstep(0.55, 0.7, frostNoise(p * 3.1 + vec2(2.0, 1.0)));
-  col = mix(col, mix(${glslHex(0xb8744e)}, ${glslHex(0xe99a46)}, lb), lichenMask * lichenSpot * 0.72);
-  glow += ${glslHex(0xff9a4c)} * lichenMask * lichenSpot * lb * 0.035;
-
-  // ---- trodden path: compacted blue snow with stepping marks ----
+  // path spine
   float pAlong;
   float pLat;
   float pd = frostPathSegInfo(p, pAlong, pLat);
@@ -767,25 +624,219 @@ vec3 frostGround(vec2 p, out vec3 glow) {
   float halfW = uPathWidth * 0.5;
   float pAA = min(fwidth(pd), 0.2) * 1.15 + 0.02;
   float pm = 1.0 - smoothstep(halfW - 0.14 - pAA, halfW + 0.14 + pAA, edgeD);
+
+  // ---- polished ice plates ----
+  const vec3 cIceDeep = ${glslHex(0x4a6a9e)};
+  const vec3 cIceMid = ${glslHex(0x7393c2)};
+  const vec3 cIceLight = ${glslHex(0x99b8dc)};
+  const vec3 cIcePale = ${glslHex(0xc2d6ee)};
+  const vec3 cIceTeal = ${glslHex(0x6aa2bd)};
+
+  vec2 pw = p + (vec2(frostFbm(p * 0.36 + vec2(1.7, 5.2)), frostFbm(p * 0.36 + vec2(8.1, 2.6))) - 0.5) * 0.85;
+  vec2 cellId;
+  vec2 toCenter;
+  float edgeM = frostPlate(pw, cellId, toCenter);
+  float plateH = frostHash21(cellId + 7.13);
+  float plateH2 = frostHash21(cellId + 23.7);
+  float jointCore = 1.0 - smoothstep(0.0, 0.03, edgeM);
+  float jointSoft = 1.0 - smoothstep(0.02, 0.1, edgeM);
+  float bevel = 1.0 - smoothstep(0.04, 0.28, edgeM);
+  vec2 inward = normalize(toCenter + vec2(0.0001, 0.0));
+  float bevelShade = -dot(inward, FROST_LIGHT);
+
+  vec3 iceCol = mix(cIceDeep, cIceMid, plateH);
+  iceCol = mix(iceCol, cIceTeal, smoothstep(0.52, 0.95, plateH2) * 0.42);
+  iceCol = mix(iceCol, cIceLight, smoothstep(0.12, 0.95, edgeM) * 0.32);
+  iceCol += cIcePale * 0.08 * smoothstep(0.3, 1.4, edgeM) * (0.45 + 0.55 * n2);
+  iceCol *= 0.94 + 0.12 * frostNoise(p * 3.4 + cellId);
+
+  // soft streaked reflections, oriented per plate
+  float pAng = (plateH - 0.5) * 0.9 + 0.35;
+  vec2 sdir = vec2(cos(pAng), sin(pAng));
+  vec2 sperp = vec2(-sdir.y, sdir.x);
+  float sc = dot(p, sperp) + plateH * 7.0;
+  float sa = dot(p, sdir);
+  float band1 = frostFbm(vec2(sc * 1.35 + sa * 0.05, sa * 0.09) + cellId * 0.37);
+  float band2 = frostFbm(vec2(sc * 3.1 - sa * 0.04, sa * 0.16) + cellId * 1.11);
+  float streak = smoothstep(0.52, 0.86, band1) * 0.3 + smoothstep(0.62, 0.92, band2) * 0.14;
+  float gloss = smoothstep(0.42, 0.9, band1);
+  iceCol = mix(iceCol, mix(cIcePale, vec3(0.94, 0.96, 1.0), lb), streak * (0.34 + 0.1 * lb));
+  iceCol += mix(${glslHex(0x9aa8d8)}, ${glslHex(0xffe0c4)}, lb) * gloss * streak * (0.05 + 0.08 * lb);
+
+  // hairline inner cracks on some plates
+  float crackSel = smoothstep(0.55, 0.82, plateH2);
+  vec2 cp = frostRot2(p * 0.9) + cellId * 3.1;
+  cp += vec2(frostFbm(cp * 1.3 + 3.0), frostFbm(cp * 1.3 + 9.0)) * 0.5;
+  float c1 = abs(frostFbm(cp * 2.1) * 2.0 - 1.0);
+  float crack = (1.0 - smoothstep(0.0, 0.04, c1)) * crackSel * smoothstep(0.08, 0.24, edgeM);
+  iceCol = mix(iceCol, mix(cIceDeep * 0.8, cIcePale, 0.5), crack * 0.5);
+  iceCol += vec3(0.92, 0.96, 1.0) * smoothstep(0.935, 0.99, frostNoise(p * 6.5 + vec2(3.0, 1.0))) * 0.16;
+
+  // bevel and bright hairline joints
+  iceCol *= 1.0 + bevel * bevelShade * 0.2;
+  iceCol = mix(iceCol, mix(${glslHex(0x6c84b2)}, ${glslHex(0xa4bcdc)}, 0.6), bevel * 0.1);
+  iceCol *= 1.0 - jointSoft * 0.16;
+  iceCol = mix(iceCol, mix(${glslHex(0xb6cce6)}, ${glslHex(0xeaf3ff)}, lb), jointCore * 0.82);
+
+  // fern frost growing from the joints on a few plates
+  float fernSel = smoothstep(0.66, 0.69, plateH);
+  vec2 rel = -toCenter;
+  float rr = length(rel);
+  float ra = atan(rel.y, rel.x);
+  float spoke = abs(fract(ra * 5.0 / 6.2831853) - 0.5);
+  float barbs = abs(fract(rr * 26.0 + spoke * 5.0) - 0.5);
+  float fern = fernSel * smoothstep(0.24, 0.46, rr) * (0.55 + 0.45 * smoothstep(0.2, 0.5, frostNoise(p * 2.1 + cellId)))
+    * (1.0 - smoothstep(0.015, 0.075, spoke)) * (1.0 - smoothstep(0.04, 0.24, barbs));
+  fern = clamp(fern, 0.0, 1.0);
+  iceCol = mix(iceCol, ${glslHex(0xeaf4ff)}, fern * 0.46);
+
+  // ---- frozen lake shelf and koi beneath the ice ----
+  if (uIsLake > 0.5) {
+    float lakeMask = smoothstep(0.72, 0.94, 1.0 - d);
+    vec3 lakeCol = mix(${glslHex(0x3f6a9c)}, ${glslHex(0x6a94c0)}, smoothstep(0.2, 0.8, frostFbm(frostRot2(p * 0.18) + vec2(3.0, 6.0))));
+    lakeCol = mix(lakeCol, ${glslHex(0x8fb7d8)}, smoothstep(0.45, 0.85, frostFbm(vec2(sc * 1.4, sa * 0.1) + vec2(5.0, 2.0))) * 0.45);
+    lakeCol *= 0.92 + 0.16 * frostNoise(p * 1.6 + vec2(2.0, 4.0));
+    float mirror = smoothstep(0.36, 0.72, frostFbm(vec2(dot(lp, vec2(-sdir.y, sdir.x)) * 0.6, dot(lp, sdir) * 0.12) + vec2(3.0, 8.0)));
+    lakeCol = mix(lakeCol, mix(${glslHex(0x9db2d8)}, ${glslHex(0xe6d6d8)}, lb), mirror * 0.32);
+    iceCol = mix(iceCol, lakeCol, lakeMask * 0.8);
+
+    float fishSum = 0.0;
+    float fishTail = 0.0;
+    float fishFins = 0.0;
+    float fishPatch = 0.0;
+    float glintSum = 0.0;
+    for (int k = 0; k < 6; k++) {
+      float fk = float(k);
+      float ph = fk * 1.73 + 0.4;
+      vec2 c = vec2(sin(lt * 0.24 + ph) * (3.0 + fk * 0.85) + (fk - 2.5) * 1.9,
+                    cos(lt * 0.19 + ph * 1.4) * (4.6 - fk * 0.25) + (fk - 2.5) * -1.3);
+      vec2 vel = vec2(cos(lt * 0.24 + ph) * (3.0 + fk * 0.85) * 0.24, -sin(lt * 0.19 + ph * 1.4) * (4.6 - fk * 0.25) * 0.19);
+      float fang = atan(vel.y, vel.x);
+      float body;
+      float tail;
+      float fins;
+      float pat;
+      frostFish(lp, c, fang, 0.56 + 0.05 * mod(fk, 2.0), body, tail, fins, pat);
+      float m = max(body, max(tail * 0.92, fins * 0.85));
+      fishSum += m;
+      fishTail += tail;
+      fishFins += fins;
+      fishPatch += m * pat;
+      float gl = sin(lt * 1.3 + fk * 2.1 + p.x * 0.8 + p.y * 0.6) * 0.5 + 0.5;
+      glintSum += m * smoothstep(0.74, 0.98, gl);
+    }
+    fishSum = clamp(fishSum, 0.0, 1.0);
+    fishTail = clamp(fishTail, 0.0, 1.0);
+    fishFins = clamp(fishFins, 0.0, 1.0);
+    fishPatch = clamp(fishPatch / max(fishSum, 0.001), 0.0, 1.0);
+    glintSum = clamp(glintSum, 0.0, 1.0);
+    float fMask = lakeMask * smoothstep(0.55, 0.8, 1.0 - d);
+    vec3 koiOrange = mix(${glslHex(0xe8895a)}, ${glslHex(0xffb47c)}, 0.5 + 0.5 * fishPatch);
+    vec3 koiWhite = ${glslHex(0xf6f1ea)};
+    vec3 fishCol = mix(koiOrange, koiWhite, smoothstep(0.45, 0.8, fishPatch) * 0.85);
+    fishCol = mix(fishCol, ${glslHex(0xd07a66)}, fishFins * 0.35);
+    fishCol = mix(fishCol, ${glslHex(0xffe0c4)}, fishTail * 0.22);
+    // seen through the ice: softened, cooled and partly veiled
+    vec3 under = mix(iceCol, fishCol, 0.58);
+    iceCol = mix(iceCol, under, fishSum * fMask);
+    iceCol = mix(iceCol, ${glslHex(0xb8d4ec)}, glintSum * fMask * 0.42);
+    glow += ${glslHex(0xffc07a)} * glintSum * fMask * (0.05 + 0.08 * lb);
+  }
+
+  // ---- snow drifts sifted by wind; rounded edges, lit top lip, blue shade ----
+  float h0 = frostSnowHeight(p, dc, R, edgeD, halfW);
+  float eS = 0.13;
+  float hx = frostSnowHeight(p + vec2(eS, 0.0), dc, R, edgeD, halfW);
+  float hz = frostSnowHeight(p + vec2(0.0, eS), dc, R, edgeD, halfW);
+  vec2 grad = vec2(hx - h0, hz - h0) / eS;
+  float snowM = smoothstep(0.14, 0.4, h0);
+
+  float meltNoise = frostFbm(frostRot2(p * 0.42) + vec2(5.5, 2.1));
+  float pathNear = 1.0 - smoothstep(halfW + 0.2, halfW + 2.3, edgeD);
+  float melt = lb * clamp(pathNear * 0.8 + (meltNoise - 0.4) * 1.7 * smoothstep(0.45, 0.9, d), 0.0, 1.0);
+  snowM *= 1.0 - smoothstep(0.32, 0.7, melt);
+
+  vec2 nrm = -grad / max(length(grad), 0.001);
+  float litFace = dot(nrm, FROST_LIGHT);
+  float edgeBand = 4.0 * snowM * (1.0 - snowM);
+  vec3 snowBase = mix(${glslHex(0xaabfe0)}, ${glslHex(0xd8e4f5)}, smoothstep(0.32, 0.85, n2 * 0.6 + n3 * 0.4));
+  snowBase *= 0.95 + 0.1 * frostNoise(p * 5.2 + vec2(1.0, 4.0));
+  snowBase += vec3(0.95, 0.97, 1.0) * smoothstep(0.9, 0.985, frostNoise(p * 8.0 + vec2(2.0, 6.0))) * 0.14;
+  snowBase *= 1.0 + clamp(dot(grad, FROST_LIGHT), -0.5, 0.5) * 0.1;
+  snowBase = mix(snowBase, mix(${glslHex(0xf2f7ff)}, ${glslHex(0xffffff)}, lb), smoothstep(0.1, 0.9, litFace) * edgeBand * 0.6);
+  snowBase = mix(snowBase, mix(${glslHex(0x7489b8)}, ${glslHex(0x869dcb)}, lb), smoothstep(0.05, 0.85, -litFace) * edgeBand * 0.55);
+
+  float snowBorder = smoothstep(0.015, 0.14, h0) * (1.0 - smoothstep(0.14, 0.32, h0));
+  vec3 col = mix(iceCol, snowBase, snowM);
+  col *= 1.0 - snowBorder * (1.0 - snowM) * (0.45 + 0.55 * smoothstep(0.0, 0.6, -litFace)) * 0.24;
+
+  // ---- fresh moss-green turf where snow has melted ----
+  float turfNoise = frostFbm(frostRot2(p * 0.62) + vec2(2.8, 8.4));
+  float pathBand = 1.0 - smoothstep(halfW + 0.05, halfW + 1.5, edgeD);
+  float turfZone = max(pathBand, smoothstep(0.48, 0.88, d) * smoothstep(0.44, 0.62, turfNoise));
+  float turf = (1.0 - snowM) * turfZone * smoothstep(0.02, 0.38, lb);
+  vec3 turfCol = mix(${glslHex(0x4f8f58)}, ${glslHex(0x8cc46e)}, frostNoise(p * 2.2 + vec2(3.0, 1.0)));
+  turfCol = mix(turfCol, ${glslHex(0xb2da7e)}, smoothstep(0.6, 0.95, frostFbm(p * 1.3 + vec2(4.0, 1.0))) * 0.42);
+  turfCol *= 0.86 + 0.24 * frostNoise(p * 5.5);
+  col = mix(col, turfCol, turf * 0.9);
+
+  // ---- frozen rills at the edges; they run with sparkle when time moves ----
+  float rillBand = smoothstep(0.56, 0.72, d) * (1.0 - smoothstep(0.95, 1.0, d));
+  float rillWob = frostFbm(p * 1.5 + vec2(4.0, 2.0)) * 0.42;
+  float rillA = abs(fract(ang * 6.0 / 6.2831853 + rillWob * 0.22 + fidx * 0.19) - 0.5);
+  float rillB = abs(fract(ang * 10.0 / 6.2831853 + 0.37 - rillWob * 0.16 + fidx * 0.31) - 0.5);
+  float rillLine = max(1.0 - smoothstep(0.006, 0.036, rillA), (1.0 - smoothstep(0.005, 0.03, rillB)) * 0.72);
+  float rillMask = smoothstep(0.26, 0.48, frostFbm(vec2(ang * 3.1 + fidx * 1.3, 2.0)) + n2 * 0.26);
+  float rill = clamp(rillLine, 0.0, 1.0) * rillBand * rillMask * (1.0 - snowM * 0.55);
+  float rillFlow = sin(dc * 3.4 - lt * 4.2 + ang * 6.0 + fidx) * 0.5 + 0.5;
+  vec3 iceRill = mix(${glslHex(0x7d99c4)}, ${glslHex(0xb4cae8)}, 0.5 + 0.5 * sin(dc * 5.0 + ang * 9.0));
+  vec3 waterRill = mix(${glslHex(0x3f86a8)}, ${glslHex(0x82d2e0)}, smoothstep(0.3, 0.85, rillFlow));
+  waterRill = mix(waterRill, ${glslHex(0xe8f9fc)}, smoothstep(0.8, 0.98, rillFlow) * 0.55);
+  col = mix(col, mix(iceRill, waterRill, smoothstep(0.05, 0.5, lb)), rill * 0.8);
+  vec2 sg = vec2(ang * 42.0 + fidx * 3.0, dc * 2.4);
+  vec2 gid = floor(sg);
+  vec2 gf = fract(sg) - 0.5;
+  float gh = frostHash21(gid + fidx);
+  float tw = pow(max(0.0, sin(lt * (2.6 + gh * 3.0) + gh * 40.0)), 6.0);
+  vec2 gpos = (vec2(frostHash21(gid + 1.7), frostHash21(gid + 3.3)) - 0.5) * 0.5;
+  float spark = (1.0 - smoothstep(0.05, 0.17, length(gf - gpos))) * step(0.55, gh) * tw;
+  col = mix(col, vec3(1.0), rill * spark * smoothstep(0.12, 0.6, lb) * 0.92);
+  glow += ${glslHex(0xbfe9ff)} * rill * (lb * (0.04 + 0.09 * smoothstep(0.5, 0.9, rillFlow)) + spark * 0.24);
+
+  // ---- lichen rosettes near the rim and rocks ----
+  vec2 lq = p * 0.62 + vec2(fidx * 7.3, 1.7);
+  vec2 lid = floor(lq);
+  vec2 lf = fract(lq) - 0.5;
+  float lh = frostHash21(lid + 4.2);
+  float lpres = step(0.64, lh) * smoothstep(0.5, 0.78, d + (frostNoise(lid * 1.7) - 0.5) * 0.32);
+  vec2 lo = (vec2(frostHash21(lid + 2.1), frostHash21(lid + 6.7)) - 0.5) * 0.42;
+  vec2 lv = lf - lo;
+  float lr = length(lv) * (1.15 + lh * 0.55);
+  float la = atan(lv.y, lv.x);
+  float petal = 0.55 + 0.45 * cos(la * 8.0 + lh * 12.0);
+  float lshape = (1.0 - smoothstep(0.18, 0.34, lr)) * smoothstep(0.02, 0.12, lr) * (0.55 + 0.45 * petal);
+  float lcore = 1.0 - smoothstep(0.03, 0.09, lr);
+  vec3 lcol = mix(mix(${glslHex(0xc79a54)}, ${glslHex(0xe6cb8a)}, petal), ${glslHex(0xf0e2b2)}, lcore * 0.7);
+  col = mix(col, mix(lcol * 0.84, lcol, lb), clamp(lshape + lcore, 0.0, 1.0) * lpres * 0.78);
+
+  // ---- trodden path: compacted blue snow with stepping stones ----
   float rowW = 0.56;
   float rowIdx = floor(pLat / rowW);
   float stepA = mod(rowIdx, 2.0) * 0.35;
-  vec2 sc = vec2(pAlong + stepA, pLat);
-  vec2 cell = vec2(floor(sc.x / 0.92), rowIdx);
-  vec2 cc = vec2((fract(sc.x / 0.92) - 0.5) * 0.92, (fract(pLat / rowW) - 0.5) * rowW);
+  vec2 sc2 = vec2(pAlong + stepA, pLat);
+  vec2 cell = vec2(floor(sc2.x / 0.92), rowIdx);
+  vec2 cc = vec2((fract(sc2.x / 0.92) - 0.5) * 0.92, (fract(pLat / rowW) - 0.5) * rowW);
   float stoneH = frostHash21(cell + 4.7);
   float stoneD = sdRoundBox(cc, vec2(0.4, rowW * 0.5 - 0.1), 0.15);
   float stoneAA = min(fwidth(stoneD), 0.08) * 1.15 + 0.012;
   float stone = 1.0 - smoothstep(-0.025, 0.04 + stoneAA, stoneD);
-  float footprint = 1.0 - smoothstep(0.02, 0.09, length((cc - vec2((stoneH - 0.5) * 0.3, (frostHash21(cell + 9.1) - 0.5) * 0.18)) / vec2(0.15, 0.2)));
-  vec3 pathBase = mix(${glslHex(0x8c9cc0)}, ${glslHex(0xa9b8d8)}, stoneH);
-  pathBase = mix(pathBase, ${glslHex(0x7384ac)}, footprint * 0.55);
-  pathBase = mix(pathBase, ${glslHex(0xbac8e2)}, stone * 0.25);
+  vec3 pathBase = mix(${glslHex(0x8393bc)}, ${glslHex(0xa6b5d8)}, stoneH);
+  pathBase = mix(pathBase, ${glslHex(0x6f80aa)}, stone * 0.18);
   pathBase *= 0.94 + 0.1 * frostNoise(p * 3.1 + stoneH * 7.0);
-  vec3 pathEdge = mix(${glslHex(0x7f90b8)}, ${glslHex(0x93a4c8)}, lb);
+  vec3 pathEdge = mix(${glslHex(0x7c8db6)}, ${glslHex(0x9aa8c8)}, smoothstep(0.0, 0.5, lb));
   float border = smoothstep(halfW - 0.3, halfW - 0.06, edgeD);
-  vec3 pathCol = mix(pathEdge, pathBase, mix(0.55, 1.0, stone) * (1.0 - border * 0.65));
-  col = mix(col, mix(col, pathCol, mix(0.78, 1.0, lb)), pm * 0.94);
+  vec3 pathCol = mix(pathEdge, pathBase, mix(0.5, 1.0, stone) * (1.0 - border * 0.65));
+  col = mix(col, pathCol, pm * 0.93);
 
   // ---- arena sigil: snowflake wheel and the Winter Court ----
   float ringAA = fwidth(dc) * 1.0 + 0.012;
@@ -820,20 +871,19 @@ vec3 frostGround(vec2 p, out vec3 glow) {
     sigil = max(max(ringO, ringI * 0.85), max(snowArm * 0.55, innerDot * 0.35));
     sigilStrong = max(ringO, ringI * 0.7);
   }
-  vec3 inlayCol = mix(${glslHex(0x6d80aa)}, ${glslHex(0x8c7a82)}, lb);
-  vec3 inlayHi = mix(${glslHex(0x93a3c4)}, ${glslHex(0xd9b28c)}, lb);
-  col = mix(col, inlayCol, sigil * 0.42);
-  col = mix(col, inlayHi, sigilStrong * 0.4);
-  glow += mix(${glslHex(0x8a9cff)}, ${glslHex(0xffb878)}, lb) * sigilStrong * mix(0.03, 0.07, lb);
+  vec3 inlayCol = mix(${glslHex(0x6d80aa)}, ${glslHex(0xa98f86)}, lb);
+  vec3 inlayHi = mix(${glslHex(0x9aa8c8)}, ${glslHex(0xf0cf9c)}, lb);
+  col = mix(col, inlayCol, sigil * 0.4);
+  col = mix(col, inlayHi, sigilStrong * 0.42);
+  glow += mix(${glslHex(0x8a9cff)}, ${glslHex(0xffb878)}, lb) * sigilStrong * mix(0.03, 0.08, lb);
 
-  // ---- last warm basalt patch and Titan footprint on the start terrace ----
+  // ---- last warm basalt pat and Titan footprint on the start terrace ----
   if (uHasBasalt > 0.5) {
     vec2 bp = p - uBasalt.xy;
     float br = length(bp) / uBasalt.z;
     float bwob = 1.0 + 0.22 * (frostFbm(bp * 0.9 + vec2(2.0, 5.0)) - 0.5);
     float bmask = 1.0 - smoothstep(0.82, 1.04, br / bwob);
     float bmaskEdge = smoothstep(0.7, 0.92, br / bwob) * (1.0 - smoothstep(0.92, 1.12, br / bwob));
-    // hex-ish basalt plates
     vec2 hq = frostRot2(bp) * 1.35 + vec2(0.31, 0.17);
     vec2 hs = vec2(1.0, 1.7320508);
     vec2 ha = mod(hq, hs) - hs * 0.5;
@@ -848,12 +898,10 @@ vec3 frostGround(vec2 p, out vec3 glow) {
     vec3 seamCol = mix(${glslHex(0xd8702e)}, ${glslHex(0xffc066)}, smoothstep(0.4, 0.9, bh));
     basCol = mix(basCol, seamCol, seam * 0.72);
     glow += seamCol * seam * 0.34 * seamGlow * bmask;
-    // melted rim of snow around the warm stone
-    col = mix(col, ${glslHex(0x8294bc)}, bmaskEdge * 0.65);
+    col = mix(col, ${glslHex(0x8294bc)}, bmaskEdge * 0.6);
     col = mix(col, basCol, bmask * 0.97);
     col = mix(col, col * 0.8, bmask * (1.0 - smoothstep(0.55, 0.95, frostNoise(bp * 2.0))) * 0.25);
 
-    // the Titan's footprint
     vec2 fp = p - uFootprint.xy;
     float fca = cos(uFootprint.z), fsa = sin(uFootprint.z);
     vec2 fl = vec2(fca * fp.x + fsa * fp.y, -fsa * fp.x + fca * fp.y);
@@ -911,12 +959,12 @@ vec3 frostGround(vec2 p, out vec3 glow) {
     vec3 water = mix(${glslHex(0x245c86)}, ${glslHex(0x3ba5c0)}, 0.42 + 0.32 * frostNoise(frostRot2(p) * 1.7 + vec2(uTime * 0.12, 3.0)));
     water = mix(water, ${glslHex(0xc8f4f0)}, ripLine * 0.38);
     vec2 gg = frostRot2(p) * 4.0 + vec2(uTime * 0.22, 0.0);
-    vec2 gid = floor(gg);
-    vec2 gf = fract(gg) - 0.5;
-    float gh = frostHash21(gid + 2.2);
-    float twinkle = pow(max(0.0, sin(uTime * (1.5 + gh * 2.1) + gh * 24.0)), 7.0);
-    vec2 gp = (vec2(frostHash21(gid + 1.1), frostHash21(gid + 5.3)) - 0.5) * 0.5;
-    float glint = (1.0 - smoothstep(0.025, 0.07, length(gf - gp))) * step(0.72, gh) * twinkle;
+    vec2 gid2 = floor(gg);
+    vec2 gf2 = fract(gg) - 0.5;
+    float gh2 = frostHash21(gid2 + 2.2);
+    float twinkle = pow(max(0.0, sin(uTime * (1.5 + gh2 * 2.1) + gh2 * 24.0)), 7.0);
+    vec2 gp = (vec2(frostHash21(gid2 + 1.1), frostHash21(gid2 + 5.3)) - 0.5) * 0.5;
+    float glint = (1.0 - smoothstep(0.025, 0.07, length(gf2 - gp))) * step(0.72, gh2) * twinkle;
     water += ${glslHex(0xfff4e2)} * glint * 0.75;
     float outerRim = smoothstep(0.25, 0.295, wetWob) * (1.0 - smoothstep(0.295, 0.34, wetWob));
     water = mix(water, ${glslHex(0xbfe8f6)}, outerRim * 0.4);
@@ -935,11 +983,13 @@ vec3 frostGround(vec2 p, out vec3 glow) {
   }
 
   // ---- stopped dusk / healed dawn tint, edge shading ----
-  float edgeAO = smoothstep(0.84, 1.02, dc / R) * 0.2;
+  float edgeAO = smoothstep(0.84, 1.02, d) * 0.18;
   col *= 1.0 - edgeAO * (0.7 + 0.3 * n1);
-  vec3 duskTint = mix(col * vec3(0.9, 0.92, 1.04), ${glslHex(0x6e7598)}, 0.22);
-  vec3 dawnTint = col * vec3(1.88, 1.82, 1.7) + ${glslHex(0xffd8bc)} * 0.035 * calm;
-  col = mix(duskTint, dawnTint, smoothstep(0.2, 0.85, lbRaw * 0.6 + lb * 0.4));
+  float lum = dot(col, vec3(0.299, 0.587, 0.114));
+  vec3 duskCol = mix(col * vec3(1.64, 1.62, 1.68), vec3(lum) * vec3(1.26, 1.32, 1.56), 0.34);
+  duskCol += vec3(0.05, 0.055, 0.078) * (0.5 + 0.5 * lbRaw + calm * 0.5);
+  vec3 dawnCol = col * vec3(1.62, 1.57, 1.45) + vec3(0.03, 0.015, 0.004) * calm;
+  col = mix(duskCol, dawnCol, smoothstep(0.2, 0.85, lbRaw * 0.6 + lb * 0.4));
   return col;
 }
 `;
@@ -974,10 +1024,10 @@ export function createFrostTerrain(
   const lipGeo = buildLipGeometry(def, quality);
   const lipMat = createFrostToonMaterial({
     vertexColors: true,
-    flatShading: true,
+    flatShading: false,
     islet: def.index,
-    rim: 0.16,
-    snowDust: 0.3,
+    rim: 0.14,
+    snowDust: 0.0,
   });
   const lip = new THREE.Mesh(lipGeo, lipMat);
   lip.position.set(def.x, 0, def.z);

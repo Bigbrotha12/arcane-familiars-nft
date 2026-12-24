@@ -155,6 +155,86 @@ function buildDebugOverlay(): void {
 }
 buildDebugOverlay();
 
+function buildStandInMarkers(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'frost_markers';
+  const f = gameFocusPoint();
+  const mat = (color: number): THREE.MeshLambertMaterial => new THREE.MeshLambertMaterial({ color });
+  const hare = new THREE.Group();
+  const hareWhite = mat(0xf4f7fc);
+  const hareShade = mat(0xd9e2f0);
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 10), hareWhite);
+  body.scale.set(1.0, 0.95, 1.55);
+  body.position.y = 0.42;
+  hare.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), hareWhite);
+  head.position.set(0, 0.86, 0.34);
+  hare.add(head);
+  for (const sx of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.72, 7), sx < 0 ? hareWhite : hareShade);
+    ear.position.set(sx * 0.12, 1.38, 0.26);
+    ear.rotation.z = -sx * 0.14;
+    hare.add(ear);
+    const foot = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), hareWhite);
+    foot.scale.set(0.8, 0.7, 1.8);
+    foot.position.set(sx * 0.2, 0.12, 0.42);
+    hare.add(foot);
+  }
+  const tail = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), hareShade);
+  tail.position.set(0, 0.5, -0.58);
+  hare.add(tail);
+
+  const owl = new THREE.Group();
+  const owlDark = mat(0x27345c);
+  const owlMid = mat(0x35477a);
+  const owlFace = mat(0xb9c6e8);
+  const owlBody = new THREE.Mesh(new THREE.SphereGeometry(0.44, 12, 10), owlDark);
+  owlBody.scale.set(1.0, 1.28, 0.9);
+  owlBody.position.y = 0.62;
+  owl.add(owlBody);
+  const owlHead = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), owlDark);
+  owlHead.position.set(0, 1.2, 0.08);
+  owl.add(owlHead);
+  for (const sx of [-1, 1]) {
+    const wing = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 6), owlMid);
+    wing.scale.set(0.42, 1.3, 0.9);
+    wing.position.set(sx * 0.42, 0.66, 0.0);
+    owl.add(wing);
+    const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.26, 6), owlDark);
+    tuft.position.set(sx * 0.2, 1.55, 0.05);
+    tuft.rotation.z = -sx * 0.3;
+    owl.add(tuft);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), mat(0xffc866));
+    eye.position.set(sx * 0.12, 1.26, 0.36);
+    owl.add(eye);
+  }
+  const disc = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), owlFace);
+  disc.scale.set(1.3, 1.0, 0.35);
+  disc.position.set(0, 1.18, 0.33);
+  owl.add(disc);
+
+  const box = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.85, 1.05), mat(0xbfe8ff));
+  box.position.y = 0.43;
+
+  hare.position.set(f.x - 3.1, 0.02, f.z + 2.6);
+  owl.position.set(f.x + 0.1, 0.02, f.z + 3.3);
+  box.position.x = f.x + 3.2;
+  box.position.z = f.z + 2.5;
+  for (const m of [hare, owl, box]) {
+    m.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh) {
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+      }
+    });
+    group.add(m);
+  }
+  return group;
+}
+
+if (params.get('markers') === '1') scene.add(buildStandInMarkers());
+
 function toggleDebug(force?: boolean): boolean {
   debugGroup.visible = force ?? !debugGroup.visible;
   return debugGroup.visible;

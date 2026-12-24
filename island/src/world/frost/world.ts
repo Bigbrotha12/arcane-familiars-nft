@@ -161,12 +161,12 @@ export function createFrostWorld(quality: 'high' | 'low'): WorldView {
   let standaloneScene: THREE.Scene | null = null;
   let disposed = false;
 
-  const sunDusk = new THREE.Color(0xa4aee0);
+  const sunDusk = new THREE.Color(0xd9d2ea);
   const sunDawn = new THREE.Color(0xfff0dc);
-  const hemiSkyDusk = new THREE.Color(0x8792c4);
-  const hemiSkyDawn = new THREE.Color(0xb6c6ff);
-  const hemiGroundDusk = new THREE.Color(0x46527e);
-  const hemiGroundDawn = new THREE.Color(0x7e7fa6);
+  const hemiSkyDusk = new THREE.Color(0xb6b6d8);
+  const hemiSkyDawn = new THREE.Color(0xc4d0ff);
+  const hemiGroundDusk = new THREE.Color(0x7a7fa0);
+  const hemiGroundDawn = new THREE.Color(0x8e8fb0);
   const fogDusk = new THREE.Color(FROST_COLORS.fogDusk);
   const fogDawn = new THREE.Color(FROST_COLORS.fogDawn);
 
@@ -618,11 +618,11 @@ export function createFrostWorld(quality: 'high' | 'low'): WorldView {
       FROST_UNIFORMS.uSkyTime.value = skyClock;
 
       sun.color.lerpColors(sunDusk, sunDawn, skyBlend);
-      sun.intensity = 1.18 + 0.24 * skyBlend;
+      sun.intensity = 1.25 + 0.35 * skyBlend;
       hemi.color.lerpColors(hemiSkyDusk, hemiSkyDawn, skyBlend);
       hemi.groundColor.lerpColors(hemiGroundDusk, hemiGroundDawn, skyBlend);
-      hemi.intensity = 0.76 + 0.12 * skyBlend;
-      dawnFill.intensity = 0.04 + 0.14 * skyBlend;
+      hemi.intensity = 0.95 + 0.15 * skyBlend;
+      dawnFill.intensity = 0.1 + 0.14 * skyBlend;
       fog.color.lerpColors(fogDusk, fogDawn, skyBlend);
       bgColor.copy(fog.color);
 

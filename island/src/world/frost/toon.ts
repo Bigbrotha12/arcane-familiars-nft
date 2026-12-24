@@ -22,6 +22,8 @@ export interface FrostToonOptions {
   windAttr?: boolean;
   /** Tint by the sky's dawn/dusk state instead of a terrace. */
   skyTint?: boolean;
+  /** Translucent ice body: deep blue-green core, inner cracks and bright fresnel edge. */
+  ice?: boolean;
 }
 
 export function createFrostToonMaterial(opts: FrostToonOptions = {}): THREE.MeshToonMaterial {
@@ -45,6 +47,7 @@ export function createFrostToonMaterial(opts: FrostToonOptions = {}): THREE.Mesh
   const anyIslet = islet === -2;
   const skyTint = opts.skyTint ?? false;
   const tint = islet >= 0 || anyIslet || skyTint;
+  const ice = opts.ice ?? false;
   const lbExpr = skyTint
     ? 'uSkyBloom'
     : anyIslet
@@ -125,7 +128,32 @@ ${
   diffuseColor.rgb = mix(diffuseColor.rgb, capCol, snowAmt);
 }`
     : ''
+}${
+          ice
+            ? `{
+  float lb = ${lbExpr};
+  vec3 vdirIce = normalize(cameraPosition - vWPos);
+  vec3 iceN = gl_FrontFacing ? vWNrm : -vWNrm;
+  float fres = 1.0 - clamp(dot(normalize(iceN), vdirIce), 0.0, 1.0);
+  vec3 deepIce = ${glslHex(0x2f7a96)};
+  vec3 midIce = ${glslHex(0x5fb3cf)};
+  vec3 paleIce = ${glslHex(0xc8ecfa)};
+  float upF = clamp(iceN.y * 0.5 + 0.5, 0.0, 1.0);
+  float body = 0.5 + 0.5 * frostFbm(vWPos.xz * 1.3 + vWPos.y * vec2(0.7, 0.5));
+  vec3 iceTone = mix(deepIce, midIce, smoothstep(0.2, 0.75, body + upF * 0.35));
+  iceTone = mix(iceTone, paleIce, smoothstep(0.72, 1.0, body) * 0.35 + upF * 0.18);
+  iceTone = frostTint(iceTone, lb);
+  float lum0 = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+  diffuseColor.rgb = mix(diffuseColor.rgb, iceTone * (0.9 + lum0 * 0.8), 0.62);
+  vec2 iq = vec2(vWPos.x + vWPos.y * 0.62, vWPos.z - vWPos.y * 0.48) * 1.35;
+  float ck = 1.0 - abs(frostFbm(iq) * 2.0 - 1.0);
+  float ck2 = 1.0 - abs(frostNoise(iq * 2.7 + 3.1) * 2.0 - 1.0);
+  float cracks = smoothstep(0.93, 0.995, ck) + smoothstep(0.95, 0.998, ck2) * 0.55;
+  diffuseColor.rgb = mix(diffuseColor.rgb, mix(paleIce, ${glslHex(0xeaf7ff)}, lb), clamp(cracks, 0.0, 1.0) * 0.55);
+  diffuseColor.rgb = mix(diffuseColor.rgb, mix(${glslHex(0xb8e0f0)}, ${glslHex(0xfff0e0)}, lb * 0.5), pow(fres, 2.6) * 0.34);
 }`
+            : ''
+        }`
       )
       .replace(
         'vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;',
@@ -145,10 +173,21 @@ ${
   #endif
 }`
     : ''
+}${
+          ice
+            ? `{
+  float lb = ${lbExpr};
+  vec3 vdirIce = normalize(cameraPosition - vWPos);
+  vec3 iceN = gl_FrontFacing ? vWNrm : -vWNrm;
+  float fres = 1.0 - clamp(dot(normalize(iceN), vdirIce), 0.0, 1.0);
+  vec3 thru = mix(${glslHex(0xa6c8e8)}, ${glslHex(0xffe6c8)}, lb * 0.85);
+  outgoingLight += thru * (0.01 + 0.03 * pow(fres, 2.0) + 0.018 * smoothstep(0.3, 0.9, iceN.y)) * mix(0.6, 1.0, lb);
 }`
+            : ''
+        }`
       );
   };
   mat.customProgramCacheKey = () =>
-    `frost_toon_${skyTint ? 'sky' : anyIslet ? 'any' : islet}_${opts.vertexColors ? 1 : 0}_${opts.flatShading ? 1 : 0}_${glowAttr ? 1 : 0}_${opts.side ?? 0}_${opts.transparent ? 1 : 0}_${fade ? 1 : 0}_${snowDust > 0 ? 1 : 0}`;
+    `frost_toon_${skyTint ? 'sky' : anyIslet ? 'any' : islet}_${opts.vertexColors ? 1 : 0}_${opts.flatShading ? 1 : 0}_${glowAttr ? 1 : 0}_${opts.side ?? 0}_${opts.transparent ? 1 : 0}_${fade ? 1 : 0}_${snowDust > 0 ? 1 : 0}_${ice ? 1 : 0}`;
   return mat;
 }
