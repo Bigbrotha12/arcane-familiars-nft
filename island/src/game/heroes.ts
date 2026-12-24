@@ -820,7 +820,8 @@ function doAttackHit(
     const mods = game.boons.has('riptide') && def.element === 'water';
     if (mods) game.boonProc('riptide');
     const count = 1 + (mods ? TUNING.boons.riptideExtraBolts : 0);
-    const dmg = def.bolt.damage * (mods ? TUNING.boons.riptideDamageMul : 1);
+    const stepBonus = def.combo[hero.attackStep % def.combo.length]!.boltMul ?? 1;
+    const dmg = def.bolt.damage * stepBonus * (mods ? TUNING.boons.riptideDamageMul : 1);
     for (let i = 0; i < count; i++) {
       const offset = count === 1 ? 0 : (i - (count - 1) / 2) * TUNING.boons.riptideSpread;
       const ang = Math.atan2(hero.attackDirX, hero.attackDirZ) + offset;

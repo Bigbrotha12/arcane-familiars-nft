@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { ELEMENT_STYLES, STARTERS, WILD_FAMILIARS, type SkyboundFamiliar } from './skyboundData';
 
 function ElementTag({ element }: { element: SkyboundFamiliar['element'] }) {
@@ -138,6 +139,17 @@ function Familiars(): JSX.Element {
             ))}
           </div>
         </div>
+
+        <p className="mt-lg max-w-[60ch] font-body text-base leading-relaxed text-text-secondary">
+          More of them live further along the way. The{' '}
+          <Link
+            to="/codex"
+            className="rounded-sm font-semibold text-accent-hover underline underline-offset-4 hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+          >
+            codex
+          </Link>{' '}
+          has a page for each, with its stats, abilities and combos.
+        </p>
       </div>
     </section>
   );

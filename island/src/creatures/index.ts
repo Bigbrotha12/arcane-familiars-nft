@@ -37,9 +37,15 @@ export const CREATURE_IDS: readonly CreatureId[] = [
 const loaded = new Map<CreatureId, LoadedCreature>();
 const pending = new Map<CreatureId, Promise<void>>();
 
+let assetBase = `${import.meta.env.BASE_URL || './'}creatures/`;
+
+/** Lets a page outside the game, such as the site's codex, load creatures from where the game serves them. */
+export function setCreatureBase(base: string): void {
+  assetBase = base;
+}
+
 function assetUrl(file: string): string {
-  const base = import.meta.env.BASE_URL || './';
-  return new URL(base + 'creatures/' + file, document.baseURI).href;
+  return new URL(assetBase + file, document.baseURI).href;
 }
 
 export function ensureCreature(id: CreatureId): Promise<void> {

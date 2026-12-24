@@ -42,7 +42,7 @@ export const CANONICAL_COMBOS: readonly ComboEntry[] = [
     id: 'firestorm',
     name: 'Firestorm',
     elements: ['fire', 'wind'],
-    description: 'Gale, and burns every enemy it catches.',
+    description: 'Gale, and burns the enemies in the middle.',
     found: false,
   },
   {
