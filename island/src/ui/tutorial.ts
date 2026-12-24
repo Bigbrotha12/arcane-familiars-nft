@@ -178,7 +178,18 @@ export class TutorialPanel {
       this.keysEl.appendChild(row);
     }
     this.diagramEl.hidden = !content.diagram;
-    if (content.diagram) this.renderDiagram(this.diagramEl);
+    if (step === 'swap') this.renderDotKey(this.diagramEl);
+    else if (content.diagram) this.renderDiagram(this.diagramEl);
+  }
+
+  private renderDotKey(host: HTMLElement): void {
+    const [first, second] = keysFor(this.aimMode).abilities;
+    const row = (q: boolean, e: boolean, text: string) =>
+      `<div class="dot-row"><span class="dot-pair" aria-hidden="true"><i class="med-ab-pip${q ? ' is-ready' : ''}"></i><i class="med-ab-pip${e ? ' is-ready' : ''}"></i></span><span>${text}</span></div>`;
+    host.innerHTML =
+      row(true, true, 'Both abilities ready') +
+      row(false, true, `${first} recharging, ${second} ready`) +
+      row(false, false, 'Both recharging');
   }
 
   private renderDiagram(host: HTMLElement): void {

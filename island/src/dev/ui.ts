@@ -242,7 +242,15 @@ const lostSummary: RunSummary = {
   unlocked: [],
 };
 
-const tutorialGoals: Record<TutorialStepId, number> = { move: 2, attack: 4, abilities: 2, dodge: 1, react: 2, tame: 1 };
+const tutorialGoals: Record<TutorialStepId, number> = {
+  move: 2,
+  attack: 4,
+  abilities: 2,
+  swap: 2,
+  dodge: 1,
+  react: 2,
+  tame: 1,
+};
 
 function fitState(state: HudState): HudState {
   const sx = window.innerWidth / 1280;

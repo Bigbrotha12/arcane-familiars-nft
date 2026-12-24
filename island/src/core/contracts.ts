@@ -408,7 +408,7 @@ export interface Settings {
   aim: AimMode;
 }
 
-export type TutorialStepId = 'move' | 'attack' | 'abilities' | 'dodge' | 'react' | 'tame';
+export type TutorialStepId = 'move' | 'attack' | 'abilities' | 'swap' | 'dodge' | 'react' | 'tame';
 export interface TutorialView {
   step: TutorialStepId;
   index: number;

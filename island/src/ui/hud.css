@@ -1801,10 +1801,12 @@
 }
 
 /* ---- v2 cooldown, deny, target and benched markers ---- */
+/* Top centre: the next portrait's number covers the right edge when it is active. */
 .med-ab-pips {
   position: absolute;
   top: -8%;
-  right: 1%;
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
   gap: 3px;
   z-index: 6;

@@ -82,12 +82,13 @@ describe('key layouts', () => {
 });
 
 describe('lessons and data', () => {
-  it('covers all six tutorial steps with the required teaching copy', () => {
-    expect(LESSON_ORDER).toEqual(['move', 'attack', 'abilities', 'dodge', 'react', 'tame']);
+  it('covers all seven tutorial steps with the required teaching copy', () => {
+    expect(LESSON_ORDER).toEqual(['move', 'attack', 'abilities', 'swap', 'dodge', 'react', 'tame']);
     for (const mode of ['auto', 'mouse'] as const) {
       expect(lessonContent('abilities', mode).body).toContain(
         'Strong moves. The number counts down until you can use it again.'
       );
+      expect(lessonContent('swap', mode).body).toContain('bright is ready, dark is recharging');
       expect(lessonContent('dodge', mode).body).toContain('Pink shapes on the ground show where an attack will land.');
       const react = lessonContent('react', mode);
       expect(react.body).toContain('Hits leave an element on the enemy. Swap to a different familiar to set it off.');
