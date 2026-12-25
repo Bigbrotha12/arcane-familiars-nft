@@ -1,3 +1,4 @@
+import { castBurrow, heroUnderground } from '../caves/kits.ts';
 import { describe, expect, it } from 'vitest';
 import { Game } from '../sim.ts';
 import type { TestHarness } from './helpers.ts';
@@ -106,7 +107,7 @@ function fakeQueen(x: number, z: number, radius = 1.2): BossState {
 }
 
 describe("frost rule: the Queen's sigh", () => {
-  it('starts after 14 s in arena 2 and 12 s in arena 3, never in the first 6 s, warns 1.5 s then blows 2 s', () => {
+  it('starts after 14 s in arena 2 and 12 s in arena 3, never in the first 6 s, warns 1.5 s then blows 2.5 s', () => {
     const h2 = makeFrost(811, 2);
     armArena(h2, 2);
     h2.rule.update(h2.game, 5.9);
@@ -122,17 +123,17 @@ describe("frost rule: the Queen's sigh", () => {
     expect(h2.rule.sigh.state).toBe('blow');
     expect(h2.rule.sigh.strength).toBe(1);
     expect(h2.audio.count('windSigh')).toBe(1);
-    h2.rule.update(h2.game, 1.9);
+    h2.rule.update(h2.game, 2.4);
     expect(h2.rule.sigh.state).toBe('blow');
     h2.rule.update(h2.game, 0.2);
     expect(h2.rule.sigh.state).toBe('idle');
     expect(h2.rule.sigh.strength).toBe(0);
     // next one 14 s after the first
-    h2.rule.update(h2.game, 10.4);
+    h2.rule.update(h2.game, 9.9);
     expect(h2.rule.sigh.state).toBe('warn');
     expect(RULE_TUNING.sigh.arena2Interval).toBe(14);
     expect(RULE_TUNING.sigh.warnTime).toBe(1.5);
-    expect(RULE_TUNING.sigh.blowTime).toBe(2);
+    expect(RULE_TUNING.sigh.blowTime).toBe(2.5);
     expect(RULE_TUNING.sigh.windStrength).toBe(1);
     expect(RULE_TUNING.sigh.firstDelay).toBe(6);
     void CURIO_PROMPTS;
@@ -146,9 +147,9 @@ describe("frost rule: the Queen's sigh", () => {
     expect(RULE_TUNING.sigh.arena3Interval).toBe(12);
     h3.rule.update(h3.game, 1.5);
     expect(h3.rule.sigh.state).toBe('blow');
-    h3.rule.update(h3.game, 2.0);
+    h3.rule.update(h3.game, 2.5);
     expect(h3.rule.sigh.state).toBe('idle');
-    h3.rule.update(h3.game, 8.1);
+    h3.rule.update(h3.game, 7.6);
     expect(h3.rule.sigh.state).toBe('idle');
     h3.rule.update(h3.game, 0.4);
     expect(h3.rule.sigh.state).toBe('warn');
@@ -170,6 +171,9 @@ describe("frost rule: the Queen's sigh", () => {
     expect(h.rule.sigh.state).toBe('warn');
     h.rule.update(h.game, 1.5);
     expect(h.rule.sigh.state).toBe('blow');
+    // It swells instead of hitting all at once.
+    expect(h.rule.heroDrift(h.game)!.vx).toBe(0);
+    h.rule.update(h.game, 1);
     const d1 = h.rule.heroDrift(h.game);
     const d2 = h.rule.heroDrift(h.game);
     expect(d1).not.toBeNull();
@@ -188,7 +192,7 @@ describe("frost rule: the Queen's sigh", () => {
     expect(hero.x).toBe(before);
     h.rule.reset(h.game);
 
-    // step the real simulation for the 2 s blow, standing still
+    // step the real simulation for the whole blow, standing still
     hero.x = cx;
     hero.z = cz;
     hero.prevX = hero.x;
@@ -198,9 +202,11 @@ describe("frost rule: the Queen's sigh", () => {
     expect(h.rule.sigh.state).toBe('blow');
     const x0 = hero.x;
     const hp0 = hero.hp;
-    for (let i = 0; i < 120; i++) h.game.stepFixed(FIXED_DT);
+    for (let i = 0; i < 151; i++) h.game.stepFixed(FIXED_DT);
     expect(h.rule.sigh.state).toBe('idle');
-    expect(hero.x - x0).toBeCloseTo(RULE_TUNING.sigh.pushSpeed * 2, 1);
+    const blown = RULE_TUNING.sigh.pushSpeed * (RULE_TUNING.sigh.blowTime - RULE_TUNING.sigh.rampTime);
+    expect(hero.x - x0).toBeGreaterThan(blown - 0.3);
+    expect(hero.x - x0).toBeLessThan(blown + 0.3);
     expect(hero.hp).toBe(hp0);
     expect(h.world.isWalkable(hero.x, hero.z)).toBe(true);
 
@@ -210,13 +216,13 @@ describe("frost rule: the Queen's sigh", () => {
     hero.prevX = hero.x;
     hero.prevZ = hero.z;
     startSigh(h.game, 1, 0);
-    for (let i = 0; i < 90 + 120; i++) h.game.stepFixed(FIXED_DT);
+    for (let i = 0; i < 90 + 151; i++) h.game.stepFixed(FIXED_DT);
     expect(h.world.isWalkable(hero.x, hero.z)).toBe(true);
     expect(h.game.withinArena(hero.x, hero.z, hero.radius * 0.5)).toBe(true);
     expect(h.rule.sigh.state).toBe('idle');
   });
 
-  it('pushes free enemies 1.8 m/s, leaves warning enemies firm, slides resting blocks 3 m without launching them', () => {
+  it('barely moves free enemies, leaves warning enemies firm, slides resting blocks 3 m without launching them', () => {
     const h = makeFrost(831, 2);
     const cx = -4;
     const cz = -45;
@@ -235,7 +241,7 @@ describe("frost rule: the Queen's sigh", () => {
     const hFree = free.hp;
     const hWarn = warning.hp;
     const hBlock = blockEnemy.hp;
-    freezeEnemy(h.game, blockEnemy);
+    freezeEnemy(h.game, blockEnemy, 8);
     const block = h.rule.blocks.find((b) => b.enemyId === blockEnemy.id)!;
     const fx0 = free.x;
     const wx0 = warning.x;
@@ -245,12 +251,12 @@ describe("frost rule: the Queen's sigh", () => {
     h.rule.update(h.game, 1.5);
     for (let i = 0; i < 60; i++) h.rule.update(h.game, FIXED_DT);
     expect(block.state).toBe('rest');
-    expect(block.x - bx0).toBeGreaterThan(1.2);
-    expect(block.x - bx0).toBeLessThan(1.8);
+    expect(block.x - bx0).toBeGreaterThan(1);
+    expect(block.x - bx0).toBeLessThan(1.4);
     expect(blockEnemy.x).toBeCloseTo(block.x, 5);
-    expect(free.x - fx0).toBeCloseTo(RULE_TUNING.sigh.pushSpeed * 1, 1);
+    expect(free.x - fx0).toBeCloseTo(RULE_TUNING.sigh.enemyPushSpeed, 1);
     expect(warning.x).toBe(wx0);
-    for (let i = 0; i < 60; i++) h.rule.update(h.game, FIXED_DT);
+    for (let i = 0; i < 91; i++) h.rule.update(h.game, FIXED_DT);
     expect(h.rule.sigh.state).toBe('idle');
     expect(block.x - bx0).toBeCloseTo(RULE_TUNING.sigh.blockSlide, 1);
     expect(block.state).toBe('rest');
@@ -258,13 +264,61 @@ describe("frost rule: the Queen's sigh", () => {
     expect(block.vz).toBe(0);
     expect(block.travelled).toBe(0);
     expect(blockEnemy.x).toBeCloseTo(block.x, 5);
-    expect(free.x - fx0).toBeCloseTo(RULE_TUNING.sigh.pushSpeed * 2, 1);
+    expect(free.x - fx0).toBeCloseTo(RULE_TUNING.sigh.enemyPushSpeed * RULE_TUNING.sigh.blowTime, 1);
     expect(warning.x).toBe(wx0);
     expect(h.game.events.filter((e) => e.type === 'blockLaunch').length).toBe(launchEvents);
     expect(free.hp).toBe(hFree);
     expect(warning.hp).toBe(hWarn);
     expect(blockEnemy.hp).toBe(hBlock);
     expect(h.world.isWalkable(block.x, block.z)).toBe(true);
+  });
+
+  it('freezes the ground: heroes slide on it for a while after the wind, then it melts', () => {
+    const h = makeFrost(841, 2);
+    const hero = h.game.activeHero();
+    hero.x = hero.prevX = -4;
+    hero.z = hero.prevZ = -45;
+    /** Speed 0.15 s after letting go of the stick at full speed. */
+    const glide = (): number => {
+      h.game.frame.moveZ = 1;
+      for (let i = 0; i < 40; i++) h.game.stepFixed(FIXED_DT);
+      h.game.frame.moveZ = 0;
+      for (let i = 0; i < 9; i++) h.game.stepFixed(FIXED_DT);
+      const v = Math.hypot(hero.vx, hero.vz);
+      hero.x = hero.prevX = -4;
+      hero.z = hero.prevZ = -45;
+      return v;
+    };
+    const dry = glide();
+    startSigh(h.game, 1, 0);
+    const S = RULE_TUNING.sigh;
+    for (let i = 0; i < Math.round((S.warnTime + S.blowTime) * 60) + 2; i++) h.game.stepFixed(FIXED_DT);
+    expect(h.rule.sigh.state).toBe('idle');
+    expect(h.rule.sigh.ice).toBe(1);
+    expect(h.rule.heroDrift(h.game)!.vx).toBe(0);
+    const iced = glide();
+    expect(iced).toBeGreaterThan(dry + 2);
+    for (let i = 0; i < Math.round((S.iceHold + S.iceMeltTime) * 60); i++) h.game.stepFixed(FIXED_DT);
+    expect(h.rule.sigh.ice).toBe(0);
+    expect(h.rule.heroDrift(h.game)).toBeNull();
+    expect(glide()).toBeCloseTo(dry, 1);
+  });
+
+  it('cannot reach a Geodig underground', () => {
+    const h = makeFrost(842, 2);
+    const hero = h.game.activeHero();
+    hero.x = hero.prevX = -4;
+    hero.z = hero.prevZ = -45;
+    startSigh(h.game, 1, 0);
+    for (let i = 0; i < 120; i++) h.game.stepFixed(FIXED_DT);
+    expect(h.rule.sigh.state).toBe('blow');
+    castBurrow(h.game, hero);
+    const x = hero.x;
+    for (let i = 0; i < 20; i++) h.game.stepFixed(FIXED_DT);
+    expect(h.rule.sigh.state).toBe('blow');
+    expect(heroUnderground(hero)).toBe(true);
+    expect(hero.x).toBe(x);
+    expect(hero.y).toBeLessThan(-hero.height);
   });
 
   it('cancel clears the sigh and clearSigh leaves it idle', () => {
@@ -568,8 +622,8 @@ describe('frost rule: power-ups and curios', () => {
     expect(lastTravelled).toBeGreaterThan(RULE_TUNING.block.maxDistance + 4);
     expect(lastTravelled).toBeLessThanOrEqual(RULE_TUNING.block.maxDistance * 1.5 + 1e-3);
     expect(h.rule.blocks.some((x) => x.enemyId === blockEnemy.id)).toBe(false);
-    expect(hpV - victim.hp).toBeCloseTo(22 * 1.4, 5);
-    expect(hpIn - blockEnemy.hp).toBeCloseTo(24 * 1.4, 5);
+    expect(hpV - victim.hp).toBeCloseTo(45 * 1.4, 5);
+    expect(hpIn - blockEnemy.hp).toBeCloseTo(50 * 1.4, 5);
     // a sentinel shatter near the end of the longer slide reaches 2.5 m with 40% more damage
     const s = raiseSentinels(h.game, 1, cx, cz)[0]!;
     s.x = cx;
@@ -582,7 +636,7 @@ describe('frost rule: power-ups and curios', () => {
     launchBlock(h.game, s, 1, 0);
     for (let i = 0; i < 120; i++) h.rule.update(h.game, FIXED_DT);
     expect(h.rule.blocks.includes(s)).toBe(false);
-    expect(hpN - near.hp).toBeCloseTo(16 * 1.4, 5);
+    expect(hpN - near.hp).toBeCloseTo(32 * 1.4, 5);
     expect(RULE_TUNING.boon.curlingDistanceMul).toBe(1.5);
     expect(RULE_TUNING.boon.curlingDamageMul).toBe(1.4);
     expect(h.game.boonProcCount('curlingStone')).toBeGreaterThan(0);
@@ -609,7 +663,7 @@ describe('frost rule: power-ups and curios', () => {
     launchBlock(h.game, s, 1, 0);
     for (let i = 0; i < 90; i++) h.rule.update(h.game, FIXED_DT);
     expect(h.rule.blocks.includes(s)).toBe(false);
-    expect(hpNear - near.hp).toBe(16);
+    expect(hpNear - near.hp).toBe(32);
     expect(far.hp).toBe(hpFar);
     expect(RULE_TUNING.boon.avalancheRadius).toBe(4.5);
     expect(h.game.boonProcCount('avalanche')).toBeGreaterThan(0);

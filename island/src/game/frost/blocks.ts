@@ -634,7 +634,6 @@ export class BlockSystem {
       knockback,
       dirX: pushX,
       dirZ: pushZ,
-      silentNumber: true,
       silentSound: true,
       suppressBoon: true,
     });
@@ -702,6 +701,8 @@ export class BlockSystem {
       RULE_TUNING.block.bowlStagger,
       RULE_TUNING.block.bowlPush
     );
+    const I = TUNING.impact;
+    game.queueImpact(meta.dirX, meta.dirZ, I.kickHeavy, I.shakeHeavy, I.hitStopHeavy);
     this.maybeSweep(game, meta);
   }
 

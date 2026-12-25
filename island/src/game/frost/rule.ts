@@ -57,7 +57,9 @@ export interface FrostRule extends StageRule, FrostRuleLike {
   blocksSpawn(x: number, z: number, radius: number): boolean;
   extraEnemies(game: Game, islet: number): number;
   aimProps(game: Game, ability?: boolean): readonly AimProp[];
-  heroDrift(game: Game): { readonly vx: number; readonly vz: number; readonly speedMul: number } | null;
+  heroDrift(
+    game: Game
+  ): { readonly vx: number; readonly vz: number; readonly speedMul: number; readonly slip: number } | null;
 }
 
 class FrostRuleImpl implements FrostRule, SighHost {
@@ -160,7 +162,7 @@ class FrostRuleImpl implements FrostRule, SighHost {
 
   update(game: Game, dt: number): void {
     if (game.mode !== 'playing') {
-      if (this.sigh.state !== 'idle') this.sighSys.cancel(game);
+      if (this.sigh.state !== 'idle' || this.sigh.ice > 0) this.sighSys.cancel(game);
       return;
     }
     this.time += dt;
@@ -168,7 +170,8 @@ class FrostRuleImpl implements FrostRule, SighHost {
     this.blockSys.update(game, dt);
     updateMammossBalls(game);
     const boss = game.boss as unknown as { winter?: { phase?: number } } | null;
-    if (boss?.winter && boss.winter.phase && boss.winter.phase > 0 && this.sigh.state !== 'idle') {
+    const winter = boss?.winter?.phase ?? 0;
+    if (winter > 0 && (this.sigh.state !== 'idle' || this.sigh.ice > 0)) {
       this.sighSys.cancel(game);
     }
     this.sighSys.update(game, dt, this);
@@ -312,7 +315,9 @@ class FrostRuleImpl implements FrostRule, SighHost {
     return ability || nextHitHeavy(game) ? -1000 : 0;
   }
 
-  heroDrift(game: Game): { readonly vx: number; readonly vz: number; readonly speedMul: number } | null {
+  heroDrift(
+    game: Game
+  ): { readonly vx: number; readonly vz: number; readonly speedMul: number; readonly slip: number } | null {
     return this.sighSys.heroDrift(game, this);
   }
 

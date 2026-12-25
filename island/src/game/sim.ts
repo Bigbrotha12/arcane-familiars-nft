@@ -2000,14 +2000,7 @@ export class Game {
               0.35
             );
           }
-          this.vfx.burst('petals', { x: fx.x, y: py + 0.7, z: fx.z } as never, {
-            radius: fx.radius * 0.8,
-            color: fx.color,
-          });
-          this.vfx.burst('earthBurst', { x: fx.x, y: py + 0.25, z: fx.z } as never, {
-            radius: fx.radius * 0.55,
-            color: 0x10b981,
-          });
+          this.vfx.burst('bloomPetals', { x: fx.x, y: py + 0.5, z: fx.z } as never, { radius: fx.radius });
         }
       }
       if (fx.t >= fx.dur) {

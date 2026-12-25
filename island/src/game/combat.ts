@@ -640,7 +640,6 @@ export function triggerReaction(
     const b = r.bloom;
     const color = 0x10b981;
     game.vfx.burst('earthBurst', center, { radius: b.radius * 0.65, color });
-    game.vfx.burst('petals', center, { radius: b.radius * 0.85, color: 0x34d399 });
     sfx(game, 'bloom', target.x, target.z, 0.95);
     comboLabel(game, combo, kind, center);
     const view = game.vfx.telegraph(

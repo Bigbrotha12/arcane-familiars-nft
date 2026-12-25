@@ -1,6 +1,6 @@
 import type { EnemyState } from '../entities.ts';
 import type { Game } from '../sim.ts';
-import { mulberry32 } from '../util.ts';
+import { clamp, mulberry32 } from '../util.ts';
 import type { Rng } from '../util.ts';
 import type { SighView } from './shared.ts';
 import { RULE_TUNING } from './tuning-rule.ts';
@@ -14,11 +14,13 @@ interface DriftState {
   vx: number;
   vz: number;
   speedMul: number;
+  slip: number;
 }
 
 export class SighSystem {
-  readonly view: SighView = { state: 'idle', t: 0, dirX: 1, dirZ: 0, strength: 0 };
-  private readonly drift: DriftState = { vx: 0, vz: 0, speedMul: 1 };
+  readonly view: SighView = { state: 'idle', t: 0, dirX: 1, dirZ: 0, strength: 0, ice: 0 };
+  private readonly drift: DriftState = { vx: 0, vz: 0, speedMul: 1, slip: 0 };
+  private iceT = 0;
   private readonly rng: Rng = mulberry32(0x51a7);
   private autoActive = false;
   private autoIslet = -1;
@@ -33,6 +35,8 @@ export class SighSystem {
     this.view.dirX = 1;
     this.view.dirZ = 0;
     this.view.strength = 0;
+    this.view.ice = 0;
+    this.iceT = 0;
     this.drift.vx = 0;
     this.drift.vz = 0;
     this.drift.speedMul = 1;
@@ -54,6 +58,8 @@ export class SighSystem {
     v.state = 'idle';
     v.t = 0;
     v.strength = 0;
+    v.ice = 0;
+    this.iceT = 0;
   }
 
   /** Warning lasts warnTime seconds, then the wind blows for blowTime. */
@@ -80,10 +86,13 @@ export class SighSystem {
   heroDrift(game: Game, host: SighHost): DriftState | null {
     void host;
     const v = this.view;
-    if (v.state !== 'blow' || game.mode !== 'playing') return null;
+    const blowing = v.state === 'blow';
+    if ((!blowing && v.ice < 0.5) || game.mode !== 'playing') return null;
     const hero = game.activeHero();
     if (!hero || hero.down || hero.dodgeActive) return null;
-    const push = RULE_TUNING.sigh.pushSpeed;
+    const cfg = RULE_TUNING.sigh;
+    const push = blowing ? cfg.pushSpeed * clamp(Math.min(v.t, cfg.blowTime - v.t) / cfg.rampTime, 0, 1) : 0;
+    this.drift.slip = v.ice >= 0.5 ? cfg.iceSlip : 0;
     this.drift.vx = v.dirX * push;
     this.drift.vz = v.dirZ * push;
     this.drift.speedMul = 1;
@@ -91,7 +100,7 @@ export class SighSystem {
   }
 
   private pushEnemies(game: Game, dirX: number, dirZ: number, dt: number): void {
-    const push = RULE_TUNING.sigh.pushSpeed * dt;
+    const push = RULE_TUNING.sigh.enemyPushSpeed * dt;
     for (let i = 0; i < game.enemies.length; i++) {
       const e: EnemyState = game.enemies[i]!;
       if (e.isBoss) continue;
@@ -108,6 +117,18 @@ export class SighSystem {
     }
   }
 
+  private updateIce(dt: number): void {
+    const v = this.view;
+    const cfg = RULE_TUNING.sigh;
+    if (v.state === 'blow') {
+      this.iceT = cfg.iceHold;
+      v.ice = Math.min(1, v.ice + dt / cfg.iceSpreadTime);
+      return;
+    }
+    if (this.iceT > 0) this.iceT -= dt;
+    else v.ice = Math.max(0, v.ice - dt / cfg.iceMeltTime);
+  }
+
   update(game: Game, dt: number, host: SighHost): void {
     const v = this.view;
     const cfg = RULE_TUNING.sigh;
@@ -115,6 +136,7 @@ export class SighSystem {
       if (v.state !== 'idle') this.cancel(game);
       return;
     }
+    this.updateIce(dt);
     const isArena = game.islet === 2 || game.islet === 3;
     const inArena =
       isArena &&
@@ -147,7 +169,7 @@ export class SighSystem {
       this.autoActive = false;
       this.autoT = 0;
       this.arenaClock = 0;
-      if (wasAuto && v.state !== 'idle') this.cancel(game);
+      if (wasAuto && (v.state !== 'idle' || v.ice > 0)) this.cancel(game);
     } else {
       this.autoActive = false;
       this.autoT = 0;

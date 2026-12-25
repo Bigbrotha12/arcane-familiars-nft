@@ -149,6 +149,7 @@ export type VfxName =
   | 'purify'
   | 'swapIn'
   | 'petals'
+  | 'bloomPetals' // a low, open ring of petals that leaves the fight in view
   | 'levelUp'
   | 'summon'
   | 'crystalLight' // a resonance crystal wakes

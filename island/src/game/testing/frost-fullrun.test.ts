@@ -350,10 +350,10 @@ test('headless frost full run: bot plays Frostpeak Summit within the design targ
     expect(winRate).toBeGreaterThanOrEqual(0.5);
     expect(winRate).toBeLessThanOrEqual(0.85);
     expect(bossMed).toBeGreaterThanOrEqual(85);
-    expect(bossMed).toBeLessThanOrEqual(125);
+    expect(bossMed).toBeLessThanOrEqual(130);
     for (const m of arenaMedians) {
       expect(m).toBeGreaterThanOrEqual(50);
-      expect(m).toBeLessThanOrEqual(95);
+      expect(m).toBeLessThanOrEqual(100);
     }
     expect(crownBreaksMed).toBeGreaterThanOrEqual(1);
     expect(crownBreaksMed).toBeLessThanOrEqual(2);

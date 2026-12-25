@@ -419,32 +419,39 @@ export class RunFlow {
     const { ui } = this.deps;
     this.disposeTutorial();
     this.cancelToken();
-    if (this.game) {
-      this.game.dispose();
-      this.game = null;
-    }
-    this.bot = null;
     this.mode = 'transition';
     this.transitioning = true;
     this.boonOpen = false;
     try {
       await ui.fade(true);
       if (this.loadId !== loadId) return;
+      this.dropGame();
       await this.prepareStageTimed(MEADOW);
-      if (this.loadId !== loadId) return;
-      await ui.fade(false);
-      if (this.loadId !== loadId) return;
     } catch {
-      if (this.loadId !== loadId) return;
-      try {
-        await ui.fade(false);
-      } catch {
-        /* the fade is best effort */
-      }
-      if (this.loadId !== loadId) return;
+      /* the title still opens, in whatever world is there */
     }
+    if (this.loadId !== loadId) return;
     this.loading = false;
+    // The title is set up while the screen is covered, so the cover lifts on a finished scene.
     this.enterTitleSync();
+    try {
+      await ui.fade(false);
+    } catch {
+      /* the fade is best effort */
+    }
+  }
+
+  private dropGame(): void {
+    if (this.game) {
+      this.game.dispose();
+      this.game = null;
+    }
+    this.bot = null;
+  }
+
+  /** The old run stands still on screen until the loading cover is closed. */
+  get leaving(): boolean {
+    return this.loading && this.game !== null && this.mode === 'transition';
   }
 
   private enterTitleSync(): void {
@@ -629,11 +636,6 @@ export class RunFlow {
     this.loading = true;
     this.disposeTutorial();
     this.cancelToken();
-    if (this.game) {
-      this.game.dispose();
-      this.game = null;
-    }
-    this.bot = null;
     this.mode = 'transition';
     this.transitioning = true;
     this.boonOpen = false;
@@ -644,6 +646,7 @@ export class RunFlow {
     try {
       await ui.fade(true);
       if (this.loadId !== loadId) return;
+      this.dropGame();
       await this.prepareStageTimed(def);
       if (this.loadId !== loadId) return;
       this.stageDef = def;
@@ -657,14 +660,15 @@ export class RunFlow {
       cb?.();
     } catch {
       if (this.loadId !== loadId) return;
+      this.loading = false;
+      this.enterTitle(LOAD_FAIL_HINT);
+      // Loading the meadow lifts the cover itself.
+      if (this.loading) return;
       try {
         await ui.fade(false);
       } catch {
         /* the fade is best effort */
       }
-      if (this.loadId !== loadId) return;
-      this.loading = false;
-      this.enterTitle(LOAD_FAIL_HINT);
     }
   }
 
@@ -2056,7 +2060,7 @@ export class RunFlow {
       return;
     }
     const game = this.game;
-    if (!game) return;
+    if (!game || this.leaving) return;
 
     if (this.mode === 'story') {
       this.storyTime += realDt;

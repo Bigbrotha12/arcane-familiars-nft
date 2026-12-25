@@ -192,12 +192,13 @@ describe('element marks and reactions', () => {
       expect(h.game.stats.reactions).toBe(1);
       expect(h.audio.played.some((p) => p.name === 'bloom')).toBe(true);
       expect(h.game.reactionFx.some((fx) => fx.kind === 'bloom')).toBe(true);
-      expect(h.vfx.stats.burstNames.get('petals') ?? 0).toBeGreaterThan(0);
       expect(near.hp).toBeLessThan(hpNear);
       expect(target.hp).toBeLessThan(hpTarget - 5);
       expect(near.state).toBe('stunned');
       expect(near.stunT).toBeGreaterThan(0.8);
       expect(hero.hp).toBe(50 + TUNING.react.bloom.heal);
+      step(h.game, 0.6);
+      expect(h.vfx.stats.burstNames.get('bloomPetals')).toBe(1);
     }
   });
 

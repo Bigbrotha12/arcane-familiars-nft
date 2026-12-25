@@ -101,12 +101,14 @@ describe('cave kits table, texts and icons', () => {
     });
     expect(CAVE_KITS.geode).toMatchObject({
       cooldown: 12,
-      duration: 8,
+      duration: 4,
+      healPerSec: 4,
+      healRadius: 3.2,
       shardCount: 3,
       shardDamage: 9,
       shardInterval: 0.6,
-      shatterDamage: 20,
-      shatterRadius: 2.8,
+      shatterDamage: 26,
+      shatterRadius: 3.2,
     });
     expect(CAVE_KITS.swoop).toMatchObject({
       cooldown: 6,
@@ -345,10 +347,8 @@ describe('Geode', () => {
     const hero = h.game.activeHero();
     hero.x = 0;
     hero.z = 0;
-    const near = dummy(h, 6.1, 0, 2000);
-    const far = dummy(h, -0.5, 0, 2000);
-    h.frame.cursorX = 4;
-    h.frame.cursorZ = 0;
+    const near = dummy(h, 2.6, 0, 2000);
+    const far = dummy(h, -4.5, 0, 2000);
     cast(h, 'ePressed');
     expect(hero.cooldowns.e).toBeCloseTo(12, 3);
     expect(activeGeodeCount(h.game)).toBe(1);
@@ -373,7 +373,7 @@ describe('Geode', () => {
     h.game.stepFixed(FIXED_DT);
     expect(spawned.length).toBe(3);
     step(h.game, 0.7);
-    near.x = 6.1;
+    near.x = 2.6;
     near.z = 0;
     near.vx = 0;
     near.vz = 0;
@@ -383,22 +383,26 @@ describe('Geode', () => {
     expect(near.hp).toBeLessThan(hpAfterFirst);
   });
 
-  it('shatters after 8 s for 20 damage in radius 2.8', () => {
+  it('stands where it was planted, heals the familiar beside it and shatters after 4 s for 26 damage in radius 3.2', () => {
     const h = makeGame(132, 0, ['geodig', 'cometPup', 'fernhop']);
     const hero = h.game.activeHero();
     hero.x = 0;
     hero.z = 0;
-    h.frame.cursorX = 4;
-    h.frame.cursorZ = 0;
+    hero.hp = 40;
     cast(h, 'ePressed');
-    const near = dummy(h, 5.2, 0);
-    const far = dummy(h, 8.8, 0);
-    step(h.game, 7.8);
+    const near = dummy(h, 2.4, 0);
+    const far = dummy(h, 5.8, 0);
+    step(h.game, 2);
+    expect(hero.hp).toBeCloseTo(48, 0);
+    hero.x = -6;
+    const away = hero.hp;
+    step(h.game, 1.8);
+    expect(hero.hp).toBe(away);
     expect(activeGeodeCount(h.game)).toBe(1);
     expect(near.hp).toBe(300);
     step(h.game, 0.4);
     expect(activeGeodeCount(h.game)).toBe(0);
-    expect(300 - near.hp).toBeCloseTo(20, 3);
+    expect(300 - near.hp).toBeCloseTo(26, 3);
     expect(near.mark).toBe('light');
     expect(far.hp).toBe(300);
   });
@@ -498,8 +502,11 @@ describe('cave kit bot triggers', () => {
     expect(caveKitBotUse('burrow', base)).toBe(true);
     expect(caveKitBotUse('burrow', { ...base, d: 0.2 })).toBe(false);
     expect(caveKitBotUse('geode', base)).toBe(false);
-    expect(caveKitBotUse('geode', { ...base, many: true })).toBe(true);
-    expect(caveKitBotUse('geode', { ...base, many: true, target: { ...target, isBoss: true } as never })).toBe(false);
+    expect(caveKitBotUse('geode', { ...base, many: true })).toBe(false);
+    expect(caveKitBotUse('geode', { ...base, d: 2.5, many: true })).toBe(true);
+    expect(caveKitBotUse('geode', { ...base, d: 2.5, many: true, target: { ...target, isBoss: true } as never })).toBe(
+      false
+    );
     expect(caveKitBotUse('swoop', base)).toBe(true);
     expect(caveKitBotUse('sonar', base)).toBe(true);
     expect(caveKitBotUse('sonar', { ...base, target: null })).toBe(false);
@@ -676,7 +683,7 @@ describe('kit lifecycle and visuals', () => {
     const geode = h.game.kits.visuals.find((v) => v.kind === 'geode')!;
     expect(geode.remaining).toBeGreaterThan(0);
     expect(geode.remaining).toBeLessThanOrEqual(1);
-    expect(geode.x).toBeCloseTo(5, 3);
+    expect(geode.x).toBeCloseTo(0, 3);
     const tide = h.game.kits.visuals.find((v) => v.kind === 'tidalShell')!;
     expect(tide.strength).toBe(1);
     expect(tide.remaining).toBeGreaterThan(0);

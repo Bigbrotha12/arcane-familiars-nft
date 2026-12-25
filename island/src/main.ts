@@ -41,8 +41,11 @@ import { isStageReleased, releasedNextStage, stageById } from './game/stages/ind
 import { wrapAngle } from './game/util.ts';
 import { allyColor, allyHoverY } from './game/assist.ts';
 import { burstPool, getEmberRule, hardenPool } from './game/ember/shared.ts';
+import { getFrostRule } from './game/frost/shared.ts';
 import { damageEnemy, damageHero, downHero, reviveLongestDown } from './game/combat.ts';
 import { purifyEnemy } from './game/heroes.ts';
+import { heroUnderground } from './game/caves/kits.ts';
+import { enemyUnderground } from './game/caves/enemies.ts';
 import { TitleScene, selectTitleArea } from './game/title-scene.ts';
 import { createTitleProps, type TitleProps } from './vfx/title-props.ts';
 
@@ -539,7 +542,7 @@ function syncGameViews(game: RunFlow['game'], realDt: number, alpha: number): vo
     const view = heroView(h.id);
     view.root.scale.setScalar(PLAYABLES[h.id].viewScale);
     const visible = h.active || (game.mode === 'defeat' && h.index === game.activeIndex && h.down);
-    view.root.visible = visible;
+    view.root.visible = visible && !heroUnderground(h);
     if (!visible) return;
     const x = h.prevX + (h.x - h.prevX) * alpha;
     const z = h.prevZ + (h.z - h.prevZ) * alpha;
@@ -567,7 +570,8 @@ function syncGameViews(game: RunFlow['game'], realDt: number, alpha: number): vo
   // element ring under the active hero so playable wilds read apart from wild allies/enemies
   const activeHero = game.activeHero();
   if (heroRing && heroRingMat) {
-    const showRing = !activeHero.down && (game.mode === 'playing' || game.mode === 'victory');
+    const showRing =
+      !activeHero.down && !heroUnderground(activeHero) && (game.mode === 'playing' || game.mode === 'victory');
     heroRing.visible = showRing;
     if (showRing) {
       const hx = activeHero.prevX + (activeHero.x - activeHero.prevX) * alpha;
@@ -615,6 +619,7 @@ function syncGameViews(game: RunFlow['game'], realDt: number, alpha: number): vo
     const z = e.prevZ + (e.z - e.prevZ) * alpha;
     const yOff = e.prevY + (e.y - e.prevY) * alpha;
     view.root.position.set(x, world.heightAt(x, z) + yOff, z);
+    view.root.visible = !enemyUnderground(e);
     view.root.rotation.y = e.yaw;
     const moved = Math.hypot(e.x - e.prevX, e.z - e.prevZ);
     const sp01 = Math.min(1, moved / FIXED_DT / Math.max(1, e.speed));
@@ -1744,6 +1749,29 @@ async function boot(): Promise<void> {
         const pool = getEmberRule(g)?.pools?.[index];
         return pool ? { x: pool.x, z: pool.z, r: pool.r } : null;
       },
+      debugFrost(step: 'sigh' | 'freeze' | 'launch' | 'sentinel', dx = 1, dz = 0): number {
+        const g = run?.game;
+        const rule = getFrostRule(g);
+        if (!g || !rule) return -1;
+        const h = g.activeHero();
+        if (step === 'sigh') rule.startSigh?.(g, dx, dz);
+        if (step === 'freeze') {
+          const near = g.enemies
+            .slice()
+            .sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z));
+          if (near[0]) rule.freezeEnemy?.(g, near[0], 8);
+        }
+        const blocks = rule.blocks ?? [];
+        if (step === 'launch') {
+          const b = blocks.find((o) => o.kind === 'enemy');
+          if (b) rule.launchBlock?.(g, b, dx, dz);
+        }
+        if (step === 'sentinel' && g.boss) {
+          const b = blocks.find((o) => o.kind === 'sentinel') ?? rule.raiseSentinels?.(g, 1, g.boss.x, g.boss.z)[0];
+          if (b) rule.launchBlock?.(g, b, g.boss.x - b.x, g.boss.z - b.z);
+        }
+        return Math.hypot(h.vx, h.vz);
+      },
       debugReviveScene(): string {
         const g = run?.game;
         if (!g) return 'no-game';
@@ -1875,7 +1903,7 @@ async function boot(): Promise<void> {
     }
     run.update(frame, simDt, rawDt);
 
-    if (run.generation !== lastGeneration) {
+    if (run.generation !== lastGeneration && !run.leaving) {
       lastGeneration = run.generation;
       clearEnemyViews();
       clearPickupViews();
@@ -1926,6 +1954,8 @@ async function boot(): Promise<void> {
         stageViews?.sync(run.game, rawDt, nowSec);
         kitViews?.sync(run.game, rawDt, nowSec);
       } else {
+        for (const v of heroViews.values()) v.root.visible = false;
+        if (heroRing) heroRing.visible = false;
         stageViews?.clear();
         kitViews?.clear();
       }

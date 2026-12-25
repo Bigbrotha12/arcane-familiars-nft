@@ -258,7 +258,7 @@ export const PLAYABLES: Record<PlayableId, PlayableInfo> = {
     e: {
       name: 'Geode',
       icon: 'geode',
-      desc: 'Plant a crystal that throws light shards when foes are struck nearby, then shatters.',
+      desc: 'Plant a crystal at your feet: it heals you, throws shards when you hit foes nearby, then shatters.',
     },
   },
   pingwing: {

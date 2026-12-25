@@ -274,8 +274,8 @@ function createQueenBossState(game: Game, x: number, z: number): BossState {
     tmpVec: new Vector3(),
   };
   queenStates.set(b, st);
-  st.unsubStruck = onQueenStruck(game, (g: Game, kind: QueenStruckKind) => {
-    if (g.boss === b) queenStruck(g, kind);
+  st.unsubStruck = onQueenStruck(game, (g: Game, kind: QueenStruckKind, x: number, z: number) => {
+    if (g.boss === b) queenStruck(g, kind, x, z);
   });
   st.unsubWake = onSentinelWake(game, (g: Game, block: BlockView) => {
     if (g.boss === b) startWakeCast(g, b, st, block.x, block.z);
@@ -852,8 +852,30 @@ function breakCrown(game: Game, b: BossState, st: QueenAliveState): void {
   showDamageNumber(game, st.tmpVec, 'CROWN BREAK', 'crit');
 }
 
+/** Ice breaking on her is the biggest hit of the fight: she reels, the picture stops for a blink and jolts. */
+function smashEffects(game: Game, b: BossState, st: QueenAliveState, x: number, z: number): void {
+  const l = Math.hypot(b.x - x, b.z - z) || 1;
+  const dx = (b.x - x) / l;
+  const dz = (b.z - z) / l;
+  b.hitSeq++;
+  b.hitDirX = dx;
+  b.hitDirZ = dz;
+  b.hitStrength = 1.7;
+  const py = game.world.heightAt(b.x, b.z);
+  st.tmpVec.set(b.x - dx * b.radius, py + 1.5, b.z - dz * b.radius);
+  game.vfx.burst('hit', st.tmpVec, { scale: 2.2, color: 0x9fe4ff, dir: Math.atan2(dx, dz) });
+  game.vfx.burst('iceShatter', st.tmpVec, { radius: 3 });
+  st.tmpVec.y = py + 0.3;
+  game.vfx.burst('snowPuff', st.tmpVec, { radius: 3.6 });
+  sfx(game, 'iceShatter', b.x, b.z, 1, 0.78);
+  sfx(game, 'earthSlam', b.x, b.z, 0.9, 0.85);
+  sfx(game, 'hitHeavy', b.x, b.z, 1, 0.8);
+  game.queueImpact(dx, dz, 1.3, 0.6, 140);
+  game.stage?.punchZoom(0.1);
+}
+
 /** Called by the frost rule through onQueenStruck when a sliding block reaches her. */
-export function queenStruck(game: Game, kind: QueenStruckKind): void {
+export function queenStruck(game: Game, kind: QueenStruckKind, x?: number, z?: number): void {
   const Q = QUEEN_TUNING;
   let b: BossState | null = null;
   if (game.boss && (game.boss.wild as string) === 'frostQueen') b = game.boss;
@@ -876,7 +898,7 @@ export function queenStruck(game: Game, kind: QueenStruckKind): void {
   st.crown--;
   (b as QueenBoss).crown = st.crown;
   const dealt = damageEnemy(game, b, Q.crown.blockDamage, null, kind === 'sentinel' ? 'sentinelBlock' : 'slidingBlock');
-  if (dealt > 0) sfx(game, 'iceCrack', b.x, b.z, 0.85, 0.8);
+  if (dealt > 0) smashEffects(game, b, st, x ?? b.x, z ?? b.z);
   if ((b.state as string) === 'purified' || (b.state as string) === 'dead') return;
   if (st.crown <= 0) breakCrown(game, b, st);
 }

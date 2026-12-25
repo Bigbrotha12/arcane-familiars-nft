@@ -592,7 +592,7 @@ function moveHero(game: Game, hero: HeroState, frame: InputFrame, dt: number, fa
   const speedMul = (drift ? drift.speedMul : 1) * frostSpeedMul(game, hero);
   const targetVx = mx * hero.speed * factor * speedMul;
   const targetVz = mz * hero.speed * factor * speedMul;
-  const accel = factor > 0 ? TUNING.moveAccelTime : 0.05;
+  const accel = drift?.slip ? drift.slip : factor > 0 ? TUNING.moveAccelTime : 0.05;
   hero.vx = damp(hero.vx, targetVx, accel, dt);
   hero.vz = damp(hero.vz, targetVz, accel, dt);
   if (Math.abs(hero.vx) < 0.01) hero.vx = 0;

@@ -305,7 +305,7 @@ export const ABILITIES: Record<AbilityId, Entry> = {
     anim: play('cast', 0.8),
   },
   burrow: {
-    detail: `You can steer underground and move faster there. Press attack to come up early. For ${say(C.burrow.vulnDuration)} s after you surface you cannot act.`,
+    detail: `You can steer underground, move faster there and feel no wind. Press attack to come up early. For ${say(C.burrow.vulnDuration)} s after you surface you cannot act.`,
     facts: [
       fact('Damage', C.burrow.damage, 'damage'),
       fact('Radius', C.burrow.radius, 'm'),
@@ -322,23 +322,21 @@ export const ABILITIES: Record<AbilityId, Entry> = {
     anim: play('leap', 0.9),
   },
   geode: {
-    detail: `Hit an enemy near the crystal and it throws ${C.geode.shardCount} shards, at most once every ${say(C.geode.shardInterval)} s. When its time is up it shatters.`,
+    detail: `Stay close to it: it heals you, and when you hit an enemy near it, it throws ${C.geode.shardCount} shards, at most once every ${say(C.geode.shardInterval)} s. When its time is up it shatters.`,
     facts: [
+      fact('Heals', C.geode.healPerSec, 'health', `per second within ${say(C.geode.healRadius)} m`),
       fact('Each shard', C.geode.shardDamage, 'damage'),
       fact('Answers hits within', C.geode.triggerRadius, 'm'),
       fact('Stands for', C.geode.duration, 's'),
       fact('Shatters for', C.geode.shatterDamage, 'damage', `within ${say(C.geode.shatterRadius)} m`),
-      fact('Placed up to', C.geode.range, 'm'),
     ],
     diagram: draw(
-      `A crystal up to ${say(C.geode.range)} m away. It answers hits within ${say(C.geode.triggerRadius)} m and shatters over ${say(C.geode.shatterRadius)} m.`,
-      disc(0, C.geode.range, C.geode.shatterRadius, 'strike'),
-      { t: 'disc', x: 0, z: C.geode.range, r: C.geode.triggerRadius, tone: 'linger', dashed: true },
-      { t: 'dot', x: 0, z: C.geode.range, r: 0.55, who: 'thing' },
-      path([0, 0.6], [0, C.geode.range - 0.8]),
-      foe(1.4, C.geode.range + 1),
-      measure(-C.geode.shatterRadius - 0.5, 0, -C.geode.shatterRadius - 0.5, C.geode.range),
-      measure(0, C.geode.range, C.geode.shatterRadius, C.geode.range)
+      `A crystal where you stand. For ${say(C.geode.duration)} s it heals you and answers your hits within ${say(C.geode.triggerRadius)} m, then it shatters over ${say(C.geode.shatterRadius)} m.`,
+      disc(0, 0, C.geode.shatterRadius, 'strike'),
+      { t: 'dot', x: 0, z: 0.9, r: 0.45, who: 'thing' },
+      foe(1.2, 2.2),
+      foe(-1.7, 1.4),
+      measure(0, 0, C.geode.shatterRadius, 0)
     ),
     anim: play('cast', 0.7),
   },
