@@ -22,7 +22,11 @@ import { TUNING } from '../game/tuning.ts';
 import { mammossBallView } from '../game/frost/enemies.ts';
 
 const GEODE_CAP = 4;
-const MOUND_CAP = 8;
+const MOUND_CAP = 28;
+/** Earth thrown up behind a digging familiar settles again after this many seconds. */
+const DIG_SETTLE = 0.7;
+const DIG_STEP = 0.55;
+const DIG_CAP = 18;
 
 const MOUND_VERT = /* glsl */ `
 uniform float uTime;
@@ -1269,6 +1273,31 @@ export function createKitViews(deps: ViewDeps): StageViews {
     }
   };
 
+  const digX = new Float32Array(DIG_CAP);
+  const digZ = new Float32Array(DIG_CAP);
+  const digLeft = new Float32Array(DIG_CAP);
+  let digNext = 0;
+
+  /** The mound a familiar digs under, plus a row of settling earth behind it. */
+  const addDig = (x: number, z: number, scale: number, phase: number, strength: number): void => {
+    addMound(x, z, scale, phase, strength);
+    for (let i = 0; i < DIG_CAP; i++) {
+      if (digLeft[i]! > DIG_SETTLE * 0.4 && Math.hypot(digX[i]! - x, digZ[i]! - z) < DIG_STEP) return;
+    }
+    digX[digNext] = x;
+    digZ[digNext] = z;
+    digLeft[digNext] = DIG_SETTLE;
+    digNext = (digNext + 1) % DIG_CAP;
+  };
+
+  const updateDigs = (dt: number): void => {
+    for (let i = 0; i < DIG_CAP; i++) {
+      if (digLeft[i]! <= 0) continue;
+      digLeft[i] = Math.max(0, digLeft[i]! - dt);
+      addMound(digX[i]!, digZ[i]!, 0.62 * smoothstep(0, DIG_SETTLE, digLeft[i]!), i * 1.9, 0.15);
+    }
+  };
+
   // --- frost kit resources ---
   const hareMat = new THREE.ShaderMaterial({
     uniforms: { uTime },
@@ -1492,6 +1521,7 @@ export function createKitViews(deps: ViewDeps): StageViews {
       e.fade = 0;
       e.flash = 0;
     }
+    digLeft.fill(0);
     bubbleFade = 0;
     bubble.visible = false;
     mounds.geo.instanceCount = 0;
@@ -2936,10 +2966,10 @@ export function createKitViews(deps: ViewDeps): StageViews {
         for (let i = 0; i < kitVisuals.length; i++) {
           const v = kitVisuals[i]!;
           if (v.kind === 'burrowHero') {
-            addMound(v.x, v.z, 0.95, v.phase, v.strength);
+            addDig(v.x, v.z, 1.12, v.phase, v.strength);
           } else if (v.kind === 'burrowEnemy') {
             const scale = 0.82 * (v.radius / 0.65);
-            addMound(v.x, v.z, clamp(scale, 0.7, 1.3), v.phase, v.strength);
+            addDig(v.x, v.z, clamp(scale, 0.7, 1.3), v.phase, v.strength);
           } else if (v.kind === 'burrowAlly') {
             addMound(v.x, v.z, 0.86 + (1 - clamp(v.remaining, 0, 1)) * 0.26, v.phase, v.strength);
           } else if (v.kind === 'tidalShell') {
@@ -2949,6 +2979,7 @@ export function createKitViews(deps: ViewDeps): StageViews {
           }
         }
       }
+      updateDigs(dt);
       mounds.geo.instanceCount = moundCount;
       mounds.mesh.visible = moundCount > 0;
       if (moundCount > 0) {

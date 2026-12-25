@@ -24,6 +24,7 @@ const NAMES: VfxName[] = [
   'purify',
   'swapIn',
   'petals',
+  'bloomPetals',
   'levelUp',
   'summon',
   'crystalLight',

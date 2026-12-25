@@ -90,8 +90,11 @@ export interface StageRule {
   onStrike?(game: Game, x: number, z: number, radius: number, damage: number, hit: HitInfo): boolean;
   /** Things auto-aim, lunges and homing shots may pick besides enemies. The same array every call. */
   aimProps?(game: Game): readonly AimProp[];
-  /** Moves the active hero besides its own steps, in m/s, and scales its speed. The same object every call; null when still. */
-  heroDrift?(game: Game): { readonly vx: number; readonly vz: number; readonly speedMul: number } | null;
+  /** Moves the active hero besides its own steps, in m/s, and scales its speed. On ice `slip` is the time in
+   * seconds a change of speed takes. The same object every call; null when still. */
+  heroDrift?(
+    game: Game
+  ): { readonly vx: number; readonly vz: number; readonly speedMul: number; readonly slip?: number } | null;
   /** More enemies than the arena's waves hold, read when its first wave starts. */
   extraEnemies?(game: Game, islet: number): number;
   /** A hero, enemy or boss slammed the ground hard. Hits from the heroes' side never hurt heroes. */

@@ -214,11 +214,12 @@ export const PLACE_NOTES: Record<StageId, Notes> = {
       },
       {
         title: 'The sigh',
-        text: `From the second arena on, arrows on the snow show where the wind will blow. It does no damage, but it pushes you and your enemies along and slides resting blocks a little way.`,
+        text: `From the second arena on, arrows on the snow show where the wind will blow. It does no damage, but it shoves you hard and freezes the ground: you slide on the ice until it melts. Your enemies hardly feel it. Dodge or burrow through it, and mind that resting blocks slide a little way.`,
         facts: [
           fact('Warning', FROST.sigh.warnTime, 's'),
           fact('Blows for', FROST.sigh.blowTime, 's'),
           fact('Pushes at', FROST.sigh.pushSpeed, 'm/s'),
+          fact('Ice stays', FROST.sigh.iceHold, 's'),
         ],
       },
       elementRule(

@@ -29,7 +29,7 @@ import type {
 
 class FakeFrostRule implements StageRule, FrostRuleLike {
   blocks: BlockView[] = [];
-  sigh: SighView = { state: 'idle', t: 0, dirX: 0, dirZ: 0, strength: 0 };
+  sigh: SighView = { state: 'idle', t: 0, dirX: 0, dirZ: 0, strength: 0, ice: 0 };
   wall: WallView = { state: 'whole', t: 0 };
   snowman: SnowmanView = { present: false, x: 0, z: 0, radius: 0.8, respawnT: 0 };
   struck: QueenStruckListener[] = [];

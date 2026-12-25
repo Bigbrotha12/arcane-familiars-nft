@@ -1149,10 +1149,8 @@ const geode: AbilityDef = {
   cooldown: CAVE_KITS.geode.cooldown,
   usefulRange: CAVE_KITS.geode.usefulRange,
   icon: 'geode',
-  cast(game, hero, ctx) {
-    const cfg = CAVE_KITS.geode;
-    const p = castPoint(game, hero, ctx, cfg.range, cfg.castAhead);
-    return plantGeode(game, hero, p.x, p.z);
+  cast(game, hero) {
+    return plantGeode(game, hero);
   },
   botUse: (ctx) => caveKitBotUse('geode', ctx),
 };

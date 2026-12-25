@@ -3,7 +3,7 @@ import type { EnemyState } from '../entities.ts';
 import { setAnim } from '../entities.ts';
 import { TUNING } from '../tuning.ts';
 import type { WildBehaviour } from '../stages/types.ts';
-import { dist, yawFromDir } from '../util.ts';
+import { clamp, dist, yawFromDir } from '../util.ts';
 import { damageHero, releaseToken, sfx } from '../combat.ts';
 import { ENEMY_COLORS, beginEnemyRecovery, registerWild, startEnemyTelegraph } from '../enemies.ts';
 import { registerAlly } from '../assist.ts';
@@ -12,6 +12,7 @@ import { caveLitCrystalAt } from './shared.ts';
 import { frostAimPoint } from '../frost/kits.ts';
 
 const PING_HOVER = 0.45;
+const BURROW = { sinkFactor: 1.15, sinkTime: 0.14 };
 
 export interface PingwingRingSlot {
   x: number;
@@ -90,6 +91,12 @@ export function isBurrowed(e: EnemyState): boolean {
 export function driftshellBouncesLeft(e: EnemyState): number {
   const s = enemyStates.get(e);
   return s && s.kind === 'driftshell' ? s.bouncesLeft : 0;
+}
+
+/** True while a wild Geodig is fully below ground, so only its mound is drawn. */
+export function enemyUnderground(e: EnemyState): boolean {
+  const s = enemyStates.get(e);
+  return !!s && s.kind === 'geodig' && s.burrowing && e.state === 'charge' && s.burrowT >= BURROW.sinkTime;
 }
 
 export function geodigEruptsLeft(e: EnemyState): number {
@@ -416,7 +423,7 @@ function updateGeodigCharge(game: Game, e: EnemyState, dt: number): void {
   const dz = tz - e.z;
   const d = Math.hypot(dx, dz) || 1;
   faceH(e.speed, e, tx, tz, dt);
-  e.y = 0;
+  e.y = -e.height * BURROW.sinkFactor * clamp(st.burrowT / BURROW.sinkTime, 0, 1);
   const speed = e.speed * 0.55 * (e.slowT > 0 ? Math.max(0.75, e.slowFactor) : 1);
   if (d > 0.4) moveEnemySimple(game, e, (dx / d) * speed * dt, (dz / d) * speed * dt);
   if (st.burrowT >= G.burrowTime || d <= 0.6) {

@@ -30,7 +30,7 @@ export function caveKitBotUse(id: AbilityId, ctx: AbilityBotCtx): boolean {
       if (activeGeodeCount(game) >= cfg.botMaxActive) return false;
       if (d > cfg.botMax) return false;
       if (target.isBoss) return false;
-      return many;
+      return many || hero.hp < hero.maxHp * 0.6;
     }
     case 'swoop': {
       const cfg = CAVE_KITS.swoop;

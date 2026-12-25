@@ -889,6 +889,19 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
   if (frost && frame.attackHeld && !nextHitHeavy(game) && frostWouldWaverFrozen(game, hero, moveX, moveZ)) {
     frame.attackHeld = false;
   }
+  if (frost && !dodgingNow) {
+    // Lean against the Queen's wind so it does not carry the hero off.
+    const wind = game.rule?.heroDrift?.(game);
+    if (wind && (wind.vx !== 0 || wind.vz !== 0)) {
+      moveX -= wind.vx / hero.speed;
+      moveZ -= wind.vz / hero.speed;
+      const l = Math.hypot(moveX, moveZ);
+      if (l > 1) {
+        moveX /= l;
+        moveZ /= l;
+      }
+    }
+  }
   frame.moveX = moveX;
   frame.moveZ = moveZ;
   if (curioHold) frame.tameHeld = true;

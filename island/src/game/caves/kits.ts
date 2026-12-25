@@ -55,18 +55,21 @@ export const CAVE_KITS = {
     vulnDuration: 0.35,
     electrifyRadius: 2.6,
     crystalFactor: 0.5,
-    sinkFactor: 0.55,
+    sinkFactor: 1.15,
+    /** Out of sight after this long; only the mound shows from then on. */
+    sinkTime: 0.14,
+    popTime: 0.3,
     castAnim: 0.9,
     botMin: 0.8,
     botMax: 6.2,
   },
   geode: {
     cooldown: 12,
-    usefulRange: 6,
-    range: 6,
-    castAhead: 3.5,
-    duration: 8,
-    triggerRadius: 2.4,
+    usefulRange: 0,
+    duration: 4,
+    healPerSec: 4,
+    healRadius: 3.2,
+    triggerRadius: 3.2,
     shardCount: 3,
     shardDamage: 9,
     shardInterval: 0.6,
@@ -76,13 +79,13 @@ export const CAVE_KITS = {
     shardSpread: 0.34,
     shardHoming: 0.4,
     shardHeight: 0.9,
-    shatterDamage: 20,
-    shatterRadius: 2.8,
+    shatterDamage: 26,
+    shatterRadius: 3.2,
     shatterKnockback: 1.3,
     crystalFactor: 0.5,
     visualRadius: 0.9,
     castAnim: 0.3,
-    botMax: 5.8,
+    botMax: 3.2,
     botMaxActive: 1,
   },
   swoop: {
@@ -147,6 +150,7 @@ export interface GeodeEffect {
   view: TelegraphView | null;
   done: boolean;
   volleys: number;
+  healFxT: number;
   flashSeq: number;
   visual: KitVisualFields;
   castId: number;
@@ -801,7 +805,7 @@ export function updateBurrow(game: Game, hero: HeroState, dt: number, frame?: In
   hero.vx = 0;
   hero.vz = 0;
   hero.invuln = Math.max(hero.invuln, dt + 0.02);
-  hero.y = -hero.height * cfg.sinkFactor * clamp(hero.leapT / cfg.duration, 0, 1);
+  hero.y = -hero.height * cfg.sinkFactor * clamp(hero.leapT / cfg.sinkTime, 0, 1);
 }
 
 function eruptBurrow(game: Game, hero: HeroState): void {
@@ -817,10 +821,7 @@ function eruptBurrow(game: Game, hero: HeroState): void {
   hero.shieldTimer = 0;
   game.buffers.attack = 0;
   game.buffers.swap = 0;
-  if (hero.anim.name === 'leap') {
-    hero.anim.name = null;
-    hero.anim.seq++;
-  }
+  setAnim(hero.anim, 'leap', cfg.popTime);
   kits.vulnLocks[hero.index] = cfg.vulnDuration;
   const py = game.world.heightAt(hero.x, hero.z);
   game.vfx.burst('earthBurst', { x: hero.x, y: py + 0.2, z: hero.z } as never, { radius: cfg.radius });
@@ -862,9 +863,15 @@ function eruptBurrow(game: Game, hero: HeroState): void {
   game.rule?.onHeavySlam?.(game, hero.x, hero.z, true);
 }
 
-export function plantGeode(game: Game, hero: HeroState, x: number, z: number): boolean {
+/** True while a familiar is fully below ground, so only its mound is drawn. */
+export function heroUnderground(hero: HeroState): boolean {
+  return hero.leapKind === 'burrow' && hero.leapT >= CAVE_KITS.burrow.sinkTime;
+}
+
+export function plantGeode(game: Game, hero: HeroState): boolean {
   const cfg = CAVE_KITS.geode;
   const kits = game.kits;
+  const { x, z } = hero;
   if (!hasActiveGeodes(kits)) {
     kits.snapCount = 0;
     syncEnemySnapshot(game, kits);
@@ -882,7 +889,7 @@ export function plantGeode(game: Game, hero: HeroState, x: number, z: number): b
     color: game.elementColor('light'),
   });
   const view = game.vfx.telegraph(
-    { kind: 'circle', x, z, radius: cfg.visualRadius },
+    { kind: 'ring', x, z, inner: cfg.healRadius - 0.22, outer: cfg.healRadius },
     false,
     game.elementColor('light')
   );
@@ -897,6 +904,7 @@ export function plantGeode(game: Game, hero: HeroState, x: number, z: number): b
     view,
     done: false,
     volleys: 0,
+    healFxT: 0,
     flashSeq: 0,
     visual: makeVisual('geode', cfg.visualRadius),
     castId: hero.castId,
@@ -1267,6 +1275,17 @@ function postTickGeodes(game: Game, kits: KitState, dt: number): void {
     g.elapsed += dt;
     const nextCd = g.cd - dt;
     g.cd = nextCd <= 1e-6 ? 0 : nextCd;
+    const hero = game.activeHero();
+    if (!hero.down && dist(hero.x, hero.z, g.x, g.z) <= cfg.healRadius) {
+      if (game.healHero(hero, cfg.healPerSec * dt) > 0) {
+        g.healFxT -= dt;
+        if (g.healFxT <= 0) {
+          g.healFxT = 1;
+          game.vfx.burst('heal', { x: hero.x, y: game.world.heightAt(hero.x, hero.z) + 0.6, z: hero.z } as never);
+          sfx(game, 'heal', hero.x, hero.z, 0.45, 1.15);
+        }
+      }
+    }
     if (g.elapsed >= cfg.duration) {
       shatterGeode(game, g);
       kits.geodes.splice(i, 1);

@@ -27,7 +27,7 @@ export type { StageViews } from './common.ts';
 
 const MAX_BLOCKS = 22;
 const MAX_SENT = 8;
-const MAX_CHUNKS = 80;
+const MAX_CHUNKS = 120;
 const MAX_MARKS = 96;
 const MAX_GLOWS = 24;
 const MAX_SHADOWS = 8;
@@ -1405,6 +1405,54 @@ void main() {
 
   if (outA < 0.008) discard;
   gl_FragColor = vec4(col, clamp(outA, 0.0, 0.94));
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
+`;
+
+/** Slick ice from the sigh: dark and glossy, so it reads apart from the snow and the pale court floor. */
+const SIGH_ICE_FRAG = /* glsl */ `
+precision highp float;
+uniform float uTime;
+uniform float uCreep;
+varying vec2 vLocal;
+varying vec2 vWorld;
+vec2 hash22(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(vec2(p.x * p.y, p.x + p.y * 7.31));
+}
+void main() {
+  float rr = length(vLocal);
+  if (rr > 1.0) discard;
+  float ang = atan(vLocal.y, vLocal.x);
+  float front = mix(1.08, -0.1, uCreep) + 0.035 * sin(ang * 5.0) + 0.025 * sin(ang * 13.0 + 1.0);
+  float cover = smoothstep(front - 0.01, front + 0.05, rr) * smoothstep(1.0, 0.95, rr);
+  if (cover < 0.01) discard;
+  float edge = exp(-pow(abs(rr - front) * 22.0, 2.0));
+  vec2 p = vWorld * 0.42;
+  vec2 n = floor(p);
+  vec2 f = fract(p);
+  float d1 = 8.0;
+  float d2 = 8.0;
+  float cell = 0.0;
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 g = vec2(float(i), float(j));
+      vec2 o = hash22(n + g);
+      vec2 r = g + o - f;
+      float d = dot(r, r);
+      if (d < d1) { d2 = d1; d1 = d; cell = o.x; } else if (d < d2) { d2 = d; }
+    }
+  }
+  float crack = 1.0 - smoothstep(0.012, 0.05, sqrt(d2) - sqrt(d1));
+  float band = vWorld.x * 0.55 + vWorld.y * 0.9 + cell * 1.6;
+  float gloss = smoothstep(0.86, 1.0, sin(band)) * 0.75 + smoothstep(0.93, 1.0, sin(band * 2.3 + 1.7)) * 0.45;
+  float glint = pow(max(0.0, sin(uTime * 1.8 + cell * 50.0)), 24.0) * gloss;
+  vec3 col = mix(vec3(0.03, 0.2, 0.42), vec3(0.06, 0.36, 0.58), cell);
+  col = mix(col, vec3(0.4, 0.72, 0.86), clamp(gloss * 0.7 + crack * 0.5 + glint * 0.3, 0.0, 1.0));
+  col = mix(col, vec3(0.7, 0.88, 0.95), edge * 0.8);
+  gl_FragColor = vec4(col, cover * 0.74);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
@@ -2934,6 +2982,24 @@ export function createFrostViews(deps: ViewDeps): StageViews {
   winterMesh.visible = false;
   root.add(winterMesh);
 
+  // --- ice left by the sigh ---
+  const sighIceMat = new THREE.ShaderMaterial({
+    uniforms: { uTime, uCreep: { value: 0 } },
+    vertexShader: WINTER_VERT,
+    fragmentShader: SIGH_ICE_FRAG,
+    transparent: true,
+    depthWrite: false,
+    depthTest: true,
+    side: THREE.DoubleSide,
+  });
+  const iceMesh = new THREE.Mesh(winterMesh.geometry, sighIceMat);
+  iceMesh.name = 'frost_sigh_ice';
+  iceMesh.frustumCulled = false;
+  iceMesh.renderOrder = 0.91;
+  iceMesh.visible = false;
+  root.add(iceMesh);
+  let iceEase = 0;
+
   const sunriseMat = new THREE.ShaderMaterial({
     uniforms: { uTime, uAlpha: { value: 0 } },
     vertexShader: WINTER_VERT,
@@ -3216,6 +3282,38 @@ export function createFrostViews(deps: ViewDeps): StageViews {
     }
     spawnMist(x, z, high ? 6 : 3, 1.2, 1.05, 1.0);
     spawnFlakes(x, gy + 0.7, z, high ? 18 : 8, 1.0, 2.6, 0.11);
+  };
+
+  /** A block breaking on the Queen: big slabs fly back and up, smaller ones all around. */
+  const spawnSmash = (boss: QueenLike, x: number, z: number): void => {
+    const gy = world.heightAt(x, z);
+    const l = Math.hypot(x - boss.x, z - boss.z) || 1;
+    const back = Math.atan2((z - boss.z) / l, (x - boss.x) / l);
+    rings.spawn(x, gy + 0.14, z, 0.5, 5.2, 0.34, 0.6, 0xffffff, 1, true);
+    rings.spawn(x, gy + 0.13, z, 0.3, 3.6, 0.2, 0.5, 0x9fe4ff, 0.9, false);
+    const n = high ? 34 : 16;
+    for (let i = 0; i < n; i++) {
+      const slab = i % 3 === 0;
+      const a = slab ? back + (rng() - 0.5) * 2.2 : rng() * TAU;
+      const sp = slab ? 4 + rng() * 5 : 3 + rng() * 7;
+      const pale = i % 2 === 0;
+      spawnChunk(
+        x + Math.cos(a) * 0.4,
+        gy + 0.5 + rng() * 1.7,
+        z + Math.sin(a) * 0.4,
+        Math.cos(a) * sp,
+        (slab ? 5 : 3.5) + rng() * 5,
+        Math.sin(a) * sp,
+        slab ? 0.62 + rng() * 0.36 : 0.26 + rng() * 0.26,
+        1.1 + rng() * 0.6,
+        pale ? 0.72 : 0.42,
+        pale ? 0.93 : 0.74,
+        1.0
+      );
+    }
+    spawnMist(x, z, high ? 12 : 5, 2.0, 1.5, 1.4);
+    spawnFlakes(x, gy + 1.3, z, high ? 34 : 14, 1.4, 5, 0.14);
+    addGlow(x, z, 4.5, 0.7, 0.92, 1.0, 1, 0);
   };
 
   const spawnThaw = (x: number, z: number): void => {
@@ -3724,8 +3822,11 @@ export function createFrostViews(deps: ViewDeps): StageViews {
       if (!tr) continue;
       tracks.delete(id);
       if (tr.kind === 'sentinel' && !tr.launched) spawnCrumble(tr.x, tr.z);
-      else if (tr.launched) spawnShatter(game, tr.x, tr.z);
-      else if (tr.kind === 'enemy') spawnThaw(tr.x, tr.z);
+      else if (tr.launched) {
+        const boss = game.boss as QueenLike | null | undefined;
+        if (boss && Math.hypot(boss.x - tr.x, boss.z - tr.z) < boss.radius + 2.2) spawnSmash(boss, tr.x, tr.z);
+        else spawnShatter(game, tr.x, tr.z);
+      } else if (tr.kind === 'enemy') spawnThaw(tr.x, tr.z);
       else spawnCrumble(tr.x, tr.z);
     }
     flushIce(blocksIce, countB);
@@ -3864,6 +3965,18 @@ export function createFrostViews(deps: ViewDeps): StageViews {
     } else {
       arrowInst.mesh.visible = false;
     }
+  };
+
+  const syncIce = (sigh: SighView | undefined, dt: number, ac: { cx: number; cz: number; R: number }): void => {
+    const want = clamp(sigh?.ice ?? 0, 0, 1);
+    // Ice that is taken away at once, by the Long Winter or a cleared arena, still melts quickly instead of popping.
+    iceEase = want >= iceEase ? want : Math.max(want, iceEase - dt / 0.35);
+    iceMesh.visible = iceEase > 0.004 && !winterMesh.visible;
+    if (!iceMesh.visible) return;
+    sighIceMat.uniforms.uCreep!.value = iceEase;
+    iceMesh.position.set(ac.cx, world.heightAt(ac.cx, ac.cz) + 0.066, ac.cz);
+    const s = (ac.R + 0.4) * 1.02;
+    iceMesh.scale.set(s, 1, s);
   };
 
   let sunriseEase = 0;
@@ -4606,6 +4719,8 @@ export function createFrostViews(deps: ViewDeps): StageViews {
     guideInst.mesh.visible = false;
     glintMesh.visible = false;
     winterMesh.visible = false;
+    iceMesh.visible = false;
+    iceEase = 0;
     sunriseMesh.visible = false;
     snowmanRoot.visible = false;
     wallRoot.visible = false;
@@ -4674,6 +4789,7 @@ export function createFrostViews(deps: ViewDeps): StageViews {
       syncMarks(g);
       syncSigh(g, rule?.sigh);
       syncQueen(g, dt, ac);
+      syncIce(rule?.sigh, dt, ac);
       syncStageProps(g, rule, dt);
       syncCurios(g, rule, dt, ac);
       syncEcho(g, dt);

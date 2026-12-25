@@ -92,7 +92,7 @@ describe('telegraph views are cleaned up on dispose', () => {
     const hero = h.game.activeHero();
     castTidalShell(h.game, hero);
     castSonar(h.game, hero);
-    plantGeode(h.game, hero, hero.x + 2, hero.z);
+    plantGeode(h.game, hero);
     expect(h.vfx.stats.activeTelegraphs).toBeGreaterThanOrEqual(3);
     h.game.dispose();
     expect(h.vfx.stats.activeTelegraphs).toBe(0);

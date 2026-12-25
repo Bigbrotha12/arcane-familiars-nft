@@ -269,7 +269,7 @@ describe('frost rule: freeze', () => {
 });
 
 describe('frost rule: launch, bowling and shatter', () => {
-  it('a launched block travels 13 m/s up to 11 m, bowls every enemy once for 22 damage and 0.8 s stagger, and shatters for 24 inside and 16 within 2.5 m', () => {
+  it('a launched block travels 13 m/s up to 11 m, bowls every enemy once for 45 damage and 1.2 s stagger, and shatters for 50 inside and 32 within 2.5 m', () => {
     const h = makeFrost(701, 3);
     const blockEnemy = dummy(h, 'glinthare', 38 - 3, -13);
     const a = dummy(h, 'glinthare', 38, -13 + 0);
@@ -299,23 +299,23 @@ describe('frost rule: launch, bowling and shatter', () => {
     expect(h.game.events.some((ev) => ev.type === 'sweep')).toBe(true);
     expect(h.audio.count('sweep')).toBe(1);
     expect(h.vfx.stats.numberTexts).toContain('Sweep!');
-    expect(a.hp).toBeCloseTo(hp0.a - 22 - 10, 5);
-    expect(b.hp).toBeCloseTo(hp0.b - 22 - 10, 5);
-    expect(c.hp).toBeCloseTo(hp0.c - 22 - 10, 5);
+    expect(a.hp).toBeCloseTo(hp0.a - 45 - 25, 5);
+    expect(b.hp).toBeCloseTo(hp0.b - 45 - 25, 5);
+    expect(c.hp).toBeCloseTo(hp0.c - 45 - 25, 5);
     expect(a.state).toBe('stunned');
     expect(a.stunT).toBeGreaterThan(0.25);
     expect(a.stunT).toBeLessThanOrEqual(RULE_TUNING.block.bowlStagger + 1e-6);
-    expect(RULE_TUNING.block.bowlStagger).toBe(0.8);
+    expect(RULE_TUNING.block.bowlStagger).toBe(1.2);
     expect(block.travelled).toBeLessThanOrEqual(11 + 1e-3);
     tick(h, 0.4);
     expect(h.rule.blocks.some((x) => x.enemyId === blockEnemy.id)).toBe(false);
-    expect(blockEnemy.hp).toBeCloseTo(hp0.inside - 24, 5);
-    expect(near.hp).toBeCloseTo(hp0.near - 16, 5);
+    expect(blockEnemy.hp).toBeCloseTo(hp0.inside - 50, 5);
+    expect(near.hp).toBeCloseTo(hp0.near - 32, 5);
     expect(blockEnemy.state).not.toBe('frozen');
-    expect(RULE_TUNING.block.bowlDamage).toBe(22);
-    expect(RULE_TUNING.block.bowlStagger).toBe(0.8);
-    expect(RULE_TUNING.block.shatterInsideDamage).toBe(24);
-    expect(RULE_TUNING.block.shatterNearDamage).toBe(16);
+    expect(RULE_TUNING.block.bowlDamage).toBe(45);
+    expect(RULE_TUNING.block.bowlStagger).toBe(1.2);
+    expect(RULE_TUNING.block.shatterInsideDamage).toBe(50);
+    expect(RULE_TUNING.block.shatterNearDamage).toBe(32);
     expect(RULE_TUNING.block.shatterRadius).toBe(2.5);
     expect(RULE_TUNING.block.maxDistance).toBe(11);
     expect(RULE_TUNING.block.launchSpeed).toBe(13);
@@ -323,7 +323,7 @@ describe('frost rule: launch, bowling and shatter', () => {
     expect(h.vfx.stats.burstNames.get('iceShatter') ?? 0).toBeGreaterThanOrEqual(1);
   });
 
-  it('shatter hits the enemy inside for 24 and other enemies within 2.5 m for 16 once', () => {
+  it('shatter hits the enemy inside for 50 and other enemies within 2.5 m for 32 once', () => {
     const h = makeFrost(701, 3);
     const cx = 38;
     const cz = -13;
@@ -336,7 +336,7 @@ describe('frost rule: launch, bowling and shatter', () => {
     const hpInside = blockEnemy.hp;
     tick(h, 2);
     expect(h.rule.blocks.some((x) => x.enemyId === blockEnemy.id)).toBe(false);
-    expect(blockEnemy.hp).toBeCloseTo(hpInside - 24, 5);
+    expect(blockEnemy.hp).toBeCloseTo(hpInside - 50, 5);
     expect(blockEnemy.state).not.toBe('frozen');
 
     // A launched sentinel never bends towards enemies: it passes a foe 2.2 m to the side and catches it in the shatter.
@@ -361,9 +361,9 @@ describe('frost rule: launch, bowling and shatter', () => {
     const hpFar = far.hp;
     tick(h2, 2);
     expect(h2.rule.blocks.includes(sentinel)).toBe(false);
-    expect(near.hp).toBeCloseTo(hpNear - 16, 5);
+    expect(near.hp).toBeCloseTo(hpNear - 32, 5);
     expect(far.hp).toBe(hpFar);
-    expect(RULE_TUNING.block.shatterNearDamage).toBe(16);
+    expect(RULE_TUNING.block.shatterNearDamage).toBe(32);
     expect(RULE_TUNING.block.shatterRadius).toBe(2.5);
   });
 

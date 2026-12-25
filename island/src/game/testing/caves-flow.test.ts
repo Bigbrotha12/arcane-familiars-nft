@@ -208,6 +208,31 @@ describe('stage swap and title flow', () => {
     expect(h.ui.fadeCalls).toEqual(fades);
   });
 
+  it('leaving a stage keeps the run on screen until it is covered and lifts the cover on a finished title', async () => {
+    const h = makeRun({ prepare: true });
+    h.save.stages.meadow = { cleared: true, bestSeconds: 120 };
+    h.ui.mapResult = 'caves';
+    h.run.init();
+    h.run.startRun({ stage: 'caves' });
+    await flush();
+    h.resolvePrepare();
+    await flush(40);
+    expect(h.run.game?.stageDef.id).toBe('caves');
+    const seen: string[] = [];
+    const titles = h.ui.titleCalls;
+    vi.spyOn(h.ui, 'fade').mockImplementation(async (covered: boolean) => {
+      seen.push(`${covered ? 'cover' : 'lift'} ${h.run.mode} game:${!!h.run.game} titles:${h.ui.titleCalls - titles}`);
+    });
+    h.run.enterTitle();
+    const time = h.run.game?.time;
+    h.run.update(h.frame, 1 / 60, 1 / 60);
+    expect(h.run.game?.time).toBe(time);
+    await flush();
+    h.resolvePrepare();
+    await flush(40);
+    expect(seen).toEqual(['cover transition game:true titles:0', 'lift title game:false titles:1']);
+  });
+
   it('a failed load fades back, shows the title and the hint', async () => {
     const h = makeRun({ prepare: true });
     h.save.stages.meadow = { cleared: true, bestSeconds: 120 };

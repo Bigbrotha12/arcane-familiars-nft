@@ -1268,7 +1268,7 @@ function setupFrostStage(): Stub {
   const enemies: EnemyState[] = [];
   const heroes: HeroState[] = [];
   const frostKits: FrostKitState = { hares: [], trails: [], rolls: [], runs: [], huddles: [], trailTick: 1 };
-  const sigh = { state: 'idle' as 'idle' | 'warn' | 'blow', t: 0, dirX: 1, dirZ: 0, strength: 0 };
+  const sigh = { state: 'idle' as 'idle' | 'warn' | 'blow', t: 0, dirX: 1, dirZ: 0, strength: 0, ice: 0 };
   const wall = { state: 'whole' as 'whole' | 'broken', t: 0 };
   const snowman = {
     present: true,

@@ -385,6 +385,9 @@ export class Effects {
       case 'petals':
         this.petals(x, y, z, (opt.radius ?? 3.4) * scale, opt.duration ?? 2.2);
         break;
+      case 'bloomPetals':
+        this.bloomPetals(x, y, z, (opt.radius ?? 3) * scale);
+        break;
       case 'levelUp':
         this.levelUp(x, y, z, scale * Math.min(2.0, (opt.radius ?? 4.6) / 4.6));
         break;
@@ -2028,6 +2031,46 @@ export class Effects {
       erodeStart: 0.45,
       attack: 0.12,
     });
+  }
+
+  bloomPetals(x: number, y: number, z: number, radius: number): void {
+    const cols: RGB[] = [COL.pinkHot, hdr(PAL.pinkLight, 1.25), PAL.cream];
+    const n = 11;
+    const a0 = this.r(0, Math.PI * 2);
+    for (let i = 0; i < n; i++) {
+      const a = a0 + (i / n) * Math.PI * 2 + this.r(-0.2, 0.2);
+      const d = radius * this.r(0.6, 0.9);
+      const pc = cols[i % cols.length]!;
+      const w0 = this.r(0.2, 0.32);
+      const out = this.r(0.8, 1.6);
+      this.c.particles.spawn({
+        shape: SHAPE_PETAL,
+        x: x + Math.sin(a) * d,
+        y: y + this.r(-0.2, 0.4),
+        z: z + Math.cos(a) * d,
+        vx: Math.sin(a) * out + Math.cos(a) * 0.9,
+        vy: this.r(0.6, 1.3),
+        vz: Math.cos(a) * out - Math.sin(a) * 0.9,
+        ay: -1.8,
+        drag: 0.9,
+        life: this.r(0.7, 1.05),
+        w0,
+        h0: w0 * 1.12,
+        w1: w0 * 0.8,
+        h1: w0 * 0.9,
+        rot: this.r(0, Math.PI * 2),
+        spin: this.r(-3.5, 3.5),
+        a: hdr(mixRGB(pc, [1, 1, 1], 0.22), 1.26),
+        b: hdr(pc, 1.14),
+        c: hdr(mixRGB(pc, PAL.ink, 0.28), 1.0),
+        erodeStart: 0.6,
+        erodeMax: 1.15,
+        attack: 0.15,
+        sway: 1.4,
+        swayFreq: this.r(1.6, 3.0),
+        delay: this.r(0, 0.12),
+      });
+    }
   }
 
   petals(x: number, y: number, z: number, radius: number, duration: number): void {

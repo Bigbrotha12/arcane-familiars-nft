@@ -43,6 +43,8 @@ export interface SighView {
   dirX: number;
   dirZ: number;
   strength: number;
+  /** 0..1 how much of the arena is iced over. */
+  ice: number;
 }
 
 export interface WallView {
