@@ -237,6 +237,17 @@
     inset 0 2px 0 rgba(255, 255, 255, 0.16);
   animation: emblemBob 3.6s ease-in-out infinite alternate;
 }
+.boon-layer.is-friends .boon-emblem {
+  background: radial-gradient(circle at 35% 28%, #fffdf8 4%, var(--el-pale) 72%);
+}
+.boon-emblem img {
+  width: 90%;
+  height: 90%;
+  object-fit: contain;
+}
+.boon-layer[data-count='2'] .boon-pad-hint > .keycap:nth-child(3) {
+  display: none;
+}
 .boon-emblem .af-icon {
   width: 66%;
   height: 66%;

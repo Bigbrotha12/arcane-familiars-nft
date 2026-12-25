@@ -321,6 +321,8 @@ export interface HudAlly {
   name: string;
   level: number;
   attackSeq: number;
+  /** Not in the collection yet: comes home when it is still here at the end of the run. */
+  isNew?: boolean;
 }
 
 export interface HudBoon {
@@ -352,7 +354,14 @@ export interface HudState {
   } | null;
   /** Resonance crystals of the current cave arena or boss fight. */
   crystals?: { lit: number; total: number } | null;
-  tamePrompt: { name: string; progress: number; screenX: number; screenY: number } | null;
+  tamePrompt: {
+    name: string;
+    progress: number;
+    screenX: number;
+    screenY: number;
+    /** Name of the new friend this tame would send away. */
+    replaces?: string | null;
+  } | null;
   /** A curio in reach: what holding the tame button does, 0..1 progress. */
   curioPrompt?: { name: string; text: string; progress: number; screenX: number; screenY: number } | null;
   enemies: {
@@ -393,7 +402,10 @@ export interface RunSummary {
   reactions: number;
   boons: Boon[];
   team: PlayableId[];
-  /** Tamed for the first time ever in this run. */ unlocked: WildId[];
+  /** New friends that came home from this run. */
+  unlocked: WildId[];
+  /** New friends tamed in this run that were no longer there at its end. */
+  released?: WildId[];
 }
 /**
  * auto: attacks lock onto the best nearby foe. manual: attacks go where the familiar faces, on any device.
@@ -465,6 +477,8 @@ export interface UiSystem {
   updateHud(state: HudState): void;
   /** Resolves with the picked boon id. */
   chooseBoon(choices: Boon[]): Promise<string>;
+  /** Two new friends at the end of a run: resolves with the one that comes home, or '' when closed. */
+  chooseFriend(wilds: WildId[]): Promise<string>;
   banner(title: string, subtitle: string, tone: 'arena' | 'clear' | 'boss' | 'tame' | 'combo'): void;
   hint(text: string | null): void;
   showSummary(summary: RunSummary): Promise<'retry' | 'title' | 'next'>;

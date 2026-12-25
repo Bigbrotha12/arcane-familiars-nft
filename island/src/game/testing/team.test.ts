@@ -135,11 +135,13 @@ describe('team selection flow', () => {
     // clear the run and tame a new wild via event (first time unlock)
     h.save.tamed = [];
     // restoring unlocks manually is not realistic; mark a new one by removing only from saved list above
+    g.addAssist('fernhop');
     g.events.push({ type: 'tamed', wild: 'fernhop', name: 'Fernhop' });
     h.run.update(h.frame, 1 / 60, 1 / 60);
-    expect(h.save.tamed).toContain('fernhop');
+    expect(h.save.tamed).toEqual([]);
+    expect(h.save.homeward).toBe('fernhop');
     const seen = h.ui.hints.filter((t): t is string => typeof t === 'string');
-    expect(seen.some((t) => t.includes('New familiar unlocked: Fernhop. Pick it before your next run.'))).toBe(true);
+    expect(seen.some((t) => t.startsWith('Fernhop is a new friend!'))).toBe(true);
     g.events.push({ type: 'bossPurified' });
     g.mode = 'victory';
     for (let i = 0; i < 200; i++) {

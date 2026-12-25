@@ -2539,3 +2539,8 @@
     display: none;
   }
 }
+
+.tamed-hop.is-home .hop-heart {
+  background: #bbf7d0;
+  color: var(--ink);
+}

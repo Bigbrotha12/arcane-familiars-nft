@@ -136,6 +136,13 @@ export function addAssist(game: Game, wild: WildId): AssistState {
   return a;
 }
 
+/** The ally that leaves when `wild` is tamed now, or null when nobody has to. */
+export function allyReplacedBy(game: Game, wild: WildId): AssistState | null {
+  const slots = game.boons.has('kindred') ? 2 : 1;
+  if (game.assists.length < slots || game.assists.some((a) => a.wild === wild)) return null;
+  return game.assists[0] ?? null;
+}
+
 function assistCooldownMul(game: Game): number {
   return game.boons.has('bramblePact') ? TUNING.boons.brambleCooldownMul : 1;
 }
