@@ -9,6 +9,8 @@ export const RULE_TUNING = {
   },
   block: {
     ageToLaunch: 0.2,
+    /** Hero hits that send a frozen enemy sliding. A combo finisher or an ability does it at once. */
+    launchHits: 2,
     launchSpeed: 13,
     maxDistance: 11,
     step: 0.25,

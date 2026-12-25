@@ -194,7 +194,7 @@ export const PLACE_NOTES: Record<StageId, Notes> = {
       },
       {
         title: 'Then send it sliding',
-        text: 'Light hits only crack the ice. An ability, the last hit of a combo, or every third shot launches the block. It bowls over everyone in its way and shatters at the end. Look where you are aiming: line up three and it is a sweep.',
+        text: 'The first hit cracks the ice, the second launches the block. An ability or the last hit of a combo launches it at once. It bowls over everyone in its way and shatters at the end. Look where you are aiming: line up three and it is a sweep.',
         facts: [
           fact('Slides up to', FROST.block.maxDistance, 'm'),
           fact('Bowled over', FROST.block.bowlDamage, 'damage'),

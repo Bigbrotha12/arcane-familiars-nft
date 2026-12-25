@@ -120,7 +120,7 @@ function Journey(): JSX.Element {
             </h2>
             <p className="mt-md max-w-[52ch] font-body text-base leading-relaxed text-text-secondary">
               Even the snowflakes have stopped in the air. Mix two elements and your target freezes into a block of ice.
-              Finish a combo on it and it slides off to bowl over the rest.
+              Hit it twice and it slides off to bowl over the rest.
             </p>
             <p className="mt-md max-w-[52ch] font-body text-base leading-relaxed text-text-secondary">
               Glinthare, Hushowl and Mammoss live up here. The Queen of Frostpeak raises sentinels of ice around her, so
