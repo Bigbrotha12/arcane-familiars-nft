@@ -89,7 +89,7 @@ describe('Frostpeak Summit data', () => {
     expect([HEROES.glinthare.hp, HEROES.glinthare.speed, HEROES.glinthare.radius, HEROES.glinthare.height]).toEqual([
       92, 7.9, 0.4, 1.3,
     ]);
-    expect(HEROES.glinthare.combo.map((s) => s.damage)).toEqual([9, 9, 16]);
+    expect(HEROES.glinthare.combo.map((s) => s.damage)).toEqual([6, 7, 16]);
     expect(HEROES.glinthare.q).toBe('Snow Double');
     expect(HEROES.glinthare.qId).toBe('snowDouble');
     expect(HEROES.glinthare.e).toBe('Glitter Run');
@@ -102,7 +102,7 @@ describe('Frostpeak Summit data', () => {
     ]);
     expect(HEROES.hushowl.melee).toBe(false);
     expect(HEROES.hushowl.darts?.count).toBe(3);
-    expect(HEROES.hushowl.darts?.damage).toBe(5);
+    expect(HEROES.hushowl.darts?.damage).toBe(3.6);
     expect(HEROES.hushowl.q).toBe('Silent Dive');
     expect(HEROES.hushowl.qId).toBe('silentDive');
     expect(HEROES.hushowl.e).toBe('Blizzard Wings');
@@ -113,7 +113,7 @@ describe('Frostpeak Summit data', () => {
     expect([HEROES.mammoss.hp, HEROES.mammoss.speed, HEROES.mammoss.radius, HEROES.mammoss.height]).toEqual([
       142, 5.9, 0.65, 1.45,
     ]);
-    expect(HEROES.mammoss.combo.map((s) => s.damage)).toEqual([17, 24]);
+    expect(HEROES.mammoss.combo.map((s) => s.damage)).toEqual([10, 13, 23]);
     expect(HEROES.mammoss.q).toBe('Snowball');
     expect(HEROES.mammoss.qId).toBe('snowball');
     expect(HEROES.mammoss.e).toBe('Woolly Huddle');

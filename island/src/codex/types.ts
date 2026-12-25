@@ -100,6 +100,8 @@ export interface FamiliarPage {
   /** Height of its outline in metres. */
   height: number;
   stats: Record<StatId, number>;
+  /** Seconds until a spent dodge is back. */
+  dodgeBack: number;
   attack: AttackPage;
   abilities: readonly [AbilityPage, AbilityPage];
   ally: AllyPage | null;

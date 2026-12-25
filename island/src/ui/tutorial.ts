@@ -4,7 +4,15 @@ import { clearChildren, keycapEl } from './dom.ts';
 import { clamp, progressRatio } from './format.ts';
 import { gemMarkup, icon } from './icons.ts';
 import { elementInfo } from './data.ts';
-import { BASE_REACTIONS, LESSON_ORDER, TOUCH_LESSONS, lessonContent } from './lessons.ts';
+import {
+  BASE_REACTIONS,
+  LESSON_ORDER,
+  TAME_AGAIN,
+  TAME_AGAIN_TOUCH,
+  TOUCH_LESSONS,
+  lessonContent,
+  reactTask,
+} from './lessons.ts';
 
 export class TutorialPanel {
   readonly layer: HTMLElement;
@@ -80,7 +88,10 @@ export class TutorialPanel {
     this.layer.dataset.mode = mode;
     this.skipBtn.innerHTML =
       mode === 'touch' ? keysFor('touch').texts.tutorialSkip : 'Skip tutorial <kbd class="keycap tiny">T</kbd>';
-    if (this.current) this.renderStep(this.normalizedStep(this.current), mode);
+    if (this.current) {
+      this.renderStep(this.normalizedStep(this.current), mode);
+      this.renderTask(this.normalizedStep(this.current), this.current);
+    }
   }
 
   update(view: TutorialView | null): void {
@@ -110,6 +121,7 @@ export class TutorialPanel {
       void this.layer.offsetWidth;
       this.layer.classList.add('is-open');
     }
+    this.renderTask(step, view);
     const total = Math.max(1, Math.round(view.total) || LESSON_ORDER.length);
     const index = clamp(Math.round(view.index), 0, total - 1);
     const goal = Math.max(1, Math.round(view.goal) || 1);
@@ -161,7 +173,6 @@ export class TutorialPanel {
     this.card.dataset.step = step;
     this.iconEl.innerHTML = icon(content.icon);
     this.titleEl.textContent = content.title;
-    this.bodyEl.textContent = mode === 'touch' ? TOUCH_LESSONS[step] : content.body;
     clearChildren(this.keysEl);
     for (const group of content.keyGroups) {
       const row = document.createElement('span');
@@ -182,6 +193,23 @@ export class TutorialPanel {
     else if (content.diagram) this.renderDiagram(this.diagramEl);
   }
 
+  /** The react and tame lessons change what they ask for as the player gets on. */
+  private renderTask(step: TutorialStepId, view: TutorialView): void {
+    const touch = this.aimMode === 'touch';
+    let text = touch ? TOUCH_LESSONS[step] : lessonContent(step, this.aimMode).body;
+    if (step === 'react') {
+      const found = view.found ?? [];
+      const task = reactTask(found, touch);
+      text = touch ? task : `${text} ${task}`;
+      this.diagramEl.querySelectorAll<HTMLElement>('.react-row').forEach((row) => {
+        row.classList.toggle('is-found', found.includes(row.dataset.combo ?? ''));
+      });
+    } else if (step === 'tame' && view.progress >= 1 && !view.done) {
+      text = touch ? TAME_AGAIN_TOUCH : TAME_AGAIN;
+    }
+    if (this.bodyEl.textContent !== text) this.bodyEl.textContent = text;
+  }
+
   private renderDotKey(host: HTMLElement): void {
     const [first, second] = keysFor(this.aimMode).abilities;
     const row = (q: boolean, e: boolean, text: string) =>
@@ -196,11 +224,12 @@ export class TutorialPanel {
     host.innerHTML = BASE_REACTIONS.map((r) => {
       const a = elementInfo(r.a);
       const b = elementInfo(r.b);
-      return `<div class="react-row" aria-label="${a.label} plus ${b.label} equals ${r.name}">
+      return `<div class="react-row" data-combo="${r.id}" aria-label="${a.label} plus ${b.label} equals ${r.name}">
         <span class="react-gem" aria-hidden="true">${gemMarkup(r.a)}</span><span class="react-el">${a.label}</span>
         <span class="react-op" aria-hidden="true">+</span>
         <span class="react-gem" aria-hidden="true">${gemMarkup(r.b)}</span><span class="react-el">${b.label}</span>
         <span class="react-eq" aria-hidden="true">=</span><span class="react-name">${r.name}</span>
+        <span class="react-tick" aria-hidden="true">${icon('check')}</span>
       </div>`;
     }).join('');
   }

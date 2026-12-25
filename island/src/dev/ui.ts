@@ -1,3 +1,4 @@
+import { TUTORIAL_GOALS } from '../game/tutorial.ts';
 import type {
   AimMode,
   Boon,
@@ -249,16 +250,6 @@ const lostSummary: RunSummary = {
   unlocked: [],
 };
 
-const tutorialGoals: Record<TutorialStepId, number> = {
-  move: 2,
-  attack: 4,
-  abilities: 2,
-  swap: 2,
-  dodge: 1,
-  react: 2,
-  tame: 1,
-};
-
 function fitState(state: HudState): HudState {
   const sx = window.innerWidth / 1280;
   const sy = window.innerHeight / 720;
@@ -379,14 +370,22 @@ if (screen === 'gate') {
   const step = (params.get('step') ?? 'move') as TutorialStepId;
   const id = LESSON_ORDER.includes(step) ? step : 'move';
   const index = LESSON_ORDER.indexOf(id);
-  const goal = tutorialGoals[id];
+  const goal = TUTORIAL_GOALS[id];
   const done = params.get('done') === '1';
   const progress = params.get('progress')
     ? Number(params.get('progress'))
     : done
       ? goal
       : Math.min(goal, Math.max(0, Math.floor(goal / 2)));
-  const view: TutorialView = { step: id, index, total: LESSON_ORDER.length, progress, goal, done };
+  const view: TutorialView = {
+    step: id,
+    index,
+    total: LESSON_ORDER.length,
+    progress,
+    goal,
+    done,
+    found: ['steam', 'prism', 'solar'].slice(0, progress),
+  };
   showHudDemo({ ...tutorialState, denied: { q: 0, e: 0, dodge: 0, swap: 0 } }, false);
   ui.hint(null);
   ui.tutorial(view);

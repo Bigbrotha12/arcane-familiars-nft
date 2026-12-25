@@ -441,7 +441,7 @@ describe('Queen of Frostpeak', () => {
     const h = makeQueen(71);
     const b = h.boss as QueenBoss;
     expect(b.maxHp).toBe(QUEEN_TUNING.hp);
-    expect(b.hp).toBe(7000);
+    expect(b.hp).toBe(6700);
     expect(b.wild).toBe('frostQueen');
     expect(b.name).toBe('Queen of Frostpeak');
     expect(b.armorFactor).toBe(1);

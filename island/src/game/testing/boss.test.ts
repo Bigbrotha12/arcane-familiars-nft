@@ -15,7 +15,7 @@ describe('Meadow Guardian boss', () => {
   it('spawns with full HP in phase 1 and announces itself', () => {
     const h = makeBossGame();
     expect(h.boss.hp).toBe(TUNING.boss.hp);
-    expect(h.boss.maxHp).toBe(5300);
+    expect(h.boss.maxHp).toBe(5600);
     expect(h.boss.phase).toBe(1);
     expect(h.game.enemies.includes(h.boss)).toBe(true);
     expect(h.game.events.some((e) => e.type === 'bossStarted')).toBe(true);

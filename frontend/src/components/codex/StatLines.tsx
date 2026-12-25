@@ -5,7 +5,7 @@ import { inkOf } from './bits';
 
 const STATS: { id: StatId; label: string; unit: Unit; hint: string }[] = [
   { id: 'health', label: 'Health', unit: 'health', hint: '' },
-  { id: 'speed', label: 'Speed', unit: 'm/s', hint: 'on foot' },
+  { id: 'speed', label: 'Speed', unit: 'm/s', hint: '' },
   { id: 'reach', label: 'Reach', unit: 'm', hint: 'of the attack' },
   { id: 'dps', label: 'Damage a second', unit: 'damage', hint: 'with the attack held' },
 ];
@@ -41,6 +41,8 @@ function StatLine({ page, stat }: { page: FamiliarPage; stat: (typeof STATS)[num
   const rank = 1 + codex.familiars.filter((f) => f.stats[stat.id] > ticks[own]!.value + 1e-9).length;
   const shown = open === null ? null : ticks[open]!;
 
+  const hint = stat.id === 'speed' ? `on foot, a dodge back in ${amount(page.dodgeBack, 's')}` : stat.hint;
+
   const nearest = (clientX: number): number => {
     const box = line.current!.getBoundingClientRect();
     const at = ((clientX - box.left) / box.width) * 100;
@@ -71,7 +73,7 @@ function StatLine({ page, stat }: { page: FamiliarPage; stat: (typeof STATS)[num
     <div className="cx-stat" onPointerLeave={(e) => e.pointerType === 'mouse' && setOpen(null)}>
       <div className="cx-stat-head">
         <h3>
-          {stat.label} {stat.hint && <small>{stat.hint}</small>}
+          {stat.label} {hint && <small>{hint}</small>}
         </h3>
         <p>
           <b>{amount(ticks[own]!.value, stat.unit)}</b>

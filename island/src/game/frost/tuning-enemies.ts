@@ -1,6 +1,6 @@
 /** Queen of Frostpeak tuning. Wild familiars use TUNING.enemies. */
 export const QUEEN_TUNING = {
-  hp: 7000,
+  hp: 6700,
   radius: 1.7,
   height: 4.6,
   /** Slow drift. */

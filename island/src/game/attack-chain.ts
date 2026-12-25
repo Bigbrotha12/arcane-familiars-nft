@@ -1,0 +1,32 @@
+import type { HeroState } from './entities.ts';
+import { PLAYABLES, TUNING } from './tuning.ts';
+
+type Chain = Pick<
+  HeroState,
+  'id' | 'attackStep' | 'attacking' | 'attackPhase' | 'attackCastId' | 'landedCast' | 'chainCast' | 'chainAimed'
+>;
+
+/** Whether the strike under way has earned the next one of the chain. */
+export function strikeLanded(hero: Chain): boolean {
+  if (hero.attackCastId <= 0) return false;
+  if (PLAYABLES[hero.id].melee) return hero.landedCast === hero.attackCastId;
+  // Shots need time to arrive: the first one only has to be aimed at something, the finisher needs a hit.
+  return hero.landedCast >= hero.chainCast || (hero.attackStep === 0 && hero.chainAimed);
+}
+
+/** The step a new attack would start with. A miss, like the finisher, starts the chain over. */
+export function nextAttackStep(hero: Chain): number {
+  const steps = PLAYABLES[hero.id].combo.length;
+  const step = hero.attackStep % steps;
+  if (!hero.attacking || hero.attackPhase === 'windup') return step;
+  return strikeLanded(hero) ? (step + 1) % steps : 0;
+}
+
+/** Ends the attack under way, if any, and keeps the place in the chain for a moment. */
+export function leaveAttack(hero: HeroState): void {
+  if (!hero.attacking) return;
+  hero.attackStep = nextAttackStep(hero);
+  hero.attacking = false;
+  hero.dashLeft = 0;
+  hero.chainT = TUNING.attackChainWindow;
+}

@@ -1,3 +1,4 @@
+import { leaveAttack } from '../attack-chain.ts';
 import type { TelegraphView } from '../../core/contracts.ts';
 import type { HeroState, InputFrame } from '../entities.ts';
 import { setAnim } from '../entities.ts';
@@ -559,7 +560,7 @@ export function castTidalShell(game: Game, hero: HeroState): boolean {
   const kits = game.kits;
   game.beginCast(hero);
   hero.cooldowns.e = cfg.cooldown;
-  hero.attacking = false;
+  leaveAttack(hero);
   hero.vx = 0;
   hero.vz = 0;
   setAnim(hero.anim, 'cast', cfg.castAnim);
@@ -642,7 +643,7 @@ export function castShellSpin(game: Game, hero: HeroState, aimX: number, aimZ: n
   hero.dashDirZ = dz;
   hero.dashIgniteT = 0;
   hero.dashHits.clear();
-  hero.attacking = false;
+  leaveAttack(hero);
   hero.vx = 0;
   hero.vz = 0;
   hero.guardT = Math.max(hero.guardT, duration);
@@ -753,7 +754,7 @@ export function castBurrow(game: Game, hero: HeroState): boolean {
   const cfg = CAVE_KITS.burrow;
   game.beginCast(hero);
   hero.cooldowns.q = cfg.cooldown;
-  hero.attacking = false;
+  leaveAttack(hero);
   hero.vx = 0;
   hero.vz = 0;
   hero.leapKind = 'burrow';
@@ -870,7 +871,7 @@ export function plantGeode(game: Game, hero: HeroState, x: number, z: number): b
   }
   game.beginCast(hero);
   hero.cooldowns.e = cfg.cooldown;
-  hero.attacking = false;
+  leaveAttack(hero);
   hero.vx = 0;
   hero.vz = 0;
   setAnim(hero.anim, 'cast', cfg.castAnim);
@@ -1086,7 +1087,7 @@ export function castSwoop(game: Game, hero: HeroState, aimX: number, aimZ: numbe
   hero.dashDirZ = dz;
   hero.dashIgniteT = 0;
   hero.dashHits.clear();
-  hero.attacking = false;
+  leaveAttack(hero);
   hero.vx = 0;
   hero.vz = 0;
   hero.y = 0;
@@ -1191,7 +1192,7 @@ export function castSonar(game: Game, hero: HeroState): boolean {
   const kits = game.kits;
   game.beginCast(hero);
   hero.cooldowns.e = cfg.cooldown;
-  hero.attacking = false;
+  leaveAttack(hero);
   hero.vx = 0;
   hero.vz = 0;
   setAnim(hero.anim, 'cast', cfg.castAnim);

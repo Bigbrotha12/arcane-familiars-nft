@@ -499,7 +499,7 @@ describe('Kettletoad tongue lash', () => {
     }
     h.frame.attackHeld = false;
     expect(hits).toBe(3);
-    expect(300 - light.hp).toBeCloseTo(11 + 11 + 18, 3);
+    expect(300 - light.hp).toBeCloseTo(7 + 9 + 17, 3);
     expect(light.x).toBeLessThan(2.8 - 1.2);
     expect(light.mark).toBe('water');
 

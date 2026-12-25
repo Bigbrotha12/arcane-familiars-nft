@@ -81,13 +81,14 @@ const AUTO: KeyLayout = {
     aimGuide: 'Aim is set to Auto: your familiar faces where you move and attacks lock onto the nearest foe.',
     tamePrompt: 'Hold F to tame',
     lessonMove: 'Use WASD or the arrow keys to reach the glowing markers. Familiars face where they move.',
-    lessonAttack: 'Hold J to chain a three-hit combo. Auto-aim turns your familiar toward the best nearby foe.',
+    lessonAttack:
+      'Hold J for a three-hit combo. Each hit that lands makes the next one stronger, and the third hits hardest. A miss starts over. Auto-aim turns your familiar toward the best nearby foe.',
     lessonAbilities:
       'Strong moves. The number counts down until you can use it again. Try both of your familiar’s abilities once.',
     lessonSwap:
       'Press I or Tab for your next familiar, or 1 2 3 to pick one. The two dots above a portrait are that familiar’s abilities: bright is ready, dark is recharging.',
     lessonDodge:
-      'Pink shapes on the ground show where an attack will land. Press Space to dash through it — you are briefly untouchable.',
+      'Pink shapes on the ground show where an attack will land. Press Space to dash through it — you are briefly untouchable. Fast familiars get their dodge back sooner.',
     lessonReact:
       'Hits leave an element on the enemy. Swap to a different familiar to set it off. The gem over the bar shows the element left.',
     lessonTame:
@@ -103,7 +104,8 @@ const MANUAL: KeyLayout = {
     controlsNote: 'Manual aim: attacks go where your familiar faces.',
     aimGuide:
       'Aim is set to Manual: attacks go the way you move or last faced. On a gamepad, the right stick also aims.',
-    lessonAttack: 'Hold J to chain a three-hit combo. Your attacks go the way your familiar faces.',
+    lessonAttack:
+      'Hold J for a three-hit combo. Each hit that lands makes the next one stronger, and the third hits hardest. A miss starts over. Your attacks go the way your familiar faces.',
   },
 };
 
@@ -135,13 +137,14 @@ const MOUSE: KeyLayout = {
     aimGuide: 'Aim is set to Mouse: your familiar attacks toward the cursor. J still attacks toward the cursor.',
     tamePrompt: 'Hold F to tame',
     lessonMove: 'Use WASD or the arrow keys to reach the glowing markers. Familiars face where they move.',
-    lessonAttack: 'Hold Left Click or J to chain a three-hit combo. Your attacks go toward the mouse cursor.',
+    lessonAttack:
+      'Hold Left Click or J for a three-hit combo. Each hit that lands makes the next one stronger, and the third hits hardest. A miss starts over. Your attacks go toward the mouse cursor.',
     lessonAbilities:
       'Strong moves. The number counts down until you can use it again. Try both of your familiar’s abilities once.',
     lessonSwap:
       'Press Tab for your next familiar, or 1 2 3 to pick one. The two dots above a portrait are that familiar’s abilities: bright is ready, dark is recharging.',
     lessonDodge:
-      'Pink shapes on the ground show where an attack will land. Press Space to dash through it — you are briefly untouchable.',
+      'Pink shapes on the ground show where an attack will land. Press Space to dash through it — you are briefly untouchable. Fast familiars get their dodge back sooner.',
     lessonReact:
       'Hits leave an element on the enemy. Swap to a different familiar to set it off. The gem over the bar shows the element left.',
     lessonTame:
@@ -181,13 +184,14 @@ const TOUCH: KeyLayout = {
       'With Auto aim, attacks lock onto the nearest foe. With Manual aim, they go where you face, or drag the Attack button to aim. Change it in the pause menu.',
     tamePrompt: 'Hold to tame',
     lessonMove: 'Push the left thumb stick to reach the glowing markers. Familiars face where they move.',
-    lessonAttack: 'Hold Attack to chain a three-hit combo. Auto-aim turns your familiar toward the best nearby foe.',
+    lessonAttack:
+      'Hold Attack for a three-hit combo. Each hit that lands makes the next one stronger, and the third hits hardest. A miss starts over. Auto-aim turns your familiar toward the best nearby foe.',
     lessonAbilities:
       'Strong moves. The number counts down until you can use it again. Tap both of your familiar’s skill buttons once.',
     lessonSwap:
       'Tap a portrait to swap to that familiar. The two dots above a portrait are that familiar’s abilities: bright is ready, dark is recharging.',
     lessonDodge:
-      'Pink shapes on the ground show where an attack will land. Tap Dodge to dash through it — you are briefly untouchable.',
+      'Pink shapes on the ground show where an attack will land. Tap Dodge to dash through it — you are briefly untouchable. Fast familiars get their dodge back sooner.',
     lessonReact:
       'Hits leave an element on the enemy. Tap a different familiar to set it off. The gem over the bar shows the element left.',
     lessonTame:

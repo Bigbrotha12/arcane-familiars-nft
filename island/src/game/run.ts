@@ -17,7 +17,7 @@ import type {
   VfxSystem,
 } from '../core/contracts.ts';
 import { selectTitleView } from './title-scene.ts';
-import { BOON_BY_ID, PLAYABLES, TITLE_ORBIT_SPEED, TUNING, WILD_NAMES } from './tuning.ts';
+import { BOON_BY_ID, PLAYABLES, TITLE_ORBIT_SPEED, TUNING, WILD_NAMES, dodgeRecharge } from './tuning.ts';
 import { Game } from './sim.ts';
 import type { InputFrame } from './entities.ts';
 import { createInputFrame } from './entities.ts';
@@ -1807,7 +1807,7 @@ export class RunFlow {
     this.hud.dodge =
       charges >= TUNING.dodge.charges
         ? TUNING.dodge.charges
-        : charges + (hero.dodgeCd > 0 ? 1 - Math.min(1, hero.dodgeCd / TUNING.dodge.cooldown) : 1);
+        : charges + (hero.dodgeCd > 0 ? 1 - Math.min(1, hero.dodgeCd / dodgeRecharge(hero.speed)) : 1);
     this.hudDodgeSeconds = charges >= TUNING.dodge.charges ? 0 : Math.max(0, hero.dodgeCd);
     this.hud.dodgeSeconds = this.hudDodgeSeconds;
     this.hudDenied.q = game.denied.q;

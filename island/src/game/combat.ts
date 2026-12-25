@@ -147,6 +147,8 @@ export function damageEnemy(
 ): number {
   if (e.state === 'dead' || e.state === 'purified') return 0;
   if (e.graceT > 0) return 0;
+  if (opts.heroHit && (source === 'melee' || source === 'bolt' || source === 'shard'))
+    game.noteStrike(opts.castId ?? 0);
   if (e.isBoss) {
     const b = e as import('./entities.ts').BossState;
     if (b.invulnT > 0 || game.mode !== 'playing') return 0;
@@ -233,7 +235,7 @@ export function damageEnemy(
     game.comboTimer = TUNING.comboResetTime;
     if (game.combo > game.bestCombo) game.bestCombo = game.combo;
   }
-  if (heroHit) game.onHeroHitEnemy?.(e, actual, heavy);
+  if (heroHit) game.onHeroHitEnemy?.(e, actual, heavy, source);
 
   // Direction runs from attacker toward target; pushback eases out through e.vx/vz.
   let kx = opts.dirX ?? 0;
@@ -384,10 +386,10 @@ export function triggerReaction(
 ): void {
   game.stats.reactions++;
   game.tutorialFlags.reacted = true;
-  game.onReaction?.(target);
   if (target.isBoss) game.stageDef.boss.onReaction?.(game, target as import('./entities.ts').BossState);
   const comboElement = nextElement ?? prevElement;
   const combo: ComboId = prevElement && nextElement ? (comboId(prevElement, nextElement) ?? kind) : kind;
+  game.onReaction?.(target, combo);
   emitCombo(game, combo);
   if (comboElement) game.rule?.onReaction?.(game, target.x, target.z, comboElement, target);
   const center = enemyHitPos(game, target, new Vector3());
@@ -1052,6 +1054,11 @@ function reviveHeroState(game: Game, hero: import('./entities.ts').HeroState, fr
   hero.attackTimer = 0;
   hero.attackHitDone = false;
   hero.attackHits = 0;
+  hero.landedCast = 0;
+  hero.chainCast = 0;
+  hero.chainAimed = false;
+  hero.chainT = 0;
+  hero.dashLeft = 0;
   hero.attackCastId = 0;
   hero.attackHeavy = false;
   hero.volleySeq = 0;
