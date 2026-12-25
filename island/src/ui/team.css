@@ -83,6 +83,33 @@
   color: #ede7ff;
   text-shadow: 0 1px 3px rgba(30, 27, 75, 0.6);
 }
+.team-sub b {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 8px 1px;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  color: var(--ink);
+  text-shadow: none;
+}
+.team-sub b.is-strong {
+  background: #ffd873;
+}
+.team-sub b.is-soft {
+  background: #d9d5ea;
+}
+.team-affinity {
+  margin-left: 2px;
+}
+.team-affinity[hidden] {
+  display: none;
+}
+.team-affinity.is-strong {
+  color: #b45309;
+}
+.team-affinity.is-soft {
+  color: #6b6791;
+}
 .team-head-count {
   justify-self: end;
 }

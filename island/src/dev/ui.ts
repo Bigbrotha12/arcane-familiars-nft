@@ -341,7 +341,11 @@ if (screen === 'gate') {
   const initialParsed = parseIds(params.get('team'));
   const initial = params.get('team') ? initialParsed : (['cinderKit', 'fernhop', 'rippleDrake'] as PlayableId[]);
   w.__teamInitial = initial;
-  ui.showTeamSelect({ unlocked: unlockedParam, team: initial }).then((result) => {
+  ui.showTeamSelect({
+    unlocked: unlockedParam,
+    team: initial,
+    stage: (params.get('stage') ?? undefined) as StageId | undefined,
+  }).then((result) => {
     w.__teamResult = result;
   });
 } else if (screen === 'hud') {

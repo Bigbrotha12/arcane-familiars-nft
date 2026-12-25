@@ -303,7 +303,8 @@ void main() {
   float w = max(vDims.y, 0.008);
   float d = abs(rr - 1.0);
   float ring = 1.0 - smoothstep(w * 0.55, w, d);
-  float soft = exp(-d * d * 16.0) * 0.24;
+  // Gone before the edge of the quad, or its square would show.
+  float soft = exp(-d * d * 16.0) * 0.24 * (1.0 - smoothstep(1.02, 1.14, rr));
   float inner = smoothstep(1.0, 0.2, rr) * 0.05;
   float pulse = 0.86 + 0.14 * sin(uTime * 18.0 + vDims.w * 9.0);
   float a = (ring * 0.95 + soft * (1.0 - ring * 0.5) + inner) * alpha * pulse;

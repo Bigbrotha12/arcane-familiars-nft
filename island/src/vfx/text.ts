@@ -4,6 +4,8 @@ import { PAL, rainbowAt, type RGB } from './colors.ts';
 export type NumberStyle =
   | 'normal'
   | 'crit'
+  | 'strong'
+  | 'soft'
   | 'reaction'
   | 'heal'
   | 'hurt'
@@ -13,7 +15,7 @@ export type NumberStyle =
   | 'note'
   | 'perfect';
 
-const CHARSET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ!?+-%.,:x/';
+const CHARSET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ!?+-%.,:x/^_';
 const COLS = 8;
 const ROWS = Math.ceil(CHARSET.length / COLS);
 const CELL_W = 132;
@@ -112,6 +114,24 @@ const STYLES: Record<NumberStyle, StyleDef> = {
     driftSide: 0.3,
     fillA: PAL.goldPale,
     fillB: PAL.gold,
+  },
+  strong: {
+    size: 0.064,
+    life: 0.92,
+    pop: 1.4,
+    driftUp: 1.1,
+    driftSide: 0.35,
+    fillA: hexLin(0xfff3b8),
+    fillB: hexLin(0xff9a3d),
+  },
+  soft: {
+    size: 0.042,
+    life: 0.72,
+    pop: 1.1,
+    driftUp: 0.7,
+    driftSide: 0.35,
+    fillA: hexLin(0xd7d3e8),
+    fillB: hexLin(0x9b97b8),
   },
   reaction: {
     size: 0.056,
@@ -358,6 +378,21 @@ export class DamageText {
       const row = Math.floor(i / COLS);
       const cx = col * CELL_W + CELL_W * 0.5;
       const cy = row * CELL_H + CELL_H * 0.5 + 4;
+      // '^' and '_' are the small arrows after a number that hit harder or softer.
+      if (ch === '^' || ch === '_') {
+        const up = ch === '^' ? 1 : -1;
+        this.advances[ch.charCodeAt(0)] = 0.62;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 20 * up);
+        ctx.lineTo(cx + 22, cy + 16 * up);
+        ctx.lineTo(cx - 22, cy + 16 * up);
+        ctx.closePath();
+        ctx.strokeStyle = '#ff0000';
+        ctx.stroke();
+        ctx.fillStyle = '#00ff00';
+        ctx.fill();
+        continue;
+      }
       const m = ctx.measureText(ch);
       this.advances[ch.charCodeAt(0)] = Math.max(0.25, (m.width / FONT_SIZE) * 1.02);
       ctx.strokeStyle = '#ff0000';

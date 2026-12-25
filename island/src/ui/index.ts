@@ -250,7 +250,7 @@ export function createUi(root: HTMLElement): UiWithControls {
       story.cancel();
       return stageMap.show(stages, current);
     },
-    showTeamSelect(options: { unlocked: WildId[]; team: PlayableId[] }): Promise<PlayableId[] | null> {
+    showTeamSelect(options: { unlocked: WildId[]; team: PlayableId[]; stage?: StageId }): Promise<PlayableId[] | null> {
       boon.clear();
       hud.show(false);
       hint.show(null);

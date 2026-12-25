@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import type { Element, SfxName, WildId } from '../core/contracts.ts';
+import { AFFINITY_FACTOR, affinityOf } from '../core/affinity.ts';
 import type { Game } from './sim.ts';
 import type { EnemyState } from './entities.ts';
 import type { HitInfo } from './stages/types.ts';
@@ -159,6 +160,9 @@ export function damageEnemy(
   const castId = opts.castId ?? 0;
   const hitHeroHit = opts.hitHeroHit ?? heroHit;
   let dmg = amount;
+  // Combos carry no element here, so they always land in full.
+  const affinity = heroHit ? affinityOf(game.stageDef.id, element) : null;
+  if (affinity) dmg *= AFFINITY_FACTOR[affinity];
   let cloakHit = false;
   if (heroHit && game.emberKits) {
     cloakHit = emberConsumeCloakHit(game);
@@ -289,8 +293,10 @@ export function damageEnemy(
 
   if (!opts.silentNumber && actual > 0) {
     const txt = crit ? `${Math.round(dmg)}!` : `${Math.round(dmg)}`;
-    game.vfx.damageNumber(pos, txt, crit ? 'crit' : 'normal');
+    const arrow = affinity === 'strong' ? '^' : affinity === 'soft' ? '_' : '';
+    game.vfx.damageNumber(pos, txt + arrow, crit ? 'crit' : (affinity ?? 'normal'));
   }
+  if (affinity && actual > 0) game.affinitySeen = true;
   if (!opts.silentSound && (actual > 0 || opts.reaction)) {
     const sname = crit ? 'critHit' : heavy ? 'hitHeavy' : 'hit';
     sfx(game, sname, e.x, e.z, crit ? 0.9 : heavy ? 0.85 : 0.65);
