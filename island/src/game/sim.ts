@@ -72,7 +72,7 @@ import { HitStopBudget, ImpactAccumulator } from './impact.ts';
 import type { Tutorial } from './tutorial.ts';
 import type { Buffers, PressLatch } from './heroes.ts';
 import { REACTION_NAMES } from './tuning.ts';
-import type { ReactionKind } from './tuning.ts';
+import type { ComboId, ReactionKind } from './tuning.ts';
 
 export interface SpawnProjectileParams {
   kind: ProjectileState['kind'];
@@ -144,6 +144,8 @@ export class Game {
   gustZones: GustZone[] = [];
   ringAttacks: RingAttack[] = [];
   bondedT = 0;
+  /** While it runs, "next familiar" is ignored, so an accidental double press swaps once. */
+  swapLockT = 0;
   auroraT = 0;
   paused = false;
   surfaceTick = 0;
@@ -161,10 +163,10 @@ export class Game {
   trainingAllowWaver = false;
   noHeroDown = false;
   tutorial: Tutorial | null = null;
-  onHeroHitEnemy: ((e: EnemyState, amount: number, heavy: boolean) => void) | null = null;
+  onHeroHitEnemy: ((e: EnemyState, amount: number, heavy: boolean, source: string) => void) | null = null;
   onAbilityUsed: ((hero: HeroState, slot: 'q' | 'e') => void) | null = null;
   onTame: ((e: EnemyState) => void) | null = null;
-  onReaction: ((e: EnemyState) => void) | null = null;
+  onReaction: ((e: EnemyState, combo: ComboId) => void) | null = null;
   private lastSteamX = 0;
   private lastSteamZ = 0;
   private lastSteamT = -99;
@@ -316,6 +318,7 @@ export class Game {
     this.gustZones = [];
     this.ringAttacks = [];
     this.bondedT = 0;
+    this.swapLockT = 0;
     this.auroraT = 0;
     this.paused = false;
     this.surfaceTick = 0;
@@ -831,16 +834,28 @@ export class Game {
     }
   }
 
-  damageCrystalsAt(x: number, z: number, r: number, damage: number, hit?: HitInfo): void {
+  /** Marks a familiar's own attack as landed, which keeps its chain going. */
+  noteStrike(castId: number): void {
+    for (const h of this.heroes) {
+      if (h.chainCast > 0 && castId >= h.chainCast && castId <= h.attackCastId) {
+        h.landedCast = Math.max(h.landedCast, castId);
+      }
+    }
+  }
+
+  /** Returns whether there was anything to strike. */
+  damageCrystalsAt(x: number, z: number, r: number, damage: number, hit?: HitInfo): boolean {
+    let struck = false;
     for (const c of this.crystals) {
       if (!c.alive) continue;
       if (dist(c.x, c.z, x, z) > r + c.radius) continue;
+      struck = true;
       c.hp -= damage;
       c.flashSeq++;
       if (c.hp <= 0) this.breakCrystal(c);
     }
-    if (!this.rule?.onStrike) return;
-    this.rule.onStrike(
+    if (!this.rule?.onStrike) return struck;
+    const rule = this.rule.onStrike(
       this,
       x,
       z,
@@ -848,6 +863,7 @@ export class Game {
       damage,
       hit ?? { heroHit: false, heavy: false, ability: false, dirX: 0, dirZ: 0, castId: 0 }
     );
+    return rule || struck;
   }
 
   updateCurio(hero: HeroState, held: boolean, dt: number): void {
@@ -1292,10 +1308,12 @@ export class Game {
           }
         }
         if (crystalHit) {
+          if (!p.ability) this.noteStrike(p.castId);
           this.removeProjectile(p, i, true);
           continue;
         }
         if (this.rule?.onStrike?.(this, p.x, p.z, p.radius + 0.15, p.damage, pHit)) {
+          if (!p.ability) this.noteStrike(p.castId);
           this.removeProjectile(p, i, true);
           continue;
         }

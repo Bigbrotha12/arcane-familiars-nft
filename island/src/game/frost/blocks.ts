@@ -1,3 +1,4 @@
+import { nextAttackStep } from '../attack-chain.ts';
 import { Vector3 } from 'three';
 import { FROST_SNOWMAN, FROST_WALL } from '../../world/frost/layout.ts';
 import { damageEnemy, cancelEnemyAttack, releaseToken, sfx, showDamageNumber, staggerEnemy } from '../combat.ts';
@@ -54,11 +55,7 @@ export function nextHitHeavy(game: Game): boolean {
   const hero = game.activeHero();
   if (!hero || hero.down) return false;
   const def = PLAYABLES[hero.id];
-  if (def.combo.length > 1) {
-    return hero.attackStep % def.combo.length === def.combo.length - 1;
-  }
-  const nextVolley = hero.attacking && hero.attackPhase !== 'recovery' ? hero.volleySeq : hero.volleySeq + 1;
-  return nextVolley % 3 === 0;
+  return nextAttackStep(hero) === def.combo.length - 1;
 }
 
 export function manualAimFrame(game: Game): boolean {

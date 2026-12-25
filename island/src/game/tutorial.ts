@@ -1,3 +1,4 @@
+import type { ComboId } from './tuning.ts';
 import type { TelegraphView, TutorialStepId, TutorialView } from '../core/contracts.ts';
 import type { EnemyState } from './entities.ts';
 import { setAnim } from './entities.ts';
@@ -21,14 +22,16 @@ const STEPS: readonly TutorialStepId[] = ['move', 'attack', 'abilities', 'swap',
 function stemHpStep(step: TutorialStepId): boolean {
   return step === 'attack' || step === 'abilities' || step === 'react';
 }
-const GOALS: Record<TutorialStepId, number> = {
+/** Health left on the practice foe after each of the player's hits. */
+const PRACTICE_HP = [1, 0.74, 0.47, 0.2];
+export const TUTORIAL_GOALS: Record<TutorialStepId, number> = {
   move: 2,
-  attack: 4,
+  attack: 6,
   abilities: 2,
   swap: 2,
   dodge: 1,
-  react: 2,
-  tame: 1,
+  react: 3,
+  tame: 2,
 };
 
 export class Tutorial {
@@ -51,21 +54,27 @@ export class Tutorial {
   private eUsed = false;
   private swapFrom = 0;
   private tamedTraining = false;
+  /** Combos set off in the react lesson, and whether the player has struck since the last one. */
+  private found: ComboId[] = [];
+  private struck = false;
+  private practiceHits = 0;
+  private nextFoeT = 0;
   private cleaned = false;
   private lastKey = '';
-  private onHit: (e: EnemyState, amount: number, heavy: boolean) => void;
+  private onHit: (e: EnemyState, amount: number, heavy: boolean, source: string) => void;
   private onAbility: (hero: import('./entities.ts').HeroState, slot: 'q' | 'e') => void;
   private onTame: (e: EnemyState) => void;
-  private onReaction: (e: EnemyState) => void;
+  private onReaction: (e: EnemyState, combo: ComboId) => void;
 
   constructor(game: Game, hooks: TutorialHooks) {
     this.game = game;
     this.hooks = hooks;
-    this.onHit = (e, _amount, _heavy) => {
-      if (!this.active || this.done) return;
-      if (this.steps[this.stepIndex] === 'attack' && e === this.training) {
-        this.progress = Math.min(GOALS.attack, this.progress + 1);
-      }
+    this.onHit = (e, _amount, _heavy, source) => {
+      if (!this.active || this.done || e !== this.training) return;
+      const step = this.steps[this.stepIndex];
+      if (step === 'attack') this.progress = Math.min(TUTORIAL_GOALS.attack, this.progress + 1);
+      else if (step === 'react' && source !== 'swap') this.struck = true;
+      else if (step === 'tame') this.practiceHits++;
     };
     this.onAbility = (_hero, slot) => {
       if (!this.active || this.done) return;
@@ -77,16 +86,26 @@ export class Tutorial {
     this.onTame = (e) => {
       if (!this.active) return;
       if (e === this.training || this.game.trainingEnemy === e) {
-        this.tamedTraining = true;
         if (this.game.trainingEnemy === e) this.game.trainingEnemy = null;
-        if (this.steps[this.stepIndex] === 'tame') this.progress = 1;
+        if (this.steps[this.stepIndex] !== 'tame') return;
+        this.progress++;
+        if (this.progress >= TUTORIAL_GOALS.tame) {
+          this.tamedTraining = true;
+          // Practice does not raise a friend's level.
+          for (const a of this.game.assists) a.level = 1;
+        } else {
+          this.training = null;
+          this.practiceHits = 0;
+          this.nextFoeT = TUNING.tutorial.nextFoe;
+        }
       }
     };
-    this.onReaction = (e) => {
+    this.onReaction = (e, combo) => {
       if (!this.active || this.done) return;
-      if (this.steps[this.stepIndex] === 'react' && e === this.training) {
-        this.progress = Math.min(GOALS.react, this.progress + 1);
-      }
+      if (this.steps[this.stepIndex] !== 'react' || e !== this.training || !this.struck) return;
+      this.struck = false;
+      if (!this.found.includes(combo)) this.found.push(combo);
+      this.progress = Math.min(TUTORIAL_GOALS.react, this.found.length);
     };
     game.tutorial = this;
     game.noHeroDown = true;
@@ -145,7 +164,7 @@ export class Tutorial {
   }
 
   private goal(): number {
-    return GOALS[this.steps[this.stepIndex]!];
+    return TUTORIAL_GOALS[this.steps[this.stepIndex]!];
   }
 
   private view(): TutorialView {
@@ -156,6 +175,7 @@ export class Tutorial {
       progress: Math.min(this.goal(), this.progress),
       goal: this.goal(),
       done: this.done,
+      found: [...this.found],
     };
   }
 
@@ -239,7 +259,14 @@ export class Tutorial {
       t.telegraph = null;
     }
     t.yaw = yawFromDir(hero.x - t.x, hero.z - t.z);
-    if (step === 'tame') {
+    if (step === 'tame' && this.progress > 0 && this.practiceHits < PRACTICE_HP.length - 1) {
+      t.state = 'stunned';
+      t.stunT = 1e9;
+      t.wavering = false;
+      t.waverUsed = true;
+      t.hp = t.maxHp * PRACTICE_HP[this.practiceHits]!;
+      if (t.anim.name !== 'stun') setAnim(t.anim, 'stun', 0.5);
+    } else if (step === 'tame') {
       if (!this.tamedTraining) {
         t.state = 'waver';
         t.waverUsed = true;
@@ -305,6 +332,8 @@ export class Tutorial {
       }
     } else if (step === 'react') {
       for (const h of this.game.heroes) h.cooldowns.swap = 0;
+      this.found = [];
+      this.struck = false;
       const e = this.ensureTraining();
       e.hp = e.maxHp;
       e.waverUsed = true;
@@ -335,7 +364,10 @@ export class Tutorial {
     }
     const step = this.steps[this.stepIndex]!;
     if (step === 'move') return;
-    if (step === 'tame' && this.tamedTraining) return;
+    if (step === 'tame' && (this.tamedTraining || this.nextFoeT > 0)) return;
+    if (step === 'react') {
+      for (const h of this.game.heroes) h.cooldowns.swap = Math.min(h.cooldowns.swap, TUNING.tutorial.swapWait);
+    }
     const e = this.ensureTraining();
     if (!e) return;
     if (this.done) {
@@ -349,7 +381,7 @@ export class Tutorial {
     const game = this.game;
     if (this.done) {
       this.doneT += dt;
-      if (this.doneT >= TUNING.tutorial.doneHold) this.advance();
+      if (this.doneT >= this.doneHold()) this.advance();
       return;
     }
     const step = this.steps[this.stepIndex]!;
@@ -422,8 +454,14 @@ export class Tutorial {
         }
       }
     }
+    if (this.nextFoeT > 0) this.nextFoeT -= dt;
     if (this.progress >= this.goal()) this.completeStep();
     else this.emit();
+  }
+
+  private doneHold(): number {
+    const step = this.steps[this.stepIndex];
+    return step === 'react' || step === 'tame' ? TUNING.tutorial.doneHoldLong : TUNING.tutorial.doneHold;
   }
 
   private completeStep(): void {

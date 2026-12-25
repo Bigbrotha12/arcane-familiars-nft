@@ -4545,7 +4545,7 @@ export function createFrostViews(deps: ViewDeps): StageViews {
     glintMesh.visible = false;
     const hero = activeHero(game);
     if (!hero || game.mode === 'paused' || game.mode === 'defeat' || game.mode === 'victory') return;
-    if (hero.down || PLAYABLES[hero.id].combo.length > 1) return;
+    if (hero.down || PLAYABLES[hero.id].melee) return;
     if (!heavyNext(game)) return;
     const yaw = hero.yaw ?? 0;
     const a = time * 7;

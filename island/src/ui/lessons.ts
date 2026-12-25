@@ -112,13 +112,31 @@ export interface LessonContent {
 /** One short line per step for touch, where the strip shares the screen with the game. The Field Guide has the full text. */
 export const TOUCH_LESSONS: Record<TutorialStepId, string> = {
   move: 'Push the stick to the glowing markers',
-  attack: 'Hold Attack for a three-hit combo',
+  attack: 'Hold Attack: each hit that lands makes the next one stronger',
   abilities: 'Tap both skills once',
   swap: 'Tap another familiar. Its dots are its skills: bright means ready',
   dodge: 'Pink ground means danger: tap Dodge to dash through',
   react: 'Hit a foe, then tap another familiar to set it off',
   tame: 'Golden bar: stay close and hold Tame',
 };
+
+/** The second foe of the tame lesson is healthy and has to be weakened first. */
+export const TAME_AGAIN =
+  'This one is still strong. Weaken it with your attacks until its bar turns golden, then tame it too.';
+export const TAME_AGAIN_TOUCH = 'Now weaken this one until its bar turns golden, then hold Tame';
+
+/** What to do in the react lesson, with the pairs that are still missing. */
+export function reactTask(found: readonly string[], touch: boolean): string {
+  const left = BASE_REACTIONS.filter((r) => !found.includes(r.id)).map((r) => r.rule);
+  if (found.length === 0 || left.length === 0) {
+    return touch
+      ? 'Hit a foe, then tap another familiar. Set off three different pairs'
+      : 'Set off all three pairs, with a hit of your own before each swap.';
+  }
+  return touch
+    ? `Hit, then swap. Still to try: ${left.join(', ')}`
+    : `Still to try: ${left.join(' and ')}. Land a hit before each swap.`;
+}
 
 export const LESSON_ORDER: TutorialStepId[] = ['move', 'attack', 'abilities', 'swap', 'dodge', 'react', 'tame'];
 

@@ -27,7 +27,7 @@ describe('pass 2 balance numbers', () => {
     expect(TUNING.enemies.fernhop.hp).toBe(90);
     expect(TUNING.enemies.zephyrPip.hp).toBe(70);
     expect(TUNING.enemies.honeyguard.hp).toBe(320);
-    expect(TUNING.boss.hp).toBe(5300);
+    expect(TUNING.boss.hp).toBe(5600);
     expect(TUNING.lastStandingThreshold).toBe(0.5);
     expect(TUNING.lastStandingDamageMul).toBe(0.75);
   });

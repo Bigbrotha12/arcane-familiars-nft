@@ -1,5 +1,5 @@
 export const TITAN_TUNING = {
-  hp: 7600,
+  hp: 7350,
   radius: 2.2,
   height: 4.4,
   speed: 3.4,

@@ -10,7 +10,8 @@ const onClock = (seconds: number): number => Math.ceil(seconds / FIXED_DT - 1e-6
 function stepDamage(def: HeroDef, index: number): number {
   if (def.melee) return def.combo[index]!.damage + (def.shard?.damage ?? 0);
   if (def.bolt) return def.bolt.damage * (def.combo[index]!.boltMul ?? 1);
-  if (def.darts) return def.darts.damage * def.darts.count;
+  if (def.darts)
+    return def.darts.damage * (def.combo[index]!.boltMul ?? 1) * (def.combo[index]!.darts ?? def.darts.count);
   return 0;
 }
 
@@ -18,7 +19,7 @@ export function attackSteps(def: HeroDef): AttackStep[] {
   return def.combo.map((step, i) => ({
     windup: onClock(step.windup),
     strike: onClock(step.active),
-    recovery: onClock(step.recovery * (1 - TUNING.attackChainFrac)),
+    recovery: onClock(step.chain ?? step.recovery * (1 - TUNING.attackChainFrac)),
     damage: stepDamage(def, i),
     range: def.melee ? step.range : (def.bolt?.range ?? def.darts?.range ?? 0),
     half: def.melee ? step.arc : 0,
@@ -133,7 +134,7 @@ export function attackPage(def: HeroDef, description: string): AttackPage {
     cycle: attackCycle(def),
     facts,
     damageNote: def.darts
-      ? `${def.darts.count} darts of ${say(def.darts.damage)} each, counted as if all of them hit.`
+      ? `${def.combo.map((s) => s.darts ?? def.darts!.count).join(', then ')} darts, counted as if all of them hit.`
       : null,
     diagram: shotDiagram(def),
   };

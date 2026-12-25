@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeGame, addDummyEnemy, spawnDummyAt, hitEnemy, step } from './helpers.ts';
-import { COMBO_NAMES, TUNING, comboId, reactionKind } from '../tuning.ts';
+import { COMBO_NAMES, TUNING, comboId, dodgeRecharge, reactionKind } from '../tuning.ts';
 import { damageHero } from '../combat.ts';
 
 describe('element marks and reactions', () => {
@@ -295,7 +295,7 @@ describe('hero combat feel', () => {
     expect(hero.hp).toBe(hero.maxHp - 20);
   });
 
-  it('dodge has 2 charges and recharges in 0.7 s each', () => {
+  it('dodge has 2 charges and recharges them one after the other', () => {
     const h = makeGame();
     const hero = h.game.activeHero();
     h.frame.moveX = 1;
@@ -309,9 +309,10 @@ describe('hero combat feel', () => {
     h.game.stepFixed(1 / 60);
     h.frame.dodgePressed = false;
     expect(hero.dodgeCharges).toBe(0);
-    step(h.game, 0.35);
+    const each = dodgeRecharge(hero.speed);
+    step(h.game, each - 0.3);
     expect(hero.dodgeCharges).toBe(1);
-    step(h.game, 0.75);
+    step(h.game, each);
     expect(hero.dodgeCharges).toBe(2);
   });
 
@@ -412,6 +413,7 @@ describe('hero combat feel', () => {
   it('melee combo chains when attack is held', () => {
     const h = makeGame();
     const hero = h.game.activeHero();
+    spawnDummyAt(h, 'fernhop', hero.x, hero.z - 1.5);
     h.frame.attackHeld = true;
     h.frame.aimX = 0;
     h.frame.aimZ = -1;

@@ -436,6 +436,8 @@ export interface TutorialView {
   progress: number;
   goal: number;
   done: boolean;
+  /** Combos already set off in the react lesson. */
+  found?: readonly string[];
 }
 
 export interface StoryCard {

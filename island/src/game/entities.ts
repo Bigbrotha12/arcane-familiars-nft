@@ -116,6 +116,17 @@ export interface HeroState {
   attackDirZ: number;
   attackHitDone: boolean;
   attackHits: number;
+  /** Latest attack that struck something, and the one that opened the running chain. */
+  landedCast: number;
+  chainCast: number;
+  /** The chain's first shot had something to hit. */
+  chainAimed: boolean;
+  /** Time left to press on with the chain. */
+  chainT: number;
+  /** Rest of a finisher's dash. */
+  dashLeft: number;
+  dashX: number;
+  dashZ: number;
   attackCastId: number;
   attackHeavy: boolean;
   volleySeq: number;

@@ -1,3 +1,4 @@
+import { nextAttackStep } from '../attack-chain.ts';
 import type { BossState, EnemyState, HeroState } from '../entities.ts';
 import type { Game } from '../sim.ts';
 import { PLAYABLES, TUNING } from '../tuning.ts';
@@ -220,7 +221,7 @@ function predictAutoTarget(game: Game, hero: HeroState, moveX: number, moveZ: nu
       heroZ: hero.z,
       preferredYaw,
       moving,
-      range: attackUsefulRange(hero.id, hero.attackStep),
+      range: attackUsefulRange(hero.id, nextAttackStep(hero)),
       currentId: hero.targetId,
       enemyBias: frostAimBias,
     },
@@ -310,7 +311,7 @@ export function frostWouldWaverFrozen(game: Game, hero: HeroState, moveX: number
 function swingHitsFrozen(game: Game, hero: HeroState, attackYaw: number): boolean {
   const p = PLAYABLES[hero.id];
   if (!p.melee) return false;
-  const c = p.combo[hero.attackStep % p.combo.length]!;
+  const c = p.combo[nextAttackStep(hero)]!;
   for (let i = 0; i < game.enemies.length; i++) {
     const e = game.enemies[i]!;
     if (!frozenWorthwhile(game, e)) continue;
@@ -370,7 +371,7 @@ function stepReach(hero: HeroState): number {
   const p = PLAYABLES[hero.id];
   if (p.bolt) return p.bolt.range;
   if (p.darts) return p.darts.range + 0.9;
-  const c = p.combo[hero.attackStep % p.combo.length]!;
+  const c = p.combo[nextAttackStep(hero)]!;
   return c.range + c.lunge + 0.9;
 }
 
@@ -652,7 +653,7 @@ export function frostUpdatePlan(
     let ct: EnemyState | null = null;
     let cd = 13;
     const chargeDef = PLAYABLES[hero.id];
-    const chargeStep = chargeDef.melee ? chargeDef.combo[hero.attackStep % chargeDef.combo.length]! : null;
+    const chargeStep = chargeDef.melee ? chargeDef.combo[nextAttackStep(hero)]! : null;
     for (let i = 0; i < game.enemies.length; i++) {
       const e = game.enemies[i]!;
       if (e.state === 'dead' || e.state === 'purified' || e.state === 'spawn' || e.state === 'frozen') continue;

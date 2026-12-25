@@ -1,3 +1,4 @@
+import { leaveAttack } from '../attack-chain.ts';
 import type { TelegraphView } from '../../core/contracts.ts';
 import type { EnemyState, HeroState } from '../entities.ts';
 import { setAnim } from '../entities.ts';
@@ -361,7 +362,7 @@ export function castSnowDouble(game: Game, hero: HeroState, ctx: { aimX: number;
   const dir = aimDir(hero, ctx.aimX, ctx.aimZ);
   game.beginCast(hero);
   hero.cooldowns.q = cfg.cooldown;
-  hero.attacking = false;
+  leaveAttack(hero);
   hero.vx = 0;
   hero.vz = 0;
   const ox = hero.x;
@@ -418,7 +419,7 @@ export function castGlitterRun(game: Game, hero: HeroState): boolean {
   const kits = game.frostKits;
   game.beginCast(hero);
   hero.cooldowns.e = cfg.cooldown;
-  hero.attacking = false;
+  leaveAttack(hero);
   hero.vx = 0;
   hero.vz = 0;
   setAnim(hero.anim, 'cast', cfg.castAnim);
@@ -490,7 +491,7 @@ export function castSilentDive(
   tz = game.moveResZ;
   game.beginCast(hero);
   hero.cooldowns.q = cfg.cooldown;
-  hero.attacking = false;
+  leaveAttack(hero);
   hero.vx = 0;
   hero.vz = 0;
   hero.leapKind = null;
@@ -565,7 +566,7 @@ export function castBlizzardWings(game: Game, hero: HeroState, ctx: { aimX: numb
   const aimYaw = yawFromDir(dir.x, dir.z);
   game.beginCast(hero);
   hero.cooldowns.e = cfg.cooldown;
-  hero.attacking = false;
+  leaveAttack(hero);
   hero.vx = 0;
   hero.vz = 0;
   setAnim(hero.anim, 'cast', cfg.castAnim);
@@ -643,7 +644,7 @@ export function castSnowball(game: Game, hero: HeroState, ctx: { aimX: number; a
   const kits = game.frostKits;
   game.beginCast(hero);
   hero.cooldowns.q = cfg.cooldown;
-  hero.attacking = false;
+  leaveAttack(hero);
   hero.vx = 0;
   hero.vz = 0;
   setAnim(hero.anim, 'cast', cfg.castAnim);
@@ -674,7 +675,7 @@ export function castWoollyHuddle(game: Game, hero: HeroState): boolean {
   const kits = game.frostKits;
   game.beginCast(hero);
   hero.cooldowns.e = cfg.cooldown;
-  hero.attacking = false;
+  leaveAttack(hero);
   hero.vx = 0;
   hero.vz = 0;
   setAnim(hero.anim, 'cast', cfg.castAnim);

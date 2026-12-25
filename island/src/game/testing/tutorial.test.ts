@@ -77,7 +77,7 @@ function waitDone(h: ReturnType<typeof makeGame>, tut: Tutorial): void {
   for (let i = 0; i < 90 && tut.stepIndex < target && !(tut.stepIndex === target - 1 && tut.done); i++) {
     h.game.stepFixed(FIXED_DT);
   }
-  for (let i = 0; i < 70 && tut.stepIndex < target; i++) h.game.stepFixed(FIXED_DT);
+  for (let i = 0; i < 110 && tut.stepIndex < target; i++) h.game.stepFixed(FIXED_DT);
 }
 
 describe('tutorial state machine', () => {
@@ -105,17 +105,17 @@ describe('tutorial state machine', () => {
     expect(t.tut.stepIndex).toBe(0);
     tick(h, 0.6);
     expect(t.tut.stepIndex).toBe(1);
-    expect(t.views.at(-1)).toMatchObject({ step: 'attack', progress: 0, goal: 4, done: false });
+    expect(t.views.at(-1)).toMatchObject({ step: 'attack', progress: 0, goal: 6, done: false });
     expect(g.trainingEnemy).not.toBeNull();
     expect(g.enemies.includes(g.trainingEnemy!)).toBe(true);
 
-    // 2. attack: four hits on the training Fernhop
+    // 2. attack: six hits on the training Fernhop
     const hpStart = g.trainingEnemy!.hp;
     h.frame.autoAim = true;
     h.frame.attackHeld = true;
-    for (let i = 0; i < 60 * 6 && t.tut.progress < 4; i++) g.stepFixed(FIXED_DT);
+    for (let i = 0; i < 60 * 6 && t.tut.progress < 6; i++) g.stepFixed(FIXED_DT);
     h.frame.attackHeld = false;
-    expect(t.tut.progress).toBe(4);
+    expect(t.tut.progress).toBe(6);
     expect(t.tut.done).toBe(true);
     expect(g.trainingEnemy!.hp).toBeGreaterThanOrEqual(1);
     expect(g.trainingEnemy!.hp).toBeLessThanOrEqual(hpStart);
@@ -179,51 +179,91 @@ describe('tutorial state machine', () => {
     waitDone(h, t.tut);
     expect(t.tut.stepIndex).toBe(5);
 
-    // 6. react twice: fire mark -> light swap (solar), then light mark -> water swap (prism)
-    h.frame.autoAim = true;
-    h.frame.attackHeld = true;
-    for (let i = 0; i < 60 * 4 && !(g.trainingEnemy?.mark === 'fire'); i++) g.stepFixed(FIXED_DT);
-    h.frame.attackHeld = false;
-    expect(g.trainingEnemy!.mark).toBe('fire');
-    h.frame.autoAim = false;
-    h.frame.pickHero = 1;
-    g.stepFixed(FIXED_DT);
-    h.frame.pickHero = -1;
-    expect(g.activeIndex).toBe(1);
+    // 6. react: three different pairs, each after a hit of one's own
+    expect(t.views.at(-1)).toMatchObject({ step: 'react', progress: 0, goal: 3, found: [] });
+    const strikeWith = (el: string): void => {
+      h.frame.autoAim = true;
+      h.frame.attackHeld = true;
+      const own = g.stats.reactions;
+      const e = g.trainingEnemy!;
+      e.mark = null;
+      for (let i = 0; i < 60 * 4 && e.mark !== el; i++) g.stepFixed(FIXED_DT);
+      h.frame.attackHeld = false;
+      expect(e.mark).toBe(el);
+      expect(g.stats.reactions).toBe(own);
+      moveToward(h, e.x, e.z, 3);
+      tick(h, 0.3);
+    };
+    const swapTo = (index: number): void => {
+      h.frame.pickHero = index;
+      g.stepFixed(FIXED_DT);
+      h.frame.pickHero = -1;
+      expect(g.activeIndex).toBe(index);
+    };
+    strikeWith('fire');
+    swapTo(1);
     expect(t.tut.progress).toBe(1);
-    const enemyPos = { x: g.trainingEnemy!.x, z: g.trainingEnemy!.z };
-    // close the gap after pushback before the second swap
-    moveToward(h, enemyPos.x, enemyPos.z, 3);
-    h.frame.autoAim = false;
-    h.frame.pickHero = 2;
-    g.stepFixed(FIXED_DT);
-    h.frame.pickHero = -1;
-    expect(g.activeIndex).toBe(2);
-    expect(g.trainingEnemy!.mark).toBe('water');
+    expect(t.views.at(-1)).toMatchObject({ progress: 1, found: ['solar'] });
+    // the swap's own hit sets off a combo again, but the player has not struck since
+    tick(h, 0.6);
+    moveToward(h, g.trainingEnemy!.x, g.trainingEnemy!.z, 3);
+    const before = g.stats.reactions;
+    swapTo(2);
+    expect(g.stats.reactions).toBeGreaterThan(before);
+    expect(t.tut.progress).toBe(1);
+    tick(h, 0.6);
+    strikeWith('water');
+    swapTo(1);
     expect(t.tut.progress).toBe(2);
-    expect(g.stats.reactions).toBeGreaterThanOrEqual(2);
+    // a pair that is already ticked off does not count twice
+    tick(h, 0.6);
+    strikeWith('light');
+    swapTo(0);
+    expect(t.tut.progress).toBe(2);
+    tick(h, 0.6);
+    strikeWith('fire');
+    swapTo(2);
+    expect(t.tut.progress).toBe(3);
+    expect(t.tut.done).toBe(true);
     expect(g.trainingEnemy!.hp).toBeGreaterThanOrEqual(1);
-    expect(g.trainingEnemy!.state).not.toBe('dead');
     waitDone(h, t.tut);
     expect(t.tut.stepIndex).toBe(6);
 
-    // 7. tame: wavering enemy stays so, hold F to tame it
+    // 7. tame: first a wavering foe, then a healthy one that has to be weakened
     expect(g.trainingEnemy!.wavering).toBe(true);
+    const tameIt = (until: () => boolean): void => {
+      const e = g.trainingEnemy!;
+      moveToward(h, e.x, e.z, 4);
+      h.frame.tameHeld = true;
+      for (let i = 0; i < 60 * 3 && !until(); i++) g.stepFixed(FIXED_DT);
+      h.frame.tameHeld = false;
+    };
+    tameIt(() => t.tut.progress === 1);
+    expect(t.tut.progress).toBe(1);
+    expect(t.tut.done).toBe(false);
+    tick(h, 1.5);
     const enemy = g.trainingEnemy!;
-    const heroNow = g.activeHero();
-    if (Math.hypot(enemy.x - heroNow.x, enemy.z - heroNow.z) > 2.4) {
-      moveToward(h, enemy.x, enemy.z, 4);
-    }
+    expect(enemy.wavering).toBe(false);
+    expect(enemy.hp).toBe(enemy.maxHp);
+    // holding tame does nothing while it is strong, and neither does the new friend's help
+    moveToward(h, enemy.x, enemy.z, 4);
     h.frame.tameHeld = true;
-    for (let i = 0; i < 60 * 3 && !t.tut.done; i++) g.stepFixed(FIXED_DT);
+    tick(h, 3);
     h.frame.tameHeld = false;
+    expect(t.tut.progress).toBe(1);
+    h.frame.attackHeld = true;
+    for (let i = 0; i < 60 * 6 && !enemy.wavering; i++) g.stepFixed(FIXED_DT);
+    h.frame.attackHeld = false;
+    expect(enemy.wavering).toBe(true);
+    tameIt(() => t.tut.done);
     expect(t.tut.done).toBe(true);
     expect(g.assists.length).toBe(1);
     expect(g.assists[0]!.wild).toBe('fernhop');
+    expect(g.assists[0]!.level).toBe(1);
     expect(g.enemies.includes(enemy)).toBe(false);
     expect(g.trainingEnemy).toBeNull();
     const finishViewsBefore = t.views.length;
-    tick(h, 0.95);
+    tick(h, 1.7);
     expect(g.noHeroDown).toBe(false);
     expect(t.finished).toEqual({ skipped: false });
     expect(t.views.length).toBeGreaterThan(finishViewsBefore);

@@ -7,7 +7,7 @@ import { SAVE_KEY, STAGES_KEY } from '../game/save.ts';
 import { RELEASED_STAGES, stageById, stageOrder } from '../game/stages/index.ts';
 import type { StageDef } from '../game/stages/types.ts';
 import type { AbilityId } from '../game/tuning.ts';
-import { HERO_ORDER, HEROES, TUNING } from '../game/tuning.ts';
+import { HERO_ORDER, HEROES, TUNING, dodgeRecharge } from '../game/tuning.ts';
 import { RARITY_LABEL } from '../ui/boonMeta.ts';
 import { ELEMENTS, PLAYABLES, STAGE_WILD_ORDERS, type AbilityInfo } from '../ui/data.ts';
 import { gemMarkup, icon } from '../ui/icons.ts';
@@ -69,6 +69,7 @@ function familiarPage(id: PlayableId, home: StageId | null, stages: readonly Sta
     portrait: served(info.portrait),
     height: outlineHeight(id),
     stats: { health: def.hp, speed: def.speed, reach: attackReach(def), dps: attackDps(def) },
+    dodgeBack: dodgeRecharge(def.speed),
     attack: attackPage(def, info.attack),
     abilities: [abilityPage('K', def.qId, info.q), abilityPage('L', def.eId, info.e)],
     ally: home ? allyPage(id as WildId, allyRole(id as WildId)) : null,

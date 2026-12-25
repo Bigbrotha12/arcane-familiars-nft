@@ -1,3 +1,4 @@
+import { leaveAttack } from '../attack-chain.ts';
 import type { ProjectileView, TelegraphView } from '../../core/contracts.ts';
 import type { EnemyState, HeroState } from '../entities.ts';
 import { setAnim } from '../entities.ts';
@@ -298,7 +299,7 @@ export function castFoxfireTrio(game: Game, hero: HeroState, aimX: number, aimZ:
     dz /= l;
   }
   hero.cooldowns.q = cfg.cooldown;
-  hero.attacking = false;
+  leaveAttack(hero);
   hero.vx = 0;
   hero.vz = 0;
   setAnim(hero.anim, 'cast', cfg.castAnim);
@@ -339,7 +340,7 @@ export function castCinderCloak(game: Game, hero: HeroState): boolean {
   const kits = game.emberKits;
   game.beginCast(hero);
   hero.cooldowns.e = cfg.cooldown;
-  hero.attacking = false;
+  leaveAttack(hero);
   hero.vx = 0;
   hero.vz = 0;
   hero.invuln = Math.max(hero.invuln, cfg.vanishTime);
@@ -391,7 +392,7 @@ export function castTuskRush(game: Game, hero: HeroState, aimX: number, aimZ: nu
   hero.dashIgniteT = 0;
   hero.dashHits.clear();
   hero.carryIds.clear();
-  hero.attacking = false;
+  leaveAttack(hero);
   hero.vx = 0;
   hero.vz = 0;
   hero.invuln = Math.max(hero.invuln, cfg.invuln);
@@ -570,7 +571,7 @@ export function castBasaltHide(game: Game, hero: HeroState): boolean {
   const kits = game.emberKits;
   game.beginCast(hero);
   hero.cooldowns.e = cfg.cooldown;
-  hero.attacking = false;
+  leaveAttack(hero);
   hero.vx = 0;
   hero.vz = 0;
   hero.guardT = Math.max(hero.guardT, cfg.duration);
@@ -642,7 +643,7 @@ export function castBigHop(game: Game, hero: HeroState, ctx: BigHopCastCtx): boo
   tz = game.moveResZ;
   game.beginCast(hero);
   hero.cooldowns.q = cfg.cooldown;
-  hero.attacking = false;
+  leaveAttack(hero);
   hero.vx = 0;
   hero.vz = 0;
   hero.leapKind = 'bigHop';
@@ -732,7 +733,7 @@ export function castBoilOver(game: Game, hero: HeroState): boolean {
   const kits = game.emberKits;
   game.beginCast(hero);
   hero.cooldowns.e = cfg.cooldown;
-  hero.attacking = false;
+  leaveAttack(hero);
   hero.vx = 0;
   hero.vz = 0;
   setAnim(hero.anim, 'cast', cfg.castAnim);

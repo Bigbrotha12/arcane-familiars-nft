@@ -2,7 +2,8 @@ import type { PlayableId } from '../core/contracts.ts';
 import type { Game } from './sim.ts';
 import type { EnemyState, HeroState, InputFrame } from './entities.ts';
 import { makeAnim, setAnim } from './entities.ts';
-import { PLAYABLES, TUNING, HERO_ORDER } from './tuning.ts';
+import { PLAYABLES, TUNING, HERO_ORDER, dodgeRecharge } from './tuning.ts';
+import { leaveAttack, nextAttackStep, strikeLanded } from './attack-chain.ts';
 import { angleDiff, damp, dist, elementBurst, yawFromDir } from './util.ts';
 import { damageEnemy, healHero, healTeam, reviveLongestDown, sfx, startWaver } from './combat.ts';
 import { ABILITY_DEFS } from './abilities.ts';
@@ -65,6 +66,13 @@ export function createHeroState(index: number, id: PlayableId): HeroState {
     attackDirZ: -1,
     attackHitDone: false,
     attackHits: 0,
+    landedCast: 0,
+    chainCast: 0,
+    chainAimed: false,
+    chainT: 0,
+    dashLeft: 0,
+    dashX: 0,
+    dashZ: 0,
     attackCastId: 0,
     attackHeavy: false,
     volleySeq: 0,
@@ -146,6 +154,7 @@ export function placeHeroes(game: Game, x: number, z: number, yaw: number): void
 }
 
 export function tickHeroTimers(game: Game, dt: number): void {
+  game.swapLockT = Math.max(0, game.swapLockT - dt);
   const cdRate = game.bondedT > 0 ? TUNING.enemies.bondedCooldownRate : 1;
   const cdDt = dt * cdRate;
   for (const h of game.heroes) {
@@ -156,11 +165,15 @@ export function tickHeroTimers(game: Game, dt: number): void {
     h.hurtTimer = Math.max(0, h.hurtTimer - dt);
     h.shieldTimer = Math.max(0, h.shieldTimer - dt);
     h.guardT = Math.max(0, h.guardT - dt);
+    if (h.chainT > 0 && !h.attacking) {
+      h.chainT -= dt;
+      if (h.chainT <= 0) h.attackStep = 0;
+    }
     if (h.dodgeCd > 0 && h.dodgeCharges < TUNING.dodge.charges) {
       h.dodgeCd -= dt;
       if (h.dodgeCd <= 0) {
         h.dodgeCharges = Math.min(TUNING.dodge.charges, h.dodgeCharges + 1);
-        h.dodgeCd = h.dodgeCharges < TUNING.dodge.charges ? TUNING.dodge.cooldown : 0;
+        h.dodgeCd = h.dodgeCharges < TUNING.dodge.charges ? dodgeRecharge(h.speed) : 0;
       }
     } else if (h.dodgeCharges >= TUNING.dodge.charges) {
       h.dodgeCd = 0;
@@ -227,7 +240,7 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
   const pDodge = frame.dodgePressed || latch.dodge;
   const pQ = frame.qPressed || latch.q;
   const pE = frame.ePressed || latch.e;
-  const pSwap = frame.swapPressed || latch.swap;
+  const pSwap = (frame.swapPressed || latch.swap) && game.swapLockT <= 0;
   const pick = frame.pickHero >= 0 ? frame.pickHero : latch.pick;
   clearLatch(latch);
 
@@ -281,7 +294,7 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
         heroZ: hero.z,
         preferredYaw: prefYaw,
         moving,
-        range: attackUsefulRange(hero.id, hero.attackStep),
+        range: attackUsefulRange(hero.id, nextAttackStep(hero)),
         currentId: hero.targetId,
         clearShot: clearShotFor(game, hero),
         enemyBias: aimBiasOf(game),
@@ -314,7 +327,7 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
           aimBiasOf(game, ability)
         )
       : null;
-  const strikeTarget = facingTarget(attackUsefulRange(hero.id, hero.attackStep));
+  const strikeTarget = facingTarget(attackUsefulRange(hero.id, nextAttackStep(hero)));
   if (strikeTarget) hero.targetId = strikeTarget.id;
   const strike = dirTowardTarget(hero.x, hero.z, strikeTarget, yawFromDir(aimX, aimZ));
   const wantAttack = frame.attackHeld || buf.attack > 0;
@@ -657,6 +670,13 @@ function updateAttack(
   const cfg = def.combo[stepIdx];
   hero.attackTimer -= dt;
   if (hero.attackPhase === 'windup') {
+    if (hero.dashLeft > 0) {
+      const step = Math.min(hero.dashLeft, dt);
+      hero.dashLeft -= step;
+      game.moveEntity(hero.x, hero.z, hero.dashX * step, hero.dashZ * step, hero.radius);
+      hero.x = game.moveResX;
+      hero.z = game.moveResZ;
+    }
     if (hero.attackTimer <= 0) {
       hero.attackPhase = 'active';
       hero.attackTimer = cfg.active;
@@ -670,9 +690,9 @@ function updateAttack(
     }
   } else {
     const remaining = hero.attackTimer;
-    const chainNow = wantAttack && remaining <= cfg.recovery * TUNING.attackChainFrac;
-    if (chainNow) {
-      hero.attackStep = (stepIdx + 1) % def.combo.length;
+    const quick = cfg.chain !== undefined && cfg.recovery - remaining >= cfg.chain && strikeLanded(hero);
+    if (wantAttack && (quick || remaining <= cfg.recovery * TUNING.attackChainFrac)) {
+      hero.attackStep = nextAttackStep(hero);
       game.buffers.attack = 0;
       let dx = aimX;
       let dz = aimZ;
@@ -685,8 +705,7 @@ function updateAttack(
       return;
     }
     if (remaining <= 0) {
-      hero.attacking = false;
-      hero.attackStep = (stepIdx + 1) % def.combo.length;
+      leaveAttack(hero);
       if (hero.anim.name && hero.anim.name.startsWith('attack')) {
         hero.anim.name = null;
         hero.anim.seq++;
@@ -702,7 +721,13 @@ function startAttackWithDir(game: Game, hero: HeroState, dirX: number, dirZ: num
   const cfg = def.combo[stepIdx];
   hero.volleySeq++;
   hero.attackCastId = ++game.castSeq;
-  hero.attackHeavy = def.combo.length > 1 ? stepIdx === def.combo.length - 1 : hero.volleySeq % 3 === 0;
+  hero.attackHeavy = stepIdx === def.combo.length - 1;
+  if (stepIdx === 0) {
+    hero.chainCast = hero.attackCastId;
+    hero.chainAimed = false;
+  }
+  hero.chainT = TUNING.attackChainWindow;
+  hero.dashLeft = 0;
   hero.attacking = true;
   hero.attackPhase = 'windup';
   hero.attackTimer = cfg.windup;
@@ -722,13 +747,30 @@ function startAttackWithDir(game: Game, hero: HeroState, dirX: number, dirZ: num
   }
   if (def.melee) {
     const yaw = Math.atan2(dirX, dirZ);
-    const enemy = findLungeTarget(game, hero.x, hero.z, yaw, TUNING.lungeAngle, TUNING.lungeSearchRange);
+    const enemy = findLungeTarget(
+      game,
+      hero.x,
+      hero.z,
+      yaw,
+      TUNING.lungeAngle,
+      Math.max(TUNING.lungeSearchRange, cfg.range + cfg.lunge)
+    );
     if (enemy && cfg.lunge > 0) {
       const dx = enemy.x - hero.x;
       const dz = enemy.z - hero.z;
       const d = Math.hypot(dx, dz);
       const amount = Math.min(cfg.lunge, Math.max(0, d - (enemy.radius + hero.radius + 0.35)));
-      if (amount > 0.05) {
+      if (amount > 0.05 && cfg.dash) {
+        hero.dashLeft = cfg.windup;
+        hero.dashX = ((dx / d) * amount) / cfg.windup;
+        hero.dashZ = ((dz / d) * amount) / cfg.windup;
+        const ground = game.world.heightAt(hero.x, hero.z);
+        game.vfx.burst('dashTrail', { x: hero.x, y: ground + 0.3, z: hero.z } as never, {
+          color: game.elementColor(hero.element),
+          dir: yaw,
+        });
+        game.vfx.burst('dust', { x: hero.x, y: ground + 0.15, z: hero.z } as never, { radius: 0.9 });
+      } else if (amount > 0.05) {
         game.moveEntity(hero.x, hero.z, (dx / d) * amount, (dz / d) * amount, hero.radius);
         hero.x = game.moveResX;
         hero.z = game.moveResZ;
@@ -737,6 +779,11 @@ function startAttackWithDir(game: Game, hero: HeroState, dirX: number, dirZ: num
     const swing = stepIdx === 0 ? 'swing1' : stepIdx === 1 ? 'swing2' : 'swing3';
     sfx(game, swing, hero.x, hero.z, 0.55);
   } else {
+    if (stepIdx === 0) {
+      const reach = def.bolt?.range ?? def.darts?.range ?? 0;
+      const yaw = Math.atan2(dirX, dirZ);
+      hero.chainAimed = findLungeTarget(game, hero.x, hero.z, yaw, TUNING.lungeAngle, reach) !== null;
+    }
     sfx(
       game,
       def.element === 'wind'
@@ -750,8 +797,8 @@ function startAttackWithDir(game: Game, hero: HeroState, dirX: number, dirZ: num
               : 'waterCast',
       hero.x,
       hero.z,
-      0.35,
-      1.15
+      hero.attackHeavy ? 0.55 : 0.35,
+      hero.attackHeavy ? 0.9 : 1.15 + stepIdx * 0.1
     );
   }
 }
@@ -774,7 +821,8 @@ function doAttackHit(
       hero.z + hero.attackDirZ * 1.1
     );
     game.vfx.burst('slash', hitPos as never, { dir: yaw, radius: cfg.range, color: game.elementColor(hero.element) });
-    game.vfx.burst(elementBurst(hero.element), hitPos as never, { scale: 0.35, color: undefined });
+    const finisher = hero.attackHeavy;
+    game.vfx.burst(elementBurst(hero.element), hitPos as never, { scale: finisher ? 0.95 : 0.35, color: undefined });
     const list = game.enemies.slice();
     for (const e of list) {
       if (e.state === 'dead' || e.graceT > 0) continue;
@@ -799,10 +847,14 @@ function doAttackHit(
       hero.attackHits++;
       if (e.isBoss) break;
     }
+    if (finisher && hero.attackHits > 0) {
+      game.addFxRing(hitPos.x, hitPos.z, game.elementColor(hero.element), 0.5, cfg.range * 0.8, 0.26);
+      game.stage?.punchZoom(TUNING.dodge.punch);
+    }
     if (def.shard && hero.attackHits >= 0) {
       spawnHeroShard(game, hero, cfg);
     }
-    game.damageCrystalsAt(
+    const struck = game.damageCrystalsAt(
       hero.x + hero.attackDirX * cfg.range * 0.5,
       hero.z + hero.attackDirZ * cfg.range * 0.5,
       cfg.range * 0.65 + 0.45,
@@ -816,6 +868,7 @@ function doAttackHit(
         castId: hero.attackCastId,
       }
     );
+    if (struck) game.noteStrike(hero.attackCastId);
   } else if (def.bolt) {
     const mods = game.boons.has('riptide') && def.element === 'water';
     if (mods) game.boonProc('riptide');
@@ -838,7 +891,7 @@ function doAttackHit(
         dirX: dx,
         dirZ: dz,
         speed: def.bolt.speed,
-        radius: def.bolt.radius,
+        radius: def.bolt.radius * (hero.attackHeavy ? 1.6 : 1),
         damage: dmg,
         maxT: def.bolt.range / def.bolt.speed,
         homing: def.bolt.homing,
@@ -849,8 +902,10 @@ function doAttackHit(
     }
   } else if (def.darts) {
     const cfgD = def.darts;
-    for (let i = 0; i < cfgD.count; i++) {
-      const offset = (i - (cfgD.count - 1) / 2) * cfgD.spread;
+    const step = def.combo[stepIdx]!;
+    const count = step.darts ?? cfgD.count;
+    for (let i = 0; i < count; i++) {
+      const offset = (i - (count - 1) / 2) * cfgD.spread;
       const ang = Math.atan2(hero.attackDirX, hero.attackDirZ) + offset;
       const dx = Math.sin(ang);
       const dz = Math.cos(ang);
@@ -866,7 +921,7 @@ function doAttackHit(
         dirZ: dz,
         speed: cfgD.speed,
         radius: cfgD.radius,
-        damage: cfgD.damage,
+        damage: cfgD.damage * (step.boltMul ?? 1),
         maxT: cfgD.range / cfgD.speed,
         homing: cfgD.homing,
         heavy: hero.attackHeavy,
@@ -930,7 +985,7 @@ function startDodge(game: Game, hero: HeroState, frame: InputFrame, auto = false
           heroZ: hero.z,
           preferredYaw: hero.yaw,
           moving: false,
-          range: attackUsefulRange(hero.id, hero.attackStep),
+          range: attackUsefulRange(hero.id, nextAttackStep(hero)),
           currentId: hero.targetId,
           enemyBias: aimBiasOf(game),
         },
@@ -950,7 +1005,7 @@ function startDodge(game: Game, hero: HeroState, frame: InputFrame, auto = false
     dx = al > 1e-4 ? dx / al : Math.sin(hero.yaw);
     dz = al > 1e-4 ? dz / al : Math.cos(hero.yaw);
   }
-  hero.attacking = false;
+  leaveAttack(hero);
   hero.castKind = null;
   hero.dodgeActive = true;
   hero.dodgeT = 0;
@@ -959,7 +1014,7 @@ function startDodge(game: Game, hero: HeroState, frame: InputFrame, auto = false
   hero.dodgePerfectDone = false;
   hero.dodgeTrailT = TUNING.dodge.trailInterval;
   hero.dodgeCharges = Math.max(0, hero.dodgeCharges - 1);
-  if (hero.dodgeCd <= 0) hero.dodgeCd = TUNING.dodge.cooldown;
+  if (hero.dodgeCd <= 0) hero.dodgeCd = dodgeRecharge(hero.speed);
   hero.yaw = yawFromDir(dx, dz);
   hero.vx = 0;
   hero.vz = 0;
@@ -1054,12 +1109,13 @@ export function trySwap(game: Game, hero: HeroState, pick: number, swapEdge: boo
   emberOnHeroSwap(game, hero);
   frostOnHeroSwap(game, hero);
   const swapCd = TUNING.swap.cooldown * (game.boons.has('relayRunner') ? TUNING.boons.relayRunnerCooldownMul : 1);
-  hero.attacking = false;
+  leaveAttack(hero);
   hero.castKind = null;
   if (hero.anim.name) {
     hero.anim.name = null;
     hero.anim.seq++;
   }
+  game.swapLockT = TUNING.swap.doublePress;
   hero.cooldowns.swap = swapCd;
   target.cooldowns.swap = swapCd;
   target.attacking = false;

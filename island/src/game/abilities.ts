@@ -1,3 +1,4 @@
+import { leaveAttack } from './attack-chain.ts';
 import { Vector3 } from 'three';
 import type { Element, SfxName } from '../core/contracts.ts';
 import type { Game } from './sim.ts';
@@ -171,7 +172,7 @@ function launchLeap(
   tz = game.moveResZ;
   game.beginCast(hero);
   hero.cooldowns.q = cooldown;
-  hero.attacking = false;
+  leaveAttack(hero);
   hero.leapKind = kind;
   hero.leapT = 0;
   hero.leapDur = airtime;
@@ -208,7 +209,7 @@ const cinderDash: AbilityDef = {
     hero.dashDirZ = ctx.aimZ;
     hero.dashIgniteT = 0;
     hero.dashHits.clear();
-    hero.attacking = false;
+    leaveAttack(hero);
     hero.vx = 0;
     hero.vz = 0;
     hero.invuln = Math.max(hero.invuln, ab.invuln);
@@ -287,7 +288,7 @@ const blazeRing: AbilityDef = {
     const ab = TUNING.abilities.blazeRing;
     game.beginCast(hero);
     hero.cooldowns.e = ab.cooldown;
-    hero.attacking = false;
+    leaveAttack(hero);
     hero.castKind = 'blazeRing';
     hero.castT = 0;
     hero.vx = 0;
@@ -568,7 +569,7 @@ const starGuard: AbilityDef = {
     for (const h of game.heroes) {
       if (!h.down) h.shieldTimer = Math.max(h.shieldTimer, ab.duration);
     }
-    hero.attacking = false;
+    leaveAttack(hero);
     hero.vx = 0;
     hero.vz = 0;
     setAnim(hero.anim, 'cast', 0.3);
@@ -596,7 +597,7 @@ const tideRush: AbilityDef = {
     const t = TUNING.abilities.tideRush;
     game.beginCast(hero);
     hero.cooldowns.q = t.cooldown;
-    hero.attacking = false;
+    leaveAttack(hero);
     hero.vx = 0;
     hero.vz = 0;
     setAnim(hero.anim, 'cast', 0.3);
@@ -642,7 +643,7 @@ const healingSpring: AbilityDef = {
     const h = TUNING.abilities.healingSpring;
     game.beginCast(hero);
     hero.cooldowns.e = h.cooldown;
-    hero.attacking = false;
+    leaveAttack(hero);
     hero.vx = 0;
     hero.vz = 0;
     setAnim(hero.anim, 'cast', 0.35);
@@ -675,7 +676,7 @@ const thornGarden: AbilityDef = {
     const p = castPoint(game, hero, ctx, cfg.range, 4.0);
     game.beginCast(hero);
     hero.cooldowns.e = cfg.cooldown;
-    hero.attacking = false;
+    leaveAttack(hero);
     hero.vx = 0;
     hero.vz = 0;
     setAnim(hero.anim, 'cast', 0.3);
@@ -748,7 +749,7 @@ const featherBlink: AbilityDef = {
     hero.y = 0;
     hero.vx = 0;
     hero.vz = 0;
-    hero.attacking = false;
+    leaveAttack(hero);
     hero.cooldowns.q = cfg.cooldown;
     hero.invuln = Math.max(hero.invuln, cfg.invuln);
     hero.yaw = yawFromDir(-dx, -dz);
@@ -789,7 +790,7 @@ const whirlwind: AbilityDef = {
     const p = castPoint(game, hero, ctx, cfg.range, cfg.castAhead);
     game.beginCast(hero);
     hero.cooldowns.e = cfg.cooldown;
-    hero.attacking = false;
+    leaveAttack(hero);
     hero.vx = 0;
     hero.vz = 0;
     setAnim(hero.anim, 'cast', 0.3);
@@ -840,7 +841,7 @@ const honeyCharge: AbilityDef = {
     hero.dashIgniteT = 0;
     hero.dashHits.clear();
     hero.carryIds.clear();
-    hero.attacking = false;
+    leaveAttack(hero);
     hero.vx = 0;
     hero.vz = 0;
     hero.invuln = Math.max(hero.invuln, cfg.invuln);
@@ -977,7 +978,7 @@ const royalGuard: AbilityDef = {
     const cfg = TUNING.abilities.royalGuard;
     game.beginCast(hero);
     hero.cooldowns.e = cfg.cooldown;
-    hero.attacking = false;
+    leaveAttack(hero);
     hero.vx = 0;
     hero.vz = 0;
     hero.guardT = cfg.duration;

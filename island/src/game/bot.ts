@@ -1,3 +1,4 @@
+import { nextAttackStep } from './attack-chain.ts';
 import type { Game } from './sim.ts';
 import type { EnemyState, HeroState, InputFrame } from './entities.ts';
 import { PLAYABLES, TUNING } from './tuning.ts';
@@ -580,12 +581,7 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
           if (bestCand < 0) bestCand = h.index;
           if (frost && heavyCand < 0) {
             const hp = PLAYABLES[h.id];
-            const n = hp.combo.length;
-            const heavyNext =
-              hp.melee &&
-              (n > 1
-                ? h.attackStep % n === n - 1
-                : (h.attacking && h.attackPhase !== 'recovery' ? h.volleySeq : h.volleySeq + 1) % 3 === 0);
+            const heavyNext = hp.melee && nextAttackStep(h) === hp.combo.length - 1;
             if (heavyNext) heavyCand = h.index;
           }
         }
