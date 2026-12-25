@@ -849,17 +849,17 @@ describe('package 15 review fixes', () => {
     const g = h.run.game!;
     g.god = true;
     h.run.update(h.frame, 1 / 60, 1 / 60);
-    expect(h.ui.lastHud?.crystals).toEqual({ lit: 0, total: 4 });
+    expect(h.ui.lastHud?.crystals).toEqual({ lit: 0, total: 4, charge: 1, rang: 0 });
     const c = (g.rule as CavesRule).crystals.find((x) => x.islet === 1)!;
     g.damageCrystalsAt(c.x, c.z, 0.1, 1);
     h.run.update(h.frame, 1 / 60, 1 / 60);
-    expect(h.ui.lastHud?.crystals).toEqual({ lit: 1, total: 4 });
+    expect(h.ui.lastHud?.crystals).toEqual({ lit: 1, total: 4, charge: 1, rang: 0 });
 
     h.run.startRun({ stage: 'caves', islet: 4, team: STARTERS });
     await flush(40);
     expect(h.run.mode).toBe('playing');
     h.run.update(h.frame, 1 / 60, 1 / 60);
-    expect(h.ui.lastHud?.crystals).toEqual({ lit: 0, total: 4 });
+    expect(h.ui.lastHud?.crystals).toEqual({ lit: 0, total: 4, charge: 1, rang: 0 });
 
     h.run.startRun({ stage: 'meadow', islet: 1, team: STARTERS });
     await flush(40);

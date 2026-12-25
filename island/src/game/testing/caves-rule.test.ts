@@ -287,6 +287,8 @@ describe('caves rule: resonance crystals', () => {
     expect(far.hp).toBe(1000);
     expect(h.vfx.stats.burstNames.get('resonance')).toBe(1);
     expect(h.audio.count('resonance')).toBe(1);
+    expect(h.rule.resonanceCharge).toBe(0);
+    expect(h.rule.resonanceSeq).toBe(1);
     // lockout: still all lit at t=19, no second resonance
     for (const e of foes) {
       e.hp = 1000;
@@ -297,9 +299,31 @@ describe('caves rule: resonance crystals', () => {
     }
     h.rule.update(h.game, 19);
     expect(foes[0]!.hp).toBe(1000);
+    expect(h.rule.resonanceCharge).toBeCloseTo(0.95, 5);
+    expect(h.rule.resonanceSeq).toBe(1);
     // after 20 s the lockout ends and the still-lit crystals answer again
     h.rule.update(h.game, 1.1);
     expect(foes[0]!.hp).toBe(1000 - 26);
+    expect(h.rule.resonanceSeq).toBe(2);
+  });
+
+  it('chimes when the next resonance is ready, only with an enemy about', () => {
+    for (const enemy of [true, false]) {
+      const h = makeCaves();
+      const isl = h.game.isletCenter(1);
+      const foe = dummy(h, 'fernhop', isl.x + 1, isl.z, 1000, 'idle');
+      for (const c of h.rule.crystals.filter((x) => x.islet === 1)) light(h, c.x, c.z);
+      h.rule.update(h.game, 0.01);
+      expect(h.rule.resonanceSeq).toBe(1);
+      h.rule.update(h.game, 19);
+      if (!enemy) foe.state = 'dead';
+      const chimes = h.audio.count('crystalChime');
+      h.rule.update(h.game, 1.1);
+      expect(h.rule.resonanceCharge).toBe(1);
+      expect(h.audio.count('crystalChime') - chimes).toBe(enemy ? 1 : 0);
+      h.rule.update(h.game, 0.1);
+      expect(h.audio.count('crystalChime') - chimes).toBe(enemy ? 1 : 0);
+    }
   });
 
   it('crystals work the same on the boss terrace as in the arenas', () => {
@@ -330,6 +354,8 @@ describe('caves rule: resonance crystals', () => {
     e1.markT = 5;
     hitEnemy(h, target, 'water', 5);
     hitEnemy(h, target, 'earth', 5);
+    expect(h.vfx.stats.burstNames.get('crystalEcho')).toBe(1);
+    const flash = c.flashSeq;
     const comboBefore = h.game.combo;
     const reactionsBefore = h.game.stats.reactions;
     const procsBefore = { ...h.game.boonProcs };
@@ -343,6 +369,7 @@ describe('caves rule: resonance crystals', () => {
     step(h.game, 0.1);
     const echoTargets = [e1, e2, e3].filter((e) => e.hp < 1000);
     expect(echoTargets).toHaveLength(2);
+    expect(c.flashSeq).toBe(flash + 1);
     for (const e of echoTargets) {
       expect(e.hp).toBe(1000 - 20);
       expect(e.mark).toBe('earth');

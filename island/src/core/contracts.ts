@@ -153,6 +153,7 @@ export type VfxName =
   | 'levelUp'
   | 'summon'
   | 'crystalLight' // a resonance crystal wakes
+  | 'crystalEcho' // a lit crystal draws breath before its echo
   | 'resonance' // all four answer, ring across the islet
   | 'rockfall' // stalactite crash, stone chips and dust
   | 'freeze' // frost closes around a body, ice crystals snap outwards
@@ -360,7 +361,14 @@ export interface HudState {
     plates?: { left: number; total: number };
   } | null;
   /** Resonance crystals of the current cave arena or boss fight. */
-  crystals?: { lit: number; total: number } | null;
+  crystals?: {
+    lit: number;
+    total: number;
+    /** How far the next resonance has recharged; 1 is ready. */
+    charge: number;
+    /** Goes up by one with every resonance. */
+    rang: number;
+  } | null;
   tamePrompt: {
     name: string;
     progress: number;

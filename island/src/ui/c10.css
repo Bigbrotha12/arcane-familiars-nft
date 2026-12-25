@@ -1095,6 +1095,7 @@
 
 /* ---- cave crystal pips ---- */
 .crystal-pips {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -1153,6 +1154,26 @@
 }
 .crystal-pips.is-full .crystal-pip.is-lit svg {
   filter: drop-shadow(0 0 5px var(--pip-color, #5eead4));
+}
+.crystal-pips.is-charging .crystal-pip svg {
+  opacity: 0.45;
+  filter: none;
+}
+.crystal-pips.is-charging::before,
+.crystal-pips.is-charging::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -5px;
+  width: 100%;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(203, 213, 225, 0.28);
+}
+.crystal-pips.is-charging::after {
+  background: #5eead4;
+  transform: scaleX(var(--charge, 0));
+  transform-origin: left;
 }
 .af-ui.is-touch .crystal-pips {
   gap: 2px;

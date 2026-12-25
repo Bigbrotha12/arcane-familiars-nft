@@ -397,6 +397,9 @@ export class Effects {
       case 'crystalLight':
         this.crystalLight(x, y, z, opt.radius ?? 9, opt.color);
         break;
+      case 'crystalEcho':
+        this.crystalEcho(x, y, z, opt.color ?? 0x5ff0e2);
+        break;
       case 'resonance':
         this.resonance(x, y, z, opt.radius ?? 6);
         break;
@@ -2406,6 +2409,35 @@ export class Effects {
       h0: 0.4 * k,
       h1: 1.1 * k,
       erodeStart: 0.45,
+      attack: 0.12,
+    });
+  }
+
+  /** One bold floor ring and one around the cluster, both short: it plays on top of a reaction. */
+  crystalEcho(x: number, y: number, z: number, color: number): void {
+    const base = rgb(color);
+    this.shock(x, z, 0.5, 3.4, 0.24, color, 0.42);
+    this.ringBillboard(
+      x,
+      y + 0.5,
+      z,
+      0.5,
+      2.3,
+      COL.white,
+      hdr(mixRGB(base, [1, 1, 1], 0.12), 1.3),
+      hdr(base, 1.2),
+      0.45,
+      0.4,
+      {
+        thin: 0.26,
+      }
+    );
+    this.spark(x, y + 0.7, z, 0, 0, 0, 0.42, 0.5, COL.white, hdr(mixRGB(base, [1, 1, 1], 0.12), 1.3), hdr(base, 1.1), {
+      drag: 0,
+      w1: 1.15,
+      h0: 0.5,
+      h1: 1.15,
+      erodeStart: 0.4,
       attack: 0.12,
     });
   }

@@ -36,6 +36,10 @@ export interface CavesRule extends StageRule {
   readonly lights: WorldLight[];
   readonly curio: CurioView;
   readonly hints: { touched: boolean; echoed: boolean; resonated: boolean };
+  /** How far the next resonance has recharged; 1 is ready. */
+  readonly resonanceCharge: number;
+  /** Goes up by one with every resonance. */
+  readonly resonanceSeq: number;
   onReaction(game: Game, x: number, z: number, element: Element): void;
   onPerfectDodge(game: Game, attackerId: number | null): void;
   onHeavySlam(game: Game, x: number, z: number, friendly?: boolean): void;
@@ -74,6 +78,7 @@ class CavesRuleImpl implements CavesRule {
   private echoes: PendingEcho[] = [];
   private time = 0;
   private resonanceLock = 0;
+  resonanceSeq = 0;
   private heroEchoCd = 0;
   private gameRef: Game | null = null;
 
@@ -118,6 +123,10 @@ class CavesRuleImpl implements CavesRule {
     this.curios.reset();
     this.lights.length = 0;
     game.world.setLights(this.lights);
+  }
+
+  get resonanceCharge(): number {
+    return 1 - this.resonanceLock / RULE_TUNING.crystal.resonanceLockout;
   }
 
   startGateOpen(_game: Game): boolean {
@@ -231,14 +240,24 @@ class CavesRuleImpl implements CavesRule {
       if (dist(cr.x, cr.z, x, z) > c.echoComboRange) continue;
       this.echoCd[i] = c.echoCooldown;
       this.echoes.push({ x: cr.x, z: cr.z, element, due: this.time + c.echoDelay, fromHero: false });
+      cr.flashSeq++;
+      this.echoFlare(game, cr.x, cr.z, element);
     }
     if (game.boons.has('lanternHeart') && this.heroEchoCd <= 0) {
       const h = game.activeHero();
       if (!h.down && dist(h.x, h.z, x, z) <= c.echoComboRange) {
         this.heroEchoCd = c.echoCooldown;
         this.echoes.push({ x: h.x, z: h.z, element, due: this.time + c.echoDelay, fromHero: true });
+        this.echoFlare(game, h.x, h.z, element);
       }
     }
+  }
+
+  /** Draws the eye to where the beams are about to come from. */
+  private echoFlare(game: Game, x: number, z: number, element: Element): void {
+    game.vfx.burst('crystalEcho', { x, y: game.world.heightAt(x, z) + 0.7, z } as never, {
+      color: game.elementColor(element),
+    });
   }
 
   onPerfectDodge(game: Game, attackerId: number | null): void {
@@ -303,6 +322,10 @@ class CavesRuleImpl implements CavesRule {
     }
     if (targets.length === 0) return;
     if (game.islet === 1) this.hints.echoed = true;
+    if (!echo.fromHero) {
+      const source = this.crystals.find((cr) => cr.x === echo.x && cr.z === echo.z);
+      if (source) source.flashSeq++;
+    }
     const color = game.elementColor(echo.element);
     game.vfx.damageNumber(new Vector3(echo.x, game.world.heightAt(echo.x, echo.z) + 0.9, echo.z), 'ECHO', 'reaction');
     for (const e of targets) {
@@ -313,7 +336,7 @@ class CavesRuleImpl implements CavesRule {
         () => from,
         () => to,
         color,
-        0.32,
+        c.echoBeamTime,
         0.6
       );
       damageEnemy(game, e, c.echoDamage, null, 'echo', {
@@ -331,6 +354,7 @@ class CavesRuleImpl implements CavesRule {
   private triggerResonance(game: Game, islet: number): void {
     const c = RULE_TUNING.crystal;
     this.resonanceLock = c.resonanceLockout;
+    this.resonanceSeq++;
     const isl = game.isletCenter(islet);
     if (islet === 1) this.hints.resonated = true;
     game.vfx.damageNumber(new Vector3(isl.x, game.world.heightAt(isl.x, isl.z) + 0.8, isl.z), 'RESONANCE!', 'reaction');
@@ -420,7 +444,8 @@ class CavesRuleImpl implements CavesRule {
   update(game: Game, dt: number): void {
     this.gameRef = game;
     this.time += dt;
-    if (this.resonanceLock > 0) this.resonanceLock = Math.max(0, this.resonanceLock - dt);
+    const recharging = this.resonanceLock > 0;
+    if (recharging) this.resonanceLock = Math.max(0, this.resonanceLock - dt);
     if (this.heroEchoCd > 0) this.heroEchoCd = Math.max(0, this.heroEchoCd - dt);
     const c = RULE_TUNING.crystal;
     for (let i = 0; i < this.crystals.length; i++) {
@@ -438,6 +463,9 @@ class CavesRuleImpl implements CavesRule {
       }
     }
     this.checkResonance(game);
+    if (recharging && this.resonanceLock === 0 && this.hasResonanceTarget(game, game.islet)) {
+      sfx(game, 'crystalChime', hero.x, hero.z, 0.9, 1.5);
+    }
     for (let i = this.echoes.length - 1; i >= 0; i--) {
       const echo = this.echoes[i]!;
       if (this.time < echo.due) continue;
