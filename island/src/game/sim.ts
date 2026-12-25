@@ -189,6 +189,8 @@ export class Game {
   combo = 0;
   comboTimer = 0;
   bestCombo = 0;
+  /** A hit landed harder or softer because of the place. */
+  affinitySeen = false;
   nextCrit = false;
   slowmoT = 0;
   slowmoFactor = 1;

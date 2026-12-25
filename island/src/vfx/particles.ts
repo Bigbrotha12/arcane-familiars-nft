@@ -19,9 +19,14 @@ varying vec4 vParams;
 varying vec4 vExtra;
 void main() {
   vec2 q = position.xy;
-  float c = cos(iRot);
-  float s = sin(iRot);
-  vec2 r = vec2(q.x * c - q.y * s, q.x * s + q.y * c) * iSize;
+  // Most effects turn the shape inside its upright box; ALIGNED turns the whole box, so long shapes point somewhere.
+  bool aligned = iRot > 500.0;
+  float rot = aligned ? iRot - 1000.0 : iRot;
+  float c = cos(rot);
+  float s = sin(rot);
+  vec2 k = aligned ? q * iSize : q;
+  vec2 r = vec2(k.x * c - k.y * s, k.x * s + k.y * c);
+  if (!aligned) r *= iSize;
   vec4 mv = modelViewMatrix * vec4(iPos, 1.0);
   mv.xy += r;
   gl_Position = projectionMatrix * mv;
@@ -51,6 +56,9 @@ void main() {
 }
 `;
 
+/** Added to a rotation to mark it as aligned; the vertex shader takes it off again. */
+const ALIGNED = 1000;
+
 export interface SpawnCfg {
   shape: number;
   x: number;
@@ -69,6 +77,8 @@ export interface SpawnCfg {
   w1?: number;
   h1?: number;
   rot?: number;
+  /** Turns the sized box and not just the shape inside it, for long shapes that fly along their axis. */
+  aligned?: boolean;
   spin?: number;
   a: RGB;
   b: RGB;
@@ -261,7 +271,7 @@ export class Particles {
     p.h0 = cfg.h0;
     p.w1 = cfg.w1 ?? cfg.w0;
     p.h1 = cfg.h1 ?? cfg.h0;
-    p.rot = cfg.rot ?? 0;
+    p.rot = (cfg.rot ?? 0) + (cfg.aligned ? ALIGNED : 0);
     p.spin = cfg.spin ?? 0;
     p.a = cfg.a;
     p.b = cfg.b;

@@ -1,8 +1,10 @@
-import type { PlayableId } from '../core/contracts.ts';
+import { STAGE_AFFINITY } from '../core/affinity.ts';
+import type { PlayableId, StageId } from '../core/contracts.ts';
 import { PLAYABLES, STARTER_ORDER, elementInfo } from './data.ts';
 import { emblemMarkup, gemMarkup, icon } from './icons.ts';
 import { keysFor, type KeyMode } from './keys.ts';
 import { LESSON_ORDER, REACTIONS, lessonContent, reactionFormula, reactionsForTeam } from './lessons.ts';
+import { STAGE_SEQUENCE } from './stage-meta.ts';
 
 function caps(labels: string[]): string {
   return labels.map((l) => `<kbd class="keycap${l.length > 2 ? ' wide' : ''}">${l}</kbd>`).join('');
@@ -13,6 +15,11 @@ export function guideBackButtonMarkup(): string {
     <span class="btn-ico guide-back-ico">${icon('arrowRight')}</span><span>Back</span>
   </button>`;
 }
+
+const AFFINITY_LINE = STAGE_SEQUENCE.flatMap((s) => {
+  const rule = STAGE_AFFINITY[s.id as StageId];
+  return rule ? [`${s.name}: ${elementInfo(rule.strong).label} ▲, ${elementInfo(rule.soft).label} ▼.`] : [];
+}).join(' ');
 
 function reactionRowMarkup(r: (typeof REACTIONS)[number], teamHas: boolean): string {
   const f = reactionFormula(r);
@@ -95,6 +102,7 @@ export function guideMarkup(mode: KeyMode, team: PlayableId[] = STARTER_ORDER): 
         <h2 class="guide-section-title">${icon('flame')} Element reactions</h2>
         <div class="guide-reactions">${reactions}</div>
         <p class="guide-gem-note">${gemMarkup(null, 'guide-note-gem')} The gem above an enemy’s bar shows the element left on it. Hit with a different element to react. Wind and Earth add Gale and Bloom to any team that mixes them in.</p>
+        <p class="guide-gem-note" data-testid="guide-affinity">${icon('sparkle')} Some places favour an element. An arrow after a number shows it: ▲ hits harder, ▼ hits softer. ${AFFINITY_LINE} Combos always hit in full.</p>
         <p class="guide-aim-note">${icon('crosshair')} ${aimLine}</p>
       </section>
       <section class="guide-col guide-col-right">

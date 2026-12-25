@@ -54,6 +54,7 @@ describe('team selection flow', () => {
     expect(h.ui.teamSelectCalls).toBe(1);
     expect(h.ui.teamSelectOptions[0]).toEqual({
       unlocked: ['fernhop'],
+      stage: 'meadow',
       team: ['cinderKit', 'cometPup', 'rippleDrake'],
     });
     expect(h.run.mode).toBe('title'); // waiting on the team screen

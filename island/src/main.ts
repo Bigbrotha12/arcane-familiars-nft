@@ -40,6 +40,7 @@ import { isPlayableTeam, isStageId, loadSave } from './game/save.ts';
 import { isStageReleased, releasedNextStage, stageById } from './game/stages/index.ts';
 import { wrapAngle } from './game/util.ts';
 import { allyColor, allyHoverY } from './game/assist.ts';
+import { burstPool, getEmberRule, hardenPool } from './game/ember/shared.ts';
 import { damageEnemy, damageHero, downHero, reviveLongestDown } from './game/combat.ts';
 import { purifyEnemy } from './game/heroes.ts';
 import { TitleScene, selectTitleArea } from './game/title-scene.ts';
@@ -1734,6 +1735,14 @@ async function boot(): Promise<void> {
         h.x = h.prevX = x;
         h.z = h.prevZ = z;
         h.vx = h.vz = 0;
+      },
+      debugGlass(index: number, step: 'harden' | 'burst'): { x: number; z: number; r: number } | null {
+        const g = run?.game;
+        if (!g) return null;
+        if (step === 'harden') hardenPool(g, index);
+        else burstPool(g, index);
+        const pool = getEmberRule(g)?.pools?.[index];
+        return pool ? { x: pool.x, z: pool.z, r: pool.r } : null;
       },
       debugReviveScene(): string {
         const g = run?.game;

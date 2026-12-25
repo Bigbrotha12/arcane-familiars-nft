@@ -5,7 +5,7 @@ import type { EnemyState, HeroState } from '../entities.ts';
 import type { Game } from '../sim.ts';
 import type { StageRule } from '../stages/types.ts';
 import { TUNING } from '../tuning.ts';
-import { damageEnemy, sfx, staggerEnemy } from '../combat.ts';
+import { damageEnemy, enemyHitPos, sfx, staggerEnemy } from '../combat.ts';
 import { clamp, dist } from '../util.ts';
 import { Curios } from '../curios.ts';
 import type { CurioKindDef, CurioSpot, CurioView } from '../curios.ts';
@@ -269,7 +269,7 @@ class EmberRuleImpl implements EmberRule, SurgeHost {
     if (p.islet > 0) this.arenaShattered++;
     const y = game.world.heightAt(p.x, p.z);
     this.tmpPos.set(p.x, y + 0.3, p.z);
-    game.vfx.burst('crystalLight', this.tmpPos, { radius: this.burstRadius(game), color: 0xe6ffff });
+    game.vfx.burst('glassBurst', this.tmpPos, { radius: this.burstRadius(game) });
     sfx(game, 'glassShatter', p.x, p.z, 0.9, 1);
     this.emit(game, 'glassBurst', p.x, p.z);
     this.burstDamage(game, p);
@@ -292,14 +292,18 @@ class EmberRuleImpl implements EmberRule, SurgeHost {
     for (let i = game.enemies.length - 1; i >= 0; i--) {
       const e = game.enemies[i]!;
       if (!e || e.state === 'dead' || e.state === 'purified' || e.graceT > 0) continue;
+      const reach = dist(e.x, e.z, p.x, p.z);
+      if (reach > radius + (e.isBoss ? e.radius : 0)) continue;
+      game.vfx.burst('glassShard', enemyHitPos(game, e, this.tmpPos), {
+        dir: Math.atan2(e.x - p.x, e.z - p.z),
+        radius: reach,
+      });
       if (e.isBoss) continue;
-      if (dist(e.x, e.z, p.x, p.z) > radius) continue;
       const floor = e.maxHp * threshold;
       const amount = Math.min(g.burstDamage, Math.max(0, e.hp - floor));
       if (amount > 0) {
         damageEnemy(game, e, amount, null, 'glassBurst', {
           stagger: g.burstStagger,
-          silentSound: true,
           silentDeath: true,
           suppressBoon: true,
         });

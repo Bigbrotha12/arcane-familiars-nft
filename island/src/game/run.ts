@@ -1,3 +1,4 @@
+import { STAGE_AFFINITY } from '../core/affinity.ts';
 import { Vector3 } from 'three';
 import type {
   AudioSystem,
@@ -102,6 +103,7 @@ interface HudHeroObj {
 
 /** Kept with the seen story cards. */
 const DOTS_TIP = 'tip:ability-dots';
+const AFFINITY_TIP = 'tip:affinity-';
 const REPLACE_TIP = 'tip:friend-replaced';
 
 export class RunFlow {
@@ -500,7 +502,7 @@ export class RunFlow {
           this.enterTitle();
           return;
         }
-        const team = await this.chooseTeam();
+        const team = await this.chooseTeam(picked);
         if (team === undefined || this.gen !== gen || this.mode !== 'title') return;
         if (team) {
           this.startRun({ islet: 0, team, stage: picked });
@@ -554,7 +556,7 @@ export class RunFlow {
   }
 
   /** The picked team, null for "back to title", undefined when the flow moved on meanwhile. */
-  private async chooseTeam(): Promise<PlayableId[] | null | undefined> {
+  private async chooseTeam(stage: StageId): Promise<PlayableId[] | null | undefined> {
     const { ui, save } = this.deps;
     const gen = this.gen;
     const remembered = validTeamForUnlocked(save.team, save.tamed);
@@ -566,7 +568,9 @@ export class RunFlow {
       if (isStageUnlocked(save, def.id)) unlockedStages.push(def.id);
     }
     const options =
-      unlockedStages.length > 0 ? { unlocked, team: remembered, unlockedStages } : { unlocked, team: remembered };
+      unlockedStages.length > 0
+        ? { unlocked, team: remembered, stage, unlockedStages }
+        : { unlocked, team: remembered, stage };
     const pick = await this.guard(ui.showTeamSelect(options));
     if (!pick.ok || this.gen !== gen) return undefined;
     if (!pick.value) return null;
@@ -1168,8 +1172,9 @@ export class RunFlow {
     if (!res.ok || this.gen !== gen) return;
     if (res.value === 'next' && nextStage) {
       let team = this.team.slice();
-      if (home && !this.autopilot) {
-        const picked = await this.chooseTeam();
+      // Each place favours another element, so the team is asked for again.
+      if (!this.autopilot) {
+        const picked = await this.chooseTeam(nextStage);
         if (picked === undefined || this.gen !== gen) return;
         if (!picked) {
           this.enterTitle();
@@ -1185,7 +1190,7 @@ export class RunFlow {
       return;
     }
     // A new unlock is offered right away instead of hiding behind the title screen.
-    const team = home && !this.autopilot ? await this.chooseTeam() : this.team.slice();
+    const team = home && !this.autopilot ? await this.chooseTeam(this.stageId) : this.team.slice();
     if (team === undefined || this.gen !== gen) return;
     if (team) this.startRun({ islet: 0, team });
     else this.enterTitle();
@@ -1288,6 +1293,7 @@ export class RunFlow {
     }
     if (this.noticeText !== null) return this.noticeText;
     this.offerDotsTip(game);
+    this.offerAffinityTip(game);
     const bossHint = this.bossWalkHint(game);
     if (bossHint !== null) return bossHint;
     const crownHint = this.bossCrownHint(game, realDt);
@@ -1330,6 +1336,19 @@ export class RunFlow {
       this.queueNotice('Dots above a portrait are its abilities: bright is ready, dark is recharging', 7);
       return;
     }
+  }
+
+  /** Once per player and place, when the first number with an arrow shows. */
+  private offerAffinityTip(game: Game): void {
+    if (this.autopilot || !game.affinitySeen || game.mode !== 'playing') return;
+    const rule = STAGE_AFFINITY[this.stageId];
+    const tip = `${AFFINITY_TIP}${this.stageId}`;
+    if (!rule || this.deps.save.storySeen.includes(tip)) return;
+    markStorySeen(this.deps.save, tip);
+    this.queueNotice(
+      `In ${this.stageDef.name}, ${rule.strong} hits harder ▲ and ${rule.soft} hits softer ▼. Combos always hit in full`,
+      7
+    );
   }
 
   private ruleHint(game: Game, realDt: number): string | null {

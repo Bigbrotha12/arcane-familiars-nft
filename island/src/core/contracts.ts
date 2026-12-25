@@ -156,6 +156,8 @@ export type VfxName =
   | 'rockfall' // stalactite crash, stone chips and dust
   | 'freeze' // frost closes around a body, ice crystals snap outwards
   | 'iceShatter' // a block bursts into chunks and glitter
+  | 'glassBurst' // hardened lava bursts, splinters skim out to its reach
+  | 'glassShard' // splinters fly along `dir` over `radius` metres and strike the position
   | 'snowPuff'; // soft powder kicked up by slides, dives and landings
 
 export interface VfxOptions {
@@ -188,7 +190,11 @@ export interface VfxSystem {
   telegraph(shape: TelegraphShape, hostile: boolean, color?: number): TelegraphView;
   /** Glow line between two moving points (taming tether, prism chains). */
   beam(from: () => Vector3, to: () => Vector3, color: number, seconds: number, width?: number): void;
-  damageNumber(position: Vector3, text: string, style: 'normal' | 'crit' | 'reaction' | 'heal' | 'hurt'): void;
+  damageNumber(
+    position: Vector3,
+    text: string,
+    style: 'normal' | 'crit' | 'strong' | 'soft' | 'reaction' | 'heal' | 'hurt'
+  ): void;
   update(dt: number, camera: PerspectiveCamera): void;
 }
 
@@ -466,7 +472,7 @@ export interface UiSystem {
     tutorialDone: boolean;
   }): Promise<'play' | 'tutorial'>;
   /** Pick three different familiars. Shown only when something is unlocked. Resolves null when the player goes back to the title. */
-  showTeamSelect(options: { unlocked: WildId[]; team: PlayableId[] }): Promise<PlayableId[] | null>;
+  showTeamSelect(options: { unlocked: WildId[]; team: PlayableId[]; stage?: StageId }): Promise<PlayableId[] | null>;
   /** Tutorial panel for the current step, or null to hide it. onTutorialSkip fires from its skip button. */
   tutorial(view: TutorialView | null): void;
   onTutorialSkip: (() => void) | null;

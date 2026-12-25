@@ -7,6 +7,7 @@ import { QUEEN_TUNING } from '../game/frost/tuning-enemies.ts';
 import { CURIO_PROMPTS as FROST_CURIOS, RULE_TUNING as FROST } from '../game/frost/tuning-rule.ts';
 import type { StageDef } from '../game/stages/types.ts';
 import { TUNING } from '../game/tuning.ts';
+import { AFFINITY_FACTOR, STAGE_AFFINITY } from '../core/affinity.ts';
 import { outlineHeight } from './heights.ts';
 import { degrees, fact, measure, path, percent, say } from './shapes.ts';
 import type { Diagram, GuardianPage, Mark, PlacePage } from './types.ts';
@@ -46,6 +47,19 @@ const RULE_PICKUPS = {
     fact('Heart', TUNING.crystals.healDrop, 'health'),
     fact('Spark', TUNING.crystals.moteCooldown, 's', 'off both cooldowns'),
   ],
+};
+
+const elementRule = (stage: StageId, title: string, why: string) => {
+  const rule = STAGE_AFFINITY[stage]!;
+  const name = (el: string): string => el.charAt(0).toUpperCase() + el.slice(1);
+  return {
+    title,
+    text: `${why} The guardian follows the same rule. An arrow after a damage number shows it. Combos, tamed friends and the place itself always hit in full.`,
+    facts: [
+      fact(name(rule.strong), more(AFFINITY_FACTOR.strong), '%', 'more damage'),
+      fact(name(rule.soft), percent(1 - AFFINITY_FACTOR.soft), '%', 'less damage'),
+    ],
+  };
 };
 
 type Notes = Pick<PlacePage, 'short' | 'intro' | 'rules' | 'curios'>;
@@ -100,6 +114,11 @@ export const PLACE_NOTES: Record<StageId, Notes> = {
           fact('Circle', CAVES.stalactite.radius, 'm', 'radius'),
         ],
       },
+      elementRule(
+        'caves',
+        'Light against the dark',
+        'What lives down here has forgotten the light, so it stings. Earth is all they know, and they shrug it off.'
+      ),
     ],
     curios: [
       {
@@ -152,6 +171,11 @@ export const PLACE_NOTES: Record<StageId, Notes> = {
         text: 'Enemies walk around lava, but a good shove sends them in. Foxfire and Basaltusk do not mind the heat.',
         facts: [fact('Falling in', EMBER.pool.knockInDamage, 'damage', 'once, then they hop out')],
       },
+      elementRule(
+        'ember',
+        'Used to the heat',
+        'Everyone in the hollow is used to fire and barely feels it. Water is another matter.'
+      ),
       RULE_PICKUPS,
     ],
     curios: [
@@ -197,6 +221,11 @@ export const PLACE_NOTES: Record<StageId, Notes> = {
           fact('Pushes at', FROST.sigh.pushSpeed, 'm/s'),
         ],
       },
+      elementRule(
+        'frost',
+        'Used to the cold',
+        'Thick coats and frozen feathers keep water out. Fire goes straight through.'
+      ),
       RULE_PICKUPS,
     ],
     curios: [

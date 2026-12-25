@@ -1,9 +1,11 @@
 import type { PlayableId, StageId, WildId } from '../core/contracts.ts';
+import { STAGE_AFFINITY, affinityOf } from '../core/affinity.ts';
 import { PLAYABLES, PLAYABLE_ORDER, elementInfo, visiblePlayableOrder } from './data.ts';
 import { createPadListener } from './gamepad.ts';
 import { emblemMarkup, gemMarkup, icon } from './icons.ts';
 import { reactionFormula, reactionsForTeam } from './lessons.ts';
 import { isKeyMode, keysFor, type KeyMode } from './keys.ts';
+import { stageDisplayName } from './stage-meta.ts';
 import {
   assignSlot,
   canStart,
@@ -48,6 +50,7 @@ export class TeamSelectScreen {
   private resolve: ((team: PlayableId[] | null) => void) | null = null;
   private stopPad: (() => void) | null = null;
   private keyHandler: ((e: KeyboardEvent) => void) | null = null;
+  private stage: StageId | null = null;
   private hideTimer = 0;
 
   constructor() {
@@ -65,7 +68,7 @@ export class TeamSelectScreen {
             <span class="team-card-title">
               <span class="team-name-row">
                 <strong class="team-name">${h.name}</strong>
-                <span class="team-el-pill">${emblemMarkup(h.element, 'team-el-emblem')}${el.label}</span>
+                <span class="team-el-pill">${emblemMarkup(h.element, 'team-el-emblem')}${el.label}<span class="team-affinity" hidden></span></span>
               </span>
               <span class="team-role">${h.role}</span>
               <span class="team-stats">
@@ -112,7 +115,7 @@ export class TeamSelectScreen {
           <div class="team-title-wrap">
             <span class="team-kicker">Before the run</span>
             <h1 class="team-heading" id="team-heading">Choose Your Team</h1>
-            <p class="team-sub">Pick three different familiars for this run</p>
+            <p class="team-sub" data-testid="team-sub"></p>
           </div>
           <div class="team-head-count"><span class="team-pick-count">0 / 3</span></div>
         </header>
@@ -175,6 +178,7 @@ export class TeamSelectScreen {
   show(options: {
     unlocked: WildId[];
     team: PlayableId[];
+    stage?: StageId;
     unlockedStages?: readonly StageId[];
   }): Promise<PlayableId[] | null> {
     if (this.resolve) this.cancel();
@@ -189,6 +193,7 @@ export class TeamSelectScreen {
     grid?.classList.toggle('is-many', this.visible.length > 6);
     grid?.classList.toggle('is-dozen', this.visible.length > 9);
     grid?.classList.toggle('is-fifteen', this.visible.length > 12);
+    this.showAffinity(options.stage ?? null);
     this.selection = makeSelection(options.team ?? [], this.unlocked);
     this.layer.hidden = false;
     this.layer.classList.remove('is-leaving');
@@ -251,6 +256,29 @@ export class TeamSelectScreen {
     return new Promise<PlayableId[] | null>((resolve) => {
       this.resolve = resolve;
     });
+  }
+
+  private showAffinity(stage: StageId | null): void {
+    this.stage = stage;
+    const rule = stage ? STAGE_AFFINITY[stage] : null;
+    const sub = this.layer.querySelector('.team-sub') as HTMLElement;
+    sub.innerHTML =
+      stage && rule
+        ? `In ${stageDisplayName(stage)}: <b class="is-strong">${elementInfo(rule.strong).label} hits harder ▲</b> <b class="is-soft">${elementInfo(rule.soft).label} hits softer ▼</b>`
+        : 'Pick three different familiars for this run';
+    for (const [id, card] of this.cards) {
+      const hit = affinityOf(stage, PLAYABLES[id].element);
+      const arrow = card.querySelector('.team-affinity') as HTMLElement;
+      arrow.hidden = hit === null;
+      arrow.textContent = hit === 'strong' ? '▲' : hit === 'soft' ? '▼' : '';
+      arrow.classList.toggle('is-strong', hit === 'strong');
+      arrow.classList.toggle('is-soft', hit === 'soft');
+    }
+  }
+
+  private affinityLabel(id: PlayableId): string {
+    const hit = affinityOf(this.stage, PLAYABLES[id].element);
+    return hit === 'strong' ? ' Hits harder here.' : hit === 'soft' ? ' Hits softer here.' : '';
   }
 
   private focusableKeys(): string[] {
@@ -370,7 +398,7 @@ export class TeamSelectScreen {
         : slot >= 0
           ? `${h.name}, in team slot ${slot + 1}. ${elementInfo(h.element).label} ${h.role}, ${h.hp} HP. Attack: ${h.attack} Abilities: ${h.q.name}, ${h.e.name}. ${this.keyMode === 'touch' ? 'Tap again to remove.' : 'Press Enter to remove.'}`
           : `${h.name}, ${elementInfo(h.element).label} ${h.role}, ${h.hp} HP, speed ${h.speed.toFixed(1)}. Attack: ${h.attack} Abilities: ${h.q.name}: ${h.q.desc} ${h.e.name}: ${h.e.desc}. ${this.keyMode === 'touch' ? 'Tap to add to team.' : 'Press Enter to add to team.'}`;
-      btn.setAttribute('aria-label', label);
+      btn.setAttribute('aria-label', label + (unlocked ? this.affinityLabel(id) : ''));
 
       btn.dataset.slot = unlocked && slot >= 0 ? String(slot + 1) : '';
       btn.dataset.locked = unlocked ? '0' : '1';

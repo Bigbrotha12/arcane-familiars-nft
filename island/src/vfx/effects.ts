@@ -406,6 +406,12 @@ export class Effects {
       case 'iceShatter':
         this.iceShatter(x, y, z, opt.radius ?? 1.6);
         break;
+      case 'glassBurst':
+        this.glassBurst(x, y, z, opt.radius ?? 5);
+        break;
+      case 'glassShard':
+        this.glassShard(x, y, z, opt.dir ?? 0, opt.radius ?? 3);
+        break;
       case 'snowPuff':
         this.snowPuff(x, y, z, opt.radius ?? 1.2);
         break;
@@ -2773,6 +2779,187 @@ export class Effects {
         COL.frostBlue,
         { drag: 1.4, ay: -11, erodeStart: 0.45 }
       );
+    }
+  }
+
+  glassBurst(x: number, y: number, z: number, radius: number): void {
+    // Splinters skim out to the edge of the blast, so its reach can be read from them.
+    const count = 20;
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + this.r(-0.12, 0.12);
+      const life = this.r(0.34, 0.46);
+      const speed = (radius * this.r(0.72, 0.98)) / life;
+      const size = this.r(0.16, 0.26);
+      const dx = Math.sin(a);
+      const dz = Math.cos(a);
+      this.c.particles.spawn({
+        shape: SHAPE_SHARD,
+        x: x + dx * 0.3,
+        y: y + this.r(0.15, 0.4),
+        z: z + dz * 0.3,
+        vx: dx * speed,
+        vy: this.r(1.4, 2.8),
+        vz: dz * speed,
+        ay: -9,
+        life,
+        w0: size * 0.75,
+        h0: size * 2.6,
+        w1: size * 0.5,
+        h1: size * 1.7,
+        rot: Math.atan2(-dz * 0.72, dx) - Math.PI / 2,
+        aligned: true,
+        a: COL.frostWhite,
+        b: COL.frostCyan,
+        c: COL.frostBlue,
+        erodeStart: 0.74,
+        erodeMax: 1.15,
+        attack: 0.1,
+      });
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = this.r(0, Math.PI * 2);
+      const d = this.r(0.2, 1.2);
+      const w = this.r(0.16, 0.3);
+      this.c.particles.spawn({
+        shape: SHAPE_CHUNK,
+        x: x + Math.sin(a) * d,
+        y: y + this.r(0.1, 0.4),
+        z: z + Math.cos(a) * d,
+        vx: Math.sin(a) * this.r(1.5, 4),
+        vy: this.r(4.5, 7.5),
+        vz: Math.cos(a) * this.r(1.5, 4),
+        ay: -16,
+        life: this.r(0.55, 0.85),
+        w0: w,
+        h0: w,
+        w1: w * 0.85,
+        h1: w * 0.85,
+        rot: this.r(0, Math.PI * 2),
+        spin: this.r(-7, 7),
+        a: COL.frostWhite,
+        b: COL.frostCyan,
+        c: COL.frostBlue,
+        erodeStart: 0.76,
+        erodeMax: 1.1,
+        attack: 0.12,
+      });
+    }
+  }
+
+  /** Ends at (x, y, z): a volley from the broken glass, then a crack of light and splinters on the body. */
+  glassShard(x: number, y: number, z: number, dir: number, distance: number): void {
+    const dx = Math.sin(dir);
+    const dz = Math.cos(dir);
+    const flight = 0.1 + Math.min(8, distance) * 0.026;
+    const rot = Math.atan2(-dz * 0.72, dx);
+    const speed = distance / flight;
+    for (let i = 0; i < 3; i++) {
+      const side = (i - 1) * 0.34;
+      const delay = i * 0.028;
+      const size = i === 1 ? 0.34 : 0.26;
+      const sx = x - dx * distance + dz * side;
+      const sz = z - dz * distance - dx * side;
+      const vx = dx * speed - (dz * side) / flight;
+      const vz = dz * speed + (dx * side) / flight;
+      const drop = 14;
+      const vy = 0.5 / flight + (drop * flight) / 2;
+      this.c.particles.spawn({
+        shape: SHAPE_SHARD,
+        x: sx,
+        y: y - 0.5,
+        z: sz,
+        vx,
+        vy,
+        vz,
+        ay: -drop,
+        life: flight,
+        w0: size,
+        h0: size * 3.4,
+        w1: size,
+        h1: size * 3.1,
+        rot: rot - Math.PI / 2,
+        aligned: true,
+        a: COL.white,
+        b: COL.frostWhite,
+        c: COL.frostCyan,
+        erodeStart: 0.96,
+        erodeMax: 1.0,
+        attack: 0.04,
+        delay,
+      });
+      const tail = Math.min(2.6, 0.8 + distance * 0.32);
+      this.c.particles.spawn({
+        shape: SHAPE_RAY,
+        x: sx - dx * tail * 0.4,
+        y: y - 0.5,
+        z: sz - dz * tail * 0.4,
+        vx,
+        vy,
+        vz,
+        ay: -drop,
+        life: flight,
+        w0: tail,
+        h0: 0.2,
+        w1: tail,
+        h1: 0.12,
+        rot,
+        aligned: true,
+        a: COL.white,
+        b: COL.frostWhite,
+        c: COL.frostCyan,
+        erodeStart: 0.8,
+        erodeMax: 1.0,
+        attack: 0.05,
+        delay,
+      });
+    }
+    this.c.particles.spawn({
+      shape: SHAPE_STAR,
+      x,
+      y,
+      z,
+      life: 0.16,
+      w0: 0.5,
+      h0: 0.5,
+      w1: 1.0,
+      h1: 1.0,
+      rot: this.r(0, 1),
+      a: COL.white,
+      b: COL.frostWhite,
+      c: COL.frostCyan,
+      erodeStart: 0.4,
+      erodeMax: 1.2,
+      attack: 0.05,
+      delay: flight,
+    });
+    for (let i = 0; i < 9; i++) {
+      const a = dir + this.r(-1.3, 1.3);
+      const w = this.r(0.1, 0.2);
+      this.c.particles.spawn({
+        shape: SHAPE_SHARD,
+        x,
+        y,
+        z,
+        vx: Math.sin(a) * this.r(2, 5),
+        vy: this.r(1.5, 5),
+        vz: Math.cos(a) * this.r(2, 5),
+        ay: -13,
+        drag: 0.6,
+        life: this.r(0.36, 0.6),
+        w0: w,
+        h0: w * 1.9,
+        w1: w * 0.7,
+        h1: w * 1.3,
+        rot: this.r(0, Math.PI * 2),
+        spin: this.r(-9, 9),
+        a: COL.frostWhite,
+        b: COL.frostCyan,
+        c: COL.frostBlue,
+        erodeStart: 0.6,
+        erodeMax: 1.15,
+        attack: 0.08,
+        delay: flight,
+      });
     }
   }
 

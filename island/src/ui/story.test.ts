@@ -1,26 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { StoryCard } from '../core/contracts.ts';
 import {
-  STORY_INPUT_GUARD_MS,
-  STORY_MIN_LINE_MS,
-  STORY_MS_PER_LETTER,
   StoryCursor,
+  storyGuardMs,
   storyHintText,
   storyKeyIgnored,
-  storyLineDuration,
   storyLines,
   storyPortraitSrc,
 } from './story-logic.ts';
 
 describe('story timing and advancing', () => {
-  it('keeps short lines for the 2.6 s floor and scales longer lines at 70 ms a letter', () => {
-    expect(STORY_MS_PER_LETTER).toBe(70);
-    expect(storyLineDuration('Hello.')).toBe(STORY_MIN_LINE_MS);
-    const line = 'x'.repeat(60);
-    expect(storyLineDuration(line)).toBe(Math.max(STORY_MIN_LINE_MS, 60 * STORY_MS_PER_LETTER));
-    expect(storyLineDuration(line)).toBeGreaterThan(STORY_MIN_LINE_MS);
-  });
-
   it('leaves modifier keys, function keys and browser shortcuts to the browser', () => {
     for (const key of ['Shift', 'Control', 'Alt', 'Meta', 'F1', 'F5', 'F12']) {
       expect(storyKeyIgnored({ key })).toBe(true);
@@ -28,15 +17,20 @@ describe('story timing and advancing', () => {
     expect(storyKeyIgnored({ key: 'r', ctrlKey: true })).toBe(true);
     expect(storyKeyIgnored({ key: 'r', metaKey: true })).toBe(true);
     expect(storyKeyIgnored({ key: 'ArrowLeft', altKey: true })).toBe(true);
-    expect(storyKeyIgnored({ key: 'ArrowLeft' })).toBe(false);
+    expect(storyKeyIgnored({ key: 'ArrowLeft' })).toBe(true);
     expect(storyKeyIgnored({ key: 'Enter' })).toBe(false);
     expect(storyKeyIgnored({ key: 'Escape' })).toBe(false);
     expect(storyKeyIgnored({ key: 'Tab', shiftKey: true })).toBe(true);
-    expect(storyKeyIgnored({ key: 'a' })).toBe(false);
+    expect(storyKeyIgnored({ key: 'a' })).toBe(true);
+    expect(storyKeyIgnored({ key: 'W' })).toBe(true);
+    expect(storyKeyIgnored({ key: ' ' })).toBe(false);
+    expect(storyKeyIgnored({ key: 'j' })).toBe(false);
   });
 
-  it('guards the first 350 ms of input', () => {
-    expect(STORY_INPUT_GUARD_MS).toBe(350);
+  it('ignores presses longest when a guardian speaks right after the fight', () => {
+    expect(storyGuardMs('speech')).toBeGreaterThanOrEqual(1000);
+    expect(storyGuardMs('opening')).toBeLessThan(storyGuardMs('speech'));
+    expect(storyGuardMs('line')).toBeGreaterThan(160);
   });
 
   it('walks lines one at a time and finishes on the last', () => {
@@ -67,7 +61,7 @@ describe('story timing and advancing', () => {
 
   it('follows keyboard and touch hints', () => {
     expect(storyHintText('keyboard').skip).toContain('Esc');
-    expect(storyHintText('keyboard').next).toContain('key');
+    expect(storyHintText('keyboard').next).toContain('Space');
     expect(storyHintText('touch').next).toContain('Tap');
     expect(storyHintText('touch').skip).toBe('Skip');
   });
