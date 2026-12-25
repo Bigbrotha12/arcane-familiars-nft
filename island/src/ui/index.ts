@@ -220,6 +220,13 @@ export function createUi(root: HTMLElement): UiWithControls {
       stageMap.cancel();
       return boon.choose(choices);
     },
+    chooseFriend(wilds: WildId[]): Promise<string> {
+      hud.show(false);
+      hint.show(null);
+      story.cancel();
+      stageMap.cancel();
+      return boon.chooseFriend(wilds);
+    },
     banner(titleText: string, subtitle: string, tone: 'arena' | 'clear' | 'boss' | 'tame' | 'combo'): void {
       banner.show(titleText, subtitle, tone);
     },

@@ -89,7 +89,7 @@ export class TeamSelectScreen {
               <span class="team-ab-text"><strong>${h.e.name}</strong><span>${h.e.desc}</span></span>
             </span>
           </span>
-          <span class="team-locked-msg">${icon('lock')} <span>Tame a ${h.name} to unlock</span></span>
+          <span class="team-locked-msg">${icon('lock')} <span>Bring a ${h.name} home to unlock</span></span>
         </span>
       </button>`;
     }).join('');
@@ -366,7 +366,7 @@ export class TeamSelectScreen {
       const badge = btn.querySelector('.team-badge') as HTMLElement;
       badge.textContent = slot >= 0 && unlocked ? String(slot + 1) : '';
       const label = !unlocked
-        ? `${h.name}, locked. Tame a ${h.name} to unlock.`
+        ? `${h.name}, locked. Bring a ${h.name} home to unlock.`
         : slot >= 0
           ? `${h.name}, in team slot ${slot + 1}. ${elementInfo(h.element).label} ${h.role}, ${h.hp} HP. Attack: ${h.attack} Abilities: ${h.q.name}, ${h.e.name}. ${this.keyMode === 'touch' ? 'Tap again to remove.' : 'Press Enter to remove.'}`
           : `${h.name}, ${elementInfo(h.element).label} ${h.role}, ${h.hp} HP, speed ${h.speed.toFixed(1)}. Attack: ${h.attack} Abilities: ${h.q.name}: ${h.q.desc} ${h.e.name}: ${h.e.desc}. ${this.keyMode === 'touch' ? 'Tap to add to team.' : 'Press Enter to add to team.'}`;

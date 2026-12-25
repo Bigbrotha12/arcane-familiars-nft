@@ -116,7 +116,7 @@ function Familiars(): JSX.Element {
         </h2>
         <p className="mt-sm max-w-[60ch] font-body text-base leading-relaxed text-text-secondary">
           Cinder Kit, Comet Pup and Ripple Drake are yours from the start. Weaken a wild familiar until it wavers, hold
-          F beside it, and it joins you.
+          F beside it, and it fights at your side.
         </p>
 
         <h3 className="mt-xl font-display text-[1.35rem] font-semibold leading-tight text-text-primary">
@@ -131,7 +131,8 @@ function Familiars(): JSX.Element {
         <div className="mt-2xl rounded-lg bg-surface-secondary p-md sm:p-lg">
           <h3 className="font-display text-[1.35rem] font-semibold leading-tight text-text-primary">Tame to unlock</h3>
           <p className="mt-xs max-w-[60ch] font-body text-sm leading-relaxed text-text-secondary">
-            Three wild familiars live on the blighted islets. Tame them and you can pick them for your team.
+            Three wild familiars live on the blighted islets. The new friend at your side when a run ends comes home
+            with you, and you can pick it for your team.
           </p>
           <div className="mt-md grid gap-md">
             {WILD_FAMILIARS.map((familiar) => (

@@ -427,6 +427,10 @@ if (screen === 'gate') {
   window.setTimeout(() => {
     (document.querySelector('[data-testid="pause-guide"]') as HTMLButtonElement | null)?.click();
   }, 40);
+} else if (screen === 'friend') {
+  void ui.chooseFriend(parseWildList(params.get('wilds') ?? 'fernhop,zephyrPip')).then((id) => {
+    w.__friend = id;
+  });
 } else if (screen === 'summary') {
   const lost = Boolean(params.get('lost'));
   const stageRaw = params.get('stage');
@@ -448,6 +452,8 @@ if (screen === 'gate') {
     nextStage,
     ...(summaryTamed ? { tamed: summaryTamed } : {}),
   };
+  if (params.has('released')) s.released = parseWildList(params.get('released') ?? '');
+  if (params.has('unlocked')) s.unlocked = parseWildList(params.get('unlocked') ?? '');
   w.__summary = s;
   ui.showSummary(s).then((a) => {
     w.__lastSummary = a;

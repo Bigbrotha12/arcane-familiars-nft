@@ -522,6 +522,7 @@ describe('combos, curios and summary flow', () => {
     h.run.startRun({ stage: 'meadow', islet: 4, team: STARTERS });
     await flush(40);
     expect(h.run.mode).toBe('playing');
+    h.run.game!.addAssist('fernhop');
     h.run.game!.events.push({ type: 'tamed', wild: 'fernhop' as WildId, name: 'Fernhop' });
     h.run.update(h.frame, 1 / 60, 0.1);
     await flush();

@@ -2309,3 +2309,13 @@
     padding-block: 7px;
   }
 }
+
+@media (max-height: 520px) {
+  .af-ui.is-touch .is-friends .boon-art {
+    height: 25vh;
+  }
+  .af-ui.is-touch .is-friends .boon-emblem {
+    width: 22vh;
+    height: 22vh;
+  }
+}

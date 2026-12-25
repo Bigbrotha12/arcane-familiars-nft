@@ -23,7 +23,8 @@ import { createInputFrame } from './entities.ts';
 import { createBot, botThink, pickBotBoon } from './bot.ts';
 import type { BotState } from './bot.ts';
 import {
-  addTamed,
+  bringHome,
+  setHomeward,
   discoverCombo,
   isPlayableTeam,
   isStageUnlocked,
@@ -42,7 +43,7 @@ import { damp, mulberry32 } from './util.ts';
 import { healHero } from './combat.ts';
 import { BOON_PREFS } from './tuning.ts';
 import { Tutorial } from './tutorial.ts';
-import { allyRole } from './assist.ts';
+import { allyReplacedBy, allyRole } from './assist.ts';
 import { MEADOW } from './stages/meadow.ts';
 import { isStageReleased, releasedNextStage, stageById, stageOrder } from './stages/index.ts';
 import type { StageDef, StageRule } from './stages/types.ts';
@@ -102,6 +103,7 @@ interface HudHeroObj {
 
 /** Kept with the seen story cards. */
 const DOTS_TIP = 'tip:ability-dots';
+const REPLACE_TIP = 'tip:friend-replaced';
 
 export class RunFlow {
   mode: RunMode = 'title';
@@ -181,7 +183,6 @@ export class RunFlow {
   private hudDodgeSeconds = 0;
   private tutorial: Tutorial | null = null;
   private arenaTotal = 0;
-  private unlockedThisRun: WildId[] = [];
   private arenaRemovedBase = 0;
   private bloomSent = 0;
   /** The start islet of a dark stage stays dim until its crystal is woken. */
@@ -191,6 +192,7 @@ export class RunFlow {
   private loading = false;
   private postFade: (() => void) | null = null;
   private titleHint: string | null = null;
+  private replaceTip: string | null = null;
   private runSkipped = false;
   private runTutorial = false;
   private storyTime = 0;
@@ -482,10 +484,11 @@ export class RunFlow {
     ui.hint(null);
     ui.tutorial(null);
     ui.damageVignette(0);
-    if (this.titleHint) ui.hint(this.titleHint);
     const gen = this.gen;
     const titleOptions = this.titleOptions();
-    void this.guard(ui.showTitle(titleOptions)).then(async (res) => {
+    const choice = ui.showTitle(titleOptions);
+    if (this.titleHint) ui.hint(this.titleHint);
+    void this.guard(choice).then(async (res) => {
       if (!res.ok || this.gen !== gen || this.mode !== 'title') return;
       if (res.value === 'tutorial' || !save.tutorialDone) {
         this.startRun({ islet: 0, tutorial: true, stage: 'meadow' });
@@ -679,13 +682,13 @@ export class RunFlow {
     const gen = this.gen;
     const runSeed = (this.bootSeed + this.seedCounter * 7919) >>> 0;
     this.seedCounter++;
+    bringHome(save);
     const chosenTeam: PlayableId[] = wantTutorial
       ? starterTeam()
       : opts.team && isPlayableTeam(opts.team)
         ? [...opts.team]
         : validTeamForUnlocked(save.team, save.tamed);
     this.team = chosenTeam;
-    this.unlockedThisRun = [];
     const game = new Game({ world, vfx: this.deps.vfx, audio, stage }, runSeed, chosenTeam, def);
     this.game = game;
     this.bot = createBot(runSeed, save.settings.aim === 'auto');
@@ -861,16 +864,18 @@ export class RunFlow {
       if (ev.type === 'arenaStarted') this.onArenaStarted(game, ev.islet ?? 1);
       else if (ev.type === 'bossStarted') this.onBossStarted(game);
       else if (ev.type === 'tamed' && ev.wild) {
-        const isNew = addTamed(this.deps.save, ev.wild);
-        if (isNew) {
-          this.unlockedThisRun.push(ev.wild);
+        this.trackHomeward(game);
+        if (!this.deps.save.tamed.includes(ev.wild)) {
           const nm = WILD_NAMES[ev.wild] ?? ev.name ?? 'Familiar';
           if (this.noticeText !== null && this.noticeText.includes(' is down.')) {
             this.noticeText = null;
             this.noticeT = 0;
           }
           this.notices = this.notices.filter((n) => !n.text.includes(' is down.'));
-          this.notices.unshift({ text: `New familiar unlocked: ${nm}. Pick it before your next run.`, dur: 4.5 });
+          this.notices.unshift({
+            text: `${nm} is a new friend! It comes home with you if it is still at your side when the run ends.`,
+            dur: 6,
+          });
         }
         this.deps.ui.banner(`${ev.name ?? 'Familiar'} Tamed!`, allyRole(ev.wild), 'tame');
       } else if (ev.type === 'combo' && ev.id) {
@@ -1133,6 +1138,20 @@ export class RunFlow {
     ui.damageVignette(0);
     const seconds = Math.round(this.runRealTime);
     const nextStage = won ? this.registeredNextStage() : null;
+    if (won) {
+      stage.setMood('victory');
+      audio.setMusic('victory');
+    } else {
+      audio.setMusic('defeat');
+    }
+    const friends = this.newFriends(game);
+    if (friends.length > 1 && !this.autopilot) {
+      const pick = await this.guard(ui.chooseFriend(friends));
+      if (!pick.ok || this.gen !== gen) return;
+      const chosen = friends.find((id) => id === pick.value);
+      if (chosen) setHomeward(this.deps.save, chosen);
+    }
+    const home = bringHome(this.deps.save);
     const summary: RunSummary = {
       stage: this.stageId,
       nextStage,
@@ -1144,19 +1163,14 @@ export class RunFlow {
       reactions: game.stats.reactions,
       boons: game.boonOrder.map((id) => publicBoon(BOON_BY_ID[id])).filter((b): b is Boon => !!b),
       team: this.team.slice(),
-      unlocked: this.unlockedThisRun.slice(),
+      unlocked: home ? [home] : [],
+      released: [...new Set(game.stats.tamed)].filter((id) => !this.deps.save.tamed.includes(id)),
     };
-    if (won) {
-      stage.setMood('victory');
-      audio.setMusic('victory');
-    } else {
-      audio.setMusic('defeat');
-    }
     const res = await this.guard(ui.showSummary(summary));
     if (!res.ok || this.gen !== gen) return;
     if (res.value === 'next' && nextStage) {
       let team = this.team.slice();
-      if (this.unlockedThisRun.length > 0 && !this.autopilot) {
+      if (home && !this.autopilot) {
         const picked = await this.chooseTeam();
         if (picked === undefined || this.gen !== gen) return;
         if (!picked) {
@@ -1173,10 +1187,21 @@ export class RunFlow {
       return;
     }
     // A new unlock is offered right away instead of hiding behind the title screen.
-    const team = this.unlockedThisRun.length > 0 && !this.autopilot ? await this.chooseTeam() : this.team.slice();
+    const team = home && !this.autopilot ? await this.chooseTeam() : this.team.slice();
     if (team === undefined || this.gen !== gen) return;
     if (team) this.startRun({ islet: 0, team });
     else this.enterTitle();
+  }
+
+  /** Kinds at the player's side that are not in the collection yet, newest first. */
+  private newFriends(game: Game): WildId[] {
+    const { tamed } = this.deps.save;
+    const ids = game.assists.map((a) => a.wild).filter((id) => !tamed.includes(id));
+    return [...new Set(ids.reverse())];
+  }
+
+  private trackHomeward(game: Game): void {
+    setHomeward(this.deps.save, this.newFriends(game)[0] ?? null);
   }
 
   private async openPause(): Promise<void> {
@@ -1203,12 +1228,15 @@ export class RunFlow {
     audio.setVolumes({ music: out.settings.music, sfx: out.settings.sfx });
     if (this.game) this.game.shakeEnabled = out.settings.shake;
     if (out.action === 'restart') {
+      const home = bringHome(save);
       if (this.tutorialActive) this.startRun({ islet: 0, tutorial: true });
       else this.startRun({ islet: 0, team: this.team.slice() });
+      if (home) this.queueNotice(cameHome(home), 5);
       return;
     }
     if (out.action === 'title') {
-      this.enterTitle();
+      const home = bringHome(save);
+      this.enterTitle(home ? cameHome(home) : undefined);
       return;
     }
     this.mode = this.resumeMode;
@@ -1252,6 +1280,7 @@ export class RunFlow {
   }
 
   private currentHint(game: Game, realDt: number): string | null {
+    this.offerReplaceTip(game);
     if (this.bossGoalDelay > 0) {
       this.bossGoalDelay -= realDt;
       const goal = this.stageDef.text.bossObjective;
@@ -1273,6 +1302,30 @@ export class RunFlow {
     const crownHint = this.bossCrownHint(game, realDt);
     if (crownHint !== null) return crownHint;
     return this.tutorialHint(game, realDt);
+  }
+
+  /** Name of the new friend that leaves if the wavering familiar in reach is tamed. */
+  private friendReplaced(game: Game): string | null {
+    const e = game.tameTarget;
+    if (!e?.wavering || e.isBoss) return null;
+    const ally = allyReplacedBy(game, e.wild as WildId);
+    return ally && !this.deps.save.tamed.includes(ally.wild) ? ally.name : null;
+  }
+
+  /** Once per player, and at once: the wavering familiar does not wait for older notices. */
+  private offerReplaceTip(game: Game): void {
+    if (this.replaceTip !== null) {
+      if (this.noticeText === this.replaceTip && !this.friendReplaced(game)) this.noticeText = null;
+      if (this.noticeText !== this.replaceTip) this.replaceTip = null;
+    }
+    if (this.autopilot || this.tutorialActive || game.mode !== 'playing') return;
+    if (this.deps.save.storySeen.includes(REPLACE_TIP)) return;
+    const leaving = this.friendReplaced(game);
+    if (!leaving) return;
+    markStorySeen(this.deps.save, REPLACE_TIP);
+    this.replaceTip = `Your choice: tame ${game.tameTarget!.name} and ${leaving} goes back to the wild, or let it go and keep ${leaving}`;
+    this.noticeText = this.replaceTip;
+    this.noticeT = 7;
   }
 
   /** Once per player who has not done the swap lesson: explains the portrait dots when they first go dark. */
@@ -1848,6 +1901,7 @@ export class RunFlow {
         name: a.name,
         level: a.level,
         attackSeq: a.attackSeq,
+        isNew: !this.deps.save.tamed.includes(a.wild),
       });
       const prevSeq = this.allyAttackSeqs.get(a.id);
       if (prevSeq === undefined) {
@@ -1887,6 +1941,7 @@ export class RunFlow {
       this.screenPos(e.x, vy, e.z, this.sc);
       this.hud.tamePrompt = this.hudTame;
       this.hudTame.name = e.name;
+      this.hudTame.replaces = this.friendReplaced(game);
       this.hudTame.progress = Math.min(1, Math.max(0, e.tameProgress));
       this.hudTame.screenX = this.sc.sx;
       this.hudTame.screenY = this.sc.sy;
@@ -2118,6 +2173,10 @@ export class RunFlow {
     }
     return unlockedStages.length > 0 ? { ...base, unlockedStages } : base;
   }
+}
+
+function cameHome(id: WildId): string {
+  return `${WILD_NAMES[id]} came home with you. You can pick it for your team now.`;
 }
 
 function ruleHintSteps(rule: StageRule | null): readonly { text: string; done: boolean }[] | null {

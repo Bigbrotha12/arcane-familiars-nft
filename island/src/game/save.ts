@@ -17,6 +17,8 @@ export interface SaveData {
   combos: string[];
   storySeen: string[];
   lastStage: StageId;
+  /** New friend at the player's side in the current run. Joins `tamed` when the run ends, however it ends. */
+  homeward: WildId | null;
 }
 
 interface LegacySave {
@@ -33,6 +35,7 @@ interface StagesSave {
   combos: string[];
   storySeen: string[];
   lastStage: StageId;
+  homeward?: WildId | null;
   team?: PlayableId[];
 }
 
@@ -138,6 +141,7 @@ export function defaultSave(): SaveData {
     combos: [],
     storySeen: [],
     lastStage: 'meadow',
+    homeward: null,
   };
 }
 
@@ -244,6 +248,7 @@ function loadStages(st: Storage): { save: StagesSave; teamRaw: unknown } {
         combos: uniqueStrings(parsed.combos),
         storySeen: uniqueStrings(parsed.storySeen),
         lastStage: parseStageId(parsed.lastStage),
+        homeward: isWildId(parsed.homeward) ? parsed.homeward : null,
       },
       teamRaw: parsed.team,
     };
@@ -262,6 +267,9 @@ export function loadSave(): SaveData {
   for (const id of stages.save.tamed) {
     if (!mergedTamed.includes(id)) mergedTamed.push(id);
   }
+  // The page closed in the middle of a run: that run is over.
+  const homeward = stages.save.homeward;
+  if (homeward && !mergedTamed.includes(homeward)) mergedTamed.push(homeward);
   const storedTeam = teamForUnlocked(stages.teamRaw, mergedTamed);
   const team = storedTeam ?? legacy.save.team;
   return {
@@ -274,6 +282,7 @@ export function loadSave(): SaveData {
     combos: stages.save.combos,
     storySeen: stages.save.storySeen,
     lastStage: stages.save.lastStage,
+    homeward: null,
   };
 }
 
@@ -314,6 +323,7 @@ function writeStages(st: Storage, data: SaveData): void {
     combos: uniqueStrings(data.combos),
     storySeen: uniqueStrings(data.storySeen),
     lastStage: parseStageId(data.lastStage),
+    homeward: data.homeward,
   };
   if (data.team.some((id) => isSecondKeyPlayable(id))) payload.team = [...data.team];
   st.setItem(STAGES_KEY, JSON.stringify(payload));
@@ -337,6 +347,22 @@ export function addTamed(data: SaveData, id: WildId): boolean {
     return true;
   }
   return false;
+}
+
+export function setHomeward(data: SaveData, id: WildId | null): void {
+  if (data.homeward === id) return;
+  data.homeward = id;
+  writeSave(data);
+}
+
+/** Ends the run for the collection: the friend on its way home joins it. Returns that friend. */
+export function bringHome(data: SaveData): WildId | null {
+  const id = data.homeward;
+  if (id === null) return null;
+  data.homeward = null;
+  if (addTamed(data, id)) return id;
+  writeSave(data);
+  return null;
 }
 
 export function recordBest(data: SaveData, seconds: number, stage: StageId = 'meadow'): boolean {

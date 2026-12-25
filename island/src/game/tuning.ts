@@ -1295,7 +1295,8 @@ export const BOON_DEFS: BoonDef[] = [
     name: 'Kindred',
     element: null,
     rarity: 'epic',
-    description: 'Keep two tamed allies at your side instead of one. They can be the same kind.',
+    description:
+      'Two tamed allies at your side instead of one, even of the same kind. If both are new, pick who comes home.',
   },
   {
     id: 'steamEngine',

@@ -526,6 +526,8 @@ export interface StubUi extends UiSystem {
   fixedStick: boolean;
   aimModes: AimMode[];
   gateCalls: number;
+  friendChoices: WildId[][];
+  friendPick: ((wilds: WildId[]) => string) | null;
   teamSelectCalls: number;
   teamSelectOptions: { unlocked: WildId[]; team: import('../../core/contracts.ts').PlayableId[] }[];
   teamSelectResult: import('../../core/contracts.ts').PlayableId[] | null;
@@ -564,6 +566,8 @@ export function createStubUi(): StubUi {
     fixedStick: false,
     aimModes: [],
     gateCalls: 0,
+    friendChoices: [],
+    friendPick: null,
     teamSelectCalls: 0,
     teamSelectOptions: [],
     teamSelectResult: null,
@@ -623,6 +627,10 @@ export function createStubUi(): StubUi {
       ui.boonsShown.push(choices);
       const pick = ui.boonPick ? ui.boonPick(choices) : (choices[0]?.id ?? '');
       return Promise.resolve(pick);
+    },
+    chooseFriend(wilds: WildId[]): Promise<string> {
+      ui.friendChoices.push(wilds);
+      return Promise.resolve(ui.friendPick ? ui.friendPick(wilds) : '');
     },
     banner(title: string, subtitle: string, tone: 'arena' | 'clear' | 'boss' | 'tame'): void {
       ui.banners.push({ title, subtitle, tone });
@@ -684,6 +692,7 @@ export function createFreshSave(): SaveData {
     combos: [],
     storySeen: [],
     lastStage: 'meadow',
+    homeward: null,
   };
 }
 

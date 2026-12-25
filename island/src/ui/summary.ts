@@ -154,8 +154,8 @@ export class SummaryScreen {
     this.nextBtn.classList.toggle('btn-primary', nextName !== null);
 
     this.renderTeam(summary.team ?? []);
-    this.renderUnlocked(summary.unlocked ?? []);
-    this.renderTamed(summary.tamed);
+    this.renderHomecoming(summary.unlocked ?? [], summary.released ?? []);
+    this.renderTamed(summary.tamed, summary.unlocked ?? []);
     this.renderBoons(summary.boons);
 
     const seconds = Math.max(0, summary.seconds);
@@ -261,23 +261,22 @@ export class SummaryScreen {
     }
   }
 
-  private renderUnlocked(unlocked: WildId[]): void {
-    const ids = Array.from(new Set((unlocked ?? []).filter((id): id is WildId => !!WILDS[id])));
-    if (ids.length === 0) {
-      this.unlockedEl.hidden = true;
-      this.unlockedTextEl.textContent = '';
-      return;
-    }
-    const names = ids.map((id) => WILDS[id].name);
-    const joined = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-    const plural = names.length > 1;
-    this.unlockedTextEl.textContent = plural
-      ? `New familiars unlocked: ${joined}. Pick them before your next run.`
-      : `New familiar unlocked: ${joined}. Pick it before your next run.`;
-    this.unlockedEl.hidden = false;
+  private renderHomecoming(home: WildId[], released: WildId[]): void {
+    const names = (ids: WildId[]) => {
+      const list = ids.filter((id) => !!WILDS[id]).map((id) => WILDS[id].name);
+      return list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}` : (list[0] ?? '');
+    };
+    const came = names(home);
+    const left = names(released);
+    this.unlockedTextEl.textContent = came
+      ? `${came} came home with you! Pick it before your next run.`
+      : left
+        ? `${left} went back to the wild. A new friend still at your side when a run ends comes home.`
+        : '';
+    this.unlockedEl.hidden = !came && !left;
   }
 
-  private renderTamed(tamed: WildId[]): void {
+  private renderTamed(tamed: WildId[], home: WildId[]): void {
     clearChildren(this.tamedStage);
     const unique = tamed.filter((id, i) => WILDS[id] && tamed.indexOf(id) === i);
     if (unique.length === 0) {
@@ -292,16 +291,16 @@ export class SummaryScreen {
     unique.forEach((id, i) => {
       const w = WILDS[id];
       const item = document.createElement('div');
-      item.className = 'tamed-hop';
+      item.className = home.includes(id) ? 'tamed-hop is-home' : 'tamed-hop';
       item.style.setProperty('--hop-delay', `${i * 0.22}s`);
       item.style.setProperty('--el', w.color);
       item.dataset.testid = `summary-tamed-${id}`;
       item.innerHTML = `
-        <div class="hop-med"><img src="${w.portrait}" alt="" draggable="false"><span class="hop-heart">${icon('heart')}</span></div>
+        <div class="hop-med"><img src="${w.portrait}" alt="" draggable="false"><span class="hop-heart">${icon(home.includes(id) ? 'home' : 'heart')}</span></div>
         <span class="hop-name"></span>
         <span class="hop-shadow" aria-hidden="true"></span>`;
       (item.querySelector('.hop-name') as HTMLElement).textContent = w.name;
-      item.setAttribute('aria-label', `${w.name}, tamed`);
+      item.setAttribute('aria-label', `${w.name}, ${home.includes(id) ? 'came home with you' : 'tamed'}`);
       this.tamedStage.appendChild(item);
     });
   }

@@ -105,6 +105,7 @@ interface TameRefs {
   el: HTMLElement;
   ring: SVGCircleElement;
   name: HTMLElement;
+  replaces: HTMLElement;
   ringWrap: HTMLElement;
   key: HTMLElement;
 }
@@ -365,7 +366,7 @@ export class HudView {
           </svg>
           <kbd class="tame-key">F</kbd>
         </div>
-        <div class="tame-label"><span>Hold F to tame</span><strong></strong></div>
+        <div class="tame-label"><span>Hold F to tame</span><strong></strong><em hidden></em></div>
       </div>
       <div class="hud-curio" data-testid="hud-curio-prompt" hidden>
         <div class="tame-ring-wrap curio-ring-wrap">
@@ -472,6 +473,7 @@ export class HudView {
       el: tameEl,
       ring: tameRing,
       name: tameEl.querySelector('.tame-label strong') as HTMLElement,
+      replaces: tameEl.querySelector('.tame-label em') as HTMLElement,
       ringWrap: tameEl.querySelector('.tame-ring-wrap') as HTMLElement,
       key: tameEl.querySelector('.tame-key') as HTMLElement,
     };
@@ -1351,10 +1353,10 @@ export class HudView {
       allies.length > 0
         ? allies
         : fallbackAssist
-          ? [{ id: 0, wild: fallbackAssist.id, name: fallbackAssist.name, level: 1, attackSeq: 0 }]
+          ? [{ id: 0, wild: fallbackAssist.id, name: fallbackAssist.name, level: 1, attackSeq: 0, isNew: false }]
           : [];
     const showEmpty = kindred && list.length === 1;
-    const key = `${list.map((a) => `${a.id}:${a.wild}:${a.name}:${a.level}`).join('|')}|${showEmpty ? '+' : ''}`;
+    const key = `${list.map((a) => `${a.id}:${a.wild}:${a.name}:${a.level}:${a.isNew ? 'n' : ''}`).join('|')}|${showEmpty ? '+' : ''}`;
     if (key !== this.lastAllyKey) {
       this.lastAllyKey = key;
       for (const ref of this.allyRefs.values()) window.clearTimeout(ref.pulseTimer);
@@ -1366,10 +1368,11 @@ export class HudView {
         root.className = 'hud-assist';
         root.dataset.testid = `hud-ally-${ally.id}`;
         root.dataset.wild = ally.wild;
-        root.innerHTML = `<span class="assist-tag">Ally</span>
+        root.classList.toggle('is-new', !!ally.isNew);
+        root.innerHTML = `<span class="assist-tag">${ally.isNew ? 'New' : 'Ally'}</span>
           <div class="assist-med">
             <img alt="" draggable="false">
-            <span class="assist-star">${icon('star')}</span>
+            <span class="assist-star">${icon(ally.isNew ? 'home' : 'star')}</span>
           </div>
           <span class="assist-name"></span>`;
         const img = root.querySelector('img') as HTMLImageElement;
@@ -1383,7 +1386,7 @@ export class HudView {
         }
         const label = `${ally.name} · Lv ${ally.level}`;
         nameEl.textContent = label;
-        root.setAttribute('aria-label', `Ally: ${label}`);
+        root.setAttribute('aria-label', ally.isNew ? `New friend, comes home with you: ${label}` : `Ally: ${label}`);
         this.alliesEl.appendChild(root);
         this.allyOrder.push(ally.id);
         this.allyRefs.set(ally.id, {
@@ -1889,6 +1892,11 @@ export class HudView {
       this.lastTameY = NaN;
     }
     this.syncTouchTameButton();
+    const replaces = tame.replaces ? `Replaces ${tame.replaces}` : '';
+    if (this.tame.replaces.textContent !== replaces) {
+      this.tame.replaces.textContent = replaces;
+      this.tame.replaces.hidden = replaces === '';
+    }
     const x = Math.round(tame.screenX);
     const y = Math.round(tame.screenY);
     if (x !== this.lastTameX || y !== this.lastTameY) {
