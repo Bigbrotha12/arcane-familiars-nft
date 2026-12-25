@@ -45,7 +45,7 @@ void main() {
   float edge = edgeBase * jag;
   float ramp = smoothstep(0.03, 0.26, uPart);
   float inside = 1.0 - smoothstep(edge - 0.035, edge + 0.045, r);
-  float rimGlow = exp(-pow((r - edge) * 15.0, 2.0)) * step(0.01, edgeBase);
+  float rimGlow = exp(-pow(abs((r - edge) * 15.0), 2.0)) * step(0.01, edgeBase);
   // Radiating cracks that spread as the ground parts.
   float cAng = ang / 6.28318 * 22.0;
   float idx = floor(cAng);
@@ -69,7 +69,7 @@ void main() {
   float caustic = smoothstep(0.35, 0.95, 0.5 + 0.5 * sin(w.x * 6.5 + uTime * 1.2) * sin(w.y * 6.0 - uTime * 0.95));
   pit += teal * caustic * (1.0 - smoothstep(0.2, 1.0, depth)) * 0.16;
   vec3 rimCol = mix(ice, teal, 0.32) * rimGlow * (1.15 + 0.35 * sin(uTime * 2.0));
-  vec3 spillCol = teal * exp(-pow((r - edge) * 2.7, 2.0)) * step(edge, r) * 0.85 * ease;
+  vec3 spillCol = teal * exp(-pow(abs((r - edge) * 2.7), 2.0)) * step(edge, r) * 0.85 * ease;
   vec3 crackCol = mix(gold, ice, 0.35) * crack * 1.75 * ramp * (0.72 + 0.28 * sin(uTime * 2.1 + idx));
   vec3 col;
   float alpha;
@@ -125,7 +125,7 @@ void main() {
   vec3 V = normalize(cameraPosition - vWorld);
   vec3 L = normalize(vec3(-0.35, 0.86, 0.38));
   float ndl = max(dot(N, L), 0.0);
-  float fres = pow(1.0 - max(dot(N, V), 0.0), 2.1);
+  float fres = pow(max(0.0, 1.0 - max(dot(N, V), 0.0)), 2.1);
   vec3 ice = vec3(0.36, 0.86, 0.86);
   vec3 teal = vec3(0.018, 0.42, 0.48);
   vec3 deep = vec3(0.006, 0.05, 0.14);
@@ -175,7 +175,7 @@ void main() {
   vec3 L = normalize(vec3(-0.4, 0.82, 0.42));
   float ndl = max(dot(N, L), 0.0);
   float toon = 0.44 + 0.34 * smoothstep(0.02, 0.22, ndl) + 0.28 * smoothstep(0.4, 0.64, ndl);
-  float rim = pow(1.0 - max(dot(N, V), 0.0), 2.6);
+  float rim = pow(max(0.0, 1.0 - max(dot(N, V), 0.0)), 2.6);
   vec3 col = vColor * toon;
   col += vColor * rim * 0.28 + vec3(0.45, 0.55, 0.9) * rim * 0.16;
   gl_FragColor = vec4(col, 1.0);

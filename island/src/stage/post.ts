@@ -9,14 +9,21 @@ void main() {
 }
 `;
 
+/** One undefined pixel would spread through the bloom into a black box; comparisons with NaN are false. */
+const FINITE = /* glsl */ `
+float finite1(float x) { return x >= 0.0 && x <= 65504.0 ? x : 0.0; }
+vec3 finite(vec3 c) { return vec3(finite1(c.r), finite1(c.g), finite1(c.b)); }
+`;
+
 const PREFILTER_FRAG = /* glsl */ `
+${FINITE}
 uniform sampler2D tScene;
 uniform vec2 uTexel;
 uniform float uThreshold;
 uniform float uKnee;
 varying vec2 vUv;
 
-vec3 tap(vec2 o) { return texture2D(tScene, vUv + o * uTexel).rgb; }
+vec3 tap(vec2 o) { return finite(texture2D(tScene, vUv + o * uTexel).rgb); }
 
 void main() {
   vec3 c = (tap(vec2(-1.0, -1.0)) + tap(vec2(1.0, -1.0)) + tap(vec2(-1.0, 1.0)) + tap(vec2(1.0, 1.0))) * 0.25;
@@ -74,6 +81,7 @@ void main() {
 `;
 
 const COMPOSITE_FRAG = /* glsl */ `
+${FINITE}
 uniform sampler2D tScene;
 uniform sampler2D tBloom;
 uniform vec2 uResolution;
@@ -109,7 +117,7 @@ float hash(vec2 p) {
 }
 
 void main() {
-  vec3 col = texture2D(tScene, vUv).rgb;
+  vec3 col = finite(texture2D(tScene, vUv).rgb);
   vec3 bloom = texture2D(tBloom, vUv).rgb;
   col += bloom * uBloomTint * uBloom;
 

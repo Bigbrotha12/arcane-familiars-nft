@@ -271,7 +271,7 @@ export class SummaryScreen {
     this.unlockedTextEl.textContent = came
       ? `${came} came home with you! Pick it before your next run.`
       : left
-        ? `${left} went back to the wild. A new friend still at your side when a run ends comes home.`
+        ? `${left} went back to the wild. Complete the stage with a new friend at your side to bring it home.`
         : '';
     this.unlockedEl.hidden = !came && !left;
   }

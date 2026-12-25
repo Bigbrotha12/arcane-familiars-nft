@@ -591,7 +591,7 @@ void main() {
   vec3 L = normalize(vec3(-0.42, 0.78, 0.52));
   float ndl = dot(N, L);
   float facing = abs(dot(N, V));
-  float fres = pow(1.0 - facing, 2.2);
+  float fres = pow(max(0.0, 1.0 - facing), 2.2);
 
   vec3 pale = vec3(0.64, 0.88, 0.99);
   vec3 mid = vec3(0.26, 0.62, 0.92);
@@ -706,7 +706,7 @@ void main() {
   vec3 N = normalize(vNormalW);
   vec3 V = normalize(cameraPosition - vWorld);
   float ndl = dot(N, normalize(vec3(-0.42, 0.78, 0.52)));
-  float fres = pow(1.0 - abs(dot(N, V)), 2.0);
+  float fres = pow(max(0.0, 1.0 - abs(dot(N, V))), 2.0);
   vec3 col = mix(vColor.rgb * 0.52, vColor.rgb, smoothstep(-0.5, 0.5, ndl));
   col = mix(col, vec3(0.92, 0.99, 1.0), smoothstep(0.18, 0.9, ndl) * 0.8 + fres * 0.42);
   col *= 0.82 + 0.3 * vFacet;
@@ -743,7 +743,7 @@ void main() {
   float ac = abs(vAcross);
   float edge = 1.0 - smoothstep(0.72, 1.0, ac);
   float core = exp(-ac * ac * 2.6);
-  float rim = exp(-pow((ac - 0.78) * 7.0, 2.0));
+  float rim = exp(-pow(abs((ac - 0.78) * 7.0), 2.0));
   float sheen = pow(0.5 + 0.5 * sin(vAlong * 5.5 - uTime * 3.4 + ac * 2.2), 5.0);
   float grain = 0.86 + 0.14 * sin(vAlong * 21.0 + ac * 6.0);
   vec3 col = mix(vec3(0.42, 0.74, 0.96), vec3(0.82, 0.96, 1.0), core);
@@ -1354,7 +1354,7 @@ void main() {
     if (r > 0.05) {
       float d = length(wp - uSpots[i].xy);
       float inside = 1.0 - smoothstep(r - 0.13, r + 0.015, d);
-      float ring = exp(-pow((d - r) * 4.4, 2.0));
+      float ring = exp(-pow(abs((d - r) * 4.4), 2.0));
       warm = max(warm, inside);
       rim = max(rim, ring);
       warmCore = max(warmCore, 1.0 - smoothstep(0.0, r, d));
@@ -1367,7 +1367,7 @@ void main() {
   float wob = 0.032 * sin(ang * 5.0 + uTime * 0.9) + 0.022 * sin(ang * 11.0 - uTime * 1.4) + 0.018 * sin(ang * 19.0 + 0.6);
   float front = frontR + wob;
   float frost = smoothstep(front - 0.012, front + 0.042, rr) * step(0.001, uCreep) * smoothstep(1.03, 0.965, rr);
-  float edgeGlow = exp(-pow((rr - front) * 24.0, 2.0)) * step(0.001, uCreep) * smoothstep(1.04, 0.975, rr);
+  float edgeGlow = exp(-pow(abs((rr - front) * 24.0), 2.0)) * step(0.001, uCreep) * smoothstep(1.04, 0.975, rr);
 
   vec2 fp = wp * 1.55;
   vec3 fv = voronoi(fp);
@@ -1458,7 +1458,7 @@ void main() {
   vec3 N = normalize(vNormalW);
   vec3 V = normalize(cameraPosition - vWorld);
   float facing = abs(dot(N, V));
-  float fres = pow(1.0 - facing, 2.0);
+  float fres = pow(max(0.0, 1.0 - facing), 2.0);
   float ndl = max(dot(N, normalize(vec3(-0.42, 0.78, 0.52))), 0.0);
   vec3 col = mix(vec3(0.12, 0.42, 0.78), vec3(0.56, 0.86, 0.99), 0.35 + 0.65 * ndl);
   float topBevel = smoothstep(1.58, 1.68, vLocal.y) + smoothstep(0.34, 0.08, vLocal.y) * 0.4;
@@ -1565,8 +1565,8 @@ void main() {
   vec3 mid = vec3(0.035, 0.3, 0.46);
   vec3 bright = vec3(0.32, 0.76, 0.9);
   vec3 col = mix(deep, mid, smoothstep(0.25, 0.95, ring * 0.55 + ring2 * 0.45) * (0.55 + 0.45 * (1.0 - r)));
-  col = mix(col, bright, pow(ring * ring2, 2.0) * 0.55);
-  col += vec3(0.75, 0.95, 1.0) * exp(-pow((r - 0.82) * 9.0, 2.0)) * 0.34;
+  col = mix(col, bright, pow(abs(ring * ring2), 2.0) * 0.55);
+  col += vec3(0.75, 0.95, 1.0) * exp(-pow(abs((r - 0.82) * 9.0), 2.0)) * 0.34;
   col += vec3(0.6, 0.9, 1.0) * uSplash * (1.0 - smoothstep(0.0, 0.9, r)) * (0.4 + 0.6 * ring);
   float a = (1.0 - smoothstep(0.9, 1.0, r)) * 0.96;
   if (a < 0.01) discard;
@@ -2227,7 +2227,7 @@ void main() {
   vec3 N = normalize(vNormalW);
   vec3 V = normalize(cameraPosition - vWorld);
   float ndl = max(dot(N, normalize(vec3(-0.42, 0.52, 0.74))), 0.0);
-  float fres = pow(1.0 - abs(dot(N, V)), 1.8);
+  float fres = pow(max(0.0, 1.0 - abs(dot(N, V))), 1.8);
   vec3 col = mix(vec3(0.2, 0.5, 0.9), vec3(0.72, 0.94, 1.0), smoothstep(0.1, 0.9, ndl));
   col = mix(col, vec3(0.98, 1.0, 1.0), smoothstep(0.55, 0.95, vLocal.y) * 0.75 + fres * 0.5);
   float pulse = 0.86 + 0.14 * sin(uTime * 3.4 + vSeed * 12.0);

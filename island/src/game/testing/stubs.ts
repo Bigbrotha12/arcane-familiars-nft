@@ -692,7 +692,6 @@ export function createFreshSave(): SaveData {
     combos: [],
     storySeen: [],
     lastStage: 'meadow',
-    homeward: null,
   };
 }
 

@@ -131,8 +131,8 @@ function Familiars(): JSX.Element {
         <div className="mt-2xl rounded-lg bg-surface-secondary p-md sm:p-lg">
           <h3 className="font-display text-[1.35rem] font-semibold leading-tight text-text-primary">Tame to unlock</h3>
           <p className="mt-xs max-w-[60ch] font-body text-sm leading-relaxed text-text-secondary">
-            Three wild familiars live on the blighted islets. The new friend at your side when a run ends comes home
-            with you, and you can pick it for your team.
+            Three wild familiars live on the blighted islets. The new friend at your side when you complete a stage
+            comes home with you, and you can pick it for your team.
           </p>
           <div className="mt-md grid gap-md">
             {WILD_FAMILIARS.map((familiar) => (

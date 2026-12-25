@@ -70,7 +70,7 @@ void main() {
   vec3 L = normalize(vec3(-0.42, 0.78, 0.54));
   float ndl = max(dot(N, L), 0.0);
   float toon = 0.44 + 0.36 * smoothstep(0.02, 0.22, ndl) + 0.28 * smoothstep(0.4, 0.64, ndl);
-  float rim = pow(1.0 - max(dot(N, V), 0.0), 2.6);
+  float rim = pow(max(0.0, 1.0 - max(dot(N, V), 0.0)), 2.6);
   vec3 col = vColor * toon;
   col += vColor * rim * 0.3 + vec3(0.4, 0.46, 0.85) * rim * 0.14;
   gl_FragColor = vec4(col, 1.0);
@@ -118,7 +118,7 @@ void main() {
   vec3 V = normalize(cameraPosition - vWorld);
   vec3 L = normalize(vec3(-0.45, 0.78, 0.52));
   float ndl = max(dot(N, L), 0.0);
-  float rim = pow(1.0 - max(dot(N, V), 0.0), 2.4);
+  float rim = pow(max(0.0, 1.0 - max(dot(N, V), 0.0)), 2.4);
   float facet = clamp(vFacet, 0.55, 1.45);
   float phase = vState.y;
   float charge = clamp(vState.z, 0.0, 1.0);
@@ -174,7 +174,7 @@ void main() {
   vec3 N = normalize(vNormalW);
   vec3 V = normalize(cameraPosition - vWorld);
   float ndv = abs(dot(N, V));
-  float fres = pow(1.0 - ndv, 2.3);
+  float fres = pow(max(0.0, 1.0 - ndv), 2.3);
   float bandA = 0.5 + 0.5 * sin(vWorld.y * 4.4 + vWorld.x * 1.9 + uTime * 1.5);
   float bandB = 0.5 + 0.5 * sin(vWorld.z * 3.8 - vWorld.y * 2.6 - uTime * 1.1);
   float film = smoothstep(0.72, 0.98, bandA * 0.6 + bandB * 0.45) * 0.16;
@@ -396,7 +396,7 @@ void main() {
   vec3 V = normalize(cameraPosition - vWorld);
   vec3 L = normalize(vec3(-0.45, 0.78, 0.52));
   float ndl = max(dot(N, L), 0.0);
-  float rim = pow(1.0 - abs(dot(N, V)), 2.4);
+  float rim = pow(max(0.0, 1.0 - abs(dot(N, V))), 2.4);
   vec3 base = mix(vec3(0.032, 0.027, 0.038), vec3(0.15, 0.12, 0.135), smoothstep(0.05, 0.85, ndl * 0.62 + vGrad * 0.42));
   float crack = smoothstep(0.48, 0.9, sin(vSeed * 13.0 + vGrad * 9.0 + vWorld.y * 7.0 + vWorld.x * 5.0 + uTime * 1.2));
   base += vec3(1.0, 0.32, 0.03) * crack * (0.66 + 0.22 * sin(uTime * 4.0 + vSeed * 9.0));
@@ -440,7 +440,7 @@ void main() {
   body *= smoothstep(0.02, 0.13, py) * (1.0 - smoothstep(0.82, 1.0, py));
   float flicker = 0.64 + 0.36 * sin(py * 14.0 - uTime * 7.5 + px * 4.0 + seed * 5.0);
   float shape = clamp(max(head, body * smoothstep(0.05, 0.72, flicker + 0.36)), 0.0, 1.0);
-  float inner = exp(-pow(px * 2.4, 2.0)) * smoothstep(0.06, 0.28, py) * (1.0 - smoothstep(0.6, 0.9, py));
+  float inner = exp(-pow(abs(px * 2.4), 2.0)) * smoothstep(0.06, 0.28, py) * (1.0 - smoothstep(0.6, 0.9, py));
   float alpha = clamp((shape * 0.7 + inner * 0.26) * vState.x, 0.0, 0.9);
   if (alpha < 0.01) discard;
   vec3 col = mix(vec3(0.95, 0.42, 0.1), vec3(1.0, 0.82, 0.42), inner * 0.72 + shape * 0.24);
@@ -537,7 +537,7 @@ void main() {
   float across = vUv.x * 2.0 - 1.0;
   float along = vUv.y;
   float edge = 1.0 - smoothstep(0.6, 1.0, abs(across));
-  float ridge = exp(-pow(across * 2.6, 2.0));
+  float ridge = exp(-pow(abs(across * 2.6), 2.0));
   float tipFade = 1.0 - smoothstep(0.85, 1.0, along) * 0.6;
   float a = edge * tipFade * uAlpha;
   if (a < 0.02) discard;
@@ -603,7 +603,7 @@ void main() {
   vec3 L = normalize(vec3(-0.42, 0.78, 0.52));
   float ndl = max(dot(N, L), 0.0);
   float toon = 0.54 + 0.34 * smoothstep(0.05, 0.25, ndl) + 0.24 * smoothstep(0.4, 0.68, ndl);
-  float rim = pow(1.0 - max(dot(N, V), 0.0), 2.4);
+  float rim = pow(max(0.0, 1.0 - max(dot(N, V), 0.0)), 2.4);
   vec3 col = vColor * toon;
   col += vec3(0.44, 0.58, 0.95) * rim * 0.22;
   float pulse = 0.76 + 0.24 * sin(uTime * 5.0 + vWorld.x * 1.7);
@@ -683,7 +683,7 @@ void main() {
   }
   float toon = 0.5 + 0.36 * smoothstep(0.02, 0.28, ndl) + 0.26 * smoothstep(0.42, 0.72, ndl);
   col = col * toon + vec3(0.9, 0.96, 1.0) * smoothstep(0.62, 0.95, ndl) * mix(0.34, 0.24, tint);
-  float rim = pow(1.0 - max(dot(N, V), 0.0), 2.6);
+  float rim = pow(max(0.0, 1.0 - max(dot(N, V), 0.0)), 2.6);
   col += mix(vec3(0.56, 0.78, 1.0), vec3(1.0, 0.86, 0.56), tint) * rim * 0.55;
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
@@ -743,7 +743,7 @@ void main() {
     tufts = max(tufts, puff);
   }
   // warm bed of wool under the hero
-  float bed = exp(-pow(p.x * 1.9, 2.0) - pow((p.y + 0.55) * 2.4, 2.0)) * 0.7;
+  float bed = exp(-pow(abs(p.x * 1.9), 2.0) - pow(abs((p.y + 0.55) * 2.4), 2.0)) * 0.7;
   vec3 col = mix(vec3(1.0, 0.52, 0.12), vec3(1.0, 0.84, 0.46), clamp(halo * 0.95 + fluff * 0.2, 0.0, 1.0));
   col = mix(col, vec3(1.0, 0.96, 0.82), clamp(tufts * 1.15, 0.0, 1.0));
   float a = clamp(halo * 0.72 + tufts * 0.92 + bed * 0.62, 0.0, 1.0) * alpha;

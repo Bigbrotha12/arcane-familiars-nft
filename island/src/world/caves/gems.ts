@@ -458,7 +458,7 @@ function gemBodyFragment(): string {
       float lb = uIsletIndex < 0 ? 1.0 : caveLocalBloom(vWPos.xz, uIsletIndex);
       vec3 N = normalize(vNormalW);
       vec3 V = normalize(cameraPosition - vWPos);
-      float fres = pow(1.0 - abs(dot(N, V)), 2.4);
+      float fres = pow(max(0.0, 1.0 - abs(dot(N, V))), 2.4);
       float facing = abs(dot(N, V));
       vec3 hue = vHue;
       vec3 deep = hue * 0.16 + vec3(0.0, 0.008, 0.02);
