@@ -29,7 +29,7 @@ export const EMBER_KITS = {
   cinderCloak: {
     cooldown: 13,
     usefulRange: 0,
-    vanishTime: 1.2,
+    vanishTime: 2,
     window: 4,
     hitMul: 2,
     burnSeconds: 3,
@@ -107,6 +107,9 @@ export interface EmberCloakState {
   heroIndex: number;
   vanishLeft: number;
   windowLeft: number;
+  /** Where the enemies last saw him. */
+  seenX: number;
+  seenZ: number;
 }
 
 export interface EmberHideState {
@@ -198,6 +201,19 @@ export function hasActiveCinderCloak(game: Game): boolean {
     if (kits.cloaks[i]!.heroIndex === game.activeIndex && kits.cloaks[i]!.windowLeft > 0) return true;
   }
   return false;
+}
+
+/** Where wild familiars believe the active hero is: the spot a cloaked Foxfire vanished from. Bosses are not fooled. */
+export function heroSeenAt(game: Game): { x: number; z: number } {
+  const hero = game.activeHero();
+  const cloaks = game.emberKits?.cloaks;
+  if (cloaks) {
+    for (let i = 0; i < cloaks.length; i++) {
+      const c = cloaks[i]!;
+      if (c.heroIndex === hero.index && c.vanishLeft > 0) return { x: c.seenX, z: c.seenZ };
+    }
+  }
+  return hero;
 }
 
 export function hasActiveBasaltHide(game: Game, hero?: HeroState): boolean {
@@ -353,11 +369,13 @@ export function castCinderCloak(game: Game, hero: HeroState): boolean {
     }
   }
   if (!rec) {
-    rec = { heroIndex: hero.index, vanishLeft: 0, windowLeft: 0 };
+    rec = { heroIndex: hero.index, vanishLeft: 0, windowLeft: 0, seenX: 0, seenZ: 0 };
     kits.cloaks.push(rec);
   }
   rec.vanishLeft = cfg.vanishTime;
   rec.windowLeft = cfg.window;
+  rec.seenX = hero.x;
+  rec.seenZ = hero.z;
   sfx(game, 'fireCast', hero.x, hero.z, 0.8, 1.1);
   game.vfx.burst('fireBurst', { x: hero.x, y: game.world.heightAt(hero.x, hero.z) + 0.6, z: hero.z } as never, {
     radius: 1.4,

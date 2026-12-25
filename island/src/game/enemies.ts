@@ -6,6 +6,7 @@ import { TUNING, WILD_NAMES } from './tuning.ts';
 import type { WildBehaviour } from './stages/types.ts';
 import { angleDiff, damp, dist, randRange, wrapAngle, yawFromDir } from './util.ts';
 import { cancelEnemyAttack, damageEnemy, damageHero, releaseToken, sfx, staggerEnemy } from './combat.ts';
+import { heroSeenAt } from './ember/kits.ts';
 import { frostLureAt } from './frost/kits.ts';
 
 export const ENEMY_COLORS: Record<WildId, number> = {
@@ -225,7 +226,8 @@ export function targetPos(game: Game, e: EnemyState): { x: number; z: number; is
     }
     return { x: assist.x, z: assist.z, isHero: false };
   }
-  return { x: h.x, z: h.z, isHero: true };
+  const seen = heroSeenAt(game);
+  return { x: seen.x, z: seen.z, isHero: true };
 }
 
 export function moveEnemy(game: Game, e: EnemyState, dx: number, dz: number, dt: number): number {
@@ -537,8 +539,8 @@ function resolveZephyrAttack(game: Game, e: EnemyState): void {
     game.igniteFire(e.x + Math.sin(baseYaw) * 3.0, e.z + Math.cos(baseYaw) * 3.0, 1.8);
   }
   if (e.elite) {
-    const h = game.activeHero();
-    game.spawnGustZone(h.x, h.z);
+    const seen = heroSeenAt(game);
+    game.spawnGustZone(seen.x, seen.z);
   }
   sfx(game, 'windCast', e.x, e.z, 0.7);
   if (e.anim.name) {

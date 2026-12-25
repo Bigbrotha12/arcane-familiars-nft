@@ -9,6 +9,7 @@ import { damageHero, releaseToken, sfx } from '../combat.ts';
 import { angleDiff, dist, dist2, mulberry32, yawFromDir } from '../util.ts';
 import type { Rng } from '../util.ts';
 import { freezeEnemy } from './shared.ts';
+import { heroSeenAt } from '../ember/kits.ts';
 import { frostLureAt } from './kits.ts';
 import { registerAlly } from '../assist.ts';
 import { FROST_ALLY_BEHAVIOURS } from './allies.ts';
@@ -140,9 +141,9 @@ function readTarget(game: Game, e: EnemyState, st: FrostEnemyState): void {
     st.tz = pick.z;
     return;
   }
-  const h = game.activeHero();
-  st.tx = h.x;
-  st.tz = h.z;
+  const seen = heroSeenAt(game);
+  st.tx = seen.x;
+  st.tz = seen.z;
 }
 
 function spotOk(game: Game, x: number, z: number): boolean {
@@ -501,7 +502,7 @@ function updateHushowlCharge(game: Game, e: EnemyState, dt: number): void {
   const rise = Math.min(1, t / 0.25);
   e.y = 0.3 + rise * (HUSH_RISE - 0.3);
   const prog = Math.min(1, t / st.hUpDur);
-  const h = game.activeHero();
+  const h = heroSeenAt(game);
   if (!st.hLocked && t < T.shadowTime) {
     // The shadow chases the hero.
     st.hRebuildT -= dt;

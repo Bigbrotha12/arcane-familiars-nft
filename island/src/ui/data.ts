@@ -290,7 +290,7 @@ export const PLAYABLES: Record<PlayableId, PlayableInfo> = {
     e: {
       name: 'Cinder Cloak',
       icon: 'blink',
-      desc: 'Vanish for a moment; your next hit burns and strikes twice as hard.',
+      desc: 'Vanish for a moment: nothing hurts you and wild foes lose you. Your next hit burns and strikes twice as hard.',
     },
   },
   basaltusk: {
