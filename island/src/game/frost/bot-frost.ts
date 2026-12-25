@@ -514,6 +514,60 @@ function railwayWalkable(game: Game, x: number, z: number, dirX: number, dirZ: n
   return true;
 }
 
+/** Works the combo up on someone else while a frozen enemy waits out of reach. */
+function planCharge(game: Game, hero: HeroState): void {
+  const p = frostPlan;
+  let ct: EnemyState | null = null;
+  let cd = 13;
+  const chargeDef = PLAYABLES[hero.id];
+  const chargeStep = chargeDef.melee ? chargeDef.combo[nextAttackStep(hero)]! : null;
+  for (let i = 0; i < game.enemies.length; i++) {
+    const e = game.enemies[i]!;
+    if (e.state === 'dead' || e.state === 'purified' || e.state === 'spawn' || e.state === 'frozen') continue;
+    if (e.wavering || e.graceT > 0 || e.hp <= 0) continue;
+    const d = dist(hero.x, hero.z, e.x, e.z);
+    if (d >= cd) continue;
+    let unsafe = false;
+    const yawTo = yawFromDir(e.x - hero.x, e.z - hero.z);
+    for (let k = 0; k < game.enemies.length; k++) {
+      const f = game.enemies[k]!;
+      if (!frozenWorthwhile(game, f)) continue;
+      const fx = f.x - hero.x;
+      const fz = f.z - hero.z;
+      const fd = Math.hypot(fx, fz);
+      const fang = Math.abs(wrapAngle(yawFromDir(fx, fz) - yawTo));
+      if (chargeStep && fd <= chargeStep.range + f.radius * 0.6 + 0.15) {
+        if (fang <= chargeStep.arc || fd <= f.radius + hero.radius + 0.3) {
+          unsafe = true;
+          break;
+        }
+      }
+      // A fragile frozen block in front and closer than the target would steal auto-aim from it.
+      if (fd < d + 0.6 && fang < 0.85) {
+        unsafe = true;
+        break;
+      }
+    }
+    if (unsafe) continue;
+    cd = d;
+    ct = e;
+  }
+  if (!ct) return;
+  const cdx = ct.x - hero.x;
+  const cdz = ct.z - hero.z;
+  const cl = Math.hypot(cdx, cdz) || 1;
+  p.active = true;
+  p.kind = 'charge';
+  p.moveX = cdx / cl;
+  p.moveZ = cdz / cl;
+  p.aimX = p.moveX;
+  p.aimZ = p.moveZ;
+  if (cl <= stepReach(hero) - 0.35) {
+    predictAutoTarget(game, hero, p.moveX, p.moveZ);
+    if (lockHasPos && lockTargetState !== 'frozen' && lockTargetState !== '') p.attack = true;
+  }
+}
+
 /** Chooses what the bot does on Frostpeak this frame: snowman, Long Winter circles, block launches, sentinel launches. */
 export function frostUpdatePlan(
   game: Game,
@@ -648,61 +702,10 @@ export function frostUpdatePlan(
   }
 
   if (!canAct || taming) return;
-  if (!nextHitHeavy(game)) {
-    if (!frostHasWorthwhileFrozen(game)) return;
-    let ct: EnemyState | null = null;
-    let cd = 13;
-    const chargeDef = PLAYABLES[hero.id];
-    const chargeStep = chargeDef.melee ? chargeDef.combo[nextAttackStep(hero)]! : null;
-    for (let i = 0; i < game.enemies.length; i++) {
-      const e = game.enemies[i]!;
-      if (e.state === 'dead' || e.state === 'purified' || e.state === 'spawn' || e.state === 'frozen') continue;
-      if (e.wavering || e.graceT > 0 || e.hp <= 0) continue;
-      const d = dist(hero.x, hero.z, e.x, e.z);
-      if (d >= cd) continue;
-      let unsafe = false;
-      const yawTo = yawFromDir(e.x - hero.x, e.z - hero.z);
-      for (let k = 0; k < game.enemies.length; k++) {
-        const f = game.enemies[k]!;
-        if (!frozenWorthwhile(game, f)) continue;
-        const fx = f.x - hero.x;
-        const fz = f.z - hero.z;
-        const fd = Math.hypot(fx, fz);
-        const fang = Math.abs(wrapAngle(yawFromDir(fx, fz) - yawTo));
-        if (chargeStep && fd <= chargeStep.range + f.radius * 0.6 + 0.15) {
-          if (fang <= chargeStep.arc || fd <= f.radius + hero.radius + 0.3) {
-            unsafe = true;
-            break;
-          }
-        }
-        // A fragile frozen block in front and closer than the target would steal auto-aim from it.
-        if (fd < d + 0.6 && fang < 0.85) {
-          unsafe = true;
-          break;
-        }
-      }
-      if (unsafe) continue;
-      cd = d;
-      ct = e;
-    }
-    if (!ct) return;
-    const cdx = ct.x - hero.x;
-    const cdz = ct.z - hero.z;
-    const cl = Math.hypot(cdx, cdz) || 1;
-    p.active = true;
-    p.kind = 'charge';
-    p.moveX = cdx / cl;
-    p.moveZ = cdz / cl;
-    p.aimX = p.moveX;
-    p.aimZ = p.moveZ;
-    if (cl <= stepReach(hero) - 0.35) {
-      predictAutoTarget(game, hero, p.moveX, p.moveZ);
-      if (lockHasPos && lockTargetState !== 'frozen' && lockTargetState !== '') p.attack = true;
-    }
-    return;
-  }
+  const heavy = nextHitHeavy(game);
+  if (!heavy && !frostHasWorthwhileFrozen(game)) return;
 
-  const reach = heavyReach(hero);
+  const reach = heavy ? heavyReach(hero) : stepReach(hero);
   const ranged = isRanged(hero);
   const heroSpeed = hero.speed;
   const maxDist =
@@ -784,7 +787,7 @@ export function frostUpdatePlan(
     }
   }
 
-  if (boss && crownReady) {
+  if (heavy && boss && crownReady) {
     const S = RULE_TUNING.sentinel;
     const qx = boss.x;
     const qz = boss.z;
@@ -898,6 +901,10 @@ export function frostUpdatePlan(
     }
   }
 
+  if (bestType === 0 && !heavy) {
+    planCharge(game, hero);
+    return;
+  }
   if (bestType === 0) {
     let markT: EnemyState | null = null;
     let markD = 13;

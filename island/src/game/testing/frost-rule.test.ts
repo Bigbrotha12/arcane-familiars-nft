@@ -218,18 +218,18 @@ describe('frost rule: freeze', () => {
     expect(h.vfx.stats.burstNames.get('snowPuff') ?? 0).toBeGreaterThan(0);
   });
 
-  it('light hits, allies, burn, thorns and reactions only crack; sliding blocks ignore hits', () => {
+  it('one light hit, allies, burn, thorns and reactions only crack; sliding blocks ignore hits', () => {
     const h = makeFrost();
     const e = dummy(h, 'glinthare', 5, 0);
     freezeEnemy(h.game, e);
     const block = h.rule.blocks.find((b) => b.enemyId === e.id)!;
     hit(h, e, { heavy: false, castId: 1 });
     expect(block.state).toBe('rest');
-    expect(block.cracks).toBeCloseTo(RULE_TUNING.block.crackStep, 6);
+    expect(block.cracks).toBeCloseTo(0.5, 6);
     expect(h.audio.count('iceCrack')).toBe(1);
     hit(h, e, { hitHeroHit: false, heavy: true, amount: 1 });
     expect(block.state).toBe('rest');
-    expect(block.cracks).toBeCloseTo(RULE_TUNING.block.crackStep * 2, 6);
+    expect(block.cracks).toBeCloseTo(0.5 + RULE_TUNING.block.crackStep, 6);
     triggerReaction(h.game, e, 'bloom', 'earth', 'fire');
     expect(e.state).toBe('frozen');
     expect(block.state).toBe('rest');
@@ -258,13 +258,18 @@ describe('frost rule: freeze', () => {
     expect(h.rule.blocks.find((x) => x.enemyId === b.id)?.state).toBe('slide');
   });
 
-  it('light hits never launch and carry only light damage; swap-in hits are light', () => {
+  it('the second light hit launches; one swing touching it twice counts once, and so does the hit that froze it', () => {
     const h = makeFrost();
     const e = dummy(h, 'glinthare', 5, 0);
     freezeEnemy(h.game, e);
     tick(h, 0.5);
-    for (let i = 0; i < 4; i++) hit(h, e, { heavy: false, castId: 100 + i, dirX: 1, dirZ: 0 });
-    expect(h.rule.blocks.find((b) => b.enemyId === e.id)?.state).toBe('rest');
+    const state = () => h.rule.blocks.find((b) => b.enemyId === e.id)?.state;
+    expect(h.rule.aimBias(h.game, e)).toBe(0);
+    for (let i = 0; i < 4; i++) hit(h, e, { heavy: false, castId: 100, dirX: 1, dirZ: 0 });
+    expect(state()).toBe('rest');
+    expect(h.rule.aimBias(h.game, e)).toBeLessThan(0);
+    hit(h, e, { heavy: false, castId: 101, dirX: 1, dirZ: 0 });
+    expect(state()).toBe('slide');
   });
 });
 

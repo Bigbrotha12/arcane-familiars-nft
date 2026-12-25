@@ -312,7 +312,7 @@ class FrostRuleImpl implements FrostRule, SighHost {
 
   aimBias(game: Game, e: EnemyState, ability = false): number {
     if (!e || e.state !== 'frozen' || e.wavering) return 0;
-    return ability || nextHitHeavy(game) ? -1000 : 0;
+    return ability || nextHitHeavy(game) || this.blockSys.nextHitLaunches(e) ? -1000 : 0;
   }
 
   heroDrift(

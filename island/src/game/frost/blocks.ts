@@ -355,7 +355,9 @@ export class BlockSystem {
         return;
       }
       if (block.state === 'slide') return;
-      if (hit.heroHit && hit.heavy) {
+      const counts = hit.heroHit && hit.castId !== 0 && hit.castId !== existing.frozenByCastId;
+      if (counts) existing.crackedBy.add(hit.castId);
+      if (hit.heroHit && (hit.heavy || existing.crackedBy.size >= RULE_TUNING.block.launchHits)) {
         const canCast = hit.castId === 0 || !existing.launchedBy.has(hit.castId);
         if (
           canCast &&
@@ -367,7 +369,8 @@ export class BlockSystem {
           return;
         }
       }
-      this.crackBlock(game, block, existing, hit.heroHit);
+      const step = counts ? 1 / RULE_TUNING.block.launchHits : RULE_TUNING.block.crackStep;
+      this.crackBlock(game, block, existing, hit.heroHit, step);
       return;
     }
     if (e.state === 'frozen') return;
@@ -377,6 +380,12 @@ export class BlockSystem {
     const after = this.addFrost(game, e, marks, hit.castId);
     void before;
     void after;
+  }
+
+  /** Whether the next hit of any kind sends this frozen enemy sliding. */
+  nextHitLaunches(e: EnemyState): boolean {
+    const meta = this.meta.get(e.id);
+    return !!meta && meta.block.kind === 'enemy' && meta.crackedBy.size >= RULE_TUNING.block.launchHits - 1;
   }
 
   private crackBlock(

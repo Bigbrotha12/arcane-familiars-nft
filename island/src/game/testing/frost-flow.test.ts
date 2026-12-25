@@ -79,7 +79,7 @@ describe('Frostpeak Summit hints and flow details', () => {
   it('teaches freeze, then slide, then sweep in order with short lines', () => {
     expect(FROST_HINTS).toEqual([
       'Combine two elements: the foe freezes',
-      'Finish a combo or cast: the ice slides',
+      'Hit the ice twice or cast: it slides',
       'Bowl over 3 at once',
     ]);
     for (const line of FROST_HINTS) expect(line.length).toBeLessThanOrEqual(40);

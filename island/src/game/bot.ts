@@ -886,7 +886,14 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
       // stand point reached: nothing to walk this frame
     }
   }
-  if (frost && frame.attackHeld && !nextHitHeavy(game) && frostWouldWaverFrozen(game, hero, moveX, moveZ)) {
+  const launching = frost && frostPlan.active && frostPlan.kind === 'launch';
+  if (
+    frost &&
+    !launching &&
+    frame.attackHeld &&
+    !nextHitHeavy(game) &&
+    frostWouldWaverFrozen(game, hero, moveX, moveZ)
+  ) {
     frame.attackHeld = false;
   }
   if (frost && !dodgingNow) {

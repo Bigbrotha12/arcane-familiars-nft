@@ -15,7 +15,7 @@ registerFrostAllies();
 
 export const FROST_HINTS = [
   'Combine two elements: the foe freezes',
-  'Finish a combo or cast: the ice slides',
+  'Hit the ice twice or cast: it slides',
   'Bowl over 3 at once',
 ] as const;
 

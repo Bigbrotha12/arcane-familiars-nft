@@ -569,7 +569,7 @@ describe('8. cracks mean something on sentinels', () => {
     const h = makeFrost(82);
     const e = dummy(h, 5, 0);
     freezeEnemy(h.game, e);
-    for (let c = 1; c <= 9; c++) damageEnemy(h.game, e, 1, null, 'melee', { heroHit: true, castId: c });
+    for (let c = 1; c <= 9; c++) damageEnemy(h.game, e, 1, null, 'assist', { heroHit: false, castId: c });
     expect(e.state).toBe('frozen');
     expect(h.rule.blocks.find((b) => b.enemyId === e.id)!.cracks).toBe(1);
   });
