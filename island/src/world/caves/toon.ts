@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { focusConeGLSL, focusFadeGLSL, getGradientMap } from '../toon.ts';
+import { LATE_CUT_GLSL, focusConeGLSL, focusFadeGLSL, getGradientMap } from '../toon.ts';
 import { CAVES_UNIFORMS, caveBloomUniformDecl, caveFunctions, caveLightUniformDecl } from './uniforms.ts';
 
 export interface CaveToonOptions {
@@ -121,10 +121,11 @@ ${glowAttr ? 'varying float vGlow;' : ''}
 ${caveFunctions}
 ${fade ? focusFadeGLSL + focusConeGLSL : ''}`
       )
+      .replace('#include <dithering_fragment>', fade ? LATE_CUT_GLSL : '#include <dithering_fragment>')
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-${fade ? 'if (focusConeCut(vWPos, gl_FragCoord.xy)) discard;' : ''}
+${fade ? 'bool cutAway = focusConeCut(vWPos, gl_FragCoord.xy);' : ''}
 {
   float lbc = caveLocalBloom(vWPos.xz, uIsletIndex);
   #ifdef CAVE_CRYSTAL

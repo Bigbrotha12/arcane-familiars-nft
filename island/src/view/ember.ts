@@ -288,7 +288,7 @@ void main() {
         float d = length(vLocal - origin);
         float converted = 1.0 - smoothstep(wr - 0.07, wr + 0.07, d);
         surf = mix(lava, glass, converted);
-        float front = exp(-pow((d - wr) * 6.5, 2.0)) * (1.0 - waveAge);
+        float front = exp(-pow(abs((d - wr) * 6.5), 2.0)) * (1.0 - waveAge);
         surf += vec3(0.92, 1.0, 1.0) * front * 0.95;
         surfA = mix(1.0, 0.86, converted);
       }
@@ -301,7 +301,7 @@ void main() {
         float fr = fill * 1.12;
         float filled = 1.0 - smoothstep(fr - 0.07, fr + 0.07, rr);
         surf = mix(empty, lava, filled);
-        float fillEdge = exp(-pow((rr - fr) * 8.0, 2.0)) * (1.0 - smoothstep(0.92, 1.0, fill));
+        float fillEdge = exp(-pow(abs((rr - fr) * 8.0), 2.0)) * (1.0 - smoothstep(0.92, 1.0, fill));
         surf += vec3(1.0, 0.76, 0.24) * fillEdge * 0.75;
         surfA = mix(0.94, 1.0, filled);
       }
@@ -386,10 +386,10 @@ void main() {
     float dEnd = min(u, 1.0 - u) * 2.0;
     float along = clamp((p - dEnd) / 0.42, 0.0, 1.0);
     float lit = along * along * (3.0 - 2.0 * along) * step(dEnd, p + 0.025);
-    float front = exp(-pow((dEnd - max(0.0, p - 0.03)) * 18.0, 2.0)) * step(0.02, p);
+    float front = exp(-pow(abs((dEnd - max(0.0, p - 0.03)) * 18.0), 2.0)) * step(0.02, p);
     float groove = 1.0 - smoothstep(0.58, 0.92, across);
     float side = 1.0 - smoothstep(0.32, 0.86, across);
-    float core = pow(1.0 - smoothstep(0.0, 0.46, across), 1.6);
+    float core = pow(max(0.0, 1.0 - smoothstep(0.0, 0.46, across)), 1.6);
     float bands = 0.62 + 0.38 * sin((u * 21.0 - uTime * 6.5) + seed * 5.0);
     vec3 baseC = mix(vec3(0.008, 0.005, 0.008), vec3(0.04, 0.016, 0.014), groove);
     baseC += vec3(0.5, 0.09, 0.008) * groove * (1.0 - smoothstep(0.5, 0.74, across)) * 0.5;
@@ -418,10 +418,10 @@ void main() {
     crust = max(crust, smoothstep(0.78, 0.93, 0.5 + 0.5 * sin(u * 7.0 + uTime * 0.7 + seed * 2.0)));
     lava = mix(lava, vec3(0.035, 0.014, 0.02), crust * 0.78 * (0.55 + 0.45 * sin(across * 6.0 + u * 4.0 + seed)));
     float sideFade = 1.0 - smoothstep(0.56, 0.86, across);
-    float headGlow = exp(-pow((u - head) * 11.0, 2.0)) * step(head, 0.999);
+    float headGlow = exp(-pow(abs((u - head) * 11.0), 2.0)) * step(head, 0.999);
     lava += vec3(1.0, 0.78, 0.22) * headGlow * 0.8;
     col = mix(vec3(0.85, 0.16, 0.01), col * 0.0 + lava, coreWidth) * sideFade;
-    col += vec3(1.0, 0.28, 0.025) * exp(-pow((across - 0.76) * 5.5, 2.0)) * 0.75;
+    col += vec3(1.0, 0.28, 0.025) * exp(-pow(abs((across - 0.76) * 5.5), 2.0)) * 0.75;
     a = body * clamp(coreWidth * 0.98 + soft * 0.3, 0.0, 1.0) * (1.0 - smoothstep(0.86, 1.0, across));
   }
   if (a < 0.008) discard;
@@ -467,7 +467,7 @@ void main() {
   vec3 V = normalize(cameraPosition - vWorld);
   vec3 L = normalize(vec3(-0.42, 0.78, 0.52));
   float ndl = max(dot(N, L), 0.0);
-  float rim = pow(1.0 - abs(dot(N, V)), 2.2);
+  float rim = pow(max(0.0, 1.0 - abs(dot(N, V))), 2.2);
   vec3 base = mix(vec3(0.52, 0.8, 0.9), vec3(0.93, 1.0, 1.0), smoothstep(0.2, 0.95, ndl));
   float facet = 0.78 + 0.35 * clamp(abs(N.y), 0.0, 1.0);
   vec3 col = base * facet * (0.84 + 0.38 * ndl);
@@ -560,10 +560,10 @@ void main() {
     lava = mix(lava, vec3(1.0, 0.87, 0.4), smoothstep(0.62, 0.92, n) * 0.85);
     float crust = smoothstep(0.74, 0.9, 0.5 + 0.5 * sin(u * 15.0 - uTime * 2.1 + across * 3.0 + seed * 4.0));
     lava = mix(lava, vec3(0.2, 0.08, 0.1), crust * 0.4);
-    float tip = exp(-pow((u - 0.05) * 10.0, 2.0)) + exp(-pow((u - 0.95) * 10.0, 2.0));
+    float tip = exp(-pow(abs((u - 0.05) * 10.0), 2.0)) + exp(-pow(abs((u - 0.95) * 10.0), 2.0));
     lava += vec3(1.0, 0.94, 0.65) * tip * 0.5;
     col = mix(vec3(1.0, 0.32, 0.03), lava, coreWidth);
-    col += vec3(1.0, 0.5, 0.1) * exp(-pow((across - 0.8) * 5.0, 2.0)) * 0.5;
+    col += vec3(1.0, 0.5, 0.1) * exp(-pow(abs((across - 0.8) * 5.0), 2.0)) * 0.5;
     a = clamp(coreWidth * 0.94 + soft * 0.22, 0.0, 0.96) * vB.z;
   }
   if (a < 0.008) discard;

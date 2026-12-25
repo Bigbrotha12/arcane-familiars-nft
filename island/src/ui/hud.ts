@@ -1386,7 +1386,10 @@ export class HudView {
         }
         const label = `${ally.name} · Lv ${ally.level}`;
         nameEl.textContent = label;
-        root.setAttribute('aria-label', ally.isNew ? `New friend, comes home with you: ${label}` : `Ally: ${label}`);
+        root.setAttribute(
+          'aria-label',
+          ally.isNew ? `New friend, comes home if you complete the stage: ${label}` : `Ally: ${label}`
+        );
         this.alliesEl.appendChild(root);
         this.allyOrder.push(ally.id);
         this.allyRefs.set(ally.id, {

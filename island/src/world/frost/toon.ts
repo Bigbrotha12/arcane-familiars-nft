@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { NOISE_TEXTURE_UNIFORM } from '../noiseTexture.ts';
-import { focusConeGLSL, focusFadeGLSL, getGradientMap } from '../toon.ts';
+import { LATE_CUT_GLSL, focusConeGLSL, focusFadeGLSL, getGradientMap } from '../toon.ts';
 import { FROST_UNIFORMS, frostBloomUniformDecl, frostFunctions, frostNoiseGLSL, glslHex } from './uniforms.ts';
 
 export interface FrostToonOptions {
@@ -115,10 +115,11 @@ ${frostNoiseGLSL}
 ${frostFunctions}
 ${fade ? 'uniform vec3 uFocus;\n' + focusFadeGLSL + focusConeGLSL : ''}`
       )
+      .replace('#include <dithering_fragment>', fade ? LATE_CUT_GLSL : '#include <dithering_fragment>')
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-${fade ? 'if (focusConeCut(vWPos, gl_FragCoord.xy)) discard;' : ''}
+${fade ? 'bool cutAway = focusConeCut(vWPos, gl_FragCoord.xy);' : ''}
 ${
   tint
     ? `{

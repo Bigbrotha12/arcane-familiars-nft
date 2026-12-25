@@ -102,7 +102,7 @@ export function guideMarkup(mode: KeyMode, team: PlayableId[] = STARTER_ORDER): 
         <p class="guide-team-line">${teamLine}</p>
         <div class="guide-heroes">${heroes}</div>
         <h2 class="guide-section-title">${icon('heart')} Field notes</h2>
-        <p class="guide-gem-note">Tamed allies fight for you, and a new friend at your side when the run ends comes home. Taming a creature or clearing an islet brings fallen familiars back.</p>
+        <p class="guide-gem-note">Tamed allies fight for you, and a new friend at your side when you complete the stage comes home. Taming a creature or clearing an islet brings fallen familiars back.</p>
         <p class="guide-gem-note">Walk near crystals to collect them. Full health or ready abilities leave them for later.</p>
       </section>
     </div>`;

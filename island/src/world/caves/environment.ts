@@ -287,8 +287,8 @@ export function createCaveEnvironment(quality: 'high' | 'low', lakeY: number): C
         q += 0.2 * vec2(sin(q.y * 1.5 + uTime * 0.06), cos(q.x * 1.2 - uTime * 0.05));
         float w1 = caveNoise(q * 2.1 + vec2(uTime * 0.035, 0.0));
         float w2 = caveNoise(caveRot2(q * 3.0) + vec2(0.0, -uTime * 0.028));
-        float caust = pow(1.0 - abs(w1 * 2.0 - 1.0), 5.0);
-        float caust2 = pow(1.0 - abs(w2 * 2.0 - 1.0), 6.0);
+        float caust = pow(max(0.0, 1.0 - abs(w1 * 2.0 - 1.0)), 5.0);
+        float caust2 = pow(max(0.0, 1.0 - abs(w2 * 2.0 - 1.0)), 6.0);
         float swirl = caveFbm(q * 0.8 + vec2(uTime * 0.012, 0.0));
         vec3 col = mix(cDeep, cMid, smoothstep(0.28, 0.78, swirl));
         col = mix(col, cTeal, caust * 0.22 + caust2 * 0.14);

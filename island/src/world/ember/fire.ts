@@ -64,7 +64,7 @@ export function createEmberFire(fields: readonly SurfaceField[], quality: 'high'
         float t = uTime * 4.2 + phase;
         float sway = sin(y * 2.9 - t * 1.7 + phase) * 0.16 * y + sin(t * 2.3) * 0.035 * y;
         float x = p + sway;
-        float bottomBulb = sqrt(max(0.0, 1.0 - pow((y - 0.2) / 0.2, 2.0))) * 0.42;
+        float bottomBulb = sqrt(max(0.0, 1.0 - pow(abs((y - 0.2) / 0.2), 2.0))) * 0.42;
         float body = 0.42 * pow(max(0.0, 1.0 - y), 0.62);
         float w = max(bottomBulb, body) * (0.88 + 0.12 * sin(y * 5.0 - t * 1.5));
         float d = abs(x) / max(w, 0.001);

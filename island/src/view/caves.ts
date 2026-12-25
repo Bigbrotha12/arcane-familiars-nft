@@ -95,7 +95,7 @@ void main() {
   vec3 V = normalize(cameraPosition - vWorld);
   vec3 L = normalize(vec3(-0.45, 0.78, 0.52));
   float ndl = max(dot(N, L), 0.0);
-  float rim = pow(1.0 - max(dot(N, V), 0.0), 2.4);
+  float rim = pow(max(0.0, 1.0 - max(dot(N, V), 0.0)), 2.4);
   float lit = clamp(vState.x, 0.0, 1.0);
   float flash = clamp(vState.y, 0.0, 1.5);
   float phase = vState.z;
@@ -299,7 +299,7 @@ void main() {
   vec3 top = vec3(0.15, 0.145, 0.3);
   vec3 col = mix(deep, top, clamp(vGrad * 0.5 + ndl * 0.55, 0.0, 1.0));
   col *= 0.7 + 0.48 * facet;
-  col += vec3(0.42, 0.5, 0.86) * pow(1.0 - abs(N.z), 3.0) * 0.12;
+  col += vec3(0.42, 0.5, 0.86) * pow(max(0.0, 1.0 - abs(N.z)), 3.0) * 0.12;
   gl_FragColor = vec4(col, vAlpha);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -500,7 +500,7 @@ void main() {
   float ang = atan(p.y, p.x);
   float ringR = 0.63 + 0.018 * sin(uTime * 1.4 + ang * 2.0);
   float ring = 1.0 - smoothstep(0.0, 0.035, abs(r - ringR));
-  float soft = exp(-pow((r - ringR) * 5.2, 2.0)) * 0.38;
+  float soft = exp(-pow(abs((r - ringR) * 5.2), 2.0)) * 0.38;
   float inner = smoothstep(ringR, 0.0, r) * 0.18;
   float pulse = 0.84 + 0.16 * sin(uTime * 1.8);
   vec3 col = mix(uColor, uColor2, ring * 0.55) * (1.05 + ring * 0.45);

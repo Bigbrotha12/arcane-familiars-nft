@@ -23,8 +23,7 @@ import { createInputFrame } from './entities.ts';
 import { createBot, botThink, pickBotBoon } from './bot.ts';
 import type { BotState } from './bot.ts';
 import {
-  bringHome,
-  setHomeward,
+  addTamed,
   discoverCombo,
   isPlayableTeam,
   isStageUnlocked,
@@ -682,7 +681,6 @@ export class RunFlow {
     const gen = this.gen;
     const runSeed = (this.bootSeed + this.seedCounter * 7919) >>> 0;
     this.seedCounter++;
-    bringHome(save);
     const chosenTeam: PlayableId[] = wantTutorial
       ? starterTeam()
       : opts.team && isPlayableTeam(opts.team)
@@ -864,7 +862,6 @@ export class RunFlow {
       if (ev.type === 'arenaStarted') this.onArenaStarted(game, ev.islet ?? 1);
       else if (ev.type === 'bossStarted') this.onBossStarted(game);
       else if (ev.type === 'tamed' && ev.wild) {
-        this.trackHomeward(game);
         if (!this.deps.save.tamed.includes(ev.wild)) {
           const nm = WILD_NAMES[ev.wild] ?? ev.name ?? 'Familiar';
           if (this.noticeText !== null && this.noticeText.includes(' is down.')) {
@@ -873,7 +870,7 @@ export class RunFlow {
           }
           this.notices = this.notices.filter((n) => !n.text.includes(' is down.'));
           this.notices.unshift({
-            text: `${nm} is a new friend! It comes home with you if it is still at your side when the run ends.`,
+            text: `${nm} is a new friend! Complete the stage with it at your side and it comes home with you.`,
             dur: 6,
           });
         }
@@ -1144,14 +1141,15 @@ export class RunFlow {
     } else {
       audio.setMusic('defeat');
     }
-    const friends = this.newFriends(game);
+    // Only a completed stage grows the collection.
+    const friends = won ? this.newFriends(game) : [];
+    let home = friends[0] ?? null;
     if (friends.length > 1 && !this.autopilot) {
       const pick = await this.guard(ui.chooseFriend(friends));
       if (!pick.ok || this.gen !== gen) return;
-      const chosen = friends.find((id) => id === pick.value);
-      if (chosen) setHomeward(this.deps.save, chosen);
+      home = friends.find((id) => id === pick.value) ?? home;
     }
-    const home = bringHome(this.deps.save);
+    if (home) addTamed(this.deps.save, home);
     const summary: RunSummary = {
       stage: this.stageId,
       nextStage,
@@ -1200,10 +1198,6 @@ export class RunFlow {
     return [...new Set(ids.reverse())];
   }
 
-  private trackHomeward(game: Game): void {
-    setHomeward(this.deps.save, this.newFriends(game)[0] ?? null);
-  }
-
   private async openPause(): Promise<void> {
     const { ui, audio, save } = this.deps;
     const gen = this.gen;
@@ -1228,15 +1222,12 @@ export class RunFlow {
     audio.setVolumes({ music: out.settings.music, sfx: out.settings.sfx });
     if (this.game) this.game.shakeEnabled = out.settings.shake;
     if (out.action === 'restart') {
-      const home = bringHome(save);
       if (this.tutorialActive) this.startRun({ islet: 0, tutorial: true });
       else this.startRun({ islet: 0, team: this.team.slice() });
-      if (home) this.queueNotice(cameHome(home), 5);
       return;
     }
     if (out.action === 'title') {
-      const home = bringHome(save);
-      this.enterTitle(home ? cameHome(home) : undefined);
+      this.enterTitle();
       return;
     }
     this.mode = this.resumeMode;
@@ -2173,10 +2164,6 @@ export class RunFlow {
     }
     return unlockedStages.length > 0 ? { ...base, unlockedStages } : base;
   }
-}
-
-function cameHome(id: WildId): string {
-  return `${WILD_NAMES[id]} came home with you. You can pick it for your team now.`;
 }
 
 function ruleHintSteps(rule: StageRule | null): readonly { text: string; done: boolean }[] | null {

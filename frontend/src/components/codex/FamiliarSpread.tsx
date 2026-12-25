@@ -142,8 +142,8 @@ function Taming({ page, ally }: { page: FamiliarPage; ally: AllyPage }): JSX.Ele
       <Facts facts={ally.facts} />
       {page.home && (
         <p>
-          Taming another familiar sends it away, unless you have Kindred. If it is still at your side when the run ends,
-          won or lost, it comes home and you can pick it for your team.
+          Taming another familiar sends it away, unless you have Kindred. If it is still at your side when you complete
+          the stage, it comes home and you can pick it for your team.
         </p>
       )}
     </section>

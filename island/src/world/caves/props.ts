@@ -1467,7 +1467,7 @@ function createPoolsMesh(
         float dim = caveDimAt(vWPos.xz, uIsletIndex, lb);
         float n = caveNoise(vWPos.xz * 1.7 + vec2(uTime * 0.12, -uTime * 0.08));
         float ripple = 0.5 + 0.5 * sin(r * 12.0 - uTime * 1.5 + n * 5.0);
-        float caustic = pow(1.0 - abs(sin(n * 3.2 + uTime * 0.45)), 4.0);
+        float caustic = pow(max(0.0, 1.0 - abs(sin(n * 3.2 + uTime * 0.45))), 4.0);
         vec3 live = mix(uColA * 0.34, uColB, 0.32 + 0.4 * n);
         live += vec3(1.0, 0.98, 0.96) * ripple * edge * 0.26;
         live += uColB * caustic * 0.24;

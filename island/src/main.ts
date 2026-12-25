@@ -864,7 +864,7 @@ void main() {
   float edge = (0.8 * open + 0.05) * jag;
   if (r > edge + 0.11) discard;
   float inside = 1.0 - smoothstep(edge - 0.12, edge + 0.02, r);
-  float rim = exp(-pow((r - edge) * 14.0, 2.0)) * step(0.02, edge);
+  float rim = exp(-pow(abs((r - edge) * 14.0), 2.0)) * step(0.02, edge);
   float lip = 1.0 - smoothstep(0.015, 0.075, abs(r - edge - 0.06));
   float depth = clamp(r / max(edge, 0.001), 0.0, 1.0);
   vec3 pit = vec3(0.2, 0.045, 0.012);
@@ -1019,7 +1019,7 @@ void main() {
   float rim = (0.62 * open + 0.05) * (1.0 + 0.05 * sin(ang * 6.0 + uTime * 0.8) + 0.03 * sin(ang * 11.0 - 1.3));
   if (r > rim + 0.24) discard;
   float frost = smoothstep(rim + 0.24, rim - 0.02, r);
-  float halo = exp(-pow((r - rim) * 8.0, 2.0));
+  float halo = exp(-pow(abs((r - rim) * 8.0), 2.0));
   float inner = smoothstep(rim, 0.0, r);
   vec3 deep = vec3(0.22, 0.48, 0.82);
   vec3 pale = vec3(0.6, 0.84, 0.98);

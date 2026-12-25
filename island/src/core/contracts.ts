@@ -321,7 +321,7 @@ export interface HudAlly {
   name: string;
   level: number;
   attackSeq: number;
-  /** Not in the collection yet: comes home when it is still here at the end of the run. */
+  /** Not in the collection yet: comes home when it is still here as the stage is completed. */
   isNew?: boolean;
 }
 
@@ -477,7 +477,7 @@ export interface UiSystem {
   updateHud(state: HudState): void;
   /** Resolves with the picked boon id. */
   chooseBoon(choices: Boon[]): Promise<string>;
-  /** Two new friends at the end of a run: resolves with the one that comes home, or '' when closed. */
+  /** Two new friends when a stage is completed: resolves with the one that comes home, or '' when closed. */
   chooseFriend(wilds: WildId[]): Promise<string>;
   banner(title: string, subtitle: string, tone: 'arena' | 'clear' | 'boss' | 'tame' | 'combo'): void;
   hint(text: string | null): void;

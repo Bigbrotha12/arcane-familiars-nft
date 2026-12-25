@@ -140,6 +140,13 @@ float bayer4v(vec2 a) {
 }
 `;
 
+/**
+ * Props dissolve at the end of their shader: after a discard the derivatives behind a flat normal are undefined, and
+ * the garbage they give grows into a black box in the bloom. Needs `bool cutAway`.
+ */
+export const LATE_CUT_GLSL = /* glsl */ `#include <dithering_fragment>
+if (cutAway) discard;`;
+
 /** Dithers away fragments standing close to the line between the camera and the player. Needs `uFocus` and `focusFadeGLSL`. */
 export const focusConeGLSL = /* glsl */ `
 bool focusConeCut(vec3 wpos, vec2 pixel) {
@@ -254,13 +261,15 @@ ${fade ? 'varying float vWholeCut;' : ''}
 ${bloomFunctions}
 ${focusFadeGLSL}`
       )
+      .replace('#include <dithering_fragment>', fade ? LATE_CUT_GLSL : '#include <dithering_fragment>')
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
 ${bloomAffect ? 'diffuseColor.rgb = blightTint(diffuseColor.rgb, localBloomAt(vWPos.xz, uIsletIndex), vWPos.xz);' : ''}
 ${
   fade
-    ? `{
+    ? `bool cutAway = false;
+{
   vec2 ndc = vClipPos.xy / max(vClipPos.w, 0.0001);
   vec2 fndc = vFocusClipPos.xy / max(vFocusClipPos.w, 0.0001);
   vec2 dv = ndc - fndc;
@@ -269,7 +278,7 @@ ${
   float cut = 1.0 - smoothstep(uCutRadius * 0.62, uCutRadius, cd);
   if (vWholeCut >= 0.0) cut = vWholeCut;
   else if (vClipPos.w >= vFocusClipPos.w - 0.2) cut = 0.0;
-  if (cut > bayer4v(gl_FragCoord.xy)) discard;
+  cutAway = cut > bayer4v(gl_FragCoord.xy);
 }`
     : ''
 }`

@@ -112,7 +112,7 @@ function createTileMaterial(kind: 0 | 1, def: BridgeDef): THREE.ShaderMaterial {
       void main() {
         vec3 N = normalize(vNormalW);
         vec3 V = normalize(cameraPosition - vWorld);
-        float fres = pow(1.0 - abs(dot(N, V)), 2.2);
+        float fres = pow(max(0.0, 1.0 - abs(dot(N, V))), 2.2);
         float topFace = smoothstep(0.25, 0.75, abs(N.y));
         vec3 col = mix(uEdge * 0.85, uCore, topFace * 0.72 + 0.18);
         col = mix(col, uGlow, fres * 0.55 + topFace * 0.18);

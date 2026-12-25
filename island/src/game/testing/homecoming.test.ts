@@ -1,8 +1,7 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { WildId } from '../../core/contracts.ts';
 import { RunFlow } from '../run.ts';
 import { createInputFrame } from '../entities.ts';
-import { loadSave, setHomeward } from '../save.ts';
 import {
   createFreshSave,
   createStubAudio,
@@ -58,27 +57,29 @@ async function flush(n = 20) {
 }
 
 describe('which tamed friend comes home', () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  it('only the last new friend joins the collection, and only when the run ends', async () => {
+  it('only the last new friend joins the collection, and only when the stage is completed', async () => {
     const h = await makeRun();
     h.tame('fernhop');
     h.tame('zephyrPip');
     expect(h.save.tamed).toEqual([]);
     const s = await h.end(true);
     expect(h.save.tamed).toEqual(['zephyrPip']);
-    expect(h.save.homeward).toBeNull();
     expect(s.unlocked).toEqual(['zephyrPip']);
     expect(s.released).toEqual(['fernhop']);
     expect(h.ui.friendChoices).toEqual([]);
   });
 
-  it('a lost run brings the friend home too', async () => {
+  it('a lost run brings nobody home and asks nothing', async () => {
     const h = await makeRun();
+    h.run.game!.boons.add('kindred');
     h.tame('honeyguard');
+    h.tame('fernhop');
     const s = await h.end(false);
     expect(s.won).toBe(false);
-    expect(h.save.tamed).toEqual(['honeyguard']);
+    expect(h.save.tamed).toEqual([]);
+    expect(s.unlocked).toEqual([]);
+    expect(s.released).toEqual(['honeyguard', 'fernhop']);
+    expect(h.ui.friendChoices).toEqual([]);
   });
 
   it('ending with an old friend unlocks nothing', async () => {
@@ -123,7 +124,7 @@ describe('which tamed friend comes home', () => {
     expect(twins.ui.friendChoices).toEqual([]);
   });
 
-  it.each(['title', 'restart'] as const)('leaving by %s brings the friend home', async (action) => {
+  it.each(['title', 'restart'] as const)('leaving by %s brings nobody home', async (action) => {
     const h = await makeRun();
     h.tame('fernhop');
     h.ui.pauseQueue.push({ action, settings: h.save.settings });
@@ -131,24 +132,7 @@ describe('which tamed friend comes home', () => {
     h.step();
     h.frame.pausePressed = false;
     await flush();
-    expect(h.save.tamed).toEqual(['fernhop']);
-    expect(h.save.homeward).toBeNull();
-    if (action === 'restart') h.step();
-    expect(h.ui.hints.some((t) => t?.includes('came home with you'))).toBe(true);
-  });
-
-  it('a page closed in the middle of a run keeps the friend', () => {
-    const data = new Map<string, string>();
-    vi.stubGlobal('localStorage', {
-      getItem: (k: string) => data.get(k) ?? null,
-      setItem: (k: string, v: string) => void data.set(k, v),
-    });
-    const save = loadSave();
-    setHomeward(save, 'driftshell');
-    expect(save.tamed).toEqual([]);
-    const loaded = loadSave();
-    expect(loaded.tamed).toEqual(['driftshell']);
-    expect(loaded.homeward).toBeNull();
+    expect(h.save.tamed).toEqual([]);
   });
 
   it('the tame prompt names the new friend that would leave, with one tip', async () => {

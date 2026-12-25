@@ -390,7 +390,7 @@ export function createPropMaterial(): THREE.ShaderMaterial {
         vec3 L = normalize(vec3(-0.45, 0.78, 0.52));
         float ndl = max(dot(N, L), 0.0);
         float toon = 0.46 + 0.34 * smoothstep(0.02, 0.2, ndl) + 0.28 * smoothstep(0.38, 0.62, ndl);
-        float rim = pow(1.0 - max(dot(N, V), 0.0), 2.6);
+        float rim = pow(max(0.0, 1.0 - max(dot(N, V), 0.0)), 2.6);
         vec3 col = vColor * toon;
         col += vColor * rim * 0.28 + vec3(0.42, 0.5, 0.86) * rim * 0.16;
         float pulse = 0.78 + 0.22 * sin(uTime * 1.8 - vWorld.x * 0.8 + vWorld.z * 0.6);

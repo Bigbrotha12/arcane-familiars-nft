@@ -139,7 +139,6 @@ describe('team selection flow', () => {
     g.events.push({ type: 'tamed', wild: 'fernhop', name: 'Fernhop' });
     h.run.update(h.frame, 1 / 60, 1 / 60);
     expect(h.save.tamed).toEqual([]);
-    expect(h.save.homeward).toBe('fernhop');
     const seen = h.ui.hints.filter((t): t is string => typeof t === 'string');
     expect(seen.some((t) => t.startsWith('Fernhop is a new friend!'))).toBe(true);
     g.events.push({ type: 'bossPurified' });
