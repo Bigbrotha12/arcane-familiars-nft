@@ -393,9 +393,10 @@ export const ABILITIES: Record<AbilityId, Entry> = {
     anim: play('cast', 0.7),
   },
   cinderCloak: {
-    detail: 'It has to be Foxfire who lands that hit, so stay in. The cloak falls off when you swap.',
+    detail:
+      'While he is gone, wild familiars go for the spot where he vanished, so slip behind them. Bosses are not fooled. It has to be Foxfire who lands the strong hit: the cloak falls off when you swap.',
     facts: [
-      fact('Untouchable for', E.cinderCloak.vanishTime, 's'),
+      fact('Unseen and unhurt for', E.cinderCloak.vanishTime, 's'),
       fact('Next hit', E.cinderCloak.hitMul, 'x', `within ${say(E.cinderCloak.window)} s`),
       fact(
         'And burns for',

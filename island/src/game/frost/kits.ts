@@ -3,6 +3,7 @@ import type { TelegraphView } from '../../core/contracts.ts';
 import type { EnemyState, HeroState } from '../entities.ts';
 import { setAnim } from '../entities.ts';
 import { damageEnemy, healTeam, sfx } from '../combat.ts';
+import { heroSeenAt } from '../ember/kits.ts';
 import type { Game } from '../sim.ts';
 import type { HitInfo } from '../stages/types.ts';
 import { angleDiff, clamp, dist, lerp, yawFromDir } from '../util.ts';
@@ -298,9 +299,9 @@ export function frostLureAt(game: Game, x: number, z: number): FrostHareState | 
   return best;
 }
 
-/** Where an enemy looks and aims: at a snow double in reach, else at the active hero. */
+/** Where an enemy looks and aims: at a snow double in reach, else where it believes the active hero is. */
 export function frostAimPoint(game: Game, e: EnemyState): { readonly x: number; readonly z: number } {
-  return (e.heroTauntT > 0 ? null : frostLureAt(game, e.x, e.z)) ?? game.activeHero();
+  return (e.heroTauntT > 0 ? null : frostLureAt(game, e.x, e.z)) ?? heroSeenAt(game);
 }
 
 function isValidTarget(e: EnemyState): boolean {

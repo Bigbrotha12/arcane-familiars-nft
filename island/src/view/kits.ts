@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Game } from '../game/sim.ts';
 import { CAVE_KITS } from '../game/caves/kits.ts';
+import { EMBER_KITS } from '../game/ember/kits.ts';
 import { mulberry32 } from '../game/util.ts';
 import {
   ColorWriter,
@@ -2576,7 +2577,7 @@ export function createKitViews(deps: ViewDeps): StageViews {
           shPos[o3 + 2] = hero.z;
           shState[o4] = 1;
           shState[o4 + 1] = hi * 1.9 + 0.7;
-          shState[o4 + 2] = 1 - clamp(vanish / 1.2, 0, 1);
+          shState[o4 + 2] = 1 - clamp(vanish / EMBER_KITS.cinderCloak.vanishTime, 0, 1);
           shState[o4 + 3] = 0;
           shimmerCount++;
         }

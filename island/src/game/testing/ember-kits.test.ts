@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { frostAimPoint } from '../frost/kits.ts';
+import { targetPos } from '../enemies.ts';
 import type { Element, PlayableId, RunSummary, StageId, WildId } from '../../core/contracts.ts';
 import { ABILITY_DEFS } from '../abilities.ts';
 import { damageEnemy, damageHero } from '../combat.ts';
@@ -127,7 +129,7 @@ function resetHero(h: TestHarness, x = 0, z = 0): void {
 describe('ember kit table, definitions and stages', () => {
   it('keeps every ember kit number in the table and wires definitions to it', () => {
     expect(EMBER_KITS.foxfireTrio).toMatchObject({ cooldown: 9, count: 3, damage: 13 });
-    expect(EMBER_KITS.cinderCloak).toMatchObject({ cooldown: 13, vanishTime: 1.2, window: 4, hitMul: 2 });
+    expect(EMBER_KITS.cinderCloak).toMatchObject({ cooldown: 13, vanishTime: 2, window: 4, hitMul: 2 });
     expect(EMBER_KITS.tuskRush).toMatchObject({ cooldown: 9, distance: 8, damage: 24 });
     expect(EMBER_KITS.basaltHide).toMatchObject({ cooldown: 14, duration: 3, damageMul: 0.5, radius: 3.5, damage: 26 });
     expect(EMBER_KITS.bigHop).toMatchObject({ cooldown: 9, range: 6, damage: 24, radius: 2.5, puddleRadius: 2 });
@@ -207,7 +209,7 @@ describe('Foxfire Trio', () => {
 });
 
 describe('Cinder Cloak', () => {
-  it('vanishes untargetable for 1.2 s, then doubles and burns the next hit within 4 s', () => {
+  it('vanishes untargetable for 2 s, then doubles and burns the next hit within 4 s', () => {
     const h = makeEmberGame(111, ['foxfire', 'cometPup', 'rippleDrake'], { rule: true });
     resetHero(h);
     const hero = h.game.activeHero();
@@ -215,13 +217,13 @@ describe('Cinder Cloak', () => {
     cast(h, 'ePressed');
     expect(hero.cooldowns.e).toBeCloseTo(13, 3);
     expect(hasActiveCinderCloak(h.game)).toBe(true);
-    expect(hero.invuln).toBeGreaterThanOrEqual(1.1);
+    expect(hero.invuln).toBeGreaterThanOrEqual(1.9);
     expect(damageHero(h.game, hero, 20, 'test')).toBe('immune');
     expect(hero.hp).toBe(hero.maxHp);
     expect(
       h.probe.abilities.some((a) => a.element === 'fire' && a.radius === EMBER_KITS.cinderCloak.castAreaRadius)
     ).toBe(true);
-    step(h.game, 1.3);
+    step(h.game, 2.1);
     expect(hero.invuln).toBe(0);
     expect(hasActiveCinderCloak(h.game)).toBe(true);
     const hp0 = e.hp;
@@ -234,6 +236,26 @@ describe('Cinder Cloak', () => {
     expect(hasActiveCinderCloak(h.game)).toBe(false);
     damageEnemy(h.game, e, 10, 'fire', 'ability', { heroHit: true });
     expect(hp0 - e.hp).toBeCloseTo(30, 3);
+  });
+
+  it('wild familiars keep going for the spot where he vanished until he is back', () => {
+    const h = makeEmberGame(114, ['foxfire', 'cometPup', 'rippleDrake'], { rule: true });
+    resetHero(h);
+    const hero = h.game.activeHero();
+    const e = dummy(h, 0, -4, 300);
+    const [sx, sz] = [hero.x, hero.z];
+    cast(h, 'ePressed');
+    hero.x += 5;
+    const aims = () => [frostAimPoint(h.game, e), targetPos(h.game, e)];
+    for (const p of aims()) expect(p).toMatchObject({ x: sx, z: sz });
+    step(h.game, 2.1);
+    for (const p of aims()) expect(p).toMatchObject({ x: hero.x, z: hero.z });
+    hero.cooldowns.e = 0;
+    cast(h, 'ePressed');
+    hero.x -= 3;
+    h.game.activeIndex = 1;
+    const next = h.game.activeHero();
+    for (const p of aims()) expect(p).toMatchObject({ x: next.x, z: next.z });
   });
 
   it('expires when no hit lands within 4 s', () => {
