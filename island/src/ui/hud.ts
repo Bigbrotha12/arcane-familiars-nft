@@ -16,12 +16,6 @@ const TAME_C = 2 * Math.PI * TAME_R;
 
 type DeniedKind = 'q' | 'e' | 'dodge' | 'swap';
 
-interface HudCrystals {
-  lit: number;
-  total: number;
-}
-
-type HudStateWithCrystals = HudState & { crystals?: HudCrystals | null };
 type HudBossExt = NonNullable<HudState['boss']> & {
   thirst?: number | null;
   crown?: { left: number; total: number };
@@ -182,8 +176,8 @@ export class HudView {
   private objectiveCrystals: HTMLElement;
   private bossCrystals: HTMLElement;
   private lastCrystalKey = '';
-  private lastCrystalLit = -1;
-  private lastCrystalTotal = -1;
+  private crystalsCharging = false;
+  private lastRang = 0;
   private plateEls: HTMLElement[] = [];
   private plateTimers: number[] = [];
   private lastPlateTotal = -1;
@@ -800,7 +794,7 @@ export class HudView {
     this.updateAbilities(state);
     this.updateDodge(state);
     this.updateTop(state);
-    this.updateCrystals(state as HudStateWithCrystals);
+    this.updateCrystals(state);
     this.updateCombo(state.combo);
     this.updateAllies(state.allies ?? [], !!state.kindred, state.assist);
     this.updateBoons(state.boons ?? []);
@@ -1249,7 +1243,7 @@ export class HudView {
     this.objectiveSubEl.hidden = !objective;
   }
 
-  private updateCrystals(state: HudStateWithCrystals): void {
+  private updateCrystals(state: HudState): void {
     const crystals = state.crystals;
     const total =
       crystals && Number.isFinite(crystals.total) ? Math.max(0, Math.min(8, Math.floor(crystals.total))) : 0;
@@ -1257,18 +1251,20 @@ export class HudView {
       crystals && total > 0 && Number.isFinite(crystals.lit)
         ? Math.max(0, Math.min(total, Math.floor(crystals.lit)))
         : 0;
-    const key = total > 0 ? `${lit}/${total}` : '';
+    const charge = crystals && Number.isFinite(crystals.charge) ? Math.max(0, Math.min(1, crystals.charge)) : 1;
+    const rang = crystals?.rang ?? 0;
+    const key = total > 0 ? `${lit}/${total}/${Math.floor(charge * 100)}/${rang}` : '';
     if (key === this.lastCrystalKey) return;
-    const prevLit = this.lastCrystalLit;
-    const prevTotal = this.lastCrystalTotal;
+    const wasCharging = this.crystalsCharging;
+    const prevRang = this.lastRang;
     this.lastCrystalKey = key;
-    this.lastCrystalLit = total > 0 ? lit : -1;
-    this.lastCrystalTotal = total;
+    this.crystalsCharging = total > 0 && charge < 1;
+    this.lastRang = rang;
     for (const el of [this.objectiveCrystals, this.bossCrystals]) {
       if (total <= 0) {
         el.hidden = true;
         el.innerHTML = '';
-        el.classList.remove('is-full');
+        el.classList.remove('is-full', 'is-charging');
         continue;
       }
       el.hidden = false;
@@ -1276,11 +1272,13 @@ export class HudView {
         el.innerHTML = Array.from({ length: total }, () => CRYSTAL_PIP_MARKUP).join('');
       }
       for (let i = 0; i < total; i++) el.children[i].classList.toggle('is-lit', i < lit);
-      el.classList.toggle('is-full', lit === total);
+      el.classList.toggle('is-full', lit === total && charge >= 1);
+      el.classList.toggle('is-charging', charge < 1);
+      el.style.setProperty('--charge', charge.toFixed(2));
       el.dataset.lit = String(lit);
       el.dataset.total = String(total);
     }
-    if (total > 0 && lit === total && (prevTotal !== total || prevLit < total)) this.celebrateCrystals();
+    if (total > 0 && (rang > prevRang || (wasCharging && charge >= 1))) this.celebrateCrystals();
   }
 
   private celebrateCrystals(): void {

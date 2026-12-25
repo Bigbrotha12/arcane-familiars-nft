@@ -183,14 +183,12 @@ function makeHudState(teamIds: PlayableId[]): HudState {
   };
 }
 
-type HudStateDev = HudState & { crystals?: { lit: number; total: number } | null };
-
-function withCrystals(state: HudState, value: string | null): HudStateDev {
+function withCrystals(state: HudState, value: string | null): HudState {
   if (value === null) return state;
-  const [litRaw, totalRaw] = value.split('/');
+  const [litRaw, totalRaw, chargeRaw] = value.split('/');
   const total = Math.max(1, Math.min(8, Number(totalRaw ?? 4) || 4));
   const lit = Math.max(0, Math.min(total, Number(litRaw) || 0));
-  return { ...state, crystals: { lit, total } };
+  return { ...state, crystals: { lit, total, charge: Number(chargeRaw ?? 1), rang: 0 } };
 }
 
 const hudState = makeHudState(teamParam);

@@ -97,7 +97,7 @@ export const PLACE_NOTES: Record<StageId, Notes> = {
       },
       {
         title: 'All four at once',
-        text: 'Have all four crystals of an arena lit together, and the whole island rings: every enemy on it is hurt and staggered.',
+        text: 'Have all four crystals of an arena lit together, and the whole island rings: every enemy on it is hurt and staggered. The bar under the crystal counter shows when it can ring again.',
         facts: [
           fact('Resonance', CAVES.crystal.resonanceDamage, 'damage'),
           fact('Staggers for', CAVES.crystal.resonanceStagger, 's'),

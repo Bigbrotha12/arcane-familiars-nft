@@ -9,6 +9,7 @@ export const RULE_TUNING = {
     maxLights: 8,
     echoComboRange: 6,
     echoDelay: 0.35,
+    echoBeamTime: 0.55,
     echoTargets: 2,
     echoChamberTargets: 4,
     echoCrystalRange: 7,

@@ -47,6 +47,7 @@ import { allyReplacedBy, allyRole } from './assist.ts';
 import { MEADOW } from './stages/meadow.ts';
 import { isStageReleased, releasedNextStage, stageById, stageOrder } from './stages/index.ts';
 import type { StageDef, StageRule } from './stages/types.ts';
+import type { CavesRule } from './caves/rule.ts';
 import { RULE_TUNING } from './caves/tuning-rule.ts';
 import { comboBook, comboDef } from './combo-book.ts';
 import { titanStateOf } from './ember/titan.ts';
@@ -148,7 +149,7 @@ export class RunFlow {
   private hudEnemies: HudEnemyExt[] = [];
   private hudEnemyPool: HudEnemyExt[] = [];
   private hudArena: NonNullable<HudState['arena']> = { index: 0, total: 3, label: '', enemiesLeft: 0 };
-  private hudCrystals: NonNullable<HudState['crystals']> = { lit: 0, total: 0 };
+  private hudCrystals: NonNullable<HudState['crystals']> = { lit: 0, total: 0, charge: 1, rang: 0 };
   private hudBoss: HudBossExt = {
     name: '',
     hp: 0,
@@ -1870,6 +1871,8 @@ export class RunFlow {
       }
       this.hudCrystals.lit = lit;
       this.hudCrystals.total = total;
+      this.hudCrystals.charge = crystalRule.resonanceCharge;
+      this.hudCrystals.rang = crystalRule.resonanceSeq;
       this.hud.crystals = this.hudCrystals;
     } else {
       this.hud.crystals = null;
@@ -2205,9 +2208,11 @@ function echoSpotOf(def: StageDef): { x: number; z: number } | null {
   return { x: spot.x, z: spot.z };
 }
 
-function cavesRule(game: Game): { crystals: readonly { islet: number; lit: number }[] } | null {
-  const rule = game.rule as { crystals?: readonly { islet: number; lit: number }[] } | null;
-  return rule?.crystals ? { crystals: rule.crystals } : null;
+type CrystalRule = Pick<CavesRule, 'crystals' | 'resonanceCharge' | 'resonanceSeq'>;
+
+function cavesRule(game: Game): CrystalRule | null {
+  const rule = game.rule as Partial<CrystalRule> | null;
+  return rule?.crystals ? (rule as CrystalRule) : null;
 }
 
 function curioOf(game: Game): {

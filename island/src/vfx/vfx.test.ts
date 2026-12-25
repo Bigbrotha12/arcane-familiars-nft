@@ -28,6 +28,7 @@ const NAMES: VfxName[] = [
   'levelUp',
   'summon',
   'crystalLight',
+  'crystalEcho',
   'resonance',
   'rockfall',
 ];

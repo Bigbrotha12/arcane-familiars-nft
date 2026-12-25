@@ -479,6 +479,10 @@ export class DamageText {
       const t = raw;
       if (t.includes('PRISM')) {
         item.rainbow = true;
+      } else if (t === 'ECHO') {
+        item.size *= 1.35;
+        item.fillA = hexLin(0xf0fffc);
+        item.fillB = hexLin(0x5ff0e2);
       } else if (t.includes('STEAM')) {
         item.fillA = hexLin(0xd8fbff);
         item.fillB = hexLin(0x18b4dd);
