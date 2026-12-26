@@ -18,6 +18,7 @@ import {
   type ViewDeps,
 } from './common.ts';
 import { MoteField } from './particles.ts';
+import { createForestKitFx } from './forest-kits.ts';
 import { EmberPuffField, EmberRingPool } from '../vfx/ember.ts';
 import { TUNING } from '../game/tuning.ts';
 import { mammossBallView } from '../game/frost/enemies.ts';
@@ -1080,6 +1081,8 @@ export function createKitViews(deps: ViewDeps): StageViews {
   const motes = high ? new MoteField(160, 0x1c1176) : null;
   if (motes) root.add(motes.mesh);
 
+  const forestKits = createForestKitFx(deps, root, uTime);
+
   // --- ember kit resources ---
   const emberPuffs = new EmberPuffField(high ? 150 : 64, 0x1c1177);
   root.add(emberPuffs.mesh);
@@ -1532,6 +1535,7 @@ export function createKitViews(deps: ViewDeps): StageViews {
     if (motes) motes.clear();
     resetEmber();
     resetFrostKits();
+    forestKits.reset();
   };
 
   const emitLidPuff = (x: number, y: number, z: number, dirX: number, dirZ: number, power: number): void => {
@@ -3135,6 +3139,7 @@ export function createKitViews(deps: ViewDeps): StageViews {
 
       syncEmberKitFx(game, dt);
       syncFrostKitFx(game, dt);
+      forestKits.sync(game, dt, time);
       if (motes) motes.update(dt, time);
     },
 
@@ -3148,6 +3153,7 @@ export function createKitViews(deps: ViewDeps): StageViews {
       if (disposed) return;
       disposed = true;
       reset();
+      forestKits.dispose();
       disposeRoot(root);
     },
   };

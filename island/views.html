@@ -66,6 +66,10 @@
     <canvas id="c"></canvas>
     <div id="hud"></div>
     <div id="modes"></div>
-    <script type="module" src="/src/dev/views.ts"></script>
+    <script type="module">
+      const forest = new URLSearchParams(location.search).get('stage') === 'forest';
+      if (forest) await import('/src/dev/views-forest.ts');
+      else await import('/src/dev/views.ts');
+    </script>
   </body>
 </html>

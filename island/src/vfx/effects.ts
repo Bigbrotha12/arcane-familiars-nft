@@ -47,6 +47,9 @@ const SHAPE_ROUND_FLAME = 14;
 const SHAPE_SOFT_PUFF = 15;
 const SHAPE_FLAKE = 16;
 const SHAPE_CHUNK = 17;
+const SHAPE_MOTH = 18;
+const SHAPE_BRIAR = 19;
+const SHAPE_CLAW = 20;
 
 const COL = {
   white: PAL.white,
@@ -89,7 +92,18 @@ const COL = {
   frostDeep: rgb(0x1b5598),
   frostMist: rgb(0xc2dcf6),
   frostMistDeep: rgb(0x8aa6d2),
+  silver: rgb(0xeef2ff),
+  moon: rgb(0xc9d4ff),
+  moonDim: rgb(0x93a2e6),
+  nightPale: rgb(0x949cf5),
+  night: rgb(0x5457b8),
+  nightDeep: rgb(0x34347e),
+  briar: rgb(0x6fae78),
+  briarDeep: rgb(0x4a8264),
+  briarTip: rgb(0xffb0cf),
 };
+
+const HOT_SILVER = rgb(0xf4f7ff, 1.9);
 
 export class Effects {
   private readonly c: Ctx;
@@ -421,8 +435,317 @@ export class Effects {
       case 'snowPuff':
         this.snowPuff(x, y, z, opt.radius ?? 1.2);
         break;
+      case 'shadeBurst':
+        if (opt.dir === undefined) this.shadeTear(x, y, z, opt.radius ?? 2.1);
+        else this.ambushStrike(x, y, z, opt.dir, opt.radius ?? 3, scale);
+        break;
+      case 'briarBurst':
+        this.briarBurst(x, y, z, opt.radius ?? 1.2);
+        break;
+      case 'moonDust':
+        this.moonDust(x, y, z, opt.radius ?? 1.8);
+        break;
       default:
         break;
+    }
+  }
+
+  private moth(
+    x: number,
+    y: number,
+    z: number,
+    vx: number,
+    vy: number,
+    vz: number,
+    size: number,
+    life: number,
+    pale: boolean,
+    delay = 0
+  ): void {
+    this.c.particles.spawn({
+      shape: SHAPE_MOTH,
+      x,
+      y,
+      z,
+      vx,
+      vy,
+      vz,
+      drag: 1.6,
+      life,
+      w0: size * 0.7,
+      h0: size * 0.7,
+      w1: size,
+      h1: size,
+      // The wings point the way it flies, as the tilted camera sees it.
+      rot: Math.atan2(vy * SC_UP_Y + vz * SC_UP_Z, vx) - Math.PI / 2 + this.r(-0.3, 0.3),
+      spin: this.r(-1.2, 1.2),
+      a: COL.silver,
+      b: pale ? COL.moon : COL.nightPale,
+      c: pale ? COL.nightPale : COL.night,
+      erodeStart: 0.66,
+      erodeMax: 1.2,
+      attack: 0.25,
+      sway: 16,
+      swayFreq: this.r(6, 11),
+      delay,
+    });
+  }
+
+  private nightLeaf(
+    x: number,
+    y: number,
+    z: number,
+    vx: number,
+    vy: number,
+    vz: number,
+    size: number,
+    life: number,
+    ay = -5,
+    green = false
+  ): void {
+    this.c.particles.spawn({
+      shape: SHAPE_LEAF,
+      x,
+      y,
+      z,
+      vx,
+      vy,
+      vz,
+      ay,
+      drag: 1.8,
+      life,
+      w0: size,
+      h0: size,
+      w1: size * 0.8,
+      h1: size * 0.8,
+      rot: this.r(0, Math.PI * 2),
+      spin: this.r(-7, 7),
+      a: green ? COL.leafLight : COL.moon,
+      b: green ? COL.briar : COL.nightPale,
+      c: green ? COL.briarDeep : COL.night,
+      erodeStart: 0.7,
+      erodeMax: 1.15,
+      attack: 0.2,
+    });
+  }
+
+  /** A shade tears apart: its rim jumps out, and moths and leaves whirl up from the whole circle. */
+  private shadeTear(x: number, y: number, z: number, radius: number): void {
+    const n = Math.round(9 + radius * 4);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + this.r(-0.25, 0.25);
+      const r = radius * this.r(0.3, 0.95);
+      const sp = this.r(1.5, 4);
+      const cx = Math.cos(a);
+      const cz = Math.sin(a);
+      this.moth(
+        x + cx * r,
+        y + this.r(0, 0.5),
+        z + cz * r,
+        cx * sp - cz * 2.4,
+        this.r(2.4, 5),
+        cz * sp + cx * 2.4,
+        this.r(0.2, 0.36),
+        this.r(0.6, 1.1),
+        i % 3 !== 0,
+        this.r(0, 0.08)
+      );
+      if (i % 2 === 0) {
+        this.nightLeaf(x + cx * r, y, z + cz * r, cx * sp * 1.5, this.r(2, 4.5), cz * sp * 1.5, 0.3, this.r(0.5, 0.85));
+      }
+      if (i % 3 === 0) {
+        this.spark(
+          x + cx * r,
+          y,
+          z + cz * r,
+          cx * sp * 1.4,
+          this.r(1, 3.4),
+          cz * sp * 1.4,
+          this.r(0.1, 0.2),
+          this.r(0.35, 0.6),
+          HOT_SILVER,
+          COL.silver,
+          COL.moonDim
+        );
+      }
+    }
+  }
+
+  /** The ambush lands: moths rush in from the hero's side, claws rake, a dark ring spreads as wide as the fright. */
+  private ambushStrike(x: number, y: number, z: number, dir: number, radius: number, scale: number): void {
+    const dx = Math.sin(dir);
+    const dz = Math.cos(dir);
+    const full = Math.min(1, Math.max(0, (scale - 0.6) / 0.4));
+    const across = Math.atan2(dz * SC_UP_Z, dx) + 0.5;
+    const size = 0.9 + 1.25 * scale;
+    this.c.particles.spawn({
+      shape: SHAPE_CLAW,
+      x,
+      y: y + 0.35,
+      z: z + 0.25,
+      life: 0.36 + 0.14 * full,
+      w0: size * 1.25,
+      h0: size * 0.85,
+      w1: size * 1.4,
+      h1: size * 0.95,
+      rot: across,
+      aligned: true,
+      a: HOT_SILVER,
+      b: COL.silver,
+      c: COL.night,
+      erodeStart: 0.8,
+      erodeMax: 1.1,
+      attack: 0.3,
+    });
+    if (radius > 1.5) {
+      this.shock(x, z, 0.4, radius, 0.26, 0x4a46b8, 0.48);
+    }
+    const moths = Math.round((radius > 1.5 ? 10 : 4) + 12 * full);
+    for (let i = 0; i < moths; i++) {
+      const back = this.r(1.2, 3.6);
+      const side = this.r(-0.9, 0.9);
+      const sp = this.r(9, 15);
+      this.moth(
+        x - dx * back - dz * side,
+        y + this.r(-0.3, 0.8),
+        z - dz * back + dx * side,
+        dx * sp + dz * side * 2,
+        this.r(-0.4, 2.2),
+        dz * sp - dx * side * 2,
+        this.r(0.2, 0.34) * (0.85 + 0.3 * full),
+        this.r(0.4, 0.75),
+        i % 3 !== 0,
+        this.r(0, 0.07)
+      );
+      if (i % 2 === 0) {
+        const a = this.r(0, Math.PI * 2);
+        const s2 = this.r(3, 7);
+        this.nightLeaf(x, y, z, Math.cos(a) * s2, this.r(2, 5), Math.sin(a) * s2, 0.3, this.r(0.45, 0.75));
+      }
+    }
+    const sparks = Math.round(4 + 8 * full);
+    for (let i = 0; i < sparks; i++) {
+      const a = dir + this.r(-0.9, 0.9);
+      const sp = this.r(4, 9);
+      this.spark(
+        x,
+        y + 0.3,
+        z,
+        Math.sin(a) * sp,
+        this.r(0.5, 4),
+        Math.cos(a) * sp,
+        this.r(0.12, 0.24),
+        this.r(0.25, 0.5),
+        HOT_SILVER,
+        COL.silver,
+        COL.moonDim
+      );
+    }
+  }
+
+  /** Thorny vines shoot up all over the circle, stand for a moment and wither. */
+  private briarBurst(x: number, y: number, z: number, radius: number): void {
+    const n = Math.min(11, Math.round(3 + radius * 3.4));
+    for (let i = 0; i < n; i++) {
+      const rim = i % 3 !== 0;
+      const a = (i / n) * Math.PI * 2 * 1.7 + this.r(-0.3, 0.3);
+      const r = radius * (rim ? this.r(0.6, 0.92) : this.r(0, 0.45));
+      const h = this.r(0.42, 0.68) * (rim ? 1 : 1.25);
+      this.c.particles.spawn({
+        shape: SHAPE_BRIAR,
+        x: x + Math.cos(a) * r,
+        y: y + h * 0.76,
+        z: z + Math.sin(a) * r,
+        life: this.r(0.8, 1.05),
+        w0: h * 0.62,
+        h0: h,
+        rot: 0,
+        a: COL.briarTip,
+        b: COL.briar,
+        c: COL.briarDeep,
+        erodeStart: 0.68,
+        erodeMax: 1.15,
+        delay: this.r(0, 0.06),
+      });
+      const sp = this.r(1.5, 4);
+      if (i % 2 === 0) {
+        this.c.particles.spawn({
+          shape: SHAPE_ROCK,
+          x: x + Math.cos(a) * r,
+          y,
+          z: z + Math.sin(a) * r,
+          vx: Math.cos(a) * sp,
+          vy: this.r(3, 5.5),
+          vz: Math.sin(a) * sp,
+          ay: -15,
+          life: this.r(0.4, 0.6),
+          w0: 0.13,
+          h0: 0.13,
+          w1: 0.08,
+          h1: 0.08,
+          spin: this.r(-6, 6),
+          a: COL.dirt,
+          b: COL.rockDark,
+          c: COL.ink,
+          erodeStart: 0.8,
+        });
+      } else {
+        this.nightLeaf(
+          x,
+          y,
+          z,
+          Math.cos(a) * sp,
+          this.r(2.5, 4.5),
+          Math.sin(a) * sp,
+          0.24,
+          this.r(0.45, 0.7),
+          -8,
+          true
+        );
+      }
+    }
+  }
+
+  /** Silver dust sinks over the circle and glitters on the way down. */
+  private moonDust(x: number, y: number, z: number, radius: number): void {
+    const n = Math.min(48, Math.round(12 + radius * 9));
+    this.shock(x, z, radius * 0.25, radius, 0.1, 0xcfd9ff, 0.5);
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.39996 + this.r(-0.2, 0.2);
+      const r = radius * Math.sqrt((i + 0.5) / n);
+      const px = x + Math.cos(a) * r;
+      const pz = z + Math.sin(a) * r;
+      const up = this.r(0.9, 2.4);
+      if (i % 5 === 0) {
+        this.softPuff(
+          px,
+          y + this.r(0.1, 0.5),
+          pz,
+          Math.cos(a) * 0.5,
+          this.r(0.1, 0.4),
+          Math.sin(a) * 0.5,
+          this.r(0.28, 0.46),
+          this.r(0.5, 0.8),
+          COL.silver,
+          COL.silver,
+          COL.moon
+        );
+      } else {
+        this.spark(
+          px,
+          y + up,
+          pz,
+          this.r(-0.3, 0.3),
+          -up * this.r(0.8, 1.1),
+          this.r(-0.3, 0.3),
+          this.r(0.07, 0.17),
+          this.r(0.8, 1.3),
+          HOT_SILVER,
+          COL.silver,
+          COL.moonDim,
+          { drag: 0.25, w1: 0.05, h1: 0.05, erodeStart: 0.75, delay: this.r(0, 0.25) }
+        );
+      }
     }
   }
 
