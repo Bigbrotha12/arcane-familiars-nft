@@ -69,10 +69,10 @@ describe('Quillcoil', () => {
       const hp = hero(h).hp;
       const t = until(h, () => hero(h).hp < hp);
       expect(t).toBeCloseTo(lands[k]!, 1);
-      expect(hp - hero(h).hp).toBeCloseTo(22);
+      expect(hp - hero(h).hp).toBeCloseTo(20);
       hero(h).invuln = 0;
       run(h, 1);
-      expect(hp - hero(h).hp).toBeCloseTo(22);
+      expect(hp - hero(h).hp).toBeCloseTo(20);
     }
   });
 
@@ -196,12 +196,12 @@ describe('Foldwing', () => {
     expect(h.vfx.stats.activeTelegraphs).toBe(2);
     const out = until(h, () => hero(h).hp < hp);
     expect(out).toBeCloseTo(7 / 15, 1);
-    expect(hp - hero(h).hp).toBeCloseTo(26);
+    expect(hp - hero(h).hp).toBeCloseTo(24);
     hero(h).invuln = 0;
     moveHero(h, blades.x + Math.sin(blades.dirs[0]!) * 5, blades.z + Math.cos(blades.dirs[0]!) * 5);
     const back = until(h, () => hp - hero(h).hp > 30);
     expect(out + back).toBeCloseTo(0.8 + 4 / 15, 1);
-    expect(hp - hero(h).hp).toBeCloseTo(52);
+    expect(hp - hero(h).hp).toBeCloseTo(48);
     until(h, () => h.e.state === 'recovery');
     expect(h.vfx.stats.activeTelegraphs).toBe(0);
     expect(foldBlades(h.e)).toBeNull();
@@ -271,11 +271,12 @@ describe('all three', () => {
     }
   });
 
-  it('never hit harder than 36, elites strike wider', () => {
+  it('never hit harder than 30 and breathe 0.8 s, elites strike wider', () => {
     const { quillcoil, glyphstone, foldwing } = TUNING.enemies;
     for (const d of [quillcoil.splashDamage, glyphstone.boardDamage, foldwing.bladeDamage]) {
-      expect(d).toBeLessThanOrEqual(36);
+      expect(d).toBeLessThanOrEqual(30);
     }
+    for (const w of [quillcoil, glyphstone, foldwing]) expect(w.attackCooldown).toBeGreaterThanOrEqual(0.8);
     const h = bout('glyphstone', 4, true);
     warned(h);
     expect(glyphBoard(h.e)!.cell).toBeCloseTo(1.9 * 1.2);

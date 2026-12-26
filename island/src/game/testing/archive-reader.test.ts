@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Element, PlayableId, TelegraphShape } from '../../core/contracts.ts';
 import { ARCHIVE_LECTERNS } from '../../world/archive/layout.ts';
 import { PAPER_CHAPTERS } from '../archive/chapters.ts';
-import { readerClock, readerHud } from '../archive/reader.ts';
+import { readerClock, readerHud, wordDue } from '../archive/reader.ts';
 import type { ReaderBoss, SpokenWord } from '../archive/reader.ts';
 import { castSpell, writeWord } from '../archive/shared.ts';
 import { READER_TUNING as R } from '../archive/tuning-enemies.ts';
@@ -17,7 +17,7 @@ const W = R.words;
 
 interface Fight extends ArchiveHarness {
   boss: ReaderBoss;
-  clock: { clock: number; quietT: number; chapterDone: boolean; summoned: number[] };
+  clock: { clock: number; quietT: number; chapters: number; summoned: number[] };
   shapes: TelegraphShape[];
 }
 
@@ -110,7 +110,7 @@ function toPhase(f: Fight, phase: 2 | 3): void {
 function attack(f: Fight, kind: string): TelegraphShape {
   for (let i = 0; i < 200; i++) {
     f.clock.clock = 0;
-    f.clock.chapterDone = true;
+    f.clock.chapters = Infinity;
     f.shapes.length = 0;
     hero(f).invuln = 60;
     until(f, () => f.boss.state === 'telegraph');
@@ -124,15 +124,15 @@ function attack(f: Fight, kind: string): TelegraphShape {
 }
 
 describe('his own blows', () => {
-  it('slams a circle of 4.5 m for 30', () => {
+  it('slams a circle of 4 m for 30', () => {
     for (const [off, hits] of [
       [0, true],
-      [4.4, true],
-      [5.1, false],
+      [3.9, true],
+      [4.6, false],
     ] as const) {
       const f = start();
       const s = attack(f, 'slam');
-      expect(s).toMatchObject({ kind: 'circle', radius: 4.5 });
+      expect(s).toMatchObject({ kind: 'circle', radius: 4 });
       moveHero(f, s.x + off, s.z);
       const hp = hero(f).hp;
       expect(until(f, () => f.boss.state !== 'telegraph')).toBeCloseTo(0.8, 1);
@@ -140,18 +140,18 @@ describe('his own blows', () => {
     }
   });
 
-  it('fans pages over 8 m and 140 degrees for 30', () => {
+  it('fans pages over 8 m and 110 degrees for 30', () => {
     for (const [deg, r, hits] of [
       [0, 7.5, true],
-      [67, 5, true],
-      [-67, 5, true],
-      [80, 5, false],
+      [52, 5, true],
+      [-52, 5, true],
+      [65, 5, false],
       [0, 8.6, false],
     ] as const) {
       const f = start();
       putHero(f, 0, 6);
       const s = attack(f, 'fan');
-      expect(s).toMatchObject({ kind: 'cone', radius: 8, angle: (140 * Math.PI) / 180 });
+      expect(s).toMatchObject({ kind: 'cone', radius: 8, angle: (110 * Math.PI) / 180 });
       const a = f.boss.attackDir + (deg * Math.PI) / 180;
       putHero(f, Math.sin(a) * r, Math.cos(a) * r);
       const hp = hero(f).hp;
@@ -160,7 +160,7 @@ describe('his own blows', () => {
     }
   });
 
-  it('draws a line of ink, 12 by 3, for 28, which wipes the last word only when it lands', () => {
+  it('draws a line of ink, 12 by 3, for 30, which wipes the last word only when it lands', () => {
     for (const [along, side, hits] of [
       [6, 0, true],
       [11.8, 1.3, true],
@@ -175,14 +175,14 @@ describe('his own blows', () => {
       writeWord(f.game, 'light', 'dodge', 0);
       const hp = hero(f).hp;
       until(f, () => f.boss.state !== 'telegraph');
-      expect(hp - hero(f).hp).toBeCloseTo(hits ? 28 : 0);
+      expect(hp - hero(f).hp).toBeCloseTo(hits ? 30 : 0);
       expect(f.rule.page.words).toHaveLength(hits ? 0 : 1);
     }
   });
 });
 
 describe('the words that come true', () => {
-  it('fire: six circles of 1.7 for 26, after a second of warning', () => {
+  it('fire: six circles of 1.7 for 34, after a second of warning', () => {
     for (const spot of [0, 3, -1]) {
       const f = start();
       f.shapes.length = 0;
@@ -194,11 +194,11 @@ describe('the words that come true', () => {
       const hp = hero(f).hp;
       expect(until(f, () => e.state === 'live')).toBeCloseTo(1, 1);
       step(f, 0.5);
-      expect(hp - hero(f).hp).toBeCloseTo(spot >= 0 ? 26 : 0);
+      expect(hp - hero(f).hp).toBeCloseTo(spot >= 0 ? 34 : 0);
     }
   });
 
-  it('water: a wave through the hall at 9 m/s for 28, with one gap of 5 m within reach', () => {
+  it('water: a wave through the hall at 9 m/s for 34, with one gap of 5 m within reach', () => {
     for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
       for (const [side, hits] of [
         [0, false],
@@ -238,12 +238,12 @@ describe('the words that come true', () => {
         const t = until(f, () => e.front >= along);
         expect(t).toBeCloseTo(along / 9, 1);
         step(f, 0.1);
-        expect(hp - hero(f).hp).toBeCloseTo(hits ? 28 : 0);
+        expect(hp - hero(f).hp).toBeCloseTo(hits ? 34 : 0);
       }
     }
   });
 
-  it('wind: a ring to dodge through for 24, and a push towards the rim for 1.5 s', () => {
+  it('wind: a ring to dodge through for 34, and a push towards the rim for 1.5 s', () => {
     for (const [r, way] of [
       [6, 'stand'],
       [6, 'dodge'],
@@ -273,7 +273,7 @@ describe('the words that come true', () => {
         if (way === 'stand') hero(f).vx = hero(f).vz = 0;
         if (e.active) pushed = out() - from;
       }
-      expect(hp - hero(f).hp).toBeCloseTo(way === 'stand' && r < 14 ? 24 : 0);
+      expect(hp - hero(f).hp).toBeCloseTo(way === 'stand' && r < 14 ? 34 : 0);
       if (r > 14) expect(pushed).toBeCloseTo(2.5 * 1.5, 0);
     }
   });
@@ -310,7 +310,7 @@ describe('the words that come true', () => {
     for (let i = 1; i < hits.length; i++) expect(hits[i]! - hits[i - 1]!).toBeGreaterThan(0.59);
   });
 
-  it('earth: five columns of 1.5, one after another every 0.18 s, towards the hero, for 26', () => {
+  it('earth: five columns of 1.5, one after another every 0.18 s, towards the hero, for 34', () => {
     for (const k of [0, 2, 4, -1]) {
       const f = start();
       f.shapes.length = 0;
@@ -325,7 +325,7 @@ describe('the words that come true', () => {
       if (k >= 0) expect(until(f, () => hero(f).hp < hp)).toBeCloseTo(1 + Math.max(0, k - 0.5) * 0.18, 0);
       // Until the last column is up; after that he slams again.
       until(f, () => e.spots[4]!.struck);
-      expect(hp - hero(f).hp).toBeCloseTo(k >= 0 ? 26 : 0);
+      expect(hp - hero(f).hp).toBeCloseTo(k >= 0 ? 34 : 0);
     }
   });
 
@@ -347,12 +347,14 @@ describe('the words that come true', () => {
     }
   });
 
-  it('nothing of his hits harder than 30', () => {
+  it('none hits harder than 34, no blow of his harder than 30, or 32 in phase 3, no old chapter harder than 30', () => {
     const { fire, water, wind, light, earth } = W;
-    for (const x of [R.slam, R.fan, R.inkLine, fire, water, wind, light, earth]) {
+    for (const x of [fire, water, wind, light, earth]) expect(x.damage).toBeLessThanOrEqual(34);
+    for (const x of [R.slam, R.fan, R.inkLine]) {
       expect(x.damage).toBeLessThanOrEqual(30);
+      expect(x.phase3Damage).toBeLessThanOrEqual(32);
     }
-    for (const c of PAPER_CHAPTERS) for (const beat of c.beats) expect(beat.damage).toBeLessThanOrEqual(20);
+    for (const c of PAPER_CHAPTERS) for (const beat of c.beats) expect(beat.damage).toBeLessThanOrEqual(30);
   });
 });
 
@@ -378,11 +380,11 @@ describe('a reading', () => {
     expect(f.boss.reading.words).toHaveLength(4);
   });
 
-  it('comes every 36 s, in phase 3 every 30 s; its words come true 2.2 s apart when nobody writes', () => {
-    for (const [phase, round, count] of [
-      [1, 36, 3],
-      [2, 36, 3],
-      [3, 30, 4],
+  it('comes every 28 s, in phase 3 every 24 s; its words come true 2.4 s apart, there two at a time', () => {
+    for (const [phase, round, due] of [
+      [1, 28, [2.4, 4.8, 7.2]],
+      [2, 28, [2.4, 4.8, 7.2]],
+      [3, 24, [2.4, 3.2, 4.8, 5.6]],
     ] as const) {
       const f = start();
       if (phase !== 1) toPhase(f, phase);
@@ -395,7 +397,8 @@ describe('a reading', () => {
         hero(f).invuln = 1;
         const { state, words } = f.boss.reading;
         if (state === 'open' && was === 'none') begins.push(t);
-        const now = words.filter((w) => w.spoken).length;
+        // Fire as the last word burns at once, and the page is empty in the same step.
+        const now = was === 'open' && state === 'none' ? due.length : words.filter((w) => w.spoken).length;
         if (now > n) spoken.push(t - begins.at(-1)!);
         n = now;
         was = state;
@@ -406,7 +409,7 @@ describe('a reading', () => {
         expect(begins[i]! - begins[i - 1]!).toBeGreaterThan(round - 0.05);
         expect(begins[i]! - begins[i - 1]!).toBeLessThan(round + 1);
       }
-      for (let i = 0; i < count; i++) expect(spoken[i]!).toBeCloseTo(2.2 * (i + 1), 1);
+      due.forEach((at, i) => expect(spoken[i]!).toBeCloseTo(at, 1));
       expect(f.boss.lost).toBe(false);
     }
   });
@@ -432,7 +435,7 @@ describe('a reading', () => {
   it('reads the words that are left, and forgets a warning whose word is struck out', () => {
     const f = start();
     read(f);
-    safe(f, 1.5);
+    safe(f, 1.7);
     expect(f.boss.spoken[0]!.active).toBe(true);
     expect(f.vfx.stats.activeTelegraphs).toBeGreaterThan(0);
     const hp = hero(f).hp;
@@ -459,7 +462,7 @@ describe('a reading', () => {
     expect(f.boss.state).not.toBe('stunned');
   });
 
-  it('all struck out: he is stunned for 2 s, takes 15% more for 6 s, and a spell then takes 2% on top', () => {
+  it('all struck out: he is stunned for 3 s, takes 25% more for 6 s, and a spell then takes 2% on top', () => {
     const f = start();
     read(f);
     for (let i = 0; i < 3; i++) strike(f);
@@ -467,17 +470,36 @@ describe('a reading', () => {
     expect(f.boss.reading.state).toBe('none');
     // The third word also began to be read as a spell: it comes 0.4 s later.
     const def = stageById('archive').boss;
-    expect(def.damageFactor!(f.game, f.boss)).toBeCloseTo(1.15);
+    expect(def.damageFactor!(f.game, f.boss)).toBeCloseTo(1.25);
     const seen = f.game.stats.damageBySource;
     step(f, 0.5);
     expect(seen.lostPlace).toBeCloseTo(0.02 * R.hp);
     castSpell(f.game, 'fire', 1, f.boss.x, f.boss.z, false);
     expect(seen.lostPlace).toBeCloseTo(0.04 * R.hp);
-    expect(0.5 + until(f, () => f.boss.state !== 'stunned')).toBeCloseTo(2, 1);
-    expect(until(f, () => !f.boss.lost)).toBeCloseTo(4, 1);
+    expect(0.5 + until(f, () => f.boss.state !== 'stunned')).toBeCloseTo(3, 1);
+    expect(until(f, () => !f.boss.lost)).toBeCloseTo(3, 1);
     expect(def.damageFactor!(f.game, f.boss)).toBe(1);
     castSpell(f.game, 'fire', 1, f.boss.x, f.boss.z, false);
     expect(seen.lostPlace).toBeCloseTo(0.04 * R.hp);
+  });
+
+  it('a spell of three equal words tears 4% out of the book, others do not', () => {
+    const f = start();
+    const seen = f.game.stats.damageBySource;
+    castSpell(f.game, 'water', 1.25, f.boss.x, f.boss.z, false);
+    expect(seen.chant ?? 0).toBe(0);
+    castSpell(f.game, 'water', 1.5, f.boss.x, f.boss.z, false);
+    expect(seen.chant).toBeCloseTo(0.04 * R.hp);
+  });
+
+  it('a team of one element tears 12% out with it, and gets the tide from the first reading', () => {
+    const f = start(['rippleDrake', 'driftshell', 'quillcoil']);
+    castSpell(f.game, 'water', 1.5, f.boss.x, f.boss.z, false);
+    expect(f.game.stats.damageBySource.chant).toBeCloseTo(0.12 * R.hp);
+    expect(f.rule.tide.state).toBe('idle');
+    read(f);
+    expect(f.boss.phase).toBe(1);
+    expect(f.rule.tide.state).toBe('warn');
   });
 
   it('brings the tide from phase 2 on', () => {
@@ -495,9 +517,10 @@ describe('a reading', () => {
 
 describe('Old Chapters', () => {
   function open(f: Fight, figure: string): void {
+    f.boss.phase = 2;
     for (let i = 0; i < 60; i++) {
       f.clock.clock = R.oldChapter.at;
-      f.clock.chapterDone = false;
+      f.clock.chapters = 0;
       f.shapes.length = 0;
       hero(f).invuln = 60;
       until(f, () => f.boss.chapter !== null);
@@ -526,16 +549,44 @@ describe('Old Chapters', () => {
       f.game.stepFixed(FIXED_DT);
       const total = f.boss.chapter!.dur;
       const hp = hero(f).hp;
-      // Whoever stays is hit, for 20.
+      // Whoever stays is hit, for 30.
       const t = until(f, () => hero(f).hp < hp, 3);
       expect(t).toBeGreaterThan(0.95);
-      expect(hp - hero(f).hp).toBeCloseTo(20);
+      expect(hp - hero(f).hp).toBeCloseTo(30);
       until(f, () => f.boss.chapter === null, 3);
       expect(f.shapes).toHaveLength(want[c.figure]!.length);
       want[c.figure]!.forEach((s, i) => expect(f.shapes[i]).toMatchObject(s));
       expect(total).toBeLessThan(2.5);
       expect(f.vfx.stats.activeTelegraphs).toBe(0);
-      expect(hp - hero(f).hp).toBeLessThanOrEqual(60);
+      expect(hp - hero(f).hp).toBeLessThanOrEqual(90);
+    }
+  });
+
+  it('stand beside him on the screen, not behind his body', () => {
+    // The camera looks towards -z.
+    for (const c of PAPER_CHAPTERS.filter((k) => k.stand.from === 'reader')) {
+      for (let i = 0; i < 12; i++) {
+        const f = start();
+        const at = (i / 12) * Math.PI * 2;
+        putHero(f, Math.sin(at) * 6, Math.cos(at) * 6);
+        open(f, c.figure);
+        const { x, z } = f.boss.chapter!;
+        const h = hero(f);
+        const way = yawFromDir(f.boss.x - h.x, f.boss.z - h.z);
+        const spots = [1, -1].map((side) => {
+          const a = way + side * c.stand.angle;
+          f.game.moveEntity(h.x, h.z, Math.sin(a) * c.stand.dist, Math.cos(a) * c.stand.dist, 0.6);
+          return { x: f.game.moveResX, z: f.game.moveResZ };
+        });
+        const hidden = (s: { x: number; z: number }) => s.z < f.boss.z && Math.abs(s.x - f.boss.x) < 3;
+        const taken = spots.find((s) => dist(s.x, s.z, x, z) < 1e-6)!;
+        const other = spots.find((s) => s !== taken)!;
+        expect(taken).toBeDefined();
+        if (hidden(taken)) expect(hidden(other)).toBe(true);
+        if (hidden(taken) === hidden(other)) {
+          expect(Math.abs(taken.x - f.boss.x)).toBeGreaterThanOrEqual(Math.abs(other.x - f.boss.x) - 1e-9);
+        }
+      }
     }
   });
 
@@ -566,23 +617,26 @@ describe('Old Chapters', () => {
 });
 
 describe('phases', () => {
-  it('phase 2 at 60% brings two Foldwings once, with softer blades; phase 3 comes at 28%', () => {
+  it('phase 2 at 75% and phase 3 at 45% bring four Foldwings each, once', () => {
     const f = start();
-    f.boss.hp = f.boss.maxHp * 0.61;
+    f.boss.hp = f.boss.maxHp * 0.76;
     safe(f, 0.5);
     expect(f.boss.phase).toBe(1);
-    f.boss.hp = f.boss.maxHp * 0.59;
+    f.boss.hp = f.boss.maxHp * 0.74;
     hero(f).invuln = 99;
     until(f, () => f.boss.phase === 2);
     const cranes = f.game.enemies.filter((e) => e.wild === 'foldwing');
-    expect(cranes).toHaveLength(2);
-    expect(R.foldwings.bladeDamage).toBeLessThan(TUNING.enemies.foldwing.bladeDamage);
+    expect(cranes).toHaveLength(4);
+    // Three of them may strike at once, and no more.
+    expect(f.game.maxTokens).toBe(3);
+    expect(R.foldwings.bladeDamage).toBeLessThanOrEqual(TUNING.enemies.foldwing.bladeDamage);
     until(f, () => f.boss.reading.state === 'open', 4);
     toPhase(f, 3);
     step(f, 45, () => {
       hero(f).invuln = 1;
     });
     expect(f.game.enemies).toHaveLength(1);
+    expect(f.clock.summoned).toHaveLength(8);
   });
 
   it('in phase 3 the guardians answer: five times 1%, half a second apart, and never the last blow', () => {
@@ -658,6 +712,9 @@ describe('over a long fight', () => {
         let t = 0;
         let lastEnd = -9;
         let busy = false;
+        let blows = 0;
+        let blowing = false;
+        let breath = false;
         let figure: string | null = null;
         const figures: string[] = [];
         let near = 0;
@@ -681,13 +738,17 @@ describe('over a long fight', () => {
           if (chapter && figure === null) figures.push(b.chapter!.figure);
           figure = b.chapter?.figure ?? null;
           const now = blow || chapter || words;
-          if (now && !busy) expect(t - lastEnd).toBeGreaterThan(0.49);
+          if (now && !busy) expect(t - lastEnd).toBeGreaterThan(breath ? 1.48 : phase === 3 ? 0.58 : 0.78);
+          if (blowing && !blow) breath = ++blows % 3 === 0;
+          else if (now) breath = false;
+          blowing = blow;
           if (!now && busy) lastEnd = t;
           busy = now;
           t += FIXED_DT;
         });
-        // Beams that run into the next warning hold him longest.
-        expect(longest).toBeLessThan(W.light.time + R.reading.warn + 0.05);
+        // Beams that run into the next warning hold him longest; in phase 3 they can run from the first pair to the last.
+        const pairs = phase === 3 ? wordDue(3, 3) - wordDue(3, 0) : 0;
+        expect(longest).toBeLessThan(W.light.time + R.reading.warn + pairs + 0.05);
         distances.sort((a, b) => a - b);
         const mid = distances[Math.floor(distances.length / 2)]!;
         expect(mid).toBeGreaterThan(4);

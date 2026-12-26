@@ -1073,7 +1073,9 @@ export class RunFlow {
         this.boonRng,
         TUNING.boons.offerCount,
         this.team,
-        this.stageDef.boons
+        this.stageDef.boons,
+        undefined,
+        this.stageDef.boonTexts
       );
       if (choices.length > 0) {
         if (this.autopilot) {
@@ -1215,7 +1217,8 @@ export class RunFlow {
       choiceCount as 3,
       this.team,
       this.stageDef.boons,
-      rarity
+      rarity,
+      this.stageDef.boonTexts
     );
     if (choices.length === 0) return;
     const prevMode = this.mode;
@@ -1288,7 +1291,9 @@ export class RunFlow {
       tamed: game.stats.tamed.slice(),
       bestCombo: game.bestCombo,
       reactions: game.stats.reactions,
-      boons: game.boonOrder.map((id) => publicBoon(BOON_BY_ID[id])).filter((b): b is Boon => !!b),
+      boons: game.boonOrder
+        .map((id) => publicBoon(BOON_BY_ID[id], this.stageDef.boonTexts))
+        .filter((b): b is Boon => !!b),
       team: this.team.slice(),
       unlocked: home ? [home] : [],
       released: [...new Set(game.stats.tamed)].filter((id) => !this.deps.save.tamed.includes(id)),
@@ -1359,7 +1364,7 @@ export class RunFlow {
       ? this.game.boonOrder
           .map((id) => BOON_BY_ID[id])
           .filter((def): def is NonNullable<typeof def> => !!def)
-          .map(publicBoon)
+          .map((def) => publicBoon(def, this.stageDef.boonTexts))
       : [];
     const res = await this.guard(
       ui.showPause({ ...save.settings }, this.team.slice(), boons, comboBook(save.combos), this.stageId)
@@ -2183,7 +2188,7 @@ export class RunFlow {
     for (const id of game.boonOrder) {
       const def = BOON_BY_ID[id];
       if (!def) continue;
-      const pub = publicBoon(def);
+      const pub = publicBoon(def, this.stageDef.boonTexts);
       this.hudBoons.push({ ...pub, procs: game.boonProcs[id] ?? 0 });
     }
 

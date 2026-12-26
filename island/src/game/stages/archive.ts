@@ -175,6 +175,8 @@ const ARCHIVE_ARENAS: Record<1 | 2 | 3, ArenaDef> = {
   },
 };
 
+const STEAM_ENGINE = 0.2;
+
 export const ARCHIVE: StageDef & { echoSpot: { x: number; z: number } } = {
   id: 'archive',
   name: 'Sunken Archive',
@@ -191,8 +193,14 @@ export const ARCHIVE: StageDef & { echoSpot: { x: number; z: number } } = {
   tokens: [6, 6, 6],
   wilds: ['quillcoil', 'glyphstone', 'foldwing'],
   enemyHpMul: 1.1,
+  // Every word is a swap here: with the healing of the other stages nobody could lose.
+  benchRegenMul: 0.2,
+  steamEngineMul: STEAM_ENGINE,
+  boonTexts: {
+    steamEngine: `Steam Burst heals the whole team for ${TUNING.boons.steamEngineHeal * STEAM_ENGINE} HP.`,
+  },
   boss: READER,
-  crystals: { kind: 'pickup', perIslet: TUNING.crystals.perIslet },
+  crystals: { kind: 'pickup', perIslet: [3, 4, 3, 3, 0] },
   startGateText: 'Light the three runes',
   lighting: 'archive',
   startLit: true,
@@ -218,9 +226,9 @@ export const ARCHIVE: StageDef & { echoSpot: { x: number; z: number } } = {
     arenaClear: (isletName) => `${isletName} wakes`,
     clearing: 'The ink washes out of the water...',
     guardianAwaits: 'The Reader awaits',
-    bossObjective: 'Write words of your own to strike out his.',
+    bossObjective: 'Write words to strike out his: lecterns help',
     victoryTitle: 'The Last Line!',
-    victorySub: 'The Reader closes his book',
+    victorySub: 'The Reader opens his eyes',
     defeatTitle: 'He Reads On',
     defeatSub: 'The next page turns by itself...',
   },

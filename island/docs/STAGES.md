@@ -384,7 +384,7 @@ Every reaction writes a word. Three words cast a spell, and **the last word deci
 - **The next spell is always shown:** with two words written, the third slot shows the ghost of the spell the active familiar would cast.
 - **Three words** are read aloud 0.4 s later, centred on the hero's current target. The last word is the spell; each earlier word of the same element adds 25%:
   - fire, **Emberfall:** burning pages fall on up to six enemies: 26 damage and burning.
-  - water, **Undertow:** a wave from the hero through the whole hall: 20 damage, water mark, pushes 3 m, heals the team 4.
+  - water, **Undertow:** a wave from the hero through the whole hall: 20 damage, water mark, pushes 3 m, heals the team 2.
   - wind, **Page Storm:** draws everything within 8 m together: 16 damage, wind mark.
   - light, **Illumination:** beams on the three nearest enemies: 45 damage, 1.2 s stagger.
   - earth, **Deep Root:** roots everything within 8 m for 2.5 s: 16 damage; what is rooted takes 25% more.
@@ -392,6 +392,11 @@ Every reaction writes a word. Three words cast a spell, and **the last word deci
 - **Two lecterns per arena:** an ability that touches one writes its element, then it rests 12 s. Under a lectern's light the word is worth more: written there as the last word it also brings both abilities of the
   whole team 3 s closer (**Blank Page**). So a team of one element can write too.
 - **Ink blots:** a hit by ink that really hurts wipes your last word, at most every 3 s.
+
+### Cold water: weaker healing
+
+Every word is a swap or a combo, so resting familiars and Steam Engine would heal a team faster than anything here can hurt it. Both heal a fifth of what they do elsewhere: 0.3 health a second and 2 per
+Steam Burst (`benchRegenMul` and `steamEngineMul` of the stage, 1 when absent). Crystals, curios and the healing of the familiars themselves are unchanged; the boss hall has no crystals.
 
 ### Hazard: the tide
 
@@ -419,17 +424,18 @@ Fire on the ground goes out.
 ### Boss: the Reader
 
 A giant in a long midnight-blue robe with brass trim, deep hood, two closed eyes whose teal light shows through the lids, hands of sea-green light in wide sleeves,
-and before him a floating book as large as a door. He is asleep and reads in his sleep. About 5 high. 8000 HP, about 100 s. Reactions never stagger him.
+and before him a floating book as large as a door. He is asleep and reads in his sleep. About 5 high. 13000 HP, about 115 s. Reactions never stagger him.
 
-- **He reads.** On a fixed clock of 36 s: three words appear above the book, the first comes true after 2.2 s, then one every 2.2 s. **Every word you write strikes out one of his**, the next unread first.
+- **He reads.** On a fixed clock of 28 s: three words appear above the book, the first comes true after 2.4 s, then one every 2.4 s. **Every word you write strikes out one of his**, the next unread first.
   Three lecterns stand in his hall and rest 12 s.
-  - All struck out: he loses his place: stunned 2 s, 15% more damage for 6 s, and a spell cast now takes 2% of his health on top.
+  - All struck out: he loses his place: stunned 3 s, 25% more damage for 6 s, and a spell cast now takes 2% of his health on top.
+  - Three of your words the same: the spell also tears 4% of his health out of the book. For a team of one element it is 12%, and the tide comes with his readings from the first one on, so such a team keeps up.
   - Every word he gets to read comes true: fire, six marked spots burn; water, a wave with one gap; wind, a ring to dodge through; light, three slowly turning
     beams; earth, stone columns in a row.
-- Phase 1: slam of the book (circle), fan of page blades (cone), a line of ink that blots.
-- Phase 2 at 60%, **Old Chapters:** 22 s into each round he turns to an older story and a great paper cut-out of a guardian you freed strikes once as it did then: the Meadow Guardian's
-  root circles, the Warden's roll, the Titan's slam with its ring, the Queen's snowflake, the Moonthief's swipe. The tide comes with his readings. Nothing else of his is announced while a figure strikes. Two Foldwings join once.
-- Phase 3 at 28%, **The Last Page:** rounds of 30 s and four words. When he loses his place now, the guardians answer: one after another they appear in light beside you and strike him once, 1% of his health each,
+- Phase 1: slam of the book (circle), fan of page blades (cone), a line of ink that blots. At least 0.8 s without a warning after every blow (0.6 s in phase 3), 1.5 s after every third.
+- Phase 2 at 75%, **Old Chapters:** 12 s into each round he turns to an older story and a great paper cut-out of a guardian you freed strikes once as it did then: the Meadow Guardian's
+  root circles, the Warden's roll, the Titan's slam with its ring, the Queen's snowflake, the Moonthief's swipe. The tide comes with his readings. Nothing else of his is announced while a figure strikes, and it never stands hidden behind him. Four Foldwings join, three of them striking at once.
+- Phase 3 at 45%, **The Last Page:** rounds of 24 s and four words that come true two at a time, 0.8 s apart; a second old chapter 18 s into the round; four more Foldwings. When he loses his place now, the guardians answer: one after another they appear in light beside you and strike him once, 1% of his health each,
   never below 5%: the last blow is yours.
 - Freed: his eyes open, warm and tired. He reads the last line awake and closes the book. The ink runs out of the water, the sun comes down to the bottom.
 

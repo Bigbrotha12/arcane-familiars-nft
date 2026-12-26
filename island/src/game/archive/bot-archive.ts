@@ -77,6 +77,9 @@ const HABITS = {
   lecternReach: 8,
   lecternGiveUp: 2.6,
   takeBook: 0.65,
+  /** This long with one familiar, then its mark is worth another one that has to walk up first. */
+  stay: [2, 4],
+  stepIn: 9,
 } as const;
 
 /** These touch nothing outside the hero, or only creatures. */
@@ -112,6 +115,9 @@ interface Memory {
   lecternT: number;
   lecternOff: number;
   inkT: number;
+  /** Who is out, and until when they stay when no swap strikes from here. */
+  out: number;
+  stayUntil: number;
 }
 
 const memories = new WeakMap<ArchiveBotHost, Memory>();
@@ -133,6 +139,8 @@ function memoryOf(bot: ArchiveBotHost): Memory {
       lecternT: 0,
       lecternOff: 0,
       inkT: 0,
+      out: -1,
+      stayUntil: 0,
     };
     memories.set(bot, m);
   }
@@ -481,15 +489,15 @@ export function archiveWish(game: Game, element: Element): number {
   return crowd >= 3 ? 3.5 : 0.5;
 }
 
-/** Whom to swap to so that the swap writes a word, or -1. */
-function writer(game: Game, hero: HeroState, choosy: boolean, words: number): number {
+/** Whom to swap to so that the swap, or their first hit, writes a word; -1 for nobody. */
+function writer(game: Game, hero: HeroState, choosy: boolean, words: number, reach: number): number {
   let mark: Element | null = null;
   let best = Infinity;
   for (let i = 0; i < game.enemies.length; i++) {
     const e = game.enemies[i]!;
     if (!present(e) || e.graceT > 0 || !e.mark || e.mark !== hero.element) continue;
     const d = dist(e.x, e.z, hero.x, hero.z);
-    if (d > TUNING.swap.radius + e.radius || d >= best) continue;
+    if (d > reach + e.radius || d >= best) continue;
     best = d;
     mark = e.mark;
   }
@@ -572,6 +580,10 @@ export function archiveUpdatePlan(game: Game, hero: HeroState, bot: ArchiveBotHo
   }
   const m = memoryOf(bot);
   const words = rule.page.words.length;
+  if (hero.index !== m.out) {
+    m.out = hero.index;
+    m.stayUntil = game.time + between(bot, HABITS.stay);
+  }
   if (rule.page.seq !== m.pageSeq) {
     if (words === 0) m.choosesSpell = bot.rng() < HABITS.chooseSpell;
     m.pageSeq = rule.page.seq;
@@ -597,7 +609,8 @@ export function archiveUpdatePlan(game: Game, hero: HeroState, bot: ArchiveBotHo
   }
 
   if (!taming && !saving) {
-    p.swapHero = writer(game, hero, m.choosesSpell, words);
+    const reach = reading || game.time >= m.stayUntil ? HABITS.stepIn : TUNING.swap.radius;
+    p.swapHero = writer(game, hero, m.choosesSpell, words, reach);
     if (p.swapHero < 0 && !reading) p.swapHero = twin(game, hero);
     if (reading) p.swapHold = between(bot, HABITS.readingHold);
   }

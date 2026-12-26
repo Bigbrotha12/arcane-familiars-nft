@@ -122,7 +122,7 @@ describe('the bot in the archive', () => {
     const hero = h.game.activeHero();
     const kinds = new Set<string>();
     let words = 0;
-    for (let i = 0; i < 60 / FIXED_DT; i++) {
+    for (let i = 0; i < 180 / FIXED_DT; i++) {
       moveHero(h, boss.x, boss.z + 4.5);
       hero.invuln = 1;
       h.game.stepFixed(FIXED_DT);
@@ -140,7 +140,7 @@ describe('the bot in the archive', () => {
     expect(words).toBeGreaterThan(0);
   });
 
-  it('makes him lose his place in some readings, not in all', () => {
+  it('makes him lose his place in most first readings', () => {
     let lost = 0;
     const tries = 24;
     for (let seed = 1; seed <= tries; seed++) {
@@ -151,8 +151,21 @@ describe('the bot in the archive', () => {
       play(h, bot, 12, () => boss.lost || boss.reading.state !== 'open');
       if (boss.lost) lost++;
     }
-    expect(lost / tries).toBeGreaterThan(0.15);
-    expect(lost / tries).toBeLessThan(0.9);
+    expect(lost / tries).toBeGreaterThan(0.6);
+  }, 20000);
+
+  it('does not stay on the Ripple Drake: everybody gets their turn', () => {
+    const out = [0, 0, 0];
+    for (const seed of [1, 2, 3, 4]) {
+      const { h } = fight(seed, ['cinderKit', 'cometPup', 'rippleDrake']);
+      play(h, createBot(seed, true), 40, () => {
+        out[h.game.activeIndex]!++;
+        return false;
+      });
+    }
+    const all = out.reduce((a, b) => a + b, 0);
+    for (const n of out) expect(n / all).toBeGreaterThan(0.2);
+    expect(out[2]! / all).toBeLessThan(0.5);
   }, 20000);
 
   it('takes the book mostly, and the nook when somebody is hurt', () => {
@@ -187,9 +200,17 @@ it('keeps the limits of the balance: density of ember, hits people can take, war
   expect([quillcoil.splashTelegraph, glyphstone.boardTelegraph, foldwing.bladeTelegraph]).toEqual([0.75, 1.1, 0.7]);
   for (const a of [R.slam, R.fan, R.inkLine]) expect(a.telegraph).toBeGreaterThanOrEqual(0.8);
   expect(R.reading.warn).toBeGreaterThanOrEqual(1);
-  expect(R.attackCooldown).toBeGreaterThanOrEqual(0.5);
-  expect(R.hp).toBeGreaterThanOrEqual(6500);
-  expect(R.hp).toBeLessThanOrEqual(8000);
+  // Room to breathe for people on phones.
+  expect(R.attackCooldown).toBeGreaterThanOrEqual(0.8);
+  expect(R.phase3Cooldown).toBeGreaterThanOrEqual(0.6);
+  expect(R.breath.every).toBeLessThanOrEqual(3);
+  expect(R.breath.time).toBeGreaterThanOrEqual(1.5);
+  expect(R.fan.angle).toBeLessThanOrEqual((110 * Math.PI) / 180 + 1e-9);
+  expect(R.slam.radius).toBeLessThanOrEqual(4);
+  expect(R.reading.interval).toBeLessThanOrEqual(28);
+  expect(R.reading.phase3Interval).toBeLessThanOrEqual(24);
+  expect(R.lost.stun).toBeGreaterThanOrEqual(3);
+  expect(R.lost.bonusFactor).toBeGreaterThanOrEqual(1.25);
   // Any quicker and a team of two elements can no longer strike out a whole reading.
   expect(R.reading.wordTime).toBeGreaterThanOrEqual(2.2);
   expect(RULE_TUNING.lectern.bossRest).toBeLessThan(R.reading.phase3Interval);

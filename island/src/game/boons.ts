@@ -10,8 +10,10 @@ export function boonById(id: string): BoonDef | undefined {
   return BOON_BY_ID[id];
 }
 
-export function publicBoon(def: BoonDef): Boon {
-  return { id: def.id, name: def.name, description: def.description, element: def.element, rarity: def.rarity };
+/** `texts`: what the stage says instead, StageDef.boonTexts. */
+export function publicBoon(def: BoonDef, texts?: Readonly<Record<string, string>>): Boon {
+  const description = texts?.[def.id] ?? def.description;
+  return { id: def.id, name: def.name, description, element: def.element, rarity: def.rarity };
 }
 
 export function rollBoonChoices(
@@ -21,7 +23,8 @@ export function rollBoonChoices(
   team: readonly PlayableId[] = HERO_ORDER,
   stageBoons: readonly string[] = [],
   /** Offers only these while there are any left. */
-  rarity?: Rarity
+  rarity?: Rarity,
+  texts?: Readonly<Record<string, string>>
 ): Boon[] {
   const taken = new Set(owned);
   const result: Boon[] = [];
@@ -39,7 +42,7 @@ export function rollBoonChoices(
     const chosenRarity = pickWeighted(byRarity, weights, rng);
     const def = chosenRarity[Math.floor(rng() * chosenRarity.length) % chosenRarity.length];
     taken.add(def.id);
-    result.push(publicBoon(def));
+    result.push(publicBoon(def, texts));
   }
   return result;
 }

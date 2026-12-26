@@ -176,7 +176,7 @@ export function tickHeroTimers(game: Game, dt: number): void {
       h.dodgeCd = 0;
     }
     if (!h.active && !h.down) {
-      h.hp = Math.min(h.maxHp, h.hp + TUNING.benchedRegen * dt);
+      h.hp = Math.min(h.maxHp, h.hp + TUNING.benchedRegen * (game.stageDef.benchRegenMul ?? 1) * dt);
     }
   }
 }

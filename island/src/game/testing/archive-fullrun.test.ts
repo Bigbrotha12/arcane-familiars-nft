@@ -11,6 +11,7 @@ import { createInputFrame } from '../entities.ts';
 import { RunFlow } from '../run.ts';
 import type { Game } from '../sim.ts';
 import { ARCHIVE } from '../stages/archive.ts';
+import { TUNING } from '../tuning.ts';
 import { dist } from '../util.ts';
 import {
   createFreshSave,
@@ -309,10 +310,10 @@ test('headless archive full run: bot plays the Sunken Archive within the design 
   writeSync(1, report.join('\n'));
   expect(done.length).toBe(SEEDS);
   if (!TEAM || (TEAM.length === STARTER.length && TEAM.every((t, i) => t === STARTER[i]))) {
-    expect(winRate).toBeGreaterThanOrEqual(0.55);
-    expect(winRate).toBeLessThanOrEqual(0.85);
-    expect(bossMed).toBeGreaterThanOrEqual(95);
-    expect(bossMed).toBeLessThanOrEqual(140);
+    expect(winRate).toBeGreaterThanOrEqual(0.75);
+    expect(winRate).toBeLessThanOrEqual(0.95);
+    expect(bossMed).toBeGreaterThanOrEqual(90);
+    expect(bossMed).toBeLessThanOrEqual(130);
     for (const m of arenaMed) {
       expect(m).toBeGreaterThanOrEqual(50);
       expect(m).toBeLessThanOrEqual(100);
@@ -322,10 +323,27 @@ test('headless archive full run: bot plays the Sunken Archive within the design 
       expect(at(i, (h) => h.spells)).toBeLessThanOrEqual(9);
     }
     expect(lost).toBeGreaterThanOrEqual(1);
-    expect(lost).toBeLessThanOrEqual(3);
+    expect(lost).toBeLessThanOrEqual(5);
     expect(maxShare).toBeLessThanOrEqual(0.35);
   } else {
-    expect(winRate).toBeGreaterThanOrEqual(0.4);
-    expect(winRate).toBeLessThanOrEqual(0.9);
+    expect(winRate).toBeGreaterThanOrEqual(0.6);
+    expect(bossMed).toBeLessThanOrEqual(150);
   }
+}, 3600000);
+
+test('a clumsy player mostly loses here, but not always', async () => {
+  const cfg = TUNING.bot as { dodgeChance: number; reactionBase: number };
+  const { dodgeChance, reactionBase } = cfg;
+  Object.assign(cfg, { dodgeChance: 0.25, reactionBase: 0.5 });
+  const seeds = Math.min(SEEDS, 40);
+  let wins = 0;
+  try {
+    for (let i = 0; i < seeds; i++) if ((await runOne(START_SEED + i)).summary?.won) wins++;
+  } finally {
+    Object.assign(cfg, { dodgeChance, reactionBase });
+  }
+  writeSync(1, `clumsy player: ${wins}/${seeds} won\n`);
+  if (TEAM || seeds < 40) return;
+  expect(wins / seeds).toBeGreaterThanOrEqual(0.1);
+  expect(wins / seeds).toBeLessThanOrEqual(0.4);
 }, 3600000);

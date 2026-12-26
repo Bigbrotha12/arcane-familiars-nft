@@ -77,9 +77,9 @@ describe('Sunken Archive data', () => {
     expect(HEROES.glyphstone.combo.map((s) => s.damage)).toEqual([19, 27]);
     expect(HEROES.foldwing).toMatchObject({ element: 'wind', hp: 92, speed: 7.3, melee: false });
     expect(HEROES.foldwing.bolt).toMatchObject({ damage: 7, range: 7, returns: true });
-    expect(TUNING.enemies.quillcoil).toMatchObject({ hp: 108, splashDamage: 22, inkTime: 2 });
+    expect(TUNING.enemies.quillcoil).toMatchObject({ hp: 108, splashDamage: 20, inkTime: 2 });
     expect(TUNING.enemies.glyphstone).toMatchObject({ hp: 185, boardTelegraph: 1.1, boardDamage: 30 });
-    expect(TUNING.enemies.foldwing).toMatchObject({ hp: 84, returnDelay: 0.8, bladeDamage: 26 });
+    expect(TUNING.enemies.foldwing).toMatchObject({ hp: 120, returnDelay: 0.8, bladeDamage: 24 });
     expect(TUNING.assist.glyphstone).toMatchObject({ damage: 17, radius: 1.5, cooldown: 2.2, reach: 7 });
   });
 
