@@ -222,29 +222,39 @@ describe('hiding', () => {
     expect(h.rule.hide.state).toBe('hidden');
   });
 
-  it('keeps 1.2 s of grace and veil after stepping out, then locks for 2.5 s; the shade stays', () => {
+  it('keeps 1.2 s of grace and veil after stepping out, then locks for 2.5 s; a used shade rests, a brief one stays', () => {
     const h = makeForest();
     const s = old(h);
     hideIn(h, s, 1.1);
     moveHero(h, s.x + 5, s.z);
     run(h, 0.05);
     expect(h.rule.hide.state).toBe('grace');
+    expect(s.state).toBe('sinking');
     expect(heroHidden(h.game)).toBe(false);
     expect(heroVeiled(h.game)).toBe(true);
     expect(heroLost(h.game)).toBeNull();
     expect(ambushCharge(h.game)).toBe(1);
-    expect(s.state).toBe('open');
     run(h, 1.1);
     expect(heroVeiled(h.game)).toBe(true);
     run(h, 0.1);
     expect(heroVeiled(h.game)).toBe(false);
     expect(ambushCharge(h.game)).toBe(0);
     expect(h.rule.hide.state).toBe('lockout');
-    moveHero(h, s.x, s.z);
+    const next = h.rule.shades.find((o) => o.kind === 'old' && o.id !== s.id && o.state === 'open')!;
+    moveHero(h, next.x, next.z);
     run(h, 2.4);
     expect(heroHidden(h.game)).toBe(false);
     run(h, 0.4);
     expect(heroHidden(h.game)).toBe(true);
+  });
+
+  it('an old shade left within a second stays open', () => {
+    const h = makeForest();
+    const s = old(h);
+    hideIn(h, s, 0.5);
+    moveHero(h, s.x + 5, s.z);
+    run(h, 0.05);
+    expect(s.state).toBe('open');
   });
 
   it('goes on through a swap', () => {

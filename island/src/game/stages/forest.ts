@@ -212,7 +212,7 @@ export const FOREST: StageDef & { echoSpot: { x: number; z: number } } = {
     arenaClear: (isletName) => `${isletName} wakes`,
     clearing: 'The moonlight comes back...',
     guardianAwaits: 'The Moonthief awaits',
-    bossObjective: 'Strike from the dark while he searches.',
+    bossObjective: 'Strike from the shade while he searches.',
     victoryTitle: 'The Moon Is Home!',
     victorySub: 'The Moonthief lets it go',
     defeatTitle: 'The Wood Keeps Quiet',

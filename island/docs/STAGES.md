@@ -353,7 +353,7 @@ between his two crescent horns the moon he took from the sky. About 4.8 high. 78
 
 ### Curios
 
-- **Firefly Jar,** after arena 1: abilities recharge 30% faster in the next arena, but the gaze comes twice as often.
+- **Firefly Jar,** after arena 1: abilities recharge 30% faster in the next arena, but the forest looks for you twice as often.
 - **Moon Well,** after arena 2: everyone heals 40%.
 
 ### Story lines

@@ -19,6 +19,8 @@ export const RULE_TUNING = {
   hide: {
     enterTime: 0.2,
     maxTime: 3,
+    /** An old shade the hero leaves after this long goes to rest. */
+    useTime: 1,
     lockout: 2.5,
     /** An attack begun this soon after stepping out is still an ambush. */
     grace: 1.2,
@@ -80,6 +82,6 @@ export const RULE_TUNING = {
 } as const;
 
 export const CURIO_PROMPTS = {
-  fireflyJar: 'Abilities come back 30% faster in the next arena, but the gaze comes twice as often.',
+  fireflyJar: 'Abilities come back 30% faster in the next arena, but the forest looks for you twice as often.',
   moonWell: 'Everyone heals 40% of their health.',
 } as const;

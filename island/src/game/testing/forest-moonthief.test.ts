@@ -301,14 +301,15 @@ describe('the search', () => {
     }
   });
 
-  it('turns steadily from the far side and lights every place once', () => {
+  it('turns steadily towards the hero from one side and lights every place once', () => {
     const f = start();
     putHero(f, 0, 6);
     f.game.activeHero().dodgeActive = false;
     search(f);
     expect(until(f, () => f.boss.search.state === 'sweep')).toBeCloseTo(1.5, 1);
     const h = f.game.activeHero();
-    expect(Math.abs(angleDiff(f.boss.search.dir, yawFromDir(f.boss.x - h.x, f.boss.z - h.z)))).toBeLessThan(0.05);
+    const aside = angleDiff(yawFromDir(h.x - f.boss.x, h.z - f.boss.z), f.boss.search.dir);
+    expect(Math.abs(aside)).toBeCloseTo(M.search.startAngle, 1);
     const lit = new Set<number>();
     let last = f.boss.search.dir;
     let sign = 0;
@@ -324,6 +325,7 @@ describe('the search', () => {
       expect(Math.abs(turn)).toBeCloseTo(M.search.turnSpeed * FIXED_DT, 5);
       sign ||= Math.sign(turn);
       expect(Math.sign(turn)).toBe(sign);
+      expect(sign).toBe(Math.sign(aside));
       last = f.boss.search.dir;
     }
     expect(f.boss.search.caught).toBe(false);

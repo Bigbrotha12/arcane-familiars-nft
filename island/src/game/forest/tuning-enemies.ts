@@ -71,6 +71,8 @@ export const MOONTHIEF_TUNING = {
     /** The light needs this long for a whole turn at its speed. */
     sweepTime: 5,
     turnSpeed: 64 * DEG,
+    /** The light starts this far to the side of the hero and turns towards them. */
+    startAngle: 140 * DEG,
     half: 22 * DEG,
     range: 16,
     caughtAfter: 0.15,
@@ -85,6 +87,7 @@ export const MOONTHIEF_TUNING = {
   moonfall: { stun: 3.5, bonusTime: 6, bonusFactor: 1.3, returnTime: 0.6 },
   ambush: { breakEvery: 10, reel: 0.5 },
   sink: { interval: 8, sinkTime: 0.8, showTime: 0.9, behind: 2, radius: 3.5, damage: 26, recovery: 0.6, knockback: 3 },
-  shadow: { radius: 1.6, minGap: 8, reluctance: 7, bossBias: -9 },
+  /** `maxBehind`: at most this far up the screen from him, so that both lights are seen. */
+  shadow: { radius: 1.6, minGap: 6, maxGap: 7.5, maxBehind: 4, reluctance: 7, bossBias: -9 },
   duskpaws: { count: 2, again: 20, pounceDamage: 24 },
 } as const;

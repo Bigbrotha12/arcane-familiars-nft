@@ -624,13 +624,16 @@ function raiseShadow(game: Game, b: MoonthiefBoss): void {
     oz = b.z - h.z;
   }
   const way = Math.atan2(ox, oz);
-  const far = Math.max(M.shadow.minGap, l * 2);
+  const far = Math.min(M.shadow.maxGap, Math.max(M.shadow.minGap, l * 2));
   const s = b.shadow;
   s.x = b.x + Math.sin(way) * far;
   s.z = b.z + Math.cos(way) * far;
-  for (let k = 0; k < 14; k++) {
-    const a = way + Math.ceil(k / 2) * 0.35 * (k % 2 === 0 ? 1 : -1);
+  // First where the camera still shows it, then anywhere.
+  for (let i = 0; i < 28; i++) {
+    const k = i % 14;
+    const a = way + Math.ceil(k / 2) * 0.45 * (k % 2 === 0 ? 1 : -1);
     const reach = k < 7 ? far : M.shadow.minGap;
+    if (i < 14 && Math.cos(a) * reach < -M.shadow.maxBehind) continue;
     const x = b.x + Math.sin(a) * reach;
     const z = b.z + Math.cos(a) * reach;
     if (dist(x, z, h.x, h.z) < 3.5 || !groundHolds(game, x, z, M.shadow.radius)) continue;
@@ -659,9 +662,12 @@ function updateSearch(game: Game, b: MoonthiefBoss, st: MoonState, dt: number): 
   const h = game.activeHero();
   s.t += dt;
   if (s.state === 'lift') {
-    s.dir = yawFromDir(b.x - h.x, b.z - h.z);
+    s.dir = wrapAngle(yawFromDir(h.x - b.x, h.z - b.z) - S.startAngle * st.sweepSign);
     b.yaw = approachAngle(b.yaw, s.dir, 3.5 * dt);
-    if (b.shadow.alive) b.shadow.dir = yawFromDir(b.shadow.x - h.x, b.shadow.z - h.z);
+    if (b.shadow.alive) {
+      const toHero = yawFromDir(h.x - b.shadow.x, h.z - b.shadow.z);
+      b.shadow.dir = wrapAngle(toHero + S.startAngle * st.sweepSign);
+    }
     if (s.t < S.liftTime) return;
     s.state = 'sweep';
     s.t = 0;
@@ -770,7 +776,7 @@ function moonFalls(game: Game, b: MoonthiefBoss, st: MoonState): void {
   const l = Math.hypot(b.x - h.x, b.z - h.z) || 1;
   game.queueImpact((b.x - h.x) / l, (b.z - h.z) / l, 1.2, 0.5, 130);
   game.tmpVec.set(b.x, game.world.heightAt(b.x, b.z) + 4.4, b.z);
-  showDamageNumber(game, game.tmpVec, 'MOON FALL', 'crit');
+  showDamageNumber(game, game.tmpVec, 'MOON FALL', 'ambush');
 }
 
 // ---------------------------------------------------------------- sinking and rising
@@ -936,8 +942,9 @@ function tickTimers(game: Game, b: MoonthiefBoss, st: MoonState, dt: number): vo
   if (b.phase < 2) return;
   // Not while he recovers: he takes a few steps before he sinks.
   if (st.diveT > 0 && (b.state !== 'recovery' || st.diveT > M.search.diveAfter)) st.diveT -= dt;
+  if (summonedLeft(game, st)) return;
   if (st.summonT > 0) st.summonT -= dt;
-  else if (!summonedLeft(game, st)) summonDuskpaws(game, b, st);
+  else summonDuskpaws(game, b, st);
 }
 
 function backToIdle(game: Game, b: BossState, cooldown: number): void {

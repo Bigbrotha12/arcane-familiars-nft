@@ -225,6 +225,8 @@ class ForestRuleImpl implements ForestRule {
       }
       this.free = shade.kind === 'search' && this.shadeSys.searching;
       if (dist(hero.x, hero.z, shade.x, shade.z) > shade.radius + H.leaveMargin) {
+        // A shade that was really used rests, also when the hero walks out of it.
+        if (!this.free && shade.kind === 'old' && this.hidingT >= H.useTime) this.shadeSys.sink(shade);
         this.endHiding(game, true);
         return;
       }
