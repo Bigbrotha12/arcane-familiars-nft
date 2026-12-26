@@ -65,6 +65,16 @@
       "bars": 2,
       "loop": false,
       "duration": 6.0
+    },
+    "ending": {
+      "files": [
+        "music/ending.ogg"
+      ],
+      "bpm": 72,
+      "beatsPerBar": 4,
+      "bars": 22,
+      "loop": false,
+      "duration": 76.0
     }
   },
   "sfx": {
@@ -517,6 +527,75 @@
         "sfx/moonFall_1.ogg"
       ],
       "loop": false
+    },
+    "wordWrite": {
+      "files": [
+        "sfx/wordWrite_1.ogg",
+        "sfx/wordWrite_2.ogg",
+        "sfx/wordWrite_3.ogg"
+      ],
+      "loop": false
+    },
+    "spellCast": {
+      "files": [
+        "sfx/spellCast_1.ogg",
+        "sfx/spellCast_2.ogg"
+      ],
+      "loop": false
+    },
+    "wordWipe": {
+      "files": [
+        "sfx/wordWipe_1.ogg",
+        "sfx/wordWipe_2.ogg"
+      ],
+      "loop": false
+    },
+    "strikeOut": {
+      "files": [
+        "sfx/strikeOut_1.ogg",
+        "sfx/strikeOut_2.ogg"
+      ],
+      "loop": false
+    },
+    "wordRead": {
+      "files": [
+        "sfx/wordRead_1.ogg",
+        "sfx/wordRead_2.ogg"
+      ],
+      "loop": false
+    },
+    "tideBell": {
+      "files": [
+        "sfx/tideBell_1.ogg"
+      ],
+      "loop": false
+    },
+    "tideRise": {
+      "files": [
+        "sfx/tideRise_1.ogg",
+        "sfx/tideRise_2.ogg"
+      ],
+      "loop": false
+    },
+    "paperFold": {
+      "files": [
+        "sfx/paperFold_1.ogg",
+        "sfx/paperFold_2.ogg"
+      ],
+      "loop": false
+    },
+    "tabletStamp": {
+      "files": [
+        "sfx/tabletStamp_1.ogg",
+        "sfx/tabletStamp_2.ogg"
+      ],
+      "loop": false
+    },
+    "guardianAnswer": {
+      "files": [
+        "sfx/guardianAnswer_1.ogg"
+      ],
+      "loop": false
     }
   },
   "ambient": {
@@ -696,6 +775,49 @@
       "ambient": {
         "files": [
           "ambient/forest.ogg"
+        ],
+        "loop": true,
+        "duration": 24.0
+      }
+    },
+    "archive": {
+      "explore": {
+        "files": [
+          "music/archive_explore.ogg"
+        ],
+        "bpm": 72,
+        "beatsPerBar": 3,
+        "bars": 24,
+        "loop": true,
+        "duration": 60.0
+      },
+      "battle": {
+        "files": [
+          "music/archive_battle_base.ogg",
+          "music/archive_battle_intensity.ogg"
+        ],
+        "bpm": 128,
+        "beatsPerBar": 4,
+        "bars": 32,
+        "loop": true,
+        "stems": true,
+        "duration": 60.0
+      },
+      "boss": {
+        "files": [
+          "music/archive_boss_base.ogg",
+          "music/archive_boss_intensity.ogg"
+        ],
+        "bpm": 80,
+        "beatsPerBar": 4,
+        "bars": 24,
+        "loop": true,
+        "stems": true,
+        "duration": 72.0
+      },
+      "ambient": {
+        "files": [
+          "ambient/archive.ogg"
         ],
         "loop": true,
         "duration": 24.0

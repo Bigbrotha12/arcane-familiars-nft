@@ -857,6 +857,60 @@ the earlier scores' MIDI unchanged.
   5.44 MB; `public/audio/` totals 33,730,094 bytes.
 - Verified by measurement and spectrograms only, not by listening.
 
+### Sunken Archive (h8a)
+
+Baked with `python3 scripts/bake-audio.py --only archive` (also `archive:music`,
+`archive:ambient`, `archive:sfx`). The 154 earlier audio files matched their
+SHA-256 afterwards (`.cache/audio/h8a-pre-checksums.txt`) and every earlier
+manifest entry is unchanged (copy: `.cache/audio/manifest-pre-h8a.json`). The
+bake added `sets.archive`, `music.ending` and ten SFX names.
+
+The theme returns in D lydian / major (`THEME_D`, `FAST_D`): celesta, music
+box, harp, warm strings, clarinet, bowed pad (GM 92, standing in for bowed
+vibraphone) and soft choir, with a 2.0 s reverb.
+
+| Cue | File(s) | Tempo / meter | Length | Arrangement |
+| --- | --- | --- | --- | --- |
+| Archive explore | `music/archive_explore.ogg` | 72 bpm, 3/4, 24 bars | 60.0 s loop | 2 bars of harp and pad; celesta theme (bars 2-9); clarinet and bowed pad bridge (10-13); clarinet reprise with choir and celesta answers (14-21); lydian coda with music box |
+| Archive battle | `music/archive_battle_base.ogg`, `_intensity.ogg` | 128 bpm, 4/4, 32 bars | 60.0 s loop | theme, B section, held breath on the slow theme, theme. Base: pizzicato, marimba, wood-block ticking, brush page turns. Intensity: clarinet, celesta, harp, strings, horns |
+| Archive boss | `music/archive_boss_base.ogg`, `_intensity.ogg` | 80 bpm, 4/4, 24 bars | 72.0 s loop | `FOREST_LULLABY` as the main tune (bars 0-7, 12-15, 20-23): base music box and clarinet; intensity violins, horns, brass, choir. Bars 8-11 quote the Meadow Guardian and the Warden, 16-19 the Titan and the Queen; the Moonthief's low phrase sits under bars 12-13 |
+| Ending | `music/ending.ogg` (`music.ending`) | 72 bpm, 4/4, 22 bars | 76.0 s, no loop | the lullaby in major on music box (bars 2-5), a drowsy pause, clarinet (8-11), the last line for the first time (12-15), the meadow theme's opening, a held D chord |
+
+The lullaby's last line (`LULLABY_LAST_LINE`, after the major form
+`LULLABY_MAJOR` over `D G A D`), chords `Gmaj7 E/D A D`:
+
+| Bar | Notes (beats) |
+| --- | --- |
+| 1 | B5 (2), C#6 (1), D6 (1) |
+| 2 | A5 (1.5), G#5 (0.5), B5 (2) |
+| 3 | G5 (1), F#5 (1), E5 (2) |
+| 4 | D5 (4) |
+
+`ambient/archive.ogg`: 24.0 s circular loop of low water against the glass,
+four strings of bubbles, three page turns and one far whale-like call.
+
+SFX: `wordWrite` x3 (the variants rise D6, F#6, A6 for word 1, 2, 3, so play
+them by index, not at random), `spellCast`, `wordWipe`, `strikeOut`,
+`wordRead`, `tideRise`, `paperFold`, `tabletStamp` x2, `tideBell`,
+`guardianAnswer` x1.
+
+| File | Duration (s) | Peak dBFS | True peak dBTP | LUFS | Forest LUFS | Delta LU | Seam jump | Seam / p99.9 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `music/archive_explore.ogg` | 60.000 | -2.42 | -2.41 | -16.0 | -15.98 | -0.02 | 0.00257 | 0.028 |
+| `music/archive_battle_base.ogg` | 60.000 | -4.28 | -4.28 | -18.09 | -17.9 | -0.19 | 0.00662 | 0.113 |
+| `music/archive_battle_intensity.ogg` | 60.000 | -9.88 | -9.88 | -19.06 | -19.52 | +0.46 | 0.00517 | 0.088 |
+| `music/archive_boss_base.ogg` | 72.000 | -6.34 | -6.34 | -18.95 | -18.88 | -0.07 | 0.00042 | 0.006 |
+| `music/archive_boss_intensity.ogg` | 72.000 | -7.01 | -6.95 | -18.97 | -18.54 | -0.43 | 0.01832 | 0.305 |
+| `music/ending.ogg` | 76.000 | -2.55 | -2.49 | -17.98 | -16 (forest set) | -1.98 | does not loop | - |
+| `ambient/archive.ogg` | 24.000 | -8.15 | -8.15 | -21.01 | -21.04 | +0.03 | 0.00411 | 0.465 |
+
+- Stem pairs: `archive_battle` -15.95 LUFS / -2.78 dBTP,
+  `archive_boss` -15.96 LUFS / -3.04 dBTP.
+- Melody presence: explore 15/15, battle 116/116, boss lullaby 52/52, ending 23/23.
+- Size: 26 new audio files plus manifest entries add 7.11 MB;
+  `public/audio/` totals 40,841,063 bytes.
+- Verified by measurement and spectrograms only, not by listening.
+
 ### Known limits
 
 - Everything was verified by measurement and spectrogram inspection, not by
