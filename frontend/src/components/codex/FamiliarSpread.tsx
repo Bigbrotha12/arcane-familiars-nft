@@ -47,10 +47,7 @@ function Charged({ charged }: { charged: NonNullable<FamiliarPage['charged']> })
         <h2>{charged.name}</h2>
       </header>
       <p>{charged.description}</p>
-      <p>
-        Its charged attack: hold the attack, and let go once it glows. A hit breaks the charge, and any dodge, ability
-        or swap drops it.
-      </p>
+      <p>Its charged attack: hold the attack, and let go once it glows. Any dodge, ability or swap drops the charge.</p>
       <div className="cx-ability-work">
         <GroundPlan diagram={charged.diagram} />
         <Facts facts={charged.facts} />

@@ -26,6 +26,7 @@ export function startCharge(game: Game, hero: HeroState): void {
   hero.charged = false;
   hero.chargeT = 0;
   hero.chargeMoteT = 0;
+  hero.chargeHits = 0;
   setAnim(hero.anim, 'windup', def.time);
   sfx(game, 'chargeUp', hero.x, hero.z, 0.8);
   game.chargeHum = true;

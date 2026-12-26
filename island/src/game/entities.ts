@@ -145,6 +145,8 @@ export interface HeroState {
   /** Ready to be let go. */
   charged: boolean;
   chargeMoteT: number;
+  /** Hits taken during this charge. */
+  chargeHits: number;
   /** Pause after a charged attack. */
   restT: number;
   volleySeq: number;

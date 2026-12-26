@@ -1,4 +1,4 @@
-import { dropCharge } from './attack-chain.ts';
+import { dropCharge, keepsCharge } from './attack-chain.ts';
 import { Vector3 } from 'three';
 import type { Element, SfxName, WildId } from '../core/contracts.ts';
 import { AFFINITY_FACTOR, affinityOf } from '../core/affinity.ts';
@@ -970,16 +970,18 @@ export function damageHero(
     return 'stoneheart';
   }
   hero.hp -= taken;
-  dropCharge(hero);
+  const steady = keepsCharge(hero);
   game.stats.hurtCount++;
   hero.invuln = TUNING.mercyInvuln;
   hero.hurtTimer = TUNING.hurtStagger;
   hero.flashSeq++;
   hero.flashColor = 0xff6b7a;
   hero.flashDur = 0.16;
-  hero.anim.name = 'hurt';
-  hero.anim.duration = 0.28;
-  hero.anim.seq++;
+  if (!steady) {
+    hero.anim.name = 'hurt';
+    hero.anim.duration = 0.28;
+    hero.anim.seq++;
+  }
   game.vignette = Math.max(game.vignette, clamp(0.45 + taken / 45, 0.45, 1));
   if (opts.knockback && !frostHuddleActive(game, hero)) {
     const dx = opts.dirX ?? 0;

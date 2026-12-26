@@ -89,6 +89,7 @@ export function createHeroState(index: number, id: PlayableId, points = noPoints
     chargeT: 0,
     charged: false,
     chargeMoteT: 0,
+    chargeHits: 0,
     restT: 0,
     volleySeq: 0,
     castId: 0,

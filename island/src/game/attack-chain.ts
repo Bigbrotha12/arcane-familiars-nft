@@ -34,6 +34,15 @@ export function dropCharge(hero: HeroState): void {
   }
 }
 
+/** Counts a hit against the charge under way. True while the familiar holds on to it. */
+export function keepsCharge(hero: HeroState): boolean {
+  if (!hero.charging) return false;
+  hero.chargeHits++;
+  if (hero.chargeHits <= (PLAYABLES[hero.id].charged?.grit ?? 0)) return true;
+  dropCharge(hero);
+  return false;
+}
+
 /** Ends the attack or charge under way, if any, and keeps the place in the chain for a moment. */
 export function leaveAttack(hero: HeroState): void {
   dropCharge(hero);

@@ -62,7 +62,7 @@ describe('charged attacks', () => {
 
   it.each(CHARGERS)('%s gets nothing for letting go early', (id) => {
     const { h, hero } = arena(id, 1.8);
-    press(h, 0.6);
+    press(h, 0.5);
     expect(hero.charging).toBe(true);
     release(h);
     expect(hero.charging).toBe(false);
@@ -81,9 +81,33 @@ describe('charged attacks', () => {
     }
   });
 
-  it('is broken by a hit, and by the dodge, a swap and an ability', () => {
+  it.each(CHARGERS)('%s keeps its charge through as many hits as it has grit, and no more', (id) => {
+    const { h, hero } = arena(id, 1.8);
+    const hit = (): void => {
+      hero.invuln = 0;
+      expect(damageHero(h.game, hero, 5, 'test')).toBe('hit');
+      h.game.stepFixed(FIXED_DT);
+    };
+    for (let round = 0; round < 2; round++) {
+      press(h, 0.5);
+      for (let i = 0; i < HEROES[id].charged!.grit; i++) {
+        hit();
+        expect(hero.charging).toBe(true);
+        expect(hero.anim.name).toBe('windup');
+      }
+      if (round === 0) {
+        step(h.game, HEROES[id].charged!.time);
+        release(h, 1);
+        expect(charged(h)).toBeGreaterThan(0);
+      } else {
+        hit();
+        expect(hero.charging).toBe(false);
+      }
+    }
+  });
+
+  it('is dropped by the dodge, a swap and an ability', () => {
     const breaks: ((a: ReturnType<typeof arena>) => void)[] = [
-      ({ h, hero }) => void damageHero(h.game, hero, 5, 'test'),
       ({ h }) => (h.frame.dodgePressed = true),
       ({ h }) => (h.frame.swapPressed = true),
       ({ h }) => (h.frame.qPressed = true),
