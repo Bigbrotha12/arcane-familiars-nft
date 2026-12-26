@@ -79,6 +79,7 @@ const ECHO_LEADS: Record<StageId, string> = {
   ember: 'Carved in the wall',
   frost: 'Frozen in the ice',
   forest: 'Carved in the bark',
+  archive: 'On a library card',
 };
 
 interface StepMix {
@@ -90,6 +91,7 @@ const FOOTSTEPS: Partial<Record<StageId, StepMix>> = {
   ember: { gain: 0.42, pitch: 0.8 },
   frost: { gain: 0.28, pitch: 0.74 },
   forest: { gain: 0.3, pitch: 0.66 },
+  archive: { gain: 0.34, pitch: 1.12 },
 };
 const PREPARE_TIMEOUT_MS = 25000;
 
@@ -237,6 +239,7 @@ export class RunFlow {
   private startGateWait = false;
   private ruleHintIndex = 0;
   private ruleHintT = 0;
+  private ruleHintIslet = 1;
   private bossWalkHintDone = false;
   private stepAccum = 0;
   private stepX = NaN;
@@ -766,6 +769,7 @@ export class RunFlow {
     this.arenaBoonBusy = false;
     this.ruleHintIndex = 0;
     this.ruleHintT = 0;
+    this.ruleHintIslet = 1;
     this.bossWalkHintDone = false;
     this.bossCrownHintDone = false;
     this.bossCrownHintSeen = false;
@@ -1324,6 +1328,9 @@ export class RunFlow {
       const goal = this.stageDef.text.bossObjective;
       if (this.bossGoalDelay <= 0 && goal && game.islet === 4) this.queueNotice(goal, 7);
     }
+    // What the boss is doing right now cannot wait for older notices; they go on afterwards.
+    const bossHint = this.bossWalkHint(game) ?? this.bossMoonHint(game) ?? this.bossCrownHint(game, realDt);
+    if (bossHint !== null) return bossHint;
     if (this.noticeText !== null) {
       this.noticeT -= realDt;
       if (this.noticeT <= 0) this.noticeText = null;
@@ -1336,12 +1343,6 @@ export class RunFlow {
     if (this.noticeText !== null) return this.noticeText;
     this.offerDotsTip(game);
     this.offerAffinityTip(game);
-    const bossHint = this.bossWalkHint(game);
-    if (bossHint !== null) return bossHint;
-    const moonHint = this.bossMoonHint(game);
-    if (moonHint !== null) return moonHint;
-    const crownHint = this.bossCrownHint(game, realDt);
-    if (crownHint !== null) return crownHint;
     return this.tutorialHint(game, realDt);
   }
 
@@ -1444,8 +1445,14 @@ export class RunFlow {
     return Math.max(0, Math.min(1, 1 - timers.searchT / interval));
   }
 
+  /** The stage's lessons in the first arena; those still open come back once in the second. */
   private ruleHint(game: Game, realDt: number): string | null {
-    if (game.islet !== 1 || game.director.state !== 'combat') return null;
+    if (game.islet < 1 || game.islet > 2 || game.director.state !== 'combat') return null;
+    if (game.islet !== this.ruleHintIslet) {
+      this.ruleHintIslet = game.islet;
+      this.ruleHintIndex = 0;
+      this.ruleHintT = 0;
+    }
     const steps = this.hintSteps(game);
     if (!steps) return null;
     for (;;) {
@@ -2073,6 +2080,7 @@ export class RunFlow {
     // enemy pips
     let count = 0;
     this.hud.shade = shadeOf(game.rule);
+    this.hud.page = pageOf(game.rule);
     this.trackShadeLessons(game);
     const quietlyLost = heroLost(game)?.quiet === true;
     const frostBlocks = getFrostRule(game)?.blocks;
@@ -2309,6 +2317,19 @@ function givesShadeHud(rule: StageRule): rule is StageRule & Required<ShadeHud> 
 
 function shadeOf(rule: StageRule | null): HudState['shade'] {
   return rule && givesShadeHud(rule) ? rule.hud() : null;
+}
+
+/** A stage rule with a page of words offers this for the HUD. */
+export interface PageHud {
+  archiveHud?(): HudState['page'];
+}
+
+function givesPageHud(rule: StageRule): rule is StageRule & Required<PageHud> {
+  return 'archiveHud' in rule && typeof rule.archiveHud === 'function';
+}
+
+function pageOf(rule: StageRule | null): HudState['page'] {
+  return rule && givesPageHud(rule) ? rule.archiveHud() : null;
 }
 
 type CrystalRule = Pick<CavesRule, 'crystals' | 'resonanceCharge' | 'resonanceSeq'>;

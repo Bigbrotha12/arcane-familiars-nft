@@ -334,7 +334,7 @@ export function castFoxfireTrio(game: Game, hero: HeroState, aimX: number, aimZ:
   }
   sfx(game, 'fireCast', hero.x, hero.z, 0.85);
   game.vfx.burst('fireBurst', { x: hero.x, y: y - 0.3, z: hero.z } as never, { radius: 1.2 });
-  game.abilityArea(hero.x, hero.z, cfg.castAreaRadius, 'fire');
+  game.abilityArea(hero.x, hero.z, cfg.castAreaRadius, 'fire', hero.castId);
   return true;
 }
 
@@ -366,7 +366,7 @@ export function castCinderCloak(game: Game, hero: HeroState): boolean {
   game.vfx.burst('fireBurst', { x: hero.x, y: game.world.heightAt(hero.x, hero.z) + 0.6, z: hero.z } as never, {
     radius: 1.4,
   });
-  game.abilityArea(hero.x, hero.z, cfg.castAreaRadius, 'fire');
+  game.abilityArea(hero.x, hero.z, cfg.castAreaRadius, 'fire', hero.castId);
   return true;
 }
 
@@ -442,7 +442,7 @@ export function updateTuskRush(game: Game, hero: HeroState, dt: number): void {
   hero.z = game.moveResZ;
   hero.y = 0;
   const moved = Math.hypot(hero.x - ox, hero.z - oz);
-  game.abilityArea(hero.x, hero.z, cfg.radius, 'earth');
+  game.abilityArea(hero.x, hero.z, cfg.radius, 'earth', hero.castId);
   hero.dashIgniteT -= dt;
   if (hero.dashIgniteT <= 0) {
     hero.dashIgniteT = cfg.trailInterval;
@@ -540,7 +540,7 @@ function triggerBasaltShockwave(game: Game, hero: HeroState, castId: number): vo
   game.vfx.burst('dust', { x, y: py + 0.2, z } as never, { radius: cfg.radius * 0.8 });
   sfx(game, 'earthSlam', x, z, 0.9);
   game.shake(0.3);
-  game.abilityArea(x, z, cfg.radius, 'earth');
+  game.abilityArea(x, z, cfg.radius, 'earth', castId);
   game.rule?.onHeavySlam?.(game, x, z, true);
   game.damageCrystalsAt(x, z, cfg.radius, cfg.damage * cfg.crystalFactor, {
     heroHit: true,
@@ -694,7 +694,7 @@ export function updateBigHop(game: Game, hero: HeroState, dt: number): void {
   sfx(game, 'waterBurst', x, z, 0.85);
   sfx(game, 'earthSlam', x, z, 0.5);
   game.shake(0.25);
-  game.abilityArea(x, z, cfg.radius, 'water');
+  game.abilityArea(x, z, cfg.radius, 'water', hero.castId);
   game.rule?.onHeavySlam?.(game, x, z, true);
   game.addPuddle(x, z, cfg.puddleRadius);
   game.damageCrystalsAt(x, z, cfg.radius, cfg.damage * cfg.crystalFactor, {
@@ -753,7 +753,7 @@ export function castBoilOver(game: Game, hero: HeroState): boolean {
     viewT: cfg.viewRefresh,
     castId: hero.castId,
   });
-  game.abilityArea(x, z, cfg.radius, 'water');
+  game.abilityArea(x, z, cfg.radius, 'water', hero.castId);
   sfx(game, 'waterCast', x, z, 0.8);
   game.vfx.burst('steam', { x, y: game.world.heightAt(x, z) + 0.5, z } as never, { radius: cfg.radius });
   return true;
@@ -851,7 +851,7 @@ function tickClouds(game: Game, kits: EmberKitState, dt: number): void {
       c.view?.destroy();
       c.view = makeCloudView(game, c.x, c.z);
     }
-    game.abilityArea(c.x, c.z, cfg.radius, 'water');
+    game.abilityArea(c.x, c.z, cfg.radius, 'water', c.castId);
     while (c.nextTick <= c.elapsed + 1e-9 && c.nextTick <= cfg.duration + 1e-9) {
       const py = game.world.heightAt(c.x, c.z);
       game.vfx.burst('steam', { x: c.x, y: py + 0.4, z: c.z } as never, { radius: cfg.radius * 0.75 });
@@ -912,7 +912,7 @@ function tickWisps(game: Game, kits: EmberKitState, dt: number): void {
             dirX: w.dirX,
             dirZ: w.dirZ,
           });
-          game.abilityArea(w.x, w.z, cfg.impactAreaRadius, 'fire');
+          game.abilityArea(w.x, w.z, cfg.impactAreaRadius, 'fire', w.castId);
           game.damageCrystalsAt(w.x, w.z, w.radius + 0.3, w.damage * 0.5, {
             heroHit: true,
             heavy: true,

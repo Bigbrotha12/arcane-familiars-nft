@@ -584,7 +584,7 @@ export function castTidalShell(game: Game, hero: HeroState): boolean {
     visual: makeVisual('tidalShell', cfg.bubbleRadius),
   };
   kits.tidal.push(effect);
-  game.abilityArea(hero.x, hero.z, cfg.bubbleRadius, 'water');
+  game.abilityArea(hero.x, hero.z, cfg.bubbleRadius, 'water', hero.castId);
   return true;
 }
 
@@ -700,7 +700,7 @@ export function updateShellSpin(game: Game, hero: HeroState, dt: number): void {
     });
   }
   hero.yaw = yawFromDir(hero.dashDirX, hero.dashDirZ);
-  game.abilityArea(hero.x, hero.z, cfg.radius, 'water');
+  game.abilityArea(hero.x, hero.z, cfg.radius, 'water', hero.castId);
   hero.guardT = Math.max(hero.guardT, hero.dashT);
   hero.dashIgniteT -= dt;
   if (hero.dashIgniteT <= 0) {
@@ -850,7 +850,7 @@ function eruptBurrow(game: Game, hero: HeroState): void {
       dirZ: dz / l,
     });
   }
-  game.electrifyAt(hero.x, hero.z, cfg.electrifyRadius);
+  game.electrifyAt(hero.x, hero.z, cfg.electrifyRadius, 3, hero.castId);
   game.damageCrystalsAt(hero.x, hero.z, cfg.radius, cfg.damage * cfg.crystalFactor, {
     heroHit: true,
     heavy: true,
@@ -859,7 +859,7 @@ function eruptBurrow(game: Game, hero: HeroState): void {
     dirZ: 1,
     castId: hero.castId,
   });
-  game.abilityArea(hero.x, hero.z, cfg.radius, 'light');
+  game.abilityArea(hero.x, hero.z, cfg.radius, 'light', hero.castId);
   game.rule?.onHeavySlam?.(game, hero.x, hero.z, true);
 }
 
@@ -894,7 +894,7 @@ export function plantGeode(game: Game, hero: HeroState): boolean {
     game.elementColor('light')
   );
   view.setProgress(1);
-  game.abilityArea(x, z, cfg.visualRadius, 'light');
+  game.abilityArea(x, z, cfg.visualRadius, 'light', hero.castId);
   kits.geodes.push({
     ownerIndex: hero.index,
     x,
@@ -1061,7 +1061,7 @@ function shatterGeode(game: Game, g: GeodeEffect): void {
       dirZ: dz / l,
     });
   }
-  game.electrifyAt(g.x, g.z, cfg.shatterRadius);
+  game.electrifyAt(g.x, g.z, cfg.shatterRadius, 3, g.castId);
   game.damageCrystalsAt(g.x, g.z, cfg.shatterRadius, cfg.shatterDamage * cfg.crystalFactor, {
     heroHit: true,
     heavy: true,
@@ -1070,7 +1070,7 @@ function shatterGeode(game: Game, g: GeodeEffect): void {
     dirZ: 1,
     castId: g.castId,
   });
-  game.abilityArea(g.x, g.z, cfg.shatterRadius, 'light');
+  game.abilityArea(g.x, g.z, cfg.shatterRadius, 'light', g.castId);
 }
 
 export function castSwoop(game: Game, hero: HeroState, aimX: number, aimZ: number): boolean {
@@ -1127,7 +1127,7 @@ export function updateSwoop(game: Game, hero: HeroState, dt: number): void {
     kits.swoopTravelLeft[hero.index] = remaining;
     hero.dashT = Math.max(0, hero.dashT - dt);
     const progress = clamp((cfg.distance - remaining) / cfg.distance, 0, 1);
-    game.abilityArea(hero.x, hero.z, cfg.radius, 'wind');
+    game.abilityArea(hero.x, hero.z, cfg.radius, 'wind', hero.castId);
     hero.y = Math.sin(progress * Math.PI * 0.5) * cfg.hoverHeight;
     hero.dashIgniteT -= dt;
     if (hero.dashIgniteT <= 0) {
@@ -1215,7 +1215,7 @@ export function castSonar(game: Game, hero: HeroState): boolean {
     game.elementColor('wind')
   );
   view.setProgress(0);
-  game.abilityArea(hero.x, hero.z, cfg.radius, 'wind');
+  game.abilityArea(hero.x, hero.z, cfg.radius, 'wind', hero.castId);
   kits.sonars.push({
     x: hero.x,
     z: hero.z,
@@ -1277,7 +1277,7 @@ function postTickGeodes(game: Game, kits: KitState, dt: number): void {
     g.cd = nextCd <= 1e-6 ? 0 : nextCd;
     const hero = game.activeHero();
     if (!hero.down && dist(hero.x, hero.z, g.x, g.z) <= cfg.healRadius) {
-      if (game.healHero(hero, cfg.healPerSec * dt) > 0) {
+      if (game.healHero(hero, cfg.healPerSec * dt * game.powerOf(g.castId)) > 0) {
         g.healFxT -= dt;
         if (g.healFxT <= 0) {
           g.healFxT = 1;

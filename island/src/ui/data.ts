@@ -90,7 +90,9 @@ export type AbilityIcon =
   | 'burrow'
   | 'geode'
   | 'swoop'
-  | 'sonar';
+  | 'sonar'
+  | 'quill'
+  | 'feather';
 
 export interface AbilityInfo {
   name: string;
@@ -119,12 +121,14 @@ export const CAVE_WILD_ORDER: WildId[] = ['driftshell', 'geodig', 'pingwing'];
 export const EMBER_WILD_ORDER: WildId[] = ['foxfire', 'basaltusk', 'kettletoad'];
 export const FROST_WILD_ORDER: WildId[] = ['glinthare', 'hushowl', 'mammoss'];
 export const FOREST_WILD_ORDER: WildId[] = ['duskpaw', 'lunadust', 'briarfang'];
+export const ARCHIVE_WILD_ORDER: WildId[] = ['quillcoil', 'glyphstone', 'foldwing'];
 export const STAGE_WILD_ORDERS: Record<StageId, readonly WildId[]> = {
   meadow: MEADOW_WILD_ORDER,
   caves: CAVE_WILD_ORDER,
   ember: EMBER_WILD_ORDER,
   frost: FROST_WILD_ORDER,
   forest: FOREST_WILD_ORDER,
+  archive: ARCHIVE_WILD_ORDER,
 };
 export const WILD_ORDER: WildId[] = Object.values(STAGE_WILD_ORDERS).flat();
 export const PLAYABLE_ORDER: PlayableId[] = [...STARTER_ORDER, ...WILD_ORDER];
@@ -450,6 +454,72 @@ export const PLAYABLES: Record<PlayableId, PlayableInfo> = {
       desc: 'Your team and its allies hit harder for a while, and foes near you flinch.',
     },
   },
+  quillcoil: {
+    id: 'quillcoil',
+    name: 'Quillcoil',
+    shortName: 'Quillcoil',
+    element: 'water',
+    portrait: './ui/quillcoil.webp',
+    color: '#2F8F8C',
+    role: 'Clever scribe',
+    hp: STATS.quillcoil.hp,
+    speed: STATS.quillcoil.speed,
+    attack: 'A wide tail sweep, then a harder one back the other way.',
+    q: {
+      name: 'Flourish',
+      icon: 'wave',
+      desc: 'Glide along an S and leave ink that hurts and slows.',
+    },
+    e: {
+      name: 'Rewrite',
+      icon: 'quill',
+      desc: 'Repeat the last ability of another familiar on your team, written in ink.',
+    },
+  },
+  glyphstone: {
+    id: 'glyphstone',
+    name: 'Glyphstone',
+    shortName: 'Glyphstone',
+    element: 'fire',
+    portrait: './ui/glyphstone.webp',
+    color: '#D9773A',
+    role: 'Kiln guardian',
+    hp: STATS.glyphstone.hp,
+    speed: STATS.glyphstone.speed,
+    attack: 'Two slow fists of fired clay, the second one with its whole weight.',
+    q: {
+      name: 'Ward Stone',
+      icon: 'shield',
+      desc: 'Set down a rune: your team is safer inside, and foes there burn.',
+    },
+    e: {
+      name: 'Tablet Toss',
+      icon: 'geode',
+      desc: 'Throw a tablet that leaps from foe to foe.',
+    },
+  },
+  foldwing: {
+    id: 'foldwing',
+    name: 'Foldwing',
+    shortName: 'Foldwing',
+    element: 'wind',
+    portrait: './ui/foldwing.webp',
+    color: '#F0E2C0',
+    role: 'Paper dancer',
+    hp: STATS.foldwing.hp,
+    speed: STATS.foldwing.speed,
+    attack: 'Two paper blades that fly out and back, then a bigger one. Each can hit twice.',
+    q: {
+      name: 'Thousand Cranes',
+      icon: 'feather',
+      desc: 'Paper cranes circle you and strike whatever comes near.',
+    },
+    e: {
+      name: 'Fold Away',
+      icon: 'blink',
+      desc: 'Fold flat for a moment so nothing hits you, then leave with a gust.',
+    },
+  },
 };
 
 /** Compatibility views over PLAYABLES for starter and wild subsets. */
@@ -573,6 +643,27 @@ export const WILDS: Record<WildId, WildInfo> = {
     element: PLAYABLES.briarfang.element,
     portrait: PLAYABLES.briarfang.portrait,
     color: PLAYABLES.briarfang.color,
+  },
+  quillcoil: {
+    id: 'quillcoil',
+    name: PLAYABLES.quillcoil.name,
+    element: PLAYABLES.quillcoil.element,
+    portrait: PLAYABLES.quillcoil.portrait,
+    color: PLAYABLES.quillcoil.color,
+  },
+  glyphstone: {
+    id: 'glyphstone',
+    name: PLAYABLES.glyphstone.name,
+    element: PLAYABLES.glyphstone.element,
+    portrait: PLAYABLES.glyphstone.portrait,
+    color: PLAYABLES.glyphstone.color,
+  },
+  foldwing: {
+    id: 'foldwing',
+    name: PLAYABLES.foldwing.name,
+    element: PLAYABLES.foldwing.element,
+    portrait: PLAYABLES.foldwing.portrait,
+    color: PLAYABLES.foldwing.color,
   },
 };
 

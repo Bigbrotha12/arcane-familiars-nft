@@ -10,7 +10,9 @@ export type Mood =
   | 'frost'
   | 'frostBoss'
   | 'forest'
-  | 'forestBoss';
+  | 'forestBoss'
+  | 'archive'
+  | 'archiveBoss';
 
 export interface MoodParams {
   exposure: number;
@@ -158,6 +160,28 @@ export const MOODS: Record<Mood, MoodParams> = {
     bloomTint: [1.04, 1.0, 0.94],
     vignette: 0.36,
     grain: 0.012,
+  },
+  archive: {
+    exposure: 1.05,
+    contrast: 1.03,
+    saturation: 1.05,
+    shadowTint: [0.86, 1.04, 1.07],
+    highlightTint: [1.09, 1.04, 0.94],
+    bloom: 0.45,
+    bloomTint: [1.02, 1.0, 0.96],
+    vignette: 0.2,
+    grain: 0.01,
+  },
+  archiveBoss: {
+    exposure: 1.05,
+    contrast: 1.08,
+    saturation: 1.05,
+    shadowTint: [0.86, 1.04, 1.07],
+    highlightTint: [1.09, 1.04, 0.94],
+    bloom: 0.45,
+    bloomTint: [1.02, 1.0, 0.96],
+    vignette: 0.3,
+    grain: 0.01,
   },
 };
 

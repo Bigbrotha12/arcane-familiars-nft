@@ -38,7 +38,7 @@ function totals(def: StageDef): { waves: number; enemies: number }[] {
 
 describe('Shadow Forest data', () => {
   it('is the fifth stage, saved and playable by address, but not released', () => {
-    expect(stageOrder().map((s) => s.id)).toEqual(['meadow', 'caves', 'ember', 'frost', 'forest']);
+    expect(stageOrder().map((s) => s.id)).toEqual(['meadow', 'caves', 'ember', 'frost', 'forest', 'archive']);
     expect(STAGE_IDS).toContain('forest');
     expect(isStageId('forest')).toBe(true);
     expect(RELEASED_STAGES).not.toContain('forest');
@@ -60,7 +60,7 @@ describe('Shadow Forest data', () => {
   });
 
   it('gives each new familiar stats, a kit and a page', () => {
-    expect(WILD_PLAYABLE_ORDER.slice(-3)).toEqual([...NEW]);
+    expect(WILD_PLAYABLE_ORDER.slice(-6, -3)).toEqual([...NEW]);
     expect(STAGE_WILD_ORDERS.forest).toEqual([...NEW]);
     for (const id of ['duskpaw', 'lunadust', 'briarfang'] as const) {
       expect(HEROES[id].hp).toBeGreaterThan(60);
@@ -72,9 +72,9 @@ describe('Shadow Forest data', () => {
       expect(WILDS[id].name.length).toBeGreaterThan(3);
       expect(TUNING.enemies[id].hp).toBeGreaterThan(60);
     }
-    expect(TUNING.enemies.duskpaw).toMatchObject({ hp: 88, speed: 4.9, pounceTelegraph: 0.6, pounceDamage: 14 });
+    expect(TUNING.enemies.duskpaw).toMatchObject({ hp: 88, speed: 4.9, pounceTelegraph: 0.6, pounceDamage: 34 });
     expect(TUNING.enemies.lunadust).toMatchObject({ hp: 80, keepDistance: 7.5, dustTelegraph: 0.9, dustRadius: 2.2 });
-    expect(TUNING.enemies.briarfang).toMatchObject({ hp: 150, lineLength: 9, dashSpeed: 16, biteDamage: 17 });
+    expect(TUNING.enemies.briarfang).toMatchObject({ hp: 150, lineLength: 9, dashSpeed: 16, biteDamage: 36 });
   });
 
   it('favours light and is soft on earth', () => {
@@ -99,7 +99,7 @@ describe('Shadow Forest data', () => {
     expect(stageSummaryCopy('frost').moreSoon).toContain('Shadow Forest');
   });
 
-  it('has light, sounds and borrowed music', () => {
+  it('has light, sounds and music of its own', () => {
     expect(MOODS).toHaveProperty('forest');
     expect(MOODS).toHaveProperty('forestBoss');
     const manifest = fallbackManifest();
@@ -107,7 +107,8 @@ describe('Shadow Forest data', () => {
       expect(SFX_NAMES).toContain(name);
       expect(manifest.sfx[name].files.length).toBeGreaterThan(0);
     }
-    expect(musicEntryFor(manifest, 'forest', 'explore')).toEqual(musicEntryFor(manifest, 'frost', 'explore'));
+    expect(musicEntryFor(manifest, 'forest', 'explore')!.files).toEqual(['music/forest_explore.ogg']);
+    expect(musicEntryFor(manifest, 'forest', 'explore')).not.toEqual(musicEntryFor(manifest, 'frost', 'explore'));
   });
 
   it('plays from the first arena to its boss', async () => {

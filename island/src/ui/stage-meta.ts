@@ -13,7 +13,7 @@ export const STAGE_SEQUENCE: readonly StageMeta[] = [
   { id: 'ember', name: 'Ember Hollow', guardian: 'Ember Titan' },
   { id: 'frost', name: 'Frostpeak Summit', guardian: 'Queen of Frostpeak' },
   { id: 'forest', name: 'Shadow Forest', guardian: 'Moonthief' },
-  { id: 'archive', name: 'Sunken Archive', guardian: 'Archive Keeper' },
+  { id: 'archive', name: 'Sunken Archive', guardian: 'Reader' },
 ];
 
 export function stageMeta(id: StageId | string): StageMeta | undefined {
@@ -108,6 +108,16 @@ const STAGE_SUMMARY: Record<string, StageSummaryCopy> = {
       'The familiars rest under the dark leaves. The Shadow Forest remembers your courage and will keep a light for you.',
     emblem: 'light',
     moreSoon: 'The Sunken Archive is still asleep. More soon.',
+  },
+  archive: {
+    kickerWon: 'The story ends well',
+    kickerLost: 'The lullaby goes on',
+    storyWon:
+      'The Reader opens his eyes and reads the last line awake. The ink runs out of the water, and the sun comes down to the bottom of the sea.',
+    storyLost:
+      'The familiars rest between the shelves. The Sunken Archive remembers your courage and will keep your page open.',
+    emblem: 'water',
+    moreSoon: null,
   },
 };
 

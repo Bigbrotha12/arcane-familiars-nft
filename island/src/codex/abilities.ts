@@ -2,6 +2,7 @@ import { CAVE_KITS } from '../game/caves/kits.ts';
 import { EMBER_KITS } from '../game/ember/kits.ts';
 import { FROST_KITS } from '../game/frost/kits.ts';
 import { FOREST_KITS } from '../game/forest/kits.ts';
+import { ARCHIVE_KITS } from '../game/archive/kits.ts';
 import { FIXED_DT, TUNING } from '../game/tuning.ts';
 import { around, dash, degrees, disc, draw, fact, foe, landsAt, lane, measure, path, percent, say } from './shapes.ts';
 import type { AbilityId, AbilityPage, AnimName, Mark } from './types.ts';
@@ -13,6 +14,7 @@ const C = CAVE_KITS;
 const E = EMBER_KITS;
 const F = FROST_KITS;
 const S = FOREST_KITS;
+const R = ARCHIVE_KITS;
 
 const play = (name: AnimName, seconds: number) => ({ name, seconds });
 
@@ -693,5 +695,89 @@ export const ABILITIES: Record<AbilityId, Entry> = {
       foe(-1.4, 2.2)
     ),
     anim: play('cast', 1.1),
+  },
+  flourish: {
+    detail: 'Glide past them, not at them: whoever follows you runs into the ink.',
+    facts: [
+      fact('Damage', R.flourish.damage, 'damage'),
+      fact('Length', R.flourish.distance, 'm'),
+      fact('Radius', R.flourish.radius, 'm'),
+    ],
+    diagram: dash(
+      R.flourish.distance,
+      R.flourish.radius,
+      `A glide of ${say(R.flourish.distance)} m that strikes ${say(R.flourish.radius)} m around its end.`
+    ),
+    anim: play('leap', 0.7),
+  },
+  rewrite: {
+    detail:
+      'It hits as water, whatever it was before, and your friend can still use the real one. Some abilities belong to one familiar alone and cannot be copied.',
+    facts: [fact('Strength', percent(R.rewrite.power), '%', 'of the ability it repeats')],
+    diagram: around(1.2, 'help', 'It looks like the ability it repeats, written in ink.', foe(0.5, 3)),
+    anim: play('cast', 0.8),
+  },
+  wardStone: {
+    detail: 'Put it down where you want to stand, then stay there and swing.',
+    facts: [
+      fact('Damage', R.wardStone.damage, 'damage'),
+      fact('Less damage taken', percent(R.wardStone.guard), '%', `inside, for ${say(R.wardStone.duration)} s`),
+      fact('Radius', R.wardStone.radius, 'm'),
+    ],
+    diagram: around(
+      R.wardStone.radius,
+      'help',
+      `A rune that covers ${say(R.wardStone.radius)} m around the spot where you stood.`,
+      foe(0.8, 2.2)
+    ),
+    anim: play('cast', 0.9),
+  },
+  tabletToss: {
+    detail: 'Throw it into a crowd. With nobody else near, it has nowhere to leap.',
+    facts: [
+      fact('Damage', R.tabletToss.damage, 'damage'),
+      fact('Leaps between', R.tabletToss.targets, 'count', 'enemies'),
+      fact('Reach', R.tabletToss.range, 'm'),
+    ],
+    diagram: draw(
+      `A tablet that flies up to ${say(R.tabletToss.range)} m and leaps on from there.`,
+      foe(0.4, 4),
+      foe(-1.6, 5.6),
+      foe(0.6, 7.2),
+      path([0, 0.6], [0.4, 4], [-1.6, 5.6], [0.6, 7.2]),
+      measure(1.8, 0, 1.8, R.tabletToss.range)
+    ),
+    anim: play('attack2', 0.7),
+  },
+  thousandCranes: {
+    detail: 'They fly with you, so go where it is crowded.',
+    facts: [
+      fact('Damage', R.thousandCranes.damage, 'damage'),
+      fact('Cranes', R.thousandCranes.cranes, 'count'),
+      fact('Lasts', R.thousandCranes.duration, 's'),
+      fact('Radius', R.thousandCranes.radius, 'm'),
+    ],
+    diagram: around(
+      R.thousandCranes.radius,
+      'strike',
+      `Cranes circle you and strike within ${say(R.thousandCranes.radius)} m.`,
+      foe(0.6, 1.8)
+    ),
+    anim: play('cast', 0.8),
+  },
+  foldAway: {
+    detail: 'Nothing can touch a sheet of paper from the side. The gust shoves them off as you unfold.',
+    facts: [
+      fact('Untouchable', R.foldAway.duration, 's'),
+      fact('Damage', R.foldAway.damage, 'damage'),
+      fact('Radius', R.foldAway.radius, 'm'),
+    ],
+    diagram: around(
+      R.foldAway.radius,
+      'push',
+      `The gust shoves back everything within ${say(R.foldAway.radius)} m.`,
+      foe(-0.6, 1.9)
+    ),
+    anim: play('dodge', 0.6),
   },
 };

@@ -161,10 +161,11 @@ export function damageEnemy(
   const heavy = opts.heavy ?? false;
   const ability = opts.ability ?? false;
   const castId = opts.castId ?? 0;
+  if (element) element = game.castElement.get(castId) ?? element;
   const hitHeroHit = opts.hitHeroHit ?? heroHit;
   // An ambush comes out of the rule itself, so the rule never hears of it.
   const rule = source === 'ambush' ? null : game.rule;
-  let dmg = amount;
+  let dmg = amount * game.powerOf(castId);
   // Combos carry no element here, so they always land in full.
   const affinity = heroHit ? affinityOf(game.stageDef.id, element) : null;
   if (affinity) dmg *= AFFINITY_FACTOR[affinity];
@@ -328,7 +329,7 @@ export function damageEnemy(
       if (kind) {
         e.mark = null;
         e.markT = 0;
-        triggerReaction(game, e, kind, cur, element);
+        triggerReaction(game, e, kind, cur, element, castId);
       }
     }
     if (e.hp > 0) {
@@ -389,7 +390,8 @@ export function triggerReaction(
   target: EnemyState,
   kind: ReactionKind,
   prevElement: Element | null = null,
-  nextElement: Element | null = null
+  nextElement: Element | null = null,
+  castId = 0
 ): void {
   game.stats.reactions++;
   game.tutorialFlags.reacted = true;
@@ -398,7 +400,9 @@ export function triggerReaction(
   const combo: ComboId = prevElement && nextElement ? (comboId(prevElement, nextElement) ?? kind) : kind;
   game.onReaction?.(target, combo);
   emitCombo(game, combo);
-  if (comboElement) game.rule?.onReaction?.(game, target.x, target.z, comboElement, target);
+  if (comboElement) {
+    game.rule?.onReaction?.(game, target.x, target.z, comboElement, target, { prev: prevElement, castId });
+  }
   const center = enemyHitPos(game, target, new Vector3());
   const r = TUNING.react;
   if (kind === 'steam') {
@@ -1138,6 +1142,16 @@ export function reviveAllDown(
   return out;
 }
 
+/** A rewritten cast is cut short: nothing else ends what it left, since that hangs on familiars by id. */
+function clearRewritten(game: Game, hero: import('./entities.ts').HeroState): void {
+  if (hero.castKind) game.endAbilityTelegraph();
+  hero.dashKind = null;
+  hero.leapKind = null;
+  hero.carryIds.clear();
+  hero.guardT = 0;
+  hero.y = 0;
+}
+
 export function downHero(game: Game, hero: import('./entities.ts').HeroState): void {
   if (hero.down) return;
   hero.down = true;
@@ -1146,6 +1160,7 @@ export function downHero(game: Game, hero: import('./entities.ts').HeroState): v
   game.events.push({ type: 'heroDown', heroId: hero.id, name: hero.name });
   game.stats.deathsByIslet[game.islet] = (game.stats.deathsByIslet[game.islet] ?? 0) + 1;
   hero.attacking = false;
+  if (game.castElement.has(hero.castId)) clearRewritten(game, hero);
   hero.dashT = 0;
   hero.leapDur = 0;
   hero.castKind = null;

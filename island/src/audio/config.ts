@@ -104,6 +104,16 @@ export const SFX_NAMES: SfxName[] = [
   'briar',
   'howl',
   'moonFall',
+  'wordWrite',
+  'spellCast',
+  'wordWipe',
+  'strikeOut',
+  'wordRead',
+  'tideBell',
+  'tideRise',
+  'paperFold',
+  'tabletStamp',
+  'guardianAnswer',
 ];
 
 export const SFX_VARIANTS: Record<SfxName, number> = {
@@ -173,6 +183,16 @@ export const SFX_VARIANTS: Record<SfxName, number> = {
   briar: 2,
   howl: 2,
   moonFall: 1,
+  wordWrite: 3,
+  spellCast: 2,
+  wordWipe: 2,
+  strikeOut: 2,
+  wordRead: 2,
+  tideBell: 1,
+  tideRise: 2,
+  paperFold: 2,
+  tabletStamp: 2,
+  guardianAnswer: 1,
 };
 
 export const SFX_GAIN: Record<SfxName, number> = {
@@ -242,6 +262,16 @@ export const SFX_GAIN: Record<SfxName, number> = {
   briar: 0.72,
   howl: 0.72,
   moonFall: 0.9,
+  wordWrite: 0.62,
+  spellCast: 0.9,
+  wordWipe: 0.55,
+  strikeOut: 0.7,
+  wordRead: 0.5,
+  tideBell: 0.8,
+  tideRise: 0.7,
+  paperFold: 0.55,
+  tabletStamp: 0.75,
+  guardianAnswer: 0.9,
 };
 
 export interface DuckSpec {
@@ -339,6 +369,16 @@ export const SFX_VOICE_LIMITS: Partial<Record<SfxName, number>> = {
   briar: 3,
   howl: 2,
   moonFall: 1,
+  wordWrite: 2,
+  spellCast: 2,
+  wordWipe: 1,
+  strikeOut: 2,
+  wordRead: 1,
+  tideBell: 1,
+  tideRise: 1,
+  paperFold: 3,
+  tabletStamp: 2,
+  guardianAnswer: 3,
 };
 
 export const CAVES_FOOTSTEP_ECHO = { delay: 0.16, gain: 0.22, pitch: 0.98 };
@@ -376,6 +416,7 @@ export function fallbackMusic(): Partial<Record<Exclude<MusicState, 'none'>, Mus
       duration: 20,
     },
     defeat: { files: ['music/defeat.ogg'], bpm: 60, beatsPerBar: 3, bars: 2, loop: false, duration: 6 },
+    ending: { files: ['music/ending.ogg'], bpm: 72, beatsPerBar: 4, bars: 22, loop: false, duration: 76 },
   };
 }
 
@@ -496,6 +537,35 @@ export function fallbackMusicSets(): Partial<Record<MusicSet, MusicSetEntry>> {
         duration: 72,
       },
       ambient: { files: ['ambient/forest.ogg'], loop: true },
+    },
+    archive: {
+      explore: {
+        files: ['music/archive_explore.ogg'],
+        bpm: 72,
+        beatsPerBar: 3,
+        bars: 24,
+        loop: true,
+        duration: 60,
+      },
+      battle: {
+        files: ['music/archive_battle_base.ogg', 'music/archive_battle_intensity.ogg'],
+        bpm: 128,
+        beatsPerBar: 4,
+        bars: 32,
+        loop: true,
+        stems: true,
+        duration: 60,
+      },
+      boss: {
+        files: ['music/archive_boss_base.ogg', 'music/archive_boss_intensity.ogg'],
+        bpm: 80,
+        beatsPerBar: 4,
+        bars: 24,
+        loop: true,
+        stems: true,
+        duration: 72,
+      },
+      ambient: { files: ['ambient/archive.ogg'], loop: true },
     },
   };
   return sets;

@@ -1,4 +1,5 @@
 import type { PlayableId } from '../core/contracts.ts';
+import type { AbilityId } from './tuning.ts';
 import type { Game } from './sim.ts';
 import type { EnemyState, HeroState, InputFrame } from './entities.ts';
 import { makeAnim, setAnim } from './entities.ts';
@@ -422,6 +423,7 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
     if (qDef.cast(game, hero, castCtx)) {
       buf.q = 0;
       game.denyPending.q = false;
+      noteAbility(game, hero, qDef.id);
       game.onAbilityUsed?.(hero, 'q');
       updateTame(game, hero, frame, dt);
       return;
@@ -468,6 +470,7 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
     if (eDef.cast(game, hero, frame ? castCtx : castCtx)) {
       buf.e = 0;
       game.denyPending.e = false;
+      noteAbility(game, hero, eDef.id);
       game.onAbilityUsed?.(hero, 'e');
       updateTame(game, hero, frame, dt);
       return;
@@ -509,6 +512,10 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
 
   // 7. taming
   updateTame(game, hero, frame, dt);
+}
+
+function noteAbility(game: Game, hero: HeroState, id: AbilityId): void {
+  if (id !== 'rewrite') game.lastAbility = { heroIndex: hero.index, id };
 }
 
 /** Manual aim has no cursor, so leaps land on the foe being faced, or a set distance ahead. */
@@ -893,6 +900,7 @@ function doAttackHit(
         heavy: hero.attackHeavy,
         castId: hero.attackCastId,
         ability: false,
+        returns: def.bolt.returns,
       });
     }
   } else if (def.darts) {

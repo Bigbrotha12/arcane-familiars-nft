@@ -313,6 +313,7 @@ export function castNineLives(game: Game, hero: HeroState): boolean {
   game.forestKits.lives.push({ heroIndex: hero.index, remaining: cfg.duration, castId: hero.castId });
   burst(game, 'shadeBurst', hero.x, hero.z, 0.6, 1.1);
   sfx(game, 'fireCast', hero.x, hero.z, 0.7, 1.2);
+  game.quietAbilityArea(hero.x, hero.z, 1.1, 'fire', hero.castId);
   return true;
 }
 
@@ -382,7 +383,7 @@ export function castDreamDust(game: Game, hero: HeroState, ctx: AbilityCastCtx, 
   const { x, z } = spot;
   burst(game, 'moonDust', x, z, 0.4, cfg.radius);
   sfx(game, 'lightCast', x, z, 0.8, 0.75);
-  game.abilityArea(x, z, cfg.radius, 'light');
+  game.abilityArea(x, z, cfg.radius, 'light', hero.castId);
   // Zero crystal damage: the footprint wakes cave crystals and touches blocks and snowballs.
   game.damageCrystalsAt(x, z, cfg.radius, 0, castHit(hero.castId));
   for (let i = 0; i < game.enemies.length; i++) {
@@ -484,7 +485,7 @@ export function updateBrambleRun(game: Game, hero: HeroState, dt: number): void 
       color: game.elementColor('earth'),
     });
   }
-  game.abilityArea(x, z, cfg.radius, 'earth');
+  game.abilityArea(x, z, cfg.radius, 'earth', castId);
   // Zero crystal damage: the footprint reaches blocks and cave crystals; pickup crystals are hurt once each.
   const hit = castHit(castId, hero.dashDirX, hero.dashDirZ);
   game.damageCrystalsAt(x, z, cfg.radius, 0, hit);
@@ -523,7 +524,7 @@ export function castPackHowl(game: Game, hero: HeroState): boolean {
   game.forestKits.howlT = cfg.duration;
   burst(game, 'earthBurst', x, z, 0.35, 1.8);
   game.addFxRing(x, z, 0x6fa04a, 0.8, cfg.radius, 0.5);
-  game.abilityArea(x, z, cfg.radius, 'earth');
+  game.abilityArea(x, z, cfg.radius, 'earth', hero.castId);
   game.damageCrystalsAt(x, z, cfg.radius, 0, castHit(hero.castId));
   for (let i = 0; i < game.enemies.length; i++) {
     const e = game.enemies[i]!;
@@ -616,7 +617,7 @@ function tickBeams(game: Game, kits: ForestKitState, dt: number): void {
       const { x, z, castId } = beam;
       burst(game, 'lightBurst', x, z, 0.3, cfg.radius * 0.8);
       sfx(game, 'lightBurst', x, z, 0.25, 1.3);
-      game.abilityArea(x, z, cfg.radius, 'light');
+      game.abilityArea(x, z, cfg.radius, 'light', castId);
       game.damageCrystalsAt(x, z, cfg.radius, cfg.damage * cfg.crystalFactor, castHit(castId));
       for (let j = game.enemies.length - 1; j >= 0; j--) {
         const e = game.enemies[j];

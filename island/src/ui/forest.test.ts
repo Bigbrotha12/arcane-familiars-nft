@@ -6,7 +6,7 @@ import { pauseSubtitle, stageDisplayName, stageSummaryCopy } from './stage-meta.
 
 describe('Shadow Forest interface data', () => {
   it('offers the three forest familiars with names, portraits and drawn ability icons', () => {
-    expect(PLAYABLE_ORDER).toHaveLength(18);
+    expect(PLAYABLE_ORDER).toHaveLength(21);
     expect(visiblePlayableOrder([], ['forest'])).toEqual(expect.arrayContaining([...FOREST_WILD_ORDER]));
     for (const id of FOREST_WILD_ORDER) {
       const h = PLAYABLES[id];

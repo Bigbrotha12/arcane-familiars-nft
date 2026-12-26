@@ -73,6 +73,7 @@ interface WildState {
   length: number;
   fromX: number;
   fromZ: number;
+  pounceDamage: number;
 }
 
 const states = new WeakMap<EnemyState, WildState>();
@@ -92,6 +93,7 @@ function stateOf(game: Game, e: EnemyState): WildState {
       length: 0,
       fromX: 0,
       fromZ: 0,
+      pounceDamage: TUNING.enemies.duskpaw.pounceDamage,
     };
     states.set(e, s);
   }
@@ -115,6 +117,11 @@ export function forestHazards(game: Game): ForestHazards {
 export function duskpawSink(e: EnemyState): DuskpawSink | null {
   const s = states.get(e);
   return s && e.wild === 'duskpaw' && s.sink.active && isSunk(e) ? s.sink : null;
+}
+
+/** Lets one Duskpaw pounce for another damage than its kind. */
+export function setPounceDamage(game: Game, e: EnemyState, damage: number): void {
+  stateOf(game, e).pounceDamage = damage;
 }
 
 function areaMul(e: EnemyState): number {
@@ -420,7 +427,7 @@ const DUSKPAW: WildBehaviour = {
       return;
     }
     const width = T.pounceWidth * areaMul(e);
-    const done = runLine(game, e, s, dt, D.pounceSpeed, width, T.pounceDamage, 'pounce', D.knockback);
+    const done = runLine(game, e, s, dt, D.pounceSpeed, width, s.pounceDamage, 'pounce', D.knockback);
     e.y = done ? 0 : Math.sin((e.chargeDist / s.length) * Math.PI) * 0.7;
     if (!done) return;
     burst(game, 'dust', e.x, e.z, 1);

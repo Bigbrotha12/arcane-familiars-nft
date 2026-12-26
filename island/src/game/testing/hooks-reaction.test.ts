@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Element } from '../../core/contracts.ts';
 import type { EnemyState } from '../entities.ts';
 import { createInputFrame } from '../entities.ts';
 import type { Game } from '../sim.ts';
@@ -14,8 +15,17 @@ class ReactionRule implements StageRule {
   endStates: string[] = [];
   reset(): void {}
   update(): void {}
-  onReaction(_game: Game, _x: number, _z: number, _element: string, target: EnemyState | null): void {
+  infos: unknown[] = [];
+  onReaction(
+    _game: Game,
+    _x: number,
+    _z: number,
+    _element: string,
+    target: EnemyState | null,
+    info?: { readonly prev: Element | null; readonly castId: number }
+  ): void {
     this.events.push('reaction');
+    this.infos.push(info);
     if (target) this.targets.push(target);
   }
   onEnemyHit(_game: Game, _e: EnemyState): void {
@@ -46,6 +56,19 @@ function setup(rule: ReactionRule) {
 }
 
 describe('reaction hooks', () => {
+  it('tells which cast set it off and which mark it met; an ally or the ground is castId 0', () => {
+    const rule = new ReactionRule();
+    const { game, e } = setup(rule);
+    damageEnemy(game, e, 10, 'fire', 'test', { heroHit: true, castId: 11 });
+    damageEnemy(game, e, 10, 'light', 'test', { heroHit: true, castId: 12 });
+    expect(rule.infos).toEqual([{ prev: 'fire', castId: 12 }]);
+    damageEnemy(game, e, 10, 'water', 'test', { heroHit: true });
+    expect(rule.infos.at(-1)).toEqual({ prev: 'light', castId: 0 });
+    const before = rule.infos.length;
+    triggerSteamAt(game, e.x, e.z, 3);
+    expect(rule.infos).toHaveLength(before);
+  });
+
   it('passes the target to onReaction and calls onReactionEnd after the reaction damage', () => {
     const rule = new ReactionRule();
     const { game, e } = setup(rule);

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { StageId, SurfaceSample, WorldLight, WorldView } from '../../core/contracts.ts';
+import type { SurfaceSample, WorldLight, WorldView } from '../../core/contracts.ts';
 import { setWorldAtmosphere } from '../atmosphere.ts';
 import { createFrostFire } from '../frost/fire.ts';
 import { clamp, smoothstep } from '../noise.ts';
@@ -292,7 +292,7 @@ export function createArchiveWorld(quality: 'high' | 'low'): ArchiveWorldView {
   };
 
   const api: ArchiveWorldView = {
-    stage: 'archive' as StageId,
+    stage: 'archive',
     root,
     dispose(): void {
       disposeImpl();

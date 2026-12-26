@@ -13,7 +13,7 @@ import { buildCodex } from './build.ts';
 import { readMarks } from './marks.ts';
 import type { AbilityId, CodexData, Fact } from './types.ts';
 
-const EVERY_STAGE: StageId[] = ['meadow', 'caves', 'ember', 'frost', 'forest'];
+const EVERY_STAGE: StageId[] = ['meadow', 'caves', 'ember', 'frost', 'forest', 'archive'];
 const codex = buildCodex(EVERY_STAGE);
 
 /** Every string and number in the data, with where it was found. */
@@ -62,7 +62,7 @@ describe('the codex is complete', () => {
   }
 
   it('says nothing about a stage that is not out', () => {
-    for (const cut of [1, 2, 3, 4]) {
+    for (const cut of [1, 2, 3, 4, 5]) {
       const text = JSON.stringify(buildCodex(EVERY_STAGE.slice(0, cut)));
       for (const hidden of EVERY_STAGE.slice(cut)) {
         const stage = stageById(hidden);

@@ -148,6 +148,33 @@ export const WILD_LIFE: Record<WildId, Pick<WildPage, 'fights' | 'answer' | 'fac
       fact('Briars', W.briarfang.briarDamage, 'damage'),
     ],
   },
+  quillcoil: {
+    fights: `Signs its name: three splashes of ink land one after another along a curve that ends where you stand. The ink slows you by ${percent(W.quillcoil.inkSlow)}% for ${say(W.quillcoil.inkTime)} s.`,
+    answer: `Leave the curve sideways, not along it. It rests for ${say(W.quillcoil.restTime)} s after the last splash.`,
+    facts: [
+      fact('Health', W.quillcoil.hp, 'health'),
+      fact('Splash', W.quillcoil.splashDamage, 'damage', `${say(W.quillcoil.splashRadius)} m around each spot`),
+      fact('Rest', W.quillcoil.restTime, 's'),
+    ],
+  },
+  glyphstone: {
+    fights: `Slow and heavy. It stamps a board of nine squares on the floor and five of them light up, a cross and an X in turn.`,
+    answer: `Step onto a dark square within ${say(W.glyphstone.boardTelegraph)} s. The next board is the other way round.`,
+    facts: [
+      fact('Health', W.glyphstone.hp, 'health'),
+      fact('Square', W.glyphstone.boardDamage, 'damage', `${say(W.glyphstone.cell)} m wide`),
+      fact('Rest', W.glyphstone.restTime, 's'),
+    ],
+  },
+  foldwing: {
+    fights: `Keeps about ${say(W.foldwing.keepDistance)} m away and throws paper blades down two marked lines. ${say(W.foldwing.returnDelay)} s later they come back the same way.`,
+    answer: 'Stay off the lines until the blades have come back, then get close.',
+    facts: [
+      fact('Health', W.foldwing.hp, 'health'),
+      fact('Blade', W.foldwing.bladeDamage, 'damage', `${say(W.foldwing.bladeLength)} m long`),
+      fact('Comes back after', W.foldwing.returnDelay, 's'),
+    ],
+  },
 };
 
 const work = (id: WildId, ...more: Fact[]): Fact[] => [
@@ -176,6 +203,9 @@ export const ALLY_FACTS: Record<WildId, readonly Fact[]> = {
   duskpaw: work('duskpaw'),
   lunadust: work('lunadust', fact('Slows by', percent(A.lunadust.slow), '%', `for ${say(A.lunadust.slowTime)} s`)),
   briarfang: work('briarfang', fact('Roots for', A.briarfang.root, 's')),
+  quillcoil: work('quillcoil', fact('Slows by', percent(A.quillcoil.slow), '%', `for ${say(A.quillcoil.slowTime)} s`)),
+  glyphstone: work('glyphstone'),
+  foldwing: work('foldwing'),
 };
 
 /** The game writes "Joins you: pounces on your target". */

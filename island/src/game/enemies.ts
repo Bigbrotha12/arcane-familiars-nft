@@ -25,6 +25,9 @@ export const ENEMY_COLORS: Record<WildId, number> = {
   duskpaw: 0xe8743b,
   lunadust: 0xdfe6ff,
   briarfang: 0x6fa04a,
+  quillcoil: 0x2f8f8c,
+  glyphstone: 0xd9773a,
+  foldwing: 0xf0e2c0,
 };
 
 export const WILD_BEHAVIOURS: Partial<Record<WildId, WildBehaviour>> = {};

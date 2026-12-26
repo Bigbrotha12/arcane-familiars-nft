@@ -10,7 +10,7 @@ import { pauseSubtitle, stageDisplayName, stageGuardian, stageSummaryCopy } from
 describe('Frostpeak Summit interface data', () => {
   it('offers the three frost familiars once the stage is unlocked or one is tamed, and keeps the forest ones to itself', () => {
     expect(WILD_ORDER.slice(9, 12)).toEqual(FROST_WILD_ORDER);
-    expect(PLAYABLE_ORDER).toHaveLength(18);
+    expect(PLAYABLE_ORDER).toHaveLength(21);
     expect(visiblePlayableOrder([], [])).toHaveLength(6);
     expect(visiblePlayableOrder([], ['frost'])).toEqual([...visiblePlayableOrder([], []), ...FROST_WILD_ORDER]);
     expect(visiblePlayableOrder(['glinthare'])).toEqual([...visiblePlayableOrder([], []), ...FROST_WILD_ORDER]);

@@ -7,6 +7,8 @@ import { QUEEN_TUNING } from '../game/frost/tuning-enemies.ts';
 import { CURIO_PROMPTS as FROST_CURIOS, RULE_TUNING as FROST } from '../game/frost/tuning-rule.ts';
 import { MOONTHIEF_TUNING } from '../game/forest/tuning-enemies.ts';
 import { CURIO_PROMPTS as FOREST_CURIOS, RULE_TUNING as FOREST } from '../game/forest/tuning-rule.ts';
+import { READER_TUNING } from '../game/archive/tuning-enemies.ts';
+import { CURIO_PROMPTS as ARCHIVE_CURIOS, RULE_TUNING as ARCHIVE } from '../game/archive/tuning-rule.ts';
 import type { StageDef } from '../game/stages/types.ts';
 import { TUNING } from '../game/tuning.ts';
 import { AFFINITY_FACTOR, STAGE_AFFINITY } from '../core/affinity.ts';
@@ -19,6 +21,7 @@ const W = WARDEN_TUNING;
 const Q = QUEEN_TUNING;
 const G = TITAN_TUNING;
 const M = MOONTHIEF_TUNING;
+const R = READER_TUNING;
 
 const more = (factor: number): number => percent(factor - 1);
 
@@ -280,6 +283,73 @@ export const PLACE_NOTES: Record<StageId, Notes> = {
     curios: [
       { id: 'fireflyJar', name: 'Firefly jar', where: 'After the first arena', text: FOREST_CURIOS.fireflyJar },
       { id: 'moonWell', name: 'Moon well', where: 'After the second arena', text: FOREST_CURIOS.moonWell },
+    ],
+  },
+  archive: {
+    short: 'Archive',
+    intro:
+      'A library as large as a city that sank with everything in it. Reading halls stand in great domes of air, and fish swim between the shelves. Clear an arena and the ink washes away: light falls in and the coral blooms.',
+    rules: [
+      {
+        title: 'Write a spell',
+        text: 'Every combo writes a word: the element of the hit that set it off. Three words cast a spell, and the last word decides which. The page beside your abilities shows what the familiar in front would cast.',
+        facts: [
+          fact('Between two words', ARCHIVE.page.wordGap, 's', 'at least'),
+          fact('Stronger by', percent(ARCHIVE.page.echoBonus), '%', 'for each earlier word of the same element'),
+        ],
+      },
+      {
+        title: 'The five spells',
+        text: 'Fire drops burning pages on them. Water sends a wave through the whole hall and heals you. Wind draws them together. Light strikes the nearest with beams. Earth roots them, and what is rooted takes more damage.',
+        facts: [
+          fact(
+            'Emberfall',
+            ARCHIVE.spell.emberfall.damage,
+            'damage',
+            `up to ${ARCHIVE.spell.emberfall.targets} enemies`
+          ),
+          fact('Undertow', ARCHIVE.spell.undertow.damage, 'damage', `heals ${ARCHIVE.spell.undertow.heal}`),
+          fact(
+            'Page Storm',
+            ARCHIVE.spell.pageStorm.damage,
+            'damage',
+            `within ${say(ARCHIVE.spell.pageStorm.radius)} m`
+          ),
+          fact(
+            'Illumination',
+            ARCHIVE.spell.illumination.damage,
+            'damage',
+            `${ARCHIVE.spell.illumination.targets} enemies`
+          ),
+          fact('Deep Root', ARCHIVE.spell.deepRoot.damage, 'damage', `roots for ${say(ARCHIVE.spell.deepRoot.root)} s`),
+        ],
+      },
+      {
+        title: 'Lecterns and ink',
+        text: 'An ability that touches a lectern writes its element too, so any team can write. Finish a spell under its light and all abilities of your team come back sooner. Ink that hurts you wipes your last word.',
+        facts: [
+          fact('A lectern rests', ARCHIVE.lectern.rest, 's'),
+          fact('Abilities sooner by', ARCHIVE.lectern.blankPage, 's'),
+        ],
+      },
+      {
+        title: 'The tide',
+        text: 'From the second arena on, a bell rings and the hall fills ankle-deep. Every enemy is wet, so any other element sets off a combo at once. That is the time to write.',
+        facts: [
+          fact('Water stays', ARCHIVE.tide.duration, 's'),
+          fact('You are slower by', percent(ARCHIVE.tide.heroSlow), '%', 'except water and wind familiars'),
+        ],
+      },
+      elementRule(
+        'archive',
+        'Under the sea',
+        'No light has been down here for a very long time. Water is nothing new to anyone.'
+      ),
+      RULE_PICKUPS,
+    ],
+    curios: [
+      { id: 'overdueBook', name: 'Overdue book', where: 'After the first arena', text: ARCHIVE_CURIOS.overdueBook },
+      { id: 'readingNook', name: 'Reading nook', where: 'After the second arena', text: ARCHIVE_CURIOS.readingNook },
     ],
   },
 };
@@ -569,6 +639,40 @@ export const GUARDIANS: Record<StageId, GuardianNotes> = {
         looks: `He sinks away. Two glowing eyes show where he will rise, ${say(M.sink.showTime)} s before he does.`,
         answer: 'It is always behind you. Walk on, then turn round.',
         facts: [fact('Eyes show for', M.sink.showTime, 's')],
+        diagram: null,
+      },
+    ],
+  },
+  archive: {
+    intro:
+      'A giant in a midnight-blue robe with a book as large as a door. He is asleep, and he reads in his sleep. Everything he reads comes true.',
+    health: R.hp,
+    weakness: `Every ${say(R.reading.interval)} s ${R.reading.words} words appear above his book. Every word you write strikes out one of his. Strike them all and he loses his place: stunned for ${say(R.lost.stun)} s, and ${more(R.lost.bonusFactor)}% more damage for ${say(R.lost.bonusTime)} s.`,
+    phases: [
+      phase(
+        R.phase2At,
+        `He turns to older stories, and the guardians you freed step out of the pages. ${R.foldwings.count} Foldwings join in.`
+      ),
+      phase(
+        R.phase3At,
+        `He reads ${R.reading.phase3Words} words every ${say(R.reading.phase3Interval)} s. When he loses his place now, the guardians you freed answer for you.`
+      ),
+    ],
+    attacks: [
+      {
+        id: 'reading',
+        name: 'The reading',
+        looks: `Words appear above the book. The first comes true after ${say(R.reading.wordTime)} s, then one every ${say(R.reading.wordTime)} s.`,
+        answer: 'Set off combos, or touch a lectern with an ability. The next unread word is struck out first.',
+        facts: [fact('Between two words', R.reading.wordTime, 's')],
+        diagram: null,
+      },
+      {
+        id: 'oldChapter',
+        name: 'Old chapters',
+        looks: 'A great paper figure of a guardian you know rises beside him.',
+        answer: 'It strikes once, just as it did then. You have dodged it before.',
+        facts: [fact('Into each round', R.oldChapter.at, 's')],
         diagram: null,
       },
     ],

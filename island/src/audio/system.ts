@@ -121,12 +121,22 @@ const AMBIENT_BASE: Record<MusicState, number> = {
   boss: 0.25,
   victory: 0.55,
   defeat: 0.4,
+  ending: 0.35,
   none: 0.55,
 };
 
 function clamp(value: number, lo: number, hi: number): number {
   if (!Number.isFinite(value)) return lo;
   return Math.max(lo, Math.min(hi, value));
+}
+
+/** The file asked for, or any that is there. */
+function pickVariant<T extends { file: string }>(loaded: readonly T[], files: readonly string[], variant?: number): T {
+  if (variant !== undefined) {
+    const wanted = loaded.find((l) => l.file === files[variant]);
+    if (wanted) return wanted;
+  }
+  return loaded[Math.floor(Math.random() * loaded.length)]!;
 }
 
 function defaultBase(): string {
@@ -384,7 +394,7 @@ export class AudioEngine implements AudioSystemExt {
     for (const name of SFX_NAMES) {
       for (const file of this.manifest.sfx[name].files) queue.push(file);
     }
-    for (const state of ['title', 'explore', 'battle', 'boss', 'victory', 'defeat'] as const) {
+    for (const state of ['title', 'explore', 'battle', 'boss', 'victory', 'defeat', 'ending'] as const) {
       const entry = this.manifest.music[state];
       if (!entry) continue;
       if (entry.fanfare) queue.push(entry.fanfare);
@@ -420,7 +430,8 @@ export class AudioEngine implements AudioSystemExt {
   // -------------------------------------------------------------------------
   setMusic(state: MusicState): void {
     try {
-      if (!state || !['title', 'explore', 'battle', 'boss', 'victory', 'defeat', 'none'].includes(state)) return;
+      if (!state || !['title', 'explore', 'battle', 'boss', 'victory', 'defeat', 'ending', 'none'].includes(state))
+        return;
       if (this.desiredMusic === state && this.currentState === state) {
         const cur = this.current;
         if (cur && !cur.ended && (!isSetState(state) || cur.set === this.musicSet)) return;
@@ -810,7 +821,7 @@ export class AudioEngine implements AudioSystemExt {
   // -------------------------------------------------------------------------
   // SFX
   // -------------------------------------------------------------------------
-  play(name: SfxName, options: { x?: number; z?: number; gain?: number; pitch?: number } = {}): void {
+  play(name: SfxName, options: { x?: number; z?: number; gain?: number; pitch?: number; variant?: number } = {}): void {
     try {
       const ctx = this.ctx;
       if (!this.unlocked || !ctx || !this.sfxGain) return;
@@ -838,7 +849,7 @@ export class AudioEngine implements AudioSystemExt {
         if (buffer) loaded.push({ file, buffer });
       }
       if (loaded.length === 0) return;
-      const pick = loaded[Math.floor(Math.random() * loaded.length)];
+      const pick = pickVariant(loaded, entry.files, options.variant);
 
       let gain = (entry.gain || SFX_GAIN[name] || 0.7) * (options.gain ?? 1);
       let pan = 0;

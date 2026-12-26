@@ -343,6 +343,9 @@ export interface ProjectileState {
   heavy: boolean;
   castId: number;
   ability: boolean;
+  /** Passes through what it hits and comes back to the active hero, striking a second time on the way. */
+  returns: boolean;
+  returning: boolean;
 }
 
 export interface FireZone {

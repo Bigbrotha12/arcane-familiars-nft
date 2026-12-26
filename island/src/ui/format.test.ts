@@ -79,6 +79,9 @@ describe('data tables', () => {
       'Duskpaw',
       'Lunadust',
       'Briarfang',
+      'Quillcoil',
+      'Glyphstone',
+      'Foldwing',
     ]);
   });
 });

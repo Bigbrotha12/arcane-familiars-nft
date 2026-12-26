@@ -836,6 +836,7 @@ const STAGE_VIEW_FACTORIES: Record<StageId, (() => Promise<StageViewFactory | nu
     const mod = await import('./view/forest.ts');
     return (deps) => mod.createForestViews(deps);
   },
+  archive: null,
 };
 let stageViews: StageViews | null = null;
 let kitViews: StageViews | null = null;
