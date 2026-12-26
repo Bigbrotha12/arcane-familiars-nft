@@ -1,4 +1,5 @@
 import guardian from '@/assets/landing/skybound/guardian.webp';
+import moonthief from '@/assets/landing/skybound/moonthief.webp';
 import queen from '@/assets/landing/skybound/queen.webp';
 import titan from '@/assets/landing/skybound/titan.webp';
 import warden from '@/assets/landing/skybound/warden.webp';
@@ -131,6 +132,33 @@ function Journey(): JSX.Element {
             <img
               src={queen}
               alt="The Queen of Frostpeak, a floating ice spirit with a tall crown, facing Cinder Kit on the frozen lake between two sentinels"
+              width={1280}
+              height={720}
+              loading="lazy"
+              decoding="async"
+              className="w-full rounded-lg border border-border shadow-card-hover"
+            />
+          </div>
+        </div>
+
+        <div className="mt-3xl grid items-center gap-2xl lg:grid-cols-12 lg:gap-xl">
+          <div className="lg:col-span-6">
+            <h2 className="font-display text-[2rem] font-semibold leading-tight text-text-primary">
+              Between the roots, the Shadow Forest has lost its moon.
+            </h2>
+            <p className="mt-md max-w-[52ch] font-body text-base leading-relaxed text-text-secondary">
+              Mix two elements and a pool of shade opens. Step inside and nobody can see you. Wait until the eyes around
+              you are open, then strike: the first hit from the shade is a big one.
+            </p>
+            <p className="mt-md max-w-[52ch] font-body text-base leading-relaxed text-text-secondary">
+              Duskpaw, Lunadust and Briarfang hunt here. The Moonthief carries the moon between his horns and looks for
+              you by its light, so hide well.
+            </p>
+          </div>
+          <div className="lg:col-span-6">
+            <img
+              src={moonthief}
+              alt="The Moonthief, a tall masked spirit with the moon between its horns, behind Cinder Kit, who is stepping into a pool of shade"
               width={1280}
               height={720}
               loading="lazy"

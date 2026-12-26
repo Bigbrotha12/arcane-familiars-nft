@@ -1,8 +1,9 @@
 # Arcane Familiars: Skybound Meadow
 
 A free 3D action game for the browser. Lead three little familiars across floating islands, down into the
-Crystal Caves and the lava of Ember Hollow, and up to the frozen Frostpeak Summit. Mix their elements in quick fights and
-befriend the wild ones. Plays with keyboard, gamepad or touch, no download or sign-up.
+Crystal Caves and the lava of Ember Hollow, up to the frozen Frostpeak Summit and into the dark of the Shadow Forest.
+Mix their elements in quick fights and befriend the wild ones. Plays with keyboard, gamepad or touch, no download or
+sign-up.
 
 **Play:** https://arcane-familiars.pages.dev
 
