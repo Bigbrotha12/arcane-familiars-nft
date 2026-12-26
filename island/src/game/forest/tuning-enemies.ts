@@ -63,11 +63,11 @@ export const MOONTHIEF_TUNING = {
     shadeReach: 6,
     /** He walks up to at most this far from the hero before he lifts his head. */
     startRange: 10.5,
-    approachTime: 5,
+    approachTime: 6,
     /** He always takes a few steps between an attack and a search, and between a search and a dive. */
     approachMin: 0.4,
     diveAfter: 1.5,
-    approachSpeed: 4.5,
+    approachSpeed: 5.5,
     /** The light needs this long for a whole turn at its speed. */
     sweepTime: 5.8,
     turnSpeed: 55 * DEG,

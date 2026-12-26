@@ -548,17 +548,7 @@ const BRIARFANG: WildBehaviour = {
     const s = stateOf(game, e);
     const bitten = e.chargeHit;
     const width = T.lineWidth * areaMul(e);
-    const done = runLine(
-      game,
-      e,
-      s,
-      dt,
-      T.dashSpeed,
-      width,
-      T.biteDamage,
-      'bite',
-      WILD_TUNING.briarfang.knockback
-    );
+    const done = runLine(game, e, s, dt, T.dashSpeed, width, T.biteDamage, 'bite', WILD_TUNING.briarfang.knockback);
     if (e.chargeHit && !bitten) {
       // The bite and the briars under it are one blow.
       hazardsOf(game).briarCd = WILD_TUNING.briarfang.briarEvery;

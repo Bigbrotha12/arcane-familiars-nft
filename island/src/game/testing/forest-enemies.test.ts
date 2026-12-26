@@ -123,7 +123,9 @@ describe('Duskpaw', () => {
     expect(warned).toBeGreaterThanOrEqual(D.pounceTelegraph - FIXED_DT * 1.5);
     until(game, () => e.state === 'recovery');
     expect(lostBy(game, hp)).toBe(D.pounceDamage);
-    expect(dist(e.x, e.z, line.x + Math.sin(line.dir) * line.length, line.z + Math.cos(line.dir) * line.length)).toBeLessThan(0.1);
+    expect(
+      dist(e.x, e.z, line.x + Math.sin(line.dir) * line.length, line.z + Math.cos(line.dir) * line.length)
+    ).toBeLessThan(0.1);
     const rested = until(game, () => e.state !== 'recovery');
     expect(rested).toBeCloseTo(D.restTime, 1);
     expect(lostBy(game, hp)).toBe(D.pounceDamage);

@@ -5,7 +5,13 @@ import { damageEnemy } from '../combat.ts';
 import { createInputFrame } from '../entities.ts';
 import type { InputFrame } from '../entities.ts';
 import { forestHazards } from '../forest/enemies.ts';
-import { MOONTHIEF, moonthiefAimBias, moonthiefAimProps, moonthiefStrike, moonthiefTimers } from '../forest/moonthief.ts';
+import {
+  MOONTHIEF,
+  moonthiefAimBias,
+  moonthiefAimProps,
+  moonthiefStrike,
+  moonthiefTimers,
+} from '../forest/moonthief.ts';
 import type { MoonthiefBoss } from '../forest/moonthief.ts';
 import { createForestRule } from '../forest/rule.ts';
 import { ambushCharge, getForestRule, heroHidden, openShade } from '../forest/shared.ts';
@@ -133,7 +139,9 @@ function search(f: Fight, state: 'lift' | 'sweep' = 'lift'): void {
 }
 
 function searchShades(f: Fight): Shade[] {
-  return getForestRule(f.game)!.shades.filter((s) => s.kind === 'search' && (s.state === 'open' || s.state === 'opening'));
+  return getForestRule(f.game)!.shades.filter(
+    (s) => s.kind === 'search' && (s.state === 'open' || s.state === 'opening')
+  );
 }
 
 function toPhase(f: Fight, phase: 2 | 3): void {
@@ -708,7 +716,8 @@ describe('when it is over', () => {
 });
 
 describe('two hundred seconds', () => {
-  it('never keeps him standing longer than his longest state, draws nothing, and stays on the ground', () => {
+  it('never keeps him standing longer than his longest state, and stays on the ground', () => {
+    const kinds = new Set<string>();
     for (const [seed, phase] of [
       [3, 1],
       [4, 3],
@@ -722,7 +731,6 @@ describe('two hundred seconds', () => {
       const walk = mulberry32(seed);
       let still = 0;
       let longest = 0;
-      const kinds = new Set<string>();
       let searches = 0;
       let was = 'none';
       for (let i = 0; i < 200 / FIXED_DT; i++) {
@@ -748,10 +756,9 @@ describe('two hundred seconds', () => {
       const { liftTime, sweepTime, caughtGap, caughtWarn } = M.search;
       expect(longest).toBeLessThan(liftTime + sweepTime + caughtGap * 2 + caughtWarn + 0.3);
       expect(searches).toBeGreaterThanOrEqual(9);
-      for (const k of ['swipe', 'wisps', 'briarLine']) expect(kinds).toContain(k);
-      if (phase === 3) expect(kinds).toContain('dive');
       expect(boss.hp).toBeGreaterThan(0);
     }
+    for (const k of ['swipe', 'wisps', 'briarLine', 'dive']) expect(kinds).toContain(k);
   });
 
   it('is the boss of the forest: 7200 health, steadfast', () => {

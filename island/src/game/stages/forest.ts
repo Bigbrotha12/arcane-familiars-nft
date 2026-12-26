@@ -187,7 +187,7 @@ export const FOREST: StageDef & { echoSpot: { x: number; z: number } } = {
   enemyHpMul: 1,
   boss: MOONTHIEF,
   crystals: { kind: 'pickup', perIslet: TUNING.crystals.perIslet },
-  startGateText: 'Hide in the shade until the eye falls shut',
+  startGateText: 'Hide in the shade: the door must not see you',
   lighting: 'forest',
   startLit: true,
   startPuddles: false,

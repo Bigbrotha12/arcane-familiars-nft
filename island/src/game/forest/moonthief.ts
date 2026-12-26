@@ -932,7 +932,8 @@ function tickTimers(game: Game, b: MoonthiefBoss, st: MoonState, dt: number): vo
   if (b.state === 'stunned' || b.state === 'phase' || b.state === 'spawn') return;
   if (st.searchT > 0) st.searchT -= dt;
   if (b.phase < 2) return;
-  if (st.diveT > 0) st.diveT -= dt;
+  // Not while he recovers: he takes a few steps before he sinks.
+  if (st.diveT > 0 && (b.state !== 'recovery' || st.diveT > M.search.diveAfter)) st.diveT -= dt;
   if (st.summonT > 0) st.summonT -= dt;
   else if (!summonedLeft(game, st)) summonDuskpaws(game, b, st);
 }
