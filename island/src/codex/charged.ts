@@ -49,7 +49,12 @@ export function chargedPage(def: HeroDef): ChargedPage | null {
   return {
     name: c.name,
     description: c.desc,
-    facts: [fact('Damage', c.damage, 'damage'), ...entry.facts, fact('Hold for', c.time, 's')],
+    facts: [
+      fact('Damage', c.damage, 'damage'),
+      ...entry.facts,
+      fact('Hold for', c.time, 's'),
+      fact('Hits it can take', c.grit, 'count', 'before the charge breaks'),
+    ],
     diagram: entry.diagram,
   };
 }

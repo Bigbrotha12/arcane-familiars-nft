@@ -5479,10 +5479,10 @@ def sfx_eyesOpen(rng, v):
 
 def sfx_chargeUp(rng, v):
     """Air drawn in and a soft tone climbing a fifth; ends open, the ready chime answers it."""
-    n = int(1.0 * SR)
+    n = int(0.8 * SR)
     t = tt(n)
-    u = np.clip(t / 0.9, 0, 1)
-    env = (0.12 + 0.88 * u ** 1.6) * np.clip((1.0 - t) / 0.1, 0, 1)
+    u = np.clip(t / 0.7, 0, 1)
+    env = (0.12 + 0.88 * u ** 1.6) * np.clip((0.8 - t) / 0.1, 0, 1)
     air = svf_bp(white(n, rng), 320 + 2100 * u ** 1.7, q=1.4) * 0.5
     f = 220 * 2 ** (u * 7 / 12)
     ph = 2 * np.pi * np.cumsum(f) / SR
@@ -5854,7 +5854,7 @@ SFX_DURATIONS = {
     "howl": 1.1, "moonFall": 1.6,
     "wordWrite": 0.35, "spellCast": 0.9, "wordWipe": 0.4, "strikeOut": 0.35, "wordRead": 0.9,
     "tideBell": 1.6, "tideRise": 1.4, "paperFold": 0.4, "tabletStamp": 0.5, "guardianAnswer": 1.4,
-    "chargeUp": 1.0, "chargeReady": 0.45,
+    "chargeUp": 0.8, "chargeReady": 0.45,
 }
 
 

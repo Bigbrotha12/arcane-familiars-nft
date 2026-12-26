@@ -162,6 +162,8 @@ export interface ChargedAttack {
   desc: string;
   /** Seconds to hold until it is ready. */
   time: number;
+  /** Hits it takes during one charge without losing it. The heavier the familiar, the more. */
+  grit: number;
   damage: number;
   /** How far away it picks a target. */
   reach: number;
@@ -226,7 +228,8 @@ export const HEROES: Record<PlayableId, HeroDef> = {
     charged: {
       name: 'Ember Pounce',
       desc: 'Leaps at a foe and lands in a burst of flame. The ground keeps burning.',
-      time: 0.9,
+      time: 0.7,
+      grit: 1,
       damage: 48,
       reach: 5,
       size: 2.4,
@@ -261,7 +264,8 @@ export const HEROES: Record<PlayableId, HeroDef> = {
     charged: {
       name: 'Starlight Lance',
       desc: 'A long beam of light through everything in its way. It electrifies wet ground.',
-      time: 0.9,
+      time: 0.7,
+      grit: 1,
       damage: 44,
       reach: 8.5,
       size: 0.75,
@@ -296,7 +300,8 @@ export const HEROES: Record<PlayableId, HeroDef> = {
     charged: {
       name: 'Breakwater',
       desc: 'A wide wave right in front that throws foes back and soaks the ground.',
-      time: 0.9,
+      time: 0.7,
+      grit: 1,
       damage: 38,
       reach: 4.6,
       size: 0.95,
