@@ -19,6 +19,9 @@ import TimeRail from './TimeRail';
 
 const place = (id: StageId) => codex.places.find((p) => p.id === id)!;
 
+/** Metres to leave room for, where wings reach further than the head. */
+const WING_ROOM: Partial<Record<FamiliarPage['id'], number>> = { lunadust: 2.15, foldwing: 2.3 };
+
 function Ability({ ability }: { ability: AbilityPage }): JSX.Element {
   return (
     <section className="cx-leaf cx-ability">
@@ -164,7 +167,7 @@ function FamiliarSpread({ page }: { page: FamiliarPage }): JSX.Element {
               {page.home ? `Home: ${place(page.home).name}.` : 'With you from the start.'}
             </p>
           </header>
-          <Plate page={page} motions={familiarMotions(page)}>
+          <Plate page={{ ...page, reach: WING_ROOM[page.id] }} motions={familiarMotions(page)}>
             {marks?.tamed.has(page.id) && (
               <p className="cx-stamp">
                 <span>Befriended</span>
