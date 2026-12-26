@@ -16,7 +16,15 @@ export function clearChildren(node: Element): void {
 }
 
 export function cloneSettings(s: Settings): Settings {
-  return { music: s.music, sfx: s.sfx, shake: s.shake, quality: s.quality, aim: s.aim, fixedStick: s.fixedStick };
+  return {
+    music: s.music,
+    sfx: s.sfx,
+    shake: s.shake,
+    quality: s.quality,
+    aim: s.aim,
+    fixedStick: s.fixedStick,
+    holdRepeats: s.holdRepeats,
+  };
 }
 
 export function keycapEl(label: string, cls = ''): HTMLElement {

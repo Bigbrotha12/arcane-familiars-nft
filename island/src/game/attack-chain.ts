@@ -22,8 +22,21 @@ export function nextAttackStep(hero: Chain): number {
   return strikeLanded(hero) ? (step + 1) % steps : 0;
 }
 
-/** Ends the attack under way, if any, and keeps the place in the chain for a moment. */
+/** Drops a charge under way, if any. */
+export function dropCharge(hero: HeroState): void {
+  if (!hero.charging) return;
+  hero.charging = false;
+  hero.charged = false;
+  hero.chargeT = 0;
+  if (hero.anim.name === 'windup') {
+    hero.anim.name = null;
+    hero.anim.seq++;
+  }
+}
+
+/** Ends the attack or charge under way, if any, and keeps the place in the chain for a moment. */
 export function leaveAttack(hero: HeroState): void {
+  dropCharge(hero);
   if (!hero.attacking) return;
   hero.attackStep = nextAttackStep(hero);
   hero.attacking = false;

@@ -5477,6 +5477,35 @@ def sfx_eyesOpen(rng, v):
     return finish_sfx(y, peak_db=-7.0, fade_in=0.002, fade_out=0.03, trim=False)
 
 
+def sfx_chargeUp(rng, v):
+    """Air drawn in and a soft tone climbing a fifth; ends open, the ready chime answers it."""
+    n = int(1.0 * SR)
+    t = tt(n)
+    u = np.clip(t / 0.9, 0, 1)
+    env = (0.12 + 0.88 * u ** 1.6) * np.clip((1.0 - t) / 0.1, 0, 1)
+    air = svf_bp(white(n, rng), 320 + 2100 * u ** 1.7, q=1.4) * 0.5
+    f = 220 * 2 ** (u * 7 / 12)
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    tone = np.sin(ph) + 0.4 * np.sin(2 * ph) + 0.16 * np.sin(3 * ph)
+    shimmer = 1 + 0.22 * np.sin(2 * np.pi * np.cumsum(7 + 13 * u) / SR)
+    y = (air + 0.3 * tone * shimmer) * env
+    return finish_sfx(lowpass(y, 5200), peak_db=-6.0, fade_in=0.03, fade_out=0.05, trim=False)
+
+
+def sfx_chargeReady(rng, v):
+    n = int(0.45 * SR)
+    y = np.zeros(n)
+    for i, p in enumerate([("A5", "E6"), ("A5", "F#6")][v % 2]):
+        st = int(i * 0.045 * SR)
+        f = freq_of(p)
+        ln = n - st
+        tl = tt(ln)
+        tone = np.sin(2 * np.pi * f * tl) + 0.3 * np.sin(2 * np.pi * f * 2.0 * tl) * np.exp(-tl / 0.05)
+        y[st:] += tone * exp_env(ln, 0.11, 0.003) * (0.7 if i == 0 else 1.0)
+    z = reverb_mono(y, 0.16, 0.2, 0.4, seed=790 + v)[:n]
+    return finish_sfx(z, peak_db=-5.0, fade_in=0.002, fade_out=0.06, trim=False)
+
+
 def sfx_ambush(rng, v):
     n = int(0.7 * SR)
     t = tt(n)
@@ -5792,6 +5821,7 @@ SFX_FUNCS = {
     "strikeOut": sfx_strikeOut, "wordRead": sfx_wordRead, "tideBell": sfx_tideBell,
     "tideRise": sfx_tideRise, "paperFold": sfx_paperFold, "tabletStamp": sfx_tabletStamp,
     "guardianAnswer": sfx_guardianAnswer,
+    "chargeUp": sfx_chargeUp, "chargeReady": sfx_chargeReady,
 }
 
 SFX_VARIANTS = {
@@ -5814,6 +5844,7 @@ SFX_VARIANTS = {
     "moonFall": 1,
     "wordWrite": 3, "spellCast": 2, "wordWipe": 2, "strikeOut": 2, "wordRead": 2, "tideBell": 1,
     "tideRise": 2, "paperFold": 2, "tabletStamp": 2, "guardianAnswer": 1,
+    "chargeUp": 1, "chargeReady": 2,
 }
 
 SFX_DURATIONS = {
@@ -5823,6 +5854,7 @@ SFX_DURATIONS = {
     "howl": 1.1, "moonFall": 1.6,
     "wordWrite": 0.35, "spellCast": 0.9, "wordWipe": 0.4, "strikeOut": 0.35, "wordRead": 0.9,
     "tideBell": 1.6, "tideRise": 1.4, "paperFold": 0.4, "tabletStamp": 0.5, "guardianAnswer": 1.4,
+    "chargeUp": 1.0, "chargeReady": 0.45,
 }
 
 

@@ -76,6 +76,7 @@ function makeCaveGame(seed: number, team: readonly PlayableId[]): PoolHarness {
     cursorZ: 0,
     attackHeld: false,
     attackPressed: false,
+    hold: 'chain' as const,
     dodgePressed: false,
     qPressed: false,
     ePressed: false,

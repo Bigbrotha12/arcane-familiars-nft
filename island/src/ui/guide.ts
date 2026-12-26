@@ -1,7 +1,7 @@
 import { STAGE_AFFINITY } from '../core/affinity.ts';
 import type { PlayableId } from '../core/contracts.ts';
 import { RELEASED_STAGES } from '../game/stages/index.ts';
-import { PLAYABLES, STARTER_ORDER, elementInfo } from './data.ts';
+import { PLAYABLES, STARTER_ORDER, attackText, elementInfo } from './data.ts';
 import { emblemMarkup, gemMarkup, icon } from './icons.ts';
 import { keysFor, type KeyMode } from './keys.ts';
 import { LESSON_ORDER, REACTIONS, lessonContent, reactionFormula, reactionsForTeam } from './lessons.ts';
@@ -82,7 +82,7 @@ export function guideMarkup(mode: KeyMode, team: PlayableId[] = STARTER_ORDER): 
         <div class="guide-hero-portrait"><img src="${h.portrait}" alt="" draggable="false"></div>
         <div class="guide-hero-name">
           <strong>${h.name}</strong>
-          <span class="guide-hero-tag">${emblemMarkup(h.element, 'guide-hero-emblem')}${el.label} · ${h.attack}</span>
+          <span class="guide-hero-tag">${emblemMarkup(h.element, 'guide-hero-emblem')}${el.label} · ${attackText(id)}</span>
         </div>
       </div>
       <div class="guide-hero-abilities">

@@ -14,6 +14,8 @@ export interface InputFrame {
   cursorZ: number;
   attackHeld: boolean;
   attackPressed: boolean;
+  /** What a held attack does for a familiar with a charged one: charge, chain and charge after the last hit, or only chain. */
+  hold: 'charge' | 'repeat' | 'chain';
   dodgePressed: boolean;
   qPressed: boolean;
   ePressed: boolean;
@@ -35,6 +37,7 @@ export function createInputFrame(): InputFrame {
     cursorZ: 0,
     attackHeld: false,
     attackPressed: false,
+    hold: 'chain',
     dodgePressed: false,
     qPressed: false,
     ePressed: false,
@@ -56,6 +59,7 @@ export function clearInputFrame(f: InputFrame): void {
   f.cursorZ = 0;
   f.attackHeld = false;
   f.attackPressed = false;
+  f.hold = 'chain';
   f.dodgePressed = false;
   f.qPressed = false;
   f.ePressed = false;
@@ -136,6 +140,13 @@ export interface HeroState {
   dashZ: number;
   attackCastId: number;
   attackHeavy: boolean;
+  charging: boolean;
+  chargeT: number;
+  /** Ready to be let go. */
+  charged: boolean;
+  chargeMoteT: number;
+  /** Pause after a charged attack. */
+  restT: number;
   volleySeq: number;
   castId: number;
   // ability states
@@ -149,7 +160,7 @@ export interface HeroState {
   guardT: number;
   castKind: 'blazeRing' | null;
   castT: number;
-  leapKind: 'cometDive' | 'cloverLeap' | 'burrow' | 'bigHop' | null;
+  leapKind: 'cometDive' | 'cloverLeap' | 'burrow' | 'bigHop' | 'charged' | null;
   leapT: number;
   leapDur: number;
   leapStartX: number;

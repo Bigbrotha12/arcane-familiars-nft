@@ -57,6 +57,13 @@ export interface AttackPage {
   diagram: Diagram;
 }
 
+export interface ChargedPage {
+  name: string;
+  description: string;
+  facts: readonly Fact[];
+  diagram: Diagram;
+}
+
 export interface AbilityPage {
   id: AbilityId;
   /** The key the game's own prompts show. */
@@ -103,6 +110,7 @@ export interface FamiliarPage {
   /** Seconds until a spent dodge is back. */
   dodgeBack: number;
   attack: AttackPage;
+  charged: ChargedPage | null;
   abilities: readonly [AbilityPage, AbilityPage];
   ally: AllyPage | null;
   wild: WildPage | null;

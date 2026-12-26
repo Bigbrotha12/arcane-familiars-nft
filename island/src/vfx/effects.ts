@@ -418,6 +418,12 @@ export class Effects {
       case 'crystalLight':
         this.crystalLight(x, y, z, opt.radius ?? 9, opt.color);
         break;
+      case 'chargeMotes':
+        this.chargeMotes(x, y, z, opt.color ?? 0xffffff);
+        break;
+      case 'chargeReady':
+        this.chargeReady(x, y, z, opt.color ?? 0xffffff);
+        break;
       case 'crystalEcho':
         this.crystalEcho(x, y, z, opt.color ?? 0x5ff0e2);
         break;
@@ -2838,6 +2844,46 @@ export class Effects {
   }
 
   /** One bold floor ring and one around the cluster, both short: it plays on top of a reaction. */
+  chargeMotes(x: number, y: number, z: number, color: number): void {
+    const base = rgb(color);
+    const life = 0.34;
+    for (let i = 0; i < 2; i++) {
+      const a = this.r(0, Math.PI * 2);
+      const dist = this.r(1.1, 1.6);
+      const dx = Math.sin(a) * dist;
+      const dy = this.r(-0.3, 0.9);
+      const dz = Math.cos(a) * dist;
+      const v = -0.9 / life;
+      this.spark(
+        x + dx,
+        y + dy,
+        z + dz,
+        dx * v,
+        dy * v,
+        dz * v,
+        0.26,
+        life,
+        COL.white,
+        hdr(mixRGB(base, [1, 1, 1], 0.2), 1.3),
+        hdr(base, 1.2),
+        { drag: 0, w1: 0.1, h1: 0.1, erodeStart: 0.75, attack: 0.3 }
+      );
+    }
+  }
+
+  chargeReady(x: number, y: number, z: number, color: number): void {
+    const base = rgb(color);
+    const hot = hdr(mixRGB(base, [1, 1, 1], 0.25), 1.4);
+    this.ringBillboard(x, y, z, 0.5, 1.5, COL.white, hot, hdr(base, 1.2), 0.3, 0.35, { thin: 0.22 });
+    this.spark(x, y + 0.9, z, 0, 0, 0, 0.5, 0.34, COL.white, hot, hdr(base, 1.1), {
+      drag: 0,
+      w1: 1.3,
+      h1: 1.3,
+      erodeStart: 0.35,
+      attack: 0.1,
+    });
+  }
+
   crystalEcho(x: number, y: number, z: number, color: number): void {
     const base = rgb(color);
     this.shock(x, z, 0.5, 3.4, 0.24, color, 0.42);

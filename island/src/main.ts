@@ -578,7 +578,9 @@ function syncGameViews(game: RunFlow['game'], realDt: number, alpha: number): vo
     }
     view.setBlight(0);
     view.setDissolve(0);
-    view.setOutline(game.bondedT > 0 && h.active ? TUNING.visual.bondedOutline : null);
+    view.setOutline(
+      h.charged ? ELEMENT_COLOR[h.element] : game.bondedT > 0 && h.active ? TUNING.visual.bondedOutline : null
+    );
     updateCreatureView(view, realDt);
   };
   for (let i = 0; i < 3; i++) updateHero(i);
@@ -591,10 +593,16 @@ function syncGameViews(game: RunFlow['game'], realDt: number, alpha: number): vo
     if (showRing) {
       const hx = activeHero.prevX + (activeHero.x - activeHero.prevX) * alpha;
       const hz = activeHero.prevZ + (activeHero.z - activeHero.prevZ) * alpha;
-      const scale = Math.max(0.58, activeHero.radius * 2.15) * (1 + Math.sin(performance.now() * 0.004) * 0.04);
+      // While charging, the ring closes in on the familiar.
+      const def = PLAYABLES[activeHero.id].charged;
+      const left = activeHero.charging && def ? 1 - Math.min(1, activeHero.chargeT / def.time) : 0;
+      const beat = activeHero.charged ? 0.12 : 0.04;
+      const scale =
+        Math.max(0.58, activeHero.radius * 2.15) *
+        (1 + left * 1.1 + Math.sin(performance.now() * (activeHero.charged ? 0.02 : 0.004)) * beat);
       heroRing.position.set(hx, world.heightAt(hx, hz) + 0.06, hz);
       heroRing.scale.set(scale, scale, scale);
-      heroRingMat.color.setHex(ELEMENT_COLOR[activeHero.element]);
+      heroRingMat.color.setHex(activeHero.charged ? 0xffffff : ELEMENT_COLOR[activeHero.element]);
     }
   }
 
@@ -1939,10 +1947,12 @@ async function boot(): Promise<void> {
     forceStory,
     onSettingsApplied: (s) => {
       input.aimMode = s.aim;
+      input.holdRepeats = s.holdRepeats;
       wantedQuality = s.quality;
     },
   });
   input.aimMode = save.settings.aim;
+  input.holdRepeats = save.settings.holdRepeats;
   input.enabled = false;
   input.onSkip = () => run?.skipTutorial();
 

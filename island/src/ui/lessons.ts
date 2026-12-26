@@ -112,7 +112,7 @@ export interface LessonContent {
 /** One short line per step for touch, where the strip shares the screen with the game. The Field Guide has the full text. */
 export const TOUCH_LESSONS: Record<TutorialStepId, string> = {
   move: 'Push the stick to the glowing markers',
-  attack: 'Hold Attack: each hit that lands makes the next one stronger',
+  attack: 'Tap Attack: each hit that lands makes the next one stronger',
   abilities: 'Tap both skills once',
   swap: 'Tap another familiar. Its dots are its skills: bright means ready',
   dodge: 'Pink ground means danger: tap Dodge to dash through',
@@ -124,6 +124,10 @@ export const TOUCH_LESSONS: Record<TutorialStepId, string> = {
 export const TAME_AGAIN =
   'This one is still strong. Weaken it with your attacks until its bar turns golden, then tame it too.';
 export const TAME_AGAIN_TOUCH = 'Now weaken this one until its bar turns golden, then hold Tame';
+
+export const CHARGE_NEXT = (key: string): string =>
+  `Now hold ${key}. When your familiar glows, let go for its charged attack. A hit on you breaks the charge.`;
+export const CHARGE_NEXT_TOUCH = 'Now hold Attack until your familiar glows, then let go';
 
 /** What to do in the react lesson, with the pairs that are still missing. */
 export function reactTask(found: readonly string[], touch: boolean): string {

@@ -11,6 +11,8 @@ const PRESS_BUFFER = 0.15;
 export class InputManager {
   enabled = true;
   aimMode: AimMode = 'auto';
+  /** Holding attack goes on striking instead of charging at once. */
+  holdRepeats = false;
   onSkip: (() => void) | null = null;
   private gpadAimAuto = true;
   private keys = new Set<string>();
@@ -389,6 +391,7 @@ export class InputManager {
     out.aimX = aimX;
     out.aimZ = aimZ;
     out.attackHeld = attackHeld;
+    out.hold = this.holdRepeats ? 'repeat' : 'charge';
     out.attackPressed = this.pending.delete('attack');
     out.dodgePressed = this.pending.delete('dodge');
     out.qPressed = this.pending.delete('q');

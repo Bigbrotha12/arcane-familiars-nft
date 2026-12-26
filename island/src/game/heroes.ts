@@ -5,7 +5,8 @@ import type { Game } from './sim.ts';
 import type { EnemyState, HeroState, InputFrame } from './entities.ts';
 import { makeAnim, setAnim } from './entities.ts';
 import { PLAYABLES, TUNING, HERO_ORDER, dodgeRecharge } from './tuning.ts';
-import { leaveAttack, nextAttackStep, strikeLanded } from './attack-chain.ts';
+import { leaveAttack, nextAttackStep, strikeLanded, dropCharge } from './attack-chain.ts';
+import { chargeMayStart, hushCharge, releaseCharge, startCharge, updateCharge, updateChargedLeap } from './charge.ts';
 import { angleDiff, damp, dist, elementBurst, yawFromDir } from './util.ts';
 import { damageEnemy, healHero, healTeam, reviveLongestDown, sfx, startWaver } from './combat.ts';
 import { ABILITY_DEFS, aimRange } from './abilities.ts';
@@ -84,6 +85,11 @@ export function createHeroState(index: number, id: PlayableId, points = noPoints
     dashZ: 0,
     attackCastId: 0,
     attackHeavy: false,
+    charging: false,
+    chargeT: 0,
+    charged: false,
+    chargeMoteT: 0,
+    restT: 0,
     volleySeq: 0,
     castId: 0,
     dashKind: null,
@@ -168,6 +174,7 @@ export function tickHeroTimers(game: Game, dt: number): void {
     h.hurtTimer = Math.max(0, h.hurtTimer - dt);
     h.shieldTimer = Math.max(0, h.shieldTimer - dt);
     h.guardT = Math.max(0, h.guardT - dt);
+    h.restT = Math.max(0, h.restT - dt);
     if (h.chainT > 0 && !h.attacking) {
       h.chainT -= dt;
       if (h.chainT <= 0) h.attackStep = 0;
@@ -235,6 +242,7 @@ export function createBuffers(): Buffers {
 
 export function updateActiveHero(game: Game, frame: InputFrame, dt: number): void {
   const hero = game.activeHero();
+  hushCharge(game, hero);
   if (hero.down) return;
   const buf = game.buffers;
   const bTime = TUNING.inputBuffer;
@@ -254,6 +262,7 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
     game.denyPending[key] = true;
   };
   if (pAttack) buf.attack = bTime;
+  game.attackHoldT = frame.attackHeld && !pAttack ? game.attackHoldT + dt : 0;
   press('dodge', pDodge);
   press('q', pQ);
   press('e', pE);
@@ -333,12 +342,15 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
   const strikeTarget = facingTarget(attackUsefulRange(hero.id, nextAttackStep(hero)));
   if (strikeTarget) hero.targetId = strikeTarget.id;
   const strike = dirTowardTarget(hero.x, hero.z, strikeTarget, yawFromDir(aimX, aimZ));
-  const wantAttack = buf.attack > 0 || (frame.attackHeld && !game.rule?.holdAttack?.(game, hero));
+  const chargeDef = frame.hold === 'chain' ? undefined : PLAYABLES[hero.id].charged;
+  const holdRepeats = !chargeDef || frame.hold === 'repeat';
+  const wantAttack = buf.attack > 0 || (frame.attackHeld && holdRepeats && !game.rule?.holdAttack?.(game, hero));
 
   // 1. ongoing locked states
   if (hero.leapDur > 0) {
     const id = hero.leapKind ?? PLAYABLES[hero.id].qId;
-    ABILITY_DEFS[id].update?.(game, hero, dt, frame);
+    if (id === 'charged') updateChargedLeap(game, hero, dt);
+    else ABILITY_DEFS[id].update?.(game, hero, dt, frame);
     updateTame(game, hero, frame, dt);
     return;
   }
@@ -485,10 +497,47 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
     }
   }
 
-  // 5. attack state machine
+  // 5. charged attack
+  if (chargeDef && !hero.charging && chargeMayStart(game, hero, frame)) startCharge(game, hero);
+  if (hero.charging && !chargeDef) dropCharge(hero);
+  if (hero.charging && chargeDef) {
+    let target: EnemyState | AimProp | null;
+    if (auto) {
+      target = pickSoftLockTarget(
+        game.enemies,
+        {
+          heroX: hero.x,
+          heroZ: hero.z,
+          preferredYaw: prefYaw,
+          moving,
+          range: chargeDef.reach,
+          currentId: hero.targetId,
+          enemyBias: aimBiasOf(game),
+        },
+        aimPropsOf(game)
+      );
+      if (target) hero.targetId = target.id;
+    } else {
+      target = facingTarget(chargeDef.reach);
+    }
+    const dir = dirTowardTarget(hero.x, hero.z, target, auto ? prefYaw : yawFromDir(aimX, aimZ));
+    hero.yaw = yawFromDir(dir.x, dir.z);
+    moveHero(game, hero, frame, dt, TUNING.charge.move);
+    // A new press while charging means the button came up in between.
+    const letGo = !frame.attackHeld || pAttack;
+    if (updateCharge(game, hero, chargeDef, dt, letGo, frame.hold === 'repeat')) {
+      buf.attack = 0;
+      const ahead = auto || cone > 0 ? undefined : Math.hypot(frame.cursorX - hero.x, frame.cursorZ - hero.z);
+      releaseCharge(game, hero, chargeDef, dir.x, dir.z, target, ahead);
+    }
+    updateTame(game, hero, frame, dt);
+    return;
+  }
+
+  // 6. attack state machine
   if (hero.attacking) {
     updateAttack(game, hero, dt, wantAttack, auto, prefYaw, moving, strike.x, strike.z);
-  } else if (wantAttack && !hero.dodgeActive) {
+  } else if (wantAttack && !hero.dodgeActive && hero.restT <= 0) {
     let dx = strike.x;
     let dz = strike.z;
     if (auto) {
@@ -500,7 +549,7 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
     buf.attack = 0;
   }
 
-  // 6. movement / facing
+  // 7. movement / facing
   if (hero.attacking) {
     const recovering = hero.attackPhase === 'recovery';
     if (auto) {
@@ -515,10 +564,10 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
     } else {
       hero.yaw = yawFromDir(aimX, aimZ);
     }
-    moveHero(game, hero, frame, dt, 1);
+    moveHero(game, hero, frame, dt, hero.restT > 0 ? TUNING.attackMoveRecovery : 1);
   }
 
-  // 7. taming
+  // 8. taming
   updateTame(game, hero, frame, dt);
 }
 

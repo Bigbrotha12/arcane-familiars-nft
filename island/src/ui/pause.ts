@@ -40,6 +40,7 @@ export class PauseScreen {
   private aimNote: HTMLElement;
   private shakeBtn: HTMLButtonElement;
   private stickBtn: HTMLButtonElement;
+  private holdBtn: HTMLButtonElement;
   private qualityBtn: HTMLButtonElement;
   private fullscreenBtn: HTMLButtonElement;
   private fullscreenLabel: HTMLElement;
@@ -51,7 +52,15 @@ export class PauseScreen {
   private combosGrid: HTMLElement;
   private boons: Boon[] = [];
   private combos: ComboEntry[] | undefined = undefined;
-  private settings: Settings = { music: 0.7, sfx: 0.8, shake: true, quality: 'high', aim: 'auto', fixedStick: false };
+  private settings: Settings = {
+    music: 0.7,
+    sfx: 0.8,
+    shake: true,
+    quality: 'high',
+    aim: 'auto',
+    fixedStick: false,
+    holdRepeats: false,
+  };
   private guideMode: KeyMode = 'auto';
   private team: PlayableId[] = [...STARTER_ORDER];
   private view: 'main' | 'guide' = 'main';
@@ -144,6 +153,12 @@ export class PauseScreen {
               </div>
               <p class="aim-note" aria-live="polite"></p>
             </div>
+            <div class="setting-row toggle-row">
+              <span class="setting-label">${icon('sword')} Hold to repeat</span>
+              <button type="button" class="switch" role="switch" aria-checked="false" aria-label="Hold to repeat attacks" data-testid="settings-hold">
+                <span class="switch-text">Off</span><span class="switch-track"><span class="switch-knob"></span></span>
+              </button>
+            </div>
             <div class="setting-row toggle-row stick-row">
               <span class="setting-label">${icon('gamepad')} Fixed joystick</span>
               <button type="button" class="switch" role="switch" aria-checked="false" aria-label="Fixed joystick" data-testid="settings-stick">
@@ -198,6 +213,7 @@ export class PauseScreen {
     this.aimNote = this.layer.querySelector('.aim-note') as HTMLElement;
     this.shakeBtn = this.layer.querySelector('[data-testid="settings-shake"]') as HTMLButtonElement;
     this.stickBtn = this.layer.querySelector('[data-testid="settings-stick"]') as HTMLButtonElement;
+    this.holdBtn = this.layer.querySelector('[data-testid="settings-hold"]') as HTMLButtonElement;
     this.qualityBtn = this.layer.querySelector('[data-testid="settings-quality"]') as HTMLButtonElement;
     this.fullscreenBtn = this.layer.querySelector('[data-testid="pause-fullscreen"]') as HTMLButtonElement;
     this.fullscreenLabel = this.fullscreenBtn.querySelector('.fs-label') as HTMLElement;
@@ -236,6 +252,11 @@ export class PauseScreen {
     });
     this.stickBtn.addEventListener('click', () => {
       this.settings.fixedStick = !this.settings.fixedStick;
+      this.applySettings();
+      this.notify();
+    });
+    this.holdBtn.addEventListener('click', () => {
+      this.settings.holdRepeats = !this.settings.holdRepeats;
       this.applySettings();
       this.notify();
     });
@@ -310,6 +331,10 @@ export class PauseScreen {
     this.stickBtn.classList.toggle('is-on', fixed);
     this.stickBtn.setAttribute('aria-checked', String(fixed));
     (this.stickBtn.querySelector('.switch-text') as HTMLElement).textContent = fixed ? 'On' : 'Off';
+    const repeats = this.settings.holdRepeats;
+    this.holdBtn.classList.toggle('is-on', repeats);
+    this.holdBtn.setAttribute('aria-checked', String(repeats));
+    (this.holdBtn.querySelector('.switch-text') as HTMLElement).textContent = repeats ? 'On' : 'Off';
     const high = this.settings.quality === 'high';
     this.qualityBtn.classList.toggle('is-on', high);
     this.qualityBtn.setAttribute('aria-checked', String(high));

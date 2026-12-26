@@ -11,7 +11,7 @@ import {
   pointBoost,
   pointsLeft,
 } from '../game/bond.ts';
-import { PLAYABLES, PLAYABLE_ORDER, elementInfo, visiblePlayableOrder } from './data.ts';
+import { PLAYABLES, PLAYABLE_ORDER, attackText, elementInfo, visiblePlayableOrder } from './data.ts';
 import { createPadListener } from './gamepad.ts';
 import { emblemMarkup, gemMarkup, icon, type IconName } from './icons.ts';
 import { reactionFormula, reactionsForTeam } from './lessons.ts';
@@ -552,7 +552,7 @@ export class TeamSelectScreen {
       : '';
     const body = unlocked
       ? `<ul class="crew-does">
-          ${line(icon('sword'), 'Attack', h.attack)}
+          ${line(icon('sword'), 'Attack', attackText(id))}
           ${line(icon(h.q.icon), h.q.name, h.q.desc)}
           ${line(icon(h.e.icon), h.e.name, h.e.desc)}
         </ul>`
@@ -682,8 +682,8 @@ export class TeamSelectScreen {
             .map(([, text]) => text)
             .join(' ')}`
         : slot >= 0
-          ? `${h.name}, in team slot ${slot + 1}. ${elementInfo(h.element).label} ${h.role}, ${h.hp} HP. Attack: ${h.attack} Abilities: ${h.q.name}, ${h.e.name}. ${this.keyMode === 'touch' ? 'Tap to see it, tap again to remove.' : 'Press Enter to remove.'}`
-          : `${h.name}, ${elementInfo(h.element).label} ${h.role}, ${h.hp} HP, speed ${h.speed.toFixed(1)}. Attack: ${h.attack} Abilities: ${h.q.name}: ${h.q.desc} ${h.e.name}: ${h.e.desc}. ${this.keyMode === 'touch' ? 'Tap to see it, tap again to add to team.' : 'Press Enter to add to team.'}`;
+          ? `${h.name}, in team slot ${slot + 1}. ${elementInfo(h.element).label} ${h.role}, ${h.hp} HP. Attack: ${attackText(h.id)} Abilities: ${h.q.name}, ${h.e.name}. ${this.keyMode === 'touch' ? 'Tap to see it, tap again to remove.' : 'Press Enter to remove.'}`
+          : `${h.name}, ${elementInfo(h.element).label} ${h.role}, ${h.hp} HP, speed ${h.speed.toFixed(1)}. Attack: ${attackText(h.id)} Abilities: ${h.q.name}: ${h.q.desc} ${h.e.name}: ${h.e.desc}. ${this.keyMode === 'touch' ? 'Tap to see it, tap again to add to team.' : 'Press Enter to add to team.'}`;
       btn.setAttribute(
         'aria-label',
         label +

@@ -80,7 +80,7 @@ const AUTO: KeyLayout = {
     tamePrompt: 'Hold F to tame',
     lessonMove: 'Use WASD or the arrow keys to reach the glowing markers. Familiars face where they move.',
     lessonAttack:
-      'Hold J for a three-hit combo. Each hit that lands makes the next one stronger, and the third hits hardest. A miss starts over. Auto-aim turns your familiar toward the best nearby foe.',
+      'Tap J for a three-hit combo. Each hit that lands makes the next one stronger, and the third hits hardest. A miss starts over. Keep holding to charge, and let go once your familiar glows. Auto-aim turns your familiar toward the best nearby foe.',
     lessonAbilities:
       'Strong moves. The number counts down until you can use it again. Try both of your familiar’s abilities once.',
     lessonSwap:
@@ -103,7 +103,7 @@ const MANUAL: KeyLayout = {
     aimGuide:
       'Aim is set to Manual: attacks go the way you move or last faced. On a gamepad, the right stick also aims.',
     lessonAttack:
-      'Hold J for a three-hit combo. Each hit that lands makes the next one stronger, and the third hits hardest. A miss starts over. Your attacks go the way your familiar faces.',
+      'Tap J for a three-hit combo. Each hit that lands makes the next one stronger, and the third hits hardest. A miss starts over. Keep holding to charge, and let go once your familiar glows. Your attacks go the way your familiar faces.',
   },
 };
 
@@ -136,7 +136,7 @@ const MOUSE: KeyLayout = {
     tamePrompt: 'Hold F to tame',
     lessonMove: 'Use WASD or the arrow keys to reach the glowing markers. Familiars face where they move.',
     lessonAttack:
-      'Hold Left Click or J for a three-hit combo. Each hit that lands makes the next one stronger, and the third hits hardest. A miss starts over. Your attacks go toward the mouse cursor.',
+      'Left Click or J strikes: three hits make a combo. Each hit that lands makes the next one stronger, and the third hits hardest. A miss starts over. Keep holding to charge, and let go once your familiar glows. Your attacks go toward the mouse cursor.',
     lessonAbilities:
       'Strong moves. The number counts down until you can use it again. Try both of your familiar’s abilities once.',
     lessonSwap:
@@ -182,7 +182,7 @@ const TOUCH: KeyLayout = {
     tamePrompt: 'Hold to tame',
     lessonMove: 'Push the left thumb stick to reach the glowing markers. Familiars face where they move.',
     lessonAttack:
-      'Hold Attack for a three-hit combo. Each hit that lands makes the next one stronger, and the third hits hardest. A miss starts over. Auto-aim turns your familiar toward the best nearby foe.',
+      'Tap Attack for a three-hit combo. Each hit that lands makes the next one stronger, and the third hits hardest. A miss starts over. Keep holding to charge, and let go once your familiar glows. Auto-aim turns your familiar toward the best nearby foe.',
     lessonAbilities:
       'Strong moves. The number counts down until you can use it again. Tap both of your familiar’s skill buttons once.',
     lessonSwap:

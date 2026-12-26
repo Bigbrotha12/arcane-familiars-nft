@@ -81,6 +81,33 @@ function waitDone(h: ReturnType<typeof makeGame>, tut: Tutorial): void {
 }
 
 describe('tutorial state machine', () => {
+  it('asks for a charged attack to finish the attack lesson', () => {
+    const t = makeTutorial();
+    const h = t.h;
+    for (const m of (t.tut as unknown as { markers: { x: number; z: number }[] }).markers) moveToward(h, m.x, m.z, 4);
+    tick(h, 1.1);
+    expect(t.views.at(-1)).toMatchObject({ step: 'attack', charge: false });
+    h.frame.autoAim = true;
+    h.frame.hold = 'charge';
+    for (let i = 0; i < 14; i++) {
+      h.frame.attackPressed = i % 2 === 0;
+      h.frame.attackHeld = i % 2 === 0;
+      h.game.stepFixed(FIXED_DT);
+      h.frame.attackPressed = false;
+      tick(h, 0.15);
+    }
+    expect(t.views.at(-1)).toMatchObject({ step: 'attack', progress: 5, charge: true, done: false });
+    h.frame.attackPressed = true;
+    h.frame.attackHeld = true;
+    h.game.stepFixed(FIXED_DT);
+    h.frame.attackPressed = false;
+    tick(h, 1.6);
+    expect(t.tut.progress).toBe(5);
+    h.frame.attackHeld = false;
+    tick(h, 0.5);
+    expect(t.views.at(-1)).toMatchObject({ step: 'attack', progress: 6, charge: false, done: true });
+  });
+
   it('walks through all seven steps with real inputs, holds done views and finishes cleanly', () => {
     const t = makeTutorial();
     const h = t.h;

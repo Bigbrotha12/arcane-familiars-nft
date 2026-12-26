@@ -43,6 +43,7 @@ const defaultSettings: Settings = {
   quality: 'high',
   aim: modeParam,
   fixedStick: false,
+  holdRepeats: false,
 };
 
 function parseIds(value: string | null): PlayableId[] {

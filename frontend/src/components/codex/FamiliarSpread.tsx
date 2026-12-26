@@ -40,6 +40,25 @@ function Ability({ ability }: { ability: AbilityPage }): JSX.Element {
   );
 }
 
+function Charged({ charged }: { charged: NonNullable<FamiliarPage['charged']> }): JSX.Element {
+  return (
+    <section className="cx-leaf cx-ability">
+      <header>
+        <h2>{charged.name}</h2>
+      </header>
+      <p>{charged.description}</p>
+      <p>
+        Its charged attack: hold the attack, and let go once it glows. A hit breaks the charge, and any dodge, ability
+        or swap drops it.
+      </p>
+      <div className="cx-ability-work">
+        <GroundPlan diagram={charged.diagram} />
+        <Facts facts={charged.facts} />
+      </div>
+    </section>
+  );
+}
+
 function Attack({ page }: { page: FamiliarPage }): JSX.Element {
   const { attack } = page;
   const noun = attack.kind === 'melee' ? 'Swing' : 'Shot';
@@ -206,15 +225,26 @@ function FamiliarSpread({ page }: { page: FamiliarPage }): JSX.Element {
       </div>
       <div className="cx-opening">
         <Attack page={page} />
-        <Ability ability={page.abilities[0]} />
+        {page.charged ? <Charged charged={page.charged} /> : <Ability ability={page.abilities[0]} />}
       </div>
+      {page.charged && (
+        <div className="cx-opening">
+          <Ability ability={page.abilities[0]} />
+          <Ability ability={page.abilities[1]} />
+        </div>
+      )}
       <div className="cx-opening">
-        <Ability ability={page.abilities[1]} />
+        {!page.charged && <Ability ability={page.abilities[1]} />}
         <div className="cx-leaf">
           <Partners page={page} />
           <Bench page={page} />
-          <Bond page={page} />
+          {!page.charged && <Bond page={page} />}
         </div>
+        {page.charged && (
+          <div className="cx-leaf">
+            <Bond page={page} />
+          </div>
+        )}
       </div>
       {page.wild && page.ally && (
         <div className="cx-opening">

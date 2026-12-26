@@ -114,6 +114,8 @@ export const SFX_NAMES: SfxName[] = [
   'paperFold',
   'tabletStamp',
   'guardianAnswer',
+  'chargeUp',
+  'chargeReady',
 ];
 
 export const SFX_VARIANTS: Record<SfxName, number> = {
@@ -193,6 +195,8 @@ export const SFX_VARIANTS: Record<SfxName, number> = {
   paperFold: 2,
   tabletStamp: 2,
   guardianAnswer: 1,
+  chargeUp: 1,
+  chargeReady: 2,
 };
 
 export const SFX_GAIN: Record<SfxName, number> = {
@@ -272,6 +276,8 @@ export const SFX_GAIN: Record<SfxName, number> = {
   paperFold: 0.55,
   tabletStamp: 0.75,
   guardianAnswer: 0.9,
+  chargeUp: 0.42,
+  chargeReady: 0.55,
 };
 
 export interface DuckSpec {
@@ -379,6 +385,8 @@ export const SFX_VOICE_LIMITS: Partial<Record<SfxName, number>> = {
   paperFold: 3,
   tabletStamp: 2,
   guardianAnswer: 3,
+  chargeUp: 1,
+  chargeReady: 1,
 };
 
 export const CAVES_FOOTSTEP_ECHO = { delay: 0.16, gain: 0.22, pitch: 0.98 };

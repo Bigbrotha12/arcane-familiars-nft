@@ -972,7 +972,7 @@ export class AudioEngine implements AudioSystemExt {
     try {
       if (!this.ctx) return;
       for (const voice of [...this.voices]) {
-        if (voice.name === name && voice.loop && !voice.dead) {
+        if (voice.name === name && !voice.dead) {
           this.stopVoice(voice, 0.06);
         }
       }
