@@ -19,6 +19,7 @@ import {
 import type { Targetable } from './targeting.ts';
 import { emberOnHeroSwap, emberTonguePull } from './ember/kits.ts';
 import { frostHuddleActive, frostOnHeroSwap, frostSpeedMul } from './frost/kits.ts';
+import { forestOnHeroSwap } from './forest/kits.ts';
 
 export function createHeroState(index: number, id: PlayableId): HeroState {
   const def = PLAYABLES[id];
@@ -1102,6 +1103,7 @@ export function trySwap(game: Game, hero: HeroState, pick: number, swapEdge: boo
   if (!target) return false;
   emberOnHeroSwap(game, hero);
   frostOnHeroSwap(game, hero);
+  forestOnHeroSwap(game, hero);
   const swapCd = TUNING.swap.cooldown * (game.boons.has('relayRunner') ? TUNING.boons.relayRunnerCooldownMul : 1);
   leaveAttack(hero);
   hero.castKind = null;

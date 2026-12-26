@@ -771,7 +771,8 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
               : !!eDef.botUse?.(botCtx));
         const qGuard = ember && qDef.id === 'cinderCloak';
         const eGuard =
-          (ember || frost) && (eDef.id === 'basaltHide' || eDef.id === 'royalGuard' || eDef.id === 'starGuard');
+          eDef.id === 'nineLives' ||
+          ((ember || frost) && (eDef.id === 'basaltHide' || eDef.id === 'royalGuard' || eDef.id === 'starGuard'));
         if (cdQ <= 0 && qUse && (!braceForDodge || qGuard)) frame.qPressed = true;
         if (cdE <= 0 && eUse && (!braceForDodge || eGuard)) frame.ePressed = true;
       }

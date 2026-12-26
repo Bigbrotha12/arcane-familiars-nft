@@ -65,6 +65,8 @@ import { clearEmberKitState, createEmberKitState, emberKitStep } from './ember/k
 import type { EmberKitState } from './ember/kits.ts';
 import { clearFrostKitState, createFrostKitState, frostKitStep } from './frost/kits.ts';
 import type { FrostKitState } from './frost/kits.ts';
+import { clearForestKitState, createForestKitState, forestKitStep } from './forest/kits.ts';
+import type { ForestKitState } from './forest/kits.ts';
 import { createSenses, resetSenses, tickSenses } from './senses.ts';
 import type { Senses } from './senses.ts';
 import { MEADOW } from './stages/meadow.ts';
@@ -244,6 +246,7 @@ export class Game {
   kits: KitState;
   emberKits: EmberKitState;
   frostKits: FrostKitState;
+  forestKits: ForestKitState;
   readonly senses: Senses = createSenses();
 
   constructor(
@@ -268,6 +271,7 @@ export class Game {
     this.kits = createKitState();
     this.emberKits = createEmberKitState();
     this.frostKits = createFrostKitState();
+    this.forestKits = createForestKitState();
     this.resetRun(seed);
   }
 
@@ -299,6 +303,7 @@ export class Game {
     clearKitState(this);
     clearEmberKitState(this);
     clearFrostKitState(this);
+    clearForestKitState(this);
     resetSenses(this);
     this.activeIndex = 0;
     this.assists = [];
@@ -396,6 +401,7 @@ export class Game {
     clearKitState(this);
     clearEmberKitState(this);
     clearFrostKitState(this);
+    clearForestKitState(this);
     resetSenses(this);
     if (this.abilityTelegraph) {
       this.abilityTelegraph.destroy();
@@ -1109,6 +1115,7 @@ export class Game {
       clearKitState(this);
       clearEmberKitState(this);
       clearFrostKitState(this);
+      clearForestKitState(this);
       resetSenses(this);
       return;
     }
@@ -1174,6 +1181,7 @@ export class Game {
     emberKitStep(this, dt);
     tickSenses(this, dt);
     frostKitStep(this, dt);
+    forestKitStep(this, dt);
     this.director.update(this, dt);
     updateEnemies(this, dt);
     updateAssists(this, dt);
@@ -1200,6 +1208,7 @@ export class Game {
       clearKitState(this);
       clearEmberKitState(this);
       clearFrostKitState(this);
+      clearForestKitState(this);
       resetSenses(this);
       return;
     }

@@ -9,6 +9,7 @@ import type { ComboId, ReactionKind } from './tuning.ts';
 import { angleDiff, clamp, dist, dist2, yawFromDir } from './util.ts';
 import { EMBER_KITS, emberApplyCloakBurn, emberConsumeCloakHit } from './ember/kits.ts';
 import { frostAbsorbHit, frostHuddleActive } from './frost/kits.ts';
+import { forestHitFactor, forestNineLives } from './forest/kits.ts';
 
 export interface DamageOpts {
   heroHit?: boolean;
@@ -172,6 +173,7 @@ export function damageEnemy(
     cloakHit = emberConsumeCloakHit(game);
     if (cloakHit) dmg *= EMBER_KITS.cinderCloak.hitMul;
   }
+  dmg *= forestHitFactor(game, e, source, opts);
   const ruleDamage = rule?.damageFactor?.(game, e.x, e.z) ?? 1;
   if (ruleDamage !== 1) dmg *= ruleDamage;
 
@@ -917,6 +919,7 @@ export function damageHero(
     }
     return 'dodged';
   }
+  if (forestNineLives(game, hero)) return 'dodged';
   if (hero.guardT > 0) amount *= TUNING.abilities.royalGuard.damageMul;
   const alive = game.heroes.reduce((n, h) => n + (h.down ? 0 : 1), 0);
   if (alive <= 1 && hero.hp < hero.maxHp * TUNING.lastStandingThreshold) {

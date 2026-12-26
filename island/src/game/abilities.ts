@@ -55,6 +55,8 @@ import {
   castMoonbeam,
   castNineLives,
   castPackHowl,
+  updateBrambleRun,
+  updateDuskPounce,
 } from './forest/kits.ts';
 import { forestKitBotUse } from './forest/bot-kits.ts';
 
@@ -1285,7 +1287,11 @@ const duskPounce: AbilityDef = {
   cooldown: FOREST_KITS.duskPounce.cooldown,
   usefulRange: FOREST_KITS.duskPounce.usefulRange,
   icon: 'swoop',
-  cast: castDuskPounce,
+  cast(game, hero, ctx) {
+    const cfg = FOREST_KITS.duskPounce;
+    return castDuskPounce(game, hero, castPoint(game, hero, ctx, cfg.range, cfg.ahead));
+  },
+  update: updateDuskPounce,
   botUse: (ctx) => forestKitBotUse('duskPounce', ctx),
 };
 
@@ -1307,7 +1313,10 @@ const moonbeam: AbilityDef = {
   cooldown: FOREST_KITS.moonbeam.cooldown,
   usefulRange: FOREST_KITS.moonbeam.usefulRange,
   icon: 'dive',
-  cast: castMoonbeam,
+  cast(game, hero, ctx) {
+    const cfg = FOREST_KITS.moonbeam;
+    return castMoonbeam(game, hero, ctx, castPoint(game, hero, ctx, cfg.range, cfg.ahead));
+  },
   botUse: (ctx) => forestKitBotUse('moonbeam', ctx),
 };
 
@@ -1318,7 +1327,10 @@ const dreamDust: AbilityDef = {
   cooldown: FOREST_KITS.dreamDust.cooldown,
   usefulRange: FOREST_KITS.dreamDust.usefulRange,
   icon: 'whirlwind',
-  cast: castDreamDust,
+  cast(game, hero, ctx) {
+    const cfg = FOREST_KITS.dreamDust;
+    return castDreamDust(game, hero, ctx, castPoint(game, hero, ctx, cfg.range, cfg.ahead));
+  },
   botUse: (ctx) => forestKitBotUse('dreamDust', ctx),
 };
 
@@ -1330,6 +1342,7 @@ const brambleRun: AbilityDef = {
   usefulRange: FOREST_KITS.brambleRun.usefulRange,
   icon: 'thorn',
   cast: castBrambleRun,
+  update: updateBrambleRun,
   botUse: (ctx) => forestKitBotUse('brambleRun', ctx),
 };
 

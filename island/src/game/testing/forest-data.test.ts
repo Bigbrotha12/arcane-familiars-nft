@@ -14,6 +14,7 @@ import { RELEASED_STAGES, stageById, stageOrder } from '../stages/index.ts';
 import type { StageDef } from '../stages/types.ts';
 import { HERO_ORDER, HEROES, PLAYABLES, TUNING, WILD_PLAYABLE_ORDER } from '../tuning.ts';
 import { damageEnemy } from '../combat.ts';
+import { getForestRule } from '../forest/shared.ts';
 import { createInputFrame } from '../entities.ts';
 import { FIXED_DT } from '../tuning.ts';
 import {
@@ -121,7 +122,7 @@ describe('Shadow Forest data', () => {
     for (let i = 0; i < 20; i++) await Promise.resolve();
     const game = run.game!;
     expect(game.stageDef.id).toBe('forest');
-    expect(game.rule).toBeNull();
+    expect(getForestRule(game)).not.toBeNull();
     run.mode = 'playing';
     game.god = true;
     game.director.startArena(game, 1);

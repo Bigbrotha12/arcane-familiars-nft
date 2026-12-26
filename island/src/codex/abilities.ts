@@ -599,26 +599,30 @@ export const ABILITIES: Record<AbilityId, Entry> = {
     anim: play('windup', 1.2),
   },
   duskPounce: {
-    detail: 'You land on them and light them up. Step back into the shade you left if it gets busy.',
+    detail:
+      'For a moment wild familiars still see you where you jumped from. In the Shadow Forest you can hide in the shade you left.',
     facts: [
       fact('Damage', S.duskPounce.damage, 'damage'),
-      fact('Leap', S.duskPounce.distance, 'm'),
+      fact('Leap', S.duskPounce.range, 'm'),
       fact('Radius', S.duskPounce.radius, 'm'),
+      fact('Shade stays', S.duskPounce.shadeTime, 's'),
     ],
     diagram: landsAt(
-      S.duskPounce.distance,
+      S.duskPounce.range,
       S.duskPounce.radius,
       'strike',
-      `A leap of ${say(S.duskPounce.distance)} m that hits ${say(S.duskPounce.radius)} m around the landing.`
+      `A leap of ${say(S.duskPounce.range)} m that hits ${say(S.duskPounce.radius)} m around the landing.`
     ),
     anim: play('leap', 0.8),
   },
   nineLives: {
-    detail: 'Best just before a big blow lands. It is wasted if nobody hits you.',
+    detail:
+      'Best just before a big blow lands: that hit misses, and your claws answer. If nobody tries, part of the wait is forgiven.',
     facts: [
       fact('Lasts', S.nineLives.duration, 's'),
       fact('Damage', S.nineLives.damage, 'damage'),
       fact('Radius', S.nineLives.radius, 'm'),
+      fact('Comes back unused', percent(S.nineLives.refund), '%', 'of the cooldown'),
     ],
     diagram: around(
       S.nineLives.radius,
@@ -631,7 +635,7 @@ export const ABILITIES: Record<AbilityId, Entry> = {
   moonbeam: {
     detail: 'Turn while it shines and the light turns with you.',
     facts: [
-      fact('Damage', S.moonbeam.damage, 'damage'),
+      fact('Damage', S.moonbeam.damage, 'damage', every(S.moonbeam.tick)),
       fact('Reach', S.moonbeam.range, 'm'),
       fact('Shines for', S.moonbeam.duration, 's'),
     ],
@@ -644,10 +648,10 @@ export const ABILITIES: Record<AbilityId, Entry> = {
     anim: play('cast', 0.9),
   },
   dreamDust: {
-    detail: 'Choose who gets to wake a sleeper: a heavy hit makes the most of it.',
+    detail:
+      'Only a blow of your own wakes a sleeper, so make it a heavy one. Guardians do not sleep, they just get a little slower.',
     facts: [
-      fact('Damage', S.dreamDust.damage, 'damage'),
-      fact('Sleep', S.dreamDust.sleep, 's'),
+      fact('Sleep', S.dreamDust.sleep, 's', `${say(S.dreamDust.eliteSleep)} s for elites`),
       fact('Waking hit', S.dreamDust.wakeMul, 'x', 'the damage'),
       fact('Reach', S.dreamDust.range, 'm'),
       fact('Radius', S.dreamDust.radius, 'm'),
@@ -661,11 +665,13 @@ export const ABILITIES: Record<AbilityId, Entry> = {
     anim: play('cast', 0.8),
   },
   brambleRun: {
-    detail: 'Lead them back over the briars and the thorns do it again.',
+    detail: 'Lead them over the briars: they catch each foe once and keep scratching.',
     facts: [
       fact('Damage', S.brambleRun.damage, 'damage'),
       fact('Length', S.brambleRun.distance, 'm'),
       fact('Radius', S.brambleRun.radius, 'm'),
+      fact('Briars', S.brambleRun.briarDamage, 'damage', every(S.brambleRun.briarTick)),
+      fact('Briars stay', S.brambleRun.briarTime, 's'),
     ],
     diagram: dash(
       S.brambleRun.distance,
@@ -678,7 +684,6 @@ export const ABILITIES: Record<AbilityId, Entry> = {
     detail: 'Howl first, then let the whole pack loose. It counts for tamed friends too.',
     facts: [
       fact('More damage', more(S.packHowl.damageMul), '%', `for ${say(S.packHowl.duration)} s`),
-      fact('Damage', S.packHowl.damage, 'damage'),
       fact('Flinch', S.packHowl.flinch, 's', `within ${say(S.packHowl.radius)} m`),
     ],
     diagram: around(

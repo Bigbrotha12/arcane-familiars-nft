@@ -1632,6 +1632,38 @@ export const BOON_DEFS: BoonDef[] = [
     stage: 'frost',
     description: 'A perfect dodge freezes the attacker.',
   },
+  {
+    id: 'longDusk',
+    name: 'Long Dusk',
+    element: 'earth',
+    rarity: 'common',
+    stage: 'forest',
+    description: 'Shade lies twice as long and is half as wide again.',
+  },
+  {
+    id: 'mothSwarm',
+    name: 'Moth Swarm',
+    element: 'wind',
+    rarity: 'rare',
+    stage: 'forest',
+    description: 'An ambush sends moths at four more enemies, 20 damage each.',
+  },
+  {
+    id: 'patientPaws',
+    name: 'Patient Paws',
+    element: 'light',
+    rarity: 'rare',
+    stage: 'forest',
+    description: 'The eyes in the shade open twice as fast.',
+  },
+  {
+    id: 'nightWalker',
+    name: 'Night Walker',
+    element: 'light',
+    rarity: 'epic',
+    stage: 'forest',
+    description: 'An ambush at full strength gives back a dodge and 25% of both ability cooldowns.',
+  },
 ];
 
 export const BOON_BY_ID: Record<string, BoonDef> = Object.fromEntries(BOON_DEFS.map((b) => [b.id, b]));
@@ -1689,4 +1721,8 @@ export const BOON_PREFS = [
   'avalanche',
   'deepFreeze',
   'coldSnap',
+  'longDusk',
+  'mothSwarm',
+  'patientPaws',
+  'nightWalker',
 ];

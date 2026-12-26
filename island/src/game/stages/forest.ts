@@ -1,10 +1,11 @@
 import type { WorldView } from '../../core/contracts.ts';
-import { FROST_ECHO, FROST_ISLETS } from '../../world/frost/layout.ts';
+import { FOREST_ECHO, FOREST_ISLETS } from '../../world/forest/layout.ts';
 import { TUNING } from '../tuning.ts';
 import type { ArenaDef } from '../tuning.ts';
 import { registerForestAllies } from '../forest/allies.ts';
 import { registerForestWilds } from '../forest/enemies.ts';
-import { FROST_QUEEN } from '../frost/queen.ts';
+import { createForestRule } from '../forest/rule.ts';
+import { MOONTHIEF } from '../forest/moonthief.ts';
 import type { StageDef } from './types.ts';
 
 registerForestWilds();
@@ -174,25 +175,24 @@ const FOREST_ARENAS: Record<1 | 2 | 3, ArenaDef> = {
   },
 };
 
-/** Frost's ground and boss stand in until the forest's own are there. */
 export const FOREST: StageDef & { echoSpot: { x: number; z: number } } = {
   id: 'forest',
   name: 'Shadow Forest',
   next: null,
   isletNames: ['The Root Door', 'Firefly Glade', 'The Watching Wood', 'Moonless Hollow', 'Under the Stolen Moon'],
-  layout: [FROST_ISLETS[0]!, FROST_ISLETS[1]!, FROST_ISLETS[2]!, FROST_ISLETS[3]!, FROST_ISLETS[4]!],
+  layout: [FOREST_ISLETS[0]!, FOREST_ISLETS[1]!, FOREST_ISLETS[2]!, FOREST_ISLETS[3]!, FOREST_ISLETS[4]!],
   arenas: FOREST_ARENAS,
   tokens: [4, 4, 5],
   wilds: ['duskpaw', 'lunadust', 'briarfang'],
   enemyHpMul: 1,
-  boss: FROST_QUEEN,
+  boss: MOONTHIEF,
   crystals: { kind: 'pickup', perIslet: TUNING.crystals.perIslet },
   startGateText: 'Hide in the shade until the eye falls shut',
   lighting: 'forest',
   startLit: true,
   startPuddles: false,
-  boons: [],
-  createRule: null,
+  boons: ['longDusk', 'mothSwarm', 'patientPaws', 'nightWalker'],
+  createRule: createForestRule,
   moods: { explore: 'forest', boss: 'forestBoss' },
   music: 'forest',
   story: {
@@ -219,8 +219,8 @@ export const FOREST: StageDef & { echoSpot: { x: number; z: number } } = {
     defeatSub: 'The leaves hang still...',
   },
   async loadWorld(): Promise<(quality: 'high' | 'low') => WorldView> {
-    const mod = await import('../../world/frost/world.ts');
-    return (quality) => mod.createFrostWorld(quality);
+    const mod = await import('../../world/forest/world.ts');
+    return (quality) => mod.createForestWorld(quality);
   },
-  echoSpot: { x: FROST_ECHO.x, z: FROST_ECHO.z },
+  echoSpot: { x: FOREST_ECHO.x, z: FOREST_ECHO.z },
 };

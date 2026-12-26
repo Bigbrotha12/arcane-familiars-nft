@@ -68,7 +68,11 @@ export type BoonFlag =
   | 'curlingStone'
   | 'avalanche'
   | 'deepFreeze'
-  | 'coldSnap';
+  | 'coldSnap'
+  | 'longDusk'
+  | 'mothSwarm'
+  | 'patientPaws'
+  | 'nightWalker';
 
 export function hasBoon(boons: ReadonlySet<string>, id: BoonFlag): boolean {
   return boons.has(id);
