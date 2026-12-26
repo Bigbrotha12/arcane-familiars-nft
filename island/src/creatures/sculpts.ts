@@ -4,6 +4,7 @@ import { MAMMOSS_CUSHION } from './mammossShape.ts';
 import { qFromAxis, qMul } from './sdf.ts';
 import { WARDEN_ARCH_THETA, WARDEN_BAND_HALF_Z, WARDEN_BAND_THICK, WARDEN_BANDS, wardenArch } from './wardenShape.ts';
 import { TITAN_PIPES } from './titanShape.ts';
+import { briarfangDef, duskpawDef, lunadustDef, moonthiefDef } from './forestSculpts.ts';
 
 export interface PartOpts {
   bone: string;
@@ -4220,4 +4221,8 @@ export const SCULPTS: Record<CreatureId, () => SculptDef> = {
   hushowl: hushowlDef,
   mammoss: mammossDef,
   frostQueen: frostQueenDef,
+  duskpaw: duskpawDef,
+  lunadust: lunadustDef,
+  briarfang: briarfangDef,
+  moonthief: moonthiefDef,
 };

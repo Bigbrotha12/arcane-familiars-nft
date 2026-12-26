@@ -11,6 +11,8 @@ import {
   setFurnace,
   setQueen,
   setCreatureQueen,
+  setMoonthief,
+  moonAnchor,
 } from './index.ts';
 import { createBodyMaterial } from './material.ts';
 import { Animator } from './animator.ts';
@@ -21,6 +23,7 @@ import { PROFILES } from './profiles.ts';
 const NEW_IDS: CreatureId[] = ['driftshell', 'geodig', 'pingwing', 'caveWarden'];
 const EMBER_IDS: CreatureId[] = ['foxfire', 'basaltusk', 'kettletoad', 'emberTitan'];
 const FROST_IDS: CreatureId[] = ['glinthare', 'hushowl', 'mammoss', 'frostQueen'];
+const FOREST_IDS: CreatureId[] = ['duskpaw', 'lunadust', 'briarfang', 'moonthief'];
 const ALL_ANIMS: AnimName[] = [
   'attack1',
   'attack2',
@@ -133,10 +136,11 @@ describe('new creatures assets', () => {
       'honeyguard',
       'meadowGuardian',
     ]);
-    expect(CREATURE_IDS.length).toBe(19);
+    expect(CREATURE_IDS.length).toBe(23);
     for (const id of NEW_IDS) expect(CREATURE_IDS).toContain(id);
     for (const id of EMBER_IDS) expect(CREATURE_IDS).toContain(id);
     for (const id of FROST_IDS) expect(CREATURE_IDS).toContain(id);
+    for (const id of FOREST_IDS) expect(CREATURE_IDS).toContain(id);
   });
 
   it('bakes every new creature under its size budget with a real rig', () => {
@@ -695,5 +699,198 @@ describe('frost lighting and Queen helper', () => {
     setCreatureQueen(view, { crown: 0 });
     expect(got).toEqual({ crown: 0 });
     expect(() => setQueen({} as Parameters<typeof setQueen>[0], { crown: 2 })).not.toThrow();
+  });
+});
+
+function boneAt(f: ReturnType<typeof loadRig>, name: string): THREE.Vector3 {
+  f.rigRoot.updateMatrixWorld(true);
+  return f.bones.find((b) => b.name === name)!.getWorldPosition(new THREE.Vector3());
+}
+
+describe('Shadow Forest creature assets', () => {
+  it('bakes every forest creature under its size budget with a real rig', () => {
+    for (const id of FOREST_IDS) {
+      const asset = JSON.parse(readFileSync(assetPath(id, 'json'), 'utf8')) as CreatureAsset;
+      const bytes = statSync(assetPath(id, 'bin')).size + statSync(assetPath(id, 'json')).size;
+      expect(bytes).toBeLessThan((id === 'moonthief' ? 680 : 350) * 1024);
+      expect(asset.id).toBe(id);
+      expect(asset.triangleCount).toBeGreaterThan(8000);
+      const names = new Set(asset.bones.map((b) => b.name));
+      for (const req of ['root', 'hips', 'spine', 'chest', 'neck', 'head', 'jaw']) expect(names.has(req)).toBe(true);
+      for (const leg of id === 'moonthief' ? ['foreL', 'foreR'] : ['foreL', 'foreR', 'hindL', 'hindR']) {
+        for (const part of ['Upper', 'Lower', 'Paw']) expect(names.has(leg + part)).toBe(true);
+      }
+      expect(asset.anchors.eyes.length).toBe(2);
+    }
+  });
+
+  it('ships a portrait of the usual weight for each of them', () => {
+    for (const id of FOREST_IDS) {
+      const size = statSync(new URL(`../../public/ui/${id}.webp`, import.meta.url)).size;
+      expect(size).toBeGreaterThan(6 * 1024);
+      expect(size).toBeLessThan(24 * 1024);
+    }
+  });
+
+  it('gives them their own profiles', () => {
+    expect(PROFILES.duskpaw.style).toBe('cat');
+    expect(PROFILES.duskpaw.eyes.look).toBe('slit');
+    expect(PROFILES.lunadust.style).toBe('moth');
+    expect(PROFILES.briarfang.style).toBe('wolf');
+    expect(PROFILES.moonthief.style).toBe('lord');
+    expect(PROFILES.moonthief.height).toBeCloseTo(4.8, 1);
+  });
+});
+
+describe('Shadow Forest creature animations', () => {
+  it('runs every animation on each forest creature without breaking the rig', () => {
+    for (const id of FOREST_IDS) {
+      for (const mode of ['idle', 'run', ...ALL_ANIMS] as const) {
+        const f = loadRig(id);
+        f.animator.setLocomotion(mode === 'run' ? 1 : 0, 0);
+        if (mode !== 'idle' && mode !== 'run') f.animator.play(mode, 0.8);
+        step(f, 0.55);
+        f.rigRoot.updateMatrixWorld(true);
+        expect(Number.isFinite(f.rigRoot.position.y)).toBe(true);
+        for (const b of f.bones) expect(Number.isFinite(b.quaternion.x + b.quaternion.w)).toBe(true);
+      }
+    }
+  });
+
+  it('rests sleep and sit on the ground', () => {
+    for (const id of FOREST_IDS) {
+      if (id === 'moonthief') continue;
+      for (const anim of ['sleep', 'sit'] as AnimName[]) {
+        const f = loadRig(id);
+        f.animator.play(anim, 10);
+        step(f, 2.2);
+        const y = lowestBodyY(f);
+        expect(y).toBeGreaterThan(-0.03);
+        expect(y).toBeLessThan(0.08);
+        f.animator.stopAnim();
+        step(f, 0.8);
+        expect(f.animator.currentAnim).toBeNull();
+      }
+    }
+  });
+
+  it('crouches Duskpaw with the rump up before the pounce, and stretches it in the air', () => {
+    const f = loadRig('duskpaw');
+    f.animator.play('windup', 0.9);
+    step(f, 0.5);
+    expect(boneAt(f, 'hips').y).toBeGreaterThan(boneAt(f, 'chest').y + 0.04);
+    const before = f.bones.find((b) => b.name === 'hips')!.quaternion.clone();
+    step(f, 0.12);
+    expect(f.bones.find((b) => b.name === 'hips')!.quaternion.angleTo(before)).toBeGreaterThan(0.03);
+    const leap = loadRig('duskpaw');
+    leap.animator.play('leap', 0.8);
+    step(leap, 0.38);
+    expect(leap.rigRoot.position.y).toBeGreaterThan(0.25);
+    expect(boneAt(leap, 'foreLPaw').z - boneAt(leap, 'hindLPaw').z).toBeGreaterThan(1);
+  });
+
+  it('keeps Lunadust in the air with beating wings and closes them around it in sleep', () => {
+    const f = loadRig('lunadust');
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (let i = 0; i < 100; i++) {
+      f.animator.update(1 / 60, f.rigRoot);
+      const y = boneAt(f, 'wingL3').y - boneAt(f, 'wingL1').y;
+      lo = Math.min(lo, y);
+      hi = Math.max(hi, y);
+    }
+    expect(hi - lo).toBeGreaterThan(0.25);
+    expect(f.rigRoot.position.y).toBeGreaterThan(0.1);
+    const open = boneAt(f, 'wingL3').x;
+    f.animator.play('sleep', 10);
+    step(f, 2);
+    expect(boneAt(f, 'wingL3').x).toBeLessThan(open * 0.6);
+    expect(boneAt(f, 'wingL3').z).toBeGreaterThan(0.2);
+  });
+
+  it('throws Briarfang\u2019s head back to howl', () => {
+    const f = loadRig('briarfang');
+    f.animator.play('cast', 0.8);
+    step(f, 0.4);
+    const nose = new THREE.Vector3(0, 0, 1).applyQuaternion(
+      f.bones.find((b) => b.name === 'head')!.getWorldQuaternion(new THREE.Quaternion())
+    );
+    expect(nose.y).toBeGreaterThan(0.8);
+  });
+
+  it('swipes with one hand and then the other, and sinks the Moonthief to his horns in charge', () => {
+    const idle = loadRig('moonthief');
+    step(idle, 0.4);
+    for (const [anim, hand, other] of [
+      ['attack1', 'foreRPaw', 'foreLPaw'],
+      ['attack2', 'foreLPaw', 'foreRPaw'],
+    ] as const) {
+      const f = loadRig('moonthief');
+      f.animator.play(anim, 0.45);
+      step(f, 0.2);
+      expect(boneAt(f, hand).distanceTo(boneAt(idle, hand))).toBeGreaterThan(
+        boneAt(f, other).distanceTo(boneAt(idle, other)) + 0.4
+      );
+    }
+    const dive = loadRig('moonthief');
+    dive.animator.play('charge', 0.9);
+    step(dive, 0.7);
+    expect(boneAt(dive, 'head').y).toBeLessThan(0);
+    dive.animator.stopAnim();
+    step(dive, 0.15);
+    const rising = boneAt(dive, 'head').y;
+    expect(rising).toBeLessThan(2.4);
+    step(dive, 0.5);
+    expect(boneAt(dive, 'head').y).toBeGreaterThan(2.4);
+  });
+
+  it('lifts the Moonthief\u2019s face for the Gaze and bows it low in sit', () => {
+    const facing = (f: ReturnType<typeof loadRig>): number =>
+      new THREE.Vector3(0, 0, 1).applyQuaternion(
+        f.bones.find((b) => b.name === 'head')!.getWorldQuaternion(new THREE.Quaternion())
+      ).y;
+    const idle = loadRig('moonthief');
+    step(idle, 0.5);
+    const gaze = loadRig('moonthief');
+    gaze.animator.setGaze(1);
+    step(gaze, 0.5);
+    boneAt(idle, 'head');
+    boneAt(gaze, 'head');
+    expect(facing(gaze)).toBeGreaterThan(facing(idle) + 0.15);
+    const sit = loadRig('moonthief');
+    sit.animator.play('sit', 10);
+    step(sit, 2);
+    expect(boneAt(sit, 'head').y).toBeLessThan(boneAt(idle, 'head').y - 0.8);
+  });
+});
+
+describe('forest lighting and Moonthief helpers', () => {
+  it('lights the forest with a silver key and restores day', () => {
+    const a = createBodyMaterial({ height: 2 });
+    setCreatureLighting('forest');
+    expect(a.uniforms.uSunColor.value.getHex()).toBe(0xeef3fa);
+    expect(a.uniforms.uSkyFill.value.getHex()).toBe(0x9cc4bf);
+    expect(a.uniforms.uGroundBounce.value.getHex()).toBe(0xf0a860);
+    expect(a.uniforms.uRimColor.value.getHex()).toBe(0xc4e8ff);
+    setCreatureLighting('day');
+    expect(a.uniforms.uSunColor.value.getHex()).toBe(0xffe2b0);
+    expect(a.uniforms.uRimMul.value).toBeCloseTo(0.45, 6);
+  });
+
+  it('passes options on and copes with other creatures', () => {
+    let got: unknown = null;
+    const root = new THREE.Group();
+    const view = {
+      root,
+      height: 2,
+      setMoonthief(opts: unknown) {
+        got = opts;
+      },
+    } as unknown as Parameters<typeof setMoonthief>[0];
+    setMoonthief(view, { moon01: 0, gaze01: 0.5 });
+    expect(got).toEqual({ moon01: 0, gaze01: 0.5 });
+    const plain = { root, height: 2 } as unknown as Parameters<typeof setMoonthief>[0];
+    expect(() => setMoonthief(plain, { double01: 1 })).not.toThrow();
+    expect(moonAnchor(plain, new THREE.Vector3()).y).toBeGreaterThan(0);
   });
 });

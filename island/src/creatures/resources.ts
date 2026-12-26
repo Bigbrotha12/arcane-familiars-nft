@@ -24,6 +24,9 @@ import {
   createQueenGlowMaterial,
 } from './material.ts';
 
+import { createForestEye } from './forestArt.ts';
+import { FOREST_PROFILES } from './forestProfiles.ts';
+import { buildForestExtras } from './forestExtras.ts';
 import { buildDrawnEyes, drawEyes, drawLook } from './detail.ts';
 import type { DetailedModel } from './detail.ts';
 
@@ -59,7 +62,11 @@ export type ExtraRole =
   | 'queenStump2'
   | 'queenScar'
   | 'queenStaff'
-  | 'queenStar';
+  | 'queenStar'
+  | 'glow'
+  | 'moon'
+  | 'moonHalo'
+  | 'mist';
 
 export interface ExtraDef {
   kind: 'boneMesh' | 'skinned';
@@ -333,6 +340,8 @@ function buildFaceGeometry(asset: CreatureAsset, profile: CreatureProfile): THRE
     }
   }
   // Brows
+  // The baked brow points all lie on the left; the forest creatures get theirs mirrored back.
+  const browMirror = asset.id in FOREST_PROFILES ? -1 : 1;
   if (profile.face.brows.radius > 0.0001) {
     const all = asset.anchors.brows;
     const half = all.length / 2;
@@ -340,8 +349,9 @@ function buildFaceGeometry(asset: CreatureAsset, profile: CreatureProfile): THRE
       const pts: THREE.Vector3[] = [];
       for (let i = 0; i < half; i++) {
         const a = all[side * half + i];
-        const nn = new THREE.Vector3(a.normal[0], a.normal[1], a.normal[2]).normalize();
-        pts.push(new THREE.Vector3(a.pos[0], a.pos[1], a.pos[2]).addScaledVector(nn, profile.face.brows.lift));
+        const mx = side === 1 ? browMirror : 1;
+        const nn = new THREE.Vector3(a.normal[0] * mx, a.normal[1], a.normal[2]).normalize();
+        pts.push(new THREE.Vector3(a.pos[0] * mx, a.pos[1], a.pos[2]).addScaledVector(nn, profile.face.brows.lift));
       }
       if (pts.length >= 2) {
         const g = tubeGeo(pts, profile.face.brows.radius, 10);
@@ -1807,6 +1817,7 @@ function buildResources(id: CreatureId, loaded: LoadedCreature): SpeciesResource
     cracks: profile.blightCracks,
     heatGlow: profile.heatGlow,
     queen: profile.queenDress,
+    lord: id === 'moonthief',
   });
   const faceGeo = buildFaceGeometry(asset, profile);
   const faceRes = createFaceMaterial({
@@ -1814,10 +1825,12 @@ function buildResources(id: CreatureId, loaded: LoadedCreature): SpeciesResource
     heavyLid: profile.eyes.heavyLid,
     glow: profile.eyes.glow,
     blightA: profile.blightEye,
-    blightB: profile.blightEye ? [1.0, 0.28, 0.78] : undefined,
+    blightB: profile.blightEyeLight ?? (profile.blightEye ? [1.0, 0.28, 0.78] : undefined),
     heatGlow: profile.heatGlow,
     queen: profile.queenDress,
     lidColor: 0xa9d8fb,
+    iris: profile.eyes.look && createForestEye(profile.eyes.colors, profile.eyes.look),
+    gaze: id === 'moonthief',
   });
   const faceMat = faceRes.material;
   const eyeTex = faceRes.texture;
@@ -1865,6 +1878,11 @@ function buildResources(id: CreatureId, loaded: LoadedCreature): SpeciesResource
     const starGeo = addGeo(buildQueenStarGeometry(asset));
     const starMat = addMat(createQueenGlowMaterial({ emissive: 1.22, pulse: 0.07, star: true }));
     extras.push({ kind: 'skinned', role: 'queenStar', geo: starGeo, mat: starMat });
+  }
+  for (const def of buildForestExtras(asset)) {
+    addGeo(def.geo);
+    addMat(def.mat);
+    extras.push(def);
   }
   if (id === 'mammoss') {
     const geo = addGeo(buildMammossSnowdrops(asset));
@@ -2080,6 +2098,10 @@ function buildResources(id: CreatureId, loaded: LoadedCreature): SpeciesResource
   const allGeos: THREE.BufferGeometry[] = [bodyGeo, faceGeo, ...extraGeos, smearGeo];
   const allMats: THREE.Material[] = [bodyMat, faceMat, smearMat, ...extraMats];
   const textures: THREE.Texture[] = [eyeTex];
+  for (const m of extraMats) {
+    const map = (m as THREE.ShaderMaterial).uniforms?.uMap?.value as THREE.Texture | undefined;
+    if (map) textures.push(map);
+  }
 
   return {
     id,

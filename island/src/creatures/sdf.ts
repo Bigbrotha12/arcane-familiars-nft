@@ -95,6 +95,8 @@ export interface SculptDef {
   colorEdge?: number;
   /** Optional vertex target for the baker's hidden-face decimation pass. */
   decimateTo?: number;
+  /** Simplifies to even triangles and settles them back onto the surface; for slim bodies with fine tips. */
+  evenMesh?: boolean;
 }
 
 export interface AnchorQuery {
