@@ -44,7 +44,10 @@ that to one group. `--only frost` re-bakes all Frostpeak Summit assets (five
 music files, `ambient/frost.ogg`, and `freeze` / `iceCrack` / `iceLaunch` /
 `iceShatter` / `sweep` / `windSigh` / `owlDive` / `snowRoll`); `--only
 frost:music`, `--only frost:ambient` and `--only frost:sfx` narrow that to
-one group. The v2 sound updates were baked with `--only sfx`; v4 added `gale`
+one group. `--only forest` bakes the Shadow Forest set (five music files,
+`ambient/forest.ogg` and the eight SFX in the table below), with
+`--only forest:music`, `--only forest:ambient` and `--only forest:sfx` for one
+group. The v2 sound updates were baked with `--only sfx`; v4 added `gale`
 and `bloom` with `--only sfx:gale,bloom` and left every other audio file
 byte-identical (SHA-256 checked); Crystal Caves was baked with `--only caves`
 and left all 85 previously existing audio files byte-identical; Ember Hollow
@@ -102,6 +105,26 @@ bowed high strings, a low wooden flute, and a far copper bell (tubular bell
 patch) on selected bars; no sleigh bells or bright percussion. It uses a
 cold open 2.2 s reverb (decay 0.58 s, wet 0.42 explore / 0.28 battle / 0.34
 boss) and a clear, wide EQ with gentle air rather than Ember's warm tilt.
+
+Shadow Forest is a storybook wood at night in **D dorian**, with warm turns
+to C and F and a major dominant (`FOREST_THEME`: bar 3 `G5 A5 B5`, chords
+`Dm Dm G Dm C F Em7 A`). Its palette is bass clarinet, bassoon, pizzicato
+strings, soft marimba, harp, low wooden flute, hushed celesta, the GM brush
+kit and soft taiko, with a 1.8 s reverb (decay 0.46 s, wet 0.34 explore and
+boss, 0.22 battle).
+
+#### The forest lullaby
+
+The boss hides this phrase in the celesta (`FOREST_LULLABY`, 4 bars of 4/4 at
+80 bpm, over `Dm Bb C Dm`). **The last stage is meant to quote these notes.**
+It sounds at bars 4-7, 12-15 and 20-23 of the boss loop.
+
+| Bar | Notes (beats) | Chord |
+| --- | --- | --- |
+| 1 | A5 (2), F5 (1), G5 (1) | Dm |
+| 2 | A5 (1), D6 (1), A5 (2) | Bb |
+| 3 | G5 (1.5), F5 (0.5), E5 (1), G5 (1) | C |
+| 4 | F5 (1), E5 (1), D5 (2) | Dm |
 
 ### Music files
 
@@ -179,6 +202,18 @@ wrapped multi-tap echoes, a faint periodic low hum (55, 82.5, 110 and
 band-passed noise, and circular cave reverb. Every component is written
 circularly so the wrap is continuous.
 
+### Shadow Forest music
+
+| Cue | File(s) | Tempo / meter | Length | Arrangement |
+| --- | --- | --- | --- | --- |
+| Forest explore | `music/forest_explore.ogg` | 72 bpm, 3/4, 24 bars | 60.0 s loop | 2-bar tiptoe intro; bass clarinet theme over pizzicato and marimba (bars 2-9); 4-bar harp and celesta bridge through `F C Bb A` ending on a near-empty bar; flute reprise with bassoon, harp and celesta (14-21); a D major bar and a bar of rests |
+| Forest battle | `music/forest_battle_base.ogg`, `music/forest_battle_intensity.ogg` | 132 bpm, 4/4, 32 bars | 58.1818 s loop | sneak (0-7), run (8-15), sneak (16-23), run (24-31). Base: pizzicato, contrabass, bassoon, cello, brushes, soft taiko. Intensity: bass clarinet and flute leads, celesta, marimba, harp, strings, taiko and brush accents |
+| Forest boss | `music/forest_boss_base.ogg`, `music/forest_boss_intensity.ogg` | 80 bpm, 4/4, 24 bars | 72.0 s loop | six 4-bar phrases alternating a low horn form of the theme with the celesta lullaby. Base: heartbeat taiko, contrabass, cello, tuba, trombone, timpani, bassoon. Intensity: horns, low brass, tremolo strings, celesta, harp, hushed choir |
+
+`ambient/forest.ogg` is a 24.0 s circular stereo loop: low breathing night
+air, three short stirs of leaves, one far owl (7.2-8.8 s), a few cricket
+chirps and one distant wooden creak (17 s).
+
 ## Sound effects and ambience
 
 SFX are mono 44.1 kHz OGG Vorbis q5, peak-normalised (roughly −1 to −4 dBFS;
@@ -199,6 +234,7 @@ resonators, short synthetic convolution reverb, and soft saturation.
 | Crystal Caves | `crystalChime` ×2, `resonance` ×1, `rockfall` ×2 | `crystalChime` is a warm bell in D major / B minor pentatonic (B4–F♯5–B5 or D5–A5–D6, soft sine warmth and glass octave, 0.78 s); `resonance` answers with four staggered B-minor-7 bells (B4, D5, F♯5, A5) over octave shimmer and a deep B1/B2/D3/F♯3 body with sub thump, 1.42 s; `rockfall` layers a sharp crack, a falling band-passed whoosh, a stone crash with low thump and rubble crackles, 0.92–0.94 s |
 | Ember Hollow | `lavaHarden` ×2, `glassShatter` ×2, `lavaSurge` ×2, `kettleWhistle` ×2 | `lavaHarden` is a stuttering band-swept sizzle decaying into a clear glassy bell ring, 0.70 s; `glassShatter` is a low thump plus a smoothed bright burst and scattered glass-shard partials, 0.80 s; `lavaSurge` is a rising band-swept rush with sub rumble and rising bubbles, 1.40 s; `kettleWhistle` is a cute rising gliding whistle with soft second harmonic, vibrato and breath, strictly below 3 kHz, 1.20 s |
 | Frostpeak Summit | `freeze` ×2, `iceCrack` ×2, `iceLaunch` ×2, `iceShatter` ×2, `sweep` ×2, `windSigh` ×2, `owlDive` ×2, `snowRoll` ×2 | `freeze` is quick crystalline crackle and pings closing with a clear glassy tick, 0.40 s; `iceCrack` is a small sharp crack with a tiny glassy tail, 0.20 s; `iceLaunch` is a low push into a gliding fluttering hum, 0.80 s; `iceShatter` is a low thump and chunky ice-block knocks with a smooth glassy burst and shards, 0.70 s; `sweep` is a bright rising three-note bell reward over tumbling icy pins, 0.80 s; `windSigh` is a long soft breath-noise sigh with gliding formants, 2.20 s; `owlDive` is an almost silent swooping whoosh into a soft snow thud, 0.60 s; `snowRoll` is a rolling body of crunching snow granules, 0.90 s |
+| Shadow Forest | `shadeOpen` ×2, `hide` ×2, `eyesOpen` ×3, `ambush` ×2, `gaze` ×2, `briar` ×2, `howl` ×2, `moonFall` ×1 | `shadeOpen` is a falling hush with leaf grains, 0.5 s; `hide` a rising inhale that closes muffled, 0.35 s; `eyesOpen` two small glassy plinks, peak -7 dBFS because it repeats often, 0.25 s; `ambush` a muffled snap, low thump and receding wingbeats, 0.7 s; `gaze` a rising glassy hum that stops short, 0.9 s; `briar` a quickening creak then a rustle burst, 0.6 s; `howl` a soft young-wolf call, 1.1 s; `moonFall` a knocked bell with falling pitch and shimmer, 1.6 s |
 
 Ambient bed: `ambient/meadow.ogg` — 24.0 s seamless stereo loop of rolling
 filtered-noise wind with gust LFOs and 14 panned multi-note birdsong chirps
@@ -792,6 +828,88 @@ nominal 0.4/0.2/0.8/0.7/0.8/2.2/0.6/0.9 s sounds decode at 0.397/0.197/0.797/
   across 58 names, 4 ambience, `manifest.json`.
 - **Bake verification:** `python3 scripts/bake-audio.py --only frost` exits
   with `Verification: all checks passed.`
+
+### Shadow Forest (g8a)
+
+Baked with `python3 scripts/bake-audio.py --only forest`. All 132 earlier
+audio files matched their SHA-256 afterwards
+(`.cache/audio/g8a-pre-checksums.txt`) and every earlier manifest entry is
+unchanged (copy: `.cache/audio/manifest-pre-g8a.json`). The bake appended the
+eight forest SFX names to `sfx` and added `sets.forest`. The battle and boss
+base stems get an automatic dry gain trim so the base/intensity balance
+matches the frost pairs. `write_midi` now sends a program change on the drum
+channel only when the program is not 0, which selects the brush kit and leaves
+the earlier scores' MIDI unchanged.
+
+| File | Duration (s) | Peak dBFS | True peak dBTP | LUFS | Frost LUFS | Δ LU | Seam jump | Seam / p99.9 | DC offset |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `music/forest_explore.ogg` | 60.000 | -4.74 | -4.73 | -15.98 | -15.99 | +0.01 | 0.00001 | 0.0 | 0.000000 |
+| `music/forest_battle_base.ogg` | 58.182 | -2.69 | -2.69 | -17.9 | -18.27 | +0.37 | 0.00394 | 0.178 | 0.000050 |
+| `music/forest_battle_intensity.ogg` | 58.182 | -10.45 | -10.44 | -19.52 | -19.78 | +0.26 | 0.00029 | 0.004 | 0.000005 |
+| `music/forest_boss_base.ogg` | 72.000 | -3.22 | -3.22 | -18.88 | -19.22 | +0.34 | 0.00272 | 0.109 | 0.000012 |
+| `music/forest_boss_intensity.ogg` | 72.000 | -6.79 | -6.77 | -18.54 | -18.38 | -0.16 | 0.00070 | 0.01 | 0.000002 |
+| `ambient/forest.ogg` | 24.000 | -7.75 | -7.71 | -21.04 | -21.32 | +0.28 | 0.00067 | 0.02 | 0.000036 |
+
+- Stem pairs: `forest_battle` -15.96 LUFS / -1.45 dBTP,
+  `forest_boss` -15.98 LUFS / -1.82 dBTP.
+- Melody presence: explore 30/30, battle 123/123, boss lullaby 39/39.
+- Size: 22 new audio files (5,442,881 bytes) plus 1,915 manifest bytes =
+  5.44 MB; `public/audio/` totals 33,730,094 bytes.
+- Verified by measurement and spectrograms only, not by listening.
+
+### Sunken Archive (h8a)
+
+Baked with `python3 scripts/bake-audio.py --only archive` (also `archive:music`,
+`archive:ambient`, `archive:sfx`). The 154 earlier audio files matched their
+SHA-256 afterwards (`.cache/audio/h8a-pre-checksums.txt`) and every earlier
+manifest entry is unchanged (copy: `.cache/audio/manifest-pre-h8a.json`). The
+bake added `sets.archive`, `music.ending` and ten SFX names.
+
+The theme returns in D lydian / major (`THEME_D`, `FAST_D`): celesta, music
+box, harp, warm strings, clarinet, bowed pad (GM 92, standing in for bowed
+vibraphone) and soft choir, with a 2.0 s reverb.
+
+| Cue | File(s) | Tempo / meter | Length | Arrangement |
+| --- | --- | --- | --- | --- |
+| Archive explore | `music/archive_explore.ogg` | 72 bpm, 3/4, 24 bars | 60.0 s loop | 2 bars of harp and pad; celesta theme (bars 2-9); clarinet and bowed pad bridge (10-13); clarinet reprise with choir and celesta answers (14-21); lydian coda with music box |
+| Archive battle | `music/archive_battle_base.ogg`, `_intensity.ogg` | 128 bpm, 4/4, 32 bars | 60.0 s loop | theme, B section, held breath on the slow theme, theme. Base: pizzicato, marimba, wood-block ticking, brush page turns. Intensity: clarinet, celesta, harp, strings, horns |
+| Archive boss | `music/archive_boss_base.ogg`, `_intensity.ogg` | 80 bpm, 4/4, 24 bars | 72.0 s loop | `FOREST_LULLABY` as the main tune (bars 0-7, 12-15, 20-23): base music box and clarinet; intensity violins, horns, brass, choir. Bars 8-11 quote the Meadow Guardian and the Warden, 16-19 the Titan and the Queen; the Moonthief's low phrase sits under bars 12-13 |
+| Ending | `music/ending.ogg` (`music.ending`) | 72 bpm, 4/4, 22 bars | 76.0 s, no loop | the lullaby in major on music box (bars 2-5), a drowsy pause, clarinet (8-11), the last line for the first time (12-15), the meadow theme's opening, a held D chord |
+
+The lullaby's last line (`LULLABY_LAST_LINE`, after the major form
+`LULLABY_MAJOR` over `D G A D`), chords `Gmaj7 E/D A D`:
+
+| Bar | Notes (beats) |
+| --- | --- |
+| 1 | B5 (2), C#6 (1), D6 (1) |
+| 2 | A5 (1.5), G#5 (0.5), B5 (2) |
+| 3 | G5 (1), F#5 (1), E5 (2) |
+| 4 | D5 (4) |
+
+`ambient/archive.ogg`: 24.0 s circular loop of low water against the glass,
+four strings of bubbles, three page turns and one far whale-like call.
+
+SFX: `wordWrite` x3 (the variants rise D6, F#6, A6 for word 1, 2, 3, so play
+them by index, not at random), `spellCast`, `wordWipe`, `strikeOut`,
+`wordRead`, `tideRise`, `paperFold`, `tabletStamp` x2, `tideBell`,
+`guardianAnswer` x1.
+
+| File | Duration (s) | Peak dBFS | True peak dBTP | LUFS | Forest LUFS | Delta LU | Seam jump | Seam / p99.9 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `music/archive_explore.ogg` | 60.000 | -2.42 | -2.41 | -16.0 | -15.98 | -0.02 | 0.00257 | 0.028 |
+| `music/archive_battle_base.ogg` | 60.000 | -4.28 | -4.28 | -18.09 | -17.9 | -0.19 | 0.00662 | 0.113 |
+| `music/archive_battle_intensity.ogg` | 60.000 | -9.88 | -9.88 | -19.06 | -19.52 | +0.46 | 0.00517 | 0.088 |
+| `music/archive_boss_base.ogg` | 72.000 | -6.34 | -6.34 | -18.95 | -18.88 | -0.07 | 0.00042 | 0.006 |
+| `music/archive_boss_intensity.ogg` | 72.000 | -7.01 | -6.95 | -18.97 | -18.54 | -0.43 | 0.01832 | 0.305 |
+| `music/ending.ogg` | 76.000 | -2.55 | -2.49 | -17.98 | -16 (forest set) | -1.98 | does not loop | - |
+| `ambient/archive.ogg` | 24.000 | -8.15 | -8.15 | -21.01 | -21.04 | +0.03 | 0.00411 | 0.465 |
+
+- Stem pairs: `archive_battle` -15.95 LUFS / -2.78 dBTP,
+  `archive_boss` -15.96 LUFS / -3.04 dBTP.
+- Melody presence: explore 15/15, battle 116/116, boss lullaby 52/52, ending 23/23.
+- Size: 26 new audio files plus manifest entries add 7.11 MB;
+  `public/audio/` totals 40,841,063 bytes.
+- Verified by measurement and spectrograms only, not by listening.
 
 ### Known limits
 

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-const NOISE_GLSL = /* glsl */ `
+export const NOISE_GLSL = /* glsl */ `
 float hash31(vec3 p) {
   p = fract(p * 0.1031);
   p += dot(p, p.yzx + 33.33);
@@ -18,6 +18,17 @@ float vnoise(vec3 p) {
 }
 float fbm3(vec3 p) {
   return 0.62 * vnoise(p) + 0.38 * vnoise(p * 2.07 + 7.1);
+}
+`;
+
+/** Thin bright lines where the ripples overhead gather the light; `p` is a place in the world. */
+export const CAUSTIC_GLSL = /* glsl */ `
+float caustic(vec3 p, float t) {
+  vec2 q = (p.xz + p.y * vec2(0.42, -0.36)) * 1.9;
+  float a = sin(q.x * 1.3 + 1.7 * sin(q.y * 0.9 + t * 0.7) + t * 0.5);
+  float b = sin(q.y * 1.5 + 1.6 * sin(q.x * 1.1 - t * 0.6) - t * 0.4);
+  float line = 1.0 - min(1.0, abs(a + b) * 0.9);
+  return line * line * line;
 }
 `;
 
@@ -50,6 +61,18 @@ export interface CreatureRenderState {
   queenShine: number;
   /** Hushowl dazed crossed eyes 0..1. */
   crossEye: number;
+  /** The Moonthief: moon between the horns, gaze, open mane flowers and flat shadow double, each 0..1. */
+  moon: number;
+  gaze: number;
+  flowers: number;
+  double: number;
+  /** The Reader: eyes open, book closed, dripping ink, each 0..1, and the lines glowing on the page, 0..4. */
+  readerEyes: number;
+  readerBook: number;
+  readerInk: number;
+  readerWords: number;
+  /** How far the covers have really closed, whatever closed them. Written by the animation. */
+  readerShut: number;
 }
 
 export function makeRenderState(): CreatureRenderState {
@@ -74,14 +97,23 @@ export function makeRenderState(): CreatureRenderState {
     queenCrown: 3,
     queenShine: 0,
     crossEye: 0,
+    moon: 1,
+    gaze: 0,
+    flowers: 0,
+    double: 0,
+    readerEyes: 0,
+    readerBook: 0,
+    readerInk: 0,
+    readerWords: 0,
+    readerShut: 0,
   };
 }
 
 // Shared lighting uniforms: every creature material references these same objects,
 // so setCreatureLighting switches the whole cast at once.
-export type CreatureLighting = 'day' | 'cave' | 'ember' | 'frost';
+export type CreatureLighting = 'day' | 'cave' | 'ember' | 'frost' | 'forest' | 'archive';
 
-const LIGHT_UNIFORMS = {
+export const LIGHT_UNIFORMS = {
   uSunDir: { value: SUN_DIR.clone() },
   uSunColor: { value: new THREE.Color() },
   uSkyFill: { value: new THREE.Color() },
@@ -94,13 +126,42 @@ const LIGHT_UNIFORMS = {
   uFaceTint: { value: new THREE.Color() },
   uPropMul: { value: 1 },
   uPropTint: { value: new THREE.Color() },
+  /** Faint moving light from the water above. */
+  uCaustic: { value: 0 },
 };
 
 let currentLighting: CreatureLighting = 'day';
 
 export function setCreatureLighting(mode: CreatureLighting): void {
-  currentLighting = mode === 'cave' ? 'cave' : mode === 'ember' ? 'ember' : mode === 'frost' ? 'frost' : 'day';
-  if (currentLighting === 'frost') {
+  currentLighting = mode;
+  LIGHT_UNIFORMS.uCaustic.value = mode === 'archive' ? 1 : 0;
+  if (currentLighting === 'archive') {
+    LIGHT_UNIFORMS.uSunDir.value.set(-0.42, 0.84, 0.36).normalize();
+    LIGHT_UNIFORMS.uSunColor.value.setHex(0xfff0cf);
+    LIGHT_UNIFORMS.uSkyFill.value.setHex(0x6fd8d4);
+    LIGHT_UNIFORMS.uGroundBounce.value.setHex(0xffe6bc);
+    LIGHT_UNIFORMS.uRimColor.value.setHex(0xf4ffff);
+    LIGHT_UNIFORMS.uShadeMul.value = 0.93;
+    LIGHT_UNIFORMS.uFillMul.value = 0.24;
+    LIGHT_UNIFORMS.uRimMul.value = 0.8;
+    LIGHT_UNIFORMS.uFaceMul.value = 1;
+    LIGHT_UNIFORMS.uFaceTint.value.setHex(0xfffcf4);
+    LIGHT_UNIFORMS.uPropMul.value = 1.02;
+    LIGHT_UNIFORMS.uPropTint.value.setHex(0xfffaf0);
+  } else if (currentLighting === 'forest') {
+    LIGHT_UNIFORMS.uSunDir.value.set(-0.56, 0.76, 0.33).normalize();
+    LIGHT_UNIFORMS.uSunColor.value.setHex(0xeef3fa);
+    LIGHT_UNIFORMS.uSkyFill.value.setHex(0x9cc4bf);
+    LIGHT_UNIFORMS.uGroundBounce.value.setHex(0xf0a860);
+    LIGHT_UNIFORMS.uRimColor.value.setHex(0xc4e8ff);
+    LIGHT_UNIFORMS.uShadeMul.value = 1;
+    LIGHT_UNIFORMS.uFillMul.value = 0.3;
+    LIGHT_UNIFORMS.uRimMul.value = 1.3;
+    LIGHT_UNIFORMS.uFaceMul.value = 1;
+    LIGHT_UNIFORMS.uFaceTint.value.setHex(0xf6f9ff);
+    LIGHT_UNIFORMS.uPropMul.value = 1.04;
+    LIGHT_UNIFORMS.uPropTint.value.setHex(0xf2f7ff);
+  } else if (currentLighting === 'frost') {
     LIGHT_UNIFORMS.uSunDir.value.set(-0.74, 0.52, 0.42).normalize();
     LIGHT_UNIFORMS.uSunColor.value.setHex(0xffd0a4);
     LIGHT_UNIFORMS.uSkyFill.value.setHex(0xaebcff);
@@ -161,14 +222,14 @@ export function getCreatureLighting(): CreatureLighting {
 
 setCreatureLighting('day');
 
-const FOG_UNIFORMS = (): Record<string, THREE.IUniform> => ({
+export const FOG_UNIFORMS = (): Record<string, THREE.IUniform> => ({
   fogColor: { value: new THREE.Color(0xffd9b8) },
   fogDensity: { value: 0.00025 },
   fogNear: { value: 1 },
   fogFar: { value: 1000 },
 });
 
-function bindState(
+export function bindState(
   material: THREE.ShaderMaterial,
   apply: (u: Record<string, THREE.IUniform>, st: CreatureRenderState) => void
 ): void {
@@ -227,6 +288,13 @@ void main() {
     vec2 nClip = (projectionMatrix * vec4(nView, 0.0)).xy;
     float nl = length(nClip);
     vec2 dir = nl > 1e-4 ? nClip / nl : vec2(0.0, 1.0);
+#ifdef PAPER
+    // Shapes folded away to nothing leave no ink dot.
+    dir *= smoothstep(0.02, 0.2, length(skinMatrix[0].xyz));
+    // Further back in depth alone, or the widened shell slides over sheets seen at a flat angle.
+    vec4 far = projectionMatrix * vec4(mvPosition.xy, mvPosition.z * 1.022, 1.0);
+    clip.z = far.z / far.w * clip.w;
+#endif
     clip.xy += dir * uWidthPx * 2.0 / uResolution * clip.w;
   }
   gl_Position = clip;
@@ -266,6 +334,11 @@ uniform float uHeat;
 uniform float uHeatGlow;
 uniform float uQueenDress;
 uniform float uQueenFreed;
+uniform float uLord;
+uniform float uDouble;
+uniform float uReader;
+uniform float uInk;
+uniform float uCaustic;
 uniform vec3 uOutlineColor;
 uniform vec3 uOutlineGlow;
 
@@ -282,12 +355,24 @@ varying vec2 vSkinUv;
 #endif
 
 ${NOISE_GLSL}
+${CAUSTIC_GLSL}
 
 void main() {
   if (uRoll > 0.001) {
     if (uRoll >= 0.999) discard;
     float rn = fbm3(vLocalPos * 3.1 + 4.3);
     if (rn < uRoll * 1.04) discard;
+  }
+  bool lord = uLord > 0.5;
+  if (lord) {
+    // The cloak of roots frays into the mist instead of ending in a hem.
+    float ragged = fbm3(vBindPos * vec3(4.4, 1.5, 4.4) + vec3(0.0, uTime * 0.16, 0.0));
+    if (abs(vBindPos.x) < 1.14 && vBindPos.z < 0.95 && ragged > vBindPos.y * 1.15 + 0.16) discard;
+  }
+  if (uReader > 0.5) {
+    // The hem runs out into ink.
+    float ragged = fbm3(vBindPos * vec3(3.6, 1.1, 3.6) + vec3(0.0, uTime * 0.12, 0.0));
+    if (ragged > vBindPos.y * mix(1.7, 1.0, uInk) + 0.2) discard;
   }
   float edge = 1.0;
   if (uDissolve > 0.001) {
@@ -299,6 +384,7 @@ void main() {
 
   if (vOutline > 0.5) {
     vec3 ocol = mix(uOutlineColor, uOutlineGlow * 2.4, clamp(uDissolve * 3.0, 0.0, 1.0));
+    if (uDouble > 0.001) ocol = mix(ocol, vec3(0.78, 0.88, 1.0), uDouble);
     gl_FragColor = vec4(ocol, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -329,7 +415,7 @@ void main() {
   // Dark furnace armour takes a lighter tint so its plates stay readable.
   bool furnace = uHeatGlow > 0.5;
   bool queen = uQueenDress > 0.5;
-  float tint = uBlight * (furnace ? 0.3 : queen ? 0.0 : 1.0);
+  float tint = uBlight * (furnace ? 0.3 : queen || lord || uReader > 0.5 ? 0.0 : 1.0);
   float queenBody = 1.0;
   float queenPale = 0.0;
 
@@ -366,9 +452,27 @@ void main() {
     if (uCracks > 0.5) base = mix(base, mix(vec3(0.06, 0.03, 0.17), base * vec3(0.5, 0.3, 0.62), 0.45), clamp(tint, 0.0, 1.0));
   }
 
+  if (uReader > 0.5) {
+    float reach = mix(0.34, 1.45, uInk);
+    float drip = vnoise(vec3(vBindPos.x * 5.5, vBindPos.y * 0.55 + uTime * 0.28, vBindPos.z * 5.5));
+    float wet = smoothstep(0.0, 0.05, reach * (0.45 + drip) - vBindPos.y);
+    // Runs of ink from the edges of the book, from cuffs and hood.
+    float run = smoothstep(0.64, 0.7, vnoise(vec3(vBindPos.x * 7.0, vBindPos.y * 0.8 + uTime * 0.3, vBindPos.z * 7.0) + 9.0));
+    bool hand = vColor.g > 0.6 && vColor.r < 0.3;
+    wet = max(wet, run * uInk * 0.92 * (hand ? 0.0 : 1.0) * (1.0 - smoothstep(3.3, 4.5, vBindPos.y)) * (1.0 - smoothstep(0.1, 0.35, base.r) * step(2.2, vBindPos.y) * step(0.45, base.g)));
+    base = mix(base, base * vec3(0.56, 0.56, 0.74), uInk * (hand ? 0.0 : 0.75));
+    base = mix(base, vec3(0.012, 0.014, 0.05), wet);
+  }
+
   // guardian blight: glowing violet cracks crawling over the body
   float crackMask = 0.0;
-  if (uCracks > 0.5) {
+  if (lord) {
+    float grey = dot(base, vec3(0.3, 0.5, 0.2));
+    vec3 cold = mix(vec3(grey), base, 0.45) * vec3(0.46, 0.44, 0.62);
+    base = mix(base, cold, clamp(uBlight, 0.0, 1.0));
+    base = mix(base, vec3(0.03, 0.01, 0.06), crackMask * 0.9);
+    base = mix(vec3(0.018, 0.016, 0.05), base, smoothstep(0.1, 1.15, vBindPos.y + step(1.14, abs(vBindPos.x)) * 2.0));
+  } else if (uCracks > 0.5) {
     float n1 = fbm3(vBindPos * 1.35 + 3.1);
     float ridge = abs(n1 - 0.5) * 2.0;
     float n2 = vnoise(vBindPos * 4.6 + 9.0);
@@ -408,6 +512,8 @@ void main() {
   vec3 fill = mix(uGroundBounce, uSkyFill, clamp(0.5 + 0.5 * N.y, 0.0, 1.0));
   col += base * fill * uFillMul;
 
+  if (uCaustic > 0.001) col += base * uSunColor * caustic(vWorldPos, uTime) * smoothstep(0.0, 0.7, N.y) * 0.3 * uCaustic;
+
   float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.6);
   float sunSide = smoothstep(-0.25, 0.55, dot(N, normalize(L + vec3(0.0, 0.25, 0.0))));
   float rim = fres * (0.2 + 0.55 * sunSide) * uRimMul;
@@ -445,9 +551,21 @@ void main() {
     col = mix(col, hcol * hbright * hpulse, emberMask);
   }
 
+  if (uReader > 0.5 && vColor.g > 0.6 && vColor.r < 0.3) {
+    // Hands of light: brightest at their edges, as if one could see into them.
+    float inward = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 1.5);
+    vec3 sea = mix(vec3(0.07, 0.42, 0.42), vec3(0.5, 1.0, 0.86), 0.3 + 0.7 * inward);
+    col = mix(col, sea * (1.0 + 0.08 * sin(uTime * 1.7 + vBindPos.y * 5.0)), 0.78);
+  }
+
   if (uDissolve > 0.001) {
     float e = 1.0 - edge;
     col += uDissolveColor * e * 3.2;
+  }
+
+  if (uDouble > 0.001) {
+    float brim = smoothstep(0.55, 0.92, 1.0 - clamp(dot(N, V), 0.0, 1.0));
+    col = mix(col, mix(vec3(0.022, 0.022, 0.07), vec3(0.5, 0.62, 0.85), brim * 0.8), uDouble);
   }
 
   col = mix(col, uFlashColor * 1.5 + base * 0.35, clamp(uFlash, 0.0, 1.0));
@@ -467,6 +585,10 @@ export interface BodyMaterialOpts {
   cracksColor?: number;
   heatGlow?: boolean;
   queen?: boolean;
+  lord?: boolean;
+  reader?: boolean;
+  /** Built of thin flat sheets. */
+  paper?: boolean;
   /** Painted skin: colour, with glow in alpha. */
   skin?: THREE.Texture;
   outlinePx?: number;
@@ -496,6 +618,11 @@ export function createBodyMaterial(opts: BodyMaterialOpts): THREE.ShaderMaterial
     uOutlineGlow: { value: new THREE.Color(0xc9a6ff) },
     uQueenDress: { value: opts.queen ? 1 : 0 },
     uQueenFreed: { value: 0 },
+    uLord: { value: opts.lord ? 1 : 0 },
+    uDouble: { value: 0 },
+    uReader: { value: opts.reader ? 1 : 0 },
+    uInk: { value: 0 },
+    uCaustic: LIGHT_UNIFORMS.uCaustic,
     uRoll: { value: 0 },
     uWidthPx: { value: opts.outlinePx ?? 2.5 },
     uResolution: { value: new THREE.Vector2(1280, 720) },
@@ -504,7 +631,7 @@ export function createBodyMaterial(opts: BodyMaterialOpts): THREE.ShaderMaterial
   };
   const mat = new THREE.ShaderMaterial({
     uniforms,
-    defines: opts.skin ? { PAINTED: 1 } : {},
+    defines: opts.skin ? (opts.paper ? { PAINTED: 1, PAPER: 1 } : { PAINTED: 1 }) : {},
     vertexShader: BODY_VERTEX,
     fragmentShader: BODY_FRAGMENT,
     fog: true,
@@ -519,6 +646,8 @@ export function createBodyMaterial(opts: BodyMaterialOpts): THREE.ShaderMaterial
     u.uTime.value = st.time;
     u.uHeat.value = st.heat;
     u.uQueenFreed.value = st.queenFreed;
+    u.uDouble.value = st.double;
+    u.uInk.value = st.readerInk;
     (u.uOutlineColor.value as THREE.Color).copy(st.outlineColor);
     (u.uResolution.value as THREE.Vector2).set(Math.max(1, st.viewW), Math.max(1, st.viewH));
   });
@@ -703,6 +832,7 @@ uniform vec3 uFaceTint;
 uniform vec3 uFlashColor;
 uniform vec3 uBlightA;
 uniform vec3 uBlightB;
+uniform float uDouble;
 varying float vShut;
 varying vec2 vUv;
 varying vec3 vColor;
@@ -756,6 +886,7 @@ void main() {
     }
   }
   col *= uFaceMul * uFaceTint;
+  if (uDouble > 0.001) col = mix(col, vEye > 0.5 ? vec3(0.62, 0.76, 1.0) : vec3(0.022, 0.022, 0.07), uDouble);
   col = mix(col, uFlashColor * 1.4 + col * 0.3, clamp(uFlash, 0.0, 1.0));
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
@@ -775,13 +906,17 @@ export interface FaceMaterialOpts {
   lidColor?: number;
   /** Both eyes drawn on one cut-out sheet, in place of the round eye. */
   drawn?: THREE.CanvasTexture;
+  /** A round eye painted by the caller. */
+  iris?: THREE.CanvasTexture;
+  /** The eyes burn brighter with the gaze. */
+  gaze?: boolean;
 }
 
 export function createFaceMaterial(opts: FaceMaterialOpts): {
   material: THREE.ShaderMaterial;
   texture: THREE.CanvasTexture;
 } {
-  const texture = opts.drawn ?? createEyeTexture(opts.palette, opts.heavyLid ?? false);
+  const texture = opts.drawn ?? opts.iris ?? createEyeTexture(opts.palette, opts.heavyLid ?? false);
   const blightA = opts.blightA ?? [0.36, 0.12, 0.78];
   const blightB = opts.blightB ?? [0.92, 0.62, 1.0];
   const uniforms: Record<string, THREE.IUniform> = {
@@ -796,6 +931,7 @@ export function createFaceMaterial(opts: FaceMaterialOpts): {
     uHeatGlow: { value: opts.heatGlow ? 1 : 0 },
     uCrossEye: { value: 0 },
     uEyeOpen: { value: 1 },
+    uDouble: { value: 0 },
     uQueenFace: { value: opts.queen ? 1 : 0 },
     uLidColor: { value: new THREE.Color(opts.lidColor ?? 0xa9d8fb) },
     uFaceMul: LIGHT_UNIFORMS.uFaceMul,
@@ -822,6 +958,8 @@ export function createFaceMaterial(opts: FaceMaterialOpts): {
     u.uEyeOpen.value = st.eyeOpen;
     u.uHeat.value = st.heat;
     u.uCrossEye.value = opts.drawn ? 0 : st.crossEye;
+    u.uDouble.value = st.double;
+    if (opts.gaze) u.uGlow.value = (opts.glow ?? 0) + st.gaze * 1.1;
   });
   return { material: mat, texture };
 }

@@ -11,7 +11,9 @@ const require = createRequire(import.meta.url);
 const pw = require(process.env.PLAYWRIGHT_DIR ?? 'playwright');
 const base = (process.argv[2] ?? process.env.BASE ?? 'http://localhost:5191').replace(/\/+$/, '');
 const prefix = process.argv[3] ?? '.cache/keyboard-run';
-const stageQuery = ['caves', 'ember', 'frost'].includes(process.env.STAGE) ? `?stage=${process.env.STAGE}` : '';
+const stageQuery = ['caves', 'ember', 'frost', 'forest'].includes(process.env.STAGE)
+  ? `?stage=${process.env.STAGE}`
+  : '';
 
 const cache = path.join(os.homedir(), '.cache/ms-playwright');
 const dir = fs
@@ -169,8 +171,6 @@ try {
   let lastProgress = -1;
   let lastDone = false;
   let pressAt = 0;
-  let swapUsed = new Set();
-  let reactStep = -1;
   let dodgeTapAt = 0;
   while (performance.now() - tutStart < 130000) {
     const s = await state();
@@ -187,11 +187,6 @@ try {
       lastProgress = t.progress;
       lastDone = t.done;
     }
-    if (t.stepIndex !== reactStep) {
-      reactStep = t.stepIndex;
-      swapUsed = new Set();
-    }
-
     if (t.done) {
       await releaseAll();
       await sleep(90);
@@ -282,13 +277,11 @@ try {
       const d = Math.hypot(dx, dz);
       const freshMark = !!e.mark && e.markT > 0.15;
       const marked = freshMark && e.mark === h.element;
-      const candidates = [0, 1, 2].filter(
-        (i) => i !== s.activeIndex && !swapUsed.has(i) && s.heroes[i].cooldowns.swap <= 0.05
-      );
-      const swapIdx = candidates.find((i) => s.heroes[i].element !== e.mark) ?? candidates[0];
+      // Going round the team in order sets off all three pairs.
+      const next = (s.activeIndex + 1) % 3;
+      const swapIdx = s.heroes[next].cooldowns.swap <= 0.05 ? next : undefined;
       if (marked && d <= 2.55 && swapIdx !== undefined) {
         await releaseAll();
-        swapUsed.add(swapIdx);
         log(`react: swapping to hero ${swapIdx} (${s.heroes[swapIdx].element}) on ${e.mark} mark, d=${d.toFixed(2)}`);
         await page.keyboard.press(`Digit${swapIdx + 1}`);
         await sleep(250);
@@ -318,7 +311,8 @@ try {
         dz = e.z - h.z;
       const d = Math.hypot(dx, dz);
       const keys = d > 2.0 ? dirKeys(dx, dz, 0.2) : [];
-      keys.push('f');
+      // The second foe has to be weakened first.
+      keys.push(e.wavering ? 'f' : 'j');
       await setKeys(keys);
       await sleep(45);
     }

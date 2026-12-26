@@ -39,7 +39,7 @@ interface StagesSave {
 export const SAVE_KEY = 'arcane-familiars-island-save-v1';
 export const STAGES_KEY = 'arcane-familiars-island-stages-v1';
 
-export const STAGE_IDS: readonly StageId[] = ['meadow', 'caves', 'ember', 'frost'];
+export const STAGE_IDS: readonly StageId[] = ['meadow', 'caves', 'ember', 'frost', 'forest', 'archive'];
 
 export function isStageId(value: unknown): value is StageId {
   for (const id of STAGE_IDS) if (id === value) return true;

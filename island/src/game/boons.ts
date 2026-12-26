@@ -19,7 +19,9 @@ export function rollBoonChoices(
   rng: Rng,
   count = TUNING.boons.offerCount,
   team: readonly PlayableId[] = HERO_ORDER,
-  stageBoons: readonly string[] = []
+  stageBoons: readonly string[] = [],
+  /** Offers only these while there are any left. */
+  rarity?: Rarity
 ): Boon[] {
   const taken = new Set(owned);
   const result: Boon[] = [];
@@ -29,7 +31,9 @@ export function rollBoonChoices(
       (b) => !taken.has(b.id) && boonUsefulForTeam(b.id, team) && (!b.stage || stageBoons.includes(b.id))
     );
     if (pool.length === 0) break;
-    const byRarity = rarities.map((r) => pool.filter((b) => b.rarity === r)).filter((list) => list.length > 0);
+    const lists = rarities.map((r) => pool.filter((b) => b.rarity === r)).filter((list) => list.length > 0);
+    const wanted = rarity ? lists.filter((list) => list[0]!.rarity === rarity) : lists;
+    const byRarity = wanted.length > 0 ? wanted : lists;
     if (byRarity.length === 0) break;
     const weights = byRarity.map((list) => TUNING.boons.rarityWeight[list[0].rarity]);
     const chosenRarity = pickWeighted(byRarity, weights, rng);
@@ -68,7 +72,15 @@ export type BoonFlag =
   | 'curlingStone'
   | 'avalanche'
   | 'deepFreeze'
-  | 'coldSnap';
+  | 'coldSnap'
+  | 'longDusk'
+  | 'mothSwarm'
+  | 'patientPaws'
+  | 'nightWalker'
+  | 'boldInk'
+  | 'footnote'
+  | 'rhyme'
+  | 'authorsHand';
 
 export function hasBoon(boons: ReadonlySet<string>, id: BoonFlag): boolean {
   return boons.has(id);

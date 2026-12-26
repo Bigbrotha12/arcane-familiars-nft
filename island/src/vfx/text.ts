@@ -13,7 +13,8 @@ export type NumberStyle =
   | 'allyZephyrPip'
   | 'allyHoneyguard'
   | 'note'
-  | 'perfect';
+  | 'perfect'
+  | 'ambush';
 
 const CHARSET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ!?+-%.,:x/^_';
 const COLS = 8;
@@ -94,6 +95,8 @@ interface StyleDef {
   driftSide: number;
   fillA: RGB;
   fillB: RGB;
+  /** Outline; the common dark ink when absent. */
+  ink?: RGB;
 }
 
 const STYLES: Record<NumberStyle, StyleDef> = {
@@ -205,7 +208,19 @@ const STYLES: Record<NumberStyle, StyleDef> = {
     fillA: hexLin(0xfff8d8),
     fillB: hexLin(0xffc23d),
   },
+  ambush: {
+    size: 0.088,
+    life: 1.05,
+    pop: 1.55,
+    driftUp: 1.2,
+    driftSide: 0.2,
+    fillA: hexLin(0xffffff),
+    fillB: hexLin(0xb9c6e6),
+    ink: hexLin(0x1f1a5c),
+  },
 };
+
+const COMMON_INK: RGB = [PAL.ink[0] * 1.05, PAL.ink[1] * 1.05, PAL.ink[2] * 1.05];
 
 function s2l(v: number): number {
   return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
@@ -235,6 +250,7 @@ interface TextItem {
   driftX: number;
   fillA: RGB;
   fillB: RGB;
+  ink: RGB;
   rainbow: boolean;
 }
 
@@ -255,6 +271,7 @@ function makeItem(): TextItem {
     driftX: 0,
     fillA: PAL.cream,
     fillB: PAL.cream,
+    ink: COMMON_INK,
     rainbow: false,
   };
 }
@@ -474,6 +491,7 @@ export class DamageText {
     item.driftX = reaction ? 0.1 : (Math.random() - 0.5) * 2 * def.driftSide;
     item.fillA = def.fillA;
     item.fillB = def.fillB;
+    item.ink = def.ink ?? COMMON_INK;
     item.rainbow = false;
     if (reaction) {
       const t = raw;
@@ -623,9 +641,9 @@ export class DamageText {
         colB[o3] = b[0];
         colB[o3 + 1] = b[1];
         colB[o3 + 2] = b[2];
-        ink[o3] = PAL.ink[0] * 1.05;
-        ink[o3 + 1] = PAL.ink[1] * 1.05;
-        ink[o3 + 2] = PAL.ink[2] * 1.05;
+        ink[o3] = item.ink[0];
+        ink[o3 + 1] = item.ink[1];
+        ink[o3 + 2] = item.ink[2];
         this.glyphCursor++;
         vc++;
       }

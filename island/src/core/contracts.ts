@@ -10,7 +10,7 @@ export const ELEMENT_COLOR: Record<Element, number> = {
 };
 
 export type HeroId = 'cinderKit' | 'cometPup' | 'rippleDrake';
-export type StageId = 'meadow' | 'caves' | 'ember' | 'frost';
+export type StageId = 'meadow' | 'caves' | 'ember' | 'frost' | 'forest' | 'archive';
 export type WildId =
   | 'fernhop'
   | 'zephyrPip'
@@ -23,8 +23,14 @@ export type WildId =
   | 'kettletoad'
   | 'glinthare'
   | 'hushowl'
-  | 'mammoss';
-export type BossId = 'meadowGuardian' | 'caveWarden' | 'emberTitan' | 'frostQueen';
+  | 'mammoss'
+  | 'duskpaw'
+  | 'lunadust'
+  | 'briarfang'
+  | 'quillcoil'
+  | 'glyphstone'
+  | 'foldwing';
+export type BossId = 'meadowGuardian' | 'caveWarden' | 'emberTitan' | 'frostQueen' | 'moonthief' | 'reader';
 /** Anyone who can be on the team: the starters, plus wild familiars once tamed. */
 export type PlayableId = HeroId | WildId;
 export type CreatureId = PlayableId | BossId;
@@ -125,6 +131,12 @@ export interface WorldView {
   setIsletBloom(islet: number, amount: number): void;
   /** Wind across the stage for snow, flags and plants: a unit direction, strength 0..1. Only stages with weather have it. */
   setWind?(dirX: number, dirZ: number, strength: number): void;
+  /** 0 = no moon in the sky, 1 = full moon and silver light. Only the forest has it. */
+  setMoon?(amount: number): void;
+  /** Water over an islet's floor: 0 = dry, 1 = ankle-deep. Only the archive has it. */
+  setTide?(islet: number, level: number): void;
+  /** The sun reaches the bottom of the sea, at the end of the journey. Only the archive has it. */
+  setDawn?(amount: number): void;
   update(dt: number, focus: Vector3): void;
 }
 
@@ -160,7 +172,12 @@ export type VfxName =
   | 'iceShatter' // a block bursts into chunks and glitter
   | 'glassBurst' // hardened lava bursts, splinters skim out to its reach
   | 'glassShard' // splinters fly along `dir` over `radius` metres and strike the position
-  | 'snowPuff'; // soft powder kicked up by slides, dives and landings
+  | 'snowPuff' // soft powder kicked up by slides, dives and landings
+  | 'shadeBurst' // a shade bursts into moths and leaves
+  | 'briarBurst' // thorny vines shoot out of the ground
+  | 'moonDust' // silver dust drifting down over a circle
+  | 'inkSplash' // a glossy splash of ink
+  | 'pageBurst'; // loose pages whirl up
 
 export interface VfxOptions {
   dir?: number;
@@ -195,13 +212,26 @@ export interface VfxSystem {
   damageNumber(
     position: Vector3,
     text: string,
-    style: 'normal' | 'crit' | 'strong' | 'soft' | 'reaction' | 'heal' | 'hurt'
+    style: 'normal' | 'crit' | 'strong' | 'soft' | 'reaction' | 'heal' | 'hurt' | 'ambush'
   ): void;
   update(dt: number, camera: PerspectiveCamera): void;
 }
 
 export type Mood =
-  'title' | 'meadow' | 'boss' | 'victory' | 'caves' | 'cavesBoss' | 'ember' | 'emberBoss' | 'frost' | 'frostBoss';
+  | 'title'
+  | 'meadow'
+  | 'boss'
+  | 'victory'
+  | 'caves'
+  | 'cavesBoss'
+  | 'ember'
+  | 'emberBoss'
+  | 'frost'
+  | 'frostBoss'
+  | 'forest'
+  | 'forestBoss'
+  | 'archive'
+  | 'archiveBoss';
 
 export interface Stage {
   readonly renderer: WebGLRenderer;
@@ -282,8 +312,26 @@ export type SfxName =
   | 'sweep' // three or more bowled over
   | 'windSigh' // the Queen's breath, long and soft
   | 'owlDive'
-  | 'snowRoll';
-export type MusicState = 'title' | 'explore' | 'battle' | 'boss' | 'victory' | 'defeat' | 'none';
+  | 'snowRoll'
+  | 'shadeOpen' // a hush, leaves folding over
+  | 'hide' // stepping into the dark
+  | 'eyesOpen' // the ambush is at full strength
+  | 'ambush' // the strike out of the dark
+  | 'gaze' // the pale light fixes on a spot
+  | 'briar' // vines burst from the ground
+  | 'howl'
+  | 'moonFall' // the moon is knocked out of the horns
+  | 'wordWrite' // a word on the page; three variants rising in pitch
+  | 'spellCast'
+  | 'wordWipe'
+  | 'strikeOut' // one of the Reader's words is crossed out
+  | 'wordRead' // the Reader's sleepy murmur
+  | 'tideBell'
+  | 'tideRise'
+  | 'paperFold'
+  | 'tabletStamp'
+  | 'guardianAnswer';
+export type MusicState = 'title' | 'explore' | 'battle' | 'boss' | 'victory' | 'defeat' | 'ending' | 'none';
 
 /** Explore, battle and boss tracks plus ambience of one stage. */
 export type MusicSet = StageId;
@@ -291,7 +339,8 @@ export type MusicSet = StageId;
 export interface AudioSystem {
   /** Call from a user gesture. */
   unlock(): Promise<void>;
-  play(name: SfxName, options?: { x?: number; z?: number; gain?: number; pitch?: number }): void;
+  /** `variant` picks one file of the sound instead of a random one. */
+  play(name: SfxName, options?: { x?: number; z?: number; gain?: number; pitch?: number; variant?: number }): void;
   /** Stops a looping sfx such as tameLoop. */
   stop(name: SfxName): void;
   setMusic(state: MusicState): void;
@@ -357,6 +406,8 @@ export interface HudState {
     maxHp: number;
     phase: number;
     portrait: string;
+    /** Words the Reader is reading aloud. */
+    reading?: { words: { word: Element; struck: boolean; spoken: boolean }[]; next01: number } | null;
     /** Armour pips, when the boss has any. */
     plates?: { left: number; total: number };
   } | null;
@@ -368,6 +419,27 @@ export interface HudState {
     charge: number;
     /** Goes up by one with every resonance. */
     rang: number;
+  } | null;
+  /** The page of the archive, or null in stages without words. */
+  page?: {
+    /** Up to three words, oldest first. */
+    words: readonly Element[];
+    /** Goes up by one with every word, spell and wipe. */
+    seq: number;
+    /** The spell that would be cast if the active familiar wrote the last word now; null with fewer than two words. */
+    next: Element | null;
+    /** 1 plus 0.25 per matching earlier word. */
+    strength: number;
+  } | null;
+  /** Hiding in the forest, or null in stages without shade. */
+  shade?: {
+    hidden: boolean;
+    /** 0..1, how far the eyes are open; 1 is an ambush at full strength. */
+    charge: number;
+    /** 0..1 of the hiding time left. */
+    left: number;
+    /** 0..1 of the time until you can hide again. */
+    lockout: number;
   } | null;
   tamePrompt: {
     name: string;
@@ -388,6 +460,8 @@ export interface HudState {
     targeted: boolean;
     /** Frost marks, 0..3; three freeze. Absent in stages without frost. */
     frost?: number;
+    /** Lost sight of the hero and is looking for it. */
+    lost?: boolean;
   }[];
   /** Newest ally, kept for older consumers; `allies` carries the full list. */
   assist: { id: WildId; name: string } | null;

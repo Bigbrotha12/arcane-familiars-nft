@@ -22,6 +22,21 @@ import {
   frostWouldWaverFrozen,
   isFrostWild,
 } from './frost/bot-frost.ts';
+import {
+  forestBriarThreat,
+  forestCurioAllowed,
+  forestPlan,
+  forestSteer,
+  forestSteeredX,
+  forestSteeredZ,
+  forestUpdatePlan,
+  forestWalksOut,
+  forestWildThreat,
+  isForestWild,
+  moonthiefThreat,
+} from './forest/bot-forest.ts';
+import type { ForestThreatOut } from './forest/bot-forest.ts';
+import type { MoonthiefBoss } from './forest/moonthief.ts';
 import { nextHitHeavy } from './frost/blocks.ts';
 import {
   emberBlocksRegularAbility,
@@ -45,6 +60,7 @@ import {
 const caveThreatScratch: CaveThreatOut = { time: Infinity, dirX: 0, dirZ: 1, sub: 0 };
 const emberThreatScratch: EmberThreatOut = { time: Infinity, dirX: 0, dirZ: 1, sub: 0 };
 const frostThreatScratch: FrostThreatOut = { time: Infinity, dirX: 0, dirZ: 1, sub: 0 };
+const forestThreatScratch: ForestThreatOut = { time: Infinity, dirX: 0, dirZ: 1, sub: 0 };
 const crystalScratch: CrystalTargetOut = { x: 0, z: 0 };
 
 const CURIO_USE_RANGE = 2.0;
@@ -182,6 +198,15 @@ function evaluateThreats(game: Game, hero: HeroState, bot: BotState): void {
       }
       continue;
     }
+    if (e.wild === 'moonthief' || isForestWild(e)) {
+      const hit =
+        e.wild === 'moonthief'
+          ? moonthiefThreat(e as MoonthiefBoss, hero, forestThreatScratch)
+          : forestWildThreat(e, hero, forestThreatScratch);
+      const f = forestThreatScratch;
+      if (hit) addThreat(bot, f.time, f.dirX, f.dirZ, f.sub ? `${keyBase}:${f.sub}` : keyBase);
+      continue;
+    }
     if (isCaveEnemy(e)) {
       if (caveThreatForEnemy(game, e, hero, caveThreatScratch)) {
         const key = caveThreatScratch.sub ? `${keyBase}:${caveThreatScratch.sub}` : keyBase;
@@ -312,6 +337,10 @@ function evaluateThreats(game: Game, hero: HeroState, bot: BotState): void {
       }
     }
   }
+  if (game.stageDef.id === 'forest' && forestBriarThreat(game, hero, forestThreatScratch)) {
+    const f = forestThreatScratch;
+    addThreat(bot, f.time, f.dirX, f.dirZ, `briar:${f.sub}`);
+  }
   // incoming enemy projectiles
   for (const p of game.projectiles) {
     if (p.owner !== 'enemy' || p.dead) continue;
@@ -355,6 +384,7 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
   if (hero.down) return;
   const ember = game.stageDef.id === 'ember';
   const frost = game.stageDef.id === 'frost';
+  const forest = game.stageDef.id === 'forest';
   bot.swapHoldT = Math.max(0, bot.swapHoldT - dt);
   bot.aimErrorT -= dt;
   if (bot.aimErrorT <= 0) {
@@ -472,6 +502,7 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
   const threat = bot.tempThreat;
   let dodgingNow = false;
   let braceForDodge = false;
+  let walkOut = false;
   if (threat.time < Infinity) {
     const key = threat.key;
     let decision = bot.decisions.get(key);
@@ -490,6 +521,7 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
     const sinceSeen = game.time - seen;
     const reacting = sinceSeen >= bot.reactionTime;
     if (threat.time <= 0.8) braceForDodge = true;
+    if (forest && decision === 'dodge' && reacting && !key.startsWith('proj')) walkOut = forestWalksOut(bot, key);
     if (decision === 'dodge' && reacting) {
       if (threat.time <= bot.dodgeLead) {
         if (canDodge(hero)) {
@@ -520,6 +552,11 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
     frostUpdatePlan(game, hero, bot, bot.autoAim, !dodgingNow, taming);
   }
 
+  if (forest) {
+    forestUpdatePlan(game, hero, bot, dt, taming);
+    if (forestPlan.prey && !taming) target = forestPlan.prey;
+  }
+
   // swap logic
   let desiredSwap = -1;
   const canSwapNow = !hero.dodgeActive && hero.leapDur <= 0 && hero.dashT <= 0 && hero.castKind === null;
@@ -537,6 +574,7 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
       bot.swapHoldT = TUNING.bot.swapInterval;
     } else if (
       !(frost && frostPlan.active && frostPlan.noSwap) &&
+      !(forest && forestPlan.noSwap) &&
       !(
         ember &&
         (emberPlan.active ||
@@ -640,7 +678,9 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
       ? emberCurioAllowed(game, curio.kind)
       : frost
         ? frostCurioAllowed(game, curio.kind)
-        : curio.kind === 'nest' || game.heroes.every((h) => !h.down && h.hp > CURIO_POOL_MIN_HP);
+        : forest
+          ? forestCurioAllowed(game, curio.kind)
+          : curio.kind === 'nest' || game.heroes.every((h) => !h.down && h.hp > CURIO_POOL_MIN_HP);
     if (allowed) {
       const dx = curio.x - hero.x;
       const dz = curio.z - hero.z;
@@ -688,6 +728,9 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
   } else if (frost && frostPlan.active) {
     moveX = frostPlan.moveX;
     moveZ = frostPlan.moveZ;
+  } else if (forest && forestPlan.active) {
+    moveX = forestPlan.moveX;
+    moveZ = forestPlan.moveZ;
   } else if (curioWalking || curioHold) {
     // walking to a curio, or holding the tame button on it
   } else if (crystalWalking) {
@@ -739,7 +782,10 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
             : pdef.preferredRange + 0.45;
       const inMeleeRange = d <= atkRange + target.radius * 0.5;
       const aggro = hero.hp > hero.maxHp * 0.12;
-      if (inMeleeRange && aggro && frame.pickHero < 0 && !braceForDodge) frame.attackHeld = true;
+      if (inMeleeRange && aggro && frame.pickHero < 0 && !braceForDodge) {
+        frame.attackHeld = true;
+        if (forest && forestPlan.press) frame.attackPressed = true;
+      }
       // abilities read their own useful triggers from the ability definitions
       const cdQ = hero.cooldowns.q;
       const cdE = hero.cooldowns.e;
@@ -771,7 +817,9 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
               : !!eDef.botUse?.(botCtx));
         const qGuard = ember && qDef.id === 'cinderCloak';
         const eGuard =
-          (ember || frost) && (eDef.id === 'basaltHide' || eDef.id === 'royalGuard' || eDef.id === 'starGuard');
+          eDef.id === 'nineLives' ||
+          eDef.id === 'foldAway' ||
+          ((ember || frost) && (eDef.id === 'basaltHide' || eDef.id === 'royalGuard' || eDef.id === 'starGuard'));
         if (cdQ <= 0 && qUse && (!braceForDodge || qGuard)) frame.qPressed = true;
         if (cdE <= 0 && eUse && (!braceForDodge || eGuard)) frame.ePressed = true;
       }
@@ -907,6 +955,16 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
         moveX /= l;
         moveZ /= l;
       }
+    }
+  }
+  if (forest && !dodgingNow) {
+    if (walkOut) {
+      moveX = threat.dirX;
+      moveZ = threat.dirZ;
+    } else if (game.islet > 0) {
+      forestSteer(game, hero, bot, dt, moveX, moveZ);
+      moveX = forestSteeredX();
+      moveZ = forestSteeredZ();
     }
   }
   frame.moveX = moveX;

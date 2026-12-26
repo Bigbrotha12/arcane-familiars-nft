@@ -17,17 +17,9 @@ import type {
 import { createUi } from '../ui/index.ts';
 import { LESSON_ORDER } from '../ui/lessons.ts';
 import { CANONICAL_COMBOS } from '../ui/combo-logic.ts';
-import {
-  CAVE_WILD_ORDER,
-  EMBER_WILD_ORDER,
-  FROST_WILD_ORDER,
-  MEADOW_WILD_ORDER,
-  PLAYABLES,
-  PLAYABLE_ORDER,
-  STARTER_ORDER,
-  WILD_ORDER,
-} from '../ui/data.ts';
-import { isStageId } from '../game/save.ts';
+import { PLAYABLES, PLAYABLE_ORDER, STAGE_WILD_ORDERS, STARTER_ORDER, WILD_ORDER } from '../ui/data.ts';
+import { STAGE_IDS, isStageId } from '../game/save.ts';
+import { stageDisplayName } from '../ui/stage-meta.ts';
 
 const root = document.getElementById('ui-root');
 if (!root) throw new Error('missing #ui-root');
@@ -76,10 +68,7 @@ function parseWildList(value: string): WildId[] {
   const raw = value.trim();
   if (raw === 'none' || raw === '') return [];
   if (raw === 'all' || raw === 'every') return [...WILD_ORDER];
-  if (raw === 'meadow') return [...MEADOW_WILD_ORDER];
-  if (raw === 'caves') return [...CAVE_WILD_ORDER];
-  if (raw === 'ember') return [...EMBER_WILD_ORDER];
-  if (raw === 'frost') return [...FROST_WILD_ORDER];
+  if (isStageId(raw)) return [...STAGE_WILD_ORDERS[raw]];
   return raw
     .split(',')
     .map((s) => s.trim())
@@ -521,7 +510,7 @@ if (screen === 'gate') {
       unlocked: true,
       bestSeconds: 521,
       found: ['fernhop', 'zephyrPip'],
-      wilds: [...MEADOW_WILD_ORDER],
+      wilds: [...STAGE_WILD_ORDERS.meadow],
     },
     {
       id: 'caves',
@@ -529,29 +518,21 @@ if (screen === 'gate') {
       unlocked: !lockedCaves,
       bestSeconds: lockedCaves || params.get('noBest') === '1' ? null : 612,
       found: ['driftshell'],
-      wilds: [...CAVE_WILD_ORDER],
+      wilds: [...STAGE_WILD_ORDERS.caves],
     },
   ];
   const currentRaw = params.get('current');
   const cur: StageId = isStageId(currentRaw) ? currentRaw : 'meadow';
-  if (params.get('ember') === '1' || cur === 'ember') {
+  for (const id of STAGE_IDS) {
+    if (id === 'meadow' || id === 'caves') continue;
+    if (params.get(id) !== '1' && cur !== id) continue;
     cards.push({
-      id: 'ember',
-      name: 'Ember Hollow',
+      id,
+      name: stageDisplayName(id),
       unlocked: true,
       bestSeconds: null,
       found: [],
-      wilds: [...EMBER_WILD_ORDER],
-    });
-  }
-  if (params.get('frost') === '1' || cur === 'frost') {
-    cards.push({
-      id: 'frost',
-      name: 'Frostpeak Summit',
-      unlocked: true,
-      bestSeconds: null,
-      found: [],
-      wilds: [...FROST_WILD_ORDER],
+      wilds: [...STAGE_WILD_ORDERS[id]],
     });
   }
   w.__mapCards = cards;

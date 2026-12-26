@@ -28,7 +28,7 @@ setTimeout(() => {
   process.exit(2);
 }, 85000).unref();
 const errors = [];
-const stageLead = ['caves', 'ember', 'frost'].includes(process.env.STAGE) ? `stage=${process.env.STAGE}` : '';
+const stageLead = ['caves', 'ember', 'frost', 'forest'].includes(process.env.STAGE) ? `stage=${process.env.STAGE}` : '';
 const withStage = (q) => `index.html?${[stageLead, q].filter(Boolean).join('&')}`;
 const t0 = Date.now();
 async function part(run) {
@@ -130,7 +130,7 @@ const wildTeam = async ({ page, id, snap, ok, KEY, gate, start, seed }) => {
   await page.keyboard.press('Enter');
   await id('team-start').waitFor({ state: 'visible', timeout: 8000 });
   await page.waitForTimeout(500);
-  for (const key of ['ArrowLeft', 'ArrowLeft', 'ArrowLeft']) {
+  for (const key of ['ArrowLeft', 'ArrowDown']) {
     await page.keyboard.press(key);
     await page.waitForTimeout(80);
   }

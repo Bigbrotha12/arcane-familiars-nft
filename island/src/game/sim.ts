@@ -65,14 +65,20 @@ import { clearEmberKitState, createEmberKitState, emberKitStep } from './ember/k
 import type { EmberKitState } from './ember/kits.ts';
 import { clearFrostKitState, createFrostKitState, frostKitStep } from './frost/kits.ts';
 import type { FrostKitState } from './frost/kits.ts';
+import { clearForestKitState, createForestKitState, forestKitStep } from './forest/kits.ts';
+import type { ForestKitState } from './forest/kits.ts';
+import { archiveGuardFactor, archiveKitStep, clearArchiveKitState, createArchiveKitState } from './archive/kits.ts';
+import type { ArchiveKitState } from './archive/kits.ts';
+import { createSenses, resetSenses, tickSenses } from './senses.ts';
+import type { Senses } from './senses.ts';
 import { MEADOW } from './stages/meadow.ts';
-import type { AimProp, HitInfo, StageDef, StageRule } from './stages/types.ts';
+import type { AimProp, CastKind, HitInfo, StageDef, StageRule } from './stages/types.ts';
 import { Director } from './director.ts';
 import { HitStopBudget, ImpactAccumulator } from './impact.ts';
 import type { Tutorial } from './tutorial.ts';
 import type { Buffers, PressLatch } from './heroes.ts';
 import { REACTION_NAMES } from './tuning.ts';
-import type { ComboId, ReactionKind } from './tuning.ts';
+import type { AbilityId, ComboId, ReactionKind } from './tuning.ts';
 
 export interface SpawnProjectileParams {
   kind: ProjectileState['kind'];
@@ -95,7 +101,11 @@ export interface SpawnProjectileParams {
   heavy?: boolean;
   castId?: number;
   ability?: boolean;
+  returns?: boolean;
 }
+
+/** Seconds a returning shot has to reach the hero again. */
+const RETURN_TIME = 1.5;
 
 export class Game {
   seed: number;
@@ -206,6 +216,12 @@ export class Game {
   perfectDodges = 0;
   healSfxCd = 0;
   castSeq = 0;
+  /** The last ability a hero used; what Quillcoil casts is left out, since its Rewrite repeats the others. */
+  lastAbility: { heroIndex: number; id: AbilityId } | null = null;
+  /** Strength of single casts by castId; a cast that is not in here has full strength. */
+  readonly castPower = new Map<number, number>();
+  /** Casts whose hits, marks and areas carry another element than their ability's own. */
+  readonly castElement = new Map<number, Element>();
   starGuardCastId = 0;
   /** Refilled for every hero shot each step; rules must copy what they keep. */
   private readonly shotHit: HitInfo = {
@@ -242,6 +258,9 @@ export class Game {
   kits: KitState;
   emberKits: EmberKitState;
   frostKits: FrostKitState;
+  forestKits: ForestKitState;
+  archiveKits: ArchiveKitState;
+  readonly senses: Senses = createSenses();
 
   constructor(
     deps: SimDeps,
@@ -265,6 +284,8 @@ export class Game {
     this.kits = createKitState();
     this.emberKits = createEmberKitState();
     this.frostKits = createFrostKitState();
+    this.forestKits = createForestKitState();
+    this.archiveKits = createArchiveKitState();
     this.resetRun(seed);
   }
 
@@ -296,6 +317,9 @@ export class Game {
     clearKitState(this);
     clearEmberKitState(this);
     clearFrostKitState(this);
+    clearForestKitState(this);
+    clearArchiveKitState(this);
+    resetSenses(this);
     this.activeIndex = 0;
     this.assists = [];
     this.enemies = [];
@@ -368,6 +392,9 @@ export class Game {
     this.perfectDodges = 0;
     this.healSfxCd = 0;
     this.castSeq = 0;
+    this.lastAbility = null;
+    this.castPower.clear();
+    this.castElement.clear();
     this.starGuardCastId = 0;
     this.tameTarget = null;
     if (this.tameLoopActive) {
@@ -379,7 +406,7 @@ export class Game {
     this.reactionLabelT = { steam: -99, prism: -99, solar: -99, gale: -99, bloom: -99 };
     clearInputFrame(this.frame);
     this.nextId = 1;
-    this.abilityTelegraph = null;
+    this.endAbilityTelegraph();
     this.setIsletGeometry(0);
     this.initCrystals();
     this.rule?.reset(this);
@@ -392,6 +419,9 @@ export class Game {
     clearKitState(this);
     clearEmberKitState(this);
     clearFrostKitState(this);
+    clearForestKitState(this);
+    clearArchiveKitState(this);
+    resetSenses(this);
     if (this.abilityTelegraph) {
       this.abilityTelegraph.destroy();
       this.abilityTelegraph = null;
@@ -440,9 +470,15 @@ export class Game {
   }
 
   beginCast(hero: HeroState): number {
-    this.castSeq++;
-    hero.castId = this.castSeq;
-    return this.castSeq;
+    hero.castId = this.newCast(hero, 'ability');
+    return hero.castId;
+  }
+
+  /** The number of a new attack, ability or swap-in strike; all its hits carry it. */
+  newCast(hero: HeroState, kind: CastKind): number {
+    const castId = ++this.castSeq;
+    this.rule?.onHeroCast?.(this, hero, castId, kind);
+    return castId;
   }
 
   setActiveHero(index: number, quiet: boolean, auto: boolean): void {
@@ -680,8 +716,10 @@ export class Game {
     this.igniteFire(x, z, r);
   }
 
-  igniteFire(x: number, z: number, r: number): void {
-    this.world.ignite(x, z, r);
+  /** A cast written in ink wets the ground its ability would have set on fire. */
+  igniteFire(x: number, z: number, r: number, castId = 0): void {
+    if (this.castElement.get(castId) === 'water') this.soak(x, z, r);
+    else this.world.ignite(x, z, r);
   }
 
   triggerSteam(x: number, z: number, radius: number, quiet = false): void {
@@ -693,19 +731,30 @@ export class Game {
     this.rule?.onSoak?.(this, x, z, r);
   }
 
-  abilityArea(x: number, z: number, radius: number, element: Element): void {
-    this.rule?.onAbility?.(this, x, z, radius, element);
+  /** Strength of a cast: 1 unless something set another. */
+  powerOf(castId: number): number {
+    return this.castPower.get(castId) ?? 1;
+  }
+
+  abilityArea(x: number, z: number, radius: number, element: Element, castId = 0): void {
+    this.rule?.onAbility?.(this, x, z, radius, this.castElement.get(castId) ?? element);
+  }
+
+  /** The area of an ability that strikes nothing when cast. Ember's lava never answered to these and still does not. */
+  quietAbilityArea(x: number, z: number, radius: number, element: Element, castId = 0): void {
+    if (this.stageDef.id !== 'ember') this.abilityArea(x, z, radius, element, castId);
   }
 
   addPuddle(x: number, z: number, r: number, _dur = 0, _source = 'water'): void {
     this.soak(x, z, r);
   }
 
-  addHealPool(x: number, z: number, r: number, dur: number, healPerSec: number): void {
-    this.pools.push({ x, z, r, t: 0, dur, tick: 0, healPerSec });
+  addHealPool(x: number, z: number, r: number, dur: number, healPerSec: number, castId = 0): void {
+    this.pools.push({ x, z, r, t: 0, dur, tick: 0, healPerSec: healPerSec * this.powerOf(castId) });
   }
 
-  electrifyAt(x: number, z: number, r: number, _dur = 3): boolean {
+  electrifyAt(x: number, z: number, r: number, _dur = 3, castId = 0): boolean {
+    if (this.castElement.has(castId)) return false;
     const any = this.world.electrify(x, z, r);
     if (any) {
       this.vfx.burst('lightBurst', { x, y: this.world.heightAt(x, z) + 0.3, z } as never, {
@@ -888,7 +937,7 @@ export class Game {
     const state: ProjectileState = {
       id: this.nextId++,
       kind: p.kind,
-      element: p.element,
+      element: this.castElement.get(p.castId ?? 0) ?? p.element,
       owner: p.owner,
       source: p.source,
       x: p.x,
@@ -917,8 +966,10 @@ export class Game {
       heavy: p.heavy ?? false,
       castId: p.castId ?? 0,
       ability: p.ability ?? false,
+      returns: p.returns ?? false,
+      returning: false,
     };
-    const view: ProjectileView = this.vfx.projectile(p.element, p.radius);
+    const view: ProjectileView = this.vfx.projectile(state.element, p.radius);
     view.setPosition(p.x, p.y, p.z);
     state.view = view;
     this.projectiles.push(state);
@@ -1098,6 +1149,10 @@ export class Game {
       clearKitState(this);
       clearEmberKitState(this);
       clearFrostKitState(this);
+      clearForestKitState(this);
+      clearArchiveKitState(this);
+      this.endAbilityTelegraph();
+      resetSenses(this);
       return;
     }
     kitStepPre(this, dt);
@@ -1160,7 +1215,10 @@ export class Game {
     this.tameTarget = null;
     updateActiveHero(this, this.frame, dt);
     emberKitStep(this, dt);
+    tickSenses(this, dt);
     frostKitStep(this, dt);
+    forestKitStep(this, dt);
+    archiveKitStep(this, dt);
     this.director.update(this, dt);
     updateEnemies(this, dt);
     updateAssists(this, dt);
@@ -1187,6 +1245,10 @@ export class Game {
       clearKitState(this);
       clearEmberKitState(this);
       clearFrostKitState(this);
+      clearForestKitState(this);
+      clearArchiveKitState(this);
+      this.endAbilityTelegraph();
+      resetSenses(this);
       return;
     }
     kitStepPost(this, dt);
@@ -1213,7 +1275,11 @@ export class Game {
         continue;
       }
       p.t += dt;
-      if (p.t >= p.maxT) {
+      if (p.t >= p.maxT && !this.turnBack(p)) {
+        this.removeProjectile(p, i, false);
+        continue;
+      }
+      if (p.returning && !this.steerBack(p)) {
         this.removeProjectile(p, i, false);
         continue;
       }
@@ -1266,7 +1332,11 @@ export class Game {
       p.z += p.vz * dt;
       p.y = this.world.heightAt(p.x, p.z) + (p.kind === 'bossPetal' ? 1.1 : 0.9);
       if (!this.world.isWalkable(p.x, p.z) || (this.arenaLocked && !this.withinArena(p.x, p.z, 0.1))) {
-        this.removeProjectile(p, i, false);
+        if (p.returns) {
+          p.x = p.prevX;
+          p.z = p.prevZ;
+        }
+        if (!this.turnBack(p)) this.removeProjectile(p, i, false);
         continue;
       }
       if (p.owner === 'hero' && p.element === 'light') {
@@ -1356,6 +1426,7 @@ export class Game {
               const style = allyDamageStyle(wild);
               showDamageNumber(this, new Vector3(e.x, e.y + e.height + 0.35, e.z), `${Math.round(dealt)}`, style);
             }
+            if (p.returns) continue;
             hit = true;
             break;
           }
@@ -1377,7 +1448,7 @@ export class Game {
             // Star Guard reflects projectiles
             p.owner = 'hero';
             p.source = 'starGuard';
-            p.element = 'light';
+            p.element = this.castElement.get(this.starGuardCastId) ?? 'light';
             p.damage =
               p.kind === 'bossPetal'
                 ? TUNING.abilities.starGuard.reflectDamage * 0.7
@@ -1422,6 +1493,28 @@ export class Game {
         }
       }
     }
+  }
+
+  /** Sends a returning shot home at the end of its way out; false when it does not return or already is. */
+  private turnBack(p: ProjectileState): boolean {
+    if (!p.returns || p.returning) return false;
+    p.returning = true;
+    p.t = 0;
+    p.maxT = RETURN_TIME;
+    p.homing = 0;
+    p.hitIds.clear();
+    return this.steerBack(p);
+  }
+
+  private steerBack(p: ProjectileState): boolean {
+    const h = this.activeHero();
+    const dx = h.x - p.x;
+    const dz = h.z - p.z;
+    const d = Math.hypot(dx, dz);
+    if (h.down || d <= h.radius + p.radius) return false;
+    p.vx = (dx / d) * p.speed;
+    p.vz = (dz / d) * p.speed;
+    return true;
   }
 
   private removeProjectile(p: ProjectileState, index: number, burst: boolean): void {
@@ -1621,7 +1714,7 @@ export class Game {
     if (!h.down && !this.god && !this.noHeroDown) {
       const surf = this.world.sampleSurface(h.x, h.z);
       if (surf.burning > TUNING.surface.burningThreshold) {
-        const dmg = fireHit / 3;
+        const dmg = (fireHit / 3) * archiveGuardFactor(this, h);
         const absorbed = absorbHeroDamage(this, h, dmg);
         const taken = dmg - absorbed;
         h.hp -= taken;
@@ -1666,7 +1759,7 @@ export class Game {
         }
       }
       const halfW = w.width * 0.5;
-      this.abilityArea(w.x, w.z, halfW, 'water');
+      this.abilityArea(w.x, w.z, halfW, 'water', w.castId);
       if (w.phase === 'push') {
         for (const c of this.crystals) {
           if (c.alive && dist(c.x, c.z, w.x, w.z) <= halfW + c.radius) {
@@ -1754,7 +1847,7 @@ export class Game {
         0.55
       );
       if (s.friendly) {
-        this.abilityArea(s.x, s.z, s.radius, s.element);
+        this.abilityArea(s.x, s.z, s.radius, s.element, s.castId);
         const sHit: HitInfo = {
           heroHit: true,
           heavy: true,
@@ -1806,7 +1899,7 @@ export class Game {
         0.7
       );
       this.shake(0.2);
-      this.abilityArea(d.x, d.z, d.radius, d.element);
+      this.abilityArea(d.x, d.z, d.radius, d.element, d.castId);
       const dHit: HitInfo = {
         heroHit: true,
         heavy: true,
@@ -1898,7 +1991,7 @@ export class Game {
         const py = this.world.heightAt(t.x, t.z);
         this.vfx.burst('windBurst', { x: t.x, y: py + 0.45, z: t.z } as never, { radius: t.radius, color: 0x22d3ee });
         sfx(this, 'windCast', t.x, t.z, 0.3, 1.15);
-        this.abilityArea(t.x, t.z, t.radius, 'wind');
+        this.abilityArea(t.x, t.z, t.radius, 'wind', t.castId);
       }
       for (const e of this.enemies.slice()) {
         if (e.state === 'dead' || e.graceT > 0 || e.state === 'purified') continue;

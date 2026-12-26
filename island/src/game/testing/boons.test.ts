@@ -6,10 +6,10 @@ import { mulberry32 } from '../util.ts';
 import { damageHero } from '../combat.ts';
 
 describe('boon offers', () => {
-  it('defines 28 distinct boons with names, descriptions and rarities', () => {
-    expect(BOON_DEFS.length).toBe(28);
+  it('defines 36 distinct boons with names, descriptions and rarities', () => {
+    expect(BOON_DEFS.length).toBe(36);
     const ids = new Set(BOON_DEFS.map((b) => b.id));
-    expect(ids.size).toBe(28);
+    expect(ids.size).toBe(36);
     const cave = BOON_DEFS.filter((b) => b.stage === 'caves');
     expect(cave.map((b) => b.id)).toEqual(['longEcho', 'echoChamber', 'caveIn', 'lanternHeart']);
     expect(cave.map((b) => b.rarity)).toEqual(['common', 'rare', 'rare', 'epic']);
@@ -19,13 +19,19 @@ describe('boon offers', () => {
     const frost = BOON_DEFS.filter((b) => b.stage === 'frost');
     expect(frost.map((b) => b.id)).toEqual(['curlingStone', 'avalanche', 'deepFreeze', 'coldSnap']);
     expect(frost.map((b) => b.rarity)).toEqual(['common', 'rare', 'rare', 'epic']);
+    const forest = BOON_DEFS.filter((b) => b.stage === 'forest');
+    expect(forest.map((b) => b.id)).toEqual(['longDusk', 'mothSwarm', 'patientPaws', 'nightWalker']);
+    expect(forest.map((b) => b.rarity)).toEqual(['common', 'rare', 'rare', 'epic']);
+    const archive = BOON_DEFS.filter((b) => b.stage === 'archive');
+    expect(archive.map((b) => b.id)).toEqual(['boldInk', 'footnote', 'rhyme', 'authorsHand']);
+    expect(archive.map((b) => b.rarity)).toEqual(['common', 'rare', 'rare', 'epic']);
     for (const b of BOON_DEFS) {
       expect(b.name.length).toBeGreaterThan(1);
       expect(b.description.length).toBeGreaterThan(12);
       expect(['common', 'rare', 'epic']).toContain(b.rarity);
     }
     for (const p of BOON_PREFS) expect(ids.has(p)).toBe(true);
-    for (const b of [...cave, ...ember, ...frost]) {
+    for (const b of [...cave, ...ember, ...frost, ...forest]) {
       expect(boonUsefulForTeam(b.id, ['cinderKit', 'cometPup', 'rippleDrake'])).toBe(true);
       expect(boonUsefulForTeam(b.id, ['fernhop', 'zephyrPip', 'honeyguard'])).toBe(true);
     }

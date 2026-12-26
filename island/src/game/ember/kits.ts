@@ -6,6 +6,7 @@ import { cancelEnemyAttack, damageEnemy, sfx } from '../combat.ts';
 import type { Game } from '../sim.ts';
 import { TUNING } from '../tuning.ts';
 import { angleDiff, clamp, dist, lerp, yawFromDir } from '../util.ts';
+import { findHero, loseHero } from '../senses.ts';
 
 export const EMBER_KITS = {
   foxfireTrio: {
@@ -107,9 +108,6 @@ export interface EmberCloakState {
   heroIndex: number;
   vanishLeft: number;
   windowLeft: number;
-  /** Where the enemies last saw him. */
-  seenX: number;
-  seenZ: number;
 }
 
 export interface EmberHideState {
@@ -174,6 +172,7 @@ export function clearEmberKitState(game: Game): void {
     }
   }
   kits.hides.length = 0;
+  if (kits.cloaks.length > 0) findHero(game, 'cloak');
   kits.cloaks.length = 0;
   if (game.heroes) {
     for (let i = 0; i < game.heroes.length; i++) {
@@ -203,19 +202,6 @@ export function hasActiveCinderCloak(game: Game): boolean {
   return false;
 }
 
-/** Where wild familiars believe the active hero is: the spot a cloaked Foxfire vanished from. Bosses are not fooled. */
-export function heroSeenAt(game: Game): { x: number; z: number } {
-  const hero = game.activeHero();
-  const cloaks = game.emberKits?.cloaks;
-  if (cloaks) {
-    for (let i = 0; i < cloaks.length; i++) {
-      const c = cloaks[i]!;
-      if (c.heroIndex === hero.index && c.vanishLeft > 0) return { x: c.seenX, z: c.seenZ };
-    }
-  }
-  return hero;
-}
-
 export function hasActiveBasaltHide(game: Game, hero?: HeroState): boolean {
   const kits = game.emberKits;
   if (!kits) return false;
@@ -238,6 +224,7 @@ export function emberOnHeroSwap(game: Game, hero: HeroState): void {
     const c = kits.cloaks[i]!;
     if (c.heroIndex !== hero.index) continue;
     if (c.vanishLeft > 0 && hero.invuln > 0 && hero.invuln <= c.vanishLeft + 0.05) hero.invuln = 0;
+    findHero(game, 'cloak');
     kits.cloaks.splice(i, 1);
   }
   for (let i = kits.hides.length - 1; i >= 0; i--) {
@@ -347,7 +334,7 @@ export function castFoxfireTrio(game: Game, hero: HeroState, aimX: number, aimZ:
   }
   sfx(game, 'fireCast', hero.x, hero.z, 0.85);
   game.vfx.burst('fireBurst', { x: hero.x, y: y - 0.3, z: hero.z } as never, { radius: 1.2 });
-  game.abilityArea(hero.x, hero.z, cfg.castAreaRadius, 'fire');
+  game.abilityArea(hero.x, hero.z, cfg.castAreaRadius, 'fire', hero.castId);
   return true;
 }
 
@@ -369,18 +356,17 @@ export function castCinderCloak(game: Game, hero: HeroState): boolean {
     }
   }
   if (!rec) {
-    rec = { heroIndex: hero.index, vanishLeft: 0, windowLeft: 0, seenX: 0, seenZ: 0 };
+    rec = { heroIndex: hero.index, vanishLeft: 0, windowLeft: 0 };
     kits.cloaks.push(rec);
   }
   rec.vanishLeft = cfg.vanishTime;
   rec.windowLeft = cfg.window;
-  rec.seenX = hero.x;
-  rec.seenZ = hero.z;
+  loseHero(game, hero.x, hero.z, cfg.vanishTime, 'cloak', false);
   sfx(game, 'fireCast', hero.x, hero.z, 0.8, 1.1);
   game.vfx.burst('fireBurst', { x: hero.x, y: game.world.heightAt(hero.x, hero.z) + 0.6, z: hero.z } as never, {
     radius: 1.4,
   });
-  game.abilityArea(hero.x, hero.z, cfg.castAreaRadius, 'fire');
+  game.abilityArea(hero.x, hero.z, cfg.castAreaRadius, 'fire', hero.castId);
   return true;
 }
 
@@ -456,7 +442,7 @@ export function updateTuskRush(game: Game, hero: HeroState, dt: number): void {
   hero.z = game.moveResZ;
   hero.y = 0;
   const moved = Math.hypot(hero.x - ox, hero.z - oz);
-  game.abilityArea(hero.x, hero.z, cfg.radius, 'earth');
+  game.abilityArea(hero.x, hero.z, cfg.radius, 'earth', hero.castId);
   hero.dashIgniteT -= dt;
   if (hero.dashIgniteT <= 0) {
     hero.dashIgniteT = cfg.trailInterval;
@@ -554,7 +540,7 @@ function triggerBasaltShockwave(game: Game, hero: HeroState, castId: number): vo
   game.vfx.burst('dust', { x, y: py + 0.2, z } as never, { radius: cfg.radius * 0.8 });
   sfx(game, 'earthSlam', x, z, 0.9);
   game.shake(0.3);
-  game.abilityArea(x, z, cfg.radius, 'earth');
+  game.abilityArea(x, z, cfg.radius, 'earth', castId);
   game.rule?.onHeavySlam?.(game, x, z, true);
   game.damageCrystalsAt(x, z, cfg.radius, cfg.damage * cfg.crystalFactor, {
     heroHit: true,
@@ -708,7 +694,7 @@ export function updateBigHop(game: Game, hero: HeroState, dt: number): void {
   sfx(game, 'waterBurst', x, z, 0.85);
   sfx(game, 'earthSlam', x, z, 0.5);
   game.shake(0.25);
-  game.abilityArea(x, z, cfg.radius, 'water');
+  game.abilityArea(x, z, cfg.radius, 'water', hero.castId);
   game.rule?.onHeavySlam?.(game, x, z, true);
   game.addPuddle(x, z, cfg.puddleRadius);
   game.damageCrystalsAt(x, z, cfg.radius, cfg.damage * cfg.crystalFactor, {
@@ -767,7 +753,7 @@ export function castBoilOver(game: Game, hero: HeroState): boolean {
     viewT: cfg.viewRefresh,
     castId: hero.castId,
   });
-  game.abilityArea(x, z, cfg.radius, 'water');
+  game.abilityArea(x, z, cfg.radius, 'water', hero.castId);
   sfx(game, 'waterCast', x, z, 0.8);
   game.vfx.burst('steam', { x, y: game.world.heightAt(x, z) + 0.5, z } as never, { radius: cfg.radius });
   return true;
@@ -793,12 +779,16 @@ function tickCloaks(game: Game, kits: EmberKitState, dt: number): void {
     const c = kits.cloaks[i]!;
     const hero = game.heroes[c.heroIndex];
     if (!hero || hero.down) {
+      findHero(game, 'cloak');
       kits.cloaks.splice(i, 1);
       continue;
     }
     if (c.vanishLeft > 0) c.vanishLeft = Math.max(0, c.vanishLeft - dt);
     c.windowLeft = Math.max(0, c.windowLeft - dt);
-    if (c.windowLeft <= 0) kits.cloaks.splice(i, 1);
+    if (c.windowLeft <= 0) {
+      findHero(game, 'cloak');
+      kits.cloaks.splice(i, 1);
+    }
   }
 }
 
@@ -861,7 +851,7 @@ function tickClouds(game: Game, kits: EmberKitState, dt: number): void {
       c.view?.destroy();
       c.view = makeCloudView(game, c.x, c.z);
     }
-    game.abilityArea(c.x, c.z, cfg.radius, 'water');
+    game.abilityArea(c.x, c.z, cfg.radius, 'water', c.castId);
     while (c.nextTick <= c.elapsed + 1e-9 && c.nextTick <= cfg.duration + 1e-9) {
       const py = game.world.heightAt(c.x, c.z);
       game.vfx.burst('steam', { x: c.x, y: py + 0.4, z: c.z } as never, { radius: cfg.radius * 0.75 });
@@ -922,7 +912,7 @@ function tickWisps(game: Game, kits: EmberKitState, dt: number): void {
             dirX: w.dirX,
             dirZ: w.dirZ,
           });
-          game.abilityArea(w.x, w.z, cfg.impactAreaRadius, 'fire');
+          game.abilityArea(w.x, w.z, cfg.impactAreaRadius, 'fire', w.castId);
           game.damageCrystalsAt(w.x, w.z, w.radius + 0.3, w.damage * 0.5, {
             heroHit: true,
             heavy: true,

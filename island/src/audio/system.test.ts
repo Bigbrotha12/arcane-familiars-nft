@@ -692,6 +692,34 @@ describe('music sets and caves audio', () => {
     expect(audio.debugState().errors).toEqual([]);
   });
 
+  it('plays the asked file of a sound, and any that is loaded when that one is missing', async () => {
+    fetchFail = (rel) => rel === 'sfx/wordWrite_2.ogg';
+    const audio = createAudio({ base: '/audio/' }) as AudioSystemExt;
+    await audio.unlock();
+    const ctx = latestCtx();
+    await waitFor(
+      () => ctx.decoded.includes('sfx/wordWrite_1.ogg') && ctx.decoded.includes('sfx/wordWrite_3.ogg'),
+      4000
+    );
+    const played = (): string[] =>
+      ctx.sources.filter((s) => s.buffer?.name.startsWith('sfx/wordWrite')).map((s) => s.buffer!.name);
+    for (const variant of [2, 0, 2]) audio.play('wordWrite', { variant });
+    expect(played()).toEqual(['sfx/wordWrite_3.ogg', 'sfx/wordWrite_1.ogg', 'sfx/wordWrite_3.ogg']);
+    audio.play('wordWrite', { variant: 1 });
+    expect(played()).toHaveLength(4);
+  });
+
+  it('plays the ending once, whichever stage it follows', async () => {
+    const audio = createAudio({ base: '/audio/' }) as AudioSystemExt;
+    await audio.unlock();
+    const ctx = latestCtx();
+    await audio.setMusicSet('caves');
+    audio.setMusic('ending');
+    await waitFor(() => findSource(ctx, 'music/ending.ogg') !== undefined);
+    expect(audio.debugState().currentState).toBe('ending');
+    expect(findSource(ctx, 'music/ending.ogg')!.loop).toBe(false);
+  });
+
   it('limits caves SFX voices, tames stacked crystal chimes and echoes cave footsteps', async () => {
     const audio = createAudio({ base: '/audio/' }) as AudioSystemExt;
     await audio.unlock();

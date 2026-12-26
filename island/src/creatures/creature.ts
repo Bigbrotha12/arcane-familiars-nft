@@ -3,10 +3,12 @@ import type { AnimName, CreatureId, CreatureView } from '../core/contracts.ts';
 import type { CreatureAsset } from './format.ts';
 import type { CreatureProfile } from './profiles.ts';
 import { Animator } from './animator.ts';
+import { hasArchiveBody } from './archivePoses.ts';
 import { makeRenderState } from './material.ts';
 import type { CreatureRenderState } from './material.ts';
 import type { DetailedModel } from './detail.ts';
 import { acquireResources, releaseResources } from './resources.ts';
+import type { MoonthiefOptions, ReaderOptions } from './index.ts';
 import type { ExtraDef, SpeciesResources } from './resources.ts';
 
 export interface LoadedCreature {
@@ -248,6 +250,8 @@ export class CreatureViewImpl implements CreatureView {
   private readonly muzzleAnchor: THREE.Object3D;
   private readonly asset: CreatureAsset;
   private readonly profile: CreatureProfile;
+  private moonMesh: THREE.Object3D | null = null;
+  private bookMesh: THREE.Object3D | null = null;
   private readonly smearClawL: THREE.Mesh;
   private readonly smearClawR: THREE.Mesh;
   private readonly smearBite: THREE.Mesh;
@@ -373,6 +377,8 @@ export class CreatureViewImpl implements CreatureView {
         mesh.quaternion.copy(baseQuat);
         const baseScale = typeof def.baseScale === 'number' ? def.baseScale : 1;
         mesh.scale.setScalar(baseScale);
+        if (def.role === 'moon') this.moonMesh = mesh;
+        if (def.role === 'bookGlow') this.bookMesh = mesh;
         this.extras.push({ role: def.role, mesh, baseScale, baseQuat, basePos, def });
       } else {
         const mesh = new THREE.SkinnedMesh(def.geo, def.mat as THREE.Material);
@@ -504,6 +510,42 @@ export class CreatureViewImpl implements CreatureView {
     this.animator.setStillness(this.queenStillness);
   }
 
+  setMoonthief(opts: MoonthiefOptions): void {
+    if (this.id !== 'moonthief') return;
+    const c01 = (v: number): number => Math.min(1, Math.max(0, v));
+    if (opts.moon01 !== undefined) this.state.moon = c01(opts.moon01);
+    if (opts.gaze01 !== undefined) this.state.gaze = c01(opts.gaze01);
+    if (opts.flowers01 !== undefined) this.state.flowers = c01(opts.flowers01);
+    if (opts.double01 !== undefined) this.state.double = c01(opts.double01);
+    this.animator.setGaze(this.state.gaze);
+  }
+
+  /** World position of the stolen moon, which keeps its place even while it is gone. */
+  moonAnchor(out: THREE.Vector3): THREE.Vector3 {
+    const moon = this.moonMesh;
+    if (!moon) return this.root.getWorldPosition(out);
+    moon.updateWorldMatrix(true, false);
+    return out.setFromMatrixPosition(moon.matrixWorld);
+  }
+
+  /** Everything lives in the shared render state, which effects may also write to directly. */
+  setReader(opts: ReaderOptions): void {
+    if (this.id !== 'reader') return;
+    const c01 = (v: number): number => Math.min(1, Math.max(0, v));
+    if (opts.eyes01 !== undefined) this.state.readerEyes = c01(opts.eyes01);
+    if (opts.book01 !== undefined) this.state.readerBook = c01(opts.book01);
+    if (opts.ink01 !== undefined) this.state.readerInk = c01(opts.ink01);
+    if (opts.words !== undefined) this.state.readerWords = Math.min(4, Math.max(0, opts.words));
+  }
+
+  /** World position a little above the open pages. */
+  bookAnchor(out: THREE.Vector3): THREE.Vector3 {
+    const book = this.bookMesh;
+    if (!book) return this.root.getWorldPosition(out);
+    book.updateWorldMatrix(true, false);
+    return out.setFromMatrixPosition(book.matrixWorld);
+  }
+
   private updateViewport(): void {
     this.state.viewW = viewport.w;
     this.state.viewH = viewport.h;
@@ -516,7 +558,8 @@ export class CreatureViewImpl implements CreatureView {
     let bite = 0;
     let claw = 0;
     let clawTwist = 0;
-    const spits = this.profile.style === 'drake';
+    const { style } = this.profile;
+    const spits = style === 'drake';
     if (anim === 'attack1') {
       clawSide = 1;
       claw = ss(0.28, 0.38, u) * (1 - ss(0.46, 0.62, u));
@@ -527,6 +570,15 @@ export class CreatureViewImpl implements CreatureView {
       clawTwist = Math.min(1, Math.max(0, (u - 0.29) / 0.18));
     } else if (anim === 'attack3') {
       bite = ss(0.28, 0.37, u) * (1 - ss(0.46, 0.64, u));
+    }
+    if (style === 'wolf') {
+      bite = Math.max(bite, claw);
+      claw = 0;
+    } else if (style === 'moth' || hasArchiveBody(style)) {
+      bite = 0;
+      claw = 0;
+    } else if (style === 'lord') {
+      bite = 0;
     }
     const sc = this.res.smearScale;
     this.smearClawL.visible = !spits && clawSide === -1 && claw > 0.01;
@@ -555,7 +607,10 @@ export class CreatureViewImpl implements CreatureView {
     if (this.id === 'frostQueen') {
       this.animator.setStillness(Math.min(this.queenStillness, 1 - this.state.queenFreed));
     }
+    if (this.id === 'moonthief') this.animator.setGaze(this.state.gaze);
+    if (this.id === 'reader') this.animator.setReading(this.state.readerEyes, this.state.readerBook);
     this.animator.update(dt, this.rigRoot);
+    if (this.id === 'reader') this.state.readerShut = this.animator.bookShut;
     this.state.roll = this.id === 'caveWarden' ? this.animator.rollBlend : 0;
     this.state.shimmer = this.animator.crystalShimmer;
     this.state.queenShine = this.animator.queenShine;
@@ -586,6 +641,7 @@ export class CreatureViewImpl implements CreatureView {
     }
     let eyeClose = this.animator.eyeOpen;
     if (this.id === 'frostQueen') eyeClose *= this.state.queenEyes;
+    if (this.id === 'moonthief') eyeClose *= 1 - 0.42 * this.blight * (1 - this.state.gaze * 0.6);
     if (this.blinkPhase >= 0) {
       const b = this.blinkPhase / this.blinkDuration;
       const closed = Math.sin(Math.PI * Math.min(1, b));
@@ -642,6 +698,23 @@ export class CreatureViewImpl implements CreatureView {
       } else if (ex.role === 'queenStump0' || ex.role === 'queenStump1' || ex.role === 'queenStump2') {
         const g = ex.role === 'queenStump0' ? 0 : ex.role === 'queenStump1' ? 1 : 2;
         ex.mesh.visible = this.state.queenCrown < g + 0.55;
+      } else if (ex.role === 'glow') {
+        ex.mesh.scale.setScalar(ex.baseScale * (1 + 0.08 * Math.sin(this.time * 2.6)));
+      } else if (ex.role === 'moon') {
+        const shine = this.state.moon * (1 - this.state.double);
+        ex.mesh.visible = shine > 0.01;
+        ex.mesh.scale.setScalar(Math.max(0.001, ex.baseScale * ss(0, 1, shine)));
+        ex.mesh.position.y = ex.basePos.y + 0.035 * Math.sin(this.time * 1.3);
+      } else if (ex.role === 'moonHalo') {
+        const shine = this.state.moon * (1 - this.state.double);
+        ex.mesh.visible = shine > 0.01;
+        ex.mesh.scale.setScalar(Math.max(0.001, ex.baseScale * shine * (1 + 0.12 * this.state.gaze)));
+        ex.mesh.position.y = ex.basePos.y + 0.035 * Math.sin(this.time * 1.3);
+      } else if (ex.role === 'bookGlow') {
+        const lit =
+          (1 - this.state.readerShut) * (0.6 - 0.05 * this.state.readerWords) * (1 - 0.4 * this.state.readerInk);
+        ex.mesh.visible = lit > 0.02;
+        ex.mesh.scale.setScalar(Math.max(0.001, ex.baseScale * lit * (1 + 0.05 * Math.sin(this.time * 1.9))));
       } else if (ex.role === 'queenScar') {
         ex.mesh.visible = this.state.queenCrown < 0.55;
       }

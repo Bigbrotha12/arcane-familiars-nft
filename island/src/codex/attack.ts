@@ -9,7 +9,7 @@ const onClock = (seconds: number): number => Math.ceil(seconds / FIXED_DT - 1e-6
 /** Shots use the damage of the shot itself; the damage listed on a combo step only counts for blows. */
 function stepDamage(def: HeroDef, index: number): number {
   if (def.melee) return def.combo[index]!.damage + (def.shard?.damage ?? 0);
-  if (def.bolt) return def.bolt.damage * (def.combo[index]!.boltMul ?? 1);
+  if (def.bolt) return def.bolt.damage * (def.combo[index]!.boltMul ?? 1) * (def.bolt.returns ? 2 : 1);
   if (def.darts)
     return def.darts.damage * (def.combo[index]!.boltMul ?? 1) * (def.combo[index]!.darts ?? def.darts.count);
   return 0;
@@ -69,11 +69,22 @@ function meleeDiagram(def: HeroDef): Diagram {
   return draw(`${steps}, in an arc up to ${degrees(widest.arc) * 2} degrees wide.${shard}`, ...marks);
 }
 
+const returnPath = (range: number): Mark => ({
+  t: 'path',
+  points: [
+    [0.35, range],
+    [0.35, 0.6],
+  ],
+  arrow: true,
+});
+
 function shotDiagram(def: HeroDef): Diagram {
   if (def.bolt) {
-    const { range, radius } = def.bolt;
+    const { range, radius, returns } = def.bolt;
     return draw(
-      `One bolt flies up to ${say(range)} m and bends towards enemies.`,
+      returns
+        ? `One blade flies ${say(range)} m, passes through what it hits and comes back to you.`
+        : `One bolt flies up to ${say(range)} m and bends towards enemies.`,
       {
         t: 'path',
         points: [
@@ -82,6 +93,7 @@ function shotDiagram(def: HeroDef): Diagram {
         ],
         arrow: true,
       },
+      ...(returns ? [returnPath(range)] : []),
       { t: 'dot', x: 0, z: range * 0.55, r: radius, who: 'shot' },
       foe(0.6, range * 0.86),
       measure(-1.2, 0, -1.2, range)
@@ -135,7 +147,9 @@ export function attackPage(def: HeroDef, description: string): AttackPage {
     facts,
     damageNote: def.darts
       ? `${def.combo.map((s) => s.darts ?? def.darts!.count).join(', then ')} darts, counted as if all of them hit.`
-      : null,
+      : def.bolt?.returns
+        ? 'Counted as if the blade hits on its way out and on its way back.'
+        : null,
     diagram: shotDiagram(def),
   };
 }

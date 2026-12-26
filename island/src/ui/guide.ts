@@ -1,10 +1,11 @@
 import { STAGE_AFFINITY } from '../core/affinity.ts';
-import type { PlayableId, StageId } from '../core/contracts.ts';
+import type { PlayableId } from '../core/contracts.ts';
+import { RELEASED_STAGES } from '../game/stages/index.ts';
 import { PLAYABLES, STARTER_ORDER, elementInfo } from './data.ts';
 import { emblemMarkup, gemMarkup, icon } from './icons.ts';
 import { keysFor, type KeyMode } from './keys.ts';
 import { LESSON_ORDER, REACTIONS, lessonContent, reactionFormula, reactionsForTeam } from './lessons.ts';
-import { STAGE_SEQUENCE } from './stage-meta.ts';
+import { stageDisplayName } from './stage-meta.ts';
 
 function caps(labels: string[]): string {
   return labels.map((l) => `<kbd class="keycap${l.length > 2 ? ' wide' : ''}">${l}</kbd>`).join('');
@@ -16,9 +17,11 @@ export function guideBackButtonMarkup(): string {
   </button>`;
 }
 
-const AFFINITY_LINE = STAGE_SEQUENCE.flatMap((s) => {
-  const rule = STAGE_AFFINITY[s.id as StageId];
-  return rule ? [`${s.name}: ${elementInfo(rule.strong).label} ▲, ${elementInfo(rule.soft).label} ▼.`] : [];
+const AFFINITY_LINE = RELEASED_STAGES.flatMap((id) => {
+  const rule = STAGE_AFFINITY[id];
+  return rule
+    ? [`${stageDisplayName(id)}: ${elementInfo(rule.strong).label} ▲, ${elementInfo(rule.soft).label} ▼.`]
+    : [];
 }).join(' ');
 
 function reactionRowMarkup(r: (typeof REACTIONS)[number], teamHas: boolean): string {

@@ -9,6 +9,8 @@ import type { ComboId, ReactionKind } from './tuning.ts';
 import { angleDiff, clamp, dist, dist2, yawFromDir } from './util.ts';
 import { EMBER_KITS, emberApplyCloakBurn, emberConsumeCloakHit } from './ember/kits.ts';
 import { frostAbsorbHit, frostHuddleActive } from './frost/kits.ts';
+import { forestHitFactor, forestNineLives } from './forest/kits.ts';
+import { archiveGuardFactor } from './archive/kits.ts';
 
 export interface DamageOpts {
   heroHit?: boolean;
@@ -160,8 +162,11 @@ export function damageEnemy(
   const heavy = opts.heavy ?? false;
   const ability = opts.ability ?? false;
   const castId = opts.castId ?? 0;
+  if (element) element = game.castElement.get(castId) ?? element;
   const hitHeroHit = opts.hitHeroHit ?? heroHit;
-  let dmg = amount;
+  // An ambush comes out of the rule itself, so the rule never hears of it.
+  const rule = source === 'ambush' ? null : game.rule;
+  let dmg = amount * game.powerOf(castId);
   // Combos carry no element here, so they always land in full.
   const affinity = heroHit ? affinityOf(game.stageDef.id, element) : null;
   if (affinity) dmg *= AFFINITY_FACTOR[affinity];
@@ -170,10 +175,9 @@ export function damageEnemy(
     cloakHit = emberConsumeCloakHit(game);
     if (cloakHit) dmg *= EMBER_KITS.cinderCloak.hitMul;
   }
-  const ruleDamage = (
-    game.rule as { damageFactor?: (game: Game, x: number, z: number) => number } | null
-  )?.damageFactor?.(game, e.x, e.z);
-  if (ruleDamage !== undefined && ruleDamage !== 1) dmg *= ruleDamage;
+  dmg *= forestHitFactor(game, e, source, opts);
+  const ruleDamage = rule?.damageFactor?.(game, e.x, e.z) ?? 1;
+  if (ruleDamage !== 1) dmg *= ruleDamage;
 
   if (heroHit && game.nextCrit) {
     dmg *= TUNING.critMultiplier;
@@ -262,7 +266,7 @@ export function damageEnemy(
 
   const kb = opts.knockback ?? 0;
   if (kb > 0 && e.state !== 'frozen') {
-    const terrain = game.rule?.knockbackFactor?.(game, e.x, e.z) ?? 1;
+    const terrain = rule?.knockbackFactor?.(game, e.x, e.z) ?? 1;
     const mul = (e.isBoss ? TUNING.impact.knockbackBossMul : frontArmored ? 0.5 : 1) * terrain;
     const speed = (kb * mul) / TUNING.impact.knockbackTau;
     e.vx += kx * speed;
@@ -296,7 +300,7 @@ export function damageEnemy(
   if (!opts.silentNumber && actual > 0) {
     const txt = crit ? `${Math.round(dmg)}!` : `${Math.round(dmg)}`;
     const arrow = affinity === 'strong' ? '^' : affinity === 'soft' ? '_' : '';
-    game.vfx.damageNumber(pos, txt + arrow, crit ? 'crit' : (affinity ?? 'normal'));
+    game.vfx.damageNumber(pos, txt + arrow, source === 'ambush' ? 'ambush' : crit ? 'crit' : (affinity ?? 'normal'));
   }
   if (affinity && actual > 0) game.affinitySeen = true;
   if (!opts.silentSound && (actual > 0 || opts.reaction)) {
@@ -326,7 +330,7 @@ export function damageEnemy(
       if (kind) {
         e.mark = null;
         e.markT = 0;
-        triggerReaction(game, e, kind, cur, element);
+        triggerReaction(game, e, kind, cur, element, castId);
       }
     }
     if (e.hp > 0) {
@@ -336,10 +340,10 @@ export function damageEnemy(
   }
   if (cloakHit && e.hp > 0) emberApplyCloakBurn(game, e);
 
-  if ((e.state as string) === 'dead' || (e.state as string) === 'purified') return actual;
-  if (e.isBoss && e.hp > 0) damageBossCheck(game, e);
-  if ((e.state as string) === 'dead' || (e.state as string) === 'purified') return actual;
-  if (e.hp <= 0 && !training) {
+  if (!isGone(e) && e.isBoss && e.hp > 0) damageBossCheck(game, e);
+  if (isGone(e)) {
+    // A reaction or the boss's own end already took care of it.
+  } else if (e.hp <= 0 && !training) {
     handleEnemyDeath(game, e, source, !!opts.silentDeath, !!opts.suppressBoon);
   } else if (
     !floored &&
@@ -353,7 +357,7 @@ export function damageEnemy(
   ) {
     startWaver(game, e);
   }
-  if (e.hp > 0 && (e.state as string) !== 'dead' && (e.state as string) !== 'purified' && game.rule?.onEnemyHit) {
+  if (rule?.onEnemyHit || (rule?.onHeroHit && hitHeroHit)) {
     let hdx = opts.dirX ?? 0;
     let hdz = opts.dirZ ?? 0;
     const hl = Math.hypot(hdx, hdz);
@@ -372,9 +376,14 @@ export function damageEnemy(
       dirZ: hdz,
       castId,
     };
-    game.rule.onEnemyHit(game, e, hit);
+    if (e.hp > 0 && !isGone(e)) rule.onEnemyHit?.(game, e, hit);
+    if (hitHeroHit) rule.onHeroHit?.(game, e, hit, e.hp <= 0 || isGone(e));
   }
   return actual;
+}
+
+function isGone(e: EnemyState): boolean {
+  return e.state === 'dead' || e.state === 'purified';
 }
 
 export function triggerReaction(
@@ -382,7 +391,8 @@ export function triggerReaction(
   target: EnemyState,
   kind: ReactionKind,
   prevElement: Element | null = null,
-  nextElement: Element | null = null
+  nextElement: Element | null = null,
+  castId = 0
 ): void {
   game.stats.reactions++;
   game.tutorialFlags.reacted = true;
@@ -391,7 +401,9 @@ export function triggerReaction(
   const combo: ComboId = prevElement && nextElement ? (comboId(prevElement, nextElement) ?? kind) : kind;
   game.onReaction?.(target, combo);
   emitCombo(game, combo);
-  if (comboElement) game.rule?.onReaction?.(game, target.x, target.z, comboElement, target);
+  if (comboElement) {
+    game.rule?.onReaction?.(game, target.x, target.z, comboElement, target, { prev: prevElement, castId });
+  }
   const center = enemyHitPos(game, target, new Vector3());
   const r = TUNING.react;
   if (kind === 'steam') {
@@ -912,7 +924,9 @@ export function damageHero(
     }
     return 'dodged';
   }
+  if (forestNineLives(game, hero)) return 'dodged';
   if (hero.guardT > 0) amount *= TUNING.abilities.royalGuard.damageMul;
+  amount *= archiveGuardFactor(game, hero);
   const alive = game.heroes.reduce((n, h) => n + (h.down ? 0 : 1), 0);
   if (alive <= 1 && hero.hp < hero.maxHp * TUNING.lastStandingThreshold) {
     amount *= TUNING.lastStandingDamageMul;
@@ -1130,6 +1144,15 @@ export function reviveAllDown(
   return out;
 }
 
+/** A rewritten cast is cut short: nothing else ends what it left, since that hangs on familiars by id. */
+function clearRewritten(hero: import('./entities.ts').HeroState): void {
+  hero.dashKind = null;
+  hero.leapKind = null;
+  hero.carryIds.clear();
+  hero.guardT = 0;
+  hero.y = 0;
+}
+
 export function downHero(game: Game, hero: import('./entities.ts').HeroState): void {
   if (hero.down) return;
   hero.down = true;
@@ -1138,6 +1161,8 @@ export function downHero(game: Game, hero: import('./entities.ts').HeroState): v
   game.events.push({ type: 'heroDown', heroId: hero.id, name: hero.name });
   game.stats.deathsByIslet[game.islet] = (game.stats.deathsByIslet[game.islet] ?? 0) + 1;
   hero.attacking = false;
+  if (hero.castKind) game.endAbilityTelegraph();
+  if (game.castElement.has(hero.castId)) clearRewritten(hero);
   hero.dashT = 0;
   hero.leapDur = 0;
   hero.castKind = null;

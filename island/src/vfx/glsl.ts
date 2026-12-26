@@ -294,6 +294,58 @@ vec4 shadeShape(int shape, vec2 p, float t, float seed, float erode, vec4 ex, ve
     col = mix(col, cc, m * (1.0 - facet) * 0.62);
     col = mix(col, ca, cov(d + 0.085, aa) * (1.0 - facet) * 0.7);
     inkW = 0.085;
+  } else if (shape == 18) { // moth, seen from above, beating its wings
+    float beat = 0.32 + 0.68 * abs(cos(t * 17.0 + seed * 19.0));
+    vec2 q = vec2(abs(p.x) / beat, p.y);
+    float fore = length((rot2(q - vec2(0.42, 0.2), -0.55)) * vec2(1.0, 1.75)) - 0.47;
+    float hind = length((q - vec2(0.3, -0.34)) * vec2(1.15, 1.0)) - 0.3;
+    float body = length(vec2(p.x, max(abs(p.y) - 0.3, 0.0))) - 0.09;
+    d = min(min(fore, hind) * beat, body);
+    float aa = max(fwidth(d) * 0.8, 0.004);
+    float m = cov(d, aa);
+    float wing = min(fore, hind);
+    col = mix(INK, cb, m);
+    col = mix(col, cc, m * smoothstep(-0.34, -0.12, wing) * (1.0 - smoothstep(-0.12, -0.02, wing)));
+    col = mix(col, ca, m * cov(length((q - vec2(0.5, 0.24)) * vec2(1.0, 1.2)) - 0.13, 0.03));
+    col = mix(col, INK, cov(body, aa));
+    inkW = 0.03;
+  } else if (shape == 19) { // thorny briar: rooted at the lower edge, shoots up and curls over
+    float grow = min(1.0, t * 7.0);
+    grow = grow * (2.0 - grow);
+    float side = fract(seed * 7.31) > 0.5 ? 1.0 : -1.0;
+    float y01 = (p.y + 1.0) * 0.5 / max(grow, 0.02);
+    float mid = side * (0.42 * sin(y01 * 2.7 + seed * 2.0) - 0.42 * sin(seed * 2.0)) * 0.8;
+    float w = 0.17 * (1.0 - y01 * 0.93);
+    float stem = (abs(p.x - mid) - w) * 0.8;
+    float cell = floor(y01 * 5.0);
+    float at = (fract(y01 * 5.0) - 0.35) * 0.4 * max(grow, 0.02);
+    float barbSide = mod(cell, 2.0) < 0.5 ? 1.0 : -1.0;
+    float out1 = (p.x - mid) * barbSide;
+    float barb = max(max(abs(at - out1 * 0.35) + out1 * 0.42 - 0.13, -out1), y01 - 0.9);
+    d = max(min(stem, barb), max(y01 - 1.0, -p.y - 0.99) * 0.6);
+    float aa = max(fwidth(d) * 0.8, 0.004);
+    float m = cov(d, aa);
+    col = mix(INK, cb, m);
+    col = mix(col, cc, m * smoothstep(-0.02, 0.05, (p.x - mid) * side));
+    col = mix(col, ca, m * cov(barb + 0.02, aa) * step(0.12, out1));
+    inkW = 0.045;
+  } else if (shape == 20) { // three claws raked through the air along x
+    float lead = -1.15 + 2.6 * min(1.0, t * 3.4);
+    float tail = -1.3 + 2.5 * smoothstep(0.28, 1.0, t);
+    d = 9.0;
+    for (int k = -1; k <= 1; k++) {
+      float fk = float(k);
+      float len = 0.94 - 0.13 * abs(fk);
+      float u = clamp(p.x / len, -1.0, 1.0);
+      float bow = fk * 0.44 + 0.2 * (1.0 - u * u) - 0.1;
+      float wide = 0.2 * (1.0 - u * u) * (0.5 + 0.5 * u) + 0.003;
+      d = min(d, max(abs(p.y - bow) - wide, abs(p.x) - len));
+    }
+    d = max(d, max(p.x - lead, tail - p.x));
+    float aa = max(fwidth(d) * 0.8, 0.004);
+    col = mix(cc, cb, cov(d + 0.012, aa));
+    col = mix(col, ca, cov(d + 0.045, aa));
+    inkW = 0.028;
   } else { // fallback orb
     d = length(p) - 0.6;
     float aa = max(fwidth(d) * 0.8, 0.004);

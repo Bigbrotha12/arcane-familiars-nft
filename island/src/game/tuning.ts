@@ -26,6 +26,12 @@ export const WILD_PLAYABLE_ORDER: readonly WildId[] = [
   'glinthare',
   'hushowl',
   'mammoss',
+  'duskpaw',
+  'lunadust',
+  'briarfang',
+  'quillcoil',
+  'glyphstone',
+  'foldwing',
 ];
 export const PLAYABLE_ORDER: readonly PlayableId[] = [...HERO_ORDER, ...WILD_PLAYABLE_ORDER];
 export const ALL_TEAMS: readonly (readonly PlayableId[])[] = [
@@ -81,7 +87,19 @@ export type AbilityId =
   | 'silentDive'
   | 'blizzardWings'
   | 'snowball'
-  | 'woollyHuddle';
+  | 'woollyHuddle'
+  | 'duskPounce'
+  | 'nineLives'
+  | 'moonbeam'
+  | 'dreamDust'
+  | 'brambleRun'
+  | 'packHowl'
+  | 'flourish'
+  | 'rewrite'
+  | 'wardStone'
+  | 'tabletToss'
+  | 'thousandCranes'
+  | 'foldAway';
 
 export const HERO_NAMES: Record<HeroId, string> = {
   cinderKit: 'Cinder Kit',
@@ -102,6 +120,12 @@ export const WILD_NAMES: Record<WildId, string> = {
   glinthare: 'Glinthare',
   hushowl: 'Hushowl',
   mammoss: 'Mammoss',
+  duskpaw: 'Duskpaw',
+  lunadust: 'Lunadust',
+  briarfang: 'Briarfang',
+  quillcoil: 'Quillcoil',
+  glyphstone: 'Glyphstone',
+  foldwing: 'Foldwing',
 };
 
 export interface ComboStep {
@@ -143,7 +167,15 @@ export interface HeroDef {
   melee: boolean;
   combo: ComboStep[];
   shard?: { damage: number; range: number; speed: number; radius: number };
-  bolt?: { damage: number; speed: number; range: number; homing: number; radius: number };
+  bolt?: {
+    damage: number;
+    speed: number;
+    range: number;
+    homing: number;
+    radius: number;
+    /** Turns round at the end of its range, comes back to the hero and may hit everything once more. */
+    returns?: boolean;
+  };
   darts?: DartFan;
   q: string;
   e: string;
@@ -507,6 +539,144 @@ export const HEROES: Record<PlayableId, HeroDef> = {
     preferredRange: 2.4,
     viewScale: 0.95,
   },
+  duskpaw: {
+    id: 'duskpaw',
+    name: 'Duskpaw',
+    element: 'fire',
+    hp: 96,
+    speed: 7.8,
+    radius: 0.42,
+    height: 1.3,
+    melee: true,
+    combo: [
+      { windup: 0.06, active: 0.07, chain: 0.05, recovery: 0.3, damage: 9, range: 1.9, arc: 0.95, lunge: 1.7 },
+      { windup: 0.06, active: 0.07, chain: 0.05, recovery: 0.3, damage: 10, range: 1.9, arc: 1, lunge: 0.8 },
+      { windup: 0.14, active: 0.12, recovery: 0.5, damage: 17, range: 2.4, arc: 1.15, lunge: 2.6, dash: true },
+    ],
+    q: 'Dusk Pounce',
+    e: 'Nine Lives',
+    qId: 'duskPounce',
+    eId: 'nineLives',
+    role: 'Sly shadow',
+    attack: 'Two very fast claws, then a pouncing rake.',
+    preferredRange: 1.9,
+    viewScale: 1.25,
+  },
+  lunadust: {
+    id: 'lunadust',
+    name: 'Lunadust',
+    element: 'light',
+    hp: 94,
+    speed: 6.9,
+    radius: 0.42,
+    height: 1.35,
+    melee: false,
+    combo: [
+      { windup: 0.09, active: 0.06, chain: 0.08, recovery: 0.34, damage: 0, range: 0, arc: 0, lunge: 0 },
+      { windup: 0.09, active: 0.06, chain: 0.08, recovery: 0.34, damage: 0, range: 0, arc: 0, lunge: 0, boltMul: 1.15 },
+      { windup: 0.15, active: 0.06, recovery: 0.56, damage: 0, range: 0, arc: 0, lunge: 0, boltMul: 1.2, darts: 3 },
+    ],
+    darts: { count: 2, spread: 0.24, damage: 7, speed: 15, range: 8.5, radius: 0.25, homing: 3.6 },
+    q: 'Moonbeam',
+    e: 'Dream Dust',
+    qId: 'moonbeam',
+    eId: 'dreamDust',
+    role: 'Dream weaver',
+    attack: 'Two pairs of seeking moon motes, then three at once.',
+    preferredRange: 6,
+    viewScale: 1.2,
+  },
+  briarfang: {
+    id: 'briarfang',
+    name: 'Briarfang',
+    element: 'earth',
+    hp: 126,
+    speed: 7.0,
+    radius: 0.55,
+    height: 1.5,
+    melee: true,
+    combo: [
+      { windup: 0.1, active: 0.09, chain: 0.09, recovery: 0.44, damage: 14, range: 2.4, arc: 1.05, lunge: 1.6 },
+      { windup: 0.1, active: 0.09, chain: 0.09, recovery: 0.44, damage: 15, range: 2.4, arc: 1.1, lunge: 0.9 },
+      { windup: 0.18, active: 0.12, recovery: 0.66, damage: 23, range: 2.7, arc: 1.2, lunge: 2.4, dash: true },
+    ],
+    q: 'Bramble Run',
+    e: 'Pack Howl',
+    qId: 'brambleRun',
+    eId: 'packHowl',
+    role: 'Pack leader',
+    attack: 'Two strong bites, then a leaping one that shakes.',
+    preferredRange: 2.1,
+    viewScale: 1.1,
+  },
+  quillcoil: {
+    id: 'quillcoil',
+    name: 'Quillcoil',
+    element: 'water',
+    hp: 116,
+    speed: 6.9,
+    radius: 0.5,
+    height: 1.35,
+    melee: true,
+    combo: [
+      { windup: 0.13, active: 0.11, chain: 0.11, recovery: 0.48, damage: 16, range: 2.6, arc: 1.7, lunge: 1.2 },
+      { windup: 0.21, active: 0.13, recovery: 0.68, damage: 23, range: 2.6, arc: 1.7, lunge: 1.6, dash: true },
+    ],
+    q: 'Flourish',
+    e: 'Rewrite',
+    qId: 'flourish',
+    eId: 'rewrite',
+    role: 'Clever scribe',
+    attack: 'A wide tail sweep, then a harder one back the other way.',
+    preferredRange: 2.2,
+    viewScale: 1.15,
+  },
+  glyphstone: {
+    id: 'glyphstone',
+    name: 'Glyphstone',
+    element: 'fire',
+    hp: 150,
+    speed: 5.8,
+    radius: 0.65,
+    height: 1.5,
+    melee: true,
+    combo: [
+      { windup: 0.19, active: 0.13, chain: 0.14, recovery: 0.58, damage: 19, range: 2.6, arc: 1.2, lunge: 1 },
+      { windup: 0.29, active: 0.15, recovery: 0.8, damage: 27, range: 3, arc: 1.4, lunge: 1.6, dash: true },
+    ],
+    q: 'Ward Stone',
+    e: 'Tablet Toss',
+    qId: 'wardStone',
+    eId: 'tabletToss',
+    role: 'Kiln guardian',
+    attack: 'Two slow fists of fired clay, the second one with its whole weight.',
+    preferredRange: 2.3,
+    viewScale: 1,
+  },
+  foldwing: {
+    id: 'foldwing',
+    name: 'Foldwing',
+    element: 'wind',
+    hp: 92,
+    speed: 7.3,
+    radius: 0.4,
+    height: 1.3,
+    melee: false,
+    combo: [
+      { windup: 0.09, active: 0.06, chain: 0.08, recovery: 0.36, damage: 0, range: 0, arc: 0, lunge: 0 },
+      { windup: 0.09, active: 0.06, chain: 0.08, recovery: 0.36, damage: 0, range: 0, arc: 0, lunge: 0, boltMul: 1.15 },
+      { windup: 0.15, active: 0.06, recovery: 0.58, damage: 0, range: 0, arc: 0, lunge: 0, boltMul: 1.75 },
+    ],
+    bolt: { damage: 7, speed: 17, range: 7, homing: 2.2, radius: 0.36, returns: true },
+    q: 'Thousand Cranes',
+    e: 'Fold Away',
+    qId: 'thousandCranes',
+    eId: 'foldAway',
+    role: 'Paper dancer',
+    attack: 'Two paper blades that fly out and back, then a bigger one. Each can hit twice.',
+    preferredRange: 5,
+    viewScale: 1.2,
+  },
 };
 
 /** Seconds until a spent dodge is back. Fast familiars get it back sooner. */
@@ -847,6 +1017,90 @@ export const TUNING = {
       ballWidth: 1.6,
       ballDamage: 17,
     },
+    duskpaw: {
+      hp: 88,
+      speed: 4.9,
+      radius: 0.48,
+      height: 1.25,
+      attackCooldown: 0.4,
+      sinkTime: 1.4,
+      sinkSpeed: 7.5,
+      pounceTelegraph: 0.6,
+      pounceLength: 5,
+      pounceWidth: 1.4,
+      pounceDamage: 34,
+      restTime: 0.6,
+    },
+    lunadust: {
+      hp: 80,
+      speed: 3.9,
+      radius: 0.48,
+      height: 1.3,
+      keepDistance: 7.5,
+      attackCooldown: 0.6,
+      dustTelegraph: 0.9,
+      dustRadius: 2.2,
+      dustDamage: 26,
+      dustTime: 3,
+      dustSlow: 0.35,
+      recovery: 0.4,
+    },
+    briarfang: {
+      hp: 150,
+      speed: 4.2,
+      radius: 0.65,
+      height: 1.5,
+      attackCooldown: 0.5,
+      lineTelegraph: 0.8,
+      lineLength: 9,
+      lineWidth: 1.5,
+      dashSpeed: 16,
+      biteDamage: 36,
+      briarTime: 2,
+      briarDamage: 15,
+      restTime: 0.6,
+    },
+    quillcoil: {
+      hp: 108,
+      speed: 3.6,
+      radius: 0.55,
+      height: 1.3,
+      attackCooldown: 1.9,
+      splashTelegraph: 0.75,
+      splashGap: 0.3,
+      splashRadius: 1.5,
+      splashDamage: 12,
+      inkTime: 2,
+      inkSlow: 0.35,
+      restTime: 1.3,
+    },
+    glyphstone: {
+      hp: 185,
+      speed: 2.6,
+      radius: 0.75,
+      height: 1.5,
+      attackCooldown: 2.1,
+      boardTelegraph: 1.1,
+      cell: 1.9,
+      boardDamage: 18,
+      restTime: 1.5,
+    },
+    foldwing: {
+      hp: 84,
+      speed: 4.3,
+      radius: 0.45,
+      height: 1.3,
+      keepDistance: 7,
+      attackCooldown: 1.9,
+      bladeTelegraph: 0.7,
+      bladeLength: 9,
+      bladeWidth: 1.1,
+      bladeSpeed: 15,
+      returnDelay: 0.8,
+      bladeDamage: 11,
+      spread: 0.5,
+      recovery: 0.9,
+    },
   },
   boss: {
     hp: 5600,
@@ -917,6 +1171,12 @@ export const TUNING = {
     glinthare: { damage: 12, radius: 1.2, cooldown: 1.7, reach: 7 },
     hushowl: { damage: 15, radius: 1.5, cooldown: 2.0, reach: 8 },
     mammoss: { damage: 14, radius: 1.2, cooldown: 2.2, reach: 7, slow: 0.3, slowTime: 1.5 },
+    duskpaw: { damage: 12, radius: 1.2, cooldown: 1.7, reach: 7 },
+    lunadust: { damage: 8, radius: 1.8, cooldown: 2.1, reach: 8, slow: 0.35, slowTime: 2 },
+    briarfang: { damage: 15, radius: 1.2, cooldown: 2.0, reach: 7, root: 0.6 },
+    quillcoil: { damage: 11, radius: 1.4, cooldown: 1.8, reach: 7, slow: 0.3, slowTime: 1.5 },
+    glyphstone: { damage: 17, radius: 1.5, cooldown: 2.2, reach: 7 },
+    foldwing: { damage: 12, radius: 1.1, cooldown: 1.8, reach: 8 },
   },
   boons: {
     rarityWeight: { common: 6, rare: 3, epic: 1.5 } as Record<Rarity, number>,
@@ -1504,6 +1764,70 @@ export const BOON_DEFS: BoonDef[] = [
     stage: 'frost',
     description: 'A perfect dodge freezes the attacker.',
   },
+  {
+    id: 'longDusk',
+    name: 'Long Dusk',
+    element: 'earth',
+    rarity: 'common',
+    stage: 'forest',
+    description: 'Shade lies twice as long and is half as wide again.',
+  },
+  {
+    id: 'mothSwarm',
+    name: 'Moth Swarm',
+    element: 'wind',
+    rarity: 'rare',
+    stage: 'forest',
+    description: 'An ambush sends moths at four more enemies, 20 damage each.',
+  },
+  {
+    id: 'patientPaws',
+    name: 'Patient Paws',
+    element: 'light',
+    rarity: 'rare',
+    stage: 'forest',
+    description: 'The eyes in the shade open twice as fast.',
+  },
+  {
+    id: 'nightWalker',
+    name: 'Night Walker',
+    element: 'light',
+    rarity: 'epic',
+    stage: 'forest',
+    description: 'An ambush at full strength gives back a dodge and 25% of both ability cooldowns.',
+  },
+  {
+    id: 'boldInk',
+    name: 'Bold Ink',
+    element: 'earth',
+    rarity: 'common',
+    stage: 'archive',
+    description: 'Spells do 40% more.',
+  },
+  {
+    id: 'footnote',
+    name: 'Footnote',
+    element: 'wind',
+    rarity: 'rare',
+    stage: 'archive',
+    description: 'A perfect dodge writes a word.',
+  },
+  {
+    id: 'rhyme',
+    name: 'Rhyme',
+    element: 'water',
+    rarity: 'rare',
+    stage: 'archive',
+    description: 'Three of the same word are read twice, the second time at 60%.',
+  },
+  {
+    id: 'authorsHand',
+    name: "Author's Hand",
+    element: 'light',
+    rarity: 'epic',
+    stage: 'archive',
+    description: 'After a spell the last word stays on the page.',
+  },
 ];
 
 export const BOON_BY_ID: Record<string, BoonDef> = Object.fromEntries(BOON_DEFS.map((b) => [b.id, b]));
@@ -1561,4 +1885,12 @@ export const BOON_PREFS = [
   'avalanche',
   'deepFreeze',
   'coldSnap',
+  'longDusk',
+  'mothSwarm',
+  'patientPaws',
+  'nightWalker',
+  'boldInk',
+  'footnote',
+  'rhyme',
+  'authorsHand',
 ];

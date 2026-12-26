@@ -7,7 +7,7 @@ import { setAnim } from './entities.ts';
 import { TUNING } from './tuning.ts';
 import type { AbilityId } from './tuning.ts';
 import { cancelEnemyAttack, damageEnemy, sfx } from './combat.ts';
-import { dirTowardTarget, leapLanding } from './targeting.ts';
+import { dirTowardTarget, leapLanding, pickFacingTarget } from './targeting.ts';
 import type { AimPoint } from './targeting.ts';
 import { clamp, dist, elementBurst, lerp, yawFromDir } from './util.ts';
 import {
@@ -47,6 +47,28 @@ import {
   updateSilentDive,
 } from './frost/kits.ts';
 import { frostKitBotUse } from './frost/bot-kits.ts';
+import {
+  FOREST_KITS,
+  castBrambleRun,
+  castDreamDust,
+  castDuskPounce,
+  castMoonbeam,
+  castNineLives,
+  castPackHowl,
+  updateBrambleRun,
+  updateDuskPounce,
+} from './forest/kits.ts';
+import { forestKitBotUse } from './forest/bot-kits.ts';
+import {
+  ARCHIVE_KITS,
+  castFlourish,
+  castFoldAway,
+  castTabletToss,
+  castThousandCranes,
+  castWardStone,
+  updateFlourish,
+} from './archive/kits.ts';
+import { archiveKitBotUse } from './archive/bot-kits.ts';
 
 export interface AbilityCastCtx {
   frame: InputFrame;
@@ -74,6 +96,8 @@ export interface AbilityDef {
   /** Useful soft-lock range; 0 means self-centred or aimed without a target lock. */
   usefulRange: number;
   icon: string;
+  /** Rewrite may cast it as another familiar. Its state must hang on the hero's index or the ground, never on the hero's id. */
+  rewritable?: boolean;
   cast: (game: Game, hero: HeroState, ctx: AbilityCastCtx) => boolean;
   update?: (game: Game, hero: HeroState, dt: number, frame?: InputFrame) => void;
   botUse?: (ctx: AbilityBotCtx) => boolean;
@@ -199,6 +223,7 @@ const cinderDash: AbilityDef = {
   cooldown: TUNING.abilities.cinderDash.cooldown,
   usefulRange: 6.9,
   icon: 'dash',
+  rewritable: true,
   cast(game, hero, ctx) {
     const ab = TUNING.abilities.cinderDash;
     game.beginCast(hero);
@@ -232,11 +257,11 @@ function updateCinderDash(game: Game, hero: HeroState, dt: number): void {
   hero.x = game.moveResX;
   hero.z = game.moveResZ;
   hero.y = 0;
-  game.abilityArea(hero.x, hero.z, cfg.radius, 'fire');
+  game.abilityArea(hero.x, hero.z, cfg.radius, 'fire', hero.castId);
   hero.dashIgniteT -= dt;
   if (hero.dashIgniteT <= 0) {
     hero.dashIgniteT = 0.045;
-    game.igniteFire(hero.x, hero.z, cfg.fireRadius);
+    game.igniteFire(hero.x, hero.z, cfg.fireRadius, hero.castId);
     game.vfx.burst('dashTrail', { x: hero.x, y: game.world.heightAt(hero.x, hero.z) + 0.35, z: hero.z } as never, {
       color: 0xf97316,
     });
@@ -284,6 +309,7 @@ const blazeRing: AbilityDef = {
   cooldown: TUNING.abilities.blazeRing.cooldown,
   usefulRange: 5.2,
   icon: 'ring',
+  rewritable: true,
   cast(game, hero) {
     const ab = TUNING.abilities.blazeRing;
     game.beginCast(hero);
@@ -323,8 +349,8 @@ function updateBlazeRing(game: Game, hero: HeroState, dt: number): void {
     });
     sfx(game, 'fireBurst', cx, cz, 0.9);
     game.shake(0.3);
-    game.abilityArea(cx, cz, cfg.radius, 'fire');
-    game.igniteFire(cx, cz, cfg.radius);
+    game.abilityArea(cx, cz, cfg.radius, 'fire', hero.castId);
+    game.igniteFire(cx, cz, cfg.radius, hero.castId);
     game.damageCrystalsAt(cx, cz, cfg.radius, cfg.damage, {
       heroHit: true,
       heavy: true,
@@ -349,7 +375,7 @@ function updateBlazeRing(game: Game, hero: HeroState, dt: number): void {
           dirX: dx / l,
           dirZ: dz / l,
         });
-        if ((e.state as string) !== 'dead') {
+        if ((e.state as string) !== 'dead' && !game.castElement.has(hero.castId)) {
           e.burnT = Math.max(e.burnT, cfg.burnDur);
           e.burnDps = Math.max(e.burnDps, cfg.burnDps);
         }
@@ -363,7 +389,7 @@ function updateBlazeRing(game: Game, hero: HeroState, dt: number): void {
       const rad = (outer - inner) * 0.5 + 0.9;
       for (let i = 0; i < 10; i++) {
         const a = (i / 10) * Math.PI * 2;
-        game.igniteFire(cx + Math.sin(a) * mid, cz + Math.cos(a) * mid, rad);
+        game.igniteFire(cx + Math.sin(a) * mid, cz + Math.cos(a) * mid, rad, hero.castId);
       }
     }
   }
@@ -376,6 +402,7 @@ const cometDive: AbilityDef = {
   cooldown: TUNING.abilities.cometDive.cooldown,
   usefulRange: TUNING.abilities.cometDive.range,
   icon: 'dive',
+  rewritable: true,
   cast(game, hero, ctx) {
     const ab = TUNING.abilities.cometDive;
     return launchLeap(game, hero, ctx, 'cometDive', ab.range, ab.airtime, ab.cooldown, 4.5, 'lightCast');
@@ -411,7 +438,7 @@ function updateCometDive(game: Game, hero: HeroState, dt: number): void {
     sfx(game, 'lightBurst', hero.x, hero.z, 0.9);
     sfx(game, 'earthSlam', hero.x, hero.z, 0.55);
     game.shake(0.3);
-    game.abilityArea(hero.x, hero.z, ab.radius, 'light');
+    game.abilityArea(hero.x, hero.z, ab.radius, 'light', hero.castId);
     game.rule?.onHeavySlam?.(game, hero.x, hero.z, true);
     const list = game.enemies.slice();
     for (const e of list) {
@@ -431,7 +458,7 @@ function updateCometDive(game: Game, hero: HeroState, dt: number): void {
         });
       }
     }
-    game.electrifyAt(hero.x, hero.z, ab.radius);
+    game.electrifyAt(hero.x, hero.z, ab.radius, 3, hero.castId);
     game.damageCrystalsAt(hero.x, hero.z, ab.radius, ab.damage, {
       heroHit: true,
       heavy: true,
@@ -473,6 +500,7 @@ const cloverLeap: AbilityDef = {
   cooldown: TUNING.abilities.cloverLeap.cooldown,
   usefulRange: TUNING.abilities.cloverLeap.range,
   icon: 'clover',
+  rewritable: true,
   cast(game, hero, ctx) {
     const cfg = TUNING.abilities.cloverLeap;
     return launchLeap(game, hero, ctx, 'cloverLeap', cfg.range, cfg.airtime, cfg.cooldown, 3.8, 'earthSlam');
@@ -511,7 +539,7 @@ function updateCloverLeap(game: Game, hero: HeroState, dt: number): void {
     });
     sfx(game, 'earthSlam', hero.x, hero.z, 0.8);
     game.shake(0.25);
-    game.abilityArea(hero.x, hero.z, cfg.radius, 'earth');
+    game.abilityArea(hero.x, hero.z, cfg.radius, 'earth', hero.castId);
     game.rule?.onHeavySlam?.(game, hero.x, hero.z, true);
     const list = game.enemies.slice();
     for (const e of list) {
@@ -558,6 +586,7 @@ const starGuard: AbilityDef = {
   cooldown: TUNING.abilities.starGuard.cooldown,
   usefulRange: 0,
   icon: 'shield',
+  rewritable: true,
   cast(game, hero) {
     if (isBurrowLocked(game, hero)) return false;
     const ab = TUNING.abilities.starGuard;
@@ -580,7 +609,7 @@ const starGuard: AbilityDef = {
     game.vfx.burst('swapIn', { x: hero.x, y: game.world.heightAt(hero.x, hero.z) + 0.9, z: hero.z } as never, {
       color: 0xfff3c4,
     });
-    game.abilityArea(hero.x, hero.z, 2.5, 'light');
+    game.abilityArea(hero.x, hero.z, 2.5, 'light', hero.castId);
     return true;
   },
   botUse: ({ hero, bossThreat, many }) => bossThreat || many || hero.hp < hero.maxHp * 0.65,
@@ -593,6 +622,7 @@ const tideRush: AbilityDef = {
   cooldown: TUNING.abilities.tideRush.cooldown,
   usefulRange: 10,
   icon: 'wave',
+  rewritable: true,
   cast(game, hero, ctx) {
     const t = TUNING.abilities.tideRush;
     game.beginCast(hero);
@@ -639,6 +669,7 @@ const healingSpring: AbilityDef = {
   cooldown: TUNING.abilities.healingSpring.cooldown,
   usefulRange: 0,
   icon: 'spring',
+  rewritable: true,
   cast(game, hero) {
     const h = TUNING.abilities.healingSpring;
     game.beginCast(hero);
@@ -647,9 +678,9 @@ const healingSpring: AbilityDef = {
     hero.vx = 0;
     hero.vz = 0;
     setAnim(hero.anim, 'cast', 0.35);
-    game.addHealPool(hero.x, hero.z, h.radius, h.duration, h.healPerSec);
+    game.addHealPool(hero.x, hero.z, h.radius, h.duration, h.healPerSec, hero.castId);
     game.soak(hero.x, hero.z, h.radius);
-    game.abilityArea(hero.x, hero.z, h.radius, 'water');
+    game.abilityArea(hero.x, hero.z, h.radius, 'water', hero.castId);
     sfx(game, 'waterCast', hero.x, hero.z, 0.85);
     sfx(game, 'heal', hero.x, hero.z, 0.45, 1.1);
     game.vfx.burst('heal', { x: hero.x, y: game.world.heightAt(hero.x, hero.z) + 0.7, z: hero.z } as never, {
@@ -671,6 +702,7 @@ const thornGarden: AbilityDef = {
   cooldown: TUNING.abilities.thornGarden.cooldown,
   usefulRange: TUNING.abilities.thornGarden.range,
   icon: 'thorn',
+  rewritable: true,
   cast(game, hero, ctx) {
     const cfg = TUNING.abilities.thornGarden;
     const p = castPoint(game, hero, ctx, cfg.range, 4.0);
@@ -705,7 +737,7 @@ const thornGarden: AbilityDef = {
       color: 0x10b981,
     });
     sfx(game, 'earthSlam', p.x, p.z, 0.45, 1.2);
-    game.abilityArea(p.x, p.z, cfg.radius, 'earth');
+    game.abilityArea(p.x, p.z, cfg.radius, 'earth', hero.castId);
     return true;
   },
   botUse: ({ d }) => d <= TUNING.abilities.thornGarden.range - 0.2 && d >= 1.2,
@@ -718,6 +750,7 @@ const featherBlink: AbilityDef = {
   cooldown: TUNING.abilities.featherBlink.cooldown,
   usefulRange: 0,
   icon: 'blink',
+  rewritable: true,
   cast(game, hero, ctx) {
     const cfg = TUNING.abilities.featherBlink;
     game.beginCast(hero);
@@ -772,7 +805,7 @@ const featherBlink: AbilityDef = {
       color: 0x22d3ee,
     });
     sfx(game, 'windCast', ox, oz, 0.8);
-    game.abilityArea(ox, oz, cfg.radius, 'wind');
+    game.abilityArea(ox, oz, cfg.radius, 'wind', hero.castId);
     return true;
   },
   botUse: ({ d }) => d > 0.5 && d <= 4.2,
@@ -785,6 +818,7 @@ const whirlwind: AbilityDef = {
   cooldown: TUNING.abilities.whirlwind.cooldown,
   usefulRange: TUNING.abilities.whirlwind.range,
   icon: 'whirlwind',
+  rewritable: true,
   cast(game, hero, ctx) {
     const cfg = TUNING.abilities.whirlwind;
     const p = castPoint(game, hero, ctx, cfg.range, cfg.castAhead);
@@ -817,7 +851,7 @@ const whirlwind: AbilityDef = {
     const py = game.world.heightAt(p.x, p.z);
     game.vfx.burst('windBurst', { x: p.x, y: py + 0.5, z: p.z } as never, { radius: cfg.radius, color: 0x22d3ee });
     sfx(game, 'windCast', p.x, p.z, 0.85);
-    game.abilityArea(p.x, p.z, cfg.radius, 'wind');
+    game.abilityArea(p.x, p.z, cfg.radius, 'wind', hero.castId);
     return true;
   },
   botUse: ({ d }) => d <= TUNING.abilities.whirlwind.range - 0.2 && d >= 1.5,
@@ -830,6 +864,7 @@ const honeyCharge: AbilityDef = {
   cooldown: TUNING.abilities.honeyCharge.cooldown,
   usefulRange: 12,
   icon: 'charge',
+  rewritable: true,
   cast(game, hero, ctx) {
     const cfg = TUNING.abilities.honeyCharge;
     game.beginCast(hero);
@@ -869,7 +904,7 @@ function updateHoneyCharge(game: Game, hero: HeroState, dt: number): void {
   hero.x = game.moveResX;
   hero.z = game.moveResZ;
   hero.y = 0;
-  game.abilityArea(hero.x, hero.z, cfg.radius, 'earth');
+  game.abilityArea(hero.x, hero.z, cfg.radius, 'earth', hero.castId);
   hero.dashIgniteT -= dt;
   if (hero.dashIgniteT <= 0) {
     hero.dashIgniteT = 0.06;
@@ -974,6 +1009,7 @@ const royalGuard: AbilityDef = {
   cooldown: TUNING.abilities.royalGuard.cooldown,
   usefulRange: 0,
   icon: 'guard',
+  rewritable: true,
   cast(game, hero) {
     const cfg = TUNING.abilities.royalGuard;
     game.beginCast(hero);
@@ -1004,7 +1040,7 @@ const royalGuard: AbilityDef = {
     });
     sfx(game, 'earthSlam', hero.x, hero.z, 0.55, 1.15);
     if (taunted > 0) sfx(game, 'warn', hero.x, hero.z, 0.35, 1.3);
-    game.abilityArea(hero.x, hero.z, cfg.radius, 'earth');
+    game.abilityArea(hero.x, hero.z, cfg.radius, 'earth', hero.castId);
     game.rule?.onHeavySlam?.(game, hero.x, hero.z, true);
     return true;
   },
@@ -1019,6 +1055,7 @@ const foxfireTrio: AbilityDef = {
   cooldown: EMBER_KITS.foxfireTrio.cooldown,
   usefulRange: EMBER_KITS.foxfireTrio.usefulRange,
   icon: 'swoop',
+  rewritable: true,
   cast(game, hero, ctx) {
     return castFoxfireTrio(game, hero, ctx.aimX, ctx.aimZ, ctx.target?.id ?? -1);
   },
@@ -1045,6 +1082,7 @@ const tuskRush: AbilityDef = {
   cooldown: EMBER_KITS.tuskRush.cooldown,
   usefulRange: EMBER_KITS.tuskRush.usefulRange,
   icon: 'charge',
+  rewritable: true,
   cast(game, hero, ctx) {
     return castTuskRush(game, hero, ctx.aimX, ctx.aimZ);
   },
@@ -1059,6 +1097,7 @@ const basaltHide: AbilityDef = {
   cooldown: EMBER_KITS.basaltHide.cooldown,
   usefulRange: EMBER_KITS.basaltHide.usefulRange,
   icon: 'guard',
+  rewritable: true,
   cast(game, hero) {
     return castBasaltHide(game, hero);
   },
@@ -1072,6 +1111,7 @@ const bigHop: AbilityDef = {
   cooldown: EMBER_KITS.bigHop.cooldown,
   usefulRange: EMBER_KITS.bigHop.usefulRange,
   icon: 'clover',
+  rewritable: true,
   cast(game, hero, ctx) {
     return castBigHop(game, hero, {
       aimX: ctx.aimX,
@@ -1093,6 +1133,7 @@ const boilOver: AbilityDef = {
   cooldown: EMBER_KITS.boilOver.cooldown,
   usefulRange: EMBER_KITS.boilOver.usefulRange,
   icon: 'spring',
+  rewritable: true,
   cast(game, hero) {
     return castBoilOver(game, hero);
   },
@@ -1106,6 +1147,7 @@ const shellSpin: AbilityDef = {
   cooldown: CAVE_KITS.shellSpin.cooldown,
   usefulRange: CAVE_KITS.shellSpin.usefulRange,
   icon: 'shellSpin',
+  rewritable: true,
   cast(game, hero, ctx) {
     return castShellSpin(game, hero, ctx.aimX, ctx.aimZ);
   },
@@ -1120,6 +1162,7 @@ const tidalShell: AbilityDef = {
   cooldown: CAVE_KITS.tidalShell.cooldown,
   usefulRange: CAVE_KITS.tidalShell.usefulRange,
   icon: 'tidalShell',
+  rewritable: true,
   cast(game, hero) {
     return castTidalShell(game, hero);
   },
@@ -1133,6 +1176,7 @@ const burrow: AbilityDef = {
   cooldown: CAVE_KITS.burrow.cooldown,
   usefulRange: CAVE_KITS.burrow.usefulRange,
   icon: 'burrow',
+  rewritable: true,
   cast(game, hero) {
     return castBurrow(game, hero);
   },
@@ -1149,6 +1193,7 @@ const geode: AbilityDef = {
   cooldown: CAVE_KITS.geode.cooldown,
   usefulRange: CAVE_KITS.geode.usefulRange,
   icon: 'geode',
+  rewritable: true,
   cast(game, hero) {
     return plantGeode(game, hero);
   },
@@ -1176,6 +1221,7 @@ const sonar: AbilityDef = {
   cooldown: CAVE_KITS.sonar.cooldown,
   usefulRange: CAVE_KITS.sonar.usefulRange,
   icon: 'sonar',
+  rewritable: true,
   cast(game, hero) {
     return castSonar(game, hero);
   },
@@ -1189,6 +1235,7 @@ const snowDouble: AbilityDef = {
   cooldown: FROST_KITS.snowDouble.cooldown,
   usefulRange: FROST_KITS.snowDouble.usefulRange,
   icon: 'dash',
+  rewritable: true,
   cast(game, hero, ctx) {
     return castSnowDouble(game, hero, { aimX: ctx.aimX, aimZ: ctx.aimZ });
   },
@@ -1202,6 +1249,7 @@ const glitterRun: AbilityDef = {
   cooldown: FROST_KITS.glitterRun.cooldown,
   usefulRange: FROST_KITS.glitterRun.usefulRange,
   icon: 'blink',
+  rewritable: true,
   cast(game, hero) {
     return castGlitterRun(game, hero);
   },
@@ -1236,6 +1284,7 @@ const blizzardWings: AbilityDef = {
   cooldown: FROST_KITS.blizzardWings.cooldown,
   usefulRange: FROST_KITS.blizzardWings.usefulRange,
   icon: 'whirlwind',
+  rewritable: true,
   cast(game, hero, ctx) {
     return castBlizzardWings(game, hero, { aimX: ctx.aimX, aimZ: ctx.aimZ });
   },
@@ -1249,6 +1298,7 @@ const snowball: AbilityDef = {
   cooldown: FROST_KITS.snowball.cooldown,
   usefulRange: FROST_KITS.snowball.usefulRange,
   icon: 'shellSpin',
+  rewritable: true,
   cast(game, hero, ctx) {
     return castSnowball(game, hero, { aimX: ctx.aimX, aimZ: ctx.aimZ });
   },
@@ -1262,10 +1312,212 @@ const woollyHuddle: AbilityDef = {
   cooldown: FROST_KITS.woollyHuddle.cooldown,
   usefulRange: 0,
   icon: 'guard',
+  rewritable: true,
   cast(game, hero) {
     return castWoollyHuddle(game, hero);
   },
   botUse: (ctx) => frostKitBotUse('woollyHuddle', ctx),
+};
+
+const duskPounce: AbilityDef = {
+  id: 'duskPounce',
+  name: 'Dusk Pounce',
+  slot: 'q',
+  cooldown: FOREST_KITS.duskPounce.cooldown,
+  usefulRange: FOREST_KITS.duskPounce.usefulRange,
+  icon: 'swoop',
+  cast(game, hero, ctx) {
+    const cfg = FOREST_KITS.duskPounce;
+    return castDuskPounce(game, hero, castPoint(game, hero, ctx, cfg.range, cfg.ahead));
+  },
+  update: updateDuskPounce,
+  botUse: (ctx) => forestKitBotUse('duskPounce', ctx),
+};
+
+const nineLives: AbilityDef = {
+  id: 'nineLives',
+  name: 'Nine Lives',
+  slot: 'e',
+  cooldown: FOREST_KITS.nineLives.cooldown,
+  usefulRange: FOREST_KITS.nineLives.usefulRange,
+  icon: 'blink',
+  cast: castNineLives,
+  botUse: (ctx) => forestKitBotUse('nineLives', ctx),
+};
+
+const moonbeam: AbilityDef = {
+  id: 'moonbeam',
+  name: 'Moonbeam',
+  slot: 'q',
+  cooldown: FOREST_KITS.moonbeam.cooldown,
+  usefulRange: FOREST_KITS.moonbeam.usefulRange,
+  icon: 'dive',
+  rewritable: true,
+  cast(game, hero, ctx) {
+    const cfg = FOREST_KITS.moonbeam;
+    return castMoonbeam(game, hero, ctx, castPoint(game, hero, ctx, cfg.range, cfg.ahead));
+  },
+  botUse: (ctx) => forestKitBotUse('moonbeam', ctx),
+};
+
+const dreamDust: AbilityDef = {
+  id: 'dreamDust',
+  name: 'Dream Dust',
+  slot: 'e',
+  cooldown: FOREST_KITS.dreamDust.cooldown,
+  usefulRange: FOREST_KITS.dreamDust.usefulRange,
+  icon: 'whirlwind',
+  rewritable: true,
+  cast(game, hero, ctx) {
+    const cfg = FOREST_KITS.dreamDust;
+    return castDreamDust(game, hero, ctx, castPoint(game, hero, ctx, cfg.range, cfg.ahead));
+  },
+  botUse: (ctx) => forestKitBotUse('dreamDust', ctx),
+};
+
+const brambleRun: AbilityDef = {
+  id: 'brambleRun',
+  name: 'Bramble Run',
+  slot: 'q',
+  cooldown: FOREST_KITS.brambleRun.cooldown,
+  usefulRange: FOREST_KITS.brambleRun.usefulRange,
+  icon: 'thorn',
+  cast: castBrambleRun,
+  update: updateBrambleRun,
+  botUse: (ctx) => forestKitBotUse('brambleRun', ctx),
+};
+
+const packHowl: AbilityDef = {
+  id: 'packHowl',
+  name: 'Pack Howl',
+  slot: 'e',
+  cooldown: FOREST_KITS.packHowl.cooldown,
+  usefulRange: FOREST_KITS.packHowl.usefulRange,
+  icon: 'sonar',
+  rewritable: true,
+  cast: castPackHowl,
+  botUse: (ctx) => forestKitBotUse('packHowl', ctx),
+};
+
+const flourish: AbilityDef = {
+  id: 'flourish',
+  name: 'Flourish',
+  slot: 'q',
+  cooldown: ARCHIVE_KITS.flourish.cooldown,
+  usefulRange: ARCHIVE_KITS.flourish.usefulRange,
+  icon: 'wave',
+  cast: castFlourish,
+  update: updateFlourish,
+  botUse: (ctx) => archiveKitBotUse('flourish', ctx),
+};
+
+/** Casts another familiar's ability as this hero: in ink, weaker, and without touching the hero's own cooldowns. */
+export function repeatAbility(
+  game: Game,
+  hero: HeroState,
+  def: AbilityDef,
+  ctx: AbilityCastCtx,
+  power: number
+): boolean {
+  const { q, e } = hero.cooldowns;
+  const castId = game.castSeq + 1;
+  game.castPower.set(castId, power);
+  game.castElement.set(castId, 'water');
+  const done = def.cast(game, hero, ctx);
+  hero.cooldowns.q = q;
+  hero.cooldowns.e = e;
+  if (!done) {
+    game.castPower.delete(castId);
+    game.castElement.delete(castId);
+  }
+  return done;
+}
+
+/** What Rewrite would repeat now; also for its icon in the HUD. */
+export function rewriteSource(game: Game): AbilityDef {
+  const last = game.lastAbility ? ABILITY_DEFS[game.lastAbility.id] : null;
+  return last?.rewritable ? last : flourish;
+}
+
+/** How far a cast of this ability looks for a target; Rewrite aims like the ability it repeats. */
+export function aimRange(game: Game, def: AbilityDef): number {
+  return def === rewrite ? rewriteSource(game).usefulRange : def.usefulRange;
+}
+
+function castRewrite(game: Game, hero: HeroState, ctx: AbilityCastCtx): boolean {
+  const cfg = ARCHIVE_KITS.rewrite;
+  if (!repeatAbility(game, hero, rewriteSource(game), ctx, cfg.power)) return false;
+  hero.cooldowns.e = cfg.cooldown;
+  const y = game.world.heightAt(hero.x, hero.z) + 0.6;
+  game.vfx.burst('inkSplash', game.tmpVec.set(hero.x, y, hero.z), { radius: 1.1 });
+  return true;
+}
+
+const rewrite: AbilityDef = {
+  id: 'rewrite',
+  name: 'Rewrite',
+  slot: 'e',
+  cooldown: ARCHIVE_KITS.rewrite.cooldown,
+  usefulRange: ARCHIVE_KITS.rewrite.usefulRange,
+  icon: 'quill',
+  cast: castRewrite,
+  botUse: (ctx) => !!rewriteSource(ctx.game).botUse?.(ctx),
+};
+
+const wardStone: AbilityDef = {
+  id: 'wardStone',
+  name: 'Ward Stone',
+  slot: 'q',
+  cooldown: ARCHIVE_KITS.wardStone.cooldown,
+  usefulRange: ARCHIVE_KITS.wardStone.usefulRange,
+  icon: 'shield',
+  rewritable: true,
+  cast(game, hero, ctx) {
+    const cfg = ARCHIVE_KITS.wardStone;
+    return castWardStone(game, hero, ctx, castPoint(game, hero, ctx, cfg.range, cfg.ahead));
+  },
+  botUse: (ctx) => archiveKitBotUse('wardStone', ctx),
+};
+
+const tabletToss: AbilityDef = {
+  id: 'tabletToss',
+  name: 'Tablet Toss',
+  slot: 'e',
+  cooldown: ARCHIVE_KITS.tabletToss.cooldown,
+  usefulRange: ARCHIVE_KITS.tabletToss.usefulRange,
+  icon: 'geode',
+  rewritable: true,
+  cast(game, hero, ctx) {
+    const cfg = ARCHIVE_KITS.tabletToss;
+    const yaw = yawFromDir(ctx.aimX, ctx.aimZ);
+    ctx.target ??= pickFacingTarget(game.enemies, hero.x, hero.z, yaw, cfg.aimCone, cfg.range);
+    return castTabletToss(game, hero, ctx, castPoint(game, hero, ctx, cfg.range, cfg.ahead));
+  },
+  botUse: (ctx) => archiveKitBotUse('tabletToss', ctx),
+};
+
+const thousandCranes: AbilityDef = {
+  id: 'thousandCranes',
+  name: 'Thousand Cranes',
+  slot: 'q',
+  cooldown: ARCHIVE_KITS.thousandCranes.cooldown,
+  usefulRange: ARCHIVE_KITS.thousandCranes.usefulRange,
+  icon: 'feather',
+  rewritable: true,
+  cast: castThousandCranes,
+  botUse: (ctx) => archiveKitBotUse('thousandCranes', ctx),
+};
+
+const foldAway: AbilityDef = {
+  id: 'foldAway',
+  name: 'Fold Away',
+  slot: 'e',
+  cooldown: ARCHIVE_KITS.foldAway.cooldown,
+  usefulRange: ARCHIVE_KITS.foldAway.usefulRange,
+  icon: 'blink',
+  rewritable: true,
+  cast: castFoldAway,
+  botUse: (ctx) => archiveKitBotUse('foldAway', ctx),
 };
 
 export const ABILITY_DEFS: Record<AbilityId, AbilityDef> = {
@@ -1299,6 +1551,18 @@ export const ABILITY_DEFS: Record<AbilityId, AbilityDef> = {
   blizzardWings,
   snowball,
   woollyHuddle,
+  duskPounce,
+  nineLives,
+  moonbeam,
+  dreamDust,
+  brambleRun,
+  packHowl,
+  flourish,
+  rewrite,
+  wardStone,
+  tabletToss,
+  thousandCranes,
+  foldAway,
 };
 
 export function abilityDef(id: AbilityId): AbilityDef {

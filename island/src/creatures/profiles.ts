@@ -3,6 +3,11 @@ import type { Quat, Vec3 } from './sdf.ts';
 import { qFromAxis, qMul } from './sdf.ts';
 import { titanHeatSeams } from './titanShape.ts';
 import type { TitanSeam } from './titanShape.ts';
+import type { EyeLook } from './forestArt.ts';
+import { FOREST_PROFILES } from './forestProfiles.ts';
+import type { ForestId } from './forestProfiles.ts';
+import { ARCHIVE_PROFILES } from './archiveProfiles.ts';
+import type { ArchiveId } from './archiveProfiles.ts';
 import {
   WARDEN_BALL_CENTER_Y,
   WARDEN_BALL_RADIUS,
@@ -33,6 +38,7 @@ export interface EyeSpec {
   pitch: number;
   heavyLid?: boolean;
   glow?: number;
+  look?: EyeLook;
   colors: EyePalette;
 }
 
@@ -60,7 +66,15 @@ export type CreatureStyle =
   | 'hare'
   | 'owl'
   | 'mammoth'
-  | 'queen';
+  | 'queen'
+  | 'cat'
+  | 'moth'
+  | 'wolf'
+  | 'lord'
+  | 'serpent'
+  | 'golem'
+  | 'crane'
+  | 'keeper';
 
 export interface PendantSpec {
   bone: string;
@@ -198,6 +212,8 @@ export interface CreatureProfile {
   blightCracks?: boolean;
   blightPose?: boolean;
   blightEye?: Vec3;
+  /** Bright part of the blighted eye; pink when left out. */
+  blightEyeLight?: Vec3;
   smearColor?: number;
   /** Skinned plate tiles (shell hexes, crystal armour). */
   armorPlates?: ArmorPlateSpec[];
@@ -237,7 +253,7 @@ function rotVecP(q: Quat, v: Vec3): Vec3 {
   ];
 }
 
-const BASE_PROFILES: Record<CreatureId, CreatureProfile> = {
+const BASE_PROFILES: Record<Exclude<CreatureId, ForestId | ArchiveId>, CreatureProfile> = {
   cinderKit: {
     id: 'cinderKit',
     height: 1.5,
@@ -2191,4 +2207,8 @@ const BASE_PROFILES: Record<CreatureId, CreatureProfile> = {
   },
 };
 
-export const PROFILES: Record<CreatureId, CreatureProfile> = BASE_PROFILES;
+export const PROFILES: Record<CreatureId, CreatureProfile> = {
+  ...BASE_PROFILES,
+  ...FOREST_PROFILES,
+  ...ARCHIVE_PROFILES,
+};

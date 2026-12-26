@@ -76,6 +76,12 @@ describe('data tables', () => {
       'Glinthare',
       'Hushowl',
       'Mammoss',
+      'Duskpaw',
+      'Lunadust',
+      'Briarfang',
+      'Quillcoil',
+      'Glyphstone',
+      'Foldwing',
     ]);
   });
 });

@@ -4,6 +4,7 @@ import { FIXED_DT, HEROES, TUNING, dodgeRecharge } from '../tuning.ts';
 import { makeGame, spawnDummyAt } from './helpers.ts';
 
 const IDS = Object.keys(HEROES) as PlayableId[];
+const TWO_STEPS: readonly PlayableId[] = ['quillcoil', 'glyphstone'];
 
 interface Swing {
   step: number;
@@ -42,28 +43,30 @@ function withFoe(id: PlayableId, distance: number) {
 }
 
 describe('attack chains', () => {
-  it('gives every familiar three steps that hit harder each time', () => {
+  it('gives every familiar two or three steps that hit harder each time', () => {
     for (const id of IDS) {
       const def = HEROES[id];
-      expect(def.combo.length, id).toBe(3);
+      const last = def.combo.length - 1;
+      expect(last, id).toBe(TWO_STEPS.includes(id) ? 1 : 2);
       const power = def.combo.map((s) =>
         def.melee ? s.damage : (s.boltMul ?? 1) * (def.darts ? (s.darts ?? def.darts.count) : 1)
       );
-      expect(power[1]!, id).toBeGreaterThan(power[0]!);
-      expect(power[2]!, id).toBeGreaterThan(power[1]! * 1.5);
-      expect(def.combo[2]!.chain, id).toBeUndefined();
-      for (const s of def.combo.slice(0, 2)) expect(s.chain!, id).toBeLessThan(s.recovery / 2);
+      for (let i = 1; i < last; i++) expect(power[i]!, id).toBeGreaterThan(power[i - 1]!);
+      expect(power[last]!, id).toBeGreaterThan(power[last - 1]! * (last === 1 ? 1.4 : 1.5));
+      expect(def.combo[last]!.chain, id).toBeUndefined();
+      for (const s of def.combo.slice(0, last)) expect(s.chain!, id).toBeLessThan(s.recovery / 2);
     }
   });
 
-  it.each(IDS)('%s chains one, two, three on hits, with the long pause only after the third', (id) => {
+  it.each(IDS)('%s chains its steps on hits, with the long pause only after the last', (id) => {
     const { h, foe } = withFoe(id, 2);
     const swings = hold(h, 6, () => (foe.hp = foe.maxHp));
-    expect(swings.slice(0, 7).map((s) => s.step)).toEqual([0, 1, 2, 0, 1, 2, 0]);
-    expect(swings.slice(0, 3).map((s) => s.heavy)).toEqual([false, false, true]);
+    const steps = HEROES[id].combo.length;
+    const last = steps - 1;
+    expect(swings.slice(0, 7).map((s) => s.step)).toEqual([0, 1, 2, 3, 4, 5, 6].map((i) => i % steps));
+    expect(swings.slice(0, steps).map((s) => s.heavy)).toEqual(HEROES[id].combo.map((_, i) => i === last));
     const gap = (i: number): number => swings[i + 1]!.t - swings[i]!.t;
-    expect(gap(2)).toBeGreaterThan(gap(0) * 1.5);
-    expect(gap(2)).toBeGreaterThan(gap(1) * 1.5);
+    for (let i = 0; i < last; i++) expect(gap(last)).toBeGreaterThan(gap(i) * 1.5);
   });
 
   it.each(IDS)('%s never gets past the first step in thin air, and waits the full pause', (id) => {

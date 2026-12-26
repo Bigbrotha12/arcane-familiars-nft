@@ -5,6 +5,7 @@ import type {
   Boon,
   HudState,
   PlayableId,
+  Rarity,
   RunSummary,
   Settings,
   Stage,
@@ -53,13 +54,46 @@ import { comboBook, comboDef } from './combo-book.ts';
 import { titanStateOf } from './ember/titan.ts';
 import { TITAN_TUNING } from './ember/tuning-enemies.ts';
 import { getFrostRule } from './frost/shared.ts';
+import { getForestRule } from './forest/shared.ts';
+import { moonthiefTimers } from './forest/moonthief.ts';
+import type { MoonthiefBoss } from './forest/moonthief.ts';
+import { MOONTHIEF_TUNING } from './forest/tuning-enemies.ts';
+import { heroLost, huntsHero } from './senses.ts';
 
 export type RunMode = 'title' | 'playing' | 'transition' | 'story' | 'paused' | 'ending' | 'summary';
 
 const LOAD_FAIL_HINT = 'Could not load the next place. Check your connection and try again.';
 export const BOSS_DRINK_HINT = 'Cool the pool before he drinks';
 export const BOSS_CROWN_HINT = 'Slide her ice into her crown';
+export const BOSS_MOON_HINT = 'Hide from the light, then strike him';
+export const SHADE_HINTS = [
+  'Combine two elements: shade opens',
+  'Step into the shade: they lose you',
+  'Wait for the eyes, then strike',
+] as const;
+/** An ambush at least this strong shows the player has waited for the eyes. */
+const PATIENT_AMBUSH = 0.8;
 const ECHO_HINT_RANGE = 1.8;
+const ECHO_LEADS: Record<StageId, string> = {
+  meadow: 'Carved in the wall',
+  caves: 'Carved in the wall',
+  ember: 'Carved in the wall',
+  frost: 'Frozen in the ice',
+  forest: 'Carved in the bark',
+  archive: 'On a library card',
+};
+
+interface StepMix {
+  gain: number;
+  pitch: number;
+}
+/** Stages whose ground can be heard underfoot. */
+const FOOTSTEPS: Partial<Record<StageId, StepMix>> = {
+  ember: { gain: 0.42, pitch: 0.8 },
+  frost: { gain: 0.28, pitch: 0.74 },
+  forest: { gain: 0.3, pitch: 0.66 },
+  archive: { gain: 0.34, pitch: 1.12 },
+};
 const PREPARE_TIMEOUT_MS = 25000;
 
 export interface RunDeps {
@@ -84,6 +118,7 @@ export interface RunDeps {
 type HudBossExt = NonNullable<HudState['boss']> & {
   thirst?: number | null;
   crown?: { left: number; total: number };
+  moon?: number;
 };
 
 type HudEnemyExt = HudState['enemies'][number] & { frozen?: number };
@@ -104,6 +139,7 @@ interface HudHeroObj {
 
 /** Kept with the seen story cards. */
 const DOTS_TIP = 'tip:ability-dots';
+const GAZE_TIP = 'tip:forest-gaze';
 const AFFINITY_TIP = 'tip:affinity-';
 const REPLACE_TIP = 'tip:friend-replaced';
 
@@ -199,12 +235,13 @@ export class RunFlow {
   private runTutorial = false;
   private storyTime = 0;
   private endingStoryDone = true;
-  private curioQueue: number[] = [];
+  private curioQueue: { choices: number; rarity?: Rarity }[] = [];
   private curioResumeMode: RunMode | null = null;
   private arenaBoonBusy = false;
   private startGateWait = false;
   private ruleHintIndex = 0;
   private ruleHintT = 0;
+  private ruleHintIslet = 1;
   private bossWalkHintDone = false;
   private stepAccum = 0;
   private stepX = NaN;
@@ -216,6 +253,8 @@ export class RunFlow {
   private bossCrownHintDone = false;
   private bossCrownHintSeen = false;
   private bossCrownHintT = 0;
+  private shadeSteps = SHADE_HINTS.map((text) => ({ text, done: false }));
+  private moonKnocked = false;
 
   private delayScale: number;
 
@@ -698,6 +737,7 @@ export class RunFlow {
     this.team = chosenTeam;
     const game = new Game({ world, vfx: this.deps.vfx, audio, stage }, runSeed, chosenTeam, def);
     this.game = game;
+    getForestRule(game)?.onAmbush((_g, target, charge) => this.onAmbush(charge, target.isBoss));
     this.bot = createBot(runSeed, save.settings.aim === 'auto');
     this.boonRng = mulberry32((runSeed ^ 0x51ed270b) >>> 0);
     game.shakeEnabled = save.settings.shake;
@@ -731,10 +771,13 @@ export class RunFlow {
     this.arenaBoonBusy = false;
     this.ruleHintIndex = 0;
     this.ruleHintT = 0;
+    this.ruleHintIslet = 1;
     this.bossWalkHintDone = false;
     this.bossCrownHintDone = false;
     this.bossCrownHintSeen = false;
     this.bossCrownHintT = 0;
+    for (const step of this.shadeSteps) step.done = false;
+    this.moonKnocked = false;
     this.resetSteps();
     this.postFade = null;
     this.runSkipped = islet > 0;
@@ -890,7 +933,7 @@ export class RunFlow {
           if (def) this.deps.ui.banner(def.name, def.description, 'combo');
         }
       } else if (ev.type === 'curioBoon') {
-        this.curioQueue.push(Math.max(0, Math.floor(ev.choices ?? 2)));
+        this.curioQueue.push({ choices: Math.max(0, Math.floor(ev.choices ?? 2)), rarity: ev.rarity });
       } else if (ev.type === 'sweep') {
         (this.deps.ui as unknown as { sweepFlash?: () => void }).sweepFlash?.();
       } else if (ev.type === 'arenaCleared') {
@@ -1087,11 +1130,11 @@ export class RunFlow {
     if (this.mode !== 'playing' && this.mode !== 'transition') return;
     const game = this.game;
     if (!game) return;
-    const choiceCount = this.curioQueue.shift()!;
-    void this.openCurioBoon(game, choiceCount);
+    const { choices, rarity } = this.curioQueue.shift()!;
+    void this.openCurioBoon(game, choices, rarity);
   }
 
-  private async openCurioBoon(game: Game, choiceCount: number): Promise<void> {
+  private async openCurioBoon(game: Game, choiceCount: number, rarity?: Rarity): Promise<void> {
     if (choiceCount <= 0) return;
     const gen = this.gen;
     const { ui } = this.deps;
@@ -1100,7 +1143,8 @@ export class RunFlow {
       this.boonRng,
       choiceCount as 3,
       this.team,
-      this.stageDef.boons
+      this.stageDef.boons,
+      rarity
     );
     if (choices.length === 0) return;
     const prevMode = this.mode;
@@ -1287,6 +1331,9 @@ export class RunFlow {
       const goal = this.stageDef.text.bossObjective;
       if (this.bossGoalDelay <= 0 && goal && game.islet === 4) this.queueNotice(goal, 7);
     }
+    // What the boss is doing right now cannot wait for older notices; they go on afterwards.
+    const bossHint = this.bossWalkHint(game) ?? this.bossMoonHint(game) ?? this.bossCrownHint(game, realDt);
+    if (bossHint !== null) return bossHint;
     if (this.noticeText !== null) {
       this.noticeT -= realDt;
       if (this.noticeT <= 0) this.noticeText = null;
@@ -1299,10 +1346,6 @@ export class RunFlow {
     if (this.noticeText !== null) return this.noticeText;
     this.offerDotsTip(game);
     this.offerAffinityTip(game);
-    const bossHint = this.bossWalkHint(game);
-    if (bossHint !== null) return bossHint;
-    const crownHint = this.bossCrownHint(game, realDt);
-    if (crownHint !== null) return crownHint;
     return this.tutorialHint(game, realDt);
   }
 
@@ -1356,9 +1399,69 @@ export class RunFlow {
     );
   }
 
+  private onAmbush(charge: number, onBoss: boolean): void {
+    if (charge >= PATIENT_AMBUSH) this.shadeSteps[2]!.done = true;
+    // On the boss it is announced by the falling moon.
+    if (charge >= 1 && !onBoss) (this.deps.ui as { ambushFlash?: () => void }).ambushFlash?.();
+  }
+
+  /** The forest rule keeps no lessons of its own: they are read off what the player has done. */
+  private hintSteps(game: Game): readonly { text: string; done: boolean }[] | null {
+    const forest = getForestRule(game);
+    if (!forest) return ruleHintSteps(game.rule);
+    return this.shadeSteps;
+  }
+
+  private trackShadeLessons(game: Game): void {
+    const forest = getForestRule(game);
+    if (!forest) return;
+    if (!this.shadeSteps[0]!.done) {
+      for (let i = 0; i < forest.shades.length; i++) {
+        const kind = forest.shades[i]!.kind;
+        if (kind === 'combo' || kind === 'dodge') this.shadeSteps[0]!.done = true;
+      }
+    }
+    if (forest.hide.state === 'hidden') this.shadeSteps[1]!.done = true;
+    if (forest.gaze.state !== 'idle' && !this.autopilot && !this.deps.save.storySeen.includes(GAZE_TIP)) {
+      markStorySeen(this.deps.save, GAZE_TIP);
+      this.queueNotice('The white ring goes where you were last seen: hide, then step away', 7);
+    }
+  }
+
+  /** While the Moonthief searches, until the player has knocked the moon out of his horns once. */
+  private bossMoonHint(game: Game): string | null {
+    const boss = game.boss;
+    if (!boss || boss.wild !== 'moonthief' || game.islet !== 4 || this.moonKnocked) return null;
+    const moon = boss as MoonthiefBoss;
+    if (moon.state === 'stunned' && moon.moon01 < 1) {
+      this.moonKnocked = true;
+      return null;
+    }
+    return moon.search.state !== 'none' ? BOSS_MOON_HINT : null;
+  }
+
+  private moonGauge(game: Game): number | null {
+    const boss = game.boss;
+    if (!boss || boss.wild !== 'moonthief') return null;
+    const moon = boss as MoonthiefBoss;
+    if (moon.state === 'stunned') return 0;
+    if (moon.search.state !== 'none') return 1;
+    const timers = moonthiefTimers(moon);
+    if (!timers) return null;
+    const S = MOONTHIEF_TUNING.search;
+    const interval = moon.phase === 3 ? S.phase3Interval : S.interval;
+    return Math.max(0, Math.min(1, 1 - timers.searchT / interval));
+  }
+
+  /** The stage's lessons in the first arena; those still open come back once in the second. */
   private ruleHint(game: Game, realDt: number): string | null {
-    if (game.islet !== 1 || game.director.state !== 'combat') return null;
-    const steps = ruleHintSteps(game.rule);
+    if (game.islet < 1 || game.islet > 2 || game.director.state !== 'combat') return null;
+    if (game.islet !== this.ruleHintIslet) {
+      this.ruleHintIslet = game.islet;
+      this.ruleHintIndex = 0;
+      this.ruleHintT = 0;
+    }
+    const steps = this.hintSteps(game);
     if (!steps) return null;
     for (;;) {
       if (this.ruleHintIndex >= steps.length) return null;
@@ -1382,7 +1485,7 @@ export class RunFlow {
 
   /** While the Queen's first sentinels stand, until one of them cracks her crown or they wake. */
   private bossCrownHint(game: Game, realDt: number): string | null {
-    if (this.stageDef.id !== 'frost' || game.islet !== 4 || !game.boss || this.bossCrownHintDone) return null;
+    if (game.boss?.wild !== 'frostQueen' || game.islet !== 4 || !game.boss || this.bossCrownHintDone) return null;
     const blocks = getFrostRule(game)?.blocks;
     let standing = false;
     if (blocks) {
@@ -1412,7 +1515,7 @@ export class RunFlow {
   private tutorialHint(game: Game, realDt: number): string | null {
     if (game.mode !== 'playing' || this.tutorialActive) return null;
     if (game.director.state === 'boss' || game.islet >= 4) return null;
-    if (game.rule && ruleHintSteps(game.rule)) return this.ruleHint(game, realDt);
+    if (game.rule && this.hintSteps(game)) return this.ruleHint(game, realDt);
     if (game.islet === 1 && game.director.state === 'combat') {
       const auto = this.deps.save.settings.aim !== 'mouse';
       const atk = auto ? '[J]' : '[Left Click]';
@@ -1601,7 +1704,7 @@ export class RunFlow {
     if (h.down) return;
     if (Math.hypot(h.x - spot.x, h.z - spot.z) <= ECHO_HINT_RANGE) {
       this.echoShown = true;
-      const lead = this.stageDef.id === 'frost' ? 'Frozen in the ice' : 'Carved in the wall';
+      const lead = ECHO_LEADS[this.stageDef.id];
       this.queueNotice(`${lead}: "${this.stageDef.story.echo}"`, 5.5);
     }
   }
@@ -1681,19 +1784,18 @@ export class RunFlow {
 
   /** Stage mix for footsteps plus the kept stage systems that announce themselves only through state. */
   private trackStageAudio(game: Game): void {
-    if (this.stageDef.id === 'ember') {
-      this.trackTitanAudio(game);
-    } else if (this.stageDef.id === 'frost') {
-      this.trackQueenAudio(game);
-    } else {
+    const mix = FOOTSTEPS[this.stageDef.id];
+    if (!mix) {
       this.resetSteps();
       return;
     }
+    this.trackTitanAudio(game);
+    this.trackQueenAudio(game);
     if (game.mode !== 'playing') {
       this.resetSteps();
       return;
     }
-    this.trackSteps(game);
+    this.trackSteps(game, mix);
   }
 
   private trackTitanAudio(game: Game): void {
@@ -1750,7 +1852,7 @@ export class RunFlow {
     }
   }
 
-  private trackSteps(game: Game): void {
+  private trackSteps(game: Game, mix: StepMix): void {
     const h = game.activeHero();
     if (h.down) {
       this.resetSteps();
@@ -1764,11 +1866,7 @@ export class RunFlow {
     this.stepZ = h.z;
     if (this.stepAccum >= 1.05) {
       this.stepAccum = 0;
-      if (this.stageDef.id === 'frost') {
-        this.deps.audio.play('footstep', { x: h.x, z: h.z, gain: 0.28, pitch: 0.74 });
-      } else {
-        this.deps.audio.play('footstep', { x: h.x, z: h.z, gain: 0.42, pitch: 0.8 });
-      }
+      this.deps.audio.play('footstep', { x: h.x, z: h.z, gain: mix.gain, pitch: mix.pitch });
     }
   }
 
@@ -1839,6 +1937,9 @@ export class RunFlow {
         if (plates) this.hudBoss.plates = plates;
         else delete this.hudBoss.plates;
       }
+      const moon = this.moonGauge(game);
+      if (moon === null) delete this.hudBoss.moon;
+      else this.hudBoss.moon = moon;
       const thirst = this.titanThirst(game);
       if (thirst === null) delete this.hudBoss.thirst;
       else this.hudBoss.thirst = thirst;
@@ -1986,7 +2087,11 @@ export class RunFlow {
 
     // enemy pips
     let count = 0;
-    const frostBlocks = this.stageDef.id === 'frost' ? getFrostRule(game)?.blocks : undefined;
+    this.hud.shade = shadeOf(game.rule);
+    this.hud.page = pageOf(game.rule);
+    this.trackShadeLessons(game);
+    const quietlyLost = heroLost(game)?.quiet === true;
+    const frostBlocks = getFrostRule(game)?.blocks;
     for (const e of game.enemies) {
       if (e.state === 'dead' || e.state === 'purified' || e.isBoss || e.graceT > 0) continue;
       let slot = this.hudEnemyPool[count];
@@ -2017,6 +2122,7 @@ export class RunFlow {
         slot.frozen = undefined;
       }
       slot.targeted = hero.targetId === e.id;
+      slot.lost = quietlyLost && huntsHero(game, e);
       count++;
     }
     this.hudEnemies.length = count;
@@ -2208,6 +2314,32 @@ function echoSpotOf(def: StageDef): { x: number; z: number } | null {
   return { x: spot.x, z: spot.z };
 }
 
+/** A stage rule that hides the hero offers this for the HUD. */
+export interface ShadeHud {
+  hud?(): HudState['shade'];
+}
+
+function givesShadeHud(rule: StageRule): rule is StageRule & Required<ShadeHud> {
+  return 'hud' in rule && typeof rule.hud === 'function';
+}
+
+function shadeOf(rule: StageRule | null): HudState['shade'] {
+  return rule && givesShadeHud(rule) ? rule.hud() : null;
+}
+
+/** A stage rule with a page of words offers this for the HUD. */
+export interface PageHud {
+  archiveHud?(): HudState['page'];
+}
+
+function givesPageHud(rule: StageRule): rule is StageRule & Required<PageHud> {
+  return 'archiveHud' in rule && typeof rule.archiveHud === 'function';
+}
+
+function pageOf(rule: StageRule | null): HudState['page'] {
+  return rule && givesPageHud(rule) ? rule.archiveHud() : null;
+}
+
 type CrystalRule = Pick<CavesRule, 'crystals' | 'resonanceCharge' | 'resonanceSeq'>;
 
 function cavesRule(game: Game): CrystalRule | null {
@@ -2252,6 +2384,14 @@ export function curioDisplayName(kind: string | null): string {
       return 'Fishing Hole';
     case 'woolTent':
       return 'Wool Tent';
+    case 'fireflyJar':
+      return 'Firefly Jar';
+    case 'moonWell':
+      return 'Moon Well';
+    case 'overdueBook':
+      return 'Overdue Book';
+    case 'readingNook':
+      return 'Reading Nook';
     default:
       return '';
   }

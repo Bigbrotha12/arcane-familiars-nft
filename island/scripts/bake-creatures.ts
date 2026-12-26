@@ -2,9 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { CreatureId } from '../src/core/contracts.ts';
-import type { Anchor, CreatureAsset } from '../src/creatures/format.ts';
+import type { Anchor, CreatureAsset, DecodedMesh } from '../src/creatures/format.ts';
 import { Sculpt } from '../src/creatures/sdf.ts';
-import type { Vec3 } from '../src/creatures/sdf.ts';
+import type { SculptDef, Vec3 } from '../src/creatures/sdf.ts';
 import { PROFILES } from '../src/creatures/profiles.ts';
 import { SCULPTS } from '../src/creatures/sculpts.ts';
 
@@ -32,6 +32,14 @@ const ALL: CreatureId[] = [
   'hushowl',
   'mammoss',
   'frostQueen',
+  'duskpaw',
+  'lunadust',
+  'briarfang',
+  'moonthief',
+  'quillcoil',
+  'glyphstone',
+  'foldwing',
+  'reader',
 ];
 
 interface CollapseItem {
@@ -96,7 +104,8 @@ function decimateMesh(
   wgtIn: number[],
   trisIn: number[],
   sculpt: Sculpt,
-  target: number
+  target: number,
+  even: boolean
 ): { pos: number[]; nrm: number[]; col: number[]; jnt: number[]; wgt: number[]; tris: number[] } {
   const n = posIn.length / 3;
   const px = new Float64Array(n);
@@ -195,7 +204,22 @@ function decimateMesh(
   };
 
   const comb = new Float64Array(10);
+  const nrm = Float64Array.from(nrmIn);
+  const evenEdge = (u: number, v: number): CollapseItem => {
+    const len2 = (px[u] - px[v]) ** 2 + (py[u] - py[v]) ** 2 + (pz[u] - pz[v]) ** 2;
+    let cdiff = 0;
+    for (let k = 0; k < 3; k++) cdiff = Math.max(cdiff, Math.abs(col[u * 3 + k] - col[v * 3 + k]));
+    const facing = nrm[u * 3] * nrm[v * 3] + nrm[u * 3 + 1] * nrm[v * 3 + 1] + nrm[u * 3 + 2] * nrm[v * 3 + 2];
+    const bend = Math.min(1, Math.max(0, 1 - facing));
+    const cost = len2 * (1 + 7 * Math.min(0.5, cdiff) + 9 * bend);
+    const x = (px[u] + px[v]) * 0.5,
+      y = (py[u] + py[v]) * 0.5,
+      z = (pz[u] + pz[v]) * 0.5;
+    return { cost, u, v, vu: ver[u], vv: ver[v], x, y, z };
+  };
+
   const evaluateEdge = (u: number, v: number): CollapseItem => {
+    if (even) return evenEdge(u, v);
     const ou = u * 10,
       ov = v * 10;
     for (let k = 0; k < 10; k++) comb[k] = Q[ou + k] + Q[ov + k];
@@ -341,6 +365,15 @@ function decimateMesh(
     px[u] = it.x;
     py[u] = it.y;
     pz[u] = it.z;
+    if (even) {
+      const nx = nrm[u * 3] + nrm[v * 3],
+        ny = nrm[u * 3 + 1] + nrm[v * 3 + 1],
+        nz = nrm[u * 3 + 2] + nrm[v * 3 + 2];
+      const l = Math.hypot(nx, ny, nz) || 1;
+      nrm[u * 3] = nx / l;
+      nrm[u * 3 + 1] = ny / l;
+      nrm[u * 3 + 2] = nz / l;
+    }
     for (let k = 0; k < 10; k++) Q[u * 10 + k] += Q[v * 10 + k];
     hidden[u] = hidden[u] && hidden[v] ? 1 : 0;
     const list = vertTris[v];
@@ -467,10 +500,166 @@ function decimateMesh(
   return { pos: outPos, nrm: outNrm, col: outCol, jnt: outJnt, wgt: outWgt, tris: outTris };
 }
 
+/** Slides the vertices into even spacing along the surface and gives them exact normals. */
+function settleMesh(pos: number[], nrm: number[], tris: number[], sculpt: Sculpt, reach: number): void {
+  const n = pos.length / 3;
+  const sum = new Float64Array(n * 3);
+  const count = new Float64Array(n);
+  const g: Vec3 = [0, 0, 0];
+  for (let pass = 0; pass < 6; pass++) {
+    sum.fill(0);
+    count.fill(0);
+    for (let t = 0; t < tris.length; t += 3) {
+      for (let e = 0; e < 3; e++) {
+        const a = tris[t + e];
+        const b = tris[t + ((e + 1) % 3)];
+        for (let k = 0; k < 3; k++) sum[a * 3 + k] += pos[b * 3 + k];
+        count[a]++;
+      }
+    }
+    for (let v = 0; v < n; v++) {
+      if (count[v] < 3) continue;
+      const x = pos[v * 3],
+        y = pos[v * 3 + 1],
+        z = pos[v * 3 + 2];
+      let dx = sum[v * 3] / count[v] - x,
+        dy = sum[v * 3 + 1] / count[v] - y,
+        dz = sum[v * 3 + 2] / count[v] - z;
+      sculpt.gradient(x, y, z, 0.004, g);
+      const along = dx * g[0] + dy * g[1] + dz * g[2];
+      dx = (dx - g[0] * along) * 0.45;
+      dy = (dy - g[1] * along) * 0.45;
+      dz = (dz - g[2] * along) * 0.45;
+      let nx = x + dx,
+        ny = y + dy,
+        nz = z + dz;
+      for (let s = 0; s < 2; s++) {
+        const d = Math.min(reach, Math.max(-reach, sculpt.distance(nx, ny, nz)));
+        sculpt.gradient(nx, ny, nz, 0.004, g);
+        nx -= g[0] * d * 0.8;
+        ny -= g[1] * d * 0.8;
+        nz -= g[2] * d * 0.8;
+      }
+      pos[v * 3] = nx;
+      pos[v * 3 + 1] = ny;
+      pos[v * 3 + 2] = nz;
+    }
+  }
+  const face = new Float64Array(n * 3);
+  for (let t = 0; t < tris.length; t += 3) {
+    const [a, b, c] = [tris[t] * 3, tris[t + 1] * 3, tris[t + 2] * 3];
+    const ux = pos[b] - pos[a],
+      uy = pos[b + 1] - pos[a + 1],
+      uz = pos[b + 2] - pos[a + 2];
+    const vx = pos[c] - pos[a],
+      vy = pos[c + 1] - pos[a + 1],
+      vz = pos[c + 2] - pos[a + 2];
+    const f = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+    const l = Math.hypot(f[0], f[1], f[2]) || 1;
+    for (const i of [a, b, c]) for (let k = 0; k < 3; k++) face[i + k] += f[k] / l;
+  }
+  for (let v = 0; v < n; v++) {
+    const l = Math.hypot(face[v * 3], face[v * 3 + 1], face[v * 3 + 2]) || 1;
+    sculpt.gradient(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2], 0.006, g);
+    const facing = (face[v * 3] * g[0] + face[v * 3 + 1] * g[1] + face[v * 3 + 2] * g[2]) / l;
+    const keep = facing > 0.4 ? 0.7 : 0;
+    const m = [0, 1, 2].map((k) => (face[v * 3 + k] / l) * (1 - keep) + g[k] * keep);
+    const ml = Math.hypot(m[0], m[1], m[2]) || 1;
+    for (let k = 0; k < 3; k++) nrm[v * 3 + k] = m[k] / ml;
+  }
+}
+
+function writeAsset(asset: CreatureAsset, m: DecodedMesh): void {
+  // Pack binary
+  const ib = asset.indexType === 'u16' ? 2 : 4;
+  const buf = new ArrayBuffer(asset.vertexCount * 36 + asset.indexCount * ib);
+  let off = 0;
+  new Float32Array(buf, off, asset.vertexCount * 3).set(m.positions);
+  off += asset.vertexCount * 12;
+  new Float32Array(buf, off, asset.vertexCount * 3).set(m.normals);
+  off += asset.vertexCount * 12;
+  new Uint8Array(buf, off, asset.vertexCount * 4).set(m.colors);
+  off += asset.vertexCount * 4;
+  new Uint8Array(buf, off, asset.vertexCount * 4).set(m.joints);
+  off += asset.vertexCount * 4;
+  new Uint8Array(buf, off, asset.vertexCount * 4).set(m.weights);
+  off += asset.vertexCount * 4;
+  if (asset.indexType === 'u16') new Uint16Array(buf, off, asset.indexCount).set(m.indices as Uint16Array);
+  else new Uint32Array(buf, off, asset.indexCount).set(m.indices as Uint32Array);
+
+  fs.writeFileSync(path.join(outDir, `${asset.id}.json`), JSON.stringify(asset));
+  fs.writeFileSync(path.join(outDir, `${asset.id}.bin`), Buffer.from(buf));
+}
+
+/** Writes a creature made of ready flat facets, one colour and one bone per corner. */
+function bakeFolded(id: CreatureId, def: SculptDef, folded: NonNullable<SculptDef['folded']>): void {
+  const profile = PROFILES[id];
+  const { mesh, eye, eyeNormal, mouth } = folded;
+  const count = mesh.bones.length;
+  const colors = new Uint8Array(count * 4);
+  const joints = new Uint8Array(count * 4);
+  const weights = new Uint8Array(count * 4);
+  const min: Vec3 = [Infinity, Infinity, Infinity];
+  const max: Vec3 = [-Infinity, -Infinity, -Infinity];
+  for (let v = 0; v < count; v++) {
+    const bone = def.bones.findIndex((b) => b.name === mesh.bones[v]);
+    if (bone < 0) throw new Error(`${id}: no bone ${mesh.bones[v]}`);
+    for (let k = 0; k < 3; k++) {
+      colors[v * 4 + k] = Math.round(mesh.colors[v * 3 + k] * 255);
+      min[k] = Math.min(min[k], mesh.positions[v * 3 + k]);
+      max[k] = Math.max(max[k], mesh.positions[v * 3 + k]);
+    }
+    colors[v * 4 + 3] = 255;
+    joints[v * 4] = bone;
+    weights[v * 4] = 255;
+  }
+  const front = (pos: Vec3): Anchor => ({ pos, normal: [0, 0, 1] });
+  writeAsset(
+    {
+      id,
+      height: profile.height,
+      radius: profile.radius,
+      vertexCount: count,
+      indexCount: mesh.indices.length,
+      indexType: 'u16',
+      triangleCount: mesh.indices.length / 3,
+      bones: def.bones.map((b) => ({
+        name: b.name,
+        parent: b.parent === null ? -1 : def.bones.findIndex((p) => p.name === b.parent),
+        rest: b.rest,
+      })),
+      bounds: { min, max },
+      anchors: {
+        eyes: [
+          { pos: eye, normal: eyeNormal },
+          { pos: [-eye[0], eye[1], eye[2]], normal: [-eyeNormal[0], eyeNormal[1], eyeNormal[2]] },
+        ],
+        nose: front(mouth),
+        mouth: [front(mouth)],
+        brows: [front(mouth), front(mouth)],
+      },
+      muzzle: profile.muzzle,
+    },
+    {
+      positions: new Float32Array(mesh.positions),
+      normals: new Float32Array(mesh.normals),
+      colors,
+      joints,
+      weights,
+      indices: new Uint16Array(mesh.indices),
+    }
+  );
+  console.log(`${id}: ${count} verts, ${mesh.indices.length / 3} tris`);
+}
+
 function bakeCreature(id: CreatureId): void {
   const t0 = performance.now();
   const def = SCULPTS[id]();
   const profile = PROFILES[id];
+  if (def.folded) {
+    bakeFolded(id, def, def.folded);
+    return;
+  }
   const sculpt = new Sculpt(def);
   const cell = def.bakeCell;
   const padB = 2.2 * cell;
@@ -861,13 +1050,26 @@ function bakeCreature(id: CreatureId): void {
   }
 
   if (def.decimateTo) {
-    const dec = decimateMesh(posArr, nrmArr, colArr, jntArr, wgtArr, triList, sculpt, def.decimateTo);
+    const dec = decimateMesh(posArr, nrmArr, colArr, jntArr, wgtArr, triList, sculpt, def.decimateTo, !!def.evenMesh);
     posArr = dec.pos;
     nrmArr = dec.nrm;
     colArr = dec.col;
     jntArr = dec.jnt;
     wgtArr = dec.wgt;
     triList = dec.tris;
+    if (def.evenMesh) {
+      settleMesh(posArr, nrmArr, triList, sculpt, cell);
+      const settled = posArr;
+      const normalsKept = nrmArr;
+      posArr = [];
+      nrmArr = [];
+      colArr = [];
+      jntArr = [];
+      wgtArr = [];
+      for (let v = 0; v < settled.length; v += 3) addVertex(settled[v], settled[v + 1], settled[v + 2]);
+      posArr = settled;
+      nrmArr = normalsKept;
+    }
   }
 
   const vCount = posArr.length / 3;
@@ -927,25 +1129,7 @@ function bakeCreature(id: CreatureId): void {
     muzzle: profile.muzzle,
   };
 
-  // Pack binary
-  const ib = asset.indexType === 'u16' ? 2 : 4;
-  const buf = new ArrayBuffer(vCount * 36 + indexCount * ib);
-  let off = 0;
-  new Float32Array(buf, off, vCount * 3).set(positions);
-  off += vCount * 12;
-  new Float32Array(buf, off, vCount * 3).set(normals);
-  off += vCount * 12;
-  new Uint8Array(buf, off, vCount * 4).set(colors);
-  off += vCount * 4;
-  new Uint8Array(buf, off, vCount * 4).set(joints);
-  off += vCount * 4;
-  new Uint8Array(buf, off, vCount * 4).set(weights);
-  off += vCount * 4;
-  if (asset.indexType === 'u16') new Uint16Array(buf, off, indexCount).set(indices as Uint16Array);
-  else new Uint32Array(buf, off, indexCount).set(indices as Uint32Array);
-
-  fs.writeFileSync(path.join(outDir, `${id}.json`), JSON.stringify(asset));
-  fs.writeFileSync(path.join(outDir, `${id}.bin`), Buffer.from(buf));
+  writeAsset(asset, { positions, normals, colors, joints, weights, indices });
   const ms = performance.now() - t0;
   const kb =
     (fs.statSync(path.join(outDir, `${id}.json`)).size + fs.statSync(path.join(outDir, `${id}.bin`)).size) / 1024;

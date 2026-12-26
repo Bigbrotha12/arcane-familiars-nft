@@ -8,9 +8,9 @@ import { buildMapSlots, initialMapFocus } from './map-logic.ts';
 import { pauseSubtitle, stageDisplayName, stageGuardian, stageSummaryCopy } from './stage-meta.ts';
 
 describe('Frostpeak Summit interface data', () => {
-  it('offers the three frost familiars once the stage is unlocked or one is tamed, up to fifteen playable', () => {
-    expect(WILD_ORDER.slice(-3)).toEqual(FROST_WILD_ORDER);
-    expect(PLAYABLE_ORDER).toHaveLength(15);
+  it('offers the three frost familiars once the stage is unlocked or one is tamed, and keeps the forest ones to itself', () => {
+    expect(WILD_ORDER.slice(9, 12)).toEqual(FROST_WILD_ORDER);
+    expect(PLAYABLE_ORDER).toHaveLength(21);
     expect(visiblePlayableOrder([], [])).toHaveLength(6);
     expect(visiblePlayableOrder([], ['frost'])).toEqual([...visiblePlayableOrder([], []), ...FROST_WILD_ORDER]);
     expect(visiblePlayableOrder(['glinthare'])).toEqual([...visiblePlayableOrder([], []), ...FROST_WILD_ORDER]);
@@ -110,7 +110,7 @@ describe('Frostpeak Summit interface data', () => {
       },
     ];
     const slots = buildMapSlots(cards, 'frost');
-    expect(slots).toHaveLength(5);
+    expect(slots).toHaveLength(6);
     expect(slots[3].kind).toBe('stage');
     expect(slots[3].name).toBe('Frostpeak Summit');
     expect(slots[3].canChoose).toBe(true);

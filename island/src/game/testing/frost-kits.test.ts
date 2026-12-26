@@ -261,7 +261,7 @@ describe('frost kit table, definitions and wiring', () => {
           expect(eHero.hp).toBe(hurtHp);
           step(e.game, 0.4);
           expect(eHero.hp).toBe(hurtHp + 8);
-          expect(e.probe.abilities).toHaveLength(0);
+          expect(e.probe.abilities.map((a) => a.element)).toEqual(stageId === 'ember' ? [] : ['earth']);
         } else {
           step(e.game, 1.6);
           expect(e.probe.abilities.length).toBeGreaterThan(0);

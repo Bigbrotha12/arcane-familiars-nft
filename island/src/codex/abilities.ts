@@ -1,6 +1,8 @@
 import { CAVE_KITS } from '../game/caves/kits.ts';
 import { EMBER_KITS } from '../game/ember/kits.ts';
 import { FROST_KITS } from '../game/frost/kits.ts';
+import { FOREST_KITS } from '../game/forest/kits.ts';
+import { ARCHIVE_KITS } from '../game/archive/kits.ts';
 import { FIXED_DT, TUNING } from '../game/tuning.ts';
 import { around, dash, degrees, disc, draw, fact, foe, landsAt, lane, measure, path, percent, say } from './shapes.ts';
 import type { AbilityId, AbilityPage, AnimName, Mark } from './types.ts';
@@ -11,6 +13,8 @@ const T = TUNING.abilities;
 const C = CAVE_KITS;
 const E = EMBER_KITS;
 const F = FROST_KITS;
+const S = FOREST_KITS;
+const R = ARCHIVE_KITS;
 
 const play = (name: AnimName, seconds: number) => ({ name, seconds });
 
@@ -28,6 +32,7 @@ export function ticks(duration: number, tick: number): number {
   }
 }
 
+const more = (factor: number): number => percent(factor - 1);
 const every = (seconds: number): string => `every ${say(seconds)} s`;
 
 function fan(count: number, spread: number, length: number, shot: number): Mark[] {
@@ -594,5 +599,190 @@ export const ABILITIES: Record<AbilityId, Entry> = {
       path([-0.3, 2.2], [-0.15, 1.3])
     ),
     anim: play('windup', 1.2),
+  },
+  duskPounce: {
+    detail:
+      'For a moment wild familiars still see you where you jumped from. In the Shadow Forest you can hide in the shade you left.',
+    facts: [
+      fact('Damage', S.duskPounce.damage, 'damage'),
+      fact('Leap', S.duskPounce.range, 'm'),
+      fact('Radius', S.duskPounce.radius, 'm'),
+      fact('Shade stays', S.duskPounce.shadeTime, 's'),
+    ],
+    diagram: landsAt(
+      S.duskPounce.range,
+      S.duskPounce.radius,
+      'strike',
+      `A leap of ${say(S.duskPounce.range)} m that hits ${say(S.duskPounce.radius)} m around the landing.`
+    ),
+    anim: play('leap', 0.8),
+  },
+  nineLives: {
+    detail:
+      'Best just before a big blow lands: that hit misses, and your claws answer. If nobody tries, part of the wait is forgiven.',
+    facts: [
+      fact('Lasts', S.nineLives.duration, 's'),
+      fact('Damage', S.nineLives.damage, 'damage'),
+      fact('Radius', S.nineLives.radius, 'm'),
+      fact('Comes back unused', percent(S.nineLives.refund), '%', 'of the cooldown'),
+    ],
+    diagram: around(
+      S.nineLives.radius,
+      'strike',
+      `Fire claws at everything within ${say(S.nineLives.radius)} m of you.`,
+      foe(0.6, 1.5)
+    ),
+    anim: play('cast', 0.7),
+  },
+  moonbeam: {
+    detail: 'Turn while it shines and the light turns with you.',
+    facts: [
+      fact('Damage', S.moonbeam.damage, 'damage', every(S.moonbeam.tick)),
+      fact('Reach', S.moonbeam.range, 'm'),
+      fact('Shines for', S.moonbeam.duration, 's'),
+    ],
+    diagram: landsAt(
+      S.moonbeam.range,
+      S.moonbeam.radius,
+      'strike',
+      `Moonlight up to ${say(S.moonbeam.range)} m away, ${say(S.moonbeam.radius * 2)} m across.`
+    ),
+    anim: play('cast', 0.9),
+  },
+  dreamDust: {
+    detail:
+      'Only a blow of your own wakes a sleeper, so make it a heavy one. Guardians do not sleep, they just get a little slower.',
+    facts: [
+      fact('Sleep', S.dreamDust.sleep, 's', `${say(S.dreamDust.eliteSleep)} s for elites`),
+      fact('Waking hit', S.dreamDust.wakeMul, 'x', 'the damage'),
+      fact('Reach', S.dreamDust.range, 'm'),
+      fact('Radius', S.dreamDust.radius, 'm'),
+    ],
+    diagram: landsAt(
+      S.dreamDust.range,
+      S.dreamDust.radius,
+      'linger',
+      `A cloud up to ${say(S.dreamDust.range)} m away that covers ${say(S.dreamDust.radius)} m around it.`
+    ),
+    anim: play('cast', 0.8),
+  },
+  brambleRun: {
+    detail: 'Lead them over the briars: they catch each foe once and keep scratching.',
+    facts: [
+      fact('Damage', S.brambleRun.damage, 'damage'),
+      fact('Length', S.brambleRun.distance, 'm'),
+      fact('Radius', S.brambleRun.radius, 'm'),
+      fact('Briars', S.brambleRun.briarDamage, 'damage', every(S.brambleRun.briarTick)),
+      fact('Briars stay', S.brambleRun.briarTime, 's'),
+    ],
+    diagram: dash(
+      S.brambleRun.distance,
+      S.brambleRun.radius,
+      `A straight dash of ${say(S.brambleRun.distance)} m with thorns in its wake.`
+    ),
+    anim: play('charge', 0.7),
+  },
+  packHowl: {
+    detail: 'Howl first, then let the whole pack loose. It counts for tamed friends too.',
+    facts: [
+      fact('More damage', more(S.packHowl.damageMul), '%', `for ${say(S.packHowl.duration)} s`),
+      fact('Flinch', S.packHowl.flinch, 's', `within ${say(S.packHowl.radius)} m`),
+    ],
+    diagram: around(
+      S.packHowl.radius,
+      'push',
+      `Enemies within ${say(S.packHowl.radius)} m flinch. Your friends hear it anywhere.`,
+      foe(-1.4, 2.2)
+    ),
+    anim: play('cast', 1.1),
+  },
+  flourish: {
+    detail: 'Glide past them, not at them: whoever follows you runs into the ink.',
+    facts: [
+      fact('Damage', R.flourish.damage, 'damage'),
+      fact('Length', R.flourish.distance, 'm'),
+      fact('Untouchable', R.flourish.invuln, 's'),
+      fact('Ink', R.flourish.inkDamage, 'damage', every(R.flourish.inkTick)),
+      fact('Ink stays', R.flourish.inkTime, 's', `and slows by ${percent(R.flourish.slow)}%`),
+    ],
+    diagram: dash(
+      R.flourish.distance,
+      R.flourish.radius,
+      `An S of ${say(R.flourish.distance)} m that strikes ${say(R.flourish.radius)} m to each side.`
+    ),
+    anim: play('leap', 0.7),
+  },
+  rewrite: {
+    detail:
+      'It hits as water, whatever it was before, and your friend can still use the real one. Some abilities belong to one familiar alone: those are skipped. With nothing to repeat it writes a Flourish.',
+    facts: [fact('Strength', percent(R.rewrite.power), '%', 'of the ability it repeats')],
+    diagram: around(1.2, 'help', 'It looks like the ability it repeats, written in ink.', foe(0.5, 3)),
+    anim: play('cast', 0.8),
+  },
+  wardStone: {
+    detail: 'Put it down where you want to stand, then stay there and swing.',
+    facts: [
+      fact('Less damage taken', percent(R.wardStone.guard), '%', `inside, for ${say(R.wardStone.duration)} s`),
+      fact('Burning', R.wardStone.burnDps, 'damage', 'a second to foes inside'),
+      fact('Reach', R.wardStone.range, 'm'),
+      fact('Radius', R.wardStone.radius, 'm'),
+    ],
+    diagram: landsAt(
+      R.wardStone.range,
+      R.wardStone.radius,
+      'help',
+      `A rune up to ${say(R.wardStone.range)} m away that covers ${say(R.wardStone.radius)} m around it.`
+    ),
+    anim: play('cast', 0.9),
+  },
+  tabletToss: {
+    detail: 'Throw it into a crowd. With nobody else near, it has nowhere to leap.',
+    facts: [
+      fact('Damage', R.tabletToss.damage, 'damage', 'once to each enemy'),
+      fact('Leaps between', R.tabletToss.targets, 'count', `enemies up to ${say(R.tabletToss.leap)} m apart`),
+      fact('Reach', R.tabletToss.range, 'm'),
+      fact('Ready sooner', R.tabletToss.refund, 's', 'for every enemy after the first'),
+    ],
+    diagram: draw(
+      `A tablet that flies up to ${say(R.tabletToss.range)} m, leaps on from there and comes back.`,
+      foe(0.4, 4),
+      foe(-1.6, 5.6),
+      foe(0.6, 7.2),
+      path([0, 0.6], [0.4, 4], [-1.6, 5.6], [0.6, 7.2]),
+      measure(1.8, 0, 1.8, R.tabletToss.range)
+    ),
+    anim: play('attack2', 0.7),
+  },
+  thousandCranes: {
+    detail: 'They fly with you, so go where it is crowded.',
+    facts: [
+      fact('Damage', R.thousandCranes.damage, 'damage', every(R.thousandCranes.interval)),
+      fact('Cranes', R.thousandCranes.cranes, 'count'),
+      fact('Lasts', R.thousandCranes.duration, 's'),
+      fact('Radius', R.thousandCranes.radius, 'm'),
+    ],
+    diagram: around(
+      R.thousandCranes.radius,
+      'strike',
+      `Cranes circle you and strike within ${say(R.thousandCranes.radius)} m.`,
+      foe(0.6, 1.8)
+    ),
+    anim: play('cast', 0.8),
+  },
+  foldAway: {
+    detail: 'Nothing can touch a sheet of paper from the side. The gust shoves them off as you unfold.',
+    facts: [
+      fact('Untouchable', R.foldAway.duration, 's', `and ${more(R.foldAway.speedMul)}% faster`),
+      fact('Damage', R.foldAway.damage, 'damage'),
+      fact('Shoves', R.foldAway.push, 'm'),
+      fact('Radius', R.foldAway.radius, 'm'),
+    ],
+    diagram: around(
+      R.foldAway.radius,
+      'push',
+      `The gust shoves back everything within ${say(R.foldAway.radius)} m.`,
+      foe(-0.6, 1.9)
+    ),
+    anim: play('dodge', 0.6),
   },
 };

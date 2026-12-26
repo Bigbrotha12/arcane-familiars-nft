@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PlayableId } from '../core/contracts.ts';
+import { PLAYABLE_ORDER, STAGE_WILD_ORDERS, visiblePlayableOrder } from './data.ts';
 import {
   assignSlot,
   canStart,
@@ -9,6 +10,9 @@ import {
   teamIds,
   toggleFamiliar,
   nextFocus,
+  nextSlot,
+  homeStage,
+  teamGroups,
 } from './team-logic.ts';
 
 const unlocked = ['fernhop', 'zephyrPip'] as const;
@@ -99,11 +103,53 @@ describe('team selection rules', () => {
   });
 });
 
+describe('what the detail panel announces', () => {
+  it('names the slot the next pick really fills', () => {
+    const picks: PlayableId[] = [
+      'fernhop',
+      'zephyrPip',
+      'cometPup',
+      'fernhop',
+      'rippleDrake',
+      'cinderKit',
+      'zephyrPip',
+    ];
+    let s = makeSelection(['cinderKit'], U);
+    for (const id of picks) {
+      const announced = nextSlot(s);
+      const adds = slotOf(s, id) < 0;
+      s = toggleFamiliar(s, id, U);
+      if (adds) expect(slotOf(s, id)).toBe(announced);
+    }
+  });
+});
+
+describe('team screen groups', () => {
+  it('starts with the starters, then one group per stage, and loses nobody', () => {
+    const groups = teamGroups(PLAYABLE_ORDER);
+    expect(groups[0]).toEqual({ stage: null, ids: ['cinderKit', 'cometPup', 'rippleDrake'] });
+    expect(groups.slice(1).map((g) => g.stage)).toEqual(
+      Object.entries(STAGE_WILD_ORDERS)
+        .filter(([, ids]) => ids.length > 0)
+        .map(([stage]) => stage)
+    );
+    expect(groups.flatMap((g) => g.ids)).toEqual(PLAYABLE_ORDER);
+  });
+  it('groups only what is visible and knows where a familiar lives', () => {
+    expect(teamGroups(visiblePlayableOrder(['geodig'])).map((g) => g.stage)).toEqual([null, 'meadow', 'caves']);
+    expect([homeStage('cinderKit'), homeStage('geodig')]).toEqual([null, 'caves']);
+  });
+});
+
 describe('team screen focus grid', () => {
-  const grid = ['a', 'b', 'c', 'd', 'e', 'f'];
+  const rows = [
+    ['a', 'b', 'c'],
+    ['d', 'e', 'f'],
+    ['g', 'h'],
+  ];
   const go = (from: string, dir: 'left' | 'right' | 'up' | 'down', canStart = true) =>
-    nextFocus(from, dir, grid, 'back', 'start', canStart);
-  it('moves by row and column', () => {
+    nextFocus(from, dir, rows, 'back', 'start', canStart, 'e');
+  it('moves by row and column, and stays inside a shorter row', () => {
     expect([go('a', 'down'), go('e', 'up'), go('b', 'right'), go('f', 'left'), go('a', 'left')]).toEqual([
       'd',
       'b',
@@ -111,15 +157,23 @@ describe('team screen focus grid', () => {
       'e',
       'a',
     ]);
+    expect(go('f', 'down')).toBe('h');
   });
   it('reaches Start and Back from the edges, and Start only when it is enabled', () => {
-    expect([go('c', 'right'), go('f', 'right'), go('d', 'down'), go('b', 'up')]).toEqual([
+    expect([go('c', 'right'), go('h', 'right'), go('g', 'down'), go('b', 'up')]).toEqual([
       'start',
       'start',
       'start',
       'back',
     ]);
-    expect([go('c', 'right', false), go('d', 'down', false)]).toEqual(['c', 'd']);
-    expect([go('start', 'left'), go('start', 'up'), go('back', 'down')]).toEqual(['f', 'c', 'a']);
+    expect([go('c', 'right', false), go('g', 'down', false)]).toEqual(['c', 'g']);
+  });
+  it('comes back from Start to the card whose details are shown', () => {
+    expect([go('start', 'left'), go('start', 'up'), go('start', 'down'), go('back', 'down')]).toEqual([
+      'e',
+      'e',
+      'start',
+      'a',
+    ]);
   });
 });

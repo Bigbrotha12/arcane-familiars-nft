@@ -13,7 +13,7 @@ import { buildCodex } from './build.ts';
 import { readMarks } from './marks.ts';
 import type { AbilityId, CodexData, Fact } from './types.ts';
 
-const EVERY_STAGE: StageId[] = ['meadow', 'caves', 'ember', 'frost'];
+const EVERY_STAGE: StageId[] = ['meadow', 'caves', 'ember', 'frost', 'forest', 'archive'];
 const codex = buildCodex(EVERY_STAGE);
 
 /** Every string and number in the data, with where it was found. */
@@ -62,11 +62,16 @@ describe('the codex is complete', () => {
   }
 
   it('says nothing about a stage that is not out', () => {
-    for (const cut of [1, 2, 3]) {
+    for (const cut of [1, 2, 3, 4, 5]) {
       const text = JSON.stringify(buildCodex(EVERY_STAGE.slice(0, cut)));
       for (const hidden of EVERY_STAGE.slice(cut)) {
         const stage = stageById(hidden);
-        const names = [stage.name, stage.boss.name, ...STAGE_WILD_ORDERS[hidden].map((id) => PLAYABLES[id].name)];
+        const known = EVERY_STAGE.slice(0, cut).some((id) => stageById(id).boss.name === stage.boss.name);
+        const names = [
+          stage.name,
+          ...(known ? [] : [stage.boss.name]),
+          ...STAGE_WILD_ORDERS[hidden].map((id) => PLAYABLES[id].name),
+        ];
         for (const name of names) expect(text, `${name} with ${cut} stages`).not.toContain(name);
       }
     }
@@ -125,6 +130,9 @@ describe('the numbers are what the game does', () => {
     ['kettletoad', 'q', 4, 1.2, (id) => shown(id, 'Damage')],
     ['hushowl', 'q', 4, 1.5, (id) => shown(id, 'Damage')],
     ['hushowl', 'e', 3, 1.2, (id) => shown(id, 'Damage')],
+    ['duskpaw', 'q', 3, 1.5, (id) => shown(id, 'Damage')],
+    ['lunadust', 'q', 4, 1.2, (id) => shown(id, 'Damage') * 4], // four ticks of the beam in 1.2 s
+    ['briarfang', 'q', 3, 1.2, (id) => shown(id, 'Damage') + shown(id, 'Briars')],
   ];
   for (const [id, slot, ahead, seconds, expected] of cases) {
     const ability = slot === 'q' ? HEROES[id].qId : HEROES[id].eId;

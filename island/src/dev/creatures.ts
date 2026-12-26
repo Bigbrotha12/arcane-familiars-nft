@@ -9,7 +9,10 @@ import {
   setCreatureLighting,
   setCreaturePlates,
   setQueen,
+  setMoonthief,
+  setReader,
 } from '../creatures/index.ts';
+import type { MoonthiefOptions, ReaderOptions } from '../creatures/index.ts';
 import { speciesResourceCount } from '../creatures/resources.ts';
 
 const params = new URLSearchParams(location.search);
@@ -18,21 +21,32 @@ const lineupParam = params.get('lineup');
 const lineupMode = lineupParam !== null && lineupParam !== '0';
 const emberLineup = lineupParam === 'ember' || lineupParam === 'e5' || lineupParam === 'all';
 const frostLineup = lineupParam === 'frost' || lineupParam === 'f5';
-const pairMode = lineupParam === 'pair';
+const forestLineup = lineupParam === 'forest' || lineupParam === 'g5';
+const archiveLineup = lineupParam === 'archive' || lineupParam === 'h5';
+const keeperPair = lineupParam === 'keepers';
+const lordPair = lineupParam === 'lords' || keeperPair;
+const pairMode = lineupParam === 'pair' || lordPair;
 const portraitMode = params.get('portrait') === '1';
 const groundOverride = params.get('ground') ? parseInt(params.get('ground')!, 16) : null;
 const LINEUP_IDS: CreatureId[] = pairMode
-  ? ['caveWarden', 'frostQueen']
-  : frostLineup
-    ? ['cometPup', 'foxfire', 'emberTitan', 'glinthare', 'hushowl', 'mammoss', 'frostQueen']
-    : emberLineup
-      ? ['cinderKit', 'honeyguard', 'caveWarden', 'foxfire', 'basaltusk', 'kettletoad', 'emberTitan']
-      : ['cinderKit', 'driftshell', 'geodig', 'pingwing', 'meadowGuardian', 'caveWarden'];
-const gameCam = params.get('cam') === 'game';
+  ? lordPair
+    ? [keeperPair ? 'reader' : 'frostQueen', 'moonthief']
+    : ['caveWarden', 'frostQueen']
+  : archiveLineup
+    ? ['cinderKit', 'duskpaw', 'quillcoil', 'glyphstone', 'foldwing', 'moonthief', 'reader']
+    : forestLineup
+      ? ['cinderKit', 'duskpaw', 'glinthare', 'lunadust', 'briarfang', 'moonthief', 'frostQueen']
+      : frostLineup
+        ? ['cometPup', 'foxfire', 'emberTitan', 'glinthare', 'hushowl', 'mammoss', 'frostQueen']
+        : emberLineup
+          ? ['cinderKit', 'honeyguard', 'caveWarden', 'foxfire', 'basaltusk', 'kettletoad', 'emberTitan']
+          : ['cinderKit', 'driftshell', 'geodig', 'pingwing', 'meadowGuardian', 'caveWarden'];
+let gameCam = params.get('cam') === 'game';
 const idParam = (params.get('id') ?? 'cinderKit') as CreatureId;
 const countParam = Math.max(1, Math.min(12, parseInt(params.get('count') ?? '1', 10) || 1));
 const yawParam = parseFloat(params.get('yaw') ?? (lineupMode ? '0.12' : allMode ? '0' : gameCam ? '0.55' : '0.5'));
 const zoomParam = parseFloat(params.get('zoom') ?? '1');
+const gameZoom = parseFloat(params.get('gamezoom') ?? '1');
 const animParam = params.get('anim');
 const GAME_ELEV = THREE.MathUtils.degToRad(50);
 
@@ -217,6 +231,8 @@ const state = {
   dur: 0.8,
   loco: [0, 0] as [number, number],
   blight: 0,
+  moonthief: null as MoonthiefOptions | null,
+  reader: null as ReaderOptions | null,
   frozen: false,
   frozenT: 0,
 };
@@ -230,15 +246,16 @@ let gameRadius = 0;
 
 function setupCamera(single: boolean): void {
   if (portraitMode) {
+    const lord = creatures[0]?.id === 'moonthief';
     const warden = creatures[0]?.id === 'caveWarden';
     const queen = creatures[0]?.id === 'frostQueen';
     const yaw = parseFloat(params.get('yaw') ?? (queen ? '0.36' : '0.42'));
     const elev = THREE.MathUtils.degToRad(parseFloat(params.get('elev') ?? '10'));
-    const dist = parseFloat(params.get('dist') ?? (warden ? '7.4' : queen ? '8.2' : '10.2')) * zoom;
+    const dist = parseFloat(params.get('dist') ?? (lord ? '9' : warden ? '7.4' : queen ? '8.2' : '10.2')) * zoom;
     cameraYaw = yaw;
     camTarget.set(
       parseFloat(params.get('tx') ?? '0'),
-      parseFloat(params.get('ty') ?? (warden ? '2.8' : queen ? '2.35' : '2.18')),
+      parseFloat(params.get('ty') ?? (lord ? '3.25' : warden ? '2.8' : queen ? '2.35' : '2.18')),
       parseFloat(params.get('tz') ?? (warden ? '1.6' : queen ? '0.15' : '-0.3'))
     );
     camDist = dist * Math.cos(elev);
@@ -257,7 +274,7 @@ function setupCamera(single: boolean): void {
     const f = window.innerHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)));
     const rFor90 = ((h * Math.cos(elev) * f) / 90) * zoom;
     const rForWidth = ((width * f) / 700) * zoom;
-    gameRadius = Math.max(rFor90, rForWidth);
+    gameRadius = Math.max(rFor90, rForWidth) * gameZoom;
     camDist = gameRadius;
     camHeight = 0;
     return;
@@ -282,7 +299,11 @@ function setupCamera(single: boolean): void {
     camDist = Math.max(4.5, cols * sx * 1.4 + rows * sz * 0.5 + c.height * 1.5) * zoom;
     camHeight = camDist * Math.tan(THREE.MathUtils.degToRad(18));
   } else if (lineupMode) {
-    if (pairMode) {
+    if (forestLineup || archiveLineup) {
+      camTarget.set(0, 1.9, 0);
+      camDist = 13.4 * zoom;
+      camHeight = 7.4 * zoom;
+    } else if (pairMode) {
       camTarget.set(0, 2.35, 0.05);
       camDist = 15.2 * zoom;
       camHeight = 17.6 * zoom;
@@ -330,6 +351,8 @@ function applyStateToCreatures(): void {
   for (const c of creatures) {
     c.setBlight(state.blight);
     c.setLocomotion(state.loco[0], state.loco[1]);
+    if (state.moonthief) setMoonthief(c, state.moonthief);
+    if (state.reader) setReader(c, state.reader);
     if (state.anim) c.play(state.anim, state.dur);
     else c.stopAnim();
   }
@@ -368,36 +391,58 @@ function layoutCreatures(): void {
     const spots: Record<string, [number, number, number]> = pairMode
       ? {
           caveWarden: [-2.6, 0, -0.2],
+          moonthief: [-2.6, 0, 0],
           frostQueen: [2.5, 0, 0.15],
+          reader: [2.6, 0, 0],
         }
-      : frostLineup
+      : archiveLineup
         ? {
-            cometPup: [-5.0, 0, 1.5],
-            foxfire: [-3.3, 0, 2.2],
-            glinthare: [-1.6, 0, 2.7],
-            hushowl: [0.1, 0, 2.8],
-            mammoss: [2.1, 0, 2.2],
-            emberTitan: [3.4, 0, -1.2],
-            frostQueen: [-3.0, 0, -1.4],
+            cinderKit: [-4.9, 0, 2.2],
+            duskpaw: [-2.9, 0, 2.9],
+            quillcoil: [-0.9, 0, 3.0],
+            glyphstone: [1.4, 0, 3.0],
+            foldwing: [4.1, 0, 2.5],
+            moonthief: [-2.9, 0, -1.8],
+            reader: [2.6, 0, -1.6],
           }
-        : emberLineup
+        : forestLineup
           ? {
-              cinderKit: [-5.4, 0, 2.0],
-              honeyguard: [-3.5, 0, 2.5],
-              foxfire: [-1.6, 0, 2.2],
-              basaltusk: [0.3, 0, 2.7],
-              kettletoad: [2.1, 0, 2.2],
-              caveWarden: [-3.6, 0, -2.4],
-              emberTitan: [1.4, 0, -2.7],
+              cinderKit: [-5.0, 0, 1.9],
+              duskpaw: [-3.0, 0, 2.6],
+              glinthare: [-1.0, 0, 2.9],
+              lunadust: [1.1, 0, 2.9],
+              briarfang: [3.2, 0, 2.5],
+              moonthief: [2.6, 0, -1.7],
+              frostQueen: [-2.7, 0, -1.7],
             }
-          : {
-              cinderKit: [-4.35, 0, 1.55],
-              driftshell: [-2.45, 0, 1.85],
-              geodig: [-0.4, 0, 1.65],
-              pingwing: [1.45, 0, 1.85],
-              meadowGuardian: [-3.55, 0, -2.45],
-              caveWarden: [2.55, 0, -2.0],
-            };
+          : frostLineup
+            ? {
+                cometPup: [-5.0, 0, 1.5],
+                foxfire: [-3.3, 0, 2.2],
+                glinthare: [-1.6, 0, 2.7],
+                hushowl: [0.1, 0, 2.8],
+                mammoss: [2.1, 0, 2.2],
+                emberTitan: [3.4, 0, -1.2],
+                frostQueen: [-3.0, 0, -1.4],
+              }
+            : emberLineup
+              ? {
+                  cinderKit: [-5.4, 0, 2.0],
+                  honeyguard: [-3.5, 0, 2.5],
+                  foxfire: [-1.6, 0, 2.2],
+                  basaltusk: [0.3, 0, 2.7],
+                  kettletoad: [2.1, 0, 2.2],
+                  caveWarden: [-3.6, 0, -2.4],
+                  emberTitan: [1.4, 0, -2.7],
+                }
+              : {
+                  cinderKit: [-4.35, 0, 1.55],
+                  driftshell: [-2.45, 0, 1.85],
+                  geodig: [-0.4, 0, 1.65],
+                  pingwing: [1.45, 0, 1.85],
+                  meadowGuardian: [-3.55, 0, -2.45],
+                  caveWarden: [2.55, 0, -2.0],
+                };
     for (const c of creatures) {
       const p = spots[c.id] ?? [0, 0, 0];
       c.root.position.set(p[0], p[1], p[2]);
@@ -436,6 +481,14 @@ function layoutCreatures(): void {
     hushowl: [0.6, 0, 5.0],
     mammoss: [3.6, 0, 4.6],
     frostQueen: [5.2, 0, -2.0],
+    duskpaw: [-6.6, 0, 0.4],
+    lunadust: [-1.4, 0, 6.2],
+    briarfang: [6.6, 0, 2.4],
+    moonthief: [3.0, 0, -5.4],
+    quillcoil: [-6.4, 0, 2.8],
+    glyphstone: [6.4, 0, 4.6],
+    foldwing: [2.6, 0, 6.4],
+    reader: [-3.0, 0, -5.8],
   };
   for (const c of creatures) {
     const p = layout[c.id] ?? [0, 0, 0];
@@ -523,7 +576,7 @@ const viewApi = {
     for (const c of creatures) c.setOutline(color);
     renderer.render(scene, camera);
   },
-  setLighting(mode: 'day' | 'cave' | 'ember' | 'frost'): void {
+  setLighting(mode: 'day' | 'cave' | 'ember' | 'frost' | 'forest' | 'archive'): void {
     applyLighting(mode);
     renderer.render(scene, camera);
   },
@@ -539,6 +592,31 @@ const viewApi = {
   setQueen(opts: { crown?: number; eyes01?: number; stillness01?: number }): void {
     for (const c of creatures) setQueen(c, opts);
     for (const c of creatures) c.update(0);
+    renderer.render(scene, camera);
+  },
+  setMoonthief(opts: MoonthiefOptions): void {
+    state.moonthief = { ...state.moonthief, ...opts };
+    for (const c of creatures) setMoonthief(c, opts);
+    for (const c of creatures) c.update(0);
+    renderer.render(scene, camera);
+  },
+  setReader(opts: ReaderOptions): void {
+    state.reader = { ...state.reader, ...opts };
+    for (const c of creatures) setReader(c, opts);
+    for (const c of creatures) c.update(0);
+    renderer.render(scene, camera);
+  },
+  /** Jumps to a moment of an animation, or of standing and running. */
+  pose(name: AnimName | 'idle' | 'run', seconds: number): void {
+    state.anim = name === 'idle' || name === 'run' ? null : name;
+    state.dur = state.anim ? ANIM_DURATIONS[state.anim] : 0.8;
+    state.loco = [name === 'run' ? 1 : 0, 0];
+    freeze(seconds);
+  },
+  setGameCamera(on: boolean): void {
+    gameCam = on;
+    setupCamera(!allMode);
+    updateCamera();
     renderer.render(scene, camera);
   },
   step(dt: number): void {
@@ -661,9 +739,43 @@ function applyGroundOverride(): void {
   ringMat.color.copy(ring);
 }
 
-function applyLighting(mode: 'day' | 'cave' | 'ember' | 'frost'): void {
+function applyLighting(mode: 'day' | 'cave' | 'ember' | 'frost' | 'forest' | 'archive'): void {
   setCreatureLighting(mode);
   const fog = scene.fog as THREE.Fog;
+  if (mode === 'archive') {
+    scene.background = new THREE.Color(0x3f9fa4);
+    fog.color.setHex(0x7fc8c6);
+    fog.near = 28;
+    fog.far = 85;
+    grassMat.color.setHex(0xa9ab98);
+    rimMat.color.setHex(0x5f8a86);
+    ringMat.color.setHex(0x9ba594);
+    grassMat.emissive.setHex(0x000000);
+    sun.color.setHex(0xfff0cf);
+    sun.intensity = 2.5;
+    hemi.color.setHex(0x9fe4e0);
+    hemi.groundColor.setHex(0xffe6bc);
+    hemi.intensity = 1.0;
+    applyGroundOverride();
+    return;
+  }
+  if (mode === 'forest') {
+    scene.background = new THREE.Color(0x4f7178);
+    fog.color.setHex(0x86a8a4);
+    fog.near = 28;
+    fog.far = 85;
+    grassMat.color.setHex(0x6d8c80);
+    rimMat.color.setHex(0x43605c);
+    ringMat.color.setHex(0x64837a);
+    grassMat.emissive.setHex(0x000000);
+    sun.color.setHex(0xeef3fa);
+    sun.intensity = 2.2;
+    hemi.color.setHex(0x9cc4bf);
+    hemi.groundColor.setHex(0xf0a860);
+    hemi.intensity = 0.95;
+    applyGroundOverride();
+    return;
+  }
   if (mode === 'frost') {
     scene.background = makeFrostSkyTexture();
     fog.color.setHex(0xc4c0e4);
@@ -734,7 +846,9 @@ async function boot(): Promise<void> {
   }
   if (lineupMode) {
     await ensureCreatures(LINEUP_IDS);
-    setGroundRadius(pairMode ? 9.2 : frostLineup ? 10.6 : emberLineup ? 10.2 : 8.4);
+    setGroundRadius(
+      pairMode ? 9.2 : forestLineup || archiveLineup ? 16 : frostLineup ? 10.6 : emberLineup ? 10.2 : 8.4
+    );
   } else if (allMode) {
     await ensureCreatures(CREATURE_IDS);
     setGroundRadius(7.6);
@@ -751,7 +865,7 @@ async function boot(): Promise<void> {
       });
     }
   }
-  if (!allMode) {
+  if (!allMode && !forestLineup && !archiveLineup && !lordPair) {
     const c = creatures[0];
     const isStag = c.id === 'meadowGuardian';
     const spread =
@@ -776,7 +890,14 @@ async function boot(): Promise<void> {
   if (params.has('blight')) state.blight = parseFloat(params.get('blight')!);
   applyStateToCreatures();
   const lightingParam = params.get('lighting');
-  if (lightingParam === 'cave' || lightingParam === 'ember' || lightingParam === 'frost') applyLighting(lightingParam);
+  if (
+    lightingParam === 'cave' ||
+    lightingParam === 'ember' ||
+    lightingParam === 'frost' ||
+    lightingParam === 'forest' ||
+    lightingParam === 'archive'
+  )
+    applyLighting(lightingParam);
   else applyGroundOverride();
   if (params.has('plates')) {
     const v = parseFloat(params.get('plates')!);
@@ -795,6 +916,21 @@ async function boot(): Promise<void> {
         eyes01: Number.isFinite(eyes01) ? eyes01 : 0,
         stillness01: Number.isFinite(stillness01) ? stillness01 : 0.7,
       });
+  }
+  if (params.has('reader')) {
+    const [eyes01, book01, ink01, words] = params.get('reader')!.split(',').map(Number);
+    state.reader = { eyes01, book01, ink01, words };
+    for (const c of creatures) setReader(c, state.reader);
+  }
+  if (params.has('moonthief')) {
+    const [moon01, gaze01, flowers01, double01] = params.get('moonthief')!.split(',').map(Number);
+    state.moonthief = {
+      moon01: Number.isFinite(moon01) ? moon01 : 1,
+      gaze01: Number.isFinite(gaze01) ? gaze01 : 0,
+      flowers01: Number.isFinite(flowers01) ? flowers01 : 0,
+      double01: Number.isFinite(double01) ? double01 : 0,
+    };
+    for (const c of creatures) setMoonthief(c, state.moonthief);
   }
   if (portraitMode) {
     hud.style.display = 'none';

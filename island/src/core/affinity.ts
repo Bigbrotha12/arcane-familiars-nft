@@ -15,6 +15,8 @@ export const STAGE_AFFINITY: Readonly<Record<StageId, Affinity | null>> = {
   caves: { strong: 'light', soft: 'earth' },
   ember: { strong: 'water', soft: 'fire' },
   frost: { strong: 'fire', soft: 'water' },
+  forest: { strong: 'light', soft: 'earth' },
+  archive: { strong: 'light', soft: 'water' },
 };
 
 export type AffinityHit = 'strong' | 'soft' | null;

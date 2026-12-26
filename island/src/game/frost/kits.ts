@@ -3,7 +3,7 @@ import type { TelegraphView } from '../../core/contracts.ts';
 import type { EnemyState, HeroState } from '../entities.ts';
 import { setAnim } from '../entities.ts';
 import { damageEnemy, healTeam, sfx } from '../combat.ts';
-import { heroSeenAt } from '../ember/kits.ts';
+import { heroSeenAt } from '../senses.ts';
 import type { Game } from '../sim.ts';
 import type { HitInfo } from '../stages/types.ts';
 import { angleDiff, clamp, dist, lerp, yawFromDir } from '../util.ts';
@@ -335,7 +335,7 @@ function burstHare(game: Game, hare: FrostHareState): void {
   game.vfx.burst('lightBurst', { x, y: py + 0.4, z } as never, { radius: cfg.burstRadius });
   sfx(game, 'lightBurst', x, z, 0.85);
   game.shake(0.2);
-  game.abilityArea(x, z, cfg.burstRadius, 'light');
+  game.abilityArea(x, z, cfg.burstRadius, 'light', hare.castId);
   addStrike(game, x, z, cfg.burstRadius, hare.castId);
   game.damageCrystalsAt(x, z, cfg.burstRadius, cfg.burstDamage * cfg.crystalFactor, castHit(hare.castId));
   for (let i = game.enemies.length - 1; i >= 0; i--) {
@@ -410,7 +410,7 @@ function dropTrail(game: Game, run: FrostRunState, x: number, z: number): void {
   run.dropT = cfg.dropInterval;
   const py = game.world.heightAt(x, z);
   game.vfx.burst('dashTrail', { x, y: py + 0.25, z } as never, { color: game.elementColor('light') });
-  game.abilityArea(x, z, cfg.trailRadius, 'light');
+  game.abilityArea(x, z, cfg.trailRadius, 'light', run.castId);
   // Zero crystal damage: this reports the footprint to blocks (and cave crystals); crystals on the trail are hurt by each tick.
   game.damageCrystalsAt(x, z, cfg.trailRadius, 0, castHit(run.castId));
 }
@@ -619,7 +619,7 @@ export function castBlizzardWings(game: Game, hero: HeroState, ctx: { aimX: numb
     const c = BLIZZARD_COVER[i]!;
     const cx = ox + dir.x * c.d - dir.z * c.lat;
     const cz = oz + dir.z * c.d + dir.x * c.lat;
-    game.abilityArea(cx, cz, c.r, 'wind');
+    game.abilityArea(cx, cz, c.r, 'wind', castId);
     // Pickup crystals are hurt once each below; the cover circles report the cone to blocks and cave crystals.
     game.damageCrystalsAt(cx, cz, c.r, hasCrystals ? 0 : cfg.damage * cfg.crystalFactor, crystalHit);
   }
@@ -667,7 +667,7 @@ export function castSnowball(game: Game, hero: HeroState, ctx: { aimX: number; a
   game.vfx.burst('snowPuff', { x: hero.x, y: py + 0.25, z: hero.z } as never, { radius: 1.2 });
   game.vfx.burst('earthBurst', { x: hero.x, y: py + 0.3, z: hero.z } as never, { radius: cfg.radiusStart });
   sfx(game, 'snowRoll', hero.x, hero.z, 0.85);
-  game.abilityArea(hero.x, hero.z, cfg.radiusStart, 'earth');
+  game.abilityArea(hero.x, hero.z, cfg.radiusStart, 'earth', hero.castId);
   return true;
 }
 
@@ -698,6 +698,7 @@ export function castWoollyHuddle(game: Game, hero: HeroState): boolean {
   game.vfx.burst('earthBurst', { x: hero.x, y: py + 0.35, z: hero.z } as never, { radius: 1.6, color: 0x8fb35a });
   game.addFxRing(hero.x, hero.z, 0x8fb35a, 0.8, 2.2, 0.5);
   sfx(game, 'earthSlam', hero.x, hero.z, 0.55, 1.25);
+  game.quietAbilityArea(hero.x, hero.z, 2.2, 'earth', hero.castId);
   return true;
 }
 
@@ -828,7 +829,7 @@ function tickRolls(game: Game, kits: FrostKitState, dt: number): void {
         dir: yawFromDir(roll.dirX, roll.dirZ),
       });
     }
-    game.abilityArea(roll.x, roll.z, roll.radius, 'earth');
+    game.abilityArea(roll.x, roll.z, roll.radius, 'earth', roll.castId);
     const castId = roll.castId;
     let stop = false;
     for (let j = game.enemies.length - 1; j >= 0; j--) {
@@ -891,7 +892,7 @@ function tickHuddles(game: Game, kits: FrostKitState, dt: number): void {
     h.remaining -= dt;
     if (h.remaining > 0) continue;
     kits.huddles.splice(i, 1);
-    healTeam(game, cfg.heal);
+    healTeam(game, cfg.heal * game.powerOf(h.castId));
   }
 }
 

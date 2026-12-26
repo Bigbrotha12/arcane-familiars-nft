@@ -6,7 +6,7 @@ import { TUNING, WILD_NAMES } from './tuning.ts';
 import type { WildBehaviour } from './stages/types.ts';
 import { angleDiff, damp, dist, randRange, wrapAngle, yawFromDir } from './util.ts';
 import { cancelEnemyAttack, damageEnemy, damageHero, releaseToken, sfx, staggerEnemy } from './combat.ts';
-import { heroSeenAt } from './ember/kits.ts';
+import { heroLost, heroSeenAt, isSearching } from './senses.ts';
 import { frostLureAt } from './frost/kits.ts';
 
 export const ENEMY_COLORS: Record<WildId, number> = {
@@ -22,6 +22,12 @@ export const ENEMY_COLORS: Record<WildId, number> = {
   glinthare: 0xffe08a,
   hushowl: 0x6f8fe0,
   mammoss: 0x8fb35a,
+  duskpaw: 0xe8743b,
+  lunadust: 0xdfe6ff,
+  briarfang: 0x6fa04a,
+  quillcoil: 0x2f8f8c,
+  glyphstone: 0xd9773a,
+  foldwing: 0xf0e2c0,
 };
 
 export const WILD_BEHAVIOURS: Partial<Record<WildId, WildBehaviour>> = {};
@@ -207,8 +213,8 @@ function updateEnemyTimers(game: Game, e: EnemyState, dt: number): void {
 }
 
 export function targetPos(game: Game, e: EnemyState): { x: number; z: number; isHero: boolean } {
-  const h = game.activeHero();
-  if (e.heroTauntT > 0) return { x: h.x, z: h.z, isHero: true };
+  const seen = heroSeenAt(game);
+  if (e.heroTauntT > 0) return { x: seen.x, z: seen.z, isHero: true };
   const lure = frostLureAt(game, e.x, e.z);
   if (lure) return { x: lure.x, z: lure.z, isHero: false };
   if (e.attackKind && e.attackKind.startsWith('assist')) {
@@ -226,7 +232,6 @@ export function targetPos(game: Game, e: EnemyState): { x: number; z: number; is
     }
     return { x: assist.x, z: assist.z, isHero: false };
   }
-  const seen = heroSeenAt(game);
   return { x: seen.x, z: seen.z, isHero: true };
 }
 
@@ -385,7 +390,29 @@ function updateWild(game: Game, e: EnemyState, dt: number): void {
     return;
   }
 
+  if (!e.tokenHeld && isSearching(game, e) && searchSpot(game, e, behaviour.hoverY, dt)) return;
   behaviour.updateIdle(game, e, dt);
+}
+
+const SEARCH_REACH = 4.5;
+const SEARCH_RADIUS = 2.25;
+const SEARCH_SWAY = 0.6;
+
+/** Sniffs around the spot where the hero vanished; false while still too far away from it. */
+function searchSpot(game: Game, e: EnemyState, hoverY: number, dt: number): boolean {
+  const spot = heroLost(game);
+  if (!spot || dist(e.x, e.z, spot.x, spot.z) > SEARCH_REACH) return false;
+  const side = e.id % 2 === 0 ? 1 : -1;
+  const around = Math.atan2(e.x - spot.x, e.z - spot.z) + side * 0.6;
+  const r = SEARCH_RADIUS + SEARCH_SWAY * Math.sin(game.time * 1.7 + e.id * 2.4);
+  const dx = spot.x + Math.sin(around) * r - e.x;
+  const dz = spot.z + Math.cos(around) * r - e.z;
+  const d = Math.hypot(dx, dz) || 1;
+  const step = Math.min(d, e.speed * 0.45 * (e.slowT > 0 ? e.slowFactor : 1) * dt);
+  faceTarget(e, e.x + dx, e.z + dz, dt, 5);
+  moveEnemy(game, e, (dx / d) * step, (dz / d) * step, dt);
+  e.y = hoverY > 0 ? hoverY + Math.sin(game.time * 4 + e.id) * 0.07 : 0;
+  return true;
 }
 
 function updateFernhopIdle(game: Game, e: EnemyState, dt: number): void {

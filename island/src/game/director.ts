@@ -4,6 +4,7 @@ import { TUNING, tokensForStage } from './tuning.ts';
 import type { ArenaDef, Formation, WaveEntry } from './tuning.ts';
 import { randRange } from './util.ts';
 import { reviveAllDown } from './combat.ts';
+import { isSearching } from './senses.ts';
 
 export type DirectorState = 'idle' | 'combat' | 'cleared' | 'boss' | 'done';
 
@@ -46,6 +47,7 @@ export class Director {
   requestToken(game: Game, e: import('./entities.ts').EnemyState): boolean {
     if (e.state === 'frozen') return false;
     if (e.tokenHeld) return true;
+    if (isSearching(game, e)) return false;
     if (game.tokenHolders.size >= game.maxTokens) return false;
     e.tokenHeld = true;
     game.tokenHolders.add(e.id);

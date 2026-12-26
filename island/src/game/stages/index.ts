@@ -4,6 +4,8 @@ import { MEADOW } from './meadow.ts';
 import { CAVES } from './caves.ts';
 import { EMBER } from './ember.ts';
 import { FROST } from './frost.ts';
+import { FOREST } from './forest.ts';
+import { ARCHIVE } from './archive.ts';
 
 const STAGES: Partial<Record<StageId, StageDef>> = {};
 const ORDER: StageId[] = [];
@@ -29,7 +31,7 @@ export function stageOrder(): StageDef[] {
   return out;
 }
 
-export const RELEASED_STAGES: readonly StageId[] = ['meadow', 'caves', 'ember', 'frost'];
+export const RELEASED_STAGES: readonly StageId[] = ['meadow', 'caves', 'ember', 'frost', 'forest'];
 
 export function isStageReleased(id: StageId): boolean {
   for (const released of RELEASED_STAGES) if (released === id) return true;
@@ -50,6 +52,10 @@ registerStage(MEADOW);
 registerStage(CAVES);
 registerStage(EMBER);
 registerStage(FROST);
+registerStage(FOREST);
+registerStage(ARCHIVE);
 
 if (RELEASED_STAGES.includes('ember')) CAVES.next = 'ember';
 if (RELEASED_STAGES.includes('frost')) EMBER.next = 'frost';
+if (RELEASED_STAGES.includes('forest')) FROST.next = 'forest';
+if (RELEASED_STAGES.includes('archive')) FOREST.next = 'archive';

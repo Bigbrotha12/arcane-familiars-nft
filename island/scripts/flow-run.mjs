@@ -1,4 +1,4 @@
-// Title -> stage map -> Crystal Caves (or Ember Hollow / Frostpeak Summit with STAGE=ember|frost) with the autopilot -> summary -> title, three round trips.
+// Title -> stage map -> Crystal Caves (or Ember Hollow / Frostpeak Summit / Shadow Forest with STAGE=ember|frost|forest) with the autopilot -> summary -> title, three round trips.
 // node scripts/flow-run.mjs <dev-server-url> [screenshot-prefix]
 // SIZE=832x312 plays on a touch screen of that size, ROUNDS=1 shortens the run.
 import { createRequire } from 'node:module';
@@ -13,7 +13,7 @@ const prefix = process.argv[3] ?? '.cache/flow/flow';
 const touch = !!process.env.SIZE;
 const [width, height] = (process.env.SIZE ?? '1280x720').split('x').map(Number);
 const rounds = Number(process.env.ROUNDS ?? 3);
-const targetStage = ['ember', 'frost'].includes(process.env.STAGE) ? process.env.STAGE : 'caves';
+const targetStage = ['ember', 'frost', 'forest'].includes(process.env.STAGE) ? process.env.STAGE : 'caves';
 
 const cache = path.join(os.homedir(), '.cache/ms-playwright');
 const dir = fs
@@ -129,8 +129,9 @@ try {
       JSON.stringify({
         stages: {
           meadow: { cleared: true, bestSeconds: 100 },
-          ...(stage === 'ember' || stage === 'frost' ? { caves: { cleared: true, bestSeconds: 200 } } : {}),
-          ...(stage === 'frost' ? { ember: { cleared: true, bestSeconds: 300 } } : {}),
+          ...(['ember', 'frost', 'forest'].includes(stage) ? { caves: { cleared: true, bestSeconds: 200 } } : {}),
+          ...(['frost', 'forest'].includes(stage) ? { ember: { cleared: true, bestSeconds: 300 } } : {}),
+          ...(stage === 'forest' ? { frost: { cleared: true, bestSeconds: 400 } } : {}),
         },
         tamed: [],
         combos: [],

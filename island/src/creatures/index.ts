@@ -1,3 +1,4 @@
+import type { Vector3 } from 'three';
 import type { CreatureId, CreatureView } from '../core/contracts.ts';
 import { decodeMesh } from './format.ts';
 import type { CreatureAsset } from './format.ts';
@@ -34,6 +35,14 @@ export const CREATURE_IDS: readonly CreatureId[] = [
   'hushowl',
   'mammoss',
   'frostQueen',
+  'duskpaw',
+  'lunadust',
+  'briarfang',
+  'moonthief',
+  'quillcoil',
+  'glyphstone',
+  'foldwing',
+  'reader',
 ];
 
 const loaded = new Map<CreatureId, LoadedCreature>();
@@ -100,6 +109,9 @@ export const SCULPTED_CREATURES: readonly CreatureId[] = [
   'hushowl',
   'kettletoad',
   'mammoss',
+  'duskpaw',
+  'lunadust',
+  'briarfang',
 ];
 
 const details = new Map<CreatureId, DetailedModel>();
@@ -126,6 +138,27 @@ export interface QueenOptions {
   eyes01?: number;
   stillness01?: number;
 }
+export interface MoonthiefOptions {
+  moon01?: number;
+  gaze01?: number;
+  flowers01?: number;
+  double01?: number;
+}
+/** What the Reader shows; each part also lies in `userData.creatureState` as readerEyes, readerBook, readerInk and readerWords. */
+export interface ReaderOptions {
+  eyes01?: number;
+  book01?: number;
+  ink01?: number;
+  words?: number;
+}
+type ReaderView = CreatureView & {
+  setReader?: (opts: ReaderOptions) => void;
+  bookAnchor?: (out: Vector3) => Vector3;
+};
+type MoonthiefView = CreatureView & {
+  setMoonthief?: (opts: MoonthiefOptions) => void;
+  moonAnchor?: (out: Vector3) => Vector3;
+};
 type QueenView = CreatureView & { setQueen?: (opts: QueenOptions) => void };
 
 /** Dims the Cave Warden's crystal armour (1 = lit, 0 = dim). No-op for other creatures. */
@@ -146,6 +179,36 @@ export function setQueen(view: CreatureView, opts: QueenOptions): void {
   if (q) q.call(view, opts);
 }
 export const setCreatureQueen = setQueen;
+
+/** Sets the Moonthief's moon (0 gone .. 1 shining), gaze (1 = head lifted, eyes and moon bright), mane flowers (1 = open) and double (1 = flat shadow). No-op for others. */
+export function setMoonthief(view: CreatureView, opts: MoonthiefOptions): void {
+  const m = (view as MoonthiefView).setMoonthief;
+  if (m) m.call(view, opts);
+}
+
+/** Writes the world position of the moon between the Moonthief's horns; for other creatures the top of the body. */
+export function moonAnchor(view: CreatureView, out: Vector3): Vector3 {
+  const m = (view as MoonthiefView).moonAnchor;
+  if (m) return m.call(view, out);
+  view.root.getWorldPosition(out);
+  out.y += view.height;
+  return out;
+}
+
+/** Sets the Reader's eyes (1 = open), book (1 = closed), ink (1 = dripping, 0 = clean blue and gold) and the glowing lines on the page (0..4). No-op for others. */
+export function setReader(view: CreatureView, opts: ReaderOptions): void {
+  const s = (view as ReaderView).setReader;
+  if (s) s.call(view, opts);
+}
+
+/** Writes the world position above the Reader's open book; for other creatures the top of the body. */
+export function bookAnchor(view: CreatureView, out: Vector3): Vector3 {
+  const a = (view as ReaderView).bookAnchor;
+  if (a) return a.call(view, out);
+  view.root.getWorldPosition(out);
+  out.y += view.height;
+  return out;
+}
 
 export const setPlates = setCreaturePlates;
 export const setFurnace = setCreatureFurnace;

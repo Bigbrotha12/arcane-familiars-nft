@@ -1,4 +1,4 @@
-import type { AnimName, BossId, Element, Islet, PlayableId, VfxName, WildId } from '../core/contracts.ts';
+import type { AnimName, BossId, Element, Islet, PlayableId, Rarity, VfxName, WildId } from '../core/contracts.ts';
 import type { TelegraphView, ProjectileView } from '../core/contracts.ts';
 
 export interface InputFrame {
@@ -343,6 +343,9 @@ export interface ProjectileState {
   heavy: boolean;
   castId: number;
   ability: boolean;
+  /** Passes through what it hits and comes back to the active hero, striking a second time on the way. */
+  returns: boolean;
+  returning: boolean;
 }
 
 export interface FireZone {
@@ -585,11 +588,23 @@ export interface GameEvent {
     | 'lavaSurge'
     | 'freeze'
     | 'blockLaunch'
-    | 'sweep';
+    | 'sweep'
+    | 'shadeOpen'
+    | 'hide'
+    | 'ambush'
+    | 'gaze'
+    | 'word'
+    | 'spell'
+    | 'wordWipe'
+    | 'tide';
   /** Combo id for 'combo'. */
   id?: string;
   /** How many power-ups to choose from, for 'curioBoon'. */
   choices?: number;
+  /** Only power-ups this rare, for 'curioBoon'; any when absent. */
+  rarity?: Rarity;
+  /** The word of 'word', 'spell' and 'wordWipe', and of the water of a 'tide'. */
+  element?: Element;
   wild?: WildId;
   name?: string;
   islet?: number;

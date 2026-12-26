@@ -36,6 +36,10 @@ export const BOON_ICONS: Record<string, IconName> = {
   avalanche: 'boonAvalanche',
   deepFreeze: 'boonDeepFreeze',
   coldSnap: 'boonColdSnap',
+  longDusk: 'boonLongDusk',
+  mothSwarm: 'boonMothSwarm',
+  patientPaws: 'boonPatientPaws',
+  nightWalker: 'boonNightWalker',
 };
 
 export function boonIconName(id: string): IconName {

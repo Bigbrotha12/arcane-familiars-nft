@@ -19,4 +19,10 @@ export const VOICES: Record<PlayableId, string> = {
   glinthare: 'Here, there, and already gone. Leave a snow hare for them to chase and run rings around the rest.',
   hushowl: 'You hear it when it has landed. Pick the spot, drop in, and blow the rest away.',
   mammoss: 'In no hurry at all. Swing wide, roll something big at them, and keep the small ones warm.',
+  duskpaw: 'Never where you saw it last. Strike from the dark, slip away, and let them hit nothing but air.',
+  lunadust: 'Soft, sleepy and more dangerous than it looks. Hold the light on one, put the others to bed.',
+  briarfang: 'Nobody in its pack fights alone. Run straight through them, howl, and let everyone bite harder.',
+  quillcoil: 'Reads everything and forgets nothing. Let a friend show off first, then do it again in ink.',
+  glyphstone: 'Warm, slow and very hard to move. Put the stone down, stand on it, and let them come.',
+  foldwing: 'Light as a page and twice as sharp. Throw, step aside, and let the blade find its own way home.',
 };

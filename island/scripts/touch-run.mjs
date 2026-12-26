@@ -35,7 +35,9 @@ const browser = await pw.chromium.launch({
 });
 
 const errors = [];
-const stageQuery = ['caves', 'ember', 'frost'].includes(process.env.STAGE) ? `&stage=${process.env.STAGE}` : '';
+const stageQuery = ['caves', 'ember', 'frost', 'forest'].includes(process.env.STAGE)
+  ? `&stage=${process.env.STAGE}`
+  : '';
 const t0 = Date.now();
 const stamp = () => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
 const ok = (name, pass, info = '') => {
@@ -186,7 +188,8 @@ try {
   await page.goto(`${base}/index.html?seed=17${stageQuery}`);
   await page.locator('.gate-layer').waitFor({ state: 'visible', timeout: 30000 });
   await wait(700);
-  ok('touch mode detected at start', (await page.locator('.af-ui.is-touch').count()) === 1);
+  const touchMode = await waitFor(async () => (await page.locator('.af-ui.is-touch').count()) === 1, 10000);
+  ok('touch mode detected at start', !!touchMode);
   await snap('gate');
 
   // Gate: tap anywhere.
@@ -319,7 +322,7 @@ try {
     await snap('tutorial-react');
   }
 
-  // --- REACT: hit, tap a different familiar portrait, hit again (twice) ---
+  // --- REACT: hit, tap a different familiar portrait, hit again until all three pairs reacted ---
   {
     await waitFor(async () => (await state()).tutorial?.step === 'react', 5000);
     const attack = await center('[data-testid="touch-attack"]');
@@ -336,7 +339,7 @@ try {
     const start = Date.now();
     let lastProgress = -1;
     let lastMark = null;
-    while (Date.now() - start < 18000) {
+    while (Date.now() - start < 30000) {
       s = await state();
       if (!s.tutorial || s.tutorial.step !== 'react') break;
       if (s.tutorial.progress !== lastProgress) {
@@ -352,11 +355,9 @@ try {
       }
       if (mark === active.element) {
         await setAttack(false);
-        // pick a ready, standing hero of a different element
-        const slot = s.heroes.findIndex(
-          (h, i) => i !== s.activeIndex && !h.down && h.element !== mark && h.cooldowns.swap <= 0.01
-        );
-        if (slot >= 0) {
+        // Going round the team in order sets off all three pairs.
+        const slot = (s.activeIndex + 1) % 3;
+        if (!s.heroes[slot].down && s.heroes[slot].cooldowns.swap <= 0.01) {
           const heroEl = await center(`.hero-med[data-slot="${slot}"]`);
           await tap(heroEl.x, heroEl.y, 60);
           swaps++;
@@ -366,6 +367,9 @@ try {
             return n.activeIndex === slot ? n : null;
           }, 2500);
           if (!waitSwap) await wait(150);
+          // The lesson counts a pair only when the player struck since the last one.
+          await setAttack(true);
+          await wait(350);
         } else {
           await wait(100);
         }
@@ -386,32 +390,54 @@ try {
     await snap('tutorial-tame');
   }
 
-  // --- TAME: walk close to the wavering familiar, then hold the Hold to tame button ---
+  // --- TAME: a wavering familiar, then one that has to be weakened first ---
   {
     await waitFor(async () => (await state()).tutorial?.step === 'tame', 5000);
     const tame = page.locator('[data-testid="touch-tame"]');
-    const approachStart = Date.now();
-    while (Date.now() - approachStart < 6000) {
+    const tameStart = Date.now();
+    let holding = 0;
+    let done = false;
+    while (Date.now() - tameStart < 30000) {
       s = await state();
-      if (!s.tutorial || s.tutorial.step !== 'tame') break;
-      if (await tame.isVisible()) break;
-      const e = s.tutorial.training;
-      if (!e) break;
-      await stickTo(e.x - s.x, e.z - s.z);
-      await wait(70);
+      if (!s.tutorial && !s.tutorialActive) {
+        done = true;
+        break;
+      }
+      const e = s.tutorial?.training;
+      if (!e || s.tutorial.done) {
+        await releaseStick();
+        await wait(80);
+        continue;
+      }
+      if (!e.wavering) {
+        await releaseStick();
+        const attack = await center('[data-testid="touch-attack"]');
+        const id = await touchStart(attack.x, attack.y);
+        await wait(250);
+        await touchEnd(id);
+        await wait(60);
+        continue;
+      }
+      if (!(await tame.isVisible())) {
+        await stickTo(e.x - s.x, e.z - s.z);
+        await wait(70);
+        continue;
+      }
+      await releaseStick();
+      const { progress } = s.tutorial;
+      const c = await center('[data-testid="touch-tame"]');
+      const holdId = await touchStart(c.x, c.y);
+      await wait(180);
+      if (await tame.evaluate((el) => el.classList.contains('is-pressed'))) holding++;
+      await waitFor(async () => {
+        const n = await state();
+        return !n.tutorial || n.tutorial.progress !== progress;
+      }, 6000);
+      await touchEnd(holdId);
+      await wait(80);
     }
     await releaseStick();
-    await tame.waitFor({ state: 'visible', timeout: 4000 });
-    const c = await center('[data-testid="touch-tame"]');
-    const holdId = await touchStart(c.x, c.y);
-    await wait(180);
-    const holding = await tame.evaluate((el) => el.classList.contains('is-pressed'));
-    const done = await waitFor(async () => {
-      const n = await state();
-      return n.tutorial === null && n.tutorialActive === false ? n : null;
-    }, 8000);
-    await touchEnd(holdId);
-    ok('tutorial tame by holding Hold to tame', !!done && holding, `pressed=${holding}`);
+    ok('tutorial tame by weakening and holding Hold to tame', done && holding === 2, `held=${holding}`);
     await wait(500);
   }
 

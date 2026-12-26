@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import type { AnimName } from '../core/contracts.ts';
 import type { CreatureStyle } from './profiles.ts';
+import { PAGE_THICKNESS } from './archiveShape.ts';
+import { archiveAction, archiveBase, archiveRest, hasArchiveBody } from './archivePoses.ts';
+import { forestAction, forestBase, forestGait, forestRest, hasForestBody } from './forestPoses.ts';
 import { WARDEN_BALL_CENTER_Y } from './wardenShape.ts';
 
 const clamp = (x: number, a: number, b: number): number => (x < a ? a : x > b ? b : x);
@@ -48,7 +51,7 @@ const HAIR_SIGNS = [1, -1] as const;
 
 export class Animator {
   private readonly style: CreatureStyle;
-  private readonly height: number;
+  readonly height: number;
   private readonly sleepHips: number;
   private readonly bones: THREE.Bone[];
   private readonly idx: Map<string, number>;
@@ -75,9 +78,9 @@ export class Animator {
   private targetLookYaw = 0;
   private targetLookPitch = 0;
 
-  private rigPos = new THREE.Vector3();
-  private rigEuler = new THREE.Vector3();
-  private rigScale = new THREE.Vector3(1, 1, 1);
+  rigPos = new THREE.Vector3();
+  rigEuler = new THREE.Vector3();
+  rigScale = new THREE.Vector3(1, 1, 1);
   private rigQuat = new THREE.Quaternion();
   private startPos = new THREE.Vector3();
   private startScale = new THREE.Vector3(1, 1, 1);
@@ -86,13 +89,13 @@ export class Animator {
   private lastRigQuat = new THREE.Quaternion();
   private lastRigScale = new THREE.Vector3(1, 1, 1);
 
-  private time = 0;
-  private speed = 0;
+  time = 0;
+  speed = 0;
   private targetSpeed = 0;
-  private turn = 0;
+  turn = 0;
   private targetTurn = 0;
-  private gaitPhase = 0;
-  private wingPhase = 0;
+  gaitPhase = 0;
+  wingPhase = 0;
   private hopPhase = 0;
 
   private action: ActionState | null = null;
@@ -100,9 +103,23 @@ export class Animator {
   actionU = 0;
   actionTime = 0;
   actionDuration = 0;
-  private blight = 0;
-  private plantMode: 'soles' | 'mesh' | 'none' = 'soles';
-  private plantLift = 0;
+  blight = 0;
+  /** The Moonthief's Gaze, 0..1. */
+  gaze = 0;
+  /** The Reader's open eyes and closed book, 0..1. */
+  awake = 0;
+  shut = 0;
+  /** The Reader's book is the one bone that also moves. */
+  private readonly bookIdx: number;
+  private readonly bookRest = new THREE.Vector3();
+  private readonly bookShift = new THREE.Vector3();
+  private readonly bookFrom = new THREE.Vector3();
+  /** How far the covers stand apart at the spine, for the thickness of the pages. */
+  bookSpread = 0;
+  private spreadFrom = 0;
+  private spreadNow = 0;
+  plantMode: 'soles' | 'mesh' | 'none' = 'soles';
+  plantLift = 0;
   private soleBones: { bone: number; localY: number }[] = [];
   private quadLegH = 0.45;
   private bipedLegH = 0.9;
@@ -116,11 +133,11 @@ export class Animator {
   private poseSampleJoints: Uint16Array<ArrayBufferLike> = new Uint16Array(0);
   private poseSampleWeights: Float32Array<ArrayBufferLike> = new Float32Array(0);
   private poseSampleCount = 0;
-  private plantPose = false;
+  plantPose = false;
   private readonly sleepTail: THREE.Euler[] = [];
 
   // springs
-  private tailBones: number[] = [];
+  tailBones: number[] = [];
   private tailX: number[] = [];
   private tailY: number[] = [];
   private tailVX: number[] = [];
@@ -234,6 +251,13 @@ export class Animator {
       this.restWorld.push([x, y, z]);
     }
     this.solveSleepTail();
+    if (style === 'crane')
+      for (const name of ['boat', 'sheet']) {
+        const i = this.idx.get(name);
+        if (i !== undefined) bones[i].scale.setScalar(0.0005);
+      }
+    this.bookIdx = this.idx.get('book') ?? -1;
+    if (this.bookIdx >= 0) this.bookRest.copy(bones[this.bookIdx].position);
     const foreIdx = this.idx.get('foreLUpper');
     const hindIdx = this.idx.get('hindLUpper');
     const fy = foreIdx !== undefined ? this.restWorld[foreIdx][1] : 0.45;
@@ -284,6 +308,15 @@ export class Animator {
     this.stillness = clamp01(amount);
   }
 
+  setGaze(amount: number): void {
+    this.gaze = clamp01(amount);
+  }
+
+  setReading(awake: number, shut: number): void {
+    this.awake = clamp01(awake);
+    this.shut = clamp01(shut);
+  }
+
   setLook(yaw: number, pitch: number, weight: number): void {
     const w = clamp01(weight);
     this.targetLookYaw = clamp(yaw, -0.9, 0.9) * w;
@@ -298,6 +331,7 @@ export class Animator {
     if (name === 'sleep') this.blendDur = 0.9;
     else if (name === 'sit') this.blendDur = 0.55;
     else if (prev === 'sleep' || prev === 'sit') this.blendDur = 0.5;
+    else if (prev === 'charge' && this.style === 'lord') this.blendDur = 0.4;
     else this.blendDur = 0.08;
     this.poseBlend = this.blendDur > 0.08;
   }
@@ -308,7 +342,8 @@ export class Animator {
       this.action = null;
       this.captureBlend();
       this.waking = prev === 'sleep';
-      this.blendDur = prev === 'sleep' || prev === 'sit' ? 0.5 : 0.08;
+      this.blendDur =
+        prev === 'sleep' || prev === 'sit' ? 0.5 : prev === 'charge' && this.style === 'lord' ? 0.4 : 0.08;
       this.poseBlend = this.blendDur > 0.08;
     }
   }
@@ -324,6 +359,8 @@ export class Animator {
       this.startSY[i] = this.bones[i].scale.y;
       this.startSZ[i] = this.bones[i].scale.z;
     }
+    this.spreadFrom = this.spreadNow;
+    if (this.bookIdx >= 0) this.bookFrom.copy(this.bones[this.bookIdx].position);
     this.startPos.copy(this.lastRigPos);
     this.startScale.copy(this.lastRigScale);
     // store current composed quat
@@ -332,7 +369,7 @@ export class Animator {
     this.blending = true;
   }
 
-  private rot(name: string, rx: number, ry: number, rz: number): void {
+  rot(name: string, rx: number, ry: number, rz: number): void {
     const i = this.idx.get(name);
     if (i === undefined) return;
     this.px[i] += rx;
@@ -340,14 +377,30 @@ export class Animator {
     this.pz[i] += rz;
   }
 
-  private rotIdx(i: number, rx: number, ry: number, rz: number): void {
+  rotIdx(i: number, rx: number, ry: number, rz: number): void {
     if (i < 0) return;
     this.px[i] += rx;
     this.py[i] += ry;
     this.pz[i] += rz;
   }
 
-  private scaleBone(name: string, s: number): void {
+  /** 0 = open, 1 = covers closed, blending included. */
+  get bookShut(): number {
+    return this.spreadNow / PAGE_THICKNESS;
+  }
+
+  private setBoneX(name: string, x: number): void {
+    const i = this.idx.get(name);
+    if (i !== undefined) this.bones[i].position.x = x;
+  }
+
+  shift(x: number, y: number, z: number): void {
+    this.bookShift.x += x;
+    this.bookShift.y += y;
+    this.bookShift.z += z;
+  }
+
+  scaleBone(name: string, s: number): void {
     const i = this.idx.get(name);
     if (i === undefined) return;
     this.sx[i] = s;
@@ -423,6 +476,8 @@ export class Animator {
     this.rigPos.set(0, 0, 0);
     this.rigEuler.set(0, 0, 0);
     this.rigScale.set(1, 1, 1);
+    this.bookShift.set(0, 0, 0);
+    this.bookSpread = 0;
     this.eyeOpen = 1;
     this.queenShine = 0;
     this.crossEye = 0;
@@ -445,6 +500,16 @@ export class Animator {
   }
 
   private computeBasePose(dt: number): void {
+    if (hasArchiveBody(this.style)) {
+      archiveBase(this, this.style, dt);
+      this.applyLook();
+      return;
+    }
+    if (hasForestBody(this.style)) {
+      forestBase(this, this.style, dt);
+      this.applyLook();
+      return;
+    }
     const hScale = this.height / 1.5;
     const t = this.time;
     const sp = this.speed;
@@ -476,7 +541,9 @@ export class Animator {
                         ? 2.55
                         : style === 'bulldog'
                           ? 1.95
-                          : 2.35;
+                          : style === 'wolf'
+                            ? 2.0
+                            : 2.35;
         this.gaitPhase += dt * Math.PI * 2 * freq * (0.55 + 0.45 * sp);
       }
     }
@@ -535,6 +602,8 @@ export class Animator {
     // ears / body follow style
     switch (style) {
       case 'quad':
+      case 'cat':
+      case 'wolf':
       case 'stag':
       case 'warden':
       case 'turtle':
@@ -589,6 +658,7 @@ export class Animator {
         this.rot('chest', 0.02 * sp * Math.sin(2 * phi + 0.4), -0.08 * sp * s, 0);
         this.rot('neck', -0.04 * sp + 0.025 * sp * Math.sin(2 * phi), 0.03 * sp * s, 0);
         this.rot('head', -0.04 * sp + 0.02 * sp * Math.sin(2 * phi), 0.06 * sp * s + clamp(turn * 0.12, -0.3, 0.3), 0);
+        if (style === 'cat' || style === 'wolf') forestGait(this, style);
         if (style === 'stag' || style === 'warden') {
           this.rot('neck', 0.03 * sp * Math.sin(2 * phi + 0.8), 0, 0);
           this.rot('head', 0.04 * sp * Math.sin(2 * phi), 0, 0);
@@ -1002,6 +1072,14 @@ export class Animator {
 
   private sleepPose(a: ActionState): void {
     const t = this.time;
+    if (hasArchiveBody(this.style)) {
+      archiveRest(this, this.style, 'sleep', a.time);
+      return;
+    }
+    if (hasForestBody(this.style)) {
+      forestRest(this, this.style, 'sleep', a.time);
+      return;
+    }
     if (this.style === 'queen') {
       this.plantMode = 'none';
       const breath = Math.sin(t * 1.1);
@@ -1084,7 +1162,8 @@ export class Animator {
         from.set(c[0] - p[0], c[1] - p[1], c[2] - p[2]).normalize();
       }
       const around = SLEEP_TAIL_TURN[Math.min(k, SLEEP_TAIL_TURN.length - 1)];
-      to.set(Math.sin(around), k === 0 ? -0.35 : -0.08, -Math.cos(around)).normalize();
+      const curl = this.style === 'cat' && k > 0;
+      to.set(Math.sin(around), k === 0 ? -0.35 : curl ? 0.06 + 0.12 * k : -0.08, -Math.cos(around)).normalize();
       const world = new THREE.Quaternion().setFromUnitVectors(from, to);
       const local = parent.clone().invert().multiply(world);
       this.sleepTail[k] = new THREE.Euler().setFromQuaternion(local, 'XYZ');
@@ -1095,6 +1174,16 @@ export class Animator {
   private sitPose(): void {
     const style = this.style;
     const t = this.time;
+    if (hasArchiveBody(style)) {
+      archiveRest(this, style, 'sit', this.actionTime);
+      this.applyLook();
+      return;
+    }
+    if (hasForestBody(style)) {
+      forestRest(this, style, 'sit', this.actionTime);
+      this.applyLook();
+      return;
+    }
     if (style === 'queen') {
       this.plantMode = 'none';
       const breath = Math.sin(t * 1.2);
@@ -1337,6 +1426,8 @@ export class Animator {
 
   private computeAction(a: ActionState, dt: number): void {
     const name = a.name;
+    if (archiveAction(this, this.style, name, clamp01(a.time / a.duration), a.time)) return;
+    if (forestAction(this, this.style, name, clamp01(a.time / a.duration), a.time)) return;
     if (name === 'windup') {
       const u = clamp01(a.time / Math.max(a.duration, 0.2));
       const w = ss(0, 0.35, u);
@@ -3422,6 +3513,15 @@ export class Animator {
           lerp(this.startSZ[i], this.sz[i], alpha)
         );
       }
+    }
+
+    if (this.bookIdx >= 0) {
+      const at = this.bones[this.bookIdx].position.copy(this.bookRest).add(this.bookShift);
+      if (alpha < 1) at.lerpVectors(this.bookFrom, at, alpha);
+      this.spreadNow = this.spreadFrom + (this.bookSpread - this.spreadFrom) * Math.min(1, alpha);
+      this.setBoneX('bookL', this.spreadNow);
+      this.setBoneX('leaf', this.spreadNow);
+      this.setBoneX('bookR', -this.spreadNow);
     }
 
     if (alpha >= 1) {

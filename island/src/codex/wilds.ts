@@ -121,6 +121,60 @@ export const WILD_LIFE: Record<WildId, Pick<WildPage, 'fights' | 'answer' | 'fac
       fact('Rolls', W.mammoss.ballLength, 'm'),
     ],
   },
+  duskpaw: {
+    fights: `Sinks into its own shadow. Two amber eyes glide round behind you for at most ${say(W.duskpaw.sinkTime)} s, then it pounces along a marked line.`,
+    answer: `Watch the eyes and sidestep the line. It rests for ${say(W.duskpaw.restTime)} s afterwards.`,
+    facts: [
+      fact('Health', W.duskpaw.hp, 'health'),
+      fact('Pounce', W.duskpaw.pounceDamage, 'damage', `${say(W.duskpaw.pounceLength)} m long`),
+      fact('Rest', W.duskpaw.restTime, 's'),
+    ],
+  },
+  lunadust: {
+    fights: `Keeps about ${say(W.lunadust.keepDistance)} m away and shakes moon dust over a marked circle. The dust lies there for ${say(W.lunadust.dustTime)} s and slows you by ${percent(W.lunadust.dustSlow)}%.`,
+    answer: 'Leave the circle, go round the dust, and get close. It has nothing for that.',
+    facts: [
+      fact('Health', W.lunadust.hp, 'health'),
+      fact('Dust', W.lunadust.dustDamage, 'damage', `${say(W.lunadust.dustRadius)} m around the spot`),
+      fact('Dust stays', W.lunadust.dustTime, 's'),
+    ],
+  },
+  briarfang: {
+    fights: `Briars run along a marked line towards you, then it dashes ${say(W.briarfang.lineLength)} m down that line and bites. The briars stay for ${say(W.briarfang.briarTime)} s and hurt.`,
+    answer: `Step off the line and stay off the briars. It rests for ${say(W.briarfang.restTime)} s after the bite.`,
+    facts: [
+      fact('Health', W.briarfang.hp, 'health'),
+      fact('Bite', W.briarfang.biteDamage, 'damage'),
+      fact('Briars', W.briarfang.briarDamage, 'damage'),
+    ],
+  },
+  quillcoil: {
+    fights: `Signs its name: three splashes of ink land one after another along a curve that ends where you stand. The ink slows you by ${percent(W.quillcoil.inkSlow)}% for ${say(W.quillcoil.inkTime)} s.`,
+    answer: `Leave the curve sideways, not along it. It rests for ${say(W.quillcoil.restTime)} s after the last splash.`,
+    facts: [
+      fact('Health', W.quillcoil.hp, 'health'),
+      fact('Splash', W.quillcoil.splashDamage, 'damage', `${say(W.quillcoil.splashRadius)} m around each spot`),
+      fact('Rest', W.quillcoil.restTime, 's'),
+    ],
+  },
+  glyphstone: {
+    fights: `Slow and heavy. It stamps a board of nine squares on the floor and five of them light up, a cross and an X in turn.`,
+    answer: `Step onto a dark square within ${say(W.glyphstone.boardTelegraph)} s. The next board is the other way round.`,
+    facts: [
+      fact('Health', W.glyphstone.hp, 'health'),
+      fact('Square', W.glyphstone.boardDamage, 'damage', `${say(W.glyphstone.cell)} m wide`),
+      fact('Rest', W.glyphstone.restTime, 's'),
+    ],
+  },
+  foldwing: {
+    fights: `Keeps about ${say(W.foldwing.keepDistance)} m away and throws paper blades down two marked lines. ${say(W.foldwing.returnDelay)} s later they come back the same way.`,
+    answer: 'Stay off the lines until the blades have come back, then get close.',
+    facts: [
+      fact('Health', W.foldwing.hp, 'health'),
+      fact('Blade', W.foldwing.bladeDamage, 'damage', `${say(W.foldwing.bladeLength)} m long`),
+      fact('Comes back after', W.foldwing.returnDelay, 's'),
+    ],
+  },
 };
 
 const work = (id: WildId, ...more: Fact[]): Fact[] => [
@@ -146,6 +200,12 @@ export const ALLY_FACTS: Record<WildId, readonly Fact[]> = {
   glinthare: work('glinthare'),
   hushowl: work('hushowl'),
   mammoss: work('mammoss', fact('Slows by', percent(A.mammoss.slow), '%', `for ${say(A.mammoss.slowTime)} s`)),
+  duskpaw: work('duskpaw'),
+  lunadust: work('lunadust', fact('Slows by', percent(A.lunadust.slow), '%', `for ${say(A.lunadust.slowTime)} s`)),
+  briarfang: work('briarfang', fact('Roots for', A.briarfang.root, 's')),
+  quillcoil: work('quillcoil', fact('Slows by', percent(A.quillcoil.slow), '%', `for ${say(A.quillcoil.slowTime)} s`)),
+  glyphstone: work('glyphstone'),
+  foldwing: work('foldwing'),
 };
 
 /** The game writes "Joins you: pounces on your target". */

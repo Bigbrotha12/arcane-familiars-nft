@@ -1,4 +1,5 @@
 import type { PlayableId } from '../core/contracts.ts';
+import type { AbilityId } from './tuning.ts';
 import type { Game } from './sim.ts';
 import type { EnemyState, HeroState, InputFrame } from './entities.ts';
 import { makeAnim, setAnim } from './entities.ts';
@@ -6,7 +7,7 @@ import { PLAYABLES, TUNING, HERO_ORDER, dodgeRecharge } from './tuning.ts';
 import { leaveAttack, nextAttackStep, strikeLanded } from './attack-chain.ts';
 import { angleDiff, damp, dist, elementBurst, yawFromDir } from './util.ts';
 import { damageEnemy, healHero, healTeam, reviveLongestDown, sfx, startWaver } from './combat.ts';
-import { ABILITY_DEFS } from './abilities.ts';
+import { ABILITY_DEFS, aimRange } from './abilities.ts';
 import type { AbilityCastCtx } from './abilities.ts';
 import type { AimProp } from './stages/types.ts';
 import {
@@ -19,6 +20,8 @@ import {
 import type { Targetable } from './targeting.ts';
 import { emberOnHeroSwap, emberTonguePull } from './ember/kits.ts';
 import { frostHuddleActive, frostOnHeroSwap, frostSpeedMul } from './frost/kits.ts';
+import { forestOnHeroSwap } from './forest/kits.ts';
+import { archiveOnHeroSwap, archiveSpeedMul } from './archive/kits.ts';
 
 export function createHeroState(index: number, id: PlayableId): HeroState {
   const def = PLAYABLES[id];
@@ -106,25 +109,19 @@ export function createHeroState(index: number, id: PlayableId): HeroState {
 
 const NO_AIM_PROPS: readonly AimProp[] = [];
 
-/** Stage rules may weigh an ability differently from the next basic hit. */
-interface AbilityAimRule {
-  aimProps?(game: Game, ability: boolean): readonly AimProp[];
-  aimBias?(game: Game, e: EnemyState, ability: boolean): number;
-}
-
 function aimPropsOf(game: Game, ability = false): readonly AimProp[] {
-  return (game.rule as AbilityAimRule | null)?.aimProps?.(game, ability) ?? NO_AIM_PROPS;
+  return game.rule?.aimProps?.(game, ability) ?? NO_AIM_PROPS;
 }
 
 type AimBias = (e: Targetable) => number;
 const aimBiases = new WeakMap<Game, { basic: AimBias; ability: AimBias }>();
 
 function aimBiasOf(game: Game, ability = false): AimBias | undefined {
-  if (!(game.rule as AbilityAimRule | null)?.aimBias) return undefined;
+  if (!game.rule?.aimBias) return undefined;
   let pair = aimBiases.get(game);
   if (!pair) {
     const bias = (e: Targetable, forAbility: boolean): number =>
-      (game.rule as AbilityAimRule | null)?.aimBias?.(game, e as EnemyState, forAbility) ?? 0;
+      game.rule?.aimBias?.(game, e as EnemyState, forAbility) ?? 0;
     pair = { basic: (e) => bias(e, false), ability: (e) => bias(e, true) };
     aimBiases.set(game, pair);
   }
@@ -330,7 +327,7 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
   const strikeTarget = facingTarget(attackUsefulRange(hero.id, nextAttackStep(hero)));
   if (strikeTarget) hero.targetId = strikeTarget.id;
   const strike = dirTowardTarget(hero.x, hero.z, strikeTarget, yawFromDir(aimX, aimZ));
-  const wantAttack = frame.attackHeld || buf.attack > 0;
+  const wantAttack = buf.attack > 0 || (frame.attackHeld && !game.rule?.holdAttack?.(game, hero));
 
   // 1. ongoing locked states
   if (hero.leapDur > 0) {
@@ -427,6 +424,7 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
     if (qDef.cast(game, hero, castCtx)) {
       buf.q = 0;
       game.denyPending.q = false;
+      noteAbility(game, hero, qDef.id);
       game.onAbilityUsed?.(hero, 'q');
       updateTame(game, hero, frame, dt);
       return;
@@ -434,11 +432,12 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
   }
   if (buf.e > 0 && canCast && hero.cooldowns.e <= 0) {
     const eDef = ABILITY_DEFS[pdef.eId];
+    const eRange = aimRange(game, eDef);
     let ex = aimX;
     let ez = aimZ;
     let eTarget: EnemyState | AimProp | null = null;
     if (auto) {
-      if (eDef.usefulRange > 0) {
+      if (eRange > 0) {
         eTarget = pickSoftLockTarget(
           game.enemies,
           {
@@ -446,7 +445,7 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
             heroZ: hero.z,
             preferredYaw: prefYaw,
             moving,
-            range: eDef.usefulRange,
+            range: eRange,
             currentId: hero.targetId,
             enemyBias: aimBiasOf(game, true),
           },
@@ -461,7 +460,7 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
         ez = Math.cos(prefYaw);
       }
     } else if (cone > 0) {
-      eTarget = facingTarget(eDef.usefulRange, true);
+      eTarget = facingTarget(eRange, true);
       const d = dirTowardTarget(hero.x, hero.z, eTarget, yawFromDir(aimX, aimZ));
       ex = d.x;
       ez = d.z;
@@ -473,6 +472,7 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
     if (eDef.cast(game, hero, frame ? castCtx : castCtx)) {
       buf.e = 0;
       game.denyPending.e = false;
+      noteAbility(game, hero, eDef.id);
       game.onAbilityUsed?.(hero, 'e');
       updateTame(game, hero, frame, dt);
       return;
@@ -514,6 +514,12 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
 
   // 7. taming
   updateTame(game, hero, frame, dt);
+}
+
+function noteAbility(game: Game, hero: HeroState, id: AbilityId): void {
+  // Whoever can rewrite repeats the others, never itself, and keeps the last one that can be repeated.
+  if (PLAYABLES[hero.id].eId !== 'rewrite' && ABILITY_DEFS[id].rewritable)
+    game.lastAbility = { heroIndex: hero.index, id };
 }
 
 /** Manual aim has no cursor, so leaps land on the foe being faced, or a set distance ahead. */
@@ -589,7 +595,7 @@ function moveHero(game: Game, hero: HeroState, frame: InputFrame, dt: number, fa
   }
   const rawDrift = game.rule?.heroDrift?.(game) ?? null;
   const drift = rawDrift && !frostHuddleActive(game, hero) ? rawDrift : null;
-  const speedMul = (drift ? drift.speedMul : 1) * frostSpeedMul(game, hero);
+  const speedMul = (drift ? drift.speedMul : 1) * frostSpeedMul(game, hero) * archiveSpeedMul(game, hero);
   const targetVx = mx * hero.speed * factor * speedMul;
   const targetVz = mz * hero.speed * factor * speedMul;
   const accel = drift?.slip ? drift.slip : factor > 0 ? TUNING.moveAccelTime : 0.05;
@@ -720,7 +726,7 @@ function startAttackWithDir(game: Game, hero: HeroState, dirX: number, dirZ: num
   const stepIdx = hero.attackStep % def.combo.length;
   const cfg = def.combo[stepIdx];
   hero.volleySeq++;
-  hero.attackCastId = ++game.castSeq;
+  hero.attackCastId = game.newCast(hero, 'attack');
   hero.attackHeavy = stepIdx === def.combo.length - 1;
   if (stepIdx === 0) {
     hero.chainCast = hero.attackCastId;
@@ -898,6 +904,7 @@ function doAttackHit(
         heavy: hero.attackHeavy,
         castId: hero.attackCastId,
         ability: false,
+        returns: def.bolt.returns,
       });
     }
   } else if (def.darts) {
@@ -1108,6 +1115,8 @@ export function trySwap(game: Game, hero: HeroState, pick: number, swapEdge: boo
   if (!target) return false;
   emberOnHeroSwap(game, hero);
   frostOnHeroSwap(game, hero);
+  forestOnHeroSwap(game, hero);
+  archiveOnHeroSwap(game, hero);
   const swapCd = TUNING.swap.cooldown * (game.boons.has('relayRunner') ? TUNING.boons.relayRunnerCooldownMul : 1);
   leaveAttack(hero);
   hero.castKind = null;
@@ -1156,7 +1165,7 @@ export function trySwap(game: Game, hero: HeroState, pick: number, swapEdge: boo
   );
   sfx(game, 'swap', target.x, target.z, 0.75);
   game.shake(0.15);
-  const swapCastId = ++game.castSeq;
+  const swapCastId = game.newCast(target, 'swap');
   const list = game.enemies.slice();
   for (const e of list) {
     if (e.state === 'dead' || e.graceT > 0) continue;

@@ -1,6 +1,6 @@
 # Stages: design
 
-The game becomes a journey through five stages. Each stage is its own run of 8 to 12 minutes on five islets
+The game becomes a journey through six stages. Each stage is its own run of 8 to 12 minutes on five islets
 (start, three arenas, boss), ends by freeing a guardian, and unlocks the next one. Power-ups last one run; tamed
 familiars, found combos, unlocked stages and best times are kept.
 
@@ -8,16 +8,17 @@ Every stage adds one rule that changes how you fight, taught by its first arena 
 
 ## Story
 
-Five guardians hold the sky islands up. The Blight rises from below and puts them to sleep one after another.
+Six guardians hold the sky islands up. The Blight rises from below and puts them to sleep one after another.
 Nobody knows where it starts. Each freed guardian remembers one piece and points further down.
 
-| Stage                         | What the guardian reveals when freed                                                                    |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Skybound Meadow               | The blight climbed up from the caves. The Warden's lights went out, one by one.                         |
-| Crystal Caves                 | The Warden put the lights out himself, to hide from something that hunts by light. It went to the fire. |
-| Ember Hollow                  | The Titan burned the blight and only fed it.                                                            |
-| Frostpeak Summit              | The Queen froze her peak to slow it. It speaks in words from old books.                                 |
-| Shadow Forest, Sunken Archive | The Keeper read a sleeping spell aloud to end the storms, and could not stop it.                        |
+| Stage            | What the guardian reveals when freed                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------------------- |
+| Skybound Meadow  | The blight climbed up from the caves. The Warden's lights went out, one by one.                               |
+| Crystal Caves    | The Warden put the lights out himself, to hide from something that hunts by light. It went to the fire.       |
+| Ember Hollow     | The Titan burned the blight and only fed it.                                                                  |
+| Frostpeak Summit | The Queen froze her peak to slow it. It speaks in words from old books.                                       |
+| Shadow Forest    | The Moonthief hid the moon so the voice could not read by it. But shadows listen, and his learned the words.  |
+| Sunken Archive   | The Reader read a lullaby against the storms and fell asleep before its last line. It cannot stop without it. |
 
 How it is told, always short and never in the way:
 
@@ -271,6 +272,191 @@ it down, below the tree line. And knock softly."
 
 **Echo,** frozen inside clear ice: "If you can read this, it is spring. If it is not spring, please hold still."
 
+## Shadow Forest
+
+Below the snow line the sky islands are the crowns and roots of giant trees standing in a sea of mist. Silver birch trunks as thick as
+towers, foliage in deep wine and copper, moss, pale mushrooms, a night without a moon. Blighted, the wood holds its breath: grey-green
+gloom, leaves hanging still, eyes in the bark. Clearing an arena brings the moonlight back: beams fall through the crowns, fireflies rise in
+amber clouds, white moonflowers open. The caves were teal and pink crystal; this is silver, wine red and amber.
+
+### The rule: hide, then strike
+
+A reaction leaves a patch of deep shade. Step in and you are gone; the first hit from the dark is an ambush.
+
+- **Shade:** a reaction opens one, radius 2.1, 3 m behind the enemy it hit along the blow, 0.3 s later, for 8 s, always on open walkable ground; at
+  most three, the oldest goes first. Two old shades per arena (one on the start islet) lie at fixed places and come back 12 s after use. A
+  perfect dodge opens one under you. So every team can hide, and entering is always a choice.
+- **Hidden:** 0.2 s after stepping in, wild familiars lose you, whichever familiar you swap to. They strike once at the spot where you
+  vanished, then sniff around it and start nothing new against you. A warning already on the ground still comes true. Hiding is not armour.
+  Allies can still be attacked. When you are seen again nobody attacks at once: 0.4 to 1.2 s.
+- **Ambush:** the first hit of your next attack or ability begun while hidden, or within 1.2 s of stepping out. The longer you waited, the harder: 25
+  extra damage at once, 90 after 1 s, shown by eyes opening in the rim of the shade; its strength is set when the attack begins. The enemy is frightened for 1 s, those
+  within 3 m take a third and flinch for 0.5 s; then nobody is frightened again for 3 s. The extra damage never goes below the taming threshold;
+  the hit itself is a normal hit.
+- **Hold waits, tap strikes.** While hidden, a held attack button starts nothing until all eyes are open; a fresh press strikes now.
+- Swap-in hits, bolts already flying, allies, burning, shards and other repeated damage never spring an ambush. Ambushes are never reactions.
+- **One shade, one ambush.** The strike bursts the shade into moths and leaves. After 3 s of hiding it sinks away. However hiding ends, you cannot
+  hide again for 2.5 s.
+- **Readability:** shade is dark indigo with a bright silver rim and a few fireflies circling it; a hidden hero is a dark silhouette with a
+  bright outline and glowing eyes, never invisible to the player. Enemies who lost you show a small question mark. No large dark areas
+  on the ground except shade; the floor is a mid-value moss teal.
+
+### Hazard: the gaze
+
+Arena 2 every 9 s, arena 3 every 6 s: a pale ring of light slides after the active hero at 4.5 m/s for 3.5 s, stops, and 0.7 s later briars
+burst out of it: radius 2.4, 34 damage to heroes, 30 and 0.8 s of root to enemies, never below the taming threshold. While you are hidden it
+goes to the spot where you vanished, like everybody else: hide and lead it into the ones who are looking for you.
+
+### Familiars
+
+|           | Element | Wild behaviour                                                                                                                            | As an ally                             | Playable kit                                                                                                                                                                    |
+| --------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Duskpaw   | fire    | Sinks into its own shadow; two amber eyes glide round behind you for at most 1.4 s, then a pounce along a marked line for 34. Rests 0.6 s | Pounces on your target, burns          | Very fast claws. Dusk Pounce: a leap that leaves a small shade where it began. Nine Lives: for 4 s the next hit misses you and you claw back with fire                          |
+| Lunadust  | light   | Keeps its distance and shakes moon dust over a marked circle, 26 damage; it lies there for 3 s and makes you slow                         | Dusts your target: slow and light mark | Ranged moon motes that seek. Moonbeam: a beam that follows your aim for 2 s. Dream Dust: a cloud that puts enemies to sleep; the first hit on a sleeper is half as strong again |
+| Briarfang | earth   | Briars run along a marked line towards you, then it dashes down that line and bites for 36. The briars stay 2 s and hurt for 15           | Bites your target and roots it briefly | Strong three-bite combo. Bramble Run: dash that leaves briars. Pack Howl: the team and its allies hit 20% harder for 5 s, enemies near you flinch                               |
+
+### Arenas
+
+0. **The Root Door:** start. A great door of roots with one open eye closes the bridge. It only opens when it does not see you: step into the
+   old shade beside the path for a moment and the eye falls shut. Also opens after 12 s.
+1. **Firefly Glade:** Duskpaws and some Fernhops. Learn hide and strike.
+2. **The Watching Wood:** Lunadusts and Duskpaws; the gaze begins.
+3. **Moonless Hollow:** all three; Briarfangs; elites last.
+4. **Under the Stolen Moon:** boss.
+
+### Boss: the Moonthief
+
+The lord of the wood: a huge horned forest spirit with a mane of wine-red leaves and shadow, long strong arms of birch and moss, a cloak of roots, and
+between his two crescent horns the moon he took from the sky. About 4.8 high. 7800 HP, about 110 s. Reactions never stagger him; they open shade as always.
+
+- **He is not fooled** by shade except while he searches. An ambush at any other time is its extra damage and breaks off the attack he is warning of.
+- **He searches.** Every 16 s he lifts his head for 1.5 s, which bursts every shade; three new ones open 4 to 6 m from him, and the moon's light sweeps the clearing as a slow cone for 5 s.
+  The 1.2 s after stepping out of shade hide you from the light too. These shades stay until the search is over.
+  - **A full ambush** during the search knocks the moon out of his horns: stunned 3.5 s, 30% more damage for 6 s.
+  - **Caught** by the light outside shade: the search ends, three briar bursts of 24 chase you, 0.6 s apart; the shades stay 2 s longer.
+  - Neither: he snorts and goes on.
+- He keeps 4 to 7 m away and leaves at least 0.5 s between attacks, 0.44 s in phase 3, after a recovery of at least 0.4 s.
+- Phase 1: wide claw swipe (140 degrees, 6.2 m, 26 damage), four slow seeking wisps of pale flame that go out in shade (23 each), a line of
+  briars (12 by 2.2 m, 26).
+- Phase 2 at 60%: he sinks into the ground and rises behind you, two glowing eyes showing where for 0.9 s (radius 3.5, 26 damage, at most every 8 s); two
+  Duskpaws join, whose pounce does 24, and again 20 s after the last one is gone.
+- Phase 3 at 28%: he searches every 14 s and his shadow searches with him. The shadow has no moon between its horns; striking it only bursts it and costs
+  no ambush, and auto-aim prefers him.
+- Freed: the moon rises from his horns into the sky and the whole wood turns silver; flowers open in his mane.
+
+### Power-ups found only here
+
+- **Long Dusk** (common): shade lies twice as long and is half as wide again.
+- **Moth Swarm** (rare): an ambush sends moths at four more enemies, 20 damage each.
+- **Patient Paws** (rare): the eyes open twice as fast.
+- **Night Walker** (epic): a full ambush gives back a dodge charge and 25% of both ability cooldowns.
+
+### Curios
+
+- **Firefly Jar,** after arena 1: abilities recharge 30% faster in the next arena, but the forest looks for you twice as often.
+- **Moon Well,** after arena 2: everyone heals 40%.
+
+### Story lines
+
+**Opening:** "Below the snow, the trees begin. They are older than the islands." / "Someone took the moon out of this sky." / "Do not knock.
+Let the wood think nobody came."
+
+**Moonthief, freed:** "...You walked in my shade and I did not hear you. Then perhaps the one below did not hear you either." / "There is a door
+under these roots. I took the moon so he could not read by it, and grew the wood over him. But shadows listen, and mine learned the words by heart." /
+"He is not wicked, the one who reads. He is asleep. Someone has to wake him. Take my moon, little ones. It is dark down there."
+
+**Echo,** carved into bark: "He read to us when the storms were bad. We asked for one more page. We always asked for one more page."
+
+## Sunken Archive
+
+The last stage. Under the roots of the wood a stair goes down into a library as large as a city that sank with everything in it. The clearings
+are reading halls inside great domes of air; outside is deep turquoise water with shafts of light, fish between the shelves, coral growing over
+book spines, kelp like bookmarks. Cream marble and teal mosaic, brass lamps and globes, warm parchment. Blighted, ink hangs in the water and lines
+of writing crawl over the floor. Clearing an arena washes the ink away: light falls in, coral colours up, fish return, the letters settle into the
+mosaic. After dark caves, fire, snow and night this is the bright one: turquoise, cream, brass and coral red.
+
+### The rule: write a spell
+
+Every reaction writes a word. Three words cast a spell, and **the last word decides which**: finish on the familiar whose spell you want.
+
+- **The page** (HUD, three slots beside the ability buttons): a reaction writes the element of the strike that set it off. One word per swing, swap or cast, and never two within 0.6 s.
+  Words stay through swaps until the arena ends. Puddle steam writes nothing.
+- **The next spell is always shown:** with two words written, the third slot shows the ghost of the spell the active familiar would cast.
+- **Three words** are read aloud 0.4 s later, centred on the hero's current target. The last word is the spell; each earlier word of the same element adds 25%:
+  - fire, **Emberfall:** burning pages fall on up to six enemies: 26 damage and burning.
+  - water, **Undertow:** a wave from the hero through the whole hall: 20 damage, water mark, pushes 3 m, heals the team 10.
+  - wind, **Page Storm:** draws everything within 8 m together: 16 damage, wind mark.
+  - light, **Illumination:** beams on the three nearest enemies: 45 damage, 1.2 s stagger.
+  - earth, **Deep Root:** roots everything within 8 m for 2.5 s: 16 damage; what is rooted takes 25% more.
+- Spells are never reactions, write no words, and never take an enemy below the taming threshold. Enemies have 10% more health to make up for them.
+- **Two lecterns per arena:** an ability that touches one writes its element, then it rests 12 s. Under a lectern's light the word is worth more: written there as the last word it also brings both abilities of the
+  whole team 3 s closer (**Blank Page**). So a team of one element can write too.
+- **Ink blots:** a hit by ink that really hurts wipes your last word, at most every 3 s.
+
+### Hazard: the tide
+
+Arena 2 every 26 s, arena 3 every 24 s: a ship's bell, 1.5 s of rising water, then the hall stands ankle-deep for 6 s. At its start and again after 3 s every enemy is wet (water mark; marks younger
+than 2 s stay): any other element reacts at once, so the tide is the time to write. For water familiars every ability cast writes a word during the tide. Heroes on foot are 15% slower, water and wind familiars are not.
+Fire on the ground goes out.
+
+### Familiars
+
+|            | Element | Wild behaviour                                                                                                                                                                                             | As an ally                              | Playable kit                                                                                                                                                                          |
+| ---------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Quillcoil  | water   | A small sea serpent with a quill on its head. Signs its name: three ink splashes one after another in a curve that ends at you. Ink slows for 2 s                                                          | Ink on your target: water mark and slow | Tail sweeps in wide arcs. Flourish: glides along an S leaving ink that hurts and slows. Rewrite: repeats the last ability another familiar of the team used, in ink, at 70% strength  |
+| Glyphstone | fire    | A golem of kiln-fired clay tablets, soot-dark at the edges, runes glowing like embers, a wisp of smoke. Stamps: a board of nine squares, five light up (cross or X, in turn), 1.1 s to stand on the others | Stamps your target, burns               | Slow heavy fists. Ward Stone: a rune, radius 3, 5 s: the team takes 40% less damage in it, enemies burn. Tablet Toss: a tablet that leaps between four enemies                        |
+| Foldwing   | wind    | A crane folded from old pages. Throws paper blades along two marked lines that come back the same way 0.8 s later                                                                                          | A blade through your target, wind mark  | Ranged blade that returns and hits twice. Thousand Cranes: eight cranes circle you for 4 s and strike what comes near. Fold Away: flat as paper for 0.8 s, untouchable, a gust behind |
+
+### Arenas
+
+0. **The Stair of Pages:** start. A brass door with three dark letters; three rune plates on the floor before it. A hit or ability lights one in the element of the familiar; the third makes the door cast that
+   spell harmlessly and open. Also opens after 12 s.
+1. **The Reading Hall:** Quillcoils and some Fernhops. Learn to write.
+2. **The Tidal Stacks:** Foldwings and Quillcoils; the tide begins.
+3. **The Drowned Observatory:** all three; Glyphstones; elites last.
+4. **The Unfinished Chapter:** boss.
+
+### Boss: the Reader
+
+A giant in a long midnight-blue robe with brass trim, deep hood, two closed eyes whose teal light shows through the lids, hands of sea-green light in wide sleeves,
+and before him a floating book as large as a door. He is asleep and reads in his sleep. About 5 high. 8000 HP, about 125 s. Reactions never stagger him.
+
+- **He reads.** On a fixed clock of 20 s: three words appear above the book, the first comes true after 3 s, then one every 3 s. **Every word you write strikes out one of his**, the next unread first.
+  Three lecterns stand in his hall and rest only 6 s.
+  - All struck out: he loses his place: stunned 4 s, 30% more damage for 6 s, and a spell cast now takes 2% of his health on top.
+  - Every word he gets to read comes true: fire, six marked spots burn; water, a wave with one gap; wind, a ring to dodge through; light, three slowly turning
+    beams; earth, stone columns in a row.
+- Phase 1: slam of the book (circle), fan of page blades (cone), a line of ink that blots.
+- Phase 2 at 60%, **Old Chapters:** 13 s into each round he turns to an older story and a great paper cut-out of a guardian you freed strikes once as it did then: the Meadow Guardian's
+  root circles, the Warden's roll, the Titan's slam with its ring, the Queen's snowflake, the Moonthief's swipe. The tide comes with his readings. Nothing else of his is announced while a figure strikes. Two Foldwings join once.
+- Phase 3 at 28%, **The Last Page:** rounds of 16 s and four words. When he loses his place now, the guardians answer: one after another they appear in light beside you and strike him once, 3% of his health each,
+  never below 5%: the last blow is yours.
+- Freed: his eyes open, warm and tired. He reads the last line awake and closes the book. The ink runs out of the water, the sun comes down to the bottom.
+
+### Power-ups found only here
+
+- **Bold Ink** (common): spells do 40% more.
+- **Footnote** (rare): a perfect dodge writes a word.
+- **Rhyme** (rare): three of the same word are read twice, the second time at 60%.
+- **Author's Hand** (epic): after a spell the last word stays on the page.
+
+### Curios
+
+- **Overdue Book,** after arena 1: choose one of three rare power-ups; the next arena's enemies have 15% more health.
+- **Reading Nook,** after arena 2: everyone heals 40%.
+
+### Story lines
+
+**Opening:** "The stair is wet, and every step has a word on it." / "The Moonthief was wrong about the dark. Every lamp is still lit." / "Listen. He is still reading."
+
+**The Reader, freed:** "...Oh. Is it morning? I was only resting my eyes." / "The storms were so loud, and the little ones could not sleep. So I read. But a lullaby without a last line cannot stop. It went up looking for
+anyone still awake: every light, every fire." / "Here it is. I had my thumb on it. '...and the storm went out to sea, and everyone slept well. The end.'"
+
+**Echo,** on a library card: "Borrowed by: everyone. Due back: when the storm is over."
+
+**Ending,** the first time, after the victory: six still pictures of the healed islands with one line each, then "The End", the credits and thanks. The button to play again reads "One more page?".
+From then on the title meadow shows the guardians you freed far away on their islands, and the Reader with his book closed.
+
 ## For all stages
 
 ### Combos
@@ -298,7 +484,7 @@ Caves only at first. Used by holding the tame button, one plain sentence, never 
 
 ### Stage map
 
-After Play, once the caves are unlocked: the five stages on a path going down through the clouds, with best time and
+After Play, once the caves are unlocked: the six stages on a path going down through the clouds, with best time and
 found familiars; later ones are silhouettes. Players who already beat the meadow start with the caves unlocked.
 
 ## Story lines
