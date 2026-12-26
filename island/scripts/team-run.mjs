@@ -28,7 +28,7 @@ setTimeout(() => {
   process.exit(2);
 }, 85000).unref();
 const errors = [];
-const stageLead = ['caves', 'ember', 'frost'].includes(process.env.STAGE) ? `stage=${process.env.STAGE}` : '';
+const stageLead = ['caves', 'ember', 'frost', 'forest'].includes(process.env.STAGE) ? `stage=${process.env.STAGE}` : '';
 const withStage = (q) => `index.html?${[stageLead, q].filter(Boolean).join('&')}`;
 const t0 = Date.now();
 async function part(run) {

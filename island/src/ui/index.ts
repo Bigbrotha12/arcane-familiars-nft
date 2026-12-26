@@ -43,6 +43,8 @@ export type UiWithControls = Omit<UiSystem, 'showPause'> & {
   assistAttack(info?: { wild: WildId; id: number }): void;
   /** Short soft flash across the HUD when a slide bowls over a sweep. */
   sweepFlash(): void;
+  /** The reward word for an ambush at full strength. */
+  ambushFlash(): void;
   controls: UiControls;
   showPause(
     settings: Settings,
@@ -214,6 +216,9 @@ export function createUi(root: HTMLElement): UiWithControls {
     },
     sweepFlash(): void {
       hud.sweepFlash();
+    },
+    ambushFlash(): void {
+      hud.ambushFlash();
     },
     chooseBoon(choices: Boon[]): Promise<string> {
       story.cancel();

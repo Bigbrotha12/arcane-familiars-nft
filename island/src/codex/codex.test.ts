@@ -130,6 +130,9 @@ describe('the numbers are what the game does', () => {
     ['kettletoad', 'q', 4, 1.2, (id) => shown(id, 'Damage')],
     ['hushowl', 'q', 4, 1.5, (id) => shown(id, 'Damage')],
     ['hushowl', 'e', 3, 1.2, (id) => shown(id, 'Damage')],
+    ['duskpaw', 'q', 3, 1.5, (id) => shown(id, 'Damage')],
+    ['lunadust', 'q', 4, 1.2, (id) => shown(id, 'Damage') * 4], // four ticks of the beam in 1.2 s
+    ['briarfang', 'q', 3, 1.2, (id) => shown(id, 'Damage') + shown(id, 'Briars')],
   ];
   for (const [id, slot, ahead, seconds, expected] of cases) {
     const ability = slot === 'q' ? HEROES[id].qId : HEROES[id].eId;

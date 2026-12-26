@@ -182,7 +182,7 @@ export const FOREST: StageDef & { echoSpot: { x: number; z: number } } = {
   isletNames: ['The Root Door', 'Firefly Glade', 'The Watching Wood', 'Moonless Hollow', 'Under the Stolen Moon'],
   layout: [FOREST_ISLETS[0]!, FOREST_ISLETS[1]!, FOREST_ISLETS[2]!, FOREST_ISLETS[3]!, FOREST_ISLETS[4]!],
   arenas: FOREST_ARENAS,
-  tokens: [4, 4, 5],
+  tokens: [6, 6, 6],
   wilds: ['duskpaw', 'lunadust', 'briarfang'],
   enemyHpMul: 1,
   boss: MOONTHIEF,

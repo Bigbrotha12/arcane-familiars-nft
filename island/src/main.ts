@@ -832,7 +832,10 @@ const STAGE_VIEW_FACTORIES: Record<StageId, (() => Promise<StageViewFactory | nu
     const mod = await import('./view/frost.ts');
     return (deps) => mod.createFrostViews(deps);
   },
-  forest: null,
+  forest: async () => {
+    const mod = await import('./view/forest.ts');
+    return (deps) => mod.createForestViews(deps);
+  },
 };
 let stageViews: StageViews | null = null;
 let kitViews: StageViews | null = null;
@@ -1343,6 +1346,193 @@ function createColdWay(): WayOnward {
   };
 }
 
+const LEAF_GROUND_FRAG = /* glsl */ `
+precision highp float;
+uniform float uTime;
+uniform float uPart;
+varying vec2 vUv;
+void main() {
+  vec2 w = (vUv - 0.5) * 2.0;
+  float r = length(w);
+  float ang = atan(w.y, w.x);
+  float open = smoothstep(0.02, 0.9, uPart);
+  float edge = (0.82 * open + 0.04) * (1.0 + 0.07 * sin(ang * 4.0 + 1.7) + 0.045 * sin(ang * 9.0 - 0.6));
+  if (r > edge + 0.14) discard;
+  float earth = 1.0 - smoothstep(edge - 0.06, edge + 0.02, r);
+  float slush = 1.0 - smoothstep(0.02, 0.12, abs(r - edge - 0.02));
+  float depth = clamp(r / max(edge, 0.001), 0.0, 1.0);
+  vec3 soil = vec3(0.1, 0.045, 0.03);
+  vec3 amber = vec3(1.0, 0.56, 0.16);
+  vec3 light = vec3(1.0, 0.86, 0.5);
+  vec3 col = mix(amber, soil, smoothstep(0.12, 0.92, depth));
+  col = mix(col, light, smoothstep(0.42, 0.0, depth));
+  col *= 0.9 + 0.1 * sin(uTime * 1.8 - depth * 8.0);
+  col = mix(col, vec3(0.8, 0.88, 0.96), slush * 0.8);
+  float alpha = max(earth * 0.95, slush * 0.75) * smoothstep(0.0, 0.22, uPart);
+  if (alpha < 0.01) discard;
+  gl_FragColor = vec4(col, alpha);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
+`;
+
+const LEAF_VERT = /* glsl */ `
+attribute float aSize;
+attribute float aPhase;
+uniform float uTime;
+uniform float uPart;
+varying float vFade;
+varying float vSpin;
+varying float vTint;
+void main() {
+  float speed = 0.85 + fract(aPhase * 7.31) * 0.8;
+  float rise = mod(aPhase * 5.5 + uTime * speed, 5.5);
+  float swirl = uTime * 0.9 + aPhase * 40.0;
+  vec3 p = position;
+  float spread = 1.0 + rise * 0.16;
+  p.xz *= spread;
+  p.x += sin(swirl) * 0.34;
+  p.z += cos(swirl * 0.83) * 0.34;
+  p.y = rise;
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mv;
+  vFade = smoothstep(0.0, 0.4, rise) * (1.0 - smoothstep(3.8, 5.5, rise)) * smoothstep(0.1, 0.6, uPart);
+  vSpin = uTime * (1.4 + fract(aPhase * 3.7) * 2.2) + aPhase * 6.283;
+  vTint = fract(aPhase * 13.7);
+  gl_PointSize = aSize * (70.0 / max(1.0, -mv.z));
+}
+`;
+
+const LEAF_FRAG = /* glsl */ `
+precision highp float;
+varying float vFade;
+varying float vSpin;
+varying float vTint;
+void main() {
+  vec2 c = gl_PointCoord - 0.5;
+  float s = sin(vSpin);
+  float k = cos(vSpin);
+  vec2 q = mat2(k, -s, s, k) * c;
+  float turn = 0.45 + 0.55 * abs(cos(vSpin * 0.7));
+  float half_ = 0.24 * turn * (1.0 - pow(abs(q.x) * 2.1, 2.0));
+  if (abs(q.x) > 0.47 || abs(q.y) > half_ || vFade < 0.02) discard;
+  vec3 col = mix(vec3(0.56, 0.16, 0.05), vec3(0.88, 0.45, 0.08), vTint);
+  col = mix(col, vec3(0.45, 0.15, 0.08), 1.0 - step(0.018, abs(q.y)));
+  gl_FragColor = vec4(col, vFade);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
+`;
+
+const LEAF_COUNT = 110;
+
+/** Frostpeak's way down to the Shadow Forest: snow melts off the edge of the court and copper leaves blow up from below. */
+function createLeafWay(): WayOnward {
+  const group = new Group();
+  group.name = 'forest_leaf_way';
+  group.visible = false;
+  stage.scene.add(group);
+  const uTime = { value: 0 };
+  const uPart = { value: 0 };
+
+  const groundMat = new ShaderMaterial({
+    uniforms: { uTime, uPart },
+    vertexShader: WARM_GLOW_VERT,
+    fragmentShader: LEAF_GROUND_FRAG,
+    transparent: true,
+    depthWrite: false,
+    side: DoubleSide,
+  });
+  const groundGeo = new CircleGeometry(3.6, 44);
+  const ground = new Mesh(groundGeo, groundMat);
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = 0.06;
+  ground.renderOrder = 3;
+  ground.frustumCulled = false;
+  group.add(ground);
+
+  const beamMat = new ShaderMaterial({
+    uniforms: { uTime, uPart },
+    vertexShader: WARM_GLOW_BEAM_VERT,
+    fragmentShader: WARM_GLOW_BEAM_FRAG,
+    transparent: true,
+    depthWrite: false,
+    side: DoubleSide,
+    blending: AdditiveBlending,
+  });
+  const beamGeo = new CylinderGeometry(1.4, 2.4, 5.2, 26, 1, true);
+  const beam = new Mesh(beamGeo, beamMat);
+  beam.position.y = 2.7;
+  beam.renderOrder = 4;
+  beam.frustumCulled = false;
+  group.add(beam);
+
+  const positions = new Float32Array(LEAF_COUNT * 3);
+  const sizes = new Float32Array(LEAF_COUNT);
+  const phases = new Float32Array(LEAF_COUNT);
+  let seed = 0x5a17c3d9;
+  const rand = (): number => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < LEAF_COUNT; i++) {
+    const a = rand() * Math.PI * 2;
+    const r = Math.sqrt(rand()) * 2.4;
+    positions[i * 3] = Math.cos(a) * r;
+    positions[i * 3 + 2] = Math.sin(a) * r;
+    sizes[i] = 11 + rand() * 9;
+    phases[i] = rand();
+  }
+  const leafGeo = new BufferGeometry();
+  leafGeo.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  leafGeo.setAttribute('aSize', new Float32BufferAttribute(sizes, 1));
+  leafGeo.setAttribute('aPhase', new Float32BufferAttribute(phases, 1));
+  const leafMat = new ShaderMaterial({
+    uniforms: { uTime, uPart },
+    vertexShader: LEAF_VERT,
+    fragmentShader: LEAF_FRAG,
+    transparent: true,
+    depthWrite: false,
+  });
+  const leaves = new Points(leafGeo, leafMat);
+  leaves.renderOrder = 5;
+  leaves.frustumCulled = false;
+  group.add(leaves);
+
+  let elapsed = 0;
+  let disposed = false;
+  return {
+    open(x: number, z: number): void {
+      if (disposed) return;
+      group.position.set(x, world.heightAt(x, z) + 0.05, z);
+      group.visible = true;
+      elapsed = 0;
+      uTime.value = 0;
+      uPart.value = 0;
+    },
+    update(dt: number): void {
+      if (disposed || !group.visible) return;
+      elapsed += Math.min(0.1, Math.max(0, Number.isFinite(dt) ? dt : 0));
+      uTime.value = elapsed;
+      uPart.value = Math.min(1, elapsed / 1.7);
+    },
+    hide(): void {
+      group.visible = false;
+    },
+    dispose(): void {
+      if (disposed) return;
+      disposed = true;
+      stage.scene.remove(group);
+      groundGeo.dispose();
+      groundMat.dispose();
+      beamGeo.dispose();
+      beamMat.dispose();
+      leafGeo.dispose();
+      leafMat.dispose();
+    },
+  };
+}
+
 function disposeStageViews(): void {
   stageViews?.dispose();
   stageViews = null;
@@ -1394,7 +1584,10 @@ async function warmShaders(): Promise<void> {
 }
 
 /** The light that leads to the next stage; stages not named here get the warm glow. */
-const WAYS_ONWARD: Partial<Record<StageId, () => WayOnward>> = { frost: createColdWay };
+const WAYS_ONWARD: Partial<Record<StageId, () => WayOnward>> = {
+  frost: createColdWay,
+  forest: createLeafWay,
+};
 
 /** What familiars make, in every stage, and the way down in the meadow. */
 async function createSharedViews(id: StageId, token: number): Promise<void> {

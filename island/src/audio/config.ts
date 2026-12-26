@@ -106,18 +106,6 @@ export const SFX_NAMES: SfxName[] = [
   'moonFall',
 ];
 
-/** New sounds borrow the closest older one until their own files are in the manifest. */
-const SFX_FALLBACK: Partial<Record<SfxName, SfxName>> = {
-  shadeOpen: 'windCast',
-  hide: 'dodge',
-  eyesOpen: 'crystalChime',
-  ambush: 'critHit',
-  gaze: 'warn',
-  briar: 'bloom',
-  howl: 'windSigh',
-  moonFall: 'resonance',
-};
-
 export const SFX_VARIANTS: Record<SfxName, number> = {
   uiHover: 2,
   uiClick: 2,
@@ -391,9 +379,6 @@ export function fallbackMusic(): Partial<Record<Exclude<MusicState, 'none'>, Mus
   };
 }
 
-/** Stages play another stage's music until their own set is in the manifest. */
-const SET_FALLBACK: Partial<Record<MusicSet, MusicSet>> = { forest: 'frost' };
-
 export function fallbackMusicSets(): Partial<Record<MusicSet, MusicSetEntry>> {
   const sets: Partial<Record<MusicSet, MusicSetEntry>> = {
     ember: {
@@ -483,8 +468,36 @@ export function fallbackMusicSets(): Partial<Record<MusicSet, MusicSetEntry>> {
       },
       ambient: { files: ['ambient/frost.ogg'], loop: true },
     },
+    forest: {
+      explore: {
+        files: ['music/forest_explore.ogg'],
+        bpm: 72,
+        beatsPerBar: 3,
+        bars: 24,
+        loop: true,
+        duration: 60,
+      },
+      battle: {
+        files: ['music/forest_battle_base.ogg', 'music/forest_battle_intensity.ogg'],
+        bpm: 132,
+        beatsPerBar: 4,
+        bars: 32,
+        loop: true,
+        stems: true,
+        duration: 58.1818,
+      },
+      boss: {
+        files: ['music/forest_boss_base.ogg', 'music/forest_boss_intensity.ogg'],
+        bpm: 80,
+        beatsPerBar: 4,
+        bars: 24,
+        loop: true,
+        stems: true,
+        duration: 72,
+      },
+      ambient: { files: ['ambient/forest.ogg'], loop: true },
+    },
   };
-  for (const [set, source] of Object.entries(SET_FALLBACK) as [MusicSet, MusicSet][]) sets[set] ??= sets[source];
   return sets;
 }
 
@@ -492,9 +505,7 @@ export function fallbackManifest(): AudioManifest {
   const sfx = {} as Record<SfxName, SfxEntry>;
   for (const name of SFX_NAMES) {
     const files: string[] = [];
-    const source = SFX_FALLBACK[name] ?? name;
-    const count = SFX_VARIANTS[source];
-    for (let i = 1; i <= count; i++) files.push(`sfx/${source}_${i}.ogg`);
+    for (let i = 1; i <= SFX_VARIANTS[name]; i++) files.push(`sfx/${name}_${i}.ogg`);
     sfx[name] = { files, loop: name === 'tameLoop', gain: SFX_GAIN[name] };
   }
   return {

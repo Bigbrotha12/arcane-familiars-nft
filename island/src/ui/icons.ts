@@ -76,7 +76,11 @@ export type IconName =
   | 'boonCurlingStone'
   | 'boonAvalanche'
   | 'boonDeepFreeze'
-  | 'boonColdSnap';
+  | 'boonColdSnap'
+  | 'boonLongDusk'
+  | 'boonMothSwarm'
+  | 'boonPatientPaws'
+  | 'boonNightWalker';
 
 const PATHS: Record<IconName, string> = {
   play: '<path d="M8.2 5.1v13.8c0 .9 1 1.5 1.8 1L20 13c.8-.5.8-1.6 0-2.1L10 4.1c-.8-.5-1.8.1-1.8 1z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>',
@@ -215,6 +219,14 @@ const PATHS: Record<IconName, string> = {
     '<rect x="3" y="3.2" width="18" height="17.6" rx="3.4" fill="currentColor" opacity=".3" stroke="currentColor" stroke-width="1.8"/><path d="M12 6.2v11.6M7 9.1l10 5.8M17 9.1l-10 5.8" fill="none" stroke="#FFF8F0" stroke-width="1.7" stroke-linecap="round"/><path d="M12 6.2l-1.6 1.5M12 6.2l1.6 1.5M12 17.8l-1.6-1.5M12 17.8l1.6-1.5M7 9.1l2.1.2M7 9.1l.3 2M17 14.9l-2.1-.2M17 14.9l-.3-2M17 9.1l-1.1 1.8M17 9.1l-2 .7M7 14.9l1.1-1.8M7 14.9l2-.7" fill="none" stroke="#FFF8F0" stroke-width="1.5" stroke-linecap="round"/>',
   boonColdSnap:
     '<path d="M12 2.4v19.2M3.7 7.2l16.6 9.6M20.3 7.2L3.7 16.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M12 2.4l-2 2M12 2.4l2 2M12 21.6l-2-2M12 21.6l2-2M4.9 10.4l2.6-.6M4.4 6.9l1.5 2.2M19.1 10.4l-2.6-.6M19.6 6.9l-1.5 2.2M4.9 13.6l2.6.6M4.4 17.1l1.5-2.2M19.1 13.6l-2.6.6M19.6 17.1l-1.5-2.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="2.2" fill="#FFF8F0"/>',
+  boonLongDusk:
+    '<ellipse cx="12" cy="17.2" rx="9.4" ry="3.8" fill="currentColor" opacity=".35" stroke="currentColor" stroke-width="1.8"/><path d="M15.6 3.2a6.2 6.2 0 1 0 3.6 9.6 5.2 5.2 0 0 1-3.6-9.6z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M6.4 17.2h11.2" stroke="#FFF8F0" stroke-width="1.6" stroke-linecap="round" opacity=".85"/>',
+  boonMothSwarm:
+    '<path d="M9.6 12.6C6.2 6.2 2.6 6.4 3 9.4c.3 2.6 2.4 3.6 4.6 3.8-2.2.5-3 2.6-1.6 4 1.5 1.4 3.2-.4 3.6-2.6.4 2.2 2.1 4 3.6 2.6 1.4-1.400.6-3.5-1.6-4 2.2-.2 4.3-1.2 4.6-3.8.4-3-3.2-3.2-6.6 3.2z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M9.6 12.2v4.2M9.6 12l-1.6-2.4M9.6 12l1.6-2.4" stroke="#FFF8F0" stroke-width="1.3" stroke-linecap="round"/><circle cx="18.6" cy="5" r="1.9" fill="currentColor"/><circle cx="19.4" cy="17.8" r="1.5" fill="currentColor" opacity=".75"/>',
+  boonPatientPaws:
+    '<path d="M2.4 9.2C5 5.6 8.3 3.8 12 3.8s7 1.8 9.6 5.4C19 12.8 15.7 14.6 12 14.6S5 12.8 2.4 9.2z" fill="currentColor" opacity=".32" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><ellipse cx="12" cy="9.2" rx="2" ry="3.8" fill="currentColor"/><circle cx="7.8" cy="18.4" r="1.4" fill="currentColor"/><circle cx="10.6" cy="17" r="1.4" fill="currentColor"/><circle cx="13.6" cy="17" r="1.4" fill="currentColor"/><circle cx="16.4" cy="18.4" r="1.4" fill="currentColor"/><ellipse cx="12.1" cy="20.8" rx="3.2" ry="2" fill="currentColor"/>',
+  boonNightWalker:
+    '<path d="M10.4 2.8a9.4 9.4 0 1 0 10.8 12.8 7.6 7.6 0 0 1-10.8-12.8z" fill="currentColor" opacity=".34" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><ellipse cx="14.4" cy="14" rx="3" ry="2.4" fill="currentColor"/><circle cx="10.6" cy="10.8" r="1.3" fill="currentColor"/><circle cx="13" cy="8.8" r="1.3" fill="currentColor"/><circle cx="16.2" cy="8.8" r="1.3" fill="currentColor"/><circle cx="18.4" cy="11" r="1.3" fill="currentColor"/>',
   paw: '<ellipse cx="6.4" cy="10.2" rx="2.1" ry="2.8" fill="currentColor"/><ellipse cx="17.6" cy="10.2" rx="2.1" ry="2.8" fill="currentColor"/><ellipse cx="9.8" cy="6.2" rx="2.1" ry="2.8" fill="currentColor"/><ellipse cx="14.2" cy="6.2" rx="2.1" ry="2.8" fill="currentColor"/><path d="M12 11.4c2.8 0 5.4 2.4 5.4 5 0 2-1.6 3.2-3.6 3.2-1 0-1.4-.4-1.8-.4s-.8.4-1.8.4c-2 0-3.6-1.2-3.6-3.2 0-2.6 2.6-5 5.4-5z" fill="currentColor"/>',
 };
 

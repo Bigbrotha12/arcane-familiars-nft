@@ -35,7 +35,9 @@ const browser = await pw.chromium.launch({
 });
 
 const errors = [];
-const stageQuery = ['caves', 'ember', 'frost'].includes(process.env.STAGE) ? `&stage=${process.env.STAGE}` : '';
+const stageQuery = ['caves', 'ember', 'frost', 'forest'].includes(process.env.STAGE)
+  ? `&stage=${process.env.STAGE}`
+  : '';
 const t0 = Date.now();
 const stamp = () => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
 const ok = (name, pass, info = '') => {

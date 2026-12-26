@@ -193,6 +193,7 @@ export class TeamSelectScreen {
     grid?.classList.toggle('is-many', this.visible.length > 6);
     grid?.classList.toggle('is-dozen', this.visible.length > 9);
     grid?.classList.toggle('is-fifteen', this.visible.length > 12);
+    grid?.classList.toggle('is-eighteen', this.visible.length > 15);
     this.showAffinity(options.stage ?? null);
     this.selection = makeSelection(options.team ?? [], this.unlocked);
     this.layer.hidden = false;
@@ -326,7 +327,19 @@ export class TeamSelectScreen {
   }
 
   private moveDir(dir: FocusDir): void {
-    this.focusKeyEl(nextFocus(this.focusKey, dir, this.visible, FOCUS_BACK, FOCUS_START, canStart(this.selection)));
+    const startOk = canStart(this.selection);
+    const cols = this.gridColumns();
+    this.focusKeyEl(nextFocus(this.focusKey, dir, this.visible, FOCUS_BACK, FOCUS_START, startOk, cols));
+  }
+
+  /** The layout decides how many cards share a row, so it is read off the first row. */
+  private gridColumns(): number {
+    const top = this.cards.get(this.visible[0]!)?.offsetTop;
+    if (top === undefined) return 3;
+    let cols = 1;
+    // Picked cards sit a few pixels higher than their neighbours.
+    while (cols < this.visible.length && Math.abs(this.cards.get(this.visible[cols]!)!.offsetTop - top) < 24) cols++;
+    return cols;
   }
 
   private activateFocused(): void {

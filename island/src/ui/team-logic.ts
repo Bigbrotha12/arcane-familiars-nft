@@ -87,31 +87,31 @@ export function slotOf(sel: TeamSelection, id: PlayableId): number {
 
 export type FocusDir = 'left' | 'right' | 'up' | 'down';
 
-/** Moves over the 3 x 2 card grid, with Back above it and Start to its right. Returns the same key at an edge. */
+/** Moves over the card grid of `cols` columns, with Back above it and Start to its right. Returns the same key at an edge. */
 export function nextFocus(
   current: string,
   dir: FocusDir,
   grid: readonly string[],
   back: string,
   start: string,
-  startEnabled: boolean
+  startEnabled: boolean,
+  cols = 3
 ): string {
-  const COLS = 3;
   if (current === back) {
     if (dir === 'down' || dir === 'right') return grid[0]!;
     return current;
   }
   if (current === start) {
     if (dir === 'left') return grid[grid.length - 1]!;
-    if (dir === 'up') return grid[COLS - 1]!;
+    if (dir === 'up') return grid[cols - 1]!;
     return current;
   }
   const i = grid.indexOf(current);
   if (i < 0) return grid[0]!;
-  const col = i % COLS;
+  const col = i % cols;
   const toStart = startEnabled ? start : current;
   if (dir === 'left') return col > 0 ? grid[i - 1]! : current;
-  if (dir === 'right') return col < COLS - 1 && i + 1 < grid.length ? grid[i + 1]! : toStart;
-  if (dir === 'up') return i >= COLS ? grid[i - COLS]! : back;
-  return i + COLS < grid.length ? grid[i + COLS]! : toStart;
+  if (dir === 'right') return col < cols - 1 && i + 1 < grid.length ? grid[i + 1]! : toStart;
+  if (dir === 'up') return i >= cols ? grid[i - cols]! : back;
+  return i + cols < grid.length ? grid[i + cols]! : toStart;
 }

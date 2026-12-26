@@ -53,6 +53,10 @@ import { comboBook, comboDef } from './combo-book.ts';
 import { titanStateOf } from './ember/titan.ts';
 import { TITAN_TUNING } from './ember/tuning-enemies.ts';
 import { getFrostRule } from './frost/shared.ts';
+import { getForestRule } from './forest/shared.ts';
+import { moonthiefTimers } from './forest/moonthief.ts';
+import type { MoonthiefBoss } from './forest/moonthief.ts';
+import { MOONTHIEF_TUNING } from './forest/tuning-enemies.ts';
 import { heroLost, huntsHero } from './senses.ts';
 
 export type RunMode = 'title' | 'playing' | 'transition' | 'story' | 'paused' | 'ending' | 'summary';
@@ -60,6 +64,14 @@ export type RunMode = 'title' | 'playing' | 'transition' | 'story' | 'paused' | 
 const LOAD_FAIL_HINT = 'Could not load the next place. Check your connection and try again.';
 export const BOSS_DRINK_HINT = 'Cool the pool before he drinks';
 export const BOSS_CROWN_HINT = 'Slide her ice into her crown';
+export const BOSS_MOON_HINT = 'Hide from the light, then strike him';
+export const SHADE_HINTS = [
+  'Combine two elements: shade opens',
+  'Step into the shade: they lose you',
+  'Wait for the eyes, then strike',
+] as const;
+/** An ambush at least this strong shows the player has waited for the eyes. */
+const PATIENT_AMBUSH = 0.8;
 const ECHO_HINT_RANGE = 1.8;
 const ECHO_LEADS: Record<StageId, string> = {
   meadow: 'Carved in the wall',
@@ -103,6 +115,7 @@ export interface RunDeps {
 type HudBossExt = NonNullable<HudState['boss']> & {
   thirst?: number | null;
   crown?: { left: number; total: number };
+  moon?: number;
 };
 
 type HudEnemyExt = HudState['enemies'][number] & { frozen?: number };
@@ -235,6 +248,8 @@ export class RunFlow {
   private bossCrownHintDone = false;
   private bossCrownHintSeen = false;
   private bossCrownHintT = 0;
+  private shadeSteps = SHADE_HINTS.map((text) => ({ text, done: false }));
+  private moonKnocked = false;
 
   private delayScale: number;
 
@@ -717,6 +732,7 @@ export class RunFlow {
     this.team = chosenTeam;
     const game = new Game({ world, vfx: this.deps.vfx, audio, stage }, runSeed, chosenTeam, def);
     this.game = game;
+    getForestRule(game)?.onAmbush((_g, _target, charge) => this.onAmbush(charge));
     this.bot = createBot(runSeed, save.settings.aim === 'auto');
     this.boonRng = mulberry32((runSeed ^ 0x51ed270b) >>> 0);
     game.shakeEnabled = save.settings.shake;
@@ -754,6 +770,8 @@ export class RunFlow {
     this.bossCrownHintDone = false;
     this.bossCrownHintSeen = false;
     this.bossCrownHintT = 0;
+    for (const step of this.shadeSteps) step.done = false;
+    this.moonKnocked = false;
     this.resetSteps();
     this.postFade = null;
     this.runSkipped = islet > 0;
@@ -1320,6 +1338,8 @@ export class RunFlow {
     this.offerAffinityTip(game);
     const bossHint = this.bossWalkHint(game);
     if (bossHint !== null) return bossHint;
+    const moonHint = this.bossMoonHint(game);
+    if (moonHint !== null) return moonHint;
     const crownHint = this.bossCrownHint(game, realDt);
     if (crownHint !== null) return crownHint;
     return this.tutorialHint(game, realDt);
@@ -1375,9 +1395,58 @@ export class RunFlow {
     );
   }
 
+  private onAmbush(charge: number): void {
+    if (charge >= PATIENT_AMBUSH) this.shadeSteps[2]!.done = true;
+    if (charge >= 1) (this.deps.ui as { ambushFlash?: () => void }).ambushFlash?.();
+  }
+
+  /** The forest rule keeps no lessons of its own: they are read off what the player has done. */
+  private hintSteps(game: Game): readonly { text: string; done: boolean }[] | null {
+    const forest = getForestRule(game);
+    if (!forest) return ruleHintSteps(game.rule);
+    return this.shadeSteps;
+  }
+
+  private trackShadeLessons(game: Game): void {
+    const forest = getForestRule(game);
+    if (!forest) return;
+    if (!this.shadeSteps[0]!.done) {
+      for (let i = 0; i < forest.shades.length; i++) {
+        const kind = forest.shades[i]!.kind;
+        if (kind === 'combo' || kind === 'dodge') this.shadeSteps[0]!.done = true;
+      }
+    }
+    if (forest.hide.state === 'hidden') this.shadeSteps[1]!.done = true;
+  }
+
+  /** While the Moonthief searches, until the player has knocked the moon out of his horns once. */
+  private bossMoonHint(game: Game): string | null {
+    const boss = game.boss;
+    if (!boss || boss.wild !== 'moonthief' || game.islet !== 4 || this.moonKnocked) return null;
+    const moon = boss as MoonthiefBoss;
+    if (moon.state === 'stunned' && moon.moon01 < 1) {
+      this.moonKnocked = true;
+      return null;
+    }
+    return moon.search.state !== 'none' ? BOSS_MOON_HINT : null;
+  }
+
+  private moonGauge(game: Game): number | null {
+    const boss = game.boss;
+    if (!boss || boss.wild !== 'moonthief') return null;
+    const moon = boss as MoonthiefBoss;
+    if (moon.state === 'stunned') return 0;
+    if (moon.search.state !== 'none') return 1;
+    const timers = moonthiefTimers(moon);
+    if (!timers) return null;
+    const S = MOONTHIEF_TUNING.search;
+    const interval = moon.phase === 3 ? S.phase3Interval : S.interval;
+    return Math.max(0, Math.min(1, 1 - timers.searchT / interval));
+  }
+
   private ruleHint(game: Game, realDt: number): string | null {
     if (game.islet !== 1 || game.director.state !== 'combat') return null;
-    const steps = ruleHintSteps(game.rule);
+    const steps = this.hintSteps(game);
     if (!steps) return null;
     for (;;) {
       if (this.ruleHintIndex >= steps.length) return null;
@@ -1431,7 +1500,7 @@ export class RunFlow {
   private tutorialHint(game: Game, realDt: number): string | null {
     if (game.mode !== 'playing' || this.tutorialActive) return null;
     if (game.director.state === 'boss' || game.islet >= 4) return null;
-    if (game.rule && ruleHintSteps(game.rule)) return this.ruleHint(game, realDt);
+    if (game.rule && this.hintSteps(game)) return this.ruleHint(game, realDt);
     if (game.islet === 1 && game.director.state === 'combat') {
       const auto = this.deps.save.settings.aim !== 'mouse';
       const atk = auto ? '[J]' : '[Left Click]';
@@ -1853,6 +1922,9 @@ export class RunFlow {
         if (plates) this.hudBoss.plates = plates;
         else delete this.hudBoss.plates;
       }
+      const moon = this.moonGauge(game);
+      if (moon === null) delete this.hudBoss.moon;
+      else this.hudBoss.moon = moon;
       const thirst = this.titanThirst(game);
       if (thirst === null) delete this.hudBoss.thirst;
       else this.hudBoss.thirst = thirst;
@@ -2001,6 +2073,7 @@ export class RunFlow {
     // enemy pips
     let count = 0;
     this.hud.shade = shadeOf(game.rule);
+    this.trackShadeLessons(game);
     const quietlyLost = heroLost(game)?.quiet === true;
     const frostBlocks = getFrostRule(game)?.blocks;
     for (const e of game.enemies) {
@@ -2282,6 +2355,10 @@ export function curioDisplayName(kind: string | null): string {
       return 'Fishing Hole';
     case 'woolTent':
       return 'Wool Tent';
+    case 'fireflyJar':
+      return 'Firefly Jar';
+    case 'moonWell':
+      return 'Moon Well';
     default:
       return '';
   }

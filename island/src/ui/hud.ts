@@ -19,11 +19,25 @@ type DeniedKind = 'q' | 'e' | 'dodge' | 'swap';
 type HudBossExt = NonNullable<HudState['boss']> & {
   thirst?: number | null;
   crown?: { left: number; total: number };
+  /** 0..1, how near the Moonthief's next search is. */
+  moon?: number;
 };
+type HudShade = NonNullable<HudState['shade']>;
 type HudEnemyExt = HudState['enemies'][number] & { frozen?: number };
+
+const SHADE_LABEL: Record<string, string> = {
+  ready: 'Hiding: ready',
+  hidden: 'Hidden, the eyes are opening',
+  full: 'Hidden, ambush at full strength',
+  armed: 'Out of the shade, strike now',
+  locked: 'Hiding: not ready yet',
+};
 
 const CRYSTAL_PIP_MARKUP =
   '<i class="crystal-pip"><svg viewBox="0 0 12 16" aria-hidden="true"><path class="crystal-body" d="M6 0.8 10.8 4.4 9.2 15.2H2.8L1.2 4.4Z"/><path class="crystal-facet" d="M6 1.4v13.2M1.7 4.7h8.6"/></svg></i>';
+
+const SHADE_R = 16;
+const SHADE_C = 2 * Math.PI * SHADE_R;
 
 const FROST_PIP_COUNT = 3;
 const FROST_NAMES = ['', 'first mark', 'two marks', 'frozen'] as const;
@@ -88,6 +102,7 @@ interface EnemyMarker {
   lastHp: number;
   lastMark: Element | null | undefined;
   lastAway: boolean;
+  lastLost: boolean;
   lastWaver: boolean | null;
   lastTargeted: boolean | null;
   lastFrost: number | null;
@@ -186,6 +201,18 @@ export class HudView {
   private crownTimers: number[] = [];
   private lastCrownTotal = -1;
   private lastCrownLeft = -1;
+  private shadeEl!: HTMLElement;
+  private shadeArc!: SVGCircleElement;
+  private shadeEye!: SVGGElement;
+  private shadeEdge!: HTMLElement;
+  private lastShadeState = '';
+  private lastShadeArc = -1;
+  private lastShadeEye = -1;
+  private bossMoonEl!: HTMLElement;
+  private bossMoonFill!: SVGRectElement;
+  private lastBossMoon = -1;
+  private ambushEl!: HTMLElement;
+  private ambushAnim: Animation | null = null;
   private flashEl: HTMLElement;
   private flashAnim: Animation | null = null;
   private lastBossPortrait = '';
@@ -314,6 +341,15 @@ export class HudView {
               <span class="boss-thirst-label">Thirst</span>
               <span class="boss-thirst-track" aria-hidden="true"><span class="boss-thirst-fill"></span></span>
             </span>
+            <span class="boss-moon" data-testid="hud-boss-moon" role="meter" aria-label="Moon: how close the next search is" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <clipPath id="hudMoonClip"><circle cx="10" cy="10" r="8"/></clipPath>
+                <circle class="boss-moon-dark" cx="10" cy="10" r="8"/>
+                <g clip-path="url(#hudMoonClip)"><rect class="boss-moon-fill" x="2" y="18" width="16" height="16"/></g>
+                <circle class="boss-moon-rim" cx="10" cy="10" r="8"/>
+              </svg>
+              <span class="boss-moon-label">Moon</span>
+            </span>
             <span class="boss-hp-text">0</span>
           </div>
           <div class="boss-track" role="progressbar" aria-label="Meadow Guardian health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
@@ -334,6 +370,15 @@ export class HudView {
             <div class="dodge-top"><span class="dodge-icon">${icon('dodge')}</span><span class="dodge-key">Space</span></div>
             <div class="dodge-pips"><span class="dodge-pip"><i></i></span><span class="dodge-pip"><i></i></span></div>
             <span class="dodge-timer" aria-hidden="true"></span>
+            <span class="hud-shade" data-testid="hud-shade" role="img" aria-label="Hiding" hidden>
+              <svg viewBox="0 0 40 40" aria-hidden="true">
+                <circle class="shade-disc" cx="20" cy="20" r="19"/>
+                <circle class="shade-track" cx="20" cy="20" r="${SHADE_R}"/>
+                <circle class="shade-arc" cx="20" cy="20" r="${SHADE_R}" stroke-dasharray="${SHADE_C.toFixed(2)}" transform="rotate(-90 20 20)"/>
+                <path class="shade-lid" d="M10 20q10-9 20 0q-10 9-20 0z"/>
+                <g class="shade-eye"><ellipse cx="20" cy="20" rx="4.4" ry="4.4"/><ellipse class="shade-pupil" cx="20" cy="20" rx="1.3" ry="3.4"/></g>
+              </svg>
+            </span>
           </div>
         </div>
       </div>
@@ -509,6 +554,25 @@ export class HudView {
     this.vignette.dataset.testid = 'hud-vignette';
     this.vignette.setAttribute('aria-hidden', 'true');
 
+    this.shadeEl = this.layer.querySelector('.hud-shade') as HTMLElement;
+    this.shadeArc = this.shadeEl.querySelector('.shade-arc') as SVGCircleElement;
+    this.shadeEye = this.shadeEl.querySelector('.shade-eye') as SVGGElement;
+    this.bossMoonEl = this.bossEl.querySelector('.boss-moon') as HTMLElement;
+    this.bossMoonFill = this.bossMoonEl.querySelector('.boss-moon-fill') as SVGRectElement;
+
+    this.shadeEdge = document.createElement('div');
+    this.shadeEdge.className = 'hud-shade-edge';
+    this.shadeEdge.dataset.testid = 'hud-shade-edge';
+    this.shadeEdge.setAttribute('aria-hidden', 'true');
+    this.layer.prepend(this.shadeEdge);
+
+    this.ambushEl = document.createElement('div');
+    this.ambushEl.className = 'hud-ambush';
+    this.ambushEl.dataset.testid = 'hud-ambush';
+    this.ambushEl.setAttribute('aria-hidden', 'true');
+    this.ambushEl.innerHTML = '<span>Ambush!</span>';
+    this.layer.appendChild(this.ambushEl);
+
     this.flashEl = document.createElement('div');
     this.flashEl.className = 'hud-flash';
     this.flashEl.dataset.testid = 'hud-flash';
@@ -539,6 +603,69 @@ export class HudView {
     this.flashAnim.oncancel = () => {
       this.flashAnim = null;
     };
+  }
+
+  ambushFlash(): void {
+    if (!this.visible) return;
+    this.ambushAnim?.cancel();
+    this.ambushAnim = this.ambushEl.animate(
+      this.reduced
+        ? [{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }]
+        : [
+            { opacity: 0, transform: 'scale(.82)' },
+            { opacity: 1, transform: 'scale(1.06)', offset: 0.18 },
+            { opacity: 1, transform: 'scale(1)', offset: 0.6 },
+            { opacity: 0, transform: 'scale(1)' },
+          ],
+      { duration: 900, easing: 'ease-out' }
+    );
+  }
+
+  /** The ring beside the dodge pips and the darker screen edge; absent outside the forest. */
+  private updateShade(shade: HudShade | null | undefined): void {
+    const armed = !!shade && !shade.hidden && shade.charge > 0;
+    const state = !shade
+      ? ''
+      : shade.hidden
+        ? shade.charge >= 1
+          ? 'full'
+          : 'hidden'
+        : armed
+          ? 'armed'
+          : shade.lockout > 0
+            ? 'locked'
+            : 'ready';
+    if (state !== this.lastShadeState) {
+      this.lastShadeState = state;
+      this.shadeEl.hidden = !shade;
+      this.shadeEl.dataset.state = state;
+      this.shadeEl.setAttribute('aria-label', SHADE_LABEL[state] ?? 'Hiding');
+      this.shadeEdge.classList.toggle('is-on', !!shade?.hidden);
+    }
+    if (!shade) return;
+    // The ring shows the hiding time left while hidden, and refills after a lockout.
+    const arc = shade.hidden ? shade.left : state === 'locked' ? 1 - shade.lockout : 1;
+    const arcStep = Math.round(clamp(arc, 0, 1) * 200);
+    if (arcStep !== this.lastShadeArc) {
+      this.lastShadeArc = arcStep;
+      this.shadeArc.style.strokeDashoffset = (SHADE_C * (1 - arcStep / 200)).toFixed(2);
+    }
+    const eye = Math.round(clamp(shade.charge, 0, 1) * 20);
+    if (eye !== this.lastShadeEye) {
+      this.lastShadeEye = eye;
+      this.shadeEye.style.transform = `scaleY(${(0.12 + (0.88 * eye) / 20).toFixed(2)})`;
+    }
+  }
+
+  private updateBossMoon(moon: number | undefined): void {
+    const step = typeof moon === 'number' && Number.isFinite(moon) ? Math.round(clamp(moon, 0, 1) * 100) : -1;
+    if (step === this.lastBossMoon) return;
+    this.lastBossMoon = step;
+    this.bossMoonEl.hidden = step < 0;
+    if (step < 0) return;
+    this.bossMoonFill.setAttribute('y', (18 - (16 * step) / 100).toFixed(2));
+    this.bossMoonEl.classList.toggle('is-full', step >= 100);
+    this.bossMoonEl.setAttribute('aria-valuenow', String(step));
   }
 
   private buildAbility(slot: 'q' | 'e'): AbilityRefs {
@@ -793,6 +920,7 @@ export class HudView {
     this.updateSwapDenied(state.denied?.swap ?? 0);
     this.updateAbilities(state);
     this.updateDodge(state);
+    this.updateShade(state.shade);
     this.updateTop(state);
     this.updateCrystals(state);
     this.updateCombo(state.combo);
@@ -1180,6 +1308,7 @@ export class HudView {
       }
       this.updateBossPlates(boss.plates);
       this.updateBossCrown((boss as HudBossExt).crown);
+      this.updateBossMoon((boss as HudBossExt).moon);
       const thirst = (boss as HudBossExt).thirst;
       this.updateBossThirst(
         typeof thirst === 'number' && Number.isFinite(thirst) ? Math.max(0, Math.min(1, thirst)) : null
@@ -1541,7 +1670,7 @@ export class HudView {
           <path d="M15 8H6V24H15M65 8H74V24H65" fill="none" stroke="#FFF8F0" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
           <path d="M34 27L40 38L46 27Z" fill="#1E1B4B" stroke="#1E1B4B" stroke-width="3" stroke-linejoin="round"/>
           <path d="M36.2 28L40 34.4L43.8 28Z" fill="#FBBF24"/>
-        </svg></span><div class="enemy-pip"><span class="enemy-pip-fill"></span><span class="enemy-waver-ring"></span><svg class="enemy-freeze-ring" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><rect x="2" y="2" width="96" height="26" rx="13" pathLength="100"/></svg></div><span class="enemy-frost" aria-hidden="true"><i class="enemy-frost-pip"></i><i class="enemy-frost-pip"></i><i class="enemy-frost-pip"></i></span><span class="enemy-mark"></span><span class="enemy-away"></span>`;
+        </svg></span><div class="enemy-pip"><span class="enemy-pip-fill"></span><span class="enemy-waver-ring"></span><svg class="enemy-freeze-ring" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><rect x="2" y="2" width="96" height="26" rx="13" pathLength="100"/></svg></div><span class="enemy-frost" aria-hidden="true"><i class="enemy-frost-pip"></i><i class="enemy-frost-pip"></i><i class="enemy-frost-pip"></i></span><span class="enemy-mark"></span><span class="enemy-lost" aria-hidden="true">?</span><span class="enemy-away"></span>`;
       this.enemyLayer.appendChild(m);
       this.enemyMarkers.push({
         el: m,
@@ -1557,6 +1686,7 @@ export class HudView {
         lastMark: undefined,
         lastWaver: null,
         lastAway: false,
+        lastLost: false,
         lastTargeted: null,
         lastFrost: null,
         lastFrostShown: null,
@@ -1577,6 +1707,11 @@ export class HudView {
       if (away !== ref.lastAway) {
         ref.el.classList.toggle('is-away', away);
         ref.lastAway = away;
+      }
+      const lost = !!e.lost && !away;
+      if (lost !== ref.lastLost) {
+        ref.el.classList.toggle('is-lost', lost);
+        ref.lastLost = lost;
       }
       const targeted = !!e.targeted && !away;
       if (targeted !== ref.lastTargeted) {
