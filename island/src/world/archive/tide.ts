@@ -75,10 +75,10 @@ function createSheet(def: ArchiveIsletDef, quality: 'high' | 'low'): THREE.Mesh 
           if (k >= uPusherCount) break;
           float d = distance(p, uPushers[k].xy) - uPushers[k].z;
           float fadeOut = 1.0 - smoothstep(0.1, 1.9, d);
-          rings = max(rings, smoothstep(0.72, 0.98, sin(d * 9.0 - uTime * 6.0 + float(k))) * fadeOut * step(-0.1, d));
-          rings = max(rings, (1.0 - smoothstep(0.0, 0.16, abs(d - 0.05))) * 0.9);
+          rings = max(rings, smoothstep(0.9, 1.0, sin(d * 9.0 - uTime * 6.0 + float(k))) * fadeOut * step(-0.1, d) * 0.55);
+          rings = max(rings, (1.0 - smoothstep(0.0, 0.07, abs(d - 0.05))) * 0.7);
         }
-        float white = clamp(max(max(foam * 0.85, run), rings * 0.75), 0.0, 1.0);
+        float white = clamp(max(max(foam * 0.85, run), rings * 0.5), 0.0, 1.0);
         c = mix(c, ${glslHex(0xeefaf4)}, white);
         a = mix(a, 0.85, white);
         c = mix(c, c * vec3(1.15, 1.02, 0.85), uDawn * 0.6);
@@ -94,7 +94,8 @@ function createSheet(def: ArchiveIsletDef, quality: 'high' | 'low'): THREE.Mesh 
   mesh.position.set(def.x, 0.03, def.z);
   mesh.name = `archive_tide_${def.index}`;
   mesh.visible = false;
-  mesh.renderOrder = 2;
+  // Under everything that is drawn on the floor: a warning is as strong in the water as without it.
+  mesh.renderOrder = 0.5;
   return mesh;
 }
 

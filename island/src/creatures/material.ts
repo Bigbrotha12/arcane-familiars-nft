@@ -32,6 +32,20 @@ float caustic(vec3 p, float t) {
 }
 `;
 
+/**
+ * Lets only the share `seen` of the pixels through. Every part of a body drops the same ones, so nothing inside it
+ * shows and nothing has to be sorted.
+ */
+export const SCREEN_DOOR_GLSL = /* glsl */ `
+bool screenDoor(float seen) {
+  if (seen > 0.99) return false;
+  ivec2 p = ivec2(gl_FragCoord.xy) & 3;
+  int x = p.x ^ p.y;
+  int v = ((x & 1) << 3) | ((p.y & 1) << 2) | (x & 2) | (p.y >> 1);
+  return (float(v) + 0.5) / 16.0 > seen;
+}
+`;
+
 export const SUN_DIR = new THREE.Vector3(-0.55, 0.78, 0.5).normalize();
 
 /** Per-creature state shared with shared materials through object.userData.creatureState. */
@@ -39,6 +53,8 @@ export interface CreatureRenderState {
   time: number;
   blight: number;
   dissolve: number;
+  /** 1 = whole, less = a screen door that shows what stands behind. */
+  seen: number;
   flash: number;
   flashColor: THREE.Color;
   outlineColor: THREE.Color;
@@ -80,6 +96,7 @@ export function makeRenderState(): CreatureRenderState {
     time: 0,
     blight: 0,
     dissolve: 0,
+    seen: 1,
     flash: 0,
     flashColor: new THREE.Color(0xffffff),
     outlineColor: new THREE.Color(0x1e1b4b),
@@ -235,7 +252,10 @@ export function bindState(
 ): void {
   material.onBeforeRender = (_renderer, _scene, _camera, _geometry, object) => {
     const st = (object.userData as { creatureState?: CreatureRenderState }).creatureState;
-    if (st) apply(material.uniforms as Record<string, THREE.IUniform>, st);
+    if (st) {
+      apply(material.uniforms as Record<string, THREE.IUniform>, st);
+      if (material.uniforms.uSeen) material.uniforms.uSeen.value = st.seen;
+    }
     material.uniformsNeedUpdate = true;
   };
 }
@@ -354,10 +374,13 @@ uniform sampler2D uSkin;
 varying vec2 vSkinUv;
 #endif
 
+uniform float uSeen;
 ${NOISE_GLSL}
 ${CAUSTIC_GLSL}
+${SCREEN_DOOR_GLSL}
 
 void main() {
+  if (screenDoor(uSeen)) discard;
   if (uRoll > 0.001) {
     if (uRoll >= 0.999) discard;
     float rn = fbm3(vLocalPos * 3.1 + 4.3);
@@ -607,6 +630,7 @@ export function createBodyMaterial(opts: BodyMaterialOpts): THREE.ShaderMaterial
     uFlashColor: { value: new THREE.Color(0xffffff) },
     uFlash: { value: 0 },
     uBlight: { value: 0 },
+    uSeen: { value: 1 },
     uDissolve: { value: 0 },
     uDissolveColor: { value: new THREE.Color(0xc9a6ff) },
     uTime: { value: 0 },
@@ -839,8 +863,11 @@ varying vec3 vColor;
 varying float vEye;
 varying float vEyeSide;
 varying vec3 vLocal;
+uniform float uSeen;
 ${NOISE_GLSL}
+${SCREEN_DOOR_GLSL}
 void main() {
+  if (screenDoor(uSeen)) discard;
   if (uRoll > 0.001) {
     if (uRoll >= 0.999) discard;
     float rn = fbm3(vLocal * 3.1 + 4.3);
@@ -923,6 +950,7 @@ export function createFaceMaterial(opts: FaceMaterialOpts): {
     uMap: { value: texture },
     uBlight: { value: 0 },
     uFlash: { value: 0 },
+    uSeen: { value: 1 },
     uDissolve: { value: 0 },
     uTime: { value: 0 },
     uRoll: { value: 0 },

@@ -344,6 +344,52 @@ export function slabGeometry(): THREE.BufferGeometry {
   return w.geometry();
 }
 
+/**
+ * A dull clay tile one unit wide, let into the floor: its lip at y = 0, the bed a little lower. One side of the bevel
+ * lies in the shade and one in the light, which is what makes it look deep from above.
+ */
+export function tileGeometry(): THREE.BufferGeometry {
+  const w = new ColorWriter();
+  const clay = new THREE.Color(0x66493d);
+  const carved = new THREE.Color(0x3a2823);
+  const under: V3 = [0, -9, 0];
+  const deep = -0.02;
+  /** The strip between two squares on one side, `k` quarter turns from the far one. */
+  const strip = (k: number, out: number, y0: number, inn: number, y1: number, shade: number): void => {
+    const c = Math.round(Math.cos((k * Math.PI) / 2));
+    const s = Math.round(Math.sin((k * Math.PI) / 2));
+    const at = (x: number, z: number, y: number): V3 => [x * c - z * s, y, x * s + z * c];
+    quad(w, at(-out, -out, y0), at(out, -out, y0), at(inn, -inn, y1), at(-inn, -inn, y1), clay, shade, 0, under);
+  };
+  for (let k = 0; k < 4; k++) {
+    strip(k, 0.48, 0, 0.44, 0, 1.25);
+    strip(k, 0.44, 0, 0.34, deep, k === 0 || k === 3 ? 0.42 : 1.5);
+  }
+  quad(w, [-0.34, deep, -0.34], [0.34, deep, -0.34], [0.34, deep, 0.34], [-0.34, deep, 0.34], clay, 0.85, 0, under);
+  const y = deep + 0.004;
+  for (const [x0, z0, x1, z1] of [
+    [0, -0.2, 0, 0.2],
+    [0, -0.2, 0.14, -0.06],
+    [0, 0.2, -0.14, 0.06],
+  ] as const) {
+    const l = Math.hypot(x1 - x0, z1 - z0) / 0.028;
+    const nx = -(z1 - z0) / l;
+    const nz = (x1 - x0) / l;
+    quad(
+      w,
+      [x0 + nx, y, z0 + nz],
+      [x1 + nx, y, z1 + nz],
+      [x1 - nx, y, z1 - nz],
+      [x0 - nx, y, z0 - nz],
+      carved,
+      1,
+      0,
+      under
+    );
+  }
+  return w.geometry();
+}
+
 /** A feather that writes with its tip at the origin and leans away along +y. */
 export function quillGeometry(): THREE.BufferGeometry {
   const w = new ColorWriter();

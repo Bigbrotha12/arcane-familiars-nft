@@ -3,6 +3,7 @@ import type { Element } from '../core/contracts.ts';
 import type { CreatureRenderState } from '../creatures/material.ts';
 import { foldBlades, glyphBoard, quillSignature } from '../game/archive/enemies.ts';
 import { PAPER_CHAPTERS } from '../game/archive/chapters.ts';
+import { wordDue } from '../game/archive/reader.ts';
 import type { ReaderBoss, SpokenWord } from '../game/archive/reader.ts';
 import type { ArchiveRuleLike, SpellView, WordSource } from '../game/archive/shared.ts';
 import { getArchiveRule } from '../game/archive/shared.ts';
@@ -45,7 +46,7 @@ import {
   overdueBookGeometry,
   quillGeometry,
   readingNookGeometry,
-  slabGeometry,
+  tileGeometry,
 } from './archive-shapes.ts';
 import type { StageViews, ViewDeps } from './common.ts';
 import { TAU, clamp, createPropMaterial, disposeRoot, hash01, smoothstep } from './common.ts';
@@ -61,16 +62,14 @@ const FOAM: Rgb = [0.62, 0.9, 1.0];
 const SPARK: Rgb = [1.0, 0.3, 0.03];
 const WHITE: Rgb = [1.0, 0.96, 0.86];
 /** The Reader's ink, and its light. */
-const HIS_INK: Rgb = [0.02, 0.34, 0.36];
-const HOT: Rgb = [1.55, 0.05, 0.24];
+const HIS_LIGHT: Rgb = [0.06, 0.6, 0.56];
+/** The same with the element of a word in it: duller than a spell of the player, never pure. */
+const HIS_WORD = Object.fromEntries(
+  LETTERS.map((w) => [w, INK_LIGHT[w].map((v, i) => v * 0.8 + HIS_LIGHT[i]! * 0.2)])
+) as unknown as Record<Element, Rgb>;
 const DRIP: Rgb = [0.1, 0.2, 0.5];
 const QUILL_BLUE: Rgb = [0.3, 0.55, 1];
-const CLAY_GLOW: Rgb = [1, 0.42, 0.08];
 const WORD_LIGHT: Rgb = [0.3, 0.8, 1];
-const TEAL_LIGHT: Rgb = [0.1, 0.8, 0.75];
-const TEAL_PALE: Rgb = [0.3, 0.9, 0.85];
-const TEAL_SPARK: Rgb = [0.15, 0.9, 0.85];
-const TEAL_GLOW: Rgb = [0.1, 0.75, 0.7];
 const SEA_PALE: Rgb = [0.6, 1, 0.9];
 const INK_RISE: Rgb = [0.25, 0.7, 1];
 const VIOLET: Rgb = [0.72, 0.4, 1];
@@ -81,6 +80,17 @@ const LAMP_SPARK: Rgb = [1, 0.72, 0.4];
 
 const DOOR_HEIGHT = 3;
 const LOW = -Math.PI / 2;
+/** How tall the figures of the old stories stand up. */
+const CHAPTER_HEIGHT = 8;
+const ANSWER_HEIGHT = 4.8;
+/** Where a picture covers what is behind it: how far up and half how wide, as shares of its height. */
+const FIGURE_BODY: Record<string, readonly [number, number]> = {
+  meadowGuardian: [0.8, 0.2],
+  caveWarden: [0.6, 0.32],
+  emberTitan: [0.8, 0.28],
+  frostQueen: [0.8, 0.24],
+  moonthief: [0.78, 0.28],
+};
 
 /** Seconds a letter needs in the air over the enemy, and on its way to the hero. */
 const WRITE_TIME = 0.3;
@@ -89,6 +99,9 @@ const FLY_TIME = 0.4;
 const ORBIT_RADIUS = 1.2;
 const ORBIT_SIZE = 0.36;
 const LETTER_SLOTS = 10;
+/** What is left of a body that hides the hero, and the seconds it takes to get there. */
+const ASIDE_SEEN = 0.35;
+const ASIDE_TIME = 0.2;
 /** Metres between the words above his book. */
 const WORD_GAP = 1.7;
 
@@ -219,7 +232,7 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
   const over = new FloorField(16, uTime, 1.1, floor.hall);
   const letters = new LetterField(72, uTime);
   const sheets = new SheetField(high ? 260 : 130);
-  const slabs = new SolidField('archive_slabs', slabGeometry(), 36);
+  const slabs = new SolidField('archive_tiles', tileGeometry(), 24);
   const blades = new SolidField('archive_blades', bladeGeometry(), 12);
   const quills = new SolidField('archive_quills', quillGeometry(), 8);
   const stands = new SolidField('archive_lecterns', lecternGeometry(), 9);
@@ -236,7 +249,7 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
   root.add(motes.mesh, puffs.mesh);
 
   const wave = new Wave(high ? 132 : 88, uTime, floor.hall, 0x123a86, 0x2f86c9, 0xf2fbff);
-  const hisWave = new Wave(high ? 120 : 80, uTime, floor.hall, 0x03181d, 0x0c5558, 0x9fe6d8);
+  const hisWave = new Wave(high ? 120 : 80, uTime, floor.hall, 0x03152a, 0x0b4a72, 0x9ad2ea);
   root.add(wave.mesh, hisWave.mesh);
   const quad = flatQuad();
   const curves = Array.from({ length: 3 }, () => new BrushStroke(quad, uTime, 1.15));
@@ -322,6 +335,13 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
   let lostT = -1;
   let chapterSeen = -1;
   let dawnTold = false;
+  let eye: THREE.Camera | null = null;
+  /** How far the Reader and each figure have made way for the hero behind them, 0..1. */
+  let bossAside = 0;
+  const figureAside = new Float32Array(figures.length);
+  floor.mesh.onBeforeRender = (_renderer, _scene, camera): void => {
+    eye = camera;
+  };
 
   const heightAt = (x: number, z: number): number => world.heightAt(x, z);
 
@@ -1154,7 +1174,7 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
   const wade = (id: number, x: number, z: number, r: number, moving: number, level: number, dt: number): void => {
     const y = heightAt(x, z) + 0.12 + 0.12 * level;
     const phase = (time * (0.45 + 0.35 * moving) + hash01(id, 7)) % 1;
-    floor.add(FLOOR.ripple, x, y, z, r * (1.5 + 0.8 * moving), level * (0.5 + 0.4 * moving), phase, 0, ...FOAM);
+    floor.add(FLOOR.ripple, x, y, z, r * (1.5 + 0.8 * moving), level * (0.28 + 0.2 * moving), phase, 0, ...FOAM);
     if (moving > 0.2 && rng() < dt * 16 * moving * level) {
       const a = rng() * TAU;
       mote(
@@ -1301,17 +1321,13 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
     const b = glyphBoard(e);
     if (!b) return;
     const gy = heightAt(b.x, b.z);
-    const rise = easeOutBack(e.attackT / 0.35);
-    const soon = clamp(e.attackT / Math.max(0.1, e.attackDur), 0, 1);
+    const down = 0.3 * (1 - smoothstep(0, 0.22, e.attackT));
     for (let i = 0; i < 9; i++) {
-      const lit = b.lit[i]!;
+      // Where it strikes there is the warning and nothing else; only the safe cells are tiles, dull and let into the floor.
+      if (b.lit[i]!) continue;
       const x = b.x + ((i % 3) - 1) * b.cell;
       const z = b.z + (Math.floor(i / 3) - 1) * b.cell;
-      // Lit cells stay just under the warning that lies on them; the safe ones stand a finger high.
-      const top = lit ? 0.042 : 0.13;
-      const k = lit ? 0.7 + 0.5 * soon : 0;
-      slabs.add(x, gy + top * rise - 0.3 * (1 - clamp(rise, 0, 1)), z, b.cell, 0, 0, 0, 0, k, 0.42 * k, 0.08 * k);
-      if (lit && soon < 1) glow(x, z, b.cell * 0.75, CLAY_GLOW, 0.35 * soon);
+      slabs.add(x, gy + 0.045 - down, z, b.cell, 0);
     }
   };
 
@@ -1384,6 +1400,54 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
         letters.add('water', x, heightAt(x, z) + 0.7 + Math.sin(u * Math.PI), z, 0.3, 1, 1, u * 4, 0.3);
       }
     }
+  };
+
+  // ---------------------------------------------------------------- what hides the hero
+
+  const heroAt = new THREE.Vector3();
+  const footAt = new THREE.Vector3();
+  const topAt = new THREE.Vector3();
+
+  /** Whether the hero stands behind an upright thing on the screen; `wide` is half its width, `peak` that of its tip. */
+  const hides = (x: number, y: number, z: number, tall: number, back: number, wide: number, peak: number): boolean => {
+    if (!eye) return false;
+    const view = eye.matrixWorldInverse;
+    footAt.set(x, y, z).applyMatrix4(view);
+    topAt.set(x, y + tall, z - back).applyMatrix4(view);
+    if (heroAt.z > -0.1 || footAt.z > -0.1 || topAt.z > -0.1) return false;
+    const fx = footAt.x / -footAt.z;
+    const fy = footAt.y / -footAt.z;
+    const dx = topAt.x / -topAt.z - fx;
+    const dy = topAt.y / -topAt.z - fy;
+    const hx = heroAt.x / -heroAt.z - fx;
+    const hy = heroAt.y / -heroAt.z - fy;
+    const u = (hx * dx + hy * dy) / Math.max(1e-6, dx * dx + dy * dy);
+    if (u < 0 || u > 1) return false;
+    const far = -footAt.z + (footAt.z - topAt.z) * u;
+    const half = wide + (peak - wide) * smoothstep(0.62, 1, u);
+    return -heroAt.z > far && Math.hypot(hx - dx * u, hy - dy * u) * far < half;
+  };
+
+  /** The way from one to the other takes `ASIDE_TIME`; what is already aside waits until the hero is well clear. */
+  const stepAside = (now: number, hidden: boolean, dt: number): number =>
+    clamp(now + (hidden ? dt : -dt) / ASIDE_TIME, 0, 1);
+  const seenAt = (aside: number): number => 1 - (1 - ASIDE_SEEN) * smoothstep(0, 1, aside);
+
+  const seenOf = (
+    slot: number,
+    b: ReaderBoss,
+    at: { figure: string; x: number; z: number; t: number },
+    y: number,
+    tall: number,
+    dt: number
+  ): number => {
+    const now = figureAside[slot]!;
+    const [top, half] = FIGURE_BODY[at.figure] ?? [0.8, 0.26];
+    const wide = tall * half + (now > 0 ? 0.4 : 0);
+    // Everybody sees it stand up before it makes way.
+    const hidden =
+      b.state !== 'purified' && at.t > 0.4 && hides(at.x, y, at.z, tall * top, tall * top * 0.44, wide, wide * 0.6);
+    return seenAt((figureAside[slot] = stepAside(now, hidden, dt)));
   };
 
   // ---------------------------------------------------------------- the Reader
@@ -1469,10 +1533,10 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
       const z = anchor.z;
       if (r.state === 'hangs') {
         const next = reading.state === 'open' && reading.index === i;
-        const W = READER_TUNING.reading.wordTime;
-        const soon = next ? smoothstep(0.55, 1, (reading.t - W * i) / W) : 0;
+        const since = i > 0 ? wordDue(b.phase, i - 1) : 0;
+        const soon = next ? smoothstep(0.55, 1, (reading.t - since) / (wordDue(b.phase, i) - since)) : 0;
         const size =
-          (0.74 + (next ? 0.2 : 0)) * easeOutBack((r.t - i * 0.12) / 0.35) * (1 + 0.08 * soon * Math.sin(time * 26));
+          (0.66 + (next ? 0.16 : 0)) * easeOutBack((r.t - i * 0.12) / 0.35) * (1 + 0.08 * soon * Math.sin(time * 26));
         const from = 1 - smoothstep(0, 0.4, r.t - i * 0.12);
         letters.add(
           r.word,
@@ -1499,7 +1563,7 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
           x,
           y - 1.2 * late * late,
           z,
-          0.92,
+          0.82,
           1,
           1 - smoothstep(0.7, 1, u),
           0.35 * late,
@@ -1534,11 +1598,13 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
     }
   };
 
-  /** What he reads comes true in his own dark ink; the red edge lies exactly where it hurts. */
+  /** What he reads comes true in his dark ink with its element glowing in it; the red edge lies exactly where it hurts. */
   const syncSpoken = (e: SpokenWord, hall: ReaderBoss['hall'], dt: number): void => {
     const W = READER_TUNING.words;
     const y = heightAt(e.x, e.z);
     const warnTime = READER_TUNING.reading.warn;
+    const c = HIS_WORD[e.word];
+    const ink = INK_LIGHT[e.word];
     if (e.word === 'fire') {
       for (let i = 0; i < e.spotCount; i++) {
         const s = e.spots[i]!;
@@ -1559,7 +1625,7 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
               seed,
               1,
               0.45 * u,
-              HIS_INK,
+              c,
               0.7
             );
         } else {
@@ -1573,11 +1639,11 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
             1 - smoothstep(0.6, 1, u),
             0.75 + 0.25 * easeOutBack(e.t / 0.15),
             seed,
-            ...HOT,
+            ...ink,
             1 - smoothstep(0, 0.12, u)
           );
-          if (e.t <= dt) spray(s.x, y + 0.3, s.z, 7, 4, 0.18, TEAL_LIGHT);
-          glows.add(GLOW.flame, s.x, y + 0.6, s.z, 1.1 * (1 - u), 0.7 * (1 - u), seed, 0.05, 0.7, 0.62);
+          if (e.t <= dt) spray(s.x, y + 0.3, s.z, 7, 4, 0.18, c);
+          glows.add(GLOW.flame, s.x, y + 0.6, s.z, 1.1 * (1 - u), 0.8 * (1 - u), seed, c[0], c[1], c[2]);
         }
       }
     } else if (e.word === 'water') {
@@ -1602,9 +1668,7 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
           1,
           0,
           0,
-          0,
-          0,
-          0,
+          ...ink,
           0,
           deep,
           e.dir
@@ -1639,7 +1703,7 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
             uz * 4,
             0.45,
             0.17,
-            TEAL_PALE,
+            c,
             0.8,
             -7,
             0
@@ -1650,7 +1714,7 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
       if (e.state === 'warn') return;
       const u = clamp(e.front / e.reach, 0, 1);
       const past = e.t - (e.reach - W.wind.from) / W.wind.speed;
-      floor.add(FLOOR.gale, e.x, y + 0.06, e.z, e.reach, past > 0 ? 1 - smoothstep(0, 0.2, past) : 1, u, 0, 0, 0, 0);
+      floor.add(FLOOR.gale, e.x, y + 0.06, e.z, e.reach, past > 0 ? 1 - smoothstep(0, 0.2, past) : 1, u, 0, ...ink);
       const n = high ? 34 : 16;
       for (let k = 0; k < n; k++) {
         const h = hash01(k, 41);
@@ -1673,7 +1737,7 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
           h,
           past > 0 ? 1 - smoothstep(0, 0.2, past) : 1,
           0,
-          HIS_INK,
+          c,
           0.75
         );
       }
@@ -1692,19 +1756,17 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
           1,
           left,
           i * 0.31,
-          0,
-          0,
-          0,
+          ...ink,
           0,
           L.length / 2,
           dir
         );
         if (rng() < dt * 22) {
           const r = 1 + rng() * (L.length - 1);
-          mote(e.x + Math.sin(dir) * r, y + 0.2, e.z + Math.cos(dir) * r, 0, 1.6, 0, 0.5, 0.15, TEAL_SPARK);
+          mote(e.x + Math.sin(dir) * r, y + 0.2, e.z + Math.cos(dir) * r, 0, 1.6, 0, 0.5, 0.15, c);
         }
       }
-      glow(e.x, e.z, 2.6, TEAL_GLOW, 0.6 * left);
+      glow(e.x, e.z, 2.6, c, 0.5 * left);
     } else {
       for (let i = 0; i < e.spotCount; i++) {
         const s = e.spots[i]!;
@@ -1722,7 +1784,7 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
           fade,
           0.7 + 0.3 * g,
           seed,
-          ...HOT,
+          ...ink,
           1 - smoothstep(0, 0.12, own)
         );
         const n = high ? 6 : 4;
@@ -1736,14 +1798,14 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
             1.9 + 0.5 * hash01(k, i),
             g,
             1 - fade,
-            0.08,
-            0.9,
-            0.82,
+            c[0],
+            c[1],
+            c[2],
             -0.1,
             1.9
           );
         }
-        if (own <= dt) spray(s.x, y + 0.4, s.z, 8, 4.6, 0.18, TEAL_LIGHT);
+        if (own <= dt) spray(s.x, y + 0.4, s.z, 8, 4.6, 0.18, c);
       }
     }
   };
@@ -1765,12 +1827,28 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
           if (since >= 0 && since < 0.02) spray(c.x, y + 1, c.z, 6, 4, 0.16, CREAM);
         }
       }
-      shadow(c.x, c.z, 2.6 * clamp(open, 0, 1), 0.55);
-      figures[used++]!.show(c.figure, portrait(c.figure), c.x, y + 0.03, c.z, figureYaw(c.dir), 5, open, lunge, 1, 0);
+      const stood = clamp(open, 0, 1);
+      shadow(c.x, c.z - 0.7, 4.6 * stood, 0.85);
+      shadow(c.x, c.z, 3 * stood, 0.8);
+      const seen01 = seenOf(used, b, c, y, CHAPTER_HEIGHT, dt);
+      figures[used++]!.show(
+        c.figure,
+        portrait(c.figure),
+        c.x,
+        y + 0.03,
+        c.z,
+        figureYaw(c.dir),
+        CHAPTER_HEIGHT,
+        open,
+        lunge,
+        1,
+        0,
+        seen01
+      );
       const seen = c.t < dt * 1.5;
       if (seen && chapterSeen !== 0) for (let k = 0; k < 6; k++) puffPaper(c.x, y + 0.2, c.z);
       chapterSeen = seen ? 0 : 1;
-      looseSheets(c.x, y, c.z, c.t, 5, 3.2, CREAM, 0.1);
+      looseSheets(c.x, y, c.z, c.t, 7, 4.8, CREAM, 0.1);
     }
     for (let i = 0; i < b.answer.length && used < figures.length; i++) {
       const a = b.answer[i]!;
@@ -1780,6 +1858,7 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
       const fade = 1 - smoothstep(A.stay - 0.35, A.stay, a.t);
       const since = a.t - A.strikeAt;
       const lunge = since < 0 ? 0 : 1 - smoothstep(0, 0.35, since);
+      const seen01 = seenOf(used, b, a, y, ANSWER_HEIGHT, dt);
       figures[used++]!.show(
         a.figure,
         portrait(a.figure),
@@ -1787,11 +1866,12 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
         y + 0.03,
         a.z,
         figureYaw(Math.atan2(b.x - a.x, b.z - a.z)),
-        4.8,
+        ANSWER_HEIGHT,
         open,
         lunge,
         fade,
-        1
+        1,
+        seen01
       );
       glow(a.x, a.z, 3.4, GOLD, 0.75 * fade);
       shafts.add(a.x, y, a.z, 1.6, 8, 0.14 * fade, i * 0.3, 1, 0.66, 0.2, 1.1);
@@ -1819,7 +1899,10 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
       }
       if (rng() < dt * 16) mote(a.x + (rng() - 0.5) * 2.4, y + 0.3, a.z, 0, 1.8, 0, 0.8, 0.16, GOLD);
     }
-    while (used < figures.length) figures[used++]!.hide();
+    while (used < figures.length) {
+      figureAside[used] = 0;
+      figures[used++]!.hide();
+    }
   };
 
   const puffPaper = (x: number, y: number, z: number): void => {
@@ -1923,7 +2006,8 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
     const gy = heightAt(b.x, b.z);
     eyes += ((freedT > 0.25 ? 1 : 0) - eyes) * Math.min(1, dt * 3);
     ink01 = 1 - smoothstep(0.2, 1.7, freedT);
-    shut = smoothstep(1.55, 1.9, freedT);
+    const was = shut;
+    if (freedT > 1.55 && b.book01 >= 1) shut = Math.min(1, shut + dt / 0.35);
     if (!dawnTold && freedT > 0.7) {
       dawnTold = true;
       world.setDawn?.(1);
@@ -1948,7 +2032,7 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
         floor.add(FLOOR.ink, x, gy + 0.03, z, 1.7, 1, 1 - u, hash01(k, 62), 0.008, 0.014, 0.05);
       }
     }
-    if (freedT - dt < 1.75 && freedT >= 1.75) {
+    if (was < 0.6 && shut >= 0.6) {
       spray(anchor.x, anchor.y, anchor.z, high ? 70 : 34, 5.5, 0.24, GOLD, 1.9);
       for (let k = 0; k < 8; k++) {
         const a = (k / 8) * TAU;
@@ -1992,6 +2076,16 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
     for (const c of PAPER_CHAPTERS) portrait(c.figure);
     const drawn = findReader(b);
     bookAt(b);
+    const hero = game.activeHero();
+    heroAt.set(hero.x, heightAt(hero.x, hero.z) + hero.y + 0.6, hero.z);
+    if (eye) heroAt.applyMatrix4(eye.matrixWorldInverse);
+    const more = bossAside > 0 ? 0.4 : 0;
+    const by = heightAt(b.x, b.z);
+    const hidden =
+      b.state !== 'purified' &&
+      (hides(b.x, by, b.z, b.height * 1.06, 0, 1.75 + more, 0.6 + more) ||
+        hides(anchor.x, anchor.y - 0.6, anchor.z, 1.2, 0, 1.2 + more, 1.2 + more));
+    bossAside = stepAside(bossAside, hidden, dt);
     if (b.state === 'purified') freeReader(b, dt);
     else {
       freedT = -1;
@@ -2007,6 +2101,7 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
     if (!drawn || !bossState) return;
     let hanging = 0;
     for (const w of b.reading.words) if (!w.struck && !w.spoken) hanging++;
+    bossState.seen = seenAt(bossAside);
     bossState.readerEyes = eyes;
     bossState.readerBook = shut;
     bossState.readerInk = ink01;
@@ -2109,6 +2204,9 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
     nook.visible = false;
     lecternT.fill(0);
     decals?.setHall?.(null);
+    if (bossState) bossState.seen = 1;
+    bossAside = 0;
+    figureAside.fill(0);
     bossRoot = null;
     bossState = null;
     bossBook = null;

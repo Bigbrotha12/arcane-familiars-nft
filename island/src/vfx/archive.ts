@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { Element } from '../core/contracts.ts';
+import { SCREEN_DOOR_GLSL } from '../creatures/material.ts';
+import { GLYPH_STROKES } from '../ui/glyphs.ts';
 import { NOISE_TEXTURE_UNIFORM } from '../world/noiseTexture.ts';
 import { FramePool, HASH, NOISE, OUTPUT, flatQuad, uprightQuad } from './forest.ts';
 
@@ -30,168 +32,104 @@ const CELL_HALF = 1.35;
 const CELL = 96;
 const RANGE = 0.4;
 
-/** Each letter as strokes of a broad pen; a new list lifts the pen. */
-const STROKES: readonly (readonly (readonly P2[])[])[] = [
-  [
-    [
-      [0.06, 0.12],
-      [0.25, -0.18],
-      [0.1, -0.5],
-      [-0.24, -0.5],
-      [-0.56, -0.2],
-      [-0.5, 0.24],
-      [-0.2, 0.55],
-      [-0.06, 1.0],
-      [0.2, 0.62],
-      [0.52, 0.28],
-      [0.66, -0.18],
-      [0.5, -0.66],
-      [0.06, -0.92],
-      [-0.42, -0.84],
-    ],
-  ],
-  [
-    [
-      [-1.0, -0.3],
-      [-0.62, -0.18],
-      [-0.34, 0.22],
-      [0.0, 0.62],
-      [0.46, 0.66],
-      [0.8, 0.34],
-      [0.72, -0.04],
-      [0.4, -0.08],
-      [0.28, 0.18],
-      [0.46, 0.3],
-    ],
-    [
-      [-0.86, -0.7],
-      [-0.42, -0.52],
-      [0.02, -0.72],
-      [0.46, -0.52],
-      [0.92, -0.68],
-    ],
-  ],
-  [
-    [
-      [-0.95, 0.14],
-      [-0.3, 0.2],
-      [0.3, 0.1],
-      [0.68, 0.34],
-      [0.6, 0.74],
-      [0.24, 0.8],
-      [0.1, 0.54],
-    ],
-    [
-      [-0.72, -0.26],
-      [0.0, -0.2],
-      [0.62, -0.3],
-      [0.86, -0.62],
-      [0.58, -0.9],
-      [0.28, -0.74],
-    ],
-    [
-      [-0.95, -0.62],
-      [-0.5, -0.58],
-      [-0.1, -0.66],
-    ],
-  ],
-  [
-    [
-      [-0.6, -0.82],
-      [-0.3, 0.1],
-      [0.0, 0.98],
-      [0.0, 0.98],
-      [0.3, 0.1],
-      [0.6, -0.82],
-      [0.6, -0.82],
-      [-0.2, -0.2],
-      [-0.97, 0.36],
-      [-0.97, 0.36],
-      [0.0, 0.33],
-      [0.97, 0.36],
-      [0.97, 0.36],
-      [0.2, -0.24],
-      [-0.6, -0.82],
-    ],
-  ],
-  [
-    [
-      [-0.2, -1.0],
-      [0.0, -0.6],
-      [-0.42, -0.34],
-      [-0.62, 0.12],
-      [-0.42, 0.56],
-      [0.08, 0.98],
-      [0.5, 0.52],
-      [0.6, 0.02],
-      [0.36, -0.4],
-      [0.0, -0.6],
-    ],
-    [
-      [0.0, -0.6],
-      [-0.02, -0.05],
-      [0.08, 0.5],
-    ],
-    [
-      [-0.02, -0.12],
-      [0.18, 0.02],
-      [0.32, 0.2],
-    ],
-  ],
-];
+/** The page on the HUD is drawn in a box of 40; half of its pen is 2.1 there. */
+const SPAN = 17;
+const PEN = 2.1 / SPAN;
 
-interface PenDot {
-  x: number;
-  y: number;
-  r: number;
-  t: number;
+/** The drawings of the HUD as lines of points, one list for every time the pen comes down. */
+export function glyphLines(paths: readonly string[]): P2[][] {
+  const lines: P2[][] = [];
+  let line: P2[] = [];
+  let x = 0;
+  let y = 0;
+  let bendX = 0;
+  let bendY = 0;
+  const to = (nx: number, ny: number): void => {
+    line.push([nx, ny]);
+    x = nx;
+    y = ny;
+  };
+  const curve = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number): void => {
+    const [ox, oy] = [x, y];
+    for (let k = 1; k <= 14; k++) {
+      const u = k / 14;
+      const w = 1 - u;
+      const [p, q, r, s] = [w * w * w, 3 * w * w * u, 3 * w * u * u, u * u * u];
+      to(p * ox + q * ax + r * bx + s * cx, p * oy + q * ay + r * by + s * cy);
+    }
+  };
+  const quadratic = (dx: number, dy: number): void => {
+    const [cx, cy] = [x + dx, y + dy];
+    curve(
+      x + (2 / 3) * (bendX - x),
+      y + (2 / 3) * (bendY - y),
+      cx + (2 / 3) * (bendX - cx),
+      cy + (2 / 3) * (bendY - cy),
+      cx,
+      cy
+    );
+  };
+  /** Part of a circle: `large` and `sweep` as in the path of an SVG. */
+  const arc = (r: number, large: number, sweep: number, dx: number, dy: number): void => {
+    const half = Math.hypot(dx, dy) / 2;
+    const side = (large === sweep ? -1 : 1) * (Math.sqrt(Math.max(0, r * r - half * half)) / (2 * half));
+    const [cx, cy] = [x + dx / 2 - side * dy, y + dy / 2 + side * dx];
+    const from = Math.atan2(y - cy, x - cx);
+    let turn = Math.atan2(y + dy - cy, x + dx - cx) - from;
+    if (sweep && turn < 0) turn += Math.PI * 2;
+    if (!sweep && turn > 0) turn -= Math.PI * 2;
+    for (let k = 1; k <= 40; k++) {
+      const a = from + (turn * k) / 40;
+      to(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+    }
+  };
+  for (const path of paths) {
+    for (const [, op, rest] of path.matchAll(/([a-zA-Z])([^a-zA-Z]*)/g)) {
+      const n = (rest!.match(/-?(?:\d+\.?\d*|\.\d+)/g) ?? []).map(Number);
+      if (op === 'M') {
+        lines.push((line = []));
+        to(n[0]!, n[1]!);
+      } else if (op === 'L') to(n[0]!, n[1]!);
+      else if (op === 'l') to(x + n[0]!, y + n[1]!);
+      else if (op === 'H') to(n[0]!, y);
+      else if (op === 'h') to(x + n[0]!, y);
+      else if (op === 'V') to(x, n[0]!);
+      else if (op === 'v') to(x, y + n[0]!);
+      else if (op === 'C')
+        for (let i = 0; i < n.length; i += 6) curve(n[i]!, n[i + 1]!, n[i + 2]!, n[i + 3]!, n[i + 4]!, n[i + 5]!);
+      else if (op === 'q') {
+        bendX = x + n[0]!;
+        bendY = y + n[1]!;
+        quadratic(n[2]!, n[3]!);
+      } else if (op === 't') {
+        bendX = 2 * x - bendX;
+        bendY = 2 * y - bendY;
+        quadratic(n[0]!, n[1]!);
+      } else if (op === 'a') arc(n[0]!, n[3]!, n[4]!, n[5]!, n[6]!);
+      else throw new Error(`glyph path: ${op}`);
+    }
+  }
+  return lines.map((l) => l.map((p): P2 => [(p[0] - 20) / SPAN, (20 - p[1]) / SPAN]));
 }
 
-function penLine(letter: number): PenDot[] {
-  const out: PenDot[] = [];
-  const strokes = STROKES[letter]!;
-  let total = 0;
-  for (const s of strokes)
-    for (let i = 1; i < s.length; i++) total += Math.hypot(s[i]![0] - s[i - 1]![0], s[i]![1] - s[i - 1]![1]);
+/** Dots so close that they make a line, and how far along the whole letter each lies. */
+function penLine(word: Element): [x: number, y: number, t: number][] {
+  const out: [number, number, number][] = [];
   let gone = 0;
-  for (const s of strokes) {
-    const from = gone;
-    let len = 0;
-    for (let i = 1; i < s.length; i++) len += Math.hypot(s[i]![0] - s[i - 1]![0], s[i]![1] - s[i - 1]![1]);
-    for (let i = 0; i < s.length - 1; i++) {
-      const a = s[Math.max(0, i - 1)]!;
-      const b = s[i]!;
-      const c = s[i + 1]!;
-      const d = s[Math.min(s.length - 1, i + 2)]!;
-      const span = Math.hypot(c[0] - b[0], c[1] - b[1]);
-      const steps = Math.max(1, Math.ceil(span / 0.05));
-      for (let k = 0; k < steps; k++) {
+  for (const line of glyphLines(GLYPH_STROKES[word])) {
+    for (let i = 1; i < line.length; i++) {
+      const [ax, ay] = line[i - 1]!;
+      const [bx, by] = line[i]!;
+      const span = Math.hypot(bx - ax, by - ay);
+      const steps = Math.max(1, Math.ceil(span / 0.04));
+      for (let k = i > 1 ? 1 : 0; k <= steps; k++) {
         const u = k / steps;
-        const at = (n: 0 | 1): number => {
-          const m0 = (c[n] - a[n]) / 2;
-          const m1 = (d[n] - b[n]) / 2;
-          return (
-            (2 * u ** 3 - 3 * u * u + 1) * b[n] +
-            (u ** 3 - 2 * u * u + u) * m0 +
-            (3 * u * u - 2 * u ** 3) * c[n] +
-            (u ** 3 - u * u) * m1
-          );
-        };
-        // A pen held at an angle draws thin one way and broad the other.
-        const way = Math.atan2(c[1] - b[1], c[0] - b[0]);
-        const broad = Math.abs(Math.sin(way - 0.6));
-        const own = (gone - from + span * u) / len;
-        const ends = Math.min(1, own / 0.12) * Math.min(1, (1 - own) / 0.22);
-        out.push({
-          x: at(0),
-          y: at(1),
-          r: (0.055 + 0.085 * broad) * (0.4 + 0.6 * ends),
-          t: (gone + span * u) / total,
-        });
+        out.push([ax + (bx - ax) * u, ay + (by - ay) * u, gone + span * u]);
       }
       gone += span;
     }
   }
+  for (const d of out) d[2] /= gone;
   return out;
 }
 
@@ -199,11 +137,11 @@ let atlasData: Uint8Array<ArrayBuffer> | null = null;
 
 /** Red: distance to the ink. Green: how far along the pen had come there. */
 function letterAtlas(): THREE.DataTexture {
-  const w = CELL * STROKES.length;
+  const w = CELL * LETTERS.length;
   if (!atlasData) {
     atlasData = new Uint8Array(new ArrayBuffer(w * CELL * 4));
-    for (let l = 0; l < STROKES.length; l++) {
-      const dots = penLine(l);
+    for (let l = 0; l < LETTERS.length; l++) {
+      const dots = penLine(LETTERS[l]!);
       for (let y = 0; y < CELL; y++) {
         for (let x = 0; x < CELL; x++) {
           const px = ((x + 0.5) / CELL - 0.5) * 2 * CELL_HALF;
@@ -211,10 +149,10 @@ function letterAtlas(): THREE.DataTexture {
           let best = Infinity;
           let t = 0;
           for (const d of dots) {
-            const e = Math.hypot(px - d.x, py - d.y) - d.r;
+            const e = Math.hypot(px - d[0], py - d[1]) - PEN;
             if (e < best) {
               best = e;
-              t = d.t;
+              t = d[2];
             }
           }
           const o = (y * w + l * CELL + x) * 4;
@@ -293,7 +231,7 @@ void main() {
     p.y += vDrip * (0.15 + 1.25 * run * run) * (1.0 - smoothstep(-0.6, 1.1, p.y));
   }
   vec2 cell = clamp(p / ${(CELL_HALF * 2).toFixed(2)} + 0.5, 0.006, 0.994);
-  vec4 t = texture2D(uAtlas, vec2((cell.x + floor(vA.x + 0.5)) / ${STROKES.length.toFixed(1)}, cell.y));
+  vec4 t = texture2D(uAtlas, vec2((cell.x + floor(vA.x + 0.5)) / ${LETTERS.length.toFixed(1)}, cell.y));
   float aa = clamp(length(vec2(dFdx(vP.x), dFdy(vP.y))) * 0.75, 0.004, 0.25);
   float d = (0.5 - t.r) * ${(2 * RANGE).toFixed(2)} - aa * 0.35;
   float pen = vA.y * 1.04 - t.g;
@@ -685,7 +623,7 @@ export const FLOOR = {
   ripple: 10,
   /** Lines of wind that turn around the middle. */
   swirl: 11,
-  /** Dark ink in the round with a hot edge, for a place the Reader strikes. */
+  /** Dark ink in the round with a hot edge, for a place the Reader strikes; its colour is that of his word. */
   blot: 12,
   /** The ring of his wind; `p` where it is. */
   gale: 13,
@@ -766,6 +704,10 @@ float runeRing(float ang, float r, float rr, float hh, float cells, float turn) 
   int id = int(mod(floor(ca), cells));
   vec2 rp = vec2((fract(ca) - 0.5) * 6.28318 / cells * rr, r - rr) / hh;
   return 1.0 - smoothstep(0.14, 0.27, rune(rp, id));
+}
+/** The Reader's ink: dark, with the light of the word he read running in it. */
+vec3 hisInk(float vein) {
+  return mix(mix(vec3(0.01, 0.045, 0.075), vCol.rgb * 0.18, 0.4), mix(vec3(0.05, 0.4, 0.42), vCol.rgb * 1.15, 0.9), vein);
 }
 float line(float d, float w, float aa) { return 1.0 - smoothstep(w - aa, w + aa, abs(d)); }
 /** Ink that lies wet on stone: dark in the middle, a soft edge and the light of the hall on it. */
@@ -869,7 +811,7 @@ void main() {
     float rag = 0.12 * fxNoise(vec2(vM.y * 1.3 - uTime * 2.0, vA.w * 9.0));
     float body = 1.0 - smoothstep(-0.12, 0.0, d + rag * 0.4);
     float flow = fxFbm(vec2(vM.x * 3.2, vM.y * 0.55 - uTime * 3.4) + vA.w * 7.0);
-    col = mix(TEAL, vec3(0.06, 0.42, 0.44), smoothstep(0.52, 0.72, flow));
+    col = hisInk(smoothstep(0.5, 0.7, flow));
     float edge = line(d + 0.05, 0.05, aa);
     col = mix(col, HOT, edge);
     a = max(body * 0.9, edge) * smoothstep(0.0, 0.12, vA.z);
@@ -923,7 +865,7 @@ void main() {
     for (int k = 0; k < 2; k++) {
       float u = fract(vA.z + float(k) * 0.5);
       float d = r - R * (0.25 + 0.75 * u) + 0.03 * sin(ang * 5.0 + uTime * 3.0);
-      w += line(d, 0.028 + 0.02 * (1.0 - u), aa) * (1.0 - u) * smoothstep(0.0, 0.2, u);
+      w += line(d, 0.014 + 0.012 * (1.0 - u), aa) * (1.0 - u) * smoothstep(0.0, 0.2, u);
     }
     a = min(1.0, w) * 0.9;
   } else if (mode < 11.5) {
@@ -938,9 +880,11 @@ void main() {
     float rag = fxNoise(u * 2.2 + vA.w * 9.0) * 0.16;
     float d = r - R * vA.z * (0.84 + rag);
     a = (1.0 - smoothstep(-0.12, 0.02, d)) * 0.93;
-    col = gloss(vWorld, 0.8, TEAL * 0.9, vec3(0.12, 0.6, 0.62));
+    float crack = abs(fxFbm(vWorld * 1.5 + vA.w * 7.0 + uTime * 0.12) - 0.5);
+    col = gloss(vWorld, 0.8, hisInk(0.0), vCol.rgb * 0.5);
+    col = mix(col, hisInk(1.0) * 1.15, (1.0 - smoothstep(0.015, 0.075, crack)) * smoothstep(0.0, 0.25, -d));
     float edge = 1.0 - smoothstep(0.0, 0.09, abs(d + 0.08));
-    col = mix(col, vCol.rgb, edge * vCol.a);
+    col = mix(col, HOT, edge * vCol.a);
   } else if (mode < 13.5) {
     float d = r - vA.z * R;
     float curl = fract(ang * 5.0 / 6.28318 + d * 0.32 - uTime * 0.7);
@@ -949,7 +893,7 @@ void main() {
     float ink = (1.0 - smoothstep(0.18, 0.3, abs(d + 0.3 + 0.08 * sin(ang * 14.0 + uTime * 7.0))));
     float edge = line(d, 0.07, aa);
     a = max(max(ink * 0.92, swept * (0.3 + 0.55 * streak)), edge);
-    col = mix(TEAL, vec3(0.05, 0.4, 0.42), streak * 0.8);
+    col = hisInk(streak * 0.9);
     col = mix(col, HOT, edge);
     add = HOT * exp(-abs(d) * 6.0) * 0.25 * step(0.0, d);
   } else if (mode > 14.5) {
@@ -964,7 +908,7 @@ void main() {
     float wash = exp(-d * 1.1) * inside;
     float n = fxFbm(vec2(vM.x * 0.8, vM.y * 1.6 + uTime * 1.2));
     a = max(wash * (0.45 + 0.6 * n), edge);
-    col = mix(TEAL, HOT, edge);
+    col = mix(hisInk(smoothstep(0.45, 0.7, n) * 0.7), HOT, edge);
     add = HOT * edge * 0.3;
   }
   a = clamp(a, 0.0, 1.0);
@@ -1409,8 +1353,11 @@ function figureGeometry(): THREE.BufferGeometry {
   return geo;
 }
 
+/** The sheet is a little larger than the picture, so that the outline has room. */
+const ROOM = '#define ROOM 1.13\n';
+
 const FIGURE_VERT = /* glsl */ `
-attribute float aLayer;
+${ROOM}attribute float aLayer;
 uniform vec4 uAt;
 uniform vec4 uPose; // yaw, height, unfolded 0..1, lunge
 varying vec2 vUvw;
@@ -1423,8 +1370,8 @@ void main() {
   vUvw = vec2(position.x * 0.5 + 0.5, position.y);
   vLayer = aLayer;
   vSide = position.x;
-  vec3 p = vec3(position.x * h * 0.5, position.y * h, 0.0);
-  if (aLayer > 1.5) p *= vec3(0.86, 0.2, 1.0);
+  vec3 p = vec3(position.x * h * 0.5, position.y * h, 0.0) * ROOM;
+  if (aLayer > 1.5) p *= vec3(0.8, 0.18, 1.0);
   // Folded along the middle like a card, the more the less it is open.
   float fold = 0.1 + (1.0 - clamp(open, 0.0, 1.0)) * 1.2;
   p.z = -abs(p.x) * sin(fold) * 0.62;
@@ -1439,27 +1386,40 @@ void main() {
 
 const FIGURE_FRAG = /* glsl */ `
 precision highp float;
+${ROOM}
 uniform sampler2D uMap;
 uniform vec4 uBox; // where the figure lies in its picture
 uniform vec4 uAt;
 uniform float uWarm;
+uniform float uInside;
 uniform float uTime;
 varying vec2 vUvw;
 varying float vLayer;
 varying float vSide;
 ${NOISE}
-${HASH}
+${SCREEN_DOOR_GLSL}
 float lum(vec3 c) { return dot(c, vec3(0.3, 0.55, 0.15)); }
-vec4 pic(vec2 uv) { return texture2D(uMap, clamp(uv, 0.002, 0.998)); }
+vec4 pic(vec2 uv) {
+  vec4 c = texture2D(uMap, uv);
+  c.a *= step(0.002, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
+  return c;
+}
+/** 1 up to r away from the figure. */
+float near(vec2 uv, float r) {
+  float a = 0.0;
+  for (int k = 0; k < 8; k++) a = max(a, pic(uv + vec2(cos(float(k) * 0.7854), sin(float(k) * 0.7854)) * r).a);
+  return smoothstep(0.35, 0.6, a);
+}
 void main() {
-  if (uAt.w < 0.99 && cellHash(ivec2(gl_FragCoord.xy)) > uAt.w) discard;
-  vec2 uv = mix(uBox.xy, uBox.zw, (vUvw - vec2(0.5, 0.0)) * vec2(1.06, 1.06) + vec2(0.5, -0.02));
+  vec2 uv = mix(uBox.xy, uBox.zw, (vUvw - vec2(0.5, 0.0)) * 1.06 * ROOM + vec2(0.5, -0.02));
   float grain = fxNoise(vUvw * 23.0) * 0.5 + fxNoise(vUvw * 61.0) * 0.5;
   vec3 paper = vec3(0.8, 0.69, 0.48) * (0.88 + 0.2 * grain);
   vec3 gold = vec3(1.25, 0.72, 0.2);
   float shade = vSide < 0.0 ? 1.0 : 0.8;
   float crease = 1.0 - smoothstep(0.0, 0.025, abs(vSide));
   vec3 col;
+  // While it makes way for somebody behind it the contour stays: a story is told there all the same.
+  float seen = uAt.w * uInside;
   if (vLayer > 1.5) {
     float torn = 0.62 + 0.2 * fxNoise(vec2(vUvw.x * 7.0, 1.0)) + 0.22 * abs(fract(vUvw.x * 5.0 + 0.5) - 0.5);
     if (vUvw.y > torn || abs(vSide) > 0.97) discard;
@@ -1469,16 +1429,15 @@ void main() {
     col = mix(col, vec3(0.93, 0.87, 0.72), smoothstep(torn - 0.05, torn - 0.03, vUvw.y));
     col = mix(col, col * gold * 1.25 + gold * 0.1, uWarm);
   } else {
-    vec2 px = vec2(0.02);
     vec4 c = pic(uv);
-    float border = c.a;
-    for (int k = 0; k < 8; k++) {
-      float a = float(k) * 0.7854;
-      border = max(border, pic(uv + vec2(cos(a), sin(a)) * px * (vLayer < 0.5 ? 1.9 : 0.9)).a);
-    }
+    float border = max(c.a, near(uv, vLayer < 0.5 ? 0.052 : 0.016));
     if (border < 0.45) discard;
     if (vLayer < 0.5) {
-      col = mix(paper * 0.6, vec3(0.03, 0.1, 0.12), 0.35);
+      float inner = max(c.a, near(uv, 0.031));
+      seen = uAt.w * mix(max(uInside, 0.85), uInside, near(uv, 0.016));
+      // A thick line of ink all round, and inside it an edge that glows like a page held against a lamp.
+      vec3 edge = mix(vec3(1.5, 0.27, 0.17), vec3(1.6, 0.8, 0.16), smoothstep(0.1, 0.9, vUvw.y + 0.12 * sin(uTime * 3.0)));
+      col = mix(vec3(0.012, 0.016, 0.06), edge, inner);
       col = mix(col, gold * 1.3, uWarm * 0.9);
     } else {
       // Three flat washes and a few brush lines, judged against the picture's own middle tone.
@@ -1496,6 +1455,7 @@ void main() {
       col = mix(col, mix(vec3(0.93, 0.87, 0.72), gold * 1.5, uWarm), max(edge, 1.0 - smoothstep(0.4, 0.6, c.a)));
     }
   }
+  if (screenDoor(seen)) discard;
   col *= mix(shade, 1.0, uWarm * 0.6);
   col *= 1.0 - crease * 0.3;
   gl_FragColor = vec4(col, 1.0);
@@ -1519,6 +1479,7 @@ export class PaperFigure {
   private readonly box = new THREE.Vector4();
   private readonly map: THREE.IUniform<THREE.Texture | null> = { value: null };
   private readonly warm = { value: 0 };
+  private readonly inside = { value: 1 };
   private readonly material: THREE.ShaderMaterial;
 
   constructor(geometry: THREE.BufferGeometry, time: THREE.IUniform<number>) {
@@ -1531,6 +1492,7 @@ export class PaperFigure {
         uAt: { value: this.at },
         uPose: { value: this.pose },
         uWarm: this.warm,
+        uInside: this.inside,
       } as Uniforms,
       vertexShader: FIGURE_VERT,
       fragmentShader: FIGURE_FRAG,
@@ -1542,6 +1504,7 @@ export class PaperFigure {
     this.mesh.name = 'archive_figure';
   }
 
+  /** `inside` below 1 opens the figure within its contour, for whoever stands behind it. */
   show(
     figure: string,
     map: THREE.Texture | null,
@@ -1553,7 +1516,8 @@ export class PaperFigure {
     open: number,
     lunge: number,
     alpha: number,
-    warm: number
+    warm: number,
+    inside = 1
   ): void {
     this.mesh.visible = map !== null && open > 0.01 && alpha > 0.01;
     this.map.value = map;
@@ -1562,6 +1526,7 @@ export class PaperFigure {
     const b = FIGURE_BOX[figure];
     if (b) this.box.set(b[0], b[1], b[2], b[3]);
     this.warm.value = warm;
+    this.inside.value = inside;
   }
 
   hide(): void {
