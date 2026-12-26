@@ -32,7 +32,6 @@ export interface KeyLayout {
     gatePrompt: string;
     gateSub: string;
     controlsNote: string;
-    teamHelp: string;
     tutorialSkip: string;
     aimGuide: string;
     tamePrompt: string;
@@ -49,7 +48,6 @@ export interface KeyLayout {
 const KEYBOARD_TEXTS = {
   gatePrompt: 'Press any key',
   gateSub: 'or click, tap, or press a gamepad button to wake the meadow',
-  teamHelp: '<strong>Keys:</strong> arrows move · Enter / Space / J pick · 1 2 3 set slot · Esc back',
   tutorialSkip: 'Skip tutorial',
 };
 
@@ -178,7 +176,6 @@ const TOUCH: KeyLayout = {
     gatePrompt: 'Tap to start',
     gateSub: 'Tap anywhere to wake the meadow',
     controlsNote: 'Auto-aim: your familiar faces where you move.',
-    teamHelp: 'Tap a familiar to pick it · tap again to remove',
     tutorialSkip: 'Skip',
     aimGuide:
       'With Auto aim, attacks lock onto the nearest foe. With Manual aim, they go where you face, or drag the Attack button to aim. Change it in the pause menu.',

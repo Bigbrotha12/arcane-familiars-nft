@@ -9,6 +9,7 @@ import { stageDisplayName } from './stage-meta.ts';
 import {
   assignSlot,
   canStart,
+  homeStage,
   isUnlocked,
   makeSelection,
   slotOf,
@@ -16,6 +17,8 @@ import {
   toggleFamiliar,
   type TeamSelection,
   nextFocus,
+  nextSlot,
+  teamGroups,
 } from './team-logic.ts';
 import type { FocusDir } from './team-logic.ts';
 
@@ -35,17 +38,22 @@ const FOCUS_START = 'start';
 export class TeamSelectScreen {
   readonly layer: HTMLElement;
   private cards = new Map<PlayableId, HTMLButtonElement>();
+  private gridEl: HTMLElement;
+  private detailEl: HTMLElement;
   private slotsEl: HTMLElement;
   private reactionsEl: HTMLElement;
   private startBtn: HTMLButtonElement;
   private backBtn: HTMLButtonElement;
-  private pickCountEl: HTMLElement;
-  private headCountEl: HTMLElement;
+  private countEl: HTMLElement;
   private announceEl: HTMLElement;
   private selection: TeamSelection = makeSelection([], []);
   private unlocked: WildId[] = [];
   private visible: PlayableId[] = [...PLAYABLE_ORDER];
   private focusKey: string = FOCUS_BACK;
+  /** The card whose details the panel shows. */
+  private detailId: PlayableId = PLAYABLE_ORDER[0]!;
+  /** What the panel showed when the finger came down. */
+  private shownAtPress: PlayableId | null = null;
   private keyMode: KeyMode = 'auto';
   private resolve: ((team: PlayableId[] | null) => void) | null = null;
   private stopPad: (() => void) | null = null;
@@ -54,48 +62,17 @@ export class TeamSelectScreen {
   private hideTimer = 0;
 
   constructor() {
-    const cards = PLAYABLE_ORDER.map((id, index) => {
-      const h = PLAYABLES[id];
-      const el = elementInfo(h.element);
-      return `<button type="button" tabindex="-1" class="team-card" data-testid="team-card-${id}" data-id="${id}" data-el="${h.element}"
-        style="--el:${el.color}; --el-hi:${el.light}; --el-dark:${el.dark}; --el-pale:${el.pale}; --i:${index}">
-        <span class="team-card-inner">
-          <span class="team-card-head">
-            <span class="team-portrait">
-              <img src="${h.portrait}" alt="" draggable="false">
-              <span class="team-lock" aria-hidden="true">${icon('lock')}</span>
-            </span>
-            <span class="team-card-title">
-              <span class="team-name-row">
-                <strong class="team-name">${h.name}</strong>
-                <span class="team-el-pill">${emblemMarkup(h.element, 'team-el-emblem')}${el.label}<span class="team-affinity" hidden></span></span>
-              </span>
-              <span class="team-role">${h.role}</span>
-              <span class="team-stats">
-                <span class="team-stat hp"><span class="team-stat-ico">${icon('heart')}</span>${h.hp} HP</span>
-                <span class="team-stat spd"><span class="team-stat-ico">${icon('feather')}</span>${h.speed.toFixed(1)} speed</span>
-              </span>
-            </span>
-            <span class="team-badge" aria-hidden="true"></span>
-          </span>
-          <span class="team-attack">
-            <span class="team-mini-label">${icon('sword')} Attack</span>
-            <span class="team-attack-text">${h.attack}</span>
-          </span>
-          <span class="team-abilities">
-            <span class="team-ability">
-              <span class="team-ab-ico">${icon(h.q.icon)}</span>
-              <span class="team-ab-text"><strong>${h.q.name}</strong><span>${h.q.desc}</span></span>
-            </span>
-            <span class="team-ability">
-              <span class="team-ab-ico">${icon(h.e.icon)}</span>
-              <span class="team-ab-text"><strong>${h.e.name}</strong><span>${h.e.desc}</span></span>
-            </span>
-          </span>
-          <span class="team-locked-msg">${icon('lock')} <span>Bring a ${h.name} home to unlock</span></span>
-        </span>
-      </button>`;
-    }).join('');
+    let index = 0;
+    const groups = teamGroups(PLAYABLE_ORDER)
+      .map(({ stage, ids }) => {
+        const place = stage ? stageDisplayName(stage) : 'Starters';
+        const cards = ids.map((id) => this.cardMarkup(id, index++, stage ? place : '')).join('');
+        return `<section class="crew-group" data-stage="${stage ?? 'starters'}" aria-label="${place}">
+          <h2 class="crew-group-name">${place}</h2>
+          <div class="crew-cards">${cards}</div>
+        </section>`;
+      })
+      .join('');
 
     this.layer = document.createElement('section');
     this.layer.className = 'layer team-layer';
@@ -106,70 +83,81 @@ export class TeamSelectScreen {
     this.layer.tabIndex = -1;
     this.layer.hidden = true;
     this.layer.innerHTML = `
-      <div class="team-scrim" aria-hidden="true"></div>
-      <div class="team-inner">
-        <header class="team-head">
-          <button type="button" tabindex="-1" class="btn btn-soft team-back" data-testid="team-back">
-            <span class="btn-ico team-back-ico">${icon('arrowRight')}</span><span>Back</span>
+      <div class="crew-scrim" aria-hidden="true"></div>
+      <div class="crew-inner">
+        <header class="crew-head">
+          <button type="button" tabindex="-1" class="btn btn-soft crew-back" data-testid="team-back">
+            <span class="btn-ico crew-back-ico">${icon('arrowRight')}</span><span>Back</span>
           </button>
-          <div class="team-title-wrap">
-            <span class="team-kicker">Before the run</span>
-            <h1 class="team-heading" id="team-heading">Choose Your Team</h1>
-            <p class="team-sub" data-testid="team-sub"></p>
-          </div>
-          <div class="team-head-count"><span class="team-pick-count">0 / 3</span></div>
+          <h1 class="crew-heading" id="team-heading">Choose Your Team</h1>
+          <p class="crew-sub" data-testid="team-sub"></p>
         </header>
-        <div class="team-board">
-          <div class="team-cards" role="group" aria-label="Familiars">${cards}</div>
-          <aside class="card team-side" aria-label="Team slots and reactions">
-            <div class="team-side-head">
-              <h2>${icon('sparkle')} Your Team</h2>
-              <span class="team-side-count">0 / 3</span>
-            </div>
-            <ul class="team-slots" data-testid="team-slots"></ul>
-            <div class="team-react-box">
-              <h3>${icon('flame')} Team reactions</h3>
-              <div class="team-reactions" data-testid="team-reactions"></div>
-            </div>
-            <button type="button" tabindex="-1" class="btn btn-primary team-start" data-testid="team-start" disabled>
-              <span class="btn-ico">${icon('play')}</span><span>Start Run</span>
-            </button>
-            <p class="team-help team-help-keys"></p>
-            <p class="team-help">A fourth familiar replaces the slot that was filled longest ago.</p>
-          </aside>
+        <div class="crew-board">
+          <div class="crew-grid" role="group" aria-label="Familiars">${groups}</div>
+          <aside class="crew-detail" data-testid="team-detail" aria-label="Details"></aside>
         </div>
+        <footer class="card crew-bar" aria-label="Your team">
+          <div class="crew-bar-title"><h2>Your Team</h2><span class="crew-count" data-testid="team-count">0 / 3</span></div>
+          <ul class="crew-slots" data-testid="team-slots"></ul>
+          <div class="crew-react">
+            <h3>Team reactions</h3>
+            <div class="crew-reactions" data-testid="team-reactions"></div>
+          </div>
+          <button type="button" tabindex="-1" class="btn btn-primary crew-start" data-testid="team-start" disabled>
+            <span class="btn-ico">${icon('play')}</span><span>Start Run</span>
+          </button>
+        </footer>
+        <p class="crew-help"></p>
         <div class="sr-only team-announce" aria-live="polite"></div>
       </div>`;
 
-    this.slotsEl = this.layer.querySelector('.team-slots') as HTMLElement;
+    this.gridEl = this.layer.querySelector('.crew-grid') as HTMLElement;
+    this.detailEl = this.layer.querySelector('.crew-detail') as HTMLElement;
+    this.slotsEl = this.layer.querySelector('.crew-slots') as HTMLElement;
     this.applyMode();
-    this.reactionsEl = this.layer.querySelector('.team-reactions') as HTMLElement;
+    this.reactionsEl = this.layer.querySelector('.crew-reactions') as HTMLElement;
     this.startBtn = this.layer.querySelector('[data-testid="team-start"]') as HTMLButtonElement;
     this.backBtn = this.layer.querySelector('[data-testid="team-back"]') as HTMLButtonElement;
-    this.pickCountEl = this.layer.querySelector('.team-pick-count') as HTMLElement;
-    this.headCountEl = this.layer.querySelector('.team-side-count') as HTMLElement;
+    this.countEl = this.layer.querySelector('.crew-count') as HTMLElement;
     this.announceEl = this.layer.querySelector('.team-announce') as HTMLElement;
 
     for (const id of PLAYABLE_ORDER) {
-      const btn = this.layer.querySelector(`.team-card[data-id="${id}"]`) as HTMLButtonElement;
+      const btn = this.layer.querySelector(`.crew-card[data-id="${id}"]`) as HTMLButtonElement;
       this.cards.set(id, btn);
       btn.addEventListener('click', () => {
         if (!this.resolve) return;
-        this.focusKey = id;
-        if (!isUnlocked(id, this.unlocked)) {
-          btn.focus({ preventScroll: true });
-          return;
-        }
-        this.selection = toggleFamiliar(this.selection, id, this.unlocked);
-        this.applySelection(true);
-        this.focusKeyEl(id);
+        // With a finger there is no hover: the first tap only shows the card.
+        const acts = this.keyMode !== 'touch' || this.shownAtPress === id;
+        this.shownAtPress = id;
+        if (acts && isUnlocked(id, this.unlocked)) this.toggle(id);
+        else this.focusKeyEl(id);
       });
     }
+    // The press moves the focus, and with it the panel, before the click arrives.
+    this.layer.addEventListener('pointerdown', () => (this.shownAtPress = this.detailId), true);
+    this.detailEl.addEventListener('click', (e) => {
+      if (this.resolve && (e.target as Element).closest('.crew-do')) this.toggle(this.detailId);
+    });
     // Keeps the key target in step with focus moved by a click or assistive tech.
     this.layer.addEventListener('focusin', (e) => {
       if (e.target === this.startBtn) this.focusKey = FOCUS_START;
       else if (e.target === this.backBtn) this.focusKey = FOCUS_BACK;
-      else for (const [id, btn] of this.cards) if (e.target === btn) this.focusKey = id;
+      else
+        for (const [id, btn] of this.cards) {
+          if (e.target !== btn) continue;
+          this.focusKey = id;
+          this.showDetail(id);
+        }
+    });
+    this.gridEl.addEventListener('pointermove', (e) => {
+      // Layout changes under a resting mouse also send events, but without movement.
+      if (e.pointerType !== 'mouse' || !this.resolve || (e.movementX === 0 && e.movementY === 0)) return;
+      const card = (e.target as Element).closest<HTMLElement>('.crew-card');
+      const id = card?.dataset.id as PlayableId | undefined;
+      if (!id || id === this.detailId) return;
+      // One marker on the grid: the pointer takes the focus along, but never away from Start or Back.
+      if (this.cards.has(this.focusKey as PlayableId)) this.cards.get(id)!.focus({ preventScroll: true });
+      else this.showDetail(id);
     });
     this.backBtn.addEventListener('click', () => this.cancel());
     this.startBtn.addEventListener('click', () => this.startTeam());
@@ -185,27 +173,28 @@ export class TeamSelectScreen {
     window.clearTimeout(this.hideTimer);
     this.unlocked = Array.from(new Set((options.unlocked ?? []).filter((id) => id in PLAYABLES)));
     this.visible = visiblePlayableOrder(this.unlocked, options.unlockedStages);
-    for (const id of PLAYABLE_ORDER) {
-      const btn = this.cards.get(id)!;
-      btn.hidden = !this.visible.includes(id);
+    for (const [id, btn] of this.cards) btn.hidden = !this.visible.includes(id);
+    let groups = 0;
+    for (const group of this.gridEl.querySelectorAll<HTMLElement>('.crew-group')) {
+      group.hidden = !group.querySelector('.crew-card:not([hidden])');
+      if (!group.hidden) groups++;
     }
-    const grid = this.layer.querySelector('.team-cards') as HTMLElement | null;
-    grid?.classList.toggle('is-many', this.visible.length > 6);
-    grid?.classList.toggle('is-dozen', this.visible.length > 9);
-    grid?.classList.toggle('is-fifteen', this.visible.length > 12);
-    grid?.classList.toggle('is-eighteen', this.visible.length > 15);
+    this.gridEl.style.setProperty('--groups', String(groups));
+    this.gridEl.classList.toggle('is-columns', groups > 3);
+    this.gridEl.scrollTop = 0;
     this.showAffinity(options.stage ?? null);
     this.selection = makeSelection(options.team ?? [], this.unlocked);
     this.layer.hidden = false;
     this.layer.classList.remove('is-leaving');
     void this.layer.offsetWidth;
     this.layer.classList.add('is-open');
+    this.detailId =
+      teamIds(this.selection)[0] ?? this.visible.find((id) => isUnlocked(id, this.unlocked)) ?? this.visible[0]!;
     this.applySelection(false);
-    const startKey = canStart(this.selection)
-      ? FOCUS_START
-      : (teamIds(this.selection)[0] ?? this.visible.find((id) => isUnlocked(id, this.unlocked)) ?? this.visible[0]);
+    const startKey = canStart(this.selection) ? FOCUS_START : this.detailId;
     this.focusKey = startKey;
     this.focusKeyEl(startKey);
+    this.revealInGrid(this.cards.get(this.detailId)!);
 
     this.keyHandler = (e: KeyboardEvent) => {
       if (e.key === 'Tab') {
@@ -259,17 +248,24 @@ export class TeamSelectScreen {
     });
   }
 
+  private toggle(id: PlayableId): void {
+    this.selection = toggleFamiliar(this.selection, id, this.unlocked);
+    this.applySelection(true);
+    this.focusKeyEl(id);
+  }
+
   private showAffinity(stage: StageId | null): void {
     this.stage = stage;
     const rule = stage ? STAGE_AFFINITY[stage] : null;
-    const sub = this.layer.querySelector('.team-sub') as HTMLElement;
+    const sub = this.layer.querySelector('.crew-sub') as HTMLElement;
     sub.innerHTML =
       stage && rule
-        ? `In ${stageDisplayName(stage)}: <b class="is-strong">${elementInfo(rule.strong).label} hits harder ▲</b> <b class="is-soft">${elementInfo(rule.soft).label} hits softer ▼</b>`
+        ? `<span class="crew-where">In ${stageDisplayName(stage)}:</span> <b class="is-strong">${elementInfo(rule.strong).label}<span> hits harder</span> ▲</b> <b class="is-soft">${elementInfo(rule.soft).label}<span> hits softer</span> ▼</b>`
         : 'Pick three different familiars for this run';
+    sub.classList.toggle('has-rule', rule !== null);
     for (const [id, card] of this.cards) {
       const hit = affinityOf(stage, PLAYABLES[id].element);
-      const arrow = card.querySelector('.team-affinity') as HTMLElement;
+      const arrow = card.querySelector('.crew-affinity') as HTMLElement;
       arrow.hidden = hit === null;
       arrow.textContent = hit === 'strong' ? '▲' : hit === 'soft' ? '▼' : '';
       arrow.classList.toggle('is-strong', hit === 'strong');
@@ -304,17 +300,13 @@ export class TeamSelectScreen {
 
   /** Keeps a keyboard or gamepad focused card inside the scrolling grid on short screens. */
   private revealInGrid(el: HTMLElement): void {
-    const grid = this.layer.querySelector('.team-cards') as HTMLElement | null;
-    if (!grid || !grid.contains(el) || grid.scrollHeight <= grid.clientHeight + 1) return;
+    const grid = this.gridEl;
+    if (!grid.contains(el) || grid.scrollHeight <= grid.clientHeight + 1) return;
     const g = grid.getBoundingClientRect();
     const r = el.getBoundingClientRect();
-    if (r.height >= g.height - 8) {
-      // The card is taller than the window: bring its heading into view.
-      if (r.top < g.top || r.top > g.bottom - Math.min(r.height, 72)) grid.scrollTop += r.top - g.top - 6;
-      return;
-    }
-    if (r.top < g.top) grid.scrollTop -= g.top - r.top + 8;
-    else if (r.bottom > g.bottom) grid.scrollTop += r.bottom - g.bottom + 8;
+    // Room above for the stage name.
+    if (r.top - 26 < g.top) grid.scrollTop -= g.top - r.top + 26;
+    else if (r.bottom + 8 > g.bottom) grid.scrollTop += r.bottom - g.bottom + 8;
   }
 
   private moveFocus(dir: number): void {
@@ -328,18 +320,22 @@ export class TeamSelectScreen {
 
   private moveDir(dir: FocusDir): void {
     const startOk = canStart(this.selection);
-    const cols = this.gridColumns();
-    this.focusKeyEl(nextFocus(this.focusKey, dir, this.visible, FOCUS_BACK, FOCUS_START, startOk, cols));
+    const rows = this.gridRows();
+    this.focusKeyEl(nextFocus(this.focusKey, dir, rows, FOCUS_BACK, FOCUS_START, startOk, this.detailId));
   }
 
-  /** The layout decides how many cards share a row, so it is read off the first row. */
-  private gridColumns(): number {
-    const top = this.cards.get(this.visible[0]!)?.offsetTop;
-    if (top === undefined) return 3;
-    let cols = 1;
-    // Picked cards sit a few pixels higher than their neighbours.
-    while (cols < this.visible.length && Math.abs(this.cards.get(this.visible[cols]!)!.offsetTop - top) < 24) cols++;
-    return cols;
+  /** The layout decides which cards share a row, so the rows are read off the screen. */
+  private gridRows(): PlayableId[][] {
+    const rows: { top: number; cells: { id: PlayableId; left: number }[] }[] = [];
+    for (const id of this.visible) {
+      const { offsetTop: top, offsetLeft: left } = this.cards.get(id)!;
+      const row = rows.find((r) => Math.abs(r.top - top) < 12);
+      if (row) row.cells.push({ id, left });
+      else rows.push({ top, cells: [{ id, left }] });
+    }
+    return rows
+      .sort((a, b) => a.top - b.top)
+      .map((r) => r.cells.sort((a, b) => a.left - b.left).map((cell) => cell.id));
   }
 
   private activateFocused(): void {
@@ -366,9 +362,7 @@ export class TeamSelectScreen {
       );
       return;
     }
-    this.selection = toggleFamiliar(this.selection, id, this.unlocked);
-    this.applySelection(true);
-    this.focusKeyEl(id);
+    this.toggle(id);
   }
 
   private assignToSlot(id: PlayableId, slot: number): void {
@@ -386,11 +380,124 @@ export class TeamSelectScreen {
   }
 
   private applyMode(): void {
-    const help = this.layer.querySelector('.team-help-keys') as HTMLElement | null;
-    if (!help) return;
-    if (this.keyMode === 'touch') help.innerHTML = keysFor('touch').texts.teamHelp;
-    else help.innerHTML = '<strong>Keys:</strong> arrows move · Enter / Space / J pick · 1 2 3 set slot · Esc back';
+    const help = this.layer.querySelector('.crew-help') as HTMLElement;
+    help.innerHTML =
+      this.keyMode === 'touch'
+        ? 'Tap a familiar to see what it does · tap it again or use the button to pick'
+        : '<strong>Keys:</strong> arrows move · Enter / Space / J pick · 1 2 3 set slot · Esc back';
     this.layer.dataset.mode = this.keyMode;
+  }
+
+  private cardMarkup(id: PlayableId, index: number, place: string): string {
+    const h = PLAYABLES[id];
+    return `<button type="button" tabindex="-1" class="crew-card" data-testid="team-card-${id}" data-id="${id}" data-el="${h.element}"
+      style="${this.elementVars(id)}; --i:${index}">
+      <span class="crew-card-in"><span class="crew-card-body">
+        <span class="crew-face"><img src="${h.portrait}" alt="" draggable="false"></span>
+        <span class="crew-card-text">
+          <strong class="crew-name">${h.name}</strong>
+          <span class="crew-el">${emblemMarkup(h.element, 'crew-emblem')}${elementInfo(h.element).label}<span class="crew-affinity" hidden></span></span>
+          <span class="crew-home">${place}</span>
+        </span>
+      </span></span>
+      <span class="crew-lock" aria-hidden="true">${icon('lock')}</span>
+      <span class="crew-badge" aria-hidden="true"></span>
+    </button>`;
+  }
+
+  private elementVars(id: PlayableId): string {
+    const el = elementInfo(PLAYABLES[id].element);
+    return `--el:${el.color}; --el-hi:${el.light}; --el-dark:${el.dark}; --el-pale:${el.pale}`;
+  }
+
+  /** Points the detail panel at a card. */
+  private showDetail(id: PlayableId): void {
+    if (id === this.detailId && this.detailEl.dataset.id === id) return;
+    this.detailId = id;
+    this.renderDetail();
+  }
+
+  private renderDetail(): void {
+    const id = this.detailId;
+    const h = PLAYABLES[id];
+    const el = elementInfo(h.element);
+    const unlocked = isUnlocked(id, this.unlocked);
+    const hit = affinityOf(this.stage, h.element);
+    const changed = this.detailEl.dataset.id !== id;
+    for (const [other, card] of this.cards) card.classList.toggle('is-shown', other === id);
+    this.detailEl.dataset.id = id;
+    this.detailEl.style.cssText = this.elementVars(id);
+    this.detailEl.classList.toggle('is-locked', !unlocked);
+
+    const line = (glyph: string, title: string, text: string) =>
+      `<li><span class="crew-do-ico">${glyph}</span><p><strong>${title}</strong> <span>${text}</span></p></li>`;
+    const stats = unlocked
+      ? `<div class="crew-stats">
+          <span class="hp">${icon('heart')}<b>${h.hp}</b> HP</span>
+          <span class="spd">${icon('feather')}<b>${h.speed.toFixed(1)}</b> speed</span>
+        </div>`
+      : '';
+    const body = unlocked
+      ? `<ul class="crew-does">
+          ${line(icon('sword'), 'Attack', h.attack)}
+          ${line(icon(h.q.icon), h.q.name, h.q.desc)}
+          ${line(icon(h.e.icon), h.e.name, h.e.desc)}
+        </ul>`
+      : `<ol class="crew-does crew-steps">
+          ${this.unlockSteps(id)
+            .map(([title, text], i) => line(String(i + 1), title, text))
+            .join('')}
+        </ol>`;
+    this.detailEl.innerHTML = `<div class="crew-detail-in">
+        <div class="crew-detail-top"><div class="crew-detail-head">
+          <span class="crew-face"><img src="${h.portrait}" alt="" draggable="false">${unlocked ? '' : `<span class="crew-lock" aria-hidden="true">${icon('lock')}</span>`}</span>
+          <div class="crew-detail-title">
+            <h2 data-testid="team-detail-name">${h.name}</h2>
+            <p class="crew-role">${h.role}</p>
+            <span class="crew-el">${emblemMarkup(h.element, 'crew-emblem')}${el.label}${hit ? `<span class="crew-affinity is-${hit}">${hit === 'strong' ? '▲' : '▼'}<span> hits ${hit === 'strong' ? 'harder' : 'softer'} here</span></span>` : ''}</span>
+          </div>
+        </div>${stats}</div>
+        ${body}
+        ${this.actionMarkup(id, unlocked)}
+      </div>`;
+    if (changed && this.resolve) {
+      this.detailEl.firstElementChild?.animate(
+        [
+          { opacity: 0.35, transform: 'translateX(-8px)' },
+          { opacity: 1, transform: 'none' },
+        ],
+        { duration: 150, easing: 'ease-out' }
+      );
+    }
+  }
+
+  private unlockSteps(id: PlayableId): [string, string][] {
+    const stage = homeStage(id);
+    const place = stage ? stageDisplayName(stage) : 'the wild';
+    return [
+      ['Find it', `It lives in ${place}.`],
+      ['Tame it', `Weaken it until it wavers, then stay close and hold ${keysFor(this.keyMode).words.tame}.`],
+      ['Bring it home', 'Complete the stage with it at your side.'],
+    ];
+  }
+
+  /** On touch the footer is the button that changes the team, elsewhere a line that says what a click does. */
+  private actionMarkup(id: PlayableId, unlocked: boolean): string {
+    const line = (html: string) => `<p class="crew-action" data-testid="team-detail-action">${html}</p>`;
+    if (!unlocked) return line(`${icon('lock')}<span>Locked until you bring it home</span>`);
+    const slot = slotOf(this.selection, id);
+    const next = nextSlot(this.selection);
+    const leaving = slot < 0 ? this.selection.slots[next] : null;
+    if (this.keyMode === 'touch') {
+      const word = slot >= 0 ? 'Remove' : leaving ? `Replace ${PLAYABLES[leaving].name}` : 'Pick';
+      return `<button type="button" tabindex="-1" class="btn ${slot >= 0 ? 'btn-soft' : 'btn-primary'} crew-do" data-testid="team-detail-action">${word}</button>`;
+    }
+    const press = 'Click<span class="crew-enter"> or press Enter</span>';
+    return slot >= 0
+      ? line(`<b class="crew-badge">${slot + 1}</b><span>In your team. ${press} to remove</span>`)
+      : line(
+          `<b class="crew-badge is-next">${next + 1}</b><span>${press} to pick${leaving ? `. Replaces ${PLAYABLES[leaving].name}` : ''}</span>`
+        );
   }
 
   private applySelection(announce: boolean): void {
@@ -404,13 +511,15 @@ export class TeamSelectScreen {
       btn.classList.toggle('is-selected', unlocked && slot >= 0);
       btn.setAttribute('aria-pressed', String(unlocked && slot >= 0));
       btn.setAttribute('aria-disabled', String(!unlocked));
-      const badge = btn.querySelector('.team-badge') as HTMLElement;
+      const badge = btn.querySelector('.crew-badge') as HTMLElement;
       badge.textContent = slot >= 0 && unlocked ? String(slot + 1) : '';
       const label = !unlocked
-        ? `${h.name}, locked. Bring a ${h.name} home to unlock.`
+        ? `${h.name}, locked. ${this.unlockSteps(id)
+            .map(([, text]) => text)
+            .join(' ')}`
         : slot >= 0
-          ? `${h.name}, in team slot ${slot + 1}. ${elementInfo(h.element).label} ${h.role}, ${h.hp} HP. Attack: ${h.attack} Abilities: ${h.q.name}, ${h.e.name}. ${this.keyMode === 'touch' ? 'Tap again to remove.' : 'Press Enter to remove.'}`
-          : `${h.name}, ${elementInfo(h.element).label} ${h.role}, ${h.hp} HP, speed ${h.speed.toFixed(1)}. Attack: ${h.attack} Abilities: ${h.q.name}: ${h.q.desc} ${h.e.name}: ${h.e.desc}. ${this.keyMode === 'touch' ? 'Tap to add to team.' : 'Press Enter to add to team.'}`;
+          ? `${h.name}, in team slot ${slot + 1}. ${elementInfo(h.element).label} ${h.role}, ${h.hp} HP. Attack: ${h.attack} Abilities: ${h.q.name}, ${h.e.name}. ${this.keyMode === 'touch' ? 'Tap to see it, tap again to remove.' : 'Press Enter to remove.'}`
+          : `${h.name}, ${elementInfo(h.element).label} ${h.role}, ${h.hp} HP, speed ${h.speed.toFixed(1)}. Attack: ${h.attack} Abilities: ${h.q.name}: ${h.q.desc} ${h.e.name}: ${h.e.desc}. ${this.keyMode === 'touch' ? 'Tap to see it, tap again to add to team.' : 'Press Enter to add to team.'}`;
       btn.setAttribute('aria-label', label + (unlocked ? this.affinityLabel(id) : ''));
 
       btn.dataset.slot = unlocked && slot >= 0 ? String(slot + 1) : '';
@@ -422,47 +531,40 @@ export class TeamSelectScreen {
       .map((i) => {
         const id = this.selection.slots[i];
         if (!id) {
-          return `<li class="team-slot is-empty" data-testid="team-slot-${i}">
-          <kbd class="keycap team-slot-key">${i + 1}</kbd>
-          <span class="team-slot-med empty" aria-hidden="true">${icon('sparkle')}</span>
-          <span class="team-slot-info"><strong>Empty slot</strong><span>Choose a familiar</span></span>
+          return `<li class="crew-slot is-empty" data-testid="team-slot-${i}">
+          <span class="crew-face"><b class="crew-badge">${i + 1}</b></span>
+          <span class="crew-slot-info"><strong>Empty</strong><span>Pick one</span></span>
         </li>`;
         }
         const h = PLAYABLES[id];
-        const el = elementInfo(h.element);
-        return `<li class="team-slot is-filled" data-testid="team-slot-${i}" data-id="${id}" style="--el:${el.color}; --el-hi:${el.light}; --el-pale:${el.pale}">
-        <kbd class="keycap team-slot-key">${i + 1}</kbd>
-        <span class="team-slot-med"><img src="${h.portrait}" alt="" draggable="false"></span>
-        <span class="team-slot-info"><strong>${h.name}</strong><span>${el.label} · ${h.role} · ${h.hp} HP</span></span>
+        return `<li class="crew-slot is-filled" data-testid="team-slot-${i}" data-id="${id}" style="${this.elementVars(id)}">
+        <span class="crew-face"><img src="${h.portrait}" alt="" draggable="false"><b class="crew-badge">${i + 1}</b></span>
+        <span class="crew-slot-info"><strong><span class="long">${h.name}</span><span class="short">${h.shortName}</span></strong><span>${elementInfo(h.element).label} · ${h.hp} HP</span></span>
       </li>`;
       })
       .join('');
 
-    const elements = ids.map((id) => PLAYABLES[id].element);
-    const reactions = reactionsForTeam(elements);
-    if (reactions.length > 0) {
-      this.reactionsEl.innerHTML = `<div class="team-react-chips">${reactions
-        .map((r) => {
-          const f = reactionFormula(r);
-          const gems = f.elements
-            .filter((el): el is NonNullable<typeof el> => !!el)
-            .map((el) => `<span class="react-gem" aria-hidden="true">${gemMarkup(el)}</span>`)
-            .join('');
-          return `<span class="team-react-chip" data-reaction="${r.id}" title="${r.desc}">${gems}<span class="team-react-name">${r.name}</span></span>`;
-        })
-        .join('')}</div>`;
-    } else {
-      this.reactionsEl.innerHTML = `<p class="team-react-warning">${icon('sparkle')}<span>No reactions yet! Mix two different elements — like Fire + Water — to set one off.</span></p>`;
-    }
+    const reactions = reactionsForTeam(ids.map((id) => PLAYABLES[id].element));
+    this.reactionsEl.innerHTML =
+      reactions.length > 0
+        ? reactions
+            .map((r) => {
+              const gems = reactionFormula(r)
+                .elements.filter((el): el is NonNullable<typeof el> => !!el)
+                .map((el) => gemMarkup(el))
+                .join('');
+              return `<span class="crew-chip" data-reaction="${r.id}" title="${r.desc}">${gems}<span>${r.name}</span></span>`;
+            })
+            .join('')
+        : '<p class="crew-no-react">None yet. Mix two elements, like Fire + Water.</p>';
 
     const ready = canStart(this.selection);
     this.startBtn.disabled = !ready;
     this.startBtn.setAttribute('aria-disabled', String(!ready));
     this.layer.classList.toggle('is-ready', ready);
     const count = `${ids.length} / 3`;
-    if (this.pickCountEl.textContent !== count) this.pickCountEl.textContent = count;
-    if (this.headCountEl.textContent !== count) this.headCountEl.textContent = count;
-    this.headCountEl.parentElement?.classList.toggle('is-ready', ready);
+    if (this.countEl.textContent !== count) this.countEl.textContent = count;
+    this.renderDetail();
     if (announce) {
       this.announceEl.textContent = `${ids.length} of 3 picked. ${ids.map((id) => PLAYABLES[id].name).join(', ')}.${ready ? ' Ready to start.' : ''}`;
     }

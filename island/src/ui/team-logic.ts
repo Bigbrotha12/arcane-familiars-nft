@@ -1,5 +1,5 @@
-import type { PlayableId, WildId } from '../core/contracts.ts';
-import { PLAYABLES, STARTER_ORDER, WILD_ORDER } from './data.ts';
+import type { PlayableId, StageId, WildId } from '../core/contracts.ts';
+import { PLAYABLES, STAGE_WILD_ORDERS, STARTER_ORDER, WILD_ORDER } from './data.ts';
 
 export type TeamSlot = PlayableId | null;
 export type TeamSlots = [TeamSlot, TeamSlot, TeamSlot];
@@ -85,33 +85,63 @@ export function slotOf(sel: TeamSelection, id: PlayableId): number {
   return sel.slots.indexOf(id);
 }
 
+/** The slot the next pick lands in: the first empty one, otherwise the one that was filled longest ago. */
+export function nextSlot(sel: TeamSelection): number {
+  const empty = sel.slots.indexOf(null);
+  return empty >= 0 ? empty : (sel.history[0] ?? 0);
+}
+
+/** The stage a wild familiar lives in; null for the starters. */
+export function homeStage(id: PlayableId): StageId | null {
+  for (const stage of Object.keys(STAGE_WILD_ORDERS) as StageId[]) {
+    if ((STAGE_WILD_ORDERS[stage] as readonly PlayableId[]).includes(id)) return stage;
+  }
+  return null;
+}
+
+export interface TeamGroup {
+  /** Null for the starters. */
+  stage: StageId | null;
+  ids: PlayableId[];
+}
+
+/** Splits a list into runs that share a home, keeping its order. */
+export function teamGroups(ids: readonly PlayableId[]): TeamGroup[] {
+  const groups: TeamGroup[] = [];
+  for (const id of ids) {
+    const stage = homeStage(id);
+    const last = groups.at(-1);
+    if (last && last.stage === stage) last.ids.push(id);
+    else groups.push({ stage, ids: [id] });
+  }
+  return groups;
+}
+
 export type FocusDir = 'left' | 'right' | 'up' | 'down';
 
-/** Moves over the card grid of `cols` columns, with Back above it and Start to its right. Returns the same key at an edge. */
+/**
+ * Moves over the card rows as they lie on screen, with Back above them and Start below and to their right.
+ * Going back from Start lands on `home`. Returns the same key at an edge.
+ */
 export function nextFocus(
   current: string,
   dir: FocusDir,
-  grid: readonly string[],
+  rows: readonly (readonly string[])[],
   back: string,
   start: string,
   startEnabled: boolean,
-  cols = 3
+  home: string
 ): string {
-  if (current === back) {
-    if (dir === 'down' || dir === 'right') return grid[0]!;
-    return current;
-  }
-  if (current === start) {
-    if (dir === 'left') return grid[grid.length - 1]!;
-    if (dir === 'up') return grid[cols - 1]!;
-    return current;
-  }
-  const i = grid.indexOf(current);
-  if (i < 0) return grid[0]!;
-  const col = i % cols;
+  if (current === back) return dir === 'down' || dir === 'right' ? rows[0]![0]! : current;
+  if (current === start) return dir === 'left' || dir === 'up' ? home : current;
+  const r = rows.findIndex((row) => row.includes(current));
+  if (r < 0) return rows[0]![0]!;
+  const row = rows[r]!;
+  const c = row.indexOf(current);
   const toStart = startEnabled ? start : current;
-  if (dir === 'left') return col > 0 ? grid[i - 1]! : current;
-  if (dir === 'right') return col < cols - 1 && i + 1 < grid.length ? grid[i + 1]! : toStart;
-  if (dir === 'up') return i >= cols ? grid[i - cols]! : back;
-  return i + cols < grid.length ? grid[i + cols]! : toStart;
+  if (dir === 'left') return row[c - 1] ?? current;
+  if (dir === 'right') return row[c + 1] ?? toStart;
+  const next = rows[dir === 'up' ? r - 1 : r + 1];
+  if (!next) return dir === 'up' ? back : toStart;
+  return next[Math.min(c, next.length - 1)]!;
 }

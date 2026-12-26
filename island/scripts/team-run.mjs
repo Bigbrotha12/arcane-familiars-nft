@@ -130,7 +130,7 @@ const wildTeam = async ({ page, id, snap, ok, KEY, gate, start, seed }) => {
   await page.keyboard.press('Enter');
   await id('team-start').waitFor({ state: 'visible', timeout: 8000 });
   await page.waitForTimeout(500);
-  for (const key of ['ArrowLeft', 'ArrowLeft', 'ArrowLeft']) {
+  for (const key of ['ArrowLeft', 'ArrowDown']) {
     await page.keyboard.press(key);
     await page.waitForTimeout(80);
   }
