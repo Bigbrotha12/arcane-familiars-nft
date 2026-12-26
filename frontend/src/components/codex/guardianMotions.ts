@@ -45,6 +45,20 @@ export const GUARDIAN_MOTIONS: Record<BossId, readonly Motion[]> = {
     walk,
     nap,
   ],
+  moonthief: [
+    { label: 'Swipe', beats: [{ name: 'attack1', seconds: 1.4 }] },
+    { label: 'Call the briars', beats: [{ name: 'attack2', seconds: 1.5 }] },
+    { label: 'Search', beats: [{ name: 'cast', seconds: 3 }] },
+    walk,
+    nap,
+  ],
+  reader: [
+    { label: 'Slam the book', beats: [{ name: 'attack1', seconds: 1.4 }] },
+    { label: 'Fan the pages', beats: [{ name: 'attack2', seconds: 1.5 }] },
+    { label: 'Read aloud', beats: [{ name: 'cast', seconds: 3 }] },
+    walk,
+    nap,
+  ],
 };
 
 /** Metres up to the tip of the antlers, fists or crown, as they move, less the headroom every plate has. */
