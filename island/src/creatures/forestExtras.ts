@@ -15,9 +15,9 @@ import type { CreatureAsset } from './format.ts';
 import type { ExtraDef } from './resources.ts';
 import type { Vec3 } from './sdf.ts';
 
-type Cell = readonly [number, number, number, number];
+export type Cell = readonly [number, number, number, number];
 /** Bones and their shares; the shares are normalised when written. */
-type Skin = readonly (readonly [string, number])[];
+export type Skin = readonly (readonly [string, number])[];
 
 const V = (p: Vec3): THREE.Vector3 => new THREE.Vector3(p[0], p[1], p[2]);
 
@@ -42,7 +42,7 @@ interface CardOpts {
   foot?: number;
 }
 
-class CardBuilder {
+export class CardBuilder {
   private readonly bones = new Map<string, number>();
   private readonly pos: number[] = [];
   private readonly nrm: number[] = [];

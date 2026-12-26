@@ -1,5 +1,7 @@
 // Signed-distance sculpt primitives shared by the bake script and (type-only) runtime.
 
+import type { FoldMesh } from './foldShape.ts';
+
 export type Vec3 = [number, number, number];
 export type Quat = [number, number, number, number];
 
@@ -97,6 +99,8 @@ export interface SculptDef {
   decimateTo?: number;
   /** Simplifies to even triangles and settles them back onto the surface; for slim bodies with fine tips. */
   evenMesh?: boolean;
+  /** Ready-made flat facets in place of a sculpt; `anchors` stand in for points found on the surface. */
+  folded?: { mesh: FoldMesh; eye: Vec3; eyeNormal: Vec3; mouth: Vec3 };
 }
 
 export interface AnchorQuery {

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { bindState, FOG_UNIFORMS, LIGHT_UNIFORMS, NOISE_GLSL } from './material.ts';
+import { bindState, CAUSTIC_GLSL, FOG_UNIFORMS, LIGHT_UNIFORMS, NOISE_GLSL } from './material.ts';
 
 /** Vertices of a skinned card: `glow` ignores the light, `grow` opens with the flowers. */
 const CARD_VERTEX = /* glsl */ `
@@ -56,6 +56,7 @@ uniform float uMask;
 uniform float uDissolve;
 uniform float uDouble;
 uniform float uTime;
+uniform float uCaustic;
 varying vec3 vColor;
 varying vec3 vNormalW;
 varying vec3 vWorldPos;
@@ -63,6 +64,7 @@ varying vec3 vLocal;
 varying vec2 vUv;
 varying float vGlow;
 ${NOISE_GLSL}
+${CAUSTIC_GLSL}
 void main() {
   vec4 tex = vUv.x < -0.5 ? vec4(1.0) : texture2D(uMap, vUv);
   if (tex.a < 0.5) discard;
@@ -92,6 +94,7 @@ void main() {
   col = mix(col, base * uSunColor, smoothstep(0.2, 0.32, d));
   col = mix(col, base * uSunColor * 1.09, smoothstep(0.6, 0.72, d));
   col += base * mix(uGroundBounce, uSkyFill, clamp(0.5 + 0.5 * N.y, 0.0, 1.0)) * uFillMul;
+  if (uCaustic > 0.001) col += base * uSunColor * caustic(vWorldPos, uTime) * smoothstep(0.0, 0.7, N.y) * 0.3 * uCaustic;
   float ink = smoothstep(0.01, 0.05, dot(tex.rgb, vec3(0.3, 0.59, 0.11)));
   float fres = 1.0 - abs(dot(N, V));
   col += uRimColor * fres * fres * fres * mix(0.3, 0.08, uWither) * uRimMul * ink * mix(1.0, 0.5, sick);
@@ -125,6 +128,7 @@ export function createCardMaterial(opts: CardMaterialOpts): THREE.ShaderMaterial
       uShadeMul: LIGHT_UNIFORMS.uShadeMul,
       uFillMul: LIGHT_UNIFORMS.uFillMul,
       uRimMul: LIGHT_UNIFORMS.uRimMul,
+      uCaustic: LIGHT_UNIFORMS.uCaustic,
       uFlashColor: { value: new THREE.Color(0xffffff) },
       uFlash: { value: 0 },
       uBlight: { value: 0 },
@@ -312,9 +316,9 @@ void main() {
 }
 `;
 
-export function createMistMaterial(): THREE.ShaderMaterial {
-  const calm = new THREE.Color(0x8fa6c4);
-  const sick = new THREE.Color(0x3a3466);
+export function createMistMaterial(calmHex = 0x8fa6c4, sickHex = 0x3a3466): THREE.ShaderMaterial {
+  const calm = new THREE.Color(calmHex);
+  const sick = new THREE.Color(sickHex);
   const mat = new THREE.ShaderMaterial({
     uniforms: { uColor: { value: calm.clone() }, uFade: { value: 0.6 }, uTime: { value: 0 } },
     vertexShader: MIST_VERTEX,
@@ -324,7 +328,7 @@ export function createMistMaterial(): THREE.ShaderMaterial {
     side: THREE.DoubleSide,
   });
   bindState(mat, (u, st) => {
-    (u.uColor.value as THREE.Color).copy(calm).lerp(sick, Math.max(st.blight, st.double));
+    (u.uColor.value as THREE.Color).copy(calm).lerp(sick, Math.max(st.blight, st.double, st.readerInk));
     u.uFade.value = 0.62 * Math.max(0, 1 - st.dissolve * 1.4);
     u.uTime.value = st.time;
   });

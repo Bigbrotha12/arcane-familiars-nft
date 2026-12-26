@@ -27,6 +27,10 @@ import {
 import { createForestEye } from './forestArt.ts';
 import { FOREST_PROFILES } from './forestProfiles.ts';
 import { buildForestExtras } from './forestExtras.ts';
+import { createPaperSkin } from './archiveArt.ts';
+import { buildArchiveExtras } from './archiveExtras.ts';
+import { ARCHIVE_PROFILES } from './archiveProfiles.ts';
+import { buildFoldwing } from './foldShape.ts';
 import { buildDrawnEyes, drawEyes, drawLook } from './detail.ts';
 import type { DetailedModel } from './detail.ts';
 
@@ -66,7 +70,8 @@ export type ExtraRole =
   | 'glow'
   | 'moon'
   | 'moonHalo'
-  | 'mist';
+  | 'mist'
+  | 'bookGlow';
 
 export interface ExtraDef {
   kind: 'boneMesh' | 'skinned';
@@ -157,6 +162,7 @@ function boneRestMap(asset: CreatureAsset): Map<string, { idx: number; rest: Vec
 function buildCombinedGeometry(base: THREE.BufferGeometry): THREE.BufferGeometry {
   const posAttr = base.attributes.position as THREE.BufferAttribute;
   const nrmAttr = base.attributes.normal as THREE.BufferAttribute;
+  const hullAttr = (base.attributes.hull as THREE.BufferAttribute | undefined) ?? nrmAttr;
   const colAttr = base.attributes.color as THREE.BufferAttribute | undefined;
   const uvAttr = base.attributes.uv as THREE.BufferAttribute | undefined;
   const jntAttr = base.attributes.skinIndex as THREE.BufferAttribute;
@@ -176,7 +182,7 @@ function buildCombinedGeometry(base: THREE.BufferGeometry): THREE.BufferGeometry
       pos[i * 3 + k] = posAttr.array[i * 3 + k] as number;
       pos[(v + i) * 3 + k] = posAttr.array[i * 3 + k] as number;
       nrm[i * 3 + k] = nrmAttr.array[i * 3 + k] as number;
-      nrm[(v + i) * 3 + k] = nrmAttr.array[i * 3 + k] as number;
+      nrm[(v + i) * 3 + k] = hullAttr.array[i * 3 + k] as number;
       if (colAttr) col[i * 3 + k] = col[(v + i) * 3 + k] = colAttr.array[i * 3 + k] as number;
     }
     for (let k = 0; k < 4; k++) {
@@ -341,7 +347,7 @@ function buildFaceGeometry(asset: CreatureAsset, profile: CreatureProfile): THRE
   }
   // Brows
   // The baked brow points all lie on the left; the forest creatures get theirs mirrored back.
-  const browMirror = asset.id in FOREST_PROFILES ? -1 : 1;
+  const browMirror = asset.id in FOREST_PROFILES || asset.id in ARCHIVE_PROFILES ? -1 : 1;
   if (profile.face.brows.radius > 0.0001) {
     const all = asset.anchors.brows;
     const half = all.length / 2;
@@ -1809,6 +1815,12 @@ function buildResources(id: CreatureId, loaded: LoadedCreature): SpeciesResource
   const asset = loaded.asset;
   const profile = loaded.profile;
   const rawGeo = id === 'emberTitan' ? buildTitanArmorGeometry(loaded.geometry, asset) : loaded.geometry;
+  const paper = id === 'foldwing' ? buildFoldwing() : null;
+  if (paper) {
+    rawGeo.setAttribute('uv', new THREE.Float32BufferAttribute(paper.uvs, 2));
+    rawGeo.setAttribute('hull', new THREE.Float32BufferAttribute(paper.hull, 3));
+  }
+  const paperSkin = paper && createPaperSkin(paper);
   const rawIndexCount = rawGeo.index ? rawGeo.index.count : 0;
   const bodyGeo = buildCombinedGeometry(rawGeo);
   if (rawGeo !== loaded.geometry) rawGeo.dispose();
@@ -1818,6 +1830,9 @@ function buildResources(id: CreatureId, loaded: LoadedCreature): SpeciesResource
     heatGlow: profile.heatGlow,
     queen: profile.queenDress,
     lord: id === 'moonthief',
+    reader: id === 'reader',
+    skin: paperSkin ?? undefined,
+    paper: paper !== null,
   });
   const faceGeo = buildFaceGeometry(asset, profile);
   const faceRes = createFaceMaterial({
@@ -1879,7 +1894,7 @@ function buildResources(id: CreatureId, loaded: LoadedCreature): SpeciesResource
     const starMat = addMat(createQueenGlowMaterial({ emissive: 1.22, pulse: 0.07, star: true }));
     extras.push({ kind: 'skinned', role: 'queenStar', geo: starGeo, mat: starMat });
   }
-  for (const def of buildForestExtras(asset)) {
+  for (const def of [...buildForestExtras(asset), ...buildArchiveExtras(asset)]) {
     addGeo(def.geo);
     addMat(def.mat);
     extras.push(def);
@@ -2098,6 +2113,7 @@ function buildResources(id: CreatureId, loaded: LoadedCreature): SpeciesResource
   const allGeos: THREE.BufferGeometry[] = [bodyGeo, faceGeo, ...extraGeos, smearGeo];
   const allMats: THREE.Material[] = [bodyMat, faceMat, smearMat, ...extraMats];
   const textures: THREE.Texture[] = [eyeTex];
+  if (paperSkin) textures.push(paperSkin);
   for (const m of extraMats) {
     const map = (m as THREE.ShaderMaterial).uniforms?.uMap?.value as THREE.Texture | undefined;
     if (map) textures.push(map);

@@ -39,6 +39,10 @@ export const CREATURE_IDS: readonly CreatureId[] = [
   'lunadust',
   'briarfang',
   'moonthief',
+  'quillcoil',
+  'glyphstone',
+  'foldwing',
+  'reader',
 ];
 
 const loaded = new Map<CreatureId, LoadedCreature>();
@@ -105,6 +109,8 @@ export const SCULPTED_CREATURES: readonly CreatureId[] = [
   'hushowl',
   'kettletoad',
   'mammoss',
+  'duskpaw',
+  'briarfang',
 ];
 
 const details = new Map<CreatureId, DetailedModel>();
@@ -137,6 +143,17 @@ export interface MoonthiefOptions {
   flowers01?: number;
   double01?: number;
 }
+/** What the Reader shows; each part also lies in `userData.creatureState` as readerEyes, readerBook, readerInk and readerWords. */
+export interface ReaderOptions {
+  eyes01?: number;
+  book01?: number;
+  ink01?: number;
+  words?: number;
+}
+type ReaderView = CreatureView & {
+  setReader?: (opts: ReaderOptions) => void;
+  bookAnchor?: (out: Vector3) => Vector3;
+};
 type MoonthiefView = CreatureView & {
   setMoonthief?: (opts: MoonthiefOptions) => void;
   moonAnchor?: (out: Vector3) => Vector3;
@@ -172,6 +189,21 @@ export function setMoonthief(view: CreatureView, opts: MoonthiefOptions): void {
 export function moonAnchor(view: CreatureView, out: Vector3): Vector3 {
   const m = (view as MoonthiefView).moonAnchor;
   if (m) return m.call(view, out);
+  view.root.getWorldPosition(out);
+  out.y += view.height;
+  return out;
+}
+
+/** Sets the Reader's eyes (1 = open), book (1 = closed), ink (1 = dripping, 0 = clean blue and gold) and the glowing lines on the page (0..4). No-op for others. */
+export function setReader(view: CreatureView, opts: ReaderOptions): void {
+  const s = (view as ReaderView).setReader;
+  if (s) s.call(view, opts);
+}
+
+/** Writes the world position above the Reader's open book; for other creatures the top of the body. */
+export function bookAnchor(view: CreatureView, out: Vector3): Vector3 {
+  const a = (view as ReaderView).bookAnchor;
+  if (a) return a.call(view, out);
   view.root.getWorldPosition(out);
   out.y += view.height;
   return out;

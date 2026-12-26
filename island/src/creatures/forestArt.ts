@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import type { EyePalette } from './profiles.ts';
 
-type Draw = (ctx: CanvasRenderingContext2D) => void;
+export type Draw = (ctx: CanvasRenderingContext2D) => void;
 
-const css = (hex: number): string => '#' + hex.toString(16).padStart(6, '0');
+export const css = (hex: number): string => '#' + hex.toString(16).padStart(6, '0');
 
-function paint(size: number, draw: Draw): Uint8ClampedArray {
+export function paint(size: number, draw: Draw): Uint8ClampedArray {
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const ctx = c.getContext('2d', { willReadFrequently: true })!;
@@ -18,7 +18,7 @@ function paint(size: number, draw: Draw): Uint8ClampedArray {
 const INK = [0x1b, 0x16, 0x34];
 
 /** Colour from one drawing, light from a second: alpha 0 is cut away, 0.7 glows, 1 is lit. */
-function atlas(size: number, colour: Draw, light: Draw | null): THREE.DataTexture {
+export function atlas(size: number, colour: Draw, light: Draw | null): THREE.DataTexture {
   const a = paint(size, colour);
   const b = light ? paint(size, light) : null;
   const out = new Uint8Array(size * size * 4);
@@ -389,7 +389,7 @@ export function createMothAtlas(): THREE.DataTexture {
   );
 }
 
-export type EyeLook = 'slit' | 'sparkle' | 'wolf' | 'ember';
+export type EyeLook = 'slit' | 'sparkle' | 'wolf' | 'ember' | 'coal' | 'bead';
 
 /** Eye textures for the forest cast; same layout as the round eye: the dome shows the whole square. */
 export function createForestEye(p: EyePalette, look: EyeLook): THREE.CanvasTexture {
@@ -423,7 +423,9 @@ export function createForestEye(p: EyePalette, look: EyeLook): THREE.CanvasTextu
     ctx.globalAlpha = 0.75;
     oval(128, 190, 56, 30, css(p.irisLight));
     ctx.globalAlpha = 1;
-    if (look === 'slit') oval(128, 134, 23, 74, css(p.pupil));
+    if (look === 'coal') oval(128, 142, 48, 52, css(p.pupil));
+    else if (look === 'bead') oval(128, 134, 104, 110, css(p.pupil));
+    else if (look === 'slit') oval(128, 134, 23, 74, css(p.pupil));
     else if (look === 'wolf') oval(128, 130, 40, 46, css(p.pupil));
     else {
       ctx.globalAlpha = 0.8;
@@ -438,7 +440,10 @@ export function createForestEye(p: EyePalette, look: EyeLook): THREE.CanvasTextu
     sparkle(ctx, 172, 112, 25);
     sparkle(ctx, 146, 196, 15);
     oval(84, 160, 10, 11, css(p.highlight));
-  } else if (look !== 'ember') {
+  } else if (look === 'bead') {
+    oval(92, 88, 34, 38, css(p.highlight), -0.3);
+    oval(168, 182, 14, 14, css(p.irisLight));
+  } else if (look !== 'ember' && look !== 'coal') {
     oval(88, 88, 27, 32, css(p.highlight), -0.3);
     ctx.globalAlpha = 0.9;
     oval(170, 176, 13, 13, css(p.highlight));

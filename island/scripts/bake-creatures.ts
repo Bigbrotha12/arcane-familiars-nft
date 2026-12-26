@@ -2,9 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { CreatureId } from '../src/core/contracts.ts';
-import type { Anchor, CreatureAsset } from '../src/creatures/format.ts';
+import type { Anchor, CreatureAsset, DecodedMesh } from '../src/creatures/format.ts';
 import { Sculpt } from '../src/creatures/sdf.ts';
-import type { Vec3 } from '../src/creatures/sdf.ts';
+import type { SculptDef, Vec3 } from '../src/creatures/sdf.ts';
 import { PROFILES } from '../src/creatures/profiles.ts';
 import { SCULPTS } from '../src/creatures/sculpts.ts';
 
@@ -36,6 +36,10 @@ const ALL: CreatureId[] = [
   'lunadust',
   'briarfang',
   'moonthief',
+  'quillcoil',
+  'glyphstone',
+  'foldwing',
+  'reader',
 ];
 
 interface CollapseItem {
@@ -565,10 +569,97 @@ function settleMesh(pos: number[], nrm: number[], tris: number[], sculpt: Sculpt
   }
 }
 
+function writeAsset(asset: CreatureAsset, m: DecodedMesh): void {
+  // Pack binary
+  const ib = asset.indexType === 'u16' ? 2 : 4;
+  const buf = new ArrayBuffer(asset.vertexCount * 36 + asset.indexCount * ib);
+  let off = 0;
+  new Float32Array(buf, off, asset.vertexCount * 3).set(m.positions);
+  off += asset.vertexCount * 12;
+  new Float32Array(buf, off, asset.vertexCount * 3).set(m.normals);
+  off += asset.vertexCount * 12;
+  new Uint8Array(buf, off, asset.vertexCount * 4).set(m.colors);
+  off += asset.vertexCount * 4;
+  new Uint8Array(buf, off, asset.vertexCount * 4).set(m.joints);
+  off += asset.vertexCount * 4;
+  new Uint8Array(buf, off, asset.vertexCount * 4).set(m.weights);
+  off += asset.vertexCount * 4;
+  if (asset.indexType === 'u16') new Uint16Array(buf, off, asset.indexCount).set(m.indices as Uint16Array);
+  else new Uint32Array(buf, off, asset.indexCount).set(m.indices as Uint32Array);
+
+  fs.writeFileSync(path.join(outDir, `${asset.id}.json`), JSON.stringify(asset));
+  fs.writeFileSync(path.join(outDir, `${asset.id}.bin`), Buffer.from(buf));
+}
+
+/** Writes a creature made of ready flat facets, one colour and one bone per corner. */
+function bakeFolded(id: CreatureId, def: SculptDef, folded: NonNullable<SculptDef['folded']>): void {
+  const profile = PROFILES[id];
+  const { mesh, eye, eyeNormal, mouth } = folded;
+  const count = mesh.bones.length;
+  const colors = new Uint8Array(count * 4);
+  const joints = new Uint8Array(count * 4);
+  const weights = new Uint8Array(count * 4);
+  const min: Vec3 = [Infinity, Infinity, Infinity];
+  const max: Vec3 = [-Infinity, -Infinity, -Infinity];
+  for (let v = 0; v < count; v++) {
+    const bone = def.bones.findIndex((b) => b.name === mesh.bones[v]);
+    if (bone < 0) throw new Error(`${id}: no bone ${mesh.bones[v]}`);
+    for (let k = 0; k < 3; k++) {
+      colors[v * 4 + k] = Math.round(mesh.colors[v * 3 + k] * 255);
+      min[k] = Math.min(min[k], mesh.positions[v * 3 + k]);
+      max[k] = Math.max(max[k], mesh.positions[v * 3 + k]);
+    }
+    colors[v * 4 + 3] = 255;
+    joints[v * 4] = bone;
+    weights[v * 4] = 255;
+  }
+  const front = (pos: Vec3): Anchor => ({ pos, normal: [0, 0, 1] });
+  writeAsset(
+    {
+      id,
+      height: profile.height,
+      radius: profile.radius,
+      vertexCount: count,
+      indexCount: mesh.indices.length,
+      indexType: 'u16',
+      triangleCount: mesh.indices.length / 3,
+      bones: def.bones.map((b) => ({
+        name: b.name,
+        parent: b.parent === null ? -1 : def.bones.findIndex((p) => p.name === b.parent),
+        rest: b.rest,
+      })),
+      bounds: { min, max },
+      anchors: {
+        eyes: [
+          { pos: eye, normal: eyeNormal },
+          { pos: [-eye[0], eye[1], eye[2]], normal: [-eyeNormal[0], eyeNormal[1], eyeNormal[2]] },
+        ],
+        nose: front(mouth),
+        mouth: [front(mouth)],
+        brows: [front(mouth), front(mouth)],
+      },
+      muzzle: profile.muzzle,
+    },
+    {
+      positions: new Float32Array(mesh.positions),
+      normals: new Float32Array(mesh.normals),
+      colors,
+      joints,
+      weights,
+      indices: new Uint16Array(mesh.indices),
+    }
+  );
+  console.log(`${id}: ${count} verts, ${mesh.indices.length / 3} tris`);
+}
+
 function bakeCreature(id: CreatureId): void {
   const t0 = performance.now();
   const def = SCULPTS[id]();
   const profile = PROFILES[id];
+  if (def.folded) {
+    bakeFolded(id, def, def.folded);
+    return;
+  }
   const sculpt = new Sculpt(def);
   const cell = def.bakeCell;
   const padB = 2.2 * cell;
@@ -1038,25 +1129,7 @@ function bakeCreature(id: CreatureId): void {
     muzzle: profile.muzzle,
   };
 
-  // Pack binary
-  const ib = asset.indexType === 'u16' ? 2 : 4;
-  const buf = new ArrayBuffer(vCount * 36 + indexCount * ib);
-  let off = 0;
-  new Float32Array(buf, off, vCount * 3).set(positions);
-  off += vCount * 12;
-  new Float32Array(buf, off, vCount * 3).set(normals);
-  off += vCount * 12;
-  new Uint8Array(buf, off, vCount * 4).set(colors);
-  off += vCount * 4;
-  new Uint8Array(buf, off, vCount * 4).set(joints);
-  off += vCount * 4;
-  new Uint8Array(buf, off, vCount * 4).set(weights);
-  off += vCount * 4;
-  if (asset.indexType === 'u16') new Uint16Array(buf, off, indexCount).set(indices as Uint16Array);
-  else new Uint32Array(buf, off, indexCount).set(indices as Uint32Array);
-
-  fs.writeFileSync(path.join(outDir, `${id}.json`), JSON.stringify(asset));
-  fs.writeFileSync(path.join(outDir, `${id}.bin`), Buffer.from(buf));
+  writeAsset(asset, { positions, normals, colors, joints, weights, indices });
   const ms = performance.now() - t0;
   const kb =
     (fs.statSync(path.join(outDir, `${id}.json`)).size + fs.statSync(path.join(outDir, `${id}.bin`)).size) / 1024;

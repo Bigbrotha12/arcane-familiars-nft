@@ -12,18 +12,22 @@ import {
   setQueen,
   setCreatureQueen,
   setMoonthief,
+  setReader,
+  bookAnchor,
   moonAnchor,
 } from './index.ts';
 import { createBodyMaterial } from './material.ts';
 import { Animator } from './animator.ts';
 import { decodeMesh } from './format.ts';
 import type { CreatureAsset } from './format.ts';
+import { buildFoldwing } from './foldShape.ts';
 import { PROFILES } from './profiles.ts';
 
 const NEW_IDS: CreatureId[] = ['driftshell', 'geodig', 'pingwing', 'caveWarden'];
 const EMBER_IDS: CreatureId[] = ['foxfire', 'basaltusk', 'kettletoad', 'emberTitan'];
 const FROST_IDS: CreatureId[] = ['glinthare', 'hushowl', 'mammoss', 'frostQueen'];
 const FOREST_IDS: CreatureId[] = ['duskpaw', 'lunadust', 'briarfang', 'moonthief'];
+const ARCHIVE_IDS: CreatureId[] = ['quillcoil', 'glyphstone', 'foldwing', 'reader'];
 const ALL_ANIMS: AnimName[] = [
   'attack1',
   'attack2',
@@ -136,11 +140,12 @@ describe('new creatures assets', () => {
       'honeyguard',
       'meadowGuardian',
     ]);
-    expect(CREATURE_IDS.length).toBe(23);
+    expect(CREATURE_IDS.length).toBe(27);
     for (const id of NEW_IDS) expect(CREATURE_IDS).toContain(id);
     for (const id of EMBER_IDS) expect(CREATURE_IDS).toContain(id);
     for (const id of FROST_IDS) expect(CREATURE_IDS).toContain(id);
     for (const id of FOREST_IDS) expect(CREATURE_IDS).toContain(id);
+    for (const id of ARCHIVE_IDS) expect(CREATURE_IDS).toContain(id);
   });
 
   it('bakes every new creature under its size budget with a real rig', () => {
@@ -892,5 +897,152 @@ describe('forest lighting and Moonthief helpers', () => {
     const plain = { root, height: 2 } as unknown as Parameters<typeof setMoonthief>[0];
     expect(() => setMoonthief(plain, { double01: 1 })).not.toThrow();
     expect(moonAnchor(plain, new THREE.Vector3()).y).toBeGreaterThan(0);
+  });
+});
+
+describe('Sunken Archive creature assets', () => {
+  it('bakes every archive creature under its size budget with a real rig', () => {
+    for (const id of ARCHIVE_IDS) {
+      const asset = JSON.parse(readFileSync(assetPath(id, 'json'), 'utf8')) as CreatureAsset;
+      const bytes = statSync(assetPath(id, 'bin')).size + statSync(assetPath(id, 'json')).size;
+      expect(bytes).toBeLessThan((id === 'reader' ? 720 : 350) * 1024);
+      expect(asset.id).toBe(id);
+      expect(asset.anchors.eyes.length).toBe(2);
+      const names = new Set(asset.bones.map((b) => b.name));
+      for (const req of ['root', 'hips', 'spine', 'chest', 'neck', 'head', 'jaw']) expect(names.has(req)).toBe(true);
+      const own = {
+        quillcoil: ['quill1', 'quill2', 'coil1', 'coil12'],
+        glyphstone: ['foreLPaw', 'foreRPaw', 'hindLPaw', 'hindRPaw', 'slabL', 'slabR'],
+        foldwing: ['wingL3', 'wingR3', 'ribbon3', 'boat', 'sheet'],
+        reader: ['foreLPaw', 'foreRPaw', 'book', 'bookL', 'bookR', 'leaf', 'beard3'],
+      }[id as string]!;
+      for (const b of own) expect(names.has(b)).toBe(true);
+    }
+  });
+
+  it('keeps the baked Foldwing in step with the sheet its skin is painted for', () => {
+    const asset = JSON.parse(readFileSync(assetPath('foldwing', 'json'), 'utf8')) as CreatureAsset;
+    const mesh = buildFoldwing();
+    expect(asset.vertexCount).toBe(mesh.positions.length / 3);
+    expect(asset.triangleCount).toBe(mesh.indices.length / 3);
+    expect(mesh.uvs.length / 2).toBe(asset.vertexCount);
+    for (const v of mesh.uvs) {
+      expect(v).toBeGreaterThanOrEqual(0);
+      expect(v).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('ships a portrait for each of them', () => {
+    for (const id of ARCHIVE_IDS) {
+      const size = statSync(new URL(`../../public/ui/${id}.webp`, import.meta.url)).size;
+      expect(size).toBeGreaterThan(5 * 1024);
+      expect(size).toBeLessThan(24 * 1024);
+    }
+  });
+});
+
+describe('Sunken Archive creature animations', () => {
+  it('runs every animation on each archive creature without breaking the rig', () => {
+    for (const id of ARCHIVE_IDS) {
+      for (const mode of ['idle', 'run', ...ALL_ANIMS] as const) {
+        const f = loadRig(id);
+        const idle = loadRig(id);
+        step(idle, 0.55);
+        f.animator.setLocomotion(mode === 'run' ? 1 : 0, 0);
+        if (mode !== 'idle' && mode !== 'run') f.animator.play(mode, 0.8);
+        step(f, 0.55);
+        expect(Number.isFinite(f.rigRoot.position.y)).toBe(true);
+        let moved = f.rigRoot.position.distanceTo(idle.rigRoot.position);
+        f.bones.forEach((b, i) => {
+          expect(Number.isFinite(b.quaternion.x + b.quaternion.w + b.position.x + b.scale.x)).toBe(true);
+          moved += b.quaternion.angleTo(idle.bones[i].quaternion);
+        });
+        if (mode !== 'idle') expect(moved).toBeGreaterThan(0.1);
+      }
+    }
+  });
+
+  it('stretches Quillcoil out flat in charge and lifts it in windup', () => {
+    const idle = loadRig('quillcoil');
+    step(idle, 0.5);
+    const up = loadRig('quillcoil');
+    up.animator.play('windup', 0.9);
+    step(up, 0.7);
+    expect(boneAt(up, 'head').z).toBeLessThan(boneAt(idle, 'head').z - 0.1);
+    const flat = loadRig('quillcoil');
+    flat.animator.play('charge', 0.9);
+    step(flat, 0.5);
+    expect(boneAt(flat, 'head').y).toBeLessThan(boneAt(idle, 'head').y - 0.15);
+    const length = (f: ReturnType<typeof loadRig>): number => boneAt(f, 'coil1').distanceTo(boneAt(f, 'coil12'));
+    expect(length(flat)).toBeGreaterThan(length(idle) * 2);
+  });
+
+  it('folds Foldwing into a boat in sleep, opens the sheet in faint and hides both otherwise', () => {
+    const size = (f: ReturnType<typeof loadRig>, name: string): number => f.bones.find((b) => b.name === name)!.scale.x;
+    for (const [anim, shown] of [
+      ['idle', 'hips'],
+      ['attack1', 'hips'],
+      ['sleep', 'boat'],
+      ['faint', 'sheet'],
+    ] as const) {
+      const f = loadRig('foldwing');
+      if (anim !== 'idle') f.animator.play(anim, anim === 'sleep' ? 10 : 0.8);
+      step(f, anim === 'sleep' ? 2 : 0.78);
+      for (const part of ['hips', 'boat', 'sheet']) {
+        if (part === shown) expect(size(f, part)).toBeGreaterThan(0.95);
+        else expect(size(f, part)).toBeLessThan(0.01);
+      }
+    }
+  });
+
+  it('closes the Reader\u2019s book, slams it down and brings it back', () => {
+    const f = loadRig('reader');
+    step(f, 0.5);
+    const open = f.bones.find((b) => b.name === 'bookL')!.quaternion.clone();
+    f.animator.setReading(1, 1);
+    step(f, 0.2);
+    expect(f.bones.find((b) => b.name === 'bookL')!.quaternion.angleTo(open)).toBeGreaterThan(1);
+    f.animator.setReading(0, 0);
+    step(f, 0.2);
+    const rest = boneAt(f, 'book').y;
+    f.animator.play('attack1', 0.45);
+    step(f, 0.2);
+    expect(boneAt(f, 'book').y).toBeLessThan(rest - 1);
+    step(f, 1);
+    expect(boneAt(f, 'book').y).toBeCloseTo(rest, 0);
+  });
+});
+
+describe('archive lighting and Reader helpers', () => {
+  it('lights the archive from above with moving caustics and restores day', () => {
+    const a = createBodyMaterial({ height: 2 });
+    setCreatureLighting('archive');
+    expect(a.uniforms.uSunColor.value.getHex()).toBe(0xfff0cf);
+    expect(a.uniforms.uSkyFill.value.getHex()).toBe(0x6fd8d4);
+    expect(a.uniforms.uGroundBounce.value.getHex()).toBe(0xffe6bc);
+    expect(a.uniforms.uCaustic.value).toBeGreaterThan(0);
+    for (const mode of ['day', 'cave', 'ember', 'frost', 'forest'] as const) {
+      setCreatureLighting(mode);
+      expect(a.uniforms.uCaustic.value).toBe(0);
+    }
+    setCreatureLighting('day');
+    expect(a.uniforms.uSunColor.value.getHex()).toBe(0xffe2b0);
+  });
+
+  it('passes options on and copes with other creatures', () => {
+    let got: unknown = null;
+    const root = new THREE.Group();
+    const view = {
+      root,
+      height: 5,
+      setReader(opts: unknown) {
+        got = opts;
+      },
+    } as unknown as Parameters<typeof setReader>[0];
+    setReader(view, { eyes01: 1, words: 3 });
+    expect(got).toEqual({ eyes01: 1, words: 3 });
+    const plain = { root, height: 2 } as unknown as Parameters<typeof setReader>[0];
+    expect(() => setReader(plain, { ink01: 1 })).not.toThrow();
+    expect(bookAnchor(plain, new THREE.Vector3()).y).toBeGreaterThan(0);
   });
 });

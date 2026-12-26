@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import type { AnimName } from '../core/contracts.ts';
 import type { CreatureStyle } from './profiles.ts';
+import { PAGE_THICKNESS } from './archiveShape.ts';
+import { archiveAction, archiveBase, archiveRest, hasArchiveBody } from './archivePoses.ts';
 import { forestAction, forestBase, forestGait, forestRest, hasForestBody } from './forestPoses.ts';
 import { WARDEN_BALL_CENTER_Y } from './wardenShape.ts';
 
@@ -104,6 +106,18 @@ export class Animator {
   blight = 0;
   /** The Moonthief's Gaze, 0..1. */
   gaze = 0;
+  /** The Reader's open eyes and closed book, 0..1. */
+  awake = 0;
+  shut = 0;
+  /** The Reader's book is the one bone that also moves. */
+  private readonly bookIdx: number;
+  private readonly bookRest = new THREE.Vector3();
+  private readonly bookShift = new THREE.Vector3();
+  private readonly bookFrom = new THREE.Vector3();
+  /** How far the covers stand apart at the spine, for the thickness of the pages. */
+  bookSpread = 0;
+  private spreadFrom = 0;
+  private spreadNow = 0;
   plantMode: 'soles' | 'mesh' | 'none' = 'soles';
   plantLift = 0;
   private soleBones: { bone: number; localY: number }[] = [];
@@ -237,6 +251,13 @@ export class Animator {
       this.restWorld.push([x, y, z]);
     }
     this.solveSleepTail();
+    if (style === 'crane')
+      for (const name of ['boat', 'sheet']) {
+        const i = this.idx.get(name);
+        if (i !== undefined) bones[i].scale.setScalar(0.0005);
+      }
+    this.bookIdx = this.idx.get('book') ?? -1;
+    if (this.bookIdx >= 0) this.bookRest.copy(bones[this.bookIdx].position);
     const foreIdx = this.idx.get('foreLUpper');
     const hindIdx = this.idx.get('hindLUpper');
     const fy = foreIdx !== undefined ? this.restWorld[foreIdx][1] : 0.45;
@@ -291,6 +312,11 @@ export class Animator {
     this.gaze = clamp01(amount);
   }
 
+  setReading(awake: number, shut: number): void {
+    this.awake = clamp01(awake);
+    this.shut = clamp01(shut);
+  }
+
   setLook(yaw: number, pitch: number, weight: number): void {
     const w = clamp01(weight);
     this.targetLookYaw = clamp(yaw, -0.9, 0.9) * w;
@@ -333,6 +359,8 @@ export class Animator {
       this.startSY[i] = this.bones[i].scale.y;
       this.startSZ[i] = this.bones[i].scale.z;
     }
+    this.spreadFrom = this.spreadNow;
+    if (this.bookIdx >= 0) this.bookFrom.copy(this.bones[this.bookIdx].position);
     this.startPos.copy(this.lastRigPos);
     this.startScale.copy(this.lastRigScale);
     // store current composed quat
@@ -356,7 +384,23 @@ export class Animator {
     this.pz[i] += rz;
   }
 
-  private scaleBone(name: string, s: number): void {
+  /** 0 = open, 1 = covers closed, blending included. */
+  get bookShut(): number {
+    return this.spreadNow / PAGE_THICKNESS;
+  }
+
+  private setBoneX(name: string, x: number): void {
+    const i = this.idx.get(name);
+    if (i !== undefined) this.bones[i].position.x = x;
+  }
+
+  shift(x: number, y: number, z: number): void {
+    this.bookShift.x += x;
+    this.bookShift.y += y;
+    this.bookShift.z += z;
+  }
+
+  scaleBone(name: string, s: number): void {
     const i = this.idx.get(name);
     if (i === undefined) return;
     this.sx[i] = s;
@@ -432,6 +476,8 @@ export class Animator {
     this.rigPos.set(0, 0, 0);
     this.rigEuler.set(0, 0, 0);
     this.rigScale.set(1, 1, 1);
+    this.bookShift.set(0, 0, 0);
+    this.bookSpread = 0;
     this.eyeOpen = 1;
     this.queenShine = 0;
     this.crossEye = 0;
@@ -454,6 +500,11 @@ export class Animator {
   }
 
   private computeBasePose(dt: number): void {
+    if (hasArchiveBody(this.style)) {
+      archiveBase(this, this.style, dt);
+      this.applyLook();
+      return;
+    }
     if (hasForestBody(this.style)) {
       forestBase(this, this.style, dt);
       this.applyLook();
@@ -1021,6 +1072,10 @@ export class Animator {
 
   private sleepPose(a: ActionState): void {
     const t = this.time;
+    if (hasArchiveBody(this.style)) {
+      archiveRest(this, this.style, 'sleep', a.time);
+      return;
+    }
     if (hasForestBody(this.style)) {
       forestRest(this, this.style, 'sleep', a.time);
       return;
@@ -1119,6 +1174,11 @@ export class Animator {
   private sitPose(): void {
     const style = this.style;
     const t = this.time;
+    if (hasArchiveBody(style)) {
+      archiveRest(this, style, 'sit', this.actionTime);
+      this.applyLook();
+      return;
+    }
     if (hasForestBody(style)) {
       forestRest(this, style, 'sit', this.actionTime);
       this.applyLook();
@@ -1366,6 +1426,7 @@ export class Animator {
 
   private computeAction(a: ActionState, dt: number): void {
     const name = a.name;
+    if (archiveAction(this, this.style, name, clamp01(a.time / a.duration), a.time)) return;
     if (forestAction(this, this.style, name, clamp01(a.time / a.duration), a.time)) return;
     if (name === 'windup') {
       const u = clamp01(a.time / Math.max(a.duration, 0.2));
@@ -3452,6 +3513,15 @@ export class Animator {
           lerp(this.startSZ[i], this.sz[i], alpha)
         );
       }
+    }
+
+    if (this.bookIdx >= 0) {
+      const at = this.bones[this.bookIdx].position.copy(this.bookRest).add(this.bookShift);
+      if (alpha < 1) at.lerpVectors(this.bookFrom, at, alpha);
+      this.spreadNow = this.spreadFrom + (this.bookSpread - this.spreadFrom) * Math.min(1, alpha);
+      this.setBoneX('bookL', this.spreadNow);
+      this.setBoneX('leaf', this.spreadNow);
+      this.setBoneX('bookR', -this.spreadNow);
     }
 
     if (alpha >= 1) {

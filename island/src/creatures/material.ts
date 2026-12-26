@@ -21,6 +21,17 @@ float fbm3(vec3 p) {
 }
 `;
 
+/** Thin bright lines where the ripples overhead gather the light; `p` is a place in the world. */
+export const CAUSTIC_GLSL = /* glsl */ `
+float caustic(vec3 p, float t) {
+  vec2 q = (p.xz + p.y * vec2(0.42, -0.36)) * 1.9;
+  float a = sin(q.x * 1.3 + 1.7 * sin(q.y * 0.9 + t * 0.7) + t * 0.5);
+  float b = sin(q.y * 1.5 + 1.6 * sin(q.x * 1.1 - t * 0.6) - t * 0.4);
+  float line = 1.0 - min(1.0, abs(a + b) * 0.9);
+  return line * line * line;
+}
+`;
+
 export const SUN_DIR = new THREE.Vector3(-0.55, 0.78, 0.5).normalize();
 
 /** Per-creature state shared with shared materials through object.userData.creatureState. */
@@ -55,6 +66,13 @@ export interface CreatureRenderState {
   gaze: number;
   flowers: number;
   double: number;
+  /** The Reader: eyes open, book closed, dripping ink, each 0..1, and the lines glowing on the page, 0..4. */
+  readerEyes: number;
+  readerBook: number;
+  readerInk: number;
+  readerWords: number;
+  /** How far the covers have really closed, whatever closed them. Written by the animation. */
+  readerShut: number;
 }
 
 export function makeRenderState(): CreatureRenderState {
@@ -83,6 +101,11 @@ export function makeRenderState(): CreatureRenderState {
     gaze: 0,
     flowers: 0,
     double: 0,
+    readerEyes: 0,
+    readerBook: 0,
+    readerInk: 0,
+    readerWords: 0,
+    readerShut: 0,
   };
 }
 
@@ -103,13 +126,29 @@ export const LIGHT_UNIFORMS = {
   uFaceTint: { value: new THREE.Color() },
   uPropMul: { value: 1 },
   uPropTint: { value: new THREE.Color() },
+  /** Faint moving light from the water above. */
+  uCaustic: { value: 0 },
 };
 
 let currentLighting: CreatureLighting = 'day';
 
 export function setCreatureLighting(mode: CreatureLighting): void {
   currentLighting = mode;
-  if (currentLighting === 'forest') {
+  LIGHT_UNIFORMS.uCaustic.value = mode === 'archive' ? 1 : 0;
+  if (currentLighting === 'archive') {
+    LIGHT_UNIFORMS.uSunDir.value.set(-0.42, 0.84, 0.36).normalize();
+    LIGHT_UNIFORMS.uSunColor.value.setHex(0xfff0cf);
+    LIGHT_UNIFORMS.uSkyFill.value.setHex(0x6fd8d4);
+    LIGHT_UNIFORMS.uGroundBounce.value.setHex(0xffe6bc);
+    LIGHT_UNIFORMS.uRimColor.value.setHex(0xf4ffff);
+    LIGHT_UNIFORMS.uShadeMul.value = 0.93;
+    LIGHT_UNIFORMS.uFillMul.value = 0.24;
+    LIGHT_UNIFORMS.uRimMul.value = 0.8;
+    LIGHT_UNIFORMS.uFaceMul.value = 1;
+    LIGHT_UNIFORMS.uFaceTint.value.setHex(0xfffcf4);
+    LIGHT_UNIFORMS.uPropMul.value = 1.02;
+    LIGHT_UNIFORMS.uPropTint.value.setHex(0xfffaf0);
+  } else if (currentLighting === 'forest') {
     LIGHT_UNIFORMS.uSunDir.value.set(-0.56, 0.76, 0.33).normalize();
     LIGHT_UNIFORMS.uSunColor.value.setHex(0xeef3fa);
     LIGHT_UNIFORMS.uSkyFill.value.setHex(0x9cc4bf);
@@ -249,6 +288,13 @@ void main() {
     vec2 nClip = (projectionMatrix * vec4(nView, 0.0)).xy;
     float nl = length(nClip);
     vec2 dir = nl > 1e-4 ? nClip / nl : vec2(0.0, 1.0);
+#ifdef PAPER
+    // Shapes folded away to nothing leave no ink dot.
+    dir *= smoothstep(0.02, 0.2, length(skinMatrix[0].xyz));
+    // Further back in depth alone, or the widened shell slides over sheets seen at a flat angle.
+    vec4 far = projectionMatrix * vec4(mvPosition.xy, mvPosition.z * 1.022, 1.0);
+    clip.z = far.z / far.w * clip.w;
+#endif
     clip.xy += dir * uWidthPx * 2.0 / uResolution * clip.w;
   }
   gl_Position = clip;
@@ -290,6 +336,9 @@ uniform float uQueenDress;
 uniform float uQueenFreed;
 uniform float uLord;
 uniform float uDouble;
+uniform float uReader;
+uniform float uInk;
+uniform float uCaustic;
 uniform vec3 uOutlineColor;
 uniform vec3 uOutlineGlow;
 
@@ -306,6 +355,7 @@ varying vec2 vSkinUv;
 #endif
 
 ${NOISE_GLSL}
+${CAUSTIC_GLSL}
 
 void main() {
   if (uRoll > 0.001) {
@@ -318,6 +368,11 @@ void main() {
     // The cloak of roots frays into the mist instead of ending in a hem.
     float ragged = fbm3(vBindPos * vec3(4.4, 1.5, 4.4) + vec3(0.0, uTime * 0.16, 0.0));
     if (abs(vBindPos.x) < 1.14 && vBindPos.z < 0.95 && ragged > vBindPos.y * 1.15 + 0.16) discard;
+  }
+  if (uReader > 0.5) {
+    // The hem runs out into ink.
+    float ragged = fbm3(vBindPos * vec3(3.6, 1.1, 3.6) + vec3(0.0, uTime * 0.12, 0.0));
+    if (ragged > vBindPos.y * mix(1.7, 1.0, uInk) + 0.2) discard;
   }
   float edge = 1.0;
   if (uDissolve > 0.001) {
@@ -360,7 +415,7 @@ void main() {
   // Dark furnace armour takes a lighter tint so its plates stay readable.
   bool furnace = uHeatGlow > 0.5;
   bool queen = uQueenDress > 0.5;
-  float tint = uBlight * (furnace ? 0.3 : queen || lord ? 0.0 : 1.0);
+  float tint = uBlight * (furnace ? 0.3 : queen || lord || uReader > 0.5 ? 0.0 : 1.0);
   float queenBody = 1.0;
   float queenPale = 0.0;
 
@@ -395,6 +450,18 @@ void main() {
     vec3 sick = mix(vec3(lum), base, 0.4) * vec3(1.12, 0.62, 0.98) + vec3(0.09, 0.0, 0.07);
     base = mix(base, sick, clamp(tint, 0.0, 1.0));
     if (uCracks > 0.5) base = mix(base, mix(vec3(0.06, 0.03, 0.17), base * vec3(0.5, 0.3, 0.62), 0.45), clamp(tint, 0.0, 1.0));
+  }
+
+  if (uReader > 0.5) {
+    float reach = mix(0.34, 1.45, uInk);
+    float drip = vnoise(vec3(vBindPos.x * 5.5, vBindPos.y * 0.55 + uTime * 0.28, vBindPos.z * 5.5));
+    float wet = smoothstep(0.0, 0.05, reach * (0.45 + drip) - vBindPos.y);
+    // Runs of ink from the edges of the book, from cuffs and hood.
+    float run = smoothstep(0.64, 0.7, vnoise(vec3(vBindPos.x * 7.0, vBindPos.y * 0.8 + uTime * 0.3, vBindPos.z * 7.0) + 9.0));
+    bool hand = vColor.g > 0.6 && vColor.r < 0.3;
+    wet = max(wet, run * uInk * 0.92 * (hand ? 0.0 : 1.0) * (1.0 - smoothstep(3.3, 4.5, vBindPos.y)) * (1.0 - smoothstep(0.1, 0.35, base.r) * step(2.2, vBindPos.y) * step(0.45, base.g)));
+    base = mix(base, base * vec3(0.56, 0.56, 0.74), uInk * (hand ? 0.0 : 0.75));
+    base = mix(base, vec3(0.012, 0.014, 0.05), wet);
   }
 
   // guardian blight: glowing violet cracks crawling over the body
@@ -445,6 +512,8 @@ void main() {
   vec3 fill = mix(uGroundBounce, uSkyFill, clamp(0.5 + 0.5 * N.y, 0.0, 1.0));
   col += base * fill * uFillMul;
 
+  if (uCaustic > 0.001) col += base * uSunColor * caustic(vWorldPos, uTime) * smoothstep(0.0, 0.7, N.y) * 0.3 * uCaustic;
+
   float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.6);
   float sunSide = smoothstep(-0.25, 0.55, dot(N, normalize(L + vec3(0.0, 0.25, 0.0))));
   float rim = fres * (0.2 + 0.55 * sunSide) * uRimMul;
@@ -482,6 +551,13 @@ void main() {
     col = mix(col, hcol * hbright * hpulse, emberMask);
   }
 
+  if (uReader > 0.5 && vColor.g > 0.6 && vColor.r < 0.3) {
+    // Hands of light: brightest at their edges, as if one could see into them.
+    float inward = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 1.5);
+    vec3 sea = mix(vec3(0.07, 0.42, 0.42), vec3(0.5, 1.0, 0.86), 0.3 + 0.7 * inward);
+    col = mix(col, sea * (1.0 + 0.08 * sin(uTime * 1.7 + vBindPos.y * 5.0)), 0.78);
+  }
+
   if (uDissolve > 0.001) {
     float e = 1.0 - edge;
     col += uDissolveColor * e * 3.2;
@@ -510,6 +586,9 @@ export interface BodyMaterialOpts {
   heatGlow?: boolean;
   queen?: boolean;
   lord?: boolean;
+  reader?: boolean;
+  /** Built of thin flat sheets. */
+  paper?: boolean;
   /** Painted skin: colour, with glow in alpha. */
   skin?: THREE.Texture;
   outlinePx?: number;
@@ -541,6 +620,9 @@ export function createBodyMaterial(opts: BodyMaterialOpts): THREE.ShaderMaterial
     uQueenFreed: { value: 0 },
     uLord: { value: opts.lord ? 1 : 0 },
     uDouble: { value: 0 },
+    uReader: { value: opts.reader ? 1 : 0 },
+    uInk: { value: 0 },
+    uCaustic: LIGHT_UNIFORMS.uCaustic,
     uRoll: { value: 0 },
     uWidthPx: { value: opts.outlinePx ?? 2.5 },
     uResolution: { value: new THREE.Vector2(1280, 720) },
@@ -549,7 +631,7 @@ export function createBodyMaterial(opts: BodyMaterialOpts): THREE.ShaderMaterial
   };
   const mat = new THREE.ShaderMaterial({
     uniforms,
-    defines: opts.skin ? { PAINTED: 1 } : {},
+    defines: opts.skin ? (opts.paper ? { PAINTED: 1, PAPER: 1 } : { PAINTED: 1 }) : {},
     vertexShader: BODY_VERTEX,
     fragmentShader: BODY_FRAGMENT,
     fog: true,
@@ -565,6 +647,7 @@ export function createBodyMaterial(opts: BodyMaterialOpts): THREE.ShaderMaterial
     u.uHeat.value = st.heat;
     u.uQueenFreed.value = st.queenFreed;
     u.uDouble.value = st.double;
+    u.uInk.value = st.readerInk;
     (u.uOutlineColor.value as THREE.Color).copy(st.outlineColor);
     (u.uResolution.value as THREE.Vector2).set(Math.max(1, st.viewW), Math.max(1, st.viewH));
   });

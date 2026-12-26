@@ -11,6 +11,9 @@ export interface PoseRig {
   turn: number;
   blight: number;
   gaze: number;
+  /** The Reader: eyes open and book closed, 0..1. */
+  awake: number;
+  shut: number;
   gaitPhase: number;
   wingPhase: number;
   eyeOpen: number;
@@ -22,6 +25,10 @@ export interface PoseRig {
   rigScale: THREE.Vector3;
   rot(name: string, rx: number, ry: number, rz: number): void;
   rotIdx(i: number, rx: number, ry: number, rz: number): void;
+  scaleBone(name: string, s: number): void;
+  /** Moves the Reader's book away from its place. */
+  bookSpread: number;
+  shift(x: number, y: number, z: number): void;
 }
 
 const TAU = Math.PI * 2;

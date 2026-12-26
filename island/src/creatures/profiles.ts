@@ -6,6 +6,8 @@ import type { TitanSeam } from './titanShape.ts';
 import type { EyeLook } from './forestArt.ts';
 import { FOREST_PROFILES } from './forestProfiles.ts';
 import type { ForestId } from './forestProfiles.ts';
+import { ARCHIVE_PROFILES } from './archiveProfiles.ts';
+import type { ArchiveId } from './archiveProfiles.ts';
 import {
   WARDEN_BALL_CENTER_Y,
   WARDEN_BALL_RADIUS,
@@ -68,7 +70,11 @@ export type CreatureStyle =
   | 'cat'
   | 'moth'
   | 'wolf'
-  | 'lord';
+  | 'lord'
+  | 'serpent'
+  | 'golem'
+  | 'crane'
+  | 'keeper';
 
 export interface PendantSpec {
   bone: string;
@@ -247,7 +253,7 @@ function rotVecP(q: Quat, v: Vec3): Vec3 {
   ];
 }
 
-const BASE_PROFILES: Record<Exclude<CreatureId, ForestId>, CreatureProfile> = {
+const BASE_PROFILES: Record<Exclude<CreatureId, ForestId | ArchiveId>, CreatureProfile> = {
   cinderKit: {
     id: 'cinderKit',
     height: 1.5,
@@ -2201,4 +2207,8 @@ const BASE_PROFILES: Record<Exclude<CreatureId, ForestId>, CreatureProfile> = {
   },
 };
 
-export const PROFILES: Record<CreatureId, CreatureProfile> = { ...BASE_PROFILES, ...FOREST_PROFILES };
+export const PROFILES: Record<CreatureId, CreatureProfile> = {
+  ...BASE_PROFILES,
+  ...FOREST_PROFILES,
+  ...ARCHIVE_PROFILES,
+};
