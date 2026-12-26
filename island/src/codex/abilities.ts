@@ -701,18 +701,20 @@ export const ABILITIES: Record<AbilityId, Entry> = {
     facts: [
       fact('Damage', R.flourish.damage, 'damage'),
       fact('Length', R.flourish.distance, 'm'),
-      fact('Radius', R.flourish.radius, 'm'),
+      fact('Untouchable', R.flourish.invuln, 's'),
+      fact('Ink', R.flourish.inkDamage, 'damage', every(R.flourish.inkTick)),
+      fact('Ink stays', R.flourish.inkTime, 's', `and slows by ${percent(R.flourish.slow)}%`),
     ],
     diagram: dash(
       R.flourish.distance,
       R.flourish.radius,
-      `A glide of ${say(R.flourish.distance)} m that strikes ${say(R.flourish.radius)} m around its end.`
+      `An S of ${say(R.flourish.distance)} m that strikes ${say(R.flourish.radius)} m to each side.`
     ),
     anim: play('leap', 0.7),
   },
   rewrite: {
     detail:
-      'It hits as water, whatever it was before, and your friend can still use the real one. Some abilities belong to one familiar alone and cannot be copied.',
+      'It hits as water, whatever it was before, and your friend can still use the real one. Some abilities belong to one familiar alone: those are skipped. With nothing to repeat it writes a Flourish.',
     facts: [fact('Strength', percent(R.rewrite.power), '%', 'of the ability it repeats')],
     diagram: around(1.2, 'help', 'It looks like the ability it repeats, written in ink.', foe(0.5, 3)),
     anim: play('cast', 0.8),
@@ -720,27 +722,29 @@ export const ABILITIES: Record<AbilityId, Entry> = {
   wardStone: {
     detail: 'Put it down where you want to stand, then stay there and swing.',
     facts: [
-      fact('Damage', R.wardStone.damage, 'damage'),
       fact('Less damage taken', percent(R.wardStone.guard), '%', `inside, for ${say(R.wardStone.duration)} s`),
+      fact('Burning', R.wardStone.burnDps, 'damage', 'a second to foes inside'),
+      fact('Reach', R.wardStone.range, 'm'),
       fact('Radius', R.wardStone.radius, 'm'),
     ],
-    diagram: around(
+    diagram: landsAt(
+      R.wardStone.range,
       R.wardStone.radius,
       'help',
-      `A rune that covers ${say(R.wardStone.radius)} m around the spot where you stood.`,
-      foe(0.8, 2.2)
+      `A rune up to ${say(R.wardStone.range)} m away that covers ${say(R.wardStone.radius)} m around it.`
     ),
     anim: play('cast', 0.9),
   },
   tabletToss: {
     detail: 'Throw it into a crowd. With nobody else near, it has nowhere to leap.',
     facts: [
-      fact('Damage', R.tabletToss.damage, 'damage'),
-      fact('Leaps between', R.tabletToss.targets, 'count', 'enemies'),
+      fact('Damage', R.tabletToss.damage, 'damage', 'once to each enemy'),
+      fact('Leaps between', R.tabletToss.targets, 'count', `enemies up to ${say(R.tabletToss.leap)} m apart`),
       fact('Reach', R.tabletToss.range, 'm'),
+      fact('Ready sooner', R.tabletToss.refund, 's', 'for every enemy after the first'),
     ],
     diagram: draw(
-      `A tablet that flies up to ${say(R.tabletToss.range)} m and leaps on from there.`,
+      `A tablet that flies up to ${say(R.tabletToss.range)} m, leaps on from there and comes back.`,
       foe(0.4, 4),
       foe(-1.6, 5.6),
       foe(0.6, 7.2),
@@ -752,7 +756,7 @@ export const ABILITIES: Record<AbilityId, Entry> = {
   thousandCranes: {
     detail: 'They fly with you, so go where it is crowded.',
     facts: [
-      fact('Damage', R.thousandCranes.damage, 'damage'),
+      fact('Damage', R.thousandCranes.damage, 'damage', every(R.thousandCranes.interval)),
       fact('Cranes', R.thousandCranes.cranes, 'count'),
       fact('Lasts', R.thousandCranes.duration, 's'),
       fact('Radius', R.thousandCranes.radius, 'm'),
@@ -768,8 +772,9 @@ export const ABILITIES: Record<AbilityId, Entry> = {
   foldAway: {
     detail: 'Nothing can touch a sheet of paper from the side. The gust shoves them off as you unfold.',
     facts: [
-      fact('Untouchable', R.foldAway.duration, 's'),
+      fact('Untouchable', R.foldAway.duration, 's', `and ${more(R.foldAway.speedMul)}% faster`),
       fact('Damage', R.foldAway.damage, 'damage'),
+      fact('Shoves', R.foldAway.push, 'm'),
       fact('Radius', R.foldAway.radius, 'm'),
     ],
     diagram: around(

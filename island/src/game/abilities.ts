@@ -7,7 +7,7 @@ import { setAnim } from './entities.ts';
 import { TUNING } from './tuning.ts';
 import type { AbilityId } from './tuning.ts';
 import { cancelEnemyAttack, damageEnemy, sfx } from './combat.ts';
-import { dirTowardTarget, leapLanding } from './targeting.ts';
+import { dirTowardTarget, leapLanding, pickFacingTarget } from './targeting.ts';
 import type { AimPoint } from './targeting.ts';
 import { clamp, dist, elementBurst, lerp, yawFromDir } from './util.ts';
 import {
@@ -66,6 +66,7 @@ import {
   castTabletToss,
   castThousandCranes,
   castWardStone,
+  updateFlourish,
 } from './archive/kits.ts';
 import { archiveKitBotUse } from './archive/bot-kits.ts';
 
@@ -1406,6 +1407,7 @@ const flourish: AbilityDef = {
   usefulRange: ARCHIVE_KITS.flourish.usefulRange,
   icon: 'wave',
   cast: castFlourish,
+  update: updateFlourish,
   botUse: (ctx) => archiveKitBotUse('flourish', ctx),
 };
 
@@ -1431,12 +1433,23 @@ export function repeatAbility(
   return done;
 }
 
+/** What Rewrite would repeat now; also for its icon in the HUD. */
+export function rewriteSource(game: Game): AbilityDef {
+  const last = game.lastAbility ? ABILITY_DEFS[game.lastAbility.id] : null;
+  return last?.rewritable ? last : flourish;
+}
+
+/** How far a cast of this ability looks for a target; Rewrite aims like the ability it repeats. */
+export function aimRange(game: Game, def: AbilityDef): number {
+  return def === rewrite ? rewriteSource(game).usefulRange : def.usefulRange;
+}
+
 function castRewrite(game: Game, hero: HeroState, ctx: AbilityCastCtx): boolean {
   const cfg = ARCHIVE_KITS.rewrite;
-  const last = game.lastAbility;
-  const known = last && last.heroIndex !== hero.index ? ABILITY_DEFS[last.id] : null;
-  if (!repeatAbility(game, hero, known?.rewritable ? known : flourish, ctx, cfg.power)) return false;
+  if (!repeatAbility(game, hero, rewriteSource(game), ctx, cfg.power)) return false;
   hero.cooldowns.e = cfg.cooldown;
+  const y = game.world.heightAt(hero.x, hero.z) + 0.6;
+  game.vfx.burst('inkSplash', game.tmpVec.set(hero.x, y, hero.z), { radius: 1.1 });
   return true;
 }
 
@@ -1448,7 +1461,7 @@ const rewrite: AbilityDef = {
   usefulRange: ARCHIVE_KITS.rewrite.usefulRange,
   icon: 'quill',
   cast: castRewrite,
-  botUse: (ctx) => archiveKitBotUse('rewrite', ctx),
+  botUse: (ctx) => !!rewriteSource(ctx.game).botUse?.(ctx),
 };
 
 const wardStone: AbilityDef = {
@@ -1458,7 +1471,11 @@ const wardStone: AbilityDef = {
   cooldown: ARCHIVE_KITS.wardStone.cooldown,
   usefulRange: ARCHIVE_KITS.wardStone.usefulRange,
   icon: 'shield',
-  cast: castWardStone,
+  rewritable: true,
+  cast(game, hero, ctx) {
+    const cfg = ARCHIVE_KITS.wardStone;
+    return castWardStone(game, hero, ctx, castPoint(game, hero, ctx, cfg.range, cfg.ahead));
+  },
   botUse: (ctx) => archiveKitBotUse('wardStone', ctx),
 };
 
@@ -1469,7 +1486,13 @@ const tabletToss: AbilityDef = {
   cooldown: ARCHIVE_KITS.tabletToss.cooldown,
   usefulRange: ARCHIVE_KITS.tabletToss.usefulRange,
   icon: 'geode',
-  cast: castTabletToss,
+  rewritable: true,
+  cast(game, hero, ctx) {
+    const cfg = ARCHIVE_KITS.tabletToss;
+    const yaw = yawFromDir(ctx.aimX, ctx.aimZ);
+    ctx.target ??= pickFacingTarget(game.enemies, hero.x, hero.z, yaw, cfg.aimCone, cfg.range);
+    return castTabletToss(game, hero, ctx, castPoint(game, hero, ctx, cfg.range, cfg.ahead));
+  },
   botUse: (ctx) => archiveKitBotUse('tabletToss', ctx),
 };
 
@@ -1480,6 +1503,7 @@ const thousandCranes: AbilityDef = {
   cooldown: ARCHIVE_KITS.thousandCranes.cooldown,
   usefulRange: ARCHIVE_KITS.thousandCranes.usefulRange,
   icon: 'feather',
+  rewritable: true,
   cast: castThousandCranes,
   botUse: (ctx) => archiveKitBotUse('thousandCranes', ctx),
 };
@@ -1491,6 +1515,7 @@ const foldAway: AbilityDef = {
   cooldown: ARCHIVE_KITS.foldAway.cooldown,
   usefulRange: ARCHIVE_KITS.foldAway.usefulRange,
   icon: 'blink',
+  rewritable: true,
   cast: castFoldAway,
   botUse: (ctx) => archiveKitBotUse('foldAway', ctx),
 };
