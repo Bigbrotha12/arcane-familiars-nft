@@ -128,6 +128,12 @@ export interface WorldView {
   setIsletBloom(islet: number, amount: number): void;
   /** Wind across the stage for snow, flags and plants: a unit direction, strength 0..1. Only stages with weather have it. */
   setWind?(dirX: number, dirZ: number, strength: number): void;
+  /** 0 = no moon in the sky, 1 = full moon and silver light. Only the forest has it. */
+  setMoon?(amount: number): void;
+  /** Water over an islet's floor: 0 = dry, 1 = ankle-deep. Only the archive has it. */
+  setTide?(islet: number, level: number): void;
+  /** The sun reaches the bottom of the sea, at the end of the journey. Only the archive has it. */
+  setDawn?(amount: number): void;
   update(dt: number, focus: Vector3): void;
 }
 
