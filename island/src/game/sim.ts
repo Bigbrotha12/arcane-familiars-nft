@@ -1,3 +1,5 @@
+import { clearBlows, updateBlows } from './charged-attacks.ts';
+import type { Blow } from './charged-attacks.ts';
 import { Vector3 } from 'three';
 import { ELEMENT_COLOR } from '../core/contracts.ts';
 import type { Bonds, DeniedCounts } from '../core/contracts.ts';
@@ -222,6 +224,8 @@ export class Game {
   /** How long the attack button has been down. */
   attackHoldT = 0;
   chargeHum = false;
+  /** Parts of charged attacks still on their way. */
+  blows: Blow[] = [];
   readonly castPower = new Map<number, number>();
   /** Strength of the combos a cast sets off, by castId; full strength for a cast that is not in here. */
   private readonly castCombo = new Map<number, number>();
@@ -327,6 +331,7 @@ export class Game {
     clearFrostKitState(this);
     clearForestKitState(this);
     clearArchiveKitState(this);
+    clearBlows(this);
     resetSenses(this);
     this.activeIndex = 0;
     this.assists = [];
@@ -430,6 +435,7 @@ export class Game {
     clearFrostKitState(this);
     clearForestKitState(this);
     clearArchiveKitState(this);
+    clearBlows(this);
     resetSenses(this);
     if (this.abilityTelegraph) {
       this.abilityTelegraph.destroy();
@@ -1167,6 +1173,7 @@ export class Game {
       clearFrostKitState(this);
       clearForestKitState(this);
       clearArchiveKitState(this);
+      clearBlows(this);
       this.endAbilityTelegraph();
       resetSenses(this);
       return;
@@ -1235,6 +1242,7 @@ export class Game {
     frostKitStep(this, dt);
     forestKitStep(this, dt);
     archiveKitStep(this, dt);
+    updateBlows(this, dt);
     this.director.update(this, dt);
     updateEnemies(this, dt);
     updateAssists(this, dt);
@@ -1263,6 +1271,7 @@ export class Game {
       clearFrostKitState(this);
       clearForestKitState(this);
       clearArchiveKitState(this);
+      clearBlows(this);
       this.endAbilityTelegraph();
       resetSenses(this);
       return;

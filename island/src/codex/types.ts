@@ -110,7 +110,7 @@ export interface FamiliarPage {
   /** Seconds until a spent dodge is back. */
   dodgeBack: number;
   attack: AttackPage;
-  charged: ChargedPage | null;
+  charged: ChargedPage;
   abilities: readonly [AbilityPage, AbilityPage];
   ally: AllyPage | null;
   wild: WildPage | null;

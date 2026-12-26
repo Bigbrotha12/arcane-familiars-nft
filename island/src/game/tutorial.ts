@@ -3,7 +3,7 @@ import type { TelegraphView, TutorialStepId, TutorialView } from '../core/contra
 import type { EnemyState } from './entities.ts';
 import { setAnim } from './entities.ts';
 import type { Game } from './sim.ts';
-import { PLAYABLES, TUNING } from './tuning.ts';
+import { TUNING } from './tuning.ts';
 import { dist, yawFromDir } from './util.ts';
 
 export interface TutorialHooks {
@@ -73,7 +73,7 @@ export class Tutorial {
       if (!this.active || this.done || e !== this.training) return;
       const step = this.steps[this.stepIndex];
       if (step === 'attack') {
-        // The last tick of the lesson is a charged attack, for a team that has one.
+        // The last tick of the lesson is a charged attack.
         const cap = this.wantsCharge() && source !== 'charged' ? TUTORIAL_GOALS.attack - 1 : TUTORIAL_GOALS.attack;
         this.progress = Math.max(this.progress, Math.min(cap, this.progress + 1));
       } else if (step === 'react' && source !== 'swap') this.struck = true;
@@ -167,7 +167,7 @@ export class Tutorial {
   }
 
   private wantsCharge(): boolean {
-    return this.game.frame.hold !== 'chain' && !!PLAYABLES[this.game.activeHero().id].charged;
+    return this.game.frame.hold !== 'chain';
   }
 
   private goal(): number {

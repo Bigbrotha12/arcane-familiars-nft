@@ -40,7 +40,7 @@ function Ability({ ability }: { ability: AbilityPage }): JSX.Element {
   );
 }
 
-function Charged({ charged }: { charged: NonNullable<FamiliarPage['charged']> }): JSX.Element {
+function Charged({ charged }: { charged: FamiliarPage['charged'] }): JSX.Element {
   return (
     <section className="cx-leaf cx-ability">
       <header>
@@ -222,26 +222,20 @@ function FamiliarSpread({ page }: { page: FamiliarPage }): JSX.Element {
       </div>
       <div className="cx-opening">
         <Attack page={page} />
-        {page.charged ? <Charged charged={page.charged} /> : <Ability ability={page.abilities[0]} />}
+        <Charged charged={page.charged} />
       </div>
-      {page.charged && (
-        <div className="cx-opening">
-          <Ability ability={page.abilities[0]} />
-          <Ability ability={page.abilities[1]} />
-        </div>
-      )}
       <div className="cx-opening">
-        {!page.charged && <Ability ability={page.abilities[1]} />}
+        <Ability ability={page.abilities[0]} />
+        <Ability ability={page.abilities[1]} />
+      </div>
+      <div className="cx-opening">
         <div className="cx-leaf">
           <Partners page={page} />
           <Bench page={page} />
-          {!page.charged && <Bond page={page} />}
         </div>
-        {page.charged && (
-          <div className="cx-leaf">
-            <Bond page={page} />
-          </div>
-        )}
+        <div className="cx-leaf">
+          <Bond page={page} />
+        </div>
       </div>
       {page.wild && page.ally && (
         <div className="cx-opening">

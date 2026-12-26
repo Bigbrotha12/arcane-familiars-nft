@@ -126,7 +126,7 @@ export const TAME_AGAIN =
 export const TAME_AGAIN_TOUCH = 'Now weaken this one until its bar turns golden, then hold Tame';
 
 export const CHARGE_NEXT = (key: string): string =>
-  `Now hold ${key}. When your familiar glows, let go for its charged attack. It can take a hit while charging, but not a second one.`;
+  `Now hold ${key}. When your familiar glows, let go for its charged attack. It can take one hit while charging, the heavy ones more.`;
 export const CHARGE_NEXT_TOUCH = 'Now hold Attack until your familiar glows, then let go';
 
 /** What to do in the react lesson, with the pairs that are still missing. */

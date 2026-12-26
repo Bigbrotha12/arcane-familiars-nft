@@ -2,13 +2,15 @@ import { describe, expect, it } from 'vitest';
 import type { PlayableId } from '../../core/contracts.ts';
 import { damageHero } from '../combat.ts';
 import type { EnemyState, InputFrame } from '../entities.ts';
-import { FIXED_DT, HEROES, TUNING } from '../tuning.ts';
+import { CHARGED, FIXED_DT, HEROES, TUNING } from '../tuning.ts';
 import { makeGame, spawnDummyAt, step } from './helpers.ts';
 
-const CHARGERS = (Object.keys(HEROES) as PlayableId[]).filter((id) => HEROES[id].charged);
+const CHARGERS = Object.keys(HEROES) as PlayableId[];
+/** Long enough for every part of the slowest one to land. */
+const LANDS = 1.2;
 
 function arena(id: PlayableId, distance: number, hold: InputFrame['hold'] = 'charge') {
-  const h = makeGame(5, 0, [id, 'fernhop']);
+  const h = makeGame(5, 0, [id, id === 'fernhop' ? 'cinderKit' : 'fernhop']);
   const hero = h.game.activeHero();
   const foe = spawnDummyAt(
     h,
@@ -38,13 +40,9 @@ function release(h: ReturnType<typeof makeGame>, seconds = 0.5): void {
 }
 
 const charged = (h: ReturnType<typeof makeGame>): number => h.game.stats.damageBySource.charged ?? 0;
-const hold = (id: PlayableId): number => HEROES[id].charged!.time + 0.6;
+const hold = (id: PlayableId): number => HEROES[id].charged.time + 0.6;
 
 describe('charged attacks', () => {
-  it('belong to the three starters', () => {
-    expect(CHARGERS.sort()).toEqual(['cinderKit', 'cometPup', 'rippleDrake']);
-  });
-
   it.each(CHARGERS)('%s strikes at once, charges while held and lets go once ready', (id) => {
     const { h, hero } = arena(id, 1.8);
     press(h, 0.15);
@@ -53,11 +51,20 @@ describe('charged attacks', () => {
     step(h.game, hold(id));
     expect(hero.charged).toBe(true);
     expect(charged(h)).toBe(0);
-    release(h);
+    release(h, LANDS);
     expect(hero.charging).toBe(false);
-    expect(charged(h)).toBeCloseTo(HEROES[id].charged!.damage, 5);
+    const { damage } = HEROES[id].charged;
+    const dealt = charged(h);
+    if (id === 'zephyrPip') {
+      // The outermost feathers may miss.
+      expect(dealt).toBeGreaterThanOrEqual(damage / 2);
+      expect(dealt).toBeLessThanOrEqual(damage);
+    } else {
+      expect(dealt).toBeCloseTo(damage + (id === 'foxfire' ? CHARGED.foxfire.passing : 0), 5);
+    }
     step(h.game, 2);
-    expect(charged(h)).toBeCloseTo(HEROES[id].charged!.damage, 5);
+    expect(charged(h)).toBe(dealt);
+    expect(h.game.blows).toHaveLength(0);
   });
 
   it.each(CHARGERS)('%s gets nothing for letting go early', (id) => {
@@ -90,13 +97,13 @@ describe('charged attacks', () => {
     };
     for (let round = 0; round < 2; round++) {
       press(h, 0.5);
-      for (let i = 0; i < HEROES[id].charged!.grit; i++) {
+      for (let i = 0; i < HEROES[id].charged.grit; i++) {
         hit();
         expect(hero.charging).toBe(true);
         expect(hero.anim.name).toBe('windup');
       }
       if (round === 0) {
-        step(h.game, HEROES[id].charged!.time);
+        step(h.game, HEROES[id].charged.time);
         release(h, 1);
         expect(charged(h)).toBeGreaterThan(0);
       } else {
@@ -218,20 +225,6 @@ describe('charged attacks', () => {
     }
   });
 
-  it('keeps a held attack striking for everyone without one', () => {
-    const { h, hero } = arena('fernhop', 1.5);
-    let casts = 0;
-    let last = 0;
-    press(h, 0);
-    for (let t = 0; t < 2; t += FIXED_DT) {
-      h.game.stepFixed(FIXED_DT);
-      expect(hero.charging).toBe(false);
-      if (hero.attackCastId !== last) casts++;
-      last = hero.attackCastId;
-    }
-    expect(casts).toBeGreaterThan(4);
-  });
-
   it('staggers ordinary foes and never a guardian', () => {
     const { h, foe } = arena('cometPup', 2);
     foe.stunT = 0;
@@ -248,6 +241,80 @@ describe('charged attacks', () => {
     press(h, 1.4);
     release(h, FIXED_DT);
     expect(foe.state).toBe('stunned');
+  });
+
+  it('takes more hits the heavier the familiar', () => {
+    const grit = (n: number) => CHARGERS.filter((id) => HEROES[id].charged.grit === n).sort();
+    expect(grit(2)).toEqual(['basaltusk', 'briarfang', 'driftshell', 'honeyguard']);
+    expect(grit(3)).toEqual(['glyphstone', 'mammoss']);
+    expect(grit(1)).toHaveLength(CHARGERS.length - 6);
+  });
+
+  it.each(CHARGERS)('%s goes off with nobody near, and leaves nothing behind', (id) => {
+    const { h, hero } = arena(id, 5);
+    h.game.enemies.length = 0;
+    press(h, hold(id));
+    h.frame.attackHeld = false;
+    step(h.game, FIXED_DT);
+    expect(hero.charging).toBe(false);
+    step(h.game, 2);
+    expect(h.game.blows).toHaveLength(0);
+    expect(h.vfx.stats.activeTelegraphs).toBe(0);
+    expect(hero.y).toBe(0);
+    expect(hero.leapDur).toBe(0);
+  });
+
+  /** Lets one attack go and gives back what it did to the foe `after` seconds. */
+  const strikeWith = (id: PlayableId, distance: number, after = 1) => {
+    const a = arena(id, distance);
+    a.foe.carryImmune = false;
+    press(a.h, hold(id));
+    const from = { x: a.foe.x, z: a.foe.z, hero: { x: a.hero.x, z: a.hero.z } };
+    release(a.h, after);
+    const gap = Math.hypot(a.foe.x - from.hero.x, a.foe.z - from.hero.z);
+    return { ...a, gap, before: Math.hypot(from.x - from.hero.x, from.z - from.hero.z) };
+  };
+
+  it('drags in, throws back, or goes round to the other side', () => {
+    const tow = strikeWith('driftshell', 4.2);
+    expect(tow.gap).toBeLessThan(tow.before - 1.5);
+    expect(tow.gap).toBeGreaterThan(0.9);
+    const stomp = strikeWith('mammoss', 2.5);
+    expect(stomp.gap).toBeGreaterThan(stomp.before + 1);
+    for (const id of ['duskpaw', 'glinthare'] as const) {
+      const { h, hero, foe } = arena(id, 4);
+      const start = { x: hero.x, z: hero.z };
+      press(h, hold(id));
+      Object.assign(start, { x: hero.x, z: hero.z });
+      release(h, 0.4);
+      const along = (hero.x - foe.x) * (foe.x - start.x) + (hero.z - foe.z) * (foe.z - start.z);
+      expect(along, id).toBeGreaterThan(0);
+      expect(charged(h), id).toBeGreaterThan(0);
+    }
+  });
+
+  it('slows, blinds or holds the foes it says it does', () => {
+    for (const id of ['honeyguard', 'pingwing', 'lunadust', 'briarfang', 'quillcoil'] as const) {
+      const { foe } = strikeWith(id, 2, 0.75);
+      expect(foe.slowT, id).toBeGreaterThan(0);
+      expect(foe.slowFactor, id).toBeLessThan(1);
+    }
+    expect(strikeWith('kettletoad', 2, 0.2).foe.missT).toBeGreaterThan(2);
+    const held = arena('fernhop', 3);
+    press(held.h, hold('fernhop'));
+    held.foe.stunT = 0;
+    held.foe.rootImmune = false;
+    release(held.h, CHARGED.fernhop.airtime + 0.1);
+    expect(held.foe.stunT).toBeGreaterThan(TUNING.charge.stagger);
+  });
+
+  it('is cleared away with the run', () => {
+    const { h } = arena('foldwing', 3);
+    press(h, hold('foldwing'));
+    release(h, 0.1);
+    expect(h.game.blows.length).toBeGreaterThan(0);
+    h.game.resetRun(3);
+    expect(h.game.blows).toHaveLength(0);
   });
 
   it('reaches as far as it says', () => {
@@ -286,7 +353,7 @@ describe('charged attacks', () => {
         const spot = { x: foe.x, z: foe.z };
         for (let t = 0; t < 20;) {
           if (charge) {
-            const span = TUNING.charge.tap + HEROES[id].charged!.time + 0.08;
+            const span = TUNING.charge.tap + HEROES[id].charged.time + 0.08;
             press(h, span);
             release(h, 0.45);
             t += span + 0.45;
@@ -300,7 +367,9 @@ describe('charged attacks', () => {
         return (from - foe.hp) / 20;
       };
       const [tap, hold] = [dps(false), dps(true)];
-      expect(hold / tap, `${id} ${hold.toFixed(1)} vs ${tap.toFixed(1)}`).toBeLessThan(1.15);
+      // The heavy ones charge for longer and risk more; they get more for it.
+      const most = [1.3, 1.45, 1.7][HEROES[id].charged.grit - 1]!;
+      expect(hold / tap, `${id} ${hold.toFixed(1)} vs ${tap.toFixed(1)}`).toBeLessThan(most);
       expect(hold / tap, `${id} ${hold.toFixed(1)} vs ${tap.toFixed(1)}`).toBeGreaterThan(0.7);
     }
   });

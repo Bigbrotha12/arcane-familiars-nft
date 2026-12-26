@@ -263,6 +263,7 @@ describe('frost kit visuals', () => {
     const game = {
       mode: 'playing',
       heroes: [hero],
+      blows: [],
       enemies: [
         makeEnemy(4, 'mammoss', {
           state: 'charge',

@@ -262,6 +262,7 @@ export const ABILITIES: Record<AbilityId, Entry> = {
     facts: [
       fact('Damage taken', percent(T.royalGuard.damageMul), '%', 'of the usual'),
       fact('Lasts', T.royalGuard.duration, 's'),
+      fact('Steadies a charge', TUNING.charge.guardGrit, 'count', 'more hit before it breaks'),
       fact('Draws from', T.royalGuard.radius, 'm', 'around you'),
     ],
     diagram: around(
@@ -444,6 +445,7 @@ export const ABILITIES: Record<AbilityId, Entry> = {
     facts: [
       fact('Damage taken', percent(E.basaltHide.damageMul), '%', 'of the usual'),
       fact('Lasts', E.basaltHide.duration, 's'),
+      fact('Steadies a charge', TUNING.charge.guardGrit, 'count', 'more hit before it breaks'),
       fact('Shockwave', E.basaltHide.damage, 'damage'),
       fact('Radius', E.basaltHide.radius, 'm'),
     ],
@@ -590,7 +592,8 @@ export const ABILITIES: Record<AbilityId, Entry> = {
     anim: play('cast', 0.8),
   },
   woollyHuddle: {
-    detail: 'Stay in to the end: swap out early and there is no heal. Nothing can push or slow you meanwhile.',
+    detail:
+      'Stay in to the end: swap out early and there is no heal. Nothing can push or slow you meanwhile, and a hit the wool soaks up never breaks a charged attack.',
     facts: [
       fact('Shield', F.woollyHuddle.shield, 'health', 'worth of damage'),
       fact('Lasts', F.woollyHuddle.duration, 's'),
