@@ -193,7 +193,7 @@ export const ARCHIVE: StageDef & { echoSpot: { x: number; z: number } } = {
   enemyHpMul: 1.1,
   boss: READER,
   crystals: { kind: 'pickup', perIslet: TUNING.crystals.perIslet },
-  startGateText: 'Light the three plates: the door is waiting for a word',
+  startGateText: 'Light the three runes',
   lighting: 'archive',
   startLit: true,
   startPuddles: false,

@@ -37,6 +37,20 @@ import {
 } from './forest/bot-forest.ts';
 import type { ForestThreatOut } from './forest/bot-forest.ts';
 import type { MoonthiefBoss } from './forest/moonthief.ts';
+import {
+  archiveCurioAllowed,
+  archivePlan,
+  archiveSteer,
+  archiveSteeredX,
+  archiveSteeredZ,
+  archiveUpdatePlan,
+  archiveWalksOut,
+  archiveWildThreat,
+  collectReaderThreats,
+  isArchiveWild,
+  readerThreatAt,
+} from './archive/bot-archive.ts';
+import type { ReaderBoss } from './archive/reader.ts';
 import { nextHitHeavy } from './frost/blocks.ts';
 import {
   emberBlocksRegularAbility,
@@ -205,6 +219,19 @@ function evaluateThreats(game: Game, hero: HeroState, bot: BotState): void {
           : forestWildThreat(e, hero, forestThreatScratch);
       const f = forestThreatScratch;
       if (hit) addThreat(bot, f.time, f.dirX, f.dirZ, f.sub ? `${keyBase}:${f.sub}` : keyBase);
+      continue;
+    }
+    if (e.wild === 'reader') {
+      const n = collectReaderThreats(e as ReaderBoss, hero);
+      for (let i = 0; i < n; i++) {
+        const r = readerThreatAt(i);
+        addThreat(bot, r.time, r.dirX, r.dirZ, `${keyBase}:${r.sub}`);
+      }
+      continue;
+    }
+    if (isArchiveWild(e)) {
+      const a = forestThreatScratch;
+      if (archiveWildThreat(e, hero, a)) addThreat(bot, a.time, a.dirX, a.dirZ, `${keyBase}:${a.sub}`);
       continue;
     }
     if (isCaveEnemy(e)) {
@@ -385,6 +412,7 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
   const ember = game.stageDef.id === 'ember';
   const frost = game.stageDef.id === 'frost';
   const forest = game.stageDef.id === 'forest';
+  const archive = game.stageDef.id === 'archive';
   bot.swapHoldT = Math.max(0, bot.swapHoldT - dt);
   bot.aimErrorT -= dt;
   if (bot.aimErrorT <= 0) {
@@ -522,6 +550,9 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
     const reacting = sinceSeen >= bot.reactionTime;
     if (threat.time <= 0.8) braceForDodge = true;
     if (forest && decision === 'dodge' && reacting && !key.startsWith('proj')) walkOut = forestWalksOut(bot, key);
+    if (archive && decision === 'dodge' && reacting && !key.startsWith('proj')) {
+      walkOut = archiveWalksOut(game, bot, key);
+    }
     if (decision === 'dodge' && reacting) {
       if (threat.time <= bot.dodgeLead) {
         if (canDodge(hero)) {
@@ -557,10 +588,17 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
     if (forestPlan.prey && !taming) target = forestPlan.prey;
   }
 
+  if (archive) archiveUpdatePlan(game, hero, bot, dt, taming);
+
   // swap logic
   let desiredSwap = -1;
   const canSwapNow = !hero.dodgeActive && hero.leapDur <= 0 && hero.dashT <= 0 && hero.castKind === null;
-  if (canSwapNow && !dodgingNow) {
+  if (archive) {
+    if (canSwapNow && !dodgingNow && !taming && archivePlan.swapHero >= 0 && bot.swapHoldT <= 0) {
+      frame.pickHero = archivePlan.swapHero;
+      bot.swapHoldT = archivePlan.swapHold;
+    }
+  } else if (canSwapNow && !dodgingNow) {
     if (
       ember &&
       emberPlan.active &&
@@ -680,7 +718,9 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
         ? frostCurioAllowed(game, curio.kind)
         : forest
           ? forestCurioAllowed(game, curio.kind)
-          : curio.kind === 'nest' || game.heroes.every((h) => !h.down && h.hp > CURIO_POOL_MIN_HP);
+          : archive
+            ? archiveCurioAllowed(game, bot, curio.kind)
+            : curio.kind === 'nest' || game.heroes.every((h) => !h.down && h.hp > CURIO_POOL_MIN_HP);
     if (allowed) {
       const dx = curio.x - hero.x;
       const dz = curio.z - hero.z;
@@ -731,6 +771,9 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
   } else if (forest && forestPlan.active) {
     moveX = forestPlan.moveX;
     moveZ = forestPlan.moveZ;
+  } else if (archive && archivePlan.active) {
+    moveX = archivePlan.moveX;
+    moveZ = archivePlan.moveZ;
   } else if (curioWalking || curioHold) {
     // walking to a curio, or holding the tame button on it
   } else if (crystalWalking) {
@@ -820,8 +863,9 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
           eDef.id === 'nineLives' ||
           eDef.id === 'foldAway' ||
           ((ember || frost) && (eDef.id === 'basaltHide' || eDef.id === 'royalGuard' || eDef.id === 'starGuard'));
-        if (cdQ <= 0 && qUse && (!braceForDodge || qGuard)) frame.qPressed = true;
-        if (cdE <= 0 && eUse && (!braceForDodge || eGuard)) frame.ePressed = true;
+        const anyCast = archive && archivePlan.anyCast && d <= 8;
+        if (cdQ <= 0 && (qUse || anyCast) && (!braceForDodge || qGuard)) frame.qPressed = true;
+        if (cdE <= 0 && (eUse || (anyCast && cdQ > 0)) && (!braceForDodge || eGuard)) frame.ePressed = true;
       }
     }
   } else {
@@ -967,8 +1011,29 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
       moveZ = forestSteeredZ();
     }
   }
+  if (archive && !dodgingNow && game.islet > 0) {
+    if (walkOut) {
+      moveX = threat.dirX;
+      moveZ = threat.dirZ;
+    } else {
+      archiveSteer(game, hero, bot, dt, moveX, moveZ);
+      moveX = archiveSteeredX();
+      moveZ = archiveSteeredZ();
+    }
+  }
   frame.moveX = moveX;
   frame.moveZ = moveZ;
+  let archiveCast = false;
+  if (archive && !dodgingNow && !braceForDodge && archivePlan.castSlot !== 0 && frame.pickHero < 0) {
+    archiveCast = true;
+    frame.autoAim = false;
+    frame.aimX = archivePlan.aimX;
+    frame.aimZ = archivePlan.aimZ;
+    frame.cursorX = hero.x + archivePlan.aimX * 2;
+    frame.cursorZ = hero.z + archivePlan.aimZ * 2;
+    if (archivePlan.castSlot === 1) frame.qPressed = true;
+    else frame.ePressed = true;
+  }
   if (curioHold) frame.tameHeld = true;
   if (ember && !dodgingNow && emberPlan.castSlot !== 0) {
     emberPrepareCast(game, hero, frame, emberPlan.poolIndex, emberPlan.castSlot);
@@ -991,7 +1056,7 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
   }
   bot.lastX = hero.x;
   bot.lastZ = hero.z;
-  if (bot.autoAim && !emberPlanCast) {
+  if (bot.autoAim && !emberPlanCast && !archiveCast) {
     frame.cursorX = hero.x;
     frame.cursorZ = hero.z;
     frame.aimX = 0;

@@ -124,65 +124,65 @@ function attack(f: Fight, kind: string): TelegraphShape {
 }
 
 describe('his own blows', () => {
-  it('slams a circle of 3 m for 24', () => {
+  it('slams a circle of 4.5 m for 30', () => {
     for (const [off, hits] of [
       [0, true],
-      [2.9, true],
-      [3.6, false],
+      [4.4, true],
+      [5.1, false],
     ] as const) {
       const f = start();
       const s = attack(f, 'slam');
-      expect(s).toMatchObject({ kind: 'circle', radius: 3 });
+      expect(s).toMatchObject({ kind: 'circle', radius: 4.5 });
       moveHero(f, s.x + off, s.z);
       const hp = hero(f).hp;
       expect(until(f, () => f.boss.state !== 'telegraph')).toBeCloseTo(0.8, 1);
-      expect(hp - hero(f).hp).toBeCloseTo(hits ? 24 : 0);
+      expect(hp - hero(f).hp).toBeCloseTo(hits ? 30 : 0);
     }
   });
 
-  it('fans pages over 7 m and 70 degrees for 18', () => {
+  it('fans pages over 8 m and 140 degrees for 30', () => {
     for (const [deg, r, hits] of [
-      [0, 6.5, true],
-      [32, 5, true],
-      [-32, 5, true],
-      [45, 5, false],
-      [0, 7.6, false],
+      [0, 7.5, true],
+      [67, 5, true],
+      [-67, 5, true],
+      [80, 5, false],
+      [0, 8.6, false],
     ] as const) {
       const f = start();
       putHero(f, 0, 6);
       const s = attack(f, 'fan');
-      expect(s).toMatchObject({ kind: 'cone', radius: 7, angle: (70 * Math.PI) / 180 });
+      expect(s).toMatchObject({ kind: 'cone', radius: 8, angle: (140 * Math.PI) / 180 });
       const a = f.boss.attackDir + (deg * Math.PI) / 180;
       putHero(f, Math.sin(a) * r, Math.cos(a) * r);
       const hp = hero(f).hp;
       until(f, () => f.boss.state !== 'telegraph');
-      expect(hp - hero(f).hp).toBeCloseTo(hits ? 18 : 0);
+      expect(hp - hero(f).hp).toBeCloseTo(hits ? 30 : 0);
     }
   });
 
-  it('draws a line of ink, 12 by 1.6, for 16, which wipes the last word only when it lands', () => {
+  it('draws a line of ink, 12 by 3, for 28, which wipes the last word only when it lands', () => {
     for (const [along, side, hits] of [
       [6, 0, true],
-      [11.8, 0.6, true],
-      [6, 1.6, false],
+      [11.8, 1.3, true],
+      [6, 2.3, false],
       [12.8, 0, false],
     ] as const) {
       const f = start();
       const s = attack(f, 'inkLine');
-      expect(s).toMatchObject({ kind: 'line', length: 12, width: 1.6 });
+      expect(s).toMatchObject({ kind: 'line', length: 12, width: 3 });
       const d = f.boss.attackDir;
       putHero(f, Math.sin(d) * along + Math.cos(d) * side, Math.cos(d) * along - Math.sin(d) * side);
       writeWord(f.game, 'light', 'dodge', 0);
       const hp = hero(f).hp;
       until(f, () => f.boss.state !== 'telegraph');
-      expect(hp - hero(f).hp).toBeCloseTo(hits ? 16 : 0);
+      expect(hp - hero(f).hp).toBeCloseTo(hits ? 28 : 0);
       expect(f.rule.page.words).toHaveLength(hits ? 0 : 1);
     }
   });
 });
 
 describe('the words that come true', () => {
-  it('fire: six circles of 1.7 for 16, after a second of warning', () => {
+  it('fire: six circles of 1.7 for 26, after a second of warning', () => {
     for (const spot of [0, 3, -1]) {
       const f = start();
       f.shapes.length = 0;
@@ -194,11 +194,11 @@ describe('the words that come true', () => {
       const hp = hero(f).hp;
       expect(until(f, () => e.state === 'live')).toBeCloseTo(1, 1);
       step(f, 0.5);
-      expect(hp - hero(f).hp).toBeCloseTo(spot >= 0 ? 16 : 0);
+      expect(hp - hero(f).hp).toBeCloseTo(spot >= 0 ? 26 : 0);
     }
   });
 
-  it('water: a wave through the hall at 9 m/s for 18, with one gap of 5 m within reach', () => {
+  it('water: a wave through the hall at 9 m/s for 28, with one gap of 5 m within reach', () => {
     for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
       for (const [side, hits] of [
         [0, false],
@@ -238,12 +238,12 @@ describe('the words that come true', () => {
         const t = until(f, () => e.front >= along);
         expect(t).toBeCloseTo(along / 9, 1);
         step(f, 0.1);
-        expect(hp - hero(f).hp).toBeCloseTo(hits ? 18 : 0);
+        expect(hp - hero(f).hp).toBeCloseTo(hits ? 28 : 0);
       }
     }
   });
 
-  it('wind: a ring to dodge through for 14, and a push towards the rim for 1.5 s', () => {
+  it('wind: a ring to dodge through for 24, and a push towards the rim for 1.5 s', () => {
     for (const [r, way] of [
       [6, 'stand'],
       [6, 'dodge'],
@@ -273,12 +273,12 @@ describe('the words that come true', () => {
         if (way === 'stand') hero(f).vx = hero(f).vz = 0;
         if (e.active) pushed = out() - from;
       }
-      expect(hp - hero(f).hp).toBeCloseTo(way === 'stand' && r < 14 ? 14 : 0);
+      expect(hp - hero(f).hp).toBeCloseTo(way === 'stand' && r < 14 ? 24 : 0);
       if (r > 14) expect(pushed).toBeCloseTo(2.5 * 1.5, 0);
     }
   });
 
-  it('light: three beams of 14 by 1.2 that turn 25 degrees a second for 2.5 s, 9 a hit, at most every 0.6 s', () => {
+  it('light: three beams of 14 by 1.2 that turn 25 degrees a second for 2.5 s, 14 a hit, at most every 0.6 s', () => {
     const f = start();
     f.shapes.length = 0;
     const e = speak(f, 'light');
@@ -305,12 +305,12 @@ describe('the words that come true', () => {
     }
     expect(t).toBeCloseTo(2.5, 1);
     expect(Math.abs(angleDiff(e.dir, from))).toBeCloseTo((62.5 * Math.PI) / 180, 1);
-    expect(hp - last).toBeCloseTo(hits.length * 9);
+    expect(hp - last).toBeCloseTo(hits.length * 14);
     expect(hits.length).toBeLessThanOrEqual(5);
     for (let i = 1; i < hits.length; i++) expect(hits[i]! - hits[i - 1]!).toBeGreaterThan(0.59);
   });
 
-  it('earth: five columns of 1.5, one after another every 0.18 s, towards the hero, for 16', () => {
+  it('earth: five columns of 1.5, one after another every 0.18 s, towards the hero, for 26', () => {
     for (const k of [0, 2, 4, -1]) {
       const f = start();
       f.shapes.length = 0;
@@ -318,14 +318,14 @@ describe('the words that come true', () => {
       expect(f.shapes.slice(-5)).toEqual(
         e.spots.slice(0, 5).map((s) => ({ kind: 'circle', x: s.x, z: s.z, radius: 1.5 }))
       );
-      expect(dist(e.spots[2]!.x, e.spots[2]!.z, hero(f).x, hero(f).z)).toBeLessThan(0.3);
+      expect(dist(e.spots[2]!.x, e.spots[2]!.z, hero(f).x, hero(f).z)).toBeLessThan(0.6);
       if (k >= 0) moveHero(f, e.spots[k]!.x, e.spots[k]!.z);
       else moveHero(f, e.spots[2]!.x + Math.cos(e.dir) * 2.2, e.spots[2]!.z - Math.sin(e.dir) * 2.2);
       const hp = hero(f).hp;
       if (k >= 0) expect(until(f, () => hero(f).hp < hp)).toBeCloseTo(1 + Math.max(0, k - 0.5) * 0.18, 0);
       // Until the last column is up; after that he slams again.
       until(f, () => e.spots[4]!.struck);
-      expect(hp - hero(f).hp).toBeCloseTo(k >= 0 ? 16 : 0);
+      expect(hp - hero(f).hp).toBeCloseTo(k >= 0 ? 26 : 0);
     }
   });
 
@@ -378,11 +378,11 @@ describe('a reading', () => {
     expect(f.boss.reading.words).toHaveLength(4);
   });
 
-  it('comes every 20 s, in phase 3 every 16 s; its words come true 3 s apart when nobody writes', () => {
+  it('comes every 36 s, in phase 3 every 30 s; its words come true 2.2 s apart when nobody writes', () => {
     for (const [phase, round, count] of [
-      [1, 20, 3],
-      [2, 20, 3],
-      [3, 16, 4],
+      [1, 36, 3],
+      [2, 36, 3],
+      [3, 30, 4],
     ] as const) {
       const f = start();
       if (phase !== 1) toPhase(f, phase);
@@ -391,7 +391,7 @@ describe('a reading', () => {
       let was = 'none';
       let n = 0;
       let t = 0;
-      step(f, 60, () => {
+      step(f, 110, () => {
         hero(f).invuln = 1;
         const { state, words } = f.boss.reading;
         if (state === 'open' && was === 'none') begins.push(t);
@@ -406,7 +406,7 @@ describe('a reading', () => {
         expect(begins[i]! - begins[i - 1]!).toBeGreaterThan(round - 0.05);
         expect(begins[i]! - begins[i - 1]!).toBeLessThan(round + 1);
       }
-      for (let i = 0; i < count; i++) expect(spoken[i]!).toBeCloseTo(3 * (i + 1), 1);
+      for (let i = 0; i < count; i++) expect(spoken[i]!).toBeCloseTo(2.2 * (i + 1), 1);
       expect(f.boss.lost).toBe(false);
     }
   });
@@ -432,7 +432,7 @@ describe('a reading', () => {
   it('reads the words that are left, and forgets a warning whose word is struck out', () => {
     const f = start();
     read(f);
-    safe(f, 2.3);
+    safe(f, 1.5);
     expect(f.boss.spoken[0]!.active).toBe(true);
     expect(f.vfx.stats.activeTelegraphs).toBeGreaterThan(0);
     const hp = hero(f).hp;
@@ -459,7 +459,7 @@ describe('a reading', () => {
     expect(f.boss.state).not.toBe('stunned');
   });
 
-  it('all struck out: he is stunned for 4 s, takes 30% more for 6 s, and a spell then takes 2% on top', () => {
+  it('all struck out: he is stunned for 2 s, takes 15% more for 6 s, and a spell then takes 2% on top', () => {
     const f = start();
     read(f);
     for (let i = 0; i < 3; i++) strike(f);
@@ -467,14 +467,14 @@ describe('a reading', () => {
     expect(f.boss.reading.state).toBe('none');
     // The third word also began to be read as a spell: it comes 0.4 s later.
     const def = stageById('archive').boss;
-    expect(def.damageFactor!(f.game, f.boss)).toBeCloseTo(1.3);
+    expect(def.damageFactor!(f.game, f.boss)).toBeCloseTo(1.15);
     const seen = f.game.stats.damageBySource;
     step(f, 0.5);
     expect(seen.lostPlace).toBeCloseTo(0.02 * R.hp);
     castSpell(f.game, 'fire', 1, f.boss.x, f.boss.z, false);
     expect(seen.lostPlace).toBeCloseTo(0.04 * R.hp);
-    expect(0.5 + until(f, () => f.boss.state !== 'stunned')).toBeCloseTo(4, 1);
-    expect(until(f, () => !f.boss.lost)).toBeCloseTo(2, 1);
+    expect(0.5 + until(f, () => f.boss.state !== 'stunned')).toBeCloseTo(2, 1);
+    expect(until(f, () => !f.boss.lost)).toBeCloseTo(4, 1);
     expect(def.damageFactor!(f.game, f.boss)).toBe(1);
     castSpell(f.game, 'fire', 1, f.boss.x, f.boss.z, false);
     expect(seen.lostPlace).toBeCloseTo(0.04 * R.hp);
@@ -585,10 +585,10 @@ describe('phases', () => {
     expect(f.game.enemies).toHaveLength(1);
   });
 
-  it('in phase 3 the guardians answer: five times 3%, half a second apart, and never the last blow', () => {
+  it('in phase 3 the guardians answer: five times 1%, half a second apart, and never the last blow', () => {
     for (const [share, end] of [
-      [0.27, 0.12],
-      [0.12, 0.05],
+      [0.27, 0.22],
+      [0.08, 0.05],
       [0.04, 0.04],
     ] as const) {
       const f = start();
@@ -686,14 +686,14 @@ describe('over a long fight', () => {
           busy = now;
           t += FIXED_DT;
         });
-        // Nothing holds him longer than losing his place: not even beams that run into the next warning.
-        expect(longest).toBeLessThan(R.lost.stun + 0.05);
+        // Beams that run into the next warning hold him longest.
+        expect(longest).toBeLessThan(W.light.time + R.reading.warn + 0.05);
         distances.sort((a, b) => a - b);
         const mid = distances[Math.floor(distances.length / 2)]!;
         expect(mid).toBeGreaterThan(4);
         expect(mid).toBeLessThan(10);
         if (phase === 1) expect(figures).toHaveLength(0);
-        else expect(figures.length).toBeGreaterThanOrEqual(phase === 2 ? 9 : 6);
+        else expect(figures.length).toBeGreaterThanOrEqual(5);
         for (let i = 1; i < figures.length; i++) expect(figures[i]).not.toBe(figures[i - 1]);
       }
     }
@@ -803,7 +803,7 @@ function share(name: keyof typeof TEAMS, skill: Skill): number {
     readings += r.readings;
     won += r.won;
   }
-  expect(readings).toBeGreaterThanOrEqual(28);
+  expect(readings).toBeGreaterThanOrEqual(20);
   return won / readings;
 }
 

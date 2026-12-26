@@ -69,10 +69,10 @@ describe('Quillcoil', () => {
       const hp = hero(h).hp;
       const t = until(h, () => hero(h).hp < hp);
       expect(t).toBeCloseTo(lands[k]!, 1);
-      expect(hp - hero(h).hp).toBeCloseTo(12);
+      expect(hp - hero(h).hp).toBeCloseTo(22);
       hero(h).invuln = 0;
       run(h, 1);
-      expect(hp - hero(h).hp).toBeCloseTo(12);
+      expect(hp - hero(h).hp).toBeCloseTo(22);
     }
   });
 
@@ -154,7 +154,7 @@ describe('Glyphstone', () => {
           hero(h).invuln = 0;
           const hp = hero(h).hp;
           expect(until(h, () => h.e.state !== 'telegraph')).toBeCloseTo(1.1, 1);
-          expect(hp - hero(h).hp).toBeCloseTo(board.lit[cell] ? 18 : 0);
+          expect(hp - hero(h).hp).toBeCloseTo(board.lit[cell] ? 30 : 0);
         }
       }
     }
@@ -196,12 +196,12 @@ describe('Foldwing', () => {
     expect(h.vfx.stats.activeTelegraphs).toBe(2);
     const out = until(h, () => hero(h).hp < hp);
     expect(out).toBeCloseTo(7 / 15, 1);
-    expect(hp - hero(h).hp).toBeCloseTo(11);
+    expect(hp - hero(h).hp).toBeCloseTo(26);
     hero(h).invuln = 0;
     moveHero(h, blades.x + Math.sin(blades.dirs[0]!) * 5, blades.z + Math.cos(blades.dirs[0]!) * 5);
-    const back = until(h, () => hp - hero(h).hp > 20);
+    const back = until(h, () => hp - hero(h).hp > 30);
     expect(out + back).toBeCloseTo(0.8 + 4 / 15, 1);
-    expect(hp - hero(h).hp).toBeCloseTo(22);
+    expect(hp - hero(h).hp).toBeCloseTo(52);
     until(h, () => h.e.state === 'recovery');
     expect(h.vfx.stats.activeTelegraphs).toBe(0);
     expect(foldBlades(h.e)).toBeNull();

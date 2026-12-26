@@ -811,12 +811,22 @@ function rooted(st: ReaderState): boolean {
 
 // ---------------------------------------------------------------- his own blows
 
+const ATTACKS: readonly AttackKind[] = ['fan', 'slam', 'inkLine'];
+
+/** By weight, and never the same one twice in a row. */
 function chooseAttack(st: ReaderState, d: number): AttackKind {
-  const roll = st.rng();
-  let pick: AttackKind;
-  if (d <= R.fan.radius) pick = roll < 0.4 ? 'fan' : roll < 0.75 ? 'slam' : 'inkLine';
-  else pick = roll < 0.5 ? 'inkLine' : 'slam';
-  if (pick === st.lastAttack) pick = pick === 'inkLine' ? 'slam' : 'inkLine';
+  const odds = d <= R.fan.radius ? R.odds.near : R.odds.far;
+  let sum = 0;
+  for (let i = 0; i < ATTACKS.length; i++) if (ATTACKS[i] !== st.lastAttack) sum += odds[ATTACKS[i]!];
+  let roll = st.rng() * sum;
+  let pick: AttackKind = st.lastAttack === 'slam' ? 'inkLine' : 'slam';
+  for (let i = 0; i < ATTACKS.length; i++) {
+    const kind = ATTACKS[i]!;
+    if (kind === st.lastAttack || odds[kind] <= 0) continue;
+    pick = kind;
+    roll -= odds[kind];
+    if (roll < 0) break;
+  }
   st.lastAttack = pick;
   return pick;
 }

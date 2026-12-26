@@ -258,7 +258,7 @@ describe('spells', () => {
     expect(h.rule.spells).toHaveLength(0);
   });
 
-  it('Undertow rolls through the hall: 20 damage, wet, 3 m away, and 10 health for the living', () => {
+  it('Undertow rolls through the hall: 20 damage, wet, 3 m away, and 4 health for the living', () => {
     const h = hall();
     const near = dummy(h, 2, 0);
     const far = dummy(h, -11, 0);
@@ -266,7 +266,7 @@ describe('spells', () => {
     h.game.heroes[2]!.down = true;
     const x0 = near.x;
     cast(h, 'water');
-    expect(h.game.heroes.map((hero) => Math.round(hero.hp))).toEqual([60, 60, 50]);
+    expect(h.game.heroes.map((hero) => Math.round(hero.hp))).toEqual([54, 54, 50]);
     run(h, 0.2);
     expect(near.hp).toBe(980);
     expect(far.hp).toBe(1000);
@@ -501,12 +501,12 @@ describe('lecterns', () => {
     expect(h.rule.lecterns.every((l) => l.rest === 0)).toBe(true);
   });
 
-  it('rest 6 s in the hall of the Reader, or as long as he says', () => {
+  it('rest 12 s in the hall of the Reader, or as long as he says', () => {
     const h = hall(4);
     const boss = ARCHIVE_LECTERNS.find((l) => l.islet === 4)!;
     const view = h.rule.lecterns.find((l) => l.islet === 4)!;
     strike(h, true, h.game.beginCast(h.game.activeHero()), boss);
-    run(h, 5.9);
+    run(h, 11.9);
     expect(view.rest).toBeGreaterThan(0);
     run(h, 0.15);
     expect(view.rest).toBe(0);
