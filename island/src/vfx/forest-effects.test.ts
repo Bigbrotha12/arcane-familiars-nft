@@ -49,6 +49,7 @@ function makeGame(heroId: string, extra: Record<string, unknown> = {}): Record<s
     boons: new Set<string>(),
     senses: createSenses(),
     forestKits: createForestKitState(),
+    blows: [],
     vfx: { burst: () => {} },
     world,
     ...extra,

@@ -38,7 +38,7 @@ export function dropCharge(hero: HeroState): void {
 export function keepsCharge(hero: HeroState, guarded: boolean): boolean {
   if (!hero.charging) return false;
   hero.chargeHits++;
-  const grit = PLAYABLES[hero.id].charged?.grit ?? 0;
+  const grit = PLAYABLES[hero.id].charged.grit;
   if (hero.chargeHits <= grit + (guarded ? TUNING.charge.guardGrit : 0)) return true;
   dropCharge(hero);
   return false;

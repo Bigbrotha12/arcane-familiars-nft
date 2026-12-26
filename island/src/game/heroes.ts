@@ -6,7 +6,8 @@ import type { EnemyState, HeroState, InputFrame } from './entities.ts';
 import { makeAnim, setAnim } from './entities.ts';
 import { PLAYABLES, TUNING, HERO_ORDER, dodgeRecharge } from './tuning.ts';
 import { leaveAttack, nextAttackStep, strikeLanded, dropCharge } from './attack-chain.ts';
-import { chargeMayStart, hushCharge, releaseCharge, startCharge, updateCharge, updateChargedLeap } from './charge.ts';
+import { chargeMayStart, hushCharge, releaseCharge, startCharge, updateCharge } from './charge.ts';
+import { updateChargedLeap } from './charged-attacks.ts';
 import { angleDiff, damp, dist, elementBurst, yawFromDir } from './util.ts';
 import { damageEnemy, healHero, healTeam, reviveLongestDown, sfx, startWaver } from './combat.ts';
 import { ABILITY_DEFS, aimRange } from './abilities.ts';
@@ -344,7 +345,7 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
   if (strikeTarget) hero.targetId = strikeTarget.id;
   const strike = dirTowardTarget(hero.x, hero.z, strikeTarget, yawFromDir(aimX, aimZ));
   const chargeDef = frame.hold === 'chain' ? undefined : PLAYABLES[hero.id].charged;
-  const holdRepeats = !chargeDef || frame.hold === 'repeat';
+  const holdRepeats = frame.hold !== 'charge';
   const wantAttack = buf.attack > 0 || (frame.attackHeld && holdRepeats && !game.rule?.holdAttack?.(game, hero));
 
   // 1. ongoing locked states

@@ -691,6 +691,5 @@ export function visiblePlayableOrder(
 
 /** The attack in a sentence or two, with the name of the charged one. */
 export function attackText(id: PlayableId): string {
-  const charged = STATS[id].charged;
-  return charged ? `${PLAYABLES[id].attack} Charged: ${charged.name}.` : PLAYABLES[id].attack;
+  return `${PLAYABLES[id].attack} Charged: ${STATS[id].charged.name}.`;
 }
