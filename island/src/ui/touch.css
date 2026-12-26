@@ -508,7 +508,7 @@
 .af-ui.is-touch .boss-notch span {
   width: 7px;
   height: 7px;
-  top: -7px;
+  bottom: -7px;
   border-width: 1.5px;
 }
 .af-ui.is-touch .hud-combo {

@@ -341,14 +341,14 @@ export class HudView {
               <span class="boss-thirst-label">Thirst</span>
               <span class="boss-thirst-track" aria-hidden="true"><span class="boss-thirst-fill"></span></span>
             </span>
-            <span class="boss-moon" data-testid="hud-boss-moon" role="meter" aria-label="Moon: how close the next search is" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+            <span class="boss-moon" data-testid="hud-boss-moon" role="meter" aria-label="Search: how close the next one is" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
               <svg viewBox="0 0 20 20" aria-hidden="true">
                 <clipPath id="hudMoonClip"><circle cx="10" cy="10" r="8"/></clipPath>
                 <circle class="boss-moon-dark" cx="10" cy="10" r="8"/>
                 <g clip-path="url(#hudMoonClip)"><rect class="boss-moon-fill" x="2" y="18" width="16" height="16"/></g>
                 <circle class="boss-moon-rim" cx="10" cy="10" r="8"/>
               </svg>
-              <span class="boss-moon-label">Moon</span>
+              <span class="boss-moon-label">Search</span>
             </span>
             <span class="boss-hp-text">0</span>
           </div>

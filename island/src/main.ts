@@ -628,7 +628,9 @@ function syncGameViews(game: RunFlow['game'], realDt: number, alpha: number): vo
     if (e.anim.seq !== entry.lastAnimSeq) entry.lastAnimSeq = animView(view, entry.lastAnimSeq, e.anim);
     if (e.flashSeq !== entry.lastFlashSeq) {
       entry.lastFlashSeq = e.flashSeq;
-      view.flash(e.flashColor, e.isBoss && e.state === 'phase' ? 0.4 : 0.14);
+      // Full white on so big and dark a body reads as flicker.
+      const color = e.wild === 'moonthief' && e.flashColor === 0xffffff ? 0x8f9ac8 : e.flashColor;
+      view.flash(color, e.isBoss && e.state === 'phase' ? 0.4 : 0.14);
     }
     if (e.hitSeq !== entry.lastHitSeq) {
       entry.lastHitSeq = e.hitSeq;

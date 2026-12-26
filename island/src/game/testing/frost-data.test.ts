@@ -251,8 +251,8 @@ describe('Frostpeak Summit data', () => {
     expect(stages.stages.frost).toEqual({ cleared: true, bestSeconds: 420 });
   });
 
-  it('releases the frost stage last, after ember', () => {
-    expect(RELEASED_STAGES).toEqual(['meadow', 'caves', 'ember', 'frost']);
+  it('releases the frost stage after ember', () => {
+    expect(RELEASED_STAGES.slice(0, 4)).toEqual(['meadow', 'caves', 'ember', 'frost']);
     expect(
       stageOrder()
         .map((s) => s.id)
@@ -261,7 +261,7 @@ describe('Frostpeak Summit data', () => {
     expect(EMBER.next).toBe('frost');
     expect(FROST.id).toBe('frost');
     expect(FROST.name).toBe('Frostpeak Summit');
-    expect(FROST.next).toBeNull();
+    expect(FROST.next).toBe('forest');
     expect(FROST.createRule).not.toBeNull();
     expect(FROST.startGateText).toBe('Slide the snowman into the wall');
     expect(FROST.isletNames).toEqual([

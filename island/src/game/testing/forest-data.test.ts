@@ -37,14 +37,14 @@ function totals(def: StageDef): { waves: number; enemies: number }[] {
 }
 
 describe('Shadow Forest data', () => {
-  it('is the fifth stage, saved and playable by address, but not released', () => {
+  it('is the fifth stage, released after the peak', () => {
     expect(stageOrder().map((s) => s.id)).toEqual(['meadow', 'caves', 'ember', 'frost', 'forest', 'archive']);
     expect(STAGE_IDS).toContain('forest');
     expect(isStageId('forest')).toBe(true);
-    expect(RELEASED_STAGES).not.toContain('forest');
-    expect(FROST.next).toBeNull();
+    expect(RELEASED_STAGES.indexOf('forest')).toBe(4);
+    expect(FROST.next).toBe('forest');
     expect(FOREST.name).toBe('Shadow Forest');
-    expect(FOREST.next).toBeNull();
+    expect(FOREST.next).toBe(RELEASED_STAGES.includes('archive') ? 'archive' : null);
   });
 
   it('has as many waves as the frost arenas and about as many enemies as ember', () => {
@@ -82,11 +82,11 @@ describe('Shadow Forest data', () => {
     expect(affinityOf('forest', 'earth')).toBe('soft');
   });
 
-  it('stays out of the title, the team page and the guide until it is out', () => {
-    for (const id of NEW) expect(visiblePlayableOrder([], [...RELEASED_STAGES])).not.toContain(id);
+  it('shows on the title, the team page and in the guide', () => {
+    expect(visiblePlayableOrder([], [...RELEASED_STAGES])).toEqual(expect.arrayContaining([...NEW]));
     expect(visiblePlayableOrder([], ['forest'])).toEqual(expect.arrayContaining([...NEW]));
     expect(visiblePlayableOrder(['duskpaw'])).toContain('briarfang');
-    expect(guideMarkup('auto')).not.toContain('Shadow Forest');
+    expect(guideMarkup('auto')).toContain('Shadow Forest');
     expect(guideMarkup('auto')).toContain('Frostpeak Summit');
   });
 

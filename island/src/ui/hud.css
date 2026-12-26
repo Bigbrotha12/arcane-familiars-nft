@@ -282,7 +282,7 @@
 .boss-notch span {
   position: absolute;
   left: 50%;
-  top: -9px;
+  bottom: -9px;
   width: 10px;
   height: 10px;
   transform: translateX(-50%) rotate(45deg);
@@ -1613,7 +1613,7 @@
   .boss-notch span {
     width: 14px;
     height: 14px;
-    top: -12px;
+    bottom: -12px;
     border-width: 2.5px;
   }
   .hud-bottom-left {

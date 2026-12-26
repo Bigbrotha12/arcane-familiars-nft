@@ -139,6 +139,7 @@ interface HudHeroObj {
 
 /** Kept with the seen story cards. */
 const DOTS_TIP = 'tip:ability-dots';
+const GAZE_TIP = 'tip:forest-gaze';
 const AFFINITY_TIP = 'tip:affinity-';
 const REPLACE_TIP = 'tip:friend-replaced';
 
@@ -736,7 +737,7 @@ export class RunFlow {
     this.team = chosenTeam;
     const game = new Game({ world, vfx: this.deps.vfx, audio, stage }, runSeed, chosenTeam, def);
     this.game = game;
-    getForestRule(game)?.onAmbush((_g, _target, charge) => this.onAmbush(charge));
+    getForestRule(game)?.onAmbush((_g, target, charge) => this.onAmbush(charge, target.isBoss));
     this.bot = createBot(runSeed, save.settings.aim === 'auto');
     this.boonRng = mulberry32((runSeed ^ 0x51ed270b) >>> 0);
     game.shakeEnabled = save.settings.shake;
@@ -1398,9 +1399,10 @@ export class RunFlow {
     );
   }
 
-  private onAmbush(charge: number): void {
+  private onAmbush(charge: number, onBoss: boolean): void {
     if (charge >= PATIENT_AMBUSH) this.shadeSteps[2]!.done = true;
-    if (charge >= 1) (this.deps.ui as { ambushFlash?: () => void }).ambushFlash?.();
+    // On the boss it is announced by the falling moon.
+    if (charge >= 1 && !onBoss) (this.deps.ui as { ambushFlash?: () => void }).ambushFlash?.();
   }
 
   /** The forest rule keeps no lessons of its own: they are read off what the player has done. */
@@ -1420,6 +1422,10 @@ export class RunFlow {
       }
     }
     if (forest.hide.state === 'hidden') this.shadeSteps[1]!.done = true;
+    if (forest.gaze.state !== 'idle' && !this.autopilot && !this.deps.save.storySeen.includes(GAZE_TIP)) {
+      markStorySeen(this.deps.save, GAZE_TIP);
+      this.queueNotice('The white ring goes where you were last seen: hide, then step away', 7);
+    }
   }
 
   /** While the Moonthief searches, until the player has knocked the moon out of his horns once. */

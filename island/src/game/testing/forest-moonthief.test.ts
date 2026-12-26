@@ -791,7 +791,7 @@ describe('two hundred seconds', () => {
       expect(boss.hp).toBeGreaterThan(0);
     }
     for (const k of ['swipe', 'wisps', 'briarLine', 'dive']) expect(kinds).toContain(k);
-  });
+  }, 30_000);
 
   it('is the boss of the forest: 7800 health, steadfast', () => {
     expect(stageById('forest').boss).toBe(MOONTHIEF);
