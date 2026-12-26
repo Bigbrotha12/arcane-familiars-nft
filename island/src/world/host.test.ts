@@ -107,6 +107,26 @@ describe('world atmosphere registry', () => {
 });
 
 describe('createWorldHost', () => {
+  it('forwards what only some stages have, and ignores it elsewhere', () => {
+    const plain = makeWorld('a');
+    const rich = makeWorld('b');
+    rich.setWind = vi.fn();
+    rich.setMoon = vi.fn();
+    rich.setTide = vi.fn();
+    rich.setDawn = vi.fn();
+    const host = createWorldHost(new THREE.Scene(), plain);
+    expect(() => host.setWind?.(1, 0, 1)).not.toThrow();
+    host.swap(rich);
+    host.setWind?.(0, 1, 0.5);
+    host.setMoon?.(1);
+    host.setTide?.(2, 0.25);
+    host.setDawn?.(0.75);
+    expect(rich.setWind).toHaveBeenCalledWith(0, 1, 0.5);
+    expect(rich.setMoon).toHaveBeenCalledWith(1);
+    expect(rich.setTide).toHaveBeenCalledWith(2, 0.25);
+    expect(rich.setDawn).toHaveBeenCalledWith(0.75);
+  });
+
   it('forwards every world member to the current world', async () => {
     const scene = new THREE.Scene();
     const a = makeWorld('a');

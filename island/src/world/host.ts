@@ -96,6 +96,18 @@ export function createWorldHost(scene: THREE.Scene, initial: WorldView): WorldHo
     setIsletBloom(islet: number, amount: number): void {
       current.setIsletBloom(islet, amount);
     },
+    setWind(dirX: number, dirZ: number, strength: number): void {
+      current.setWind?.(dirX, dirZ, strength);
+    },
+    setMoon(amount: number): void {
+      current.setMoon?.(amount);
+    },
+    setTide(islet: number, level: number): void {
+      current.setTide?.(islet, level);
+    },
+    setDawn(amount: number): void {
+      current.setDawn?.(amount);
+    },
     update(dt: number, focus: THREE.Vector3): void {
       current.update(dt, focus);
     },
