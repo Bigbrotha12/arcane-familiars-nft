@@ -133,7 +133,7 @@ class Song:
         for ti, tr in enumerate(self.tracks):
             ev = []
             ev.append((0, 0, b"\xff\x03" + vlq(len(tr.name)) + tr.name.encode()))
-            if not tr.drum:
+            if not tr.drum or tr.program:
                 ev.append((0, 1, bytes([0xC0 | tr.channel, tr.program])))
             ev.append((0, 2, bytes([0xB0 | tr.channel, 7, tr.vol])))
             ev.append((0, 2, bytes([0xB0 | tr.channel, 10, tr.pan])))
@@ -2801,6 +2801,355 @@ def _build_frost_boss_intensity():
 
 
 # ---------------------------------------------------------------------------
+# MUSIC: forest_explore, forest_battle, forest_boss (Shadow Forest, D dorian)
+# ---------------------------------------------------------------------------
+CHORDS.update({
+    "Dm": ["D", "F", "A"],
+    "Gm": ["G", "Bb", "D"],
+    "Bb": ["Bb", "D", "F"],
+})
+# The theme in D dorian; bars 5-8 turn warm (C, F) and close on the major dominant.
+FOREST_THEME = [
+    [(0, 2, "D5"), (2, 1, "F5")],
+    [(0, 3, "A5")],
+    [(0, 1, "G5"), (1, 1, "A5"), (2, 1, "B5")],
+    [(0, 3, "F5")],
+    [(0, 2, "E5"), (2, 1, "G5")],
+    [(0, 1, "F5"), (1, 1, "E5"), (2, 1, "D5")],
+    [(0, 2, "B4"), (2, 1, "E5")],
+    [(0, 3, "A4")],
+]
+FOREST_A_CHORDS = ["Dm", "Dm", "G", "Dm", "C", "F", "Em7", "A"]
+FOREST_EXPLORE_CHORDS = (["Dm", "Dm"] + FOREST_A_CHORDS + ["F", "C", "Bb", "A"]
+                         + FOREST_A_CHORDS + ["D", "Dm"])
+# sneaky fast variation: short notes and gaps
+FOREST_FAST = [
+    [(0, .5, "D5"), (1, .5, "D5"), (1.5, .5, "F5"), (3, .5, "E5"), (3.5, .5, "D5")],
+    [(0, 1.5, "A5"), (2, .5, "G#5"), (2.5, .5, "A5")],
+    [(0, .5, "G5"), (1, .5, "A5"), (1.5, 1, "B5"), (3, .5, "A5"), (3.5, .5, "G5")],
+    [(0, 1.5, "F5"), (2, .5, "D5"), (3, .5, "F5")],
+    [(0, .5, "E5"), (1, .5, "E5"), (1.5, .5, "G5"), (3, 1, "C5")],
+    [(0, .5, "F5"), (.5, .5, "E5"), (1.5, .5, "D5"), (2.5, 1.5, "C5")],
+    [(0, 1, "B4"), (1.5, .5, "B4"), (2, 1, "E5"), (3, .5, "D5"), (3.5, .5, "B4")],
+    [(0, 1.5, "A4"), (2, .5, "C#5"), (3, .5, "E5")],
+]
+# the run: the same shape in unbroken eighths
+FOREST_RUN = [
+    [(i * .5, .5, p) for i, p in enumerate("D5 E5 F5 G5 A5 F5 D5 F5".split())],
+    [(i * .5, .5, p) for i, p in enumerate("A5 G5 A5 B5 C6 B5 A5 F5".split())],
+    [(i * .5, .5, p) for i, p in enumerate("G5 A5 B5 D6 B5 A5 G5 B5".split())],
+    [(0, .5, "A5"), (.5, .5, "F5"), (1, .5, "D5"), (1.5, .5, "F5"), (2, 2, "A5")],
+    [(i * .5, .5, p) for i, p in enumerate("E5 F5 G5 C6 G5 E5 C5 E5".split())],
+    [(i * .5, .5, p) for i, p in enumerate("F5 G5 A5 C6 A5 F5 E5 D5".split())],
+    [(i * .5, .5, p) for i, p in enumerate("B4 D5 E5 G5 B5 G5 E5 D5".split())],
+    [(0, .5, "C#5"), (.5, .5, "E5"), (1, 1, "A5"), (2.5, .5, "G5"), (3, .5, "E5"), (3.5, .5, "C#5")],
+]
+# The forest lullaby (4 bars, 4/4). The last stage quotes these notes.
+FOREST_LULLABY = [
+    [(0, 2, "A5"), (2, 1, "F5"), (3, 1, "G5")],
+    [(0, 1, "A5"), (1, 1, "D6"), (2, 2, "A5")],
+    [(0, 1.5, "G5"), (1.5, .5, "F5"), (2, 1, "E5"), (3, 1, "G5")],
+    [(0, 1, "F5"), (1, 1, "E5"), (2, 2, "D5")],
+]
+# the theme's head, stretched and low, for the boss phrases between the lullabies
+FOREST_BOSS_LOW = [
+    [[(0, 2, "D4"), (2, 2, "F4")], [(0, 4, "A4")], [(0, 2, "Bb4"), (2, 2, "D5")], [(0, 4, "C#5")]],
+    [[(0, 2, "D4"), (2, 2, "G4")], [(0, 4, "F4")], [(0, 2, "D4"), (2, 2, "F4")], [(0, 4, "E4")]],
+    [[(0, 2, "D4"), (2, 2, "F4")], [(0, 4, "A4")], [(0, 2, "B4"), (2, 2, "G4")], [(0, 4, "A4")]],
+]
+FOREST_BOSS_CHORDS = [
+    "Dm", "Dm", "Bb", "A",
+    "Dm", "Bb", "C", "Dm",
+    "Gm", "Dm", "Bb", "A",
+    "Dm", "Bb", "C", "Dm",
+    "Dm", "F", "G", "A",
+    "Dm", "Bb", "C", "Dm",
+]
+FOREST_ROOTS = {"Dm": "D2", "D": "D2", "G": "G2", "Gm": "G2", "C": "C2", "F": "F2",
+                "Em7": "E2", "A": "A1", "Bb": "Bb1"}
+
+
+def _forest_tones(chord, octave=3):
+    """Root, third, fifth and their octave, ascending."""
+    pcs = CHORDS[chord][:3]
+    root = m(pcs[0] + str(octave))
+    tri = [root + ((_PC[pc] - _PC[pcs[0]]) % 12) for pc in pcs]
+    return tri + [p + 12 for p in tri]
+
+
+def build_forest_explore():
+    s = Song("forest_explore", 72, 3, 24, seed=211)
+    bclar = s.track(0, 71, "bass clarinet", pan=56, vol=112, timing_ms=8, vel_jitter=5)
+    bassoon = s.track(1, 70, "bassoon", pan=74, vol=80, timing_ms=8, vel_jitter=5)
+    pizz = s.track(2, 45, "pizzicato strings", pan=42, vol=100, timing_ms=6, vel_jitter=7)
+    marimba = s.track(3, 12, "soft marimba", pan=86, vol=76, timing_ms=6, vel_jitter=6)
+    harp = s.track(4, 46, "harp", pan=32, vol=82, timing_ms=7, vel_jitter=6)
+    flute = s.track(5, 73, "low wooden flute", pan=52, vol=108, timing_ms=9, vel_jitter=5)
+    cel = s.track(6, 8, "celesta", pan=78, vol=74, timing_ms=6, vel_jitter=5)
+    strings = s.track(7, 49, "hushed strings", pan=62, vol=54, timing_ms=12, vel_jitter=3)
+
+    add_melody(bclar, transpose_notes(FOREST_THEME, -12), 2, 3, vel=86, accent=6, legato=0.9)
+    add_melody(flute, transpose_notes(FOREST_THEME, -12), 14, 3, vel=88, accent=6, legato=0.94)
+
+    for bar in range(24):
+        base = bar * 3
+        ch = FOREST_EXPLORE_CHORDS[bar]
+        root = m(FOREST_ROOTS[ch]) + 12
+        tones = _forest_tones(ch, 3)
+        bridge = 10 <= bar < 14
+        if bar in (0, 1):
+            pizz.note(base, 0.3, root, 70)
+            pizz.note(base + 1, 0.3, tones[1], 52)
+            if bar == 1:
+                marimba.note(base + 2, 0.4, tones[5], 46)
+                marimba.note(base + 2.5, 0.4, tones[3], 40)
+                bclar.note(base + 2, 0.45, "A3", 56)
+                bclar.note(base + 2.5, 0.45, "C#4", 62)
+        elif bridge:
+            if bar < 13:
+                for i, ni in enumerate([0, 2, 3, 4, 5]):
+                    harp.note(base + i * 0.5, 1.2, tones[ni], 62 + i * 2)
+                pizz.note(base, 0.3, root, 68)
+                cel.note(base + 1.5, 0.8, tones[5] + 12, 46)
+                if bar > 10:
+                    cel.note(base + 2.5, 0.4, tones[4] + 12, 42)
+                strings.swell(base, 2.9, 30, 70, 36)
+                strings.chord(base, 2.85, tones[:3], 40)
+                bassoon.note(base, 2.6, root + 12, 50)
+            else:  # the held breath before the reprise
+                pizz.note(base, 0.3, root, 56)
+        elif bar >= 22:
+            if bar == 22:
+                for i, ni in enumerate([0, 2, 3, 4, 5]):
+                    harp.note(base + i * 0.25, 2.2, tones[ni], 60)
+                strings.swell(base, 2.9, 30, 66, 30)
+                strings.chord(base, 2.8, tones[:3], 40)
+                cel.note(base + 1.5, 1.2, "F#5", 46)
+            else:
+                pizz.note(base, 0.3, root, 62)
+                pizz.note(base + 1, 0.3, tones[2], 46)
+        else:
+            pizz.note(base, 0.3, root, 76)
+            pizz.note(base + 1, 0.25, tones[1], 54)
+            pizz.note(base + 1, 0.25, tones[2], 50)
+            if bar % 2 == 1:
+                pizz.note(base + 2.5, 0.2, tones[0], 46)
+                marimba.note(base + 2, 0.4, tones[4], 50)
+                marimba.note(base + 2.5, 0.4, tones[5], 42)
+            if bar >= 6:
+                strings.swell(base, 2.9, 28, 58, 32)
+                strings.chord(base, 2.85, tones[:3], 34)
+            if bar >= 14:
+                for i, ni in enumerate([0, 2, 4]):
+                    harp.note(base + i, 1.4, tones[ni], 52 - i * 2)
+                bassoon.swell(base, 2.8, 50, 80, 55)
+                bassoon.note(base, 2.6, tones[1], 46)
+                if bar % 2 == 0:
+                    cel.note(base + 2, 0.8, tones[4] + 12, 42)
+            elif bar % 4 == 0:
+                harp.note(base + 2, 1.0, tones[4], 46)
+    return s
+
+
+def _forest_battle_chord_at(bar):
+    return FOREST_A_CHORDS[bar % 8]
+
+
+def _build_forest_battle_base():
+    s = Song("forest_battle_base", 132, 4, 32, seed=223)
+    bass = s.track(0, 43, "contrabass", pan=58, vol=96, timing_ms=4, vel_jitter=5)
+    pizz = s.track(1, 45, "pizzicato strings", pan=42, vol=104, timing_ms=4.5, vel_jitter=6)
+    bassoon = s.track(2, 70, "bassoon", pan=76, vol=94, timing_ms=5, vel_jitter=5)
+    cello = s.track(3, 42, "cello", pan=68, vol=72, timing_ms=6, vel_jitter=4)
+    brush = s.track(9, 40, "brushes", pan=64, vol=100, drum=True, timing_ms=3.5, vel_jitter=7)
+    taiko = s.track(4, 116, "soft taiko", pan=60, vol=92, timing_ms=4, vel_jitter=5)
+
+    for bar in range(32):
+        base = bar * 4
+        ch = _forest_battle_chord_at(bar)
+        run_sec = 8 <= bar < 16 or bar >= 24
+        root = m(FOREST_ROOTS[ch])
+        tones = _forest_tones(ch, 3)
+        if run_sec:
+            for i, p in enumerate([0, 2, 3, 2, 0, 2, 4, 2]):
+                pizz.note(base + i * 0.5, 0.3, tones[p] - 12, 92 if i % 4 == 0 else 70)
+            for b, p in [(0, root), (1, root + 7), (2, root + 12), (3, root + 7)]:
+                bass.note(base + b, 0.7, p, 88 if b in (0, 2) else 72)
+            for b in (1.5, 3.5):
+                bassoon.note(base + b, 0.3, tones[1], 68)
+                bassoon.note(base + b - 1.5, 0.3, tones[0], 74)
+            cello.swell(base, 3.9, 46, 76, 50, vibrato=6)
+            cello.note(base, 3.8, tones[2] - 12, 60)
+            for i in range(8):
+                brush.note(base + i * 0.5, 0.2, 40 if i % 4 == 2 else 42, 76 if i % 4 == 2 else 48)
+            brush.note(base, 0.3, 36, 66)
+            brush.note(base + 2.5, 0.3, 36, 52)
+            taiko.note(base, 0.6, "D2", 82)
+            taiko.note(base + 2, 0.6, "D2", 66)
+            if bar % 4 == 3:
+                for b, v in [(3, 56), (3.25, 62), (3.5, 70), (3.75, 78)]:
+                    taiko.note(base + b, 0.25, "A2", v)
+        else:
+            # tiptoe: notes with holes between them
+            for b, p, v in [(0, root, 96), (1.5, root + 7, 70), (2, root + 12, 58),
+                            (3.5, root + (1 if bar % 2 else -2), 72)]:
+                pizz.note(base + b, 0.25, p + 12, v)
+                bass.note(base + b, 0.35, p, v - 12)
+            bassoon.note(base + 1, 0.25, tones[1], 58)
+            bassoon.note(base + 3, 0.25, tones[2], 54)
+            brush.note(base + 1, 0.2, 40, 52)
+            brush.note(base + 3, 0.2, 40, 58)
+            for b in (0.5, 2.5):
+                brush.note(base + b, 0.2, 42, 34)
+            if bar % 2 == 0:
+                taiko.note(base, 0.6, "D2", 58)
+            if bar % 8 == 7:
+                for i in range(6):
+                    brush.note(base + 2.5 + i * 0.25, 0.2, 40, 40 + i * 9)
+        if bar % 8 == 0:
+            taiko.note(base, 1.0, "D2", 96)
+    return s
+
+
+def _build_forest_battle_intensity():
+    s = Song("forest_battle_intensity", 132, 4, 32, seed=227)
+    bclar = s.track(0, 71, "bass clarinet lead", pan=54, vol=118, timing_ms=4.5, vel_jitter=5)
+    flute = s.track(1, 73, "wooden flute lead", pan=48, vol=112, timing_ms=5, vel_jitter=5)
+    cel = s.track(2, 8, "celesta", pan=80, vol=88, timing_ms=5, vel_jitter=5)
+    marimba = s.track(3, 12, "soft marimba", pan=86, vol=78, timing_ms=4.5, vel_jitter=6)
+    harp = s.track(4, 46, "harp", pan=30, vol=80, timing_ms=5, vel_jitter=6)
+    strings = s.track(5, 48, "strings", pan=44, vol=68, timing_ms=8, vel_jitter=4)
+    taiko = s.track(6, 116, "taiko accents", pan=68, vol=76, timing_ms=4, vel_jitter=5)
+    brush = s.track(9, 40, "brush accents", pan=64, vol=78, drum=True, timing_ms=3.5, vel_jitter=7)
+
+    add_melody(bclar, FOREST_FAST, 0, 4, vel=94, accent=7, legato=0.86)
+    add_melody(flute, FOREST_RUN, 8, 4, vel=90, accent=8, legato=0.9)
+    add_melody(cel, FOREST_RUN, 8, 4, vel=62, accent=6, legato=0.9)
+    add_melody(flute, FOREST_FAST, 24, 4, vel=96, accent=8, legato=0.9)
+    add_melody(bclar, transpose_notes(FOREST_FAST, -12), 24, 4, vel=86, accent=6, legato=0.86)
+    add_melody(cel, FOREST_FAST, 24, 4, vel=64, accent=6, legato=0.9)
+
+    for bar in range(32):
+        base = bar * 4
+        ch = _forest_battle_chord_at(bar)
+        sec = bar // 8
+        tones = _forest_tones(ch, 3)
+        if sec == 0:
+            marimba.note(base + 2.5, 0.3, tones[4], 54)
+            marimba.note(base + 3, 0.3, tones[5], 46)
+        elif sec == 2:
+            # creeping again: long low phrase, then the scramble back into the run
+            bclar.swell(base, 3.6, 60, 92, 66, vibrato=12)
+            bclar.note(base, 3.4, tones[[0, 2, 1, 0, 2, 1, 2, 2][bar - 16]], 72)
+            for i, ni in enumerate([3, 4, 5]):
+                cel.note(base + 2 + i * 0.5, 0.5, tones[ni] + 12, 48)
+            for i in range(4):
+                marimba.note(base + i + 0.5, 0.25, tones[i % 3 + 1], 52)
+            if bar == 23:
+                for i, p in enumerate("A4 B4 C#5 D5 E5 F5 G5 A5".split()):
+                    flute.note(base + i * 0.5, 0.4, p, 70 + i * 4)
+                    taiko.note(base + i * 0.5, 0.3, "A2", 42 + i * 7)
+        else:
+            for i, ni in enumerate([0, 3, 1, 4, 2, 5, 3, 4]):
+                marimba.note(base + i * 0.5, 0.25, tones[ni], 58 if i % 4 == 0 else 46)
+            for b, ni in [(0, 0), (0.5, 2), (1, 3), (1.5, 4)]:
+                harp.note(base + b, 1.0, tones[ni], 56)
+            strings.swell(base, 3.85, 40, 78, 46, vibrato=10)
+            strings.chord(base, 3.8, tones[:3], 46)
+            taiko.note(base + 1.5, 0.3, "A2", 58)
+            taiko.note(base + 3, 0.3, "A2", 66)
+            brush.note(base + 1.75, 0.2, 54, 40)
+            brush.note(base + 3.75, 0.2, 54, 46)
+        if bar in (8, 24):
+            brush.note(base, 2.0, 49, 50)
+    return s
+
+
+def _build_forest_boss_base():
+    s = Song("forest_boss_base", 80, 4, 24, seed=229)
+    bass = s.track(0, 43, "contrabass", pan=58, vol=100, timing_ms=5, vel_jitter=4)
+    cello = s.track(1, 42, "cello", pan=68, vol=86, timing_ms=5, vel_jitter=4)
+    tuba = s.track(2, 58, "tuba", pan=52, vol=88, timing_ms=7, vel_jitter=4)
+    trombone = s.track(3, 57, "trombone", pan=76, vol=76, timing_ms=8, vel_jitter=4)
+    bassoon = s.track(4, 70, "bassoon", pan=44, vol=88, timing_ms=7, vel_jitter=5)
+    timp = s.track(5, 47, "timpani", pan=62, vol=92, timing_ms=4, vel_jitter=5)
+    taiko = s.track(6, 116, "slow taiko", pan=64, vol=104, timing_ms=4, vel_jitter=4)
+
+    for bar in range(24):
+        base = bar * 4
+        ch = FOREST_BOSS_CHORDS[bar]
+        phrase = bar // 4
+        root = m(FOREST_ROOTS[ch])
+        tones = _forest_tones(ch, 3)
+        lullaby = phrase in (1, 3, 5)
+        # heartbeat pulse
+        taiko.note(base, 0.8, "D2", 100 if not lullaby else 82)
+        taiko.note(base + 0.75, 0.6, "D2", 62 if not lullaby else 48)
+        taiko.note(base + 2, 0.8, "A1", 80 if not lullaby else 62)
+        for b, v in [(0, 92), (1, 62), (2, 80), (3, 62)]:
+            bass.note(base + b, 0.75, root if b != 3 else root + 7, v)
+        cello.swell(base, 3.9, 52, 86, 58, vibrato=7)
+        cello.note(base, 3.8, root + 12, 68)
+        cello.note(base, 3.8, root + 19, 54)
+        tuba.swell(base, 3.8, 56, 90, 60)
+        tuba.note(base, 3.6, root, 60 if lullaby else 76)
+        if not lullaby:
+            trombone.swell(base, 3.8, 44, 96, 56)
+            trombone.chord(base, 3.6, tones[:3], 56 + (8 if phrase == 4 else 0))
+            timp.note(base, 0.8, root if root >= 36 else root + 12, 80)
+        if bar % 4 == 3:
+            for i in range(6):
+                timp.note(base + 2.5 + i * 0.25, 0.3, "A2", 40 + i * 8)
+        if lullaby:
+            bassoon.note(base + 1, 0.4, tones[2], 48)
+            bassoon.note(base + 3, 0.4, tones[1], 44)
+    return s
+
+
+def _build_forest_boss_intensity():
+    s = Song("forest_boss_intensity", 80, 4, 24, seed=233)
+    cel = s.track(0, 8, "celesta lullaby", pan=72, vol=116, timing_ms=7, vel_jitter=4)
+    harp = s.track(1, 46, "harp", pan=34, vol=80, timing_ms=7, vel_jitter=5)
+    horn = s.track(2, 60, "horns", pan=48, vol=100, timing_ms=8, vel_jitter=4)
+    brass = s.track(3, 57, "low brass", pan=80, vol=72, timing_ms=8, vel_jitter=4)
+    trem = s.track(4, 44, "tremolo strings", pan=40, vol=66, timing_ms=10, vel_jitter=3)
+    choir = s.track(5, 52, "hushed choir", pan=60, vol=68, timing_ms=12, vel_jitter=3)
+    taiko = s.track(6, 116, "taiko accents", pan=68, vol=78, timing_ms=4, vel_jitter=5)
+
+    for phrase in range(6):
+        if phrase % 2 == 1:
+            add_melody(cel, FOREST_LULLABY, phrase * 4, 4, vel=88 + phrase * 2, accent=5,
+                       legato=0.98)
+        else:
+            add_melody(horn, FOREST_BOSS_LOW[phrase // 2], phrase * 4, 4, vel=86, accent=6,
+                       legato=0.95)
+
+    for bar in range(24):
+        base = bar * 4
+        ch = FOREST_BOSS_CHORDS[bar]
+        phrase = bar // 4
+        tones = _forest_tones(ch, 3)
+        lullaby = phrase in (1, 3, 5)
+        if lullaby:
+            for i, ni in enumerate([0, 2, 3, 4, 3, 2, 3, 4]):
+                harp.note(base + i * 0.5, 1.2, tones[ni], 48 if i % 4 == 0 else 38)
+            choir.swell(base, 3.9, 36, 72, 40, vibrato=12)
+            choir.chord(base, 3.85, tones[:3], 40 + (8 if phrase == 5 else 0))
+        else:
+            trem.swell(base, 3.9, 30, 88, 40)
+            trem.chord(base, 3.85, [tones[3], tones[4]], 46 + (8 if phrase == 4 else 0))
+            brass.swell(base, 3.6, 40, 100, 50)
+            brass.note(base, 3.4, tones[0] - 12, 66)
+            taiko.note(base + 3, 0.3, "A2", 58)
+            taiko.note(base + 3.5, 0.3, "A2", 66)
+            cel.note(base + 2, 1.0, tones[5] + 12, 34)
+            if phrase == 4:
+                for i, ni in enumerate([3, 4, 5, 4]):
+                    harp.note(base + i, 1.2, tones[ni], 52)
+    return s
+
+
+# ---------------------------------------------------------------------------
 # Rendering pipeline
 # ---------------------------------------------------------------------------
 def run(cmd, **kw):
@@ -4700,6 +5049,159 @@ def sfx_snowRoll(rng, v):
     return finish_sfx(z, peak_db=-2.0, fade_in=0.005, fade_out=0.06, trim=False)
 
 
+def _leaf_grains(out, rng, count, t0, t1, gain, lo=900.0, hi=3600.0):
+    n = len(out)
+    for _ in range(count):
+        st = int(rng.uniform(t0, t1) * SR)
+        ln = max(32, int(rng.uniform(0.006, 0.022) * SR))
+        if st + ln > n:
+            continue
+        g = bandpass(rng.standard_normal(ln), rng.uniform(lo, lo * 1.8), rng.uniform(hi * 0.7, hi))
+        out[st:st + ln] += g * np.sin(np.linspace(0, np.pi, ln)) ** 2 * gain * rng.uniform(0.3, 1.0)
+
+
+def sfx_shadeOpen(rng, v):
+    n = int(0.5 * SR)
+    t = tt(n)
+    env = (1 - np.exp(-t / 0.07)) * np.exp(-np.clip(t - 0.12, 0, None) / 0.13)
+    y = svf_lp(white(n, rng), 3200 * np.exp(-t / 0.22) + 420, q=1.3) * env * 0.42
+    y += 0.3 * sine(150 - 50 * np.clip(t / 0.4, 0, 1) + 8 * v, n) * env
+    leaves = np.zeros(n)
+    _leaf_grains(leaves, rng, 26, 0.02, 0.34, 0.3)
+    y = lowpass(y + leaves * np.exp(-t / 0.22), 4200)
+    z = reverb_mono(y, 0.18, 0.2, 0.4, seed=710 + v)[:n]
+    return finish_sfx(z, peak_db=-4.0, fade_in=0.01, fade_out=0.08, trim=False)
+
+
+def sfx_hide(rng, v):
+    n = int(0.35 * SR)
+    t = tt(n)
+    u = t / 0.35
+    env = np.where(u < 0.6, (u / 0.6) ** 1.8, np.exp(-(u - 0.6) / 0.12)) * np.clip((0.35 - t) / 0.04, 0, 1)
+    band = svf_bp(white(n, rng), 380 + 1500 * np.minimum(u / 0.6, 1.0) ** 1.5 + 90 * v, q=0.9)
+    close = np.where(u < 0.6, 4200.0, 4200.0 * np.exp(-(u - 0.6) / 0.09) + 260)
+    y = svf_lp(band + 0.3 * bandpass(white(n, rng), 250, 2400), close, q=1.4) * env
+    y += 0.12 * sine(110 + 90 * u, n) * env
+    return finish_sfx(y, peak_db=-4.0, fade_in=0.008, fade_out=0.03, trim=False)
+
+
+def sfx_eyesOpen(rng, v):
+    n = int(0.25 * SR)
+    y = np.zeros(n)
+    pair = [("E6", "A6"), ("D6", "G6"), ("F#6", "B6")][v % 3]
+    for i, p in enumerate(pair):
+        st = int(i * 0.075 * SR)
+        f = freq_of(p)
+        ln = n - st
+        tl = tt(ln)
+        tone = np.sin(2 * np.pi * f * tl) + 0.2 * np.sin(2 * np.pi * f * 2.76 * tl) * np.exp(-tl / 0.015)
+        y[st:] += tone * exp_env(ln, 0.038, 0.003) * (1.0 if i == 0 else 0.8)
+    return finish_sfx(y, peak_db=-7.0, fade_in=0.002, fade_out=0.03, trim=False)
+
+
+def sfx_ambush(rng, v):
+    n = int(0.7 * SR)
+    t = tt(n)
+    y = np.zeros(n)
+    sn = int(0.05 * SR)
+    y[:sn] += 0.8 * lowpass(highpass(white(sn, rng), 600), 3400 + 300 * v) * exp_env(sn, 0.011, 0.001)
+    y += 1.0 * sine(44 + 96 * np.exp(-t / 0.045), n) * exp_env(n, 0.13, 0.003)
+    y += 0.4 * lowpass(white(n, rng), 300) * exp_env(n, 0.06, 0.003)
+    # wings: soft beats that slow and fade as they fly off
+    at = 0.11
+    for k in range(9 + v):
+        ln = int(0.045 * SR)
+        st = int(at * SR)
+        if st + ln > n:
+            break
+        beat = bandpass(white(ln, rng), 260, 1700 - k * 70) * np.sin(np.linspace(0, np.pi, ln)) ** 2
+        y[st:st + ln] += beat * 0.45 * math.exp(-k / 4.5)
+        at += 0.047 + 0.003 * k
+    y = lowpass(np.tanh(y * 1.3) / 1.3, 5200)
+    z = reverb_mono(y, 0.14, 0.22, 0.4, seed=730 + v)[:n]
+    return finish_sfx(z, peak_db=-1.8, fade_in=0.0015, fade_out=0.08, trim=False)
+
+
+def sfx_gaze(rng, v):
+    n = int(0.9 * SR)
+    t = tt(n)
+    u = t / 0.9
+    f = freq_of(["D5", "E5"][v % 2]) * (1.0 + 0.5 * u ** 1.3)
+    y = np.zeros(n)
+    for ratio, amp in [(1.0, 1.0), (1.006, 0.7), (2.0, 0.22), (2.76, 0.12)]:
+        y += amp * sine(f * ratio, n, phase=rng.uniform(0, 6))
+    y *= 0.82 + 0.18 * np.sin(2 * np.pi * (6 * t + 5 * t * t))
+    y += 0.3 * svf_bp(white(n, rng), f * 2, q=0.3) * 0.3
+    # swells, then stops short
+    y *= (0.08 + 0.92 * u ** 1.6) * (1 - np.exp(-t / 0.05)) * np.clip((0.86 - t) / 0.025, 0, 1)
+    z = reverb_mono(lowpass(y, 4500), 0.12, 0.08, 0.2, seed=740 + v)[:n]
+    return finish_sfx(z, peak_db=-5.0, fade_in=0.01, fade_out=0.02, trim=False)
+
+
+def sfx_briar(rng, v):
+    n = int(0.6 * SR)
+    t = tt(n)
+    y = np.zeros(n)
+    # stick-slip creak: pulses that speed up
+    at = 0.01
+    gap = 0.026
+    while at < 0.26:
+        ln = int(0.03 * SR)
+        st = int(at * SR)
+        f = (330 + 40 * v) * (1 + at * 1.4) * rng.uniform(0.95, 1.05)
+        tl = tt(ln)
+        y[st:st + ln] += (np.sin(2 * np.pi * f * tl) + 0.6 * np.sin(2 * np.pi * f * 2.37 * tl)) * \
+            np.exp(-tl / 0.006) * (0.35 + at * 2.2)
+        at += gap
+        gap *= 0.86
+        gap = max(gap, 0.009)
+    rustle = np.zeros(n)
+    _leaf_grains(rustle, rng, 90, 0.2, 0.52, 0.45, 700.0, 4200.0)
+    env = (1 - np.exp(-np.clip(t - 0.2, 0, None) / 0.02)) * np.exp(-np.clip(t - 0.28, 0, None) / 0.13)
+    y += rustle * env + 0.35 * bandpass(white(n, rng), 500, 2600) * env
+    y += 0.5 * sine(70 + 60 * np.exp(-np.clip(t - 0.22, 0, None) / 0.04), n) * env * (t > 0.22)
+    z = reverb_mono(lowpass(y, 4800), 0.12, 0.2, 0.4, seed=750 + v)[:n]
+    return finish_sfx(z, peak_db=-2.5, fade_in=0.002, fade_out=0.06, trim=False)
+
+
+def sfx_howl(rng, v):
+    n = int(1.1 * SR)
+    t = tt(n)
+    top = [640.0, 700.0][v % 2]
+    pitch = np.interp(t, [0.0, 0.08, 0.3, 0.72, 0.9, 1.1],
+                      [top * 0.62, top * 0.68, top, top * 0.97, top * 0.84, top * 0.72])
+    pitch = pitch * (1 + 0.014 * np.sin(2 * np.pi * 5.5 * t) * np.clip((t - 0.35) / 0.2, 0, 1))
+    src = sine(pitch, n) + 0.3 * sine(pitch * 2, n) + 0.12 * sine(pitch * 3, n) + 0.04 * sine(pitch * 4, n)
+    voice = 0.75 * src + 0.5 * svf_bp(src, 820 + 180 * np.sin(np.pi * t / 1.1), q=0.5) * 0.5
+    voice += 0.09 * svf_bp(white(n, rng), pitch * 2, q=0.6)
+    env = (1 - np.exp(-t / 0.06)) * np.interp(t, [0, 0.3, 0.75, 1.1], [0.7, 1.0, 0.82, 0.0])
+    y = lowpass(voice * env, 3000)
+    z = reverb_mono(y, 0.26, 0.3, 0.7, seed=760 + v)[:n]
+    return finish_sfx(z, peak_db=-4.0, fade_in=0.02, fade_out=0.14, trim=False)
+
+
+def sfx_moonFall(rng, v):
+    n = int(1.6 * SR)
+    t = tt(n)
+    f = freq_of(["D5", "C5"][v % 2]) * (0.52 + 0.48 * np.exp(-np.clip(t - 0.08, 0, None) / 0.75))
+    y = np.zeros(n)
+    for ratio, amp, tau in [(1.0, 1.0, 0.7), (0.5, 0.45, 0.8), (2.0, 0.3, 0.4), (2.76, 0.2, 0.26),
+                            (4.07, 0.08, 0.14)]:
+        y += amp * sine(f * ratio, n) * np.exp(-t / tau)
+    y *= (1 - np.exp(-t / 0.004)) * (1.0 + 0.16 * np.sin(2 * np.pi * 7 * t) * np.clip(t / 0.3, 0, 1))
+    y += 0.7 * sine(60 + 70 * np.exp(-t / 0.04), n) * exp_env(n, 0.1, 0.003)
+    for i in range(14):
+        st = int((0.25 + i * 0.075 + rng.uniform(0, 0.03)) * SR)
+        ln = min(n - st, int(0.3 * SR))
+        if ln <= 0:
+            continue
+        note = ["A6", "F6", "D6", "G6", "E6"][(i + v) % 5]
+        y[st:st + ln] += bell_tone(freq_of(note), 0.3, decay=0.09, bright=0.7, rng=rng)[:ln] * \
+            0.16 * (1 - i / 18)
+    z = reverb_mono(lowpass(y, 5000), 0.24, 0.4, 0.8, seed=770 + v)[:n]
+    return finish_sfx(z, peak_db=-2.5, fade_in=0.002, fade_out=0.25, trim=False)
+
+
 SFX_FUNCS = {
     "uiHover": sfx_uiHover, "uiClick": sfx_uiClick, "uiPick": sfx_uiPick,
     "swing1": lambda r, v: sfx_swing(r, v, 0),
@@ -4725,6 +5227,8 @@ SFX_FUNCS = {
     "freeze": sfx_freeze, "iceCrack": sfx_iceCrack, "iceLaunch": sfx_iceLaunch,
     "iceShatter": sfx_iceShatter, "sweep": sfx_sweep, "windSigh": sfx_windSigh,
     "owlDive": sfx_owlDive, "snowRoll": sfx_snowRoll,
+    "shadeOpen": sfx_shadeOpen, "hide": sfx_hide, "eyesOpen": sfx_eyesOpen, "ambush": sfx_ambush,
+    "gaze": sfx_gaze, "briar": sfx_briar, "howl": sfx_howl, "moonFall": sfx_moonFall,
 }
 
 SFX_VARIANTS = {
@@ -4743,11 +5247,15 @@ SFX_VARIANTS = {
     "lavaHarden": 2, "glassShatter": 2, "lavaSurge": 2, "kettleWhistle": 2,
     "freeze": 2, "iceCrack": 2, "iceLaunch": 2, "iceShatter": 2,
     "sweep": 2, "windSigh": 2, "owlDive": 2, "snowRoll": 2,
+    "shadeOpen": 2, "hide": 2, "eyesOpen": 3, "ambush": 2, "gaze": 2, "briar": 2, "howl": 2,
+    "moonFall": 1,
 }
 
 SFX_DURATIONS = {
     "freeze": 0.4, "iceCrack": 0.2, "iceLaunch": 0.8, "iceShatter": 0.7,
     "sweep": 0.8, "windSigh": 2.2, "owlDive": 0.6, "snowRoll": 0.9,
+    "shadeOpen": 0.5, "hide": 0.35, "eyesOpen": 0.25, "ambush": 0.7, "gaze": 0.9, "briar": 0.6,
+    "howl": 1.1, "moonFall": 1.6,
 }
 
 
@@ -5146,6 +5654,113 @@ def synth_ambient_frost(dur=24.0, seed=113):
         out[:, ch] -= np.mean(out[:, ch])
     peak = np.max(np.abs(out)) + 1e-9
     out *= 0.5 / peak
+    return out
+
+
+def synth_ambient_forest(dur=24.0, seed=127):
+    rng = np.random.default_rng(seed)
+    n = int(dur * SR)
+    t = tt(n)
+    out = np.zeros((n, 2))
+    freqs = np.fft.rfftfreq(n, 1.0 / SR)
+
+    def circ_filter(x, fn):
+        return np.fft.irfft(np.fft.rfft(x) * fn(freqs), n)
+
+    def add_circ(buf, sig, start, pan):
+        l = math.sqrt((1 - pan) / 2)
+        r = math.sqrt((1 + pan) / 2)
+        idx = (start + np.arange(len(sig))) % n
+        np.add.at(buf[:, 0], idx, sig * l)
+        np.add.at(buf[:, 1], idx, sig * r)
+
+    def bump(center, width):
+        d = ((t - center + dur / 2) % dur) - dur / 2
+        return np.exp(-(d ** 2) / (2 * width ** 2))
+
+    # soft night air: low and breathing, nothing up where hiss lives
+    for ch in range(2):
+        air = circ_filter(rng.standard_normal(n),
+                          lambda f: np.exp(-((np.log2(np.maximum(f, 1.0) / 260.0)) ** 2) / (2 * 0.8 ** 2))
+                          / (1.0 + (f / 900.0) ** 4))
+        air /= np.std(air) + 1e-9
+        out[:, ch] += 0.045 * air * (0.55 + 0.45 * np.sin(2 * np.pi * (2 * t / dur) + 0.9 * ch))
+
+    # leaves stirring in three short breaths
+    for center, width, pan in [(3.4, 0.8, -0.4), (11.6, 1.1, 0.35), (19.8, 0.7, -0.1)]:
+        swell = circ_filter(rng.standard_normal(n),
+                            lambda f: np.exp(-((np.log2(np.maximum(f, 1.0) / 1900.0)) ** 2) / (2 * 0.6 ** 2)))
+        swell /= np.std(swell) + 1e-9
+        g = swell * bump(center, width) ** 1.6 * 0.022
+        out[:, 0] += g * math.sqrt((1 - pan) / 2)
+        out[:, 1] += g * math.sqrt((1 + pan) / 2)
+        for _ in range(int(110 * width)):
+            ln = max(32, int(rng.uniform(0.008, 0.03) * SR))
+            grain = bandpass(rng.standard_normal(ln), rng.uniform(900, 2200), rng.uniform(2800, 5200))
+            grain *= np.sin(np.linspace(0, np.pi, ln)) ** 2 * rng.uniform(0.008, 0.035)
+            add_circ(out, grain, int((center + rng.normal(0, width * 0.6)) * SR),
+                     float(np.clip(pan + rng.uniform(-0.35, 0.35), -1, 1)))
+
+    def hoot(length, f0, gain):
+        ln = int(length * SR)
+        tl = tt(ln)
+        f = f0 * (1.0 + 0.04 * np.sin(np.pi * tl / length) - 0.05 * (tl / length) ** 3)
+        y = sine(f, ln) + 0.16 * sine(f * 2, ln) + 0.04 * sine(f * 3, ln)
+        y += 0.05 * bandpass(rng.standard_normal(ln), f0 * 0.8, f0 * 1.4)
+        return y * np.sin(np.pi * tl / length) ** 0.8 * gain
+
+    # a far owl: "hoo ... hu-hoooo"
+    for at, length, f0, gain in [(7.2, 0.34, 392.0, 0.075), (7.95, 0.14, 370.0, 0.05),
+                                 (8.17, 0.62, 392.0, 0.08)]:
+        h = lowpass(hoot(length, f0, gain), 1400)
+        add_circ(out, h, int(at * SR), -0.5)
+        add_circ(out, h * 0.25, int((at + 0.43) * SR), 0.55)
+
+    # crickets now and then
+    def chirp(f0, pulses, gain):
+        ln = int(pulses * 0.033 * SR)
+        tl = tt(ln)
+        gate = np.clip(np.sin(2 * np.pi * tl / 0.033), 0, 1) ** 1.5
+        return np.sin(2 * np.pi * f0 * tl) * gate * np.sin(np.pi * np.linspace(0, 1, ln)) ** 0.3 * gain
+
+    for start, count, f0, pan, gain in [(1.2, 4, 4350.0, 0.62, 0.012), (13.9, 6, 4350.0, 0.62, 0.010),
+                                        (15.1, 3, 3900.0, -0.66, 0.008), (22.2, 3, 4350.0, 0.62, 0.009)]:
+        for k in range(count):
+            add_circ(out, chirp(f0 * rng.uniform(0.995, 1.005), 3, gain), int((start + k * 0.21) * SR), pan)
+
+    # one distant wooden creak
+    ln = int(1.1 * SR)
+    creak = np.zeros(ln)
+    at = 0.02
+    gap = 0.075
+    while at < 0.95:
+        st = int(at * SR)
+        gl = min(ln - st, int(0.09 * SR))
+        tl = tt(gl)
+        f = 390 + 110 * at
+        creak[st:st + gl] += (np.sin(2 * np.pi * f * tl) + 0.5 * np.sin(2 * np.pi * f * 2.7 * tl)) * \
+            np.exp(-tl / 0.022) * math.sin(math.pi * min(at / 0.95, 1.0)) * rng.uniform(0.6, 1.0)
+        at += gap * rng.uniform(0.85, 1.15)
+        gap = max(0.024, gap * (0.9 if at < 0.55 else 1.14))
+    add_circ(out, lowpass(creak, 2400) * 0.14, int(17.0 * SR), 0.4)
+
+    # circular woodland reverb
+    n_ir = int(1.8 * SR)
+    ti = tt(n_ir)
+    ir = rng.standard_normal(n_ir) * np.exp(-ti / 0.4) * (1 - np.exp(-ti / 0.009))
+    spec_ir = np.fft.rfft(ir)
+    fr_ir = np.fft.rfftfreq(n_ir, 1.0 / SR)
+    spec_ir *= 1.0 / np.sqrt(1.0 + (fr_ir / 2600.0) ** 2)
+    spec_ir[fr_ir < 180] *= (fr_ir[fr_ir < 180] / 180.0)
+    ir = np.fft.irfft(spec_ir, n_ir)
+    ir /= np.sqrt(np.sum(ir ** 2)) + 1e-9
+    ir_wrap = np.zeros(n)
+    ir_wrap[:n_ir] = ir
+    ir_fft = np.fft.rfft(ir_wrap)
+    for ch in range(2):
+        out[:, ch] += 0.2 * np.fft.irfft(np.fft.rfft(out[:, ch]) * ir_fft, n)
+        out[:, ch] -= np.mean(out[:, ch])
+    out *= 0.5 / (np.max(np.abs(out)) + 1e-9)
     return out
 
 
@@ -5617,6 +6232,99 @@ def bake_frost_ambient(manifest, verify):
     print("  frost ambient", info)
 
 
+FOREST_EQ = {
+    "explore": "highpass=f=30,equalizer=f=180:t=q:w=0.8:g=0.6,equalizer=f=380:t=q:w=1.0:g=-1.0,equalizer=f=2800:t=q:w=0.8:g=0.5,lowpass=f=13000",
+    "battle": "highpass=f=32,equalizer=f=95:t=q:w=0.8:g=1.2,equalizer=f=320:t=q:w=1.0:g=-1.2,equalizer=f=2400:t=q:w=0.8:g=0.8,lowpass=f=14000",
+    "boss": "highpass=f=30,equalizer=f=80:t=q:w=0.8:g=1.4,equalizer=f=300:t=q:w=1.0:g=-1.2,equalizer=f=2400:t=q:w=0.8:g=0.6,lowpass=f=13000",
+}
+FOREST_WET = {"explore": 0.34, "battle": 0.22, "boss": 0.34}
+FOREST_SFX = ["shadeOpen", "hide", "eyesOpen", "ambush", "gaze", "briar", "howl", "moonFall"]
+
+
+def _bake_forest_pair(cue, s_base, s_int, ir_path, frost_balance, manifest_entry, verify):
+    """Master one stem pair; the base/intensity balance is trimmed to match the frost pair."""
+    wav_b, loop_len, loop_sec = render_loop_wrapped(s_base, s_base.name)
+    wav_i, loop_len_i, _ = render_loop_wrapped(s_int, s_int.name)
+    if loop_len_i != loop_len:
+        raise RuntimeError(f"forest {cue} stems have different loop lengths")
+    lufs_b = float(measure_loudnorm(wav_b)["input_i"])
+    lufs_i = float(measure_loudnorm(wav_i)["input_i"])
+    trim = frost_balance - (lufs_b - lufs_i)
+    scale_loop_wav(wav_b, trim)
+    name = f"forest_{cue}"
+    dst_b = OUT / "music" / f"{name}_base.ogg"
+    dst_i = OUT / "music" / f"{name}_intensity.ogg"
+    info = loudnorm_pair_to_ogg(wav_b, wav_i, dst_b, dst_i, ir_path, FOREST_EQ[cue], FOREST_WET[cue], loop_len)
+    print(f"  {name}", info, f"base trim {trim:+.2f} dB")
+    manifest_entry.update({
+        "files": [f"music/{name}_base.ogg", f"music/{name}_intensity.ogg"],
+        "bpm": s_base.bpm, "beatsPerBar": s_base.beats_per_bar, "bars": s_base.bars,
+        "loop": True, "stems": True, "duration": round(loop_sec, 4),
+    })
+    verify["music"][f"{name}_base"] = verify_audio_file(dst_b, loop=True, expected_dur=loop_sec)
+    verify["music"][f"{name}_intensity"] = verify_audio_file(dst_i, loop=True, expected_dur=loop_sec)
+    xb, _ = decode_audio(dst_b)
+    xi, _ = decode_audio(dst_i)
+    n = min(len(xb), len(xi))
+    write_mix_wav(xb[:n] + xi[:n], CACHE / f"{name}_mix.wav")
+    encode_ogg(CACHE / f"{name}_mix.wav", CACHE / f"{name}_mix.ogg")
+    mm = measure_loudnorm(CACHE / f"{name}_mix.ogg")
+    verify["stem_pairs"][name] = {"sum_lufs": round(float(mm["input_i"]), 2),
+                                  "sum_tp": round(float(mm["input_tp"]), 2)}
+    return dst_i
+
+
+def bake_forest_music(ir_path, manifest, verify):
+    forest_set = manifest.setdefault("sets", {}).setdefault("forest", {})
+    print("Rendering forest music...")
+
+    song = build_forest_explore()
+    wav, loop_len, loop_sec = render_loop_wrapped(song, song.name)
+    dst = OUT / "music" / "forest_explore.ogg"
+    info = loudnorm_limited_loop_to_ogg(wav, dst, ir_path, FOREST_EQ["explore"], FOREST_WET["explore"],
+                                        loop_len=loop_len)
+    forest_set["explore"] = {
+        "files": ["music/forest_explore.ogg"], "bpm": 72, "beatsPerBar": 3, "bars": 24,
+        "loop": True, "duration": round(loop_sec, 4),
+    }
+    print("  forest_explore", info)
+    verify["music"]["forest_explore"] = verify_audio_file(dst, loop=True, expected_dur=loop_sec)
+    low = transpose_notes(FOREST_THEME, -12)
+    verify["melody"]["forest_explore"] = verify_melody_presence(
+        dst, melody_events_from_theme(low, 2, 3, 72, song.tempo_us)
+        + melody_events_from_theme(low, 14, 3, 72, song.tempo_us))
+
+    s_base, s_int = _build_forest_battle_base(), _build_forest_battle_intensity()
+    dst_i = _bake_forest_pair("battle", s_base, s_int, ir_path, 1.51,
+                              forest_set.setdefault("battle", {}), verify)
+    verify["melody"]["forest_battle"] = verify_melody_presence(
+        dst_i, melody_events_from_theme(FOREST_FAST, 0, 4, 132, s_int.tempo_us)
+        + melody_events_from_theme(FOREST_RUN, 8, 4, 132, s_int.tempo_us)
+        + melody_events_from_theme(FOREST_FAST, 24, 4, 132, s_int.tempo_us))
+
+    s_base, s_int = _build_forest_boss_base(), _build_forest_boss_intensity()
+    dst_i = _bake_forest_pair("boss", s_base, s_int, ir_path, -0.84,
+                              forest_set.setdefault("boss", {}), verify)
+    events = []
+    for bar in (4, 12, 20):
+        events += melody_events_from_theme(FOREST_LULLABY, bar, 4, 80, s_int.tempo_us)
+    verify["melody"]["forest_boss"] = verify_melody_presence(dst_i, events)
+
+
+def bake_forest_ambient(manifest, verify):
+    print("  synthesising forest ambience...")
+    y = synth_ambient_forest(24.0)
+    wav_path = CACHE / "ambient_forest.wav"
+    write_wav(wav_path, y, SR)
+    ogg_path = OUT / "ambient" / "forest.ogg"
+    info = loudnorm_linear_to_ogg(wav_path, ogg_path, None, "anull", 0.0,
+                                  target_lufs=-21.0, tp=-1.0, max_samples=len(y))
+    forest_set = manifest.setdefault("sets", {}).setdefault("forest", {})
+    forest_set["ambient"] = {"files": ["ambient/forest.ogg"], "loop": True, "duration": 24.0}
+    verify["ambient"]["forest"] = verify_audio_file(ogg_path, loop=True, expected_dur=24.0)
+    print("  forest ambient", info)
+
+
 def bake_music(ir_path, manifest, verify):
     def prep_loop(song):
         loop_wav, L, loop_sec = render_loop_wrapped(song, song.name)
@@ -5824,7 +6532,8 @@ def make_spectrograms():
                  "crystalChime", "resonance", "rockfall",
                  "lavaHarden", "glassShatter", "lavaSurge", "kettleWhistle",
                  "freeze", "iceCrack", "iceLaunch", "iceShatter",
-                 "sweep", "windSigh", "owlDive", "snowRoll")]
+                 "sweep", "windSigh", "owlDive", "snowRoll",
+                 *FOREST_SFX)]
     for p in targets:
         if p.exists():
             render_spectrogram(p, spec_dir / (p.stem + ".png"))
@@ -5885,11 +6594,21 @@ def main():
             else:
                 groups.add("sfx")
                 only_sfx = frost_sfx
+        elif raw_only in ("forest", "forest:music", "forest:ambient", "forest:sfx"):
+            part = raw_only.partition(":")[2]
+            if part in ("", "music"):
+                groups.add("forest_music")
+            if part in ("", "ambient"):
+                groups.add("forest_ambient")
+            if part in ("", "sfx"):
+                groups.add("sfx")
+                only_sfx = FOREST_SFX
         else:
             raise SystemExit(f"unknown --only value: {raw_only}")
     if not partial:
         groups = {"music", "caves_music", "ember_music", "frost_music", "sfx",
-                  "ambient", "caves_ambient", "ember_ambient", "frost_ambient"}
+                  "ambient", "caves_ambient", "ember_ambient", "frost_ambient",
+                  "forest_music", "forest_ambient"}
     CACHE.mkdir(parents=True, exist_ok=True)
     (OUT / "music").mkdir(parents=True, exist_ok=True)
     (OUT / "sfx").mkdir(parents=True, exist_ok=True)
@@ -5907,6 +6626,10 @@ def main():
     if "frost_music" in groups or not frost_ir_path.exists():
         make_reverb_ir(frost_ir_path, length=2.2, decay=0.58, predelay=0.026, seed=113)
 
+    forest_ir_path = CACHE / "forest_reverb_ir.wav"
+    if "forest_music" in groups:
+        make_reverb_ir(forest_ir_path, length=1.8, decay=0.46, predelay=0.022, seed=131)
+
     if "music" in groups:
         print("Rendering music...")
         bake_music(ir_path, manifest, verify)
@@ -5916,6 +6639,8 @@ def main():
         bake_ember_music(ir_path, manifest, verify)
     if "frost_music" in groups:
         bake_frost_music(frost_ir_path, manifest, verify)
+    if "forest_music" in groups:
+        bake_forest_music(forest_ir_path, manifest, verify)
     if "sfx" in groups:
         bake_sfx(manifest, verify, only_sfx)
     if "ambient" in groups:
@@ -5926,6 +6651,9 @@ def main():
         bake_ember_ambient(manifest, verify)
     if "frost_ambient" in groups:
         bake_frost_ambient(manifest, verify)
+
+    if "forest_ambient" in groups:
+        bake_forest_ambient(manifest, verify)
 
     # merge manifest pieces if partial run
     manifest_path = OUT / "manifest.json"
@@ -6009,7 +6737,26 @@ def main():
             b = verify["music"][old_k].get("lufs")
             if a is not None and b is not None and abs(a - b) > 1.0:
                 problems.append(f"frost track {new_k}: {a - b:+.2f} LU vs {old_k}")
+    for new_k, old_k in (("forest_explore", "frost_explore"),
+                         ("forest_battle_base", "frost_battle_base"),
+                         ("forest_battle_intensity", "frost_battle_intensity"),
+                         ("forest_boss_base", "frost_boss_base"),
+                         ("forest_boss_intensity", "frost_boss_intensity")):
+        if new_k in verify["music"] and old_k in verify["music"]:
+            a = verify["music"][new_k].get("lufs")
+            b = verify["music"][old_k].get("lufs")
+            if a is not None and b is not None and abs(a - b) > 1.0:
+                problems.append(f"forest track {new_k}: {a - b:+.2f} LU vs {old_k}")
+    for new_k, old_k in (("forest_battle", "frost_battle"), ("forest_boss", "frost_boss")):
+        if new_k in verify["stem_pairs"] and old_k in verify["stem_pairs"]:
+            diff = verify["stem_pairs"][new_k]["sum_lufs"] - verify["stem_pairs"][old_k]["sum_lufs"]
+            if abs(diff) > 1.0:
+                problems.append(f"stem pair {new_k}: {diff:+.2f} LU vs {old_k}")
     amb = verify["ambient"]
+    if "forest" in amb and "frost" in amb:
+        diff = amb["forest"]["lufs"] - amb["frost"]["lufs"]
+        if abs(diff) > 1.0:
+            problems.append(f"ambient/forest: {diff:+.2f} LU vs frost")
     if "frost" in amb and amb["frost"].get("lufs") is not None:
         if abs(amb["frost"]["lufs"] - (-21.0)) > 1.0:
             problems.append(f"ambient/frost: LUFS {amb['frost']['lufs']} (target -21)")
