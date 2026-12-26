@@ -14,7 +14,7 @@ import type { AbilityId } from '../tuning.ts';
 import { FIXED_DT, PLAYABLES, TUNING } from '../tuning.ts';
 import { dummy as forestDummy, hideIn, makeForest, old, run as runForest } from './forest-rule-harness.ts';
 import type { TestHarness } from './helpers.ts';
-import { spawnDummyAt, step } from './helpers.ts';
+import { spawnDummyAt, step, plainStats } from './helpers.ts';
 import { createStubAudio, createStubStage, createStubVfx, createStubWorld } from './stubs.ts';
 import { runTeamBalance } from './teamBalance.ts';
 
@@ -53,6 +53,7 @@ function make(team: PlayableId[], id: StageId = 'meadow'): Harness {
   const audio = createStubAudio();
   const stage = createStubStage();
   const game = new Game({ world, vfx, audio, stage }, 5, team, { ...MEADOW, id, createRule: () => rule });
+  plainStats(game);
   return ready({ game, world, vfx, audio, stage, frame: createInputFrame(), probe });
 }
 
@@ -451,6 +452,7 @@ describe('Rewrite', () => {
       const audio = createStubAudio();
       const stub = createStubStage();
       const game = new Game({ world, vfx, audio, stage: stub }, 5, QUILL, stageById(stage));
+      plainStats(game);
       const probe: Probe = { areas: [], strikes: [], hits: [] };
       const h = ready({ game, world, vfx, audio, stage: stub, frame: createInputFrame(), probe });
       const e = dummy(h, 2);

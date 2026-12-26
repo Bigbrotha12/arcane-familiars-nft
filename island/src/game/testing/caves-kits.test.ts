@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { makeGame, spawnDummyAt, step } from './helpers.ts';
+import { makeGame, spawnDummyAt, step, plainStats } from './helpers.ts';
 import type { TestHarness } from './helpers.ts';
 import { ABILITY_DEFS } from '../abilities.ts';
 import { damageEnemy, damageHero } from '../combat.ts';
@@ -63,6 +63,7 @@ function makeCaveGame(seed: number, team: readonly PlayableId[]): PoolHarness {
   const audio = createStubAudio();
   const stage = createStubStage();
   const game = new Game({ world, vfx, audio, stage }, seed, team, CAVES);
+  plainStats(game);
   game.placeAtIslet(2);
   const frame = {
     autoAim: false,

@@ -15,6 +15,7 @@ import { createEmberRule } from '../ember/rule.ts';
 import { hardenPool } from '../ember/shared.ts';
 import { EMBER } from '../stages/ember.ts';
 import { CAVES } from '../stages/caves.ts';
+import { plainStats } from './helpers.ts';
 
 function emberStage(): StageDef {
   return {
@@ -52,6 +53,7 @@ function makeGame(seed = 1234, islet = 1): Harness {
   const stage = createStubStage();
   const team: readonly PlayableId[] = HERO_ORDER;
   const game = new Game({ world, vfx, audio, stage }, seed, team, emberStage());
+  plainStats(game);
   game.placeAtIslet(islet);
   const frame = createInputFrame();
   game.frame = frame;

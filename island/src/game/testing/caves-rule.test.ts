@@ -4,7 +4,7 @@ vi.mock('../caves/shared.ts', () => ({ breakPlates: vi.fn() }));
 import { breakPlates } from '../caves/shared.ts';
 import { Game } from '../sim.ts';
 import type { TestHarness } from './helpers.ts';
-import { hitEnemy, step } from './helpers.ts';
+import { hitEnemy, step, plainStats } from './helpers.ts';
 import { createInputFrame } from '../entities.ts';
 import type { EnemyState } from '../entities.ts';
 import type { PlayableId, WildId } from '../../core/contracts.ts';
@@ -52,6 +52,7 @@ function makeCaves(seed = 101, islet = 1, team: readonly PlayableId[] = HERO_ORD
   const audio = createStubAudio();
   const stage = createStubStage();
   const game = new Game({ world, vfx, audio, stage }, seed, team, CAVES_STAGE);
+  plainStats(game);
   game.placeAtIslet(islet);
   const frame = createInputFrame();
   game.frame = frame;

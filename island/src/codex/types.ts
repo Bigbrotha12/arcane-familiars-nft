@@ -86,7 +86,7 @@ export interface AllyPage {
   facts: readonly Fact[];
 }
 
-export type StatId = 'health' | 'speed' | 'reach' | 'dps';
+export type StatId = 'attack' | 'defense' | 'speed' | 'arcane' | 'health' | 'reach';
 
 export interface FamiliarPage {
   id: PlayableId;

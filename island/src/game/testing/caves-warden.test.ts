@@ -13,6 +13,7 @@ import { CAVE_WARDEN } from '../caves/warden.ts';
 import { breakPlates } from '../caves/shared.ts';
 import { WARDEN_TUNING } from '../caves/tuning-enemies.ts';
 import { registerCaveFamiliars } from '../caves/enemies.ts';
+import { plainStats } from './helpers.ts';
 
 class StubRule implements StageRule {
   lit = false;
@@ -76,6 +77,7 @@ function makeWarden(seed = 77, rule = new StubRule()): WardenHarness {
   const stage = createStubStage();
   const team: readonly PlayableId[] = HERO_ORDER;
   const game = new Game({ world, vfx, audio, stage }, seed, team, caveStage(rule));
+  plainStats(game);
   game.placeAtIslet(4);
   game.prepareIsletCombat(4);
   game.director.startBoss(game);

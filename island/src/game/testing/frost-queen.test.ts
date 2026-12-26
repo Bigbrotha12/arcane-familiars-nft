@@ -26,6 +26,7 @@ import type {
   SnowmanView,
   WallView,
 } from '../frost/shared.ts';
+import { plainStats } from './helpers.ts';
 
 class FakeFrostRule implements StageRule, FrostRuleLike {
   blocks: BlockView[] = [];
@@ -188,6 +189,7 @@ function makeQueen(seed = 77): Harness {
   const stage = createStubStage();
   const rule = new FakeFrostRule();
   const game = new Game({ world, vfx, audio, stage }, seed, HERO_ORDER, queenStage(rule));
+  plainStats(game);
   game.placeAtIslet(4);
   game.prepareIsletCombat(4);
   game.director.startBoss(game);
@@ -312,6 +314,7 @@ function makeRealQueen(seed = 77): Harness {
     ...queenStage(new FakeFrostRule()),
     createRule: () => rule,
   });
+  plainStats(game);
   game.placeAtIslet(4);
   game.prepareIsletCombat(4);
   game.director.startBoss(game);

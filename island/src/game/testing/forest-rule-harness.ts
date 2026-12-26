@@ -9,6 +9,7 @@ import { stageById } from '../stages/index.ts';
 import { FIXED_DT, HERO_ORDER } from '../tuning.ts';
 import type { TestHarness } from './helpers.ts';
 import { createStubAudio, createStubStage, createStubVfx, createStubWorld } from './stubs.ts';
+import { plainStats } from './helpers.ts';
 
 export interface ForestHarness extends TestHarness {
   rule: ForestRule;
@@ -31,6 +32,7 @@ export function makeForest(islet = 1, team: readonly PlayableId[] = HERO_ORDER, 
     ...stageById('forest'),
     layout: [FOREST_ISLETS[0]!, FOREST_ISLETS[1]!, FOREST_ISLETS[2]!, FOREST_ISLETS[3]!, FOREST_ISLETS[4]!],
   });
+  plainStats(game);
   game.placeAtIslet(islet);
   if (islet >= 1) {
     game.prepareIsletCombat(islet);

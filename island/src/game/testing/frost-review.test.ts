@@ -21,6 +21,7 @@ import { freezeEnemy, launchBlock, onQueenStruck, onSentinelWake, raiseSentinels
 import { damageEnemy, staggerEnemy, startWaver, triggerReaction } from '../combat.ts';
 import { createStubAudio, createStubStage, createStubVfx, createStubWorld } from './stubs.ts';
 import type { StubAudio, StubVfx } from './stubs.ts';
+import { plainStats } from './helpers.ts';
 
 interface Harness {
   game: Game;
@@ -38,6 +39,7 @@ function makeFrost(seed: number, islet = 1, team: readonly PlayableId[] = HERO_O
     ...FROST,
     createRule: createFrostRule,
   });
+  plainStats(game);
   game.placeAtIslet(islet);
   if (islet >= 1) game.prepareIsletCombat(islet);
   const frame = createInputFrame();

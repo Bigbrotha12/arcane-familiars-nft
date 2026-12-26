@@ -73,12 +73,12 @@ describe('ember hollow data', () => {
     expect(PLAYABLES.foxfire.role).toBe('Sly mage');
     expect(PLAYABLES.basaltusk.role).toBe('Armoured charger');
     expect(PLAYABLES.kettletoad.role).toBe('Steamy support');
-    expect(HEROES.foxfire.hp).toBe(96);
+    expect(HEROES.foxfire.hp).toBe(94);
     expect(HEROES.foxfire.bolt!.damage).toBe(12);
     expect(HEROES.foxfire.combo.map((s) => s.boltMul ?? 1)).toEqual([1, 1.2, 1.8]);
-    expect(HEROES.basaltusk.hp).toBe(134);
+    expect(HEROES.basaltusk.hp).toBe(120);
     expect(HEROES.basaltusk.combo.map((s) => s.damage)).toEqual([10, 12, 22]);
-    expect(HEROES.kettletoad.hp).toBe(120);
+    expect(HEROES.kettletoad.hp).toBe(114);
     expect(HEROES.kettletoad.combo.map((s) => s.damage)).toEqual([7, 9, 17]);
     expect(TUNING.enemies.foxfire.keepDistance).toBe(7);
     expect(TUNING.enemies.basaltusk.armorFactor).toBe(TUNING.enemies.honeyguard.armorFactor);

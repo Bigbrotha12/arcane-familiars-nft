@@ -78,6 +78,10 @@ export interface HeroState {
   element: Element;
   hp: number;
   maxHp: number;
+  /** Factor on all damage it suffers. */
+  takenMul: number;
+  /** Factor on the combos it sets off. */
+  comboMul: number;
   speed: number;
   radius: number;
   height: number;

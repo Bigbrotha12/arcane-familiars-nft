@@ -10,6 +10,7 @@ import { stageById } from '../stages/index.ts';
 import { FIXED_DT, HERO_ORDER } from '../tuning.ts';
 import type { TestHarness } from './helpers.ts';
 import { createStubAudio, createStubStage, createStubVfx, createStubWorld } from './stubs.ts';
+import { plainStats } from './helpers.ts';
 
 export interface ArchiveHarness extends TestHarness {
   rule: ArchiveRule;
@@ -29,6 +30,7 @@ export function makeArchive(islet = 1, team: readonly PlayableId[] = HERO_ORDER,
   const audio = createStubAudio();
   const stage = createStubStage();
   const game = new Game({ world, vfx, audio, stage }, seed, team, stageById('archive'));
+  plainStats(game);
   game.crystals.length = 0;
   game.placeAtIslet(islet);
   if (islet >= 1) fight(game, islet);

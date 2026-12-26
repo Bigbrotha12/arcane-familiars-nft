@@ -22,7 +22,7 @@ import {
   createStubVfx,
   createStubWorld,
 } from './stubs.ts';
-import { spawnDummyAt, step } from './helpers.ts';
+import { spawnDummyAt, step, plainStats } from './helpers.ts';
 import type { TestHarness } from './helpers.ts';
 
 interface Probe {
@@ -81,6 +81,7 @@ function makeEmberGame(
     team,
     makeEmberStage(built?.rule ?? null, opts.stageId ?? 'meadow')
   );
+  plainStats(game);
   game.placeAtIslet(opts.islet ?? 0);
   const frame = createInputFrame();
   game.frame = frame;

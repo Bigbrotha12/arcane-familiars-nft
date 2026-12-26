@@ -31,7 +31,7 @@ import {
   createStubVfx,
   createStubWorld,
 } from './stubs.ts';
-import { spawnDummyAt, step } from './helpers.ts';
+import { spawnDummyAt, step, plainStats } from './helpers.ts';
 import type { TestHarness } from './helpers.ts';
 
 interface Probe {
@@ -104,6 +104,7 @@ function makeFrostGame(
   const audio = createStubAudio();
   const stage = createStubStage();
   const game = new Game({ world, vfx, audio, stage }, seed, team, makeFrostStage(rule, opts.stageId ?? 'meadow'));
+  plainStats(game);
   game.placeAtIslet(opts.islet ?? 0);
   const frame = createInputFrame();
   game.frame = frame;
@@ -910,6 +911,7 @@ describe('Frostpeak rule integration', () => {
     const audio = createStubAudio();
     const stage = createStubStage();
     const game = new Game({ world, vfx, audio, stage }, 301, FROST_TEAM.hushowl!, FROST);
+    plainStats(game);
     game.placeAtIslet(4);
     const frame = createInputFrame();
     game.frame = frame;

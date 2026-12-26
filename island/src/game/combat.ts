@@ -406,6 +406,7 @@ export function triggerReaction(
   }
   const center = enemyHitPos(game, target, new Vector3());
   const r = TUNING.react;
+  const power = game.comboPowerOf(castId);
   if (kind === 'steam') {
     game.vfx.burst('steam', center, { radius: r.steam.radius });
     sfx(game, 'steam', target.x, target.z, 0.9);
@@ -417,7 +418,7 @@ export function triggerReaction(
         const odx = other.x - target.x;
         const odz = other.z - target.z;
         const ol = Math.hypot(odx, odz) || 1;
-        damageEnemy(game, other, r.steam.damage, null, 'reaction', {
+        damageEnemy(game, other, r.steam.damage * power, null, 'reaction', {
           reaction: true,
           silentNumber: true,
           silentSound: true,
@@ -446,7 +447,7 @@ export function triggerReaction(
     const hit = new Set<number>([target.id]);
     let prevX = target.x;
     let prevZ = target.z;
-    const primary = damageEnemy(game, target, r.prism.damage, null, 'reaction', {
+    const primary = damageEnemy(game, target, r.prism.damage * power, null, 'reaction', {
       reaction: true,
       silentNumber: true,
       silentSound: true,
@@ -482,7 +483,7 @@ export function triggerReaction(
       beamFixed(game, prevX, prevZ, 0.8, t.x, t.z, 0.8, 0xfff0a8, 0.35);
       prevX = t.x;
       prevZ = t.z;
-      damageEnemy(game, t, r.prism.damage, null, 'reaction', {
+      damageEnemy(game, t, r.prism.damage * power, null, 'reaction', {
         reaction: true,
         silentNumber: true,
         silentSound: true,
@@ -522,7 +523,7 @@ export function triggerReaction(
           beamFixed(game, prevX, prevZ, 0.8, t.x, t.z, 0.8, 0xffe066, 0.3);
           prevX = t.x;
           prevZ = t.z;
-          damageEnemy(game, t, r.prism.supercellDamage, null, 'reaction', {
+          damageEnemy(game, t, r.prism.supercellDamage * power, null, 'reaction', {
             reaction: true,
             silentNumber: true,
             silentSound: true,
@@ -538,7 +539,7 @@ export function triggerReaction(
     comboLabel(game, combo, kind, center);
     const list = game.enemies.slice();
     // primary heavy hit + stagger
-    damageEnemy(game, target, r.solar.damage, null, 'reaction', {
+    damageEnemy(game, target, r.solar.damage * power, null, 'reaction', {
       reaction: true,
       silentNumber: true,
       silentSound: true,
@@ -552,7 +553,7 @@ export function triggerReaction(
         const odx = other.x - target.x;
         const odz = other.z - target.z;
         const ol = Math.hypot(odx, odz) || 1;
-        damageEnemy(game, other, r.solar.damage * 0.45, null, 'reaction', {
+        damageEnemy(game, other, r.solar.damage * 0.45 * power, null, 'reaction', {
           reaction: true,
           silentNumber: true,
           silentSound: true,
@@ -616,7 +617,7 @@ export function triggerReaction(
           other.vz += (odz / ol) * pull;
         }
       }
-      damageEnemy(game, other, g.damage, null, 'reaction', {
+      damageEnemy(game, other, g.damage * power, null, 'reaction', {
         reaction: true,
         silentNumber: true,
         silentSound: true,
@@ -677,7 +678,7 @@ export function triggerReaction(
     for (const other of nearby) {
       if (other.state === 'dead' || other.graceT > 0 || other.state === 'purified') continue;
       if (dist(other.x, other.z, target.x, target.z) > b.radius + other.radius) continue;
-      damageEnemy(game, other, b.damage, null, 'reaction', {
+      damageEnemy(game, other, b.damage * power, null, 'reaction', {
         reaction: true,
         silentNumber: true,
         silentSound: true,
@@ -700,7 +701,7 @@ export function triggerReaction(
       spawnCrystalBloomShards(game, target);
     }
     const active = game.activeHero();
-    if (!active.down) healHero(active, b.heal);
+    if (!active.down) healHero(active, b.heal * power);
   }
   // Prism Heart boon: every reaction arcs at two nearby enemies
   if (game.boons.has('prismHeart')) {
@@ -925,6 +926,7 @@ export function damageHero(
     return 'dodged';
   }
   if (forestNineLives(game, hero)) return 'dodged';
+  amount *= hero.takenMul;
   if (hero.guardT > 0) amount *= TUNING.abilities.royalGuard.damageMul;
   amount *= archiveGuardFactor(game, hero);
   const alive = game.heroes.reduce((n, h) => n + (h.down ? 0 : 1), 0);
