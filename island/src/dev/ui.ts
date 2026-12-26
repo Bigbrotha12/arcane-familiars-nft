@@ -3,6 +3,7 @@ import type {
   AimMode,
   Boon,
   ComboEntry,
+  Element,
   HudState,
   PlayableId,
   RunSummary,
@@ -180,6 +181,41 @@ function withCrystals(state: HudState, value: string | null): HudState {
   return { ...state, crystals: { lit, total, charge: Number(chargeRaw ?? 1), rang: 0 } };
 }
 
+/** `?page=fire,water` puts words on the page, `?reading=fire,-water,light` gives the Reader his (`-` struck, `+` spoken). */
+function parseWords(value: string | null): { word: Element; mark: string }[] {
+  return (value ?? '')
+    .split(',')
+    .map((raw) => ({ word: raw.replace(/^[-+ ]/, '') as Element, mark: raw[0] ?? '' }))
+    .filter((w) => ['fire', 'water', 'wind', 'light', 'earth'].includes(w.word));
+}
+
+function withArchive(state: HudState): HudState {
+  const out = { ...state, heroes: state.heroes.map((h) => ({ ...h })) };
+  if (params.has('rewrite')) out.heroes[0]!.rewrite = { icon: params.get('rewrite')!, name: '' };
+  if (params.has('page')) {
+    const words = parseWords(params.get('page')).map((w) => w.word);
+    const next = words.length < 2 ? null : words.length === 3 ? words[2]! : out.heroes[0]!.element;
+    out.page = { words, seq: 1, next, strength: 1 + 0.25 * words.slice(0, 2).filter((w) => w === next).length };
+  }
+  if (params.has('reading') && out.boss) {
+    out.boss = {
+      ...out.boss,
+      name: 'Reader',
+      portrait: './ui/reader.webp',
+      plates: undefined,
+      reading: {
+        words: parseWords(params.get('reading')).map((w) => ({
+          word: w.word,
+          struck: w.mark === '-',
+          spoken: w.mark === '+' || w.mark === ' ',
+        })),
+        next01: Number(params.get('next01') ?? 0.6),
+      },
+    };
+  }
+  return out;
+}
+
 const hudState = makeHudState(teamParam);
 const tutorialState = makeHudState(STARTER_ORDER);
 
@@ -350,7 +386,7 @@ if (screen === 'gate') {
       },
     };
   }
-  state = withCrystals(state, params.get('crystals'));
+  state = withArchive(withCrystals(state, params.get('crystals')));
   w.__hudState = state;
   showHudDemo(state, params.get('hint') !== '0');
 } else if (screen === 'tutorial') {
@@ -462,6 +498,10 @@ if (screen === 'gate') {
   const fire = () => ui.banner(t2, s2, tone);
   fire();
   w.__bannerLoop = setInterval(fire, tone === 'combo' ? 2800 : 1900);
+} else if (screen === 'ending') {
+  void ui.showEnding().then(() => {
+    w.__endingDone = true;
+  });
 } else if (screen === 'fade') {
   w.__fadeState = 'fading-in';
   ui.fade(true).then(() => {
@@ -535,6 +575,7 @@ if (screen === 'gate') {
       wilds: [...STAGE_WILD_ORDERS[id]],
     });
   }
+  if (params.get('ending') === '1') ui.setEndingReplay(() => ui.showEnding());
   w.__mapCards = cards;
   ui.showStageMap(cards, cur).then((res) => {
     w.__mapResult = res;

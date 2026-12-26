@@ -40,6 +40,10 @@ export const BOON_ICONS: Record<string, IconName> = {
   mothSwarm: 'boonMothSwarm',
   patientPaws: 'boonPatientPaws',
   nightWalker: 'boonNightWalker',
+  boldInk: 'boonBoldInk',
+  footnote: 'boonFootnote',
+  rhyme: 'boonRhyme',
+  authorsHand: 'boonAuthorsHand',
 };
 
 export function boonIconName(id: string): IconName {

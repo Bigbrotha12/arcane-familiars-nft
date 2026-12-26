@@ -1,5 +1,6 @@
-// Title -> stage map -> Crystal Caves (or Ember Hollow / Frostpeak Summit / Shadow Forest with STAGE=ember|frost|forest) with the autopilot -> summary -> title, three round trips.
+// Title -> stage map -> Crystal Caves (or Ember Hollow / Frostpeak Summit / Shadow Forest / Sunken Archive with STAGE=ember|frost|forest|archive) with the autopilot -> summary -> title, three round trips.
 // node scripts/flow-run.mjs <dev-server-url> [screenshot-prefix]
+// A stage that is not released yet is opened for this browser only.
 // SIZE=832x312 plays on a touch screen of that size, ROUNDS=1 shortens the run.
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -13,7 +14,8 @@ const prefix = process.argv[3] ?? '.cache/flow/flow';
 const touch = !!process.env.SIZE;
 const [width, height] = (process.env.SIZE ?? '1280x720').split('x').map(Number);
 const rounds = Number(process.env.ROUNDS ?? 3);
-const targetStage = ['ember', 'frost', 'forest'].includes(process.env.STAGE) ? process.env.STAGE : 'caves';
+const journey = ['meadow', 'caves', 'ember', 'frost', 'forest', 'archive'];
+const targetStage = journey.indexOf(process.env.STAGE) > 0 ? process.env.STAGE : 'caves';
 
 const cache = path.join(os.homedir(), '.cache/ms-playwright');
 const dir = fs
@@ -64,6 +66,13 @@ await context.addInitScript(() => {
   Object.defineProperty(window, 'WebSocket', { value: QuietWebSocket, writable: true, configurable: true });
 });
 const page = await context.newPage();
+await page.route(/\/src\/game\/stages\/index\.ts/, async (route) => {
+  const response = await route.fetch();
+  const body = await response.text();
+  const released = `RELEASED_STAGES = ${JSON.stringify(journey.slice(0, journey.indexOf(targetStage) + 1))}`;
+  const longer = body.includes(`"${targetStage}"]`) || body.includes(`'${targetStage}']`);
+  await route.fulfill({ response, body: longer ? body : body.replace(/RELEASED_STAGES = \[[^\]]*\]/, released) });
+});
 const cdp = await context.newCDPSession(page);
 await cdp.send('Performance.enable').catch(() => {});
 
@@ -112,34 +121,32 @@ const memory = async () => {
 
 try {
   await page.goto(`${base}/index.html`);
-  await page.evaluate((stage) => {
-    localStorage.clear();
-    localStorage.setItem(
-      'arcane-familiars-island-save-v1',
-      JSON.stringify({
-        tamed: [],
-        team: ['cinderKit', 'cometPup', 'rippleDrake'],
-        bestSeconds: null,
-        tutorialDone: true,
-        settings: { music: 0.7, sfx: 0.85, shake: true, quality: 'high', aim: 'auto' },
-      })
-    );
-    localStorage.setItem(
-      'arcane-familiars-island-stages-v1',
-      JSON.stringify({
-        stages: {
-          meadow: { cleared: true, bestSeconds: 100 },
-          ...(['ember', 'frost', 'forest'].includes(stage) ? { caves: { cleared: true, bestSeconds: 200 } } : {}),
-          ...(['frost', 'forest'].includes(stage) ? { ember: { cleared: true, bestSeconds: 300 } } : {}),
-          ...(stage === 'forest' ? { frost: { cleared: true, bestSeconds: 400 } } : {}),
-        },
-        tamed: [],
-        combos: [],
-        storySeen: [],
-        lastStage: 'meadow',
-      })
-    );
-  }, targetStage);
+  await page.evaluate(
+    (before) => {
+      localStorage.clear();
+      localStorage.setItem(
+        'arcane-familiars-island-save-v1',
+        JSON.stringify({
+          tamed: [],
+          team: ['cinderKit', 'cometPup', 'rippleDrake'],
+          bestSeconds: null,
+          tutorialDone: true,
+          settings: { music: 0.7, sfx: 0.85, shake: true, quality: 'high', aim: 'auto' },
+        })
+      );
+      localStorage.setItem(
+        'arcane-familiars-island-stages-v1',
+        JSON.stringify({
+          stages: Object.fromEntries(before.map((id, i) => [id, { cleared: true, bestSeconds: 100 * (i + 1) }])),
+          tamed: [],
+          combos: [],
+          storySeen: [],
+          lastStage: 'meadow',
+        })
+      );
+    },
+    journey.slice(0, journey.indexOf(targetStage))
+  );
   await page.reload();
   await page.locator('[data-testid="gate-screen"]').waitFor({ state: 'visible', timeout: 45000 });
   await sleep(700);
@@ -171,10 +178,13 @@ try {
         await press(startBtn);
       }
     }
-    await page
-      .locator('[data-testid="story-screen"]')
-      .waitFor({ state: 'visible', timeout: 4000 })
-      .catch(() => {});
+    // The opening comes up once the stage is loaded, or not at all.
+    const storyScreen = page.locator('[data-testid="story-screen"]');
+    for (let i = 0; i < 200 && !(await storyScreen.isVisible()); i++) {
+      const s = await state();
+      if (s?.mode === 'playing' && s.stage === targetStage) break;
+      await sleep(120);
+    }
     const storyShown = await page.locator('[data-testid="story-screen"]').isVisible();
     if (storyShown) {
       await sleep(500);
@@ -233,7 +243,23 @@ try {
     );
     await snap(`summary-${round + 1}`);
     const mem = await memory();
+    // The autopilot skips the stories, the ending among them.
+    await page.evaluate(() => window.__game.autopilot(false));
     await press(page.locator('[data-testid="summary-title"]'));
+    const ending = page.locator('[data-testid="ending"]');
+    const endingDue = targetStage === 'archive' && round === 0;
+    if (endingDue) {
+      await ending.waitFor({ state: 'visible', timeout: 15000 });
+      for (let i = 0; i < 40 && (await ending.isVisible()); i++) {
+        await sleep(700);
+        if (i < 7) await snap(`the-end-${i + 1}`);
+        const again = page.locator('.ending-button');
+        if (!touch) await page.keyboard.press('Enter');
+        else if (await again.isVisible()) await again.tap();
+        else await page.touchscreen.tap(width / 2, height / 2);
+      }
+      await ending.waitFor({ state: 'hidden', timeout: 5000 });
+    }
     await page.locator('[data-testid="title-play"]').waitFor({ state: 'visible', timeout: 30000 });
     await sleep(900);
     const t = await state();

@@ -80,7 +80,11 @@ export type IconName =
   | 'boonLongDusk'
   | 'boonMothSwarm'
   | 'boonPatientPaws'
-  | 'boonNightWalker';
+  | 'boonNightWalker'
+  | 'boonBoldInk'
+  | 'boonFootnote'
+  | 'boonRhyme'
+  | 'boonAuthorsHand';
 
 const PATHS: Record<IconName, string> = {
   play: '<path d="M8.2 5.1v13.8c0 .9 1 1.5 1.8 1L20 13c.8-.5.8-1.6 0-2.1L10 4.1c-.8-.5-1.8.1-1.8 1z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>',
@@ -227,8 +231,20 @@ const PATHS: Record<IconName, string> = {
     '<path d="M2.4 9.2C5 5.6 8.3 3.8 12 3.8s7 1.8 9.6 5.4C19 12.8 15.7 14.6 12 14.6S5 12.8 2.4 9.2z" fill="currentColor" opacity=".32" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><ellipse cx="12" cy="9.2" rx="2" ry="3.8" fill="currentColor"/><circle cx="7.8" cy="18.4" r="1.4" fill="currentColor"/><circle cx="10.6" cy="17" r="1.4" fill="currentColor"/><circle cx="13.6" cy="17" r="1.4" fill="currentColor"/><circle cx="16.4" cy="18.4" r="1.4" fill="currentColor"/><ellipse cx="12.1" cy="20.8" rx="3.2" ry="2" fill="currentColor"/>',
   boonNightWalker:
     '<path d="M10.4 2.8a9.4 9.4 0 1 0 10.8 12.8 7.6 7.6 0 0 1-10.8-12.8z" fill="currentColor" opacity=".34" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><ellipse cx="14.4" cy="14" rx="3" ry="2.4" fill="currentColor"/><circle cx="10.6" cy="10.8" r="1.3" fill="currentColor"/><circle cx="13" cy="8.8" r="1.3" fill="currentColor"/><circle cx="16.2" cy="8.8" r="1.3" fill="currentColor"/><circle cx="18.4" cy="11" r="1.3" fill="currentColor"/>',
+  boonBoldInk:
+    '<path d="M6.6 9.4h10.8l1.8 3v6.2a2.4 2.4 0 0 1-2.4 2.4H7.2a2.4 2.4 0 0 1-2.4-2.4v-6.2z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M8.6 6.2h6.8" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><path d="M9.4 18.2l2.6-5.8 2.6 5.8M10.3 16.5h3.4" fill="none" stroke="#FFF8F0" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+  boonFootnote:
+    '<path d="M4 3.6h12.4v16.8H4z" fill="currentColor" opacity=".3" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M6.8 7.4h6.8M6.8 10.6h6.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M6.8 14.2h3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M17 11.6v8.4M13.4 13.7l7.2 4.2M20.6 13.7l-7.2 4.2" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>',
+  boonRhyme:
+    '<path d="M3.2 5.6c2-.7 3.9-.5 5.8.6 1.9-1.1 3.8-1.3 5.8-.6v8.8c-2-.6-3.9-.4-5.8.6-1.9-1-3.8-1.2-5.8-.6z" fill="currentColor"/><path d="M9 6.6v8" stroke="#FFF8F0" stroke-width="1.3"/><path d="M17.2 8.8c1.3-.2 2.5-.1 3.8.3v9.6c-2-.6-4.1-.4-6.2.7-2-1.1-4.1-1.3-6.2-.7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" opacity=".75"/>',
+  boonAuthorsHand:
+    '<path d="M20.8 2.6C14.6 3.6 10 7.8 8.2 14.2l1.9 1.5C15.8 13.7 19.6 9 20.8 2.6z" fill="currentColor"/><path d="M8.9 15.4l7.2-8" stroke="#FFF8F0" stroke-width="1.2" stroke-linecap="round"/><path d="M8.6 15.2L6.4 18.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M3 20.8c2.2-2.6 3.8 1 6 .1s3.2-1.9 5-.4 3.6.9 6.2-.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   paw: '<ellipse cx="6.4" cy="10.2" rx="2.1" ry="2.8" fill="currentColor"/><ellipse cx="17.6" cy="10.2" rx="2.1" ry="2.8" fill="currentColor"/><ellipse cx="9.8" cy="6.2" rx="2.1" ry="2.8" fill="currentColor"/><ellipse cx="14.2" cy="6.2" rx="2.1" ry="2.8" fill="currentColor"/><path d="M12 11.4c2.8 0 5.4 2.4 5.4 5 0 2-1.6 3.2-3.6 3.2-1 0-1.4-.4-1.8-.4s-.8.4-1.8.4c-2 0-3.6-1.2-3.6-3.2 0-2.6 2.6-5 5.4-5z" fill="currentColor"/>',
 };
+
+export function isIconName(name: string | null | undefined): name is IconName {
+  return !!name && Object.hasOwn(PATHS, name);
+}
 
 export function icon(name: IconName, cls = ''): string {
   return `<svg class="af-icon ${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${PATHS[name]}</svg>`;

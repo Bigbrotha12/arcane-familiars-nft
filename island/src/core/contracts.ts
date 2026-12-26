@@ -364,6 +364,8 @@ export interface HeroHud {
   cooldowns: { q: number; e: number; swap: number };
   /** Same cooldowns in seconds left, for the countdown numbers. */
   cooldownSeconds: { q: number; e: number; swap: number };
+  /** The ability this familiar's Rewrite would repeat now; null or missing for everyone else. */
+  rewrite?: { icon: string; name: string } | null;
 }
 /** Counters that go up by one each time the player presses something that is not ready. */
 export interface DeniedCounts {

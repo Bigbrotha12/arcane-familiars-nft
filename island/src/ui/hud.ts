@@ -1,7 +1,8 @@
 import type { Element, HeroHud, HudBoon, HudState, PlayableId } from '../core/contracts.ts';
 import { PLAYABLES, STARTER_ORDER, WILDS, elementInfo } from './data.ts';
 import { clamp, dodgePipFills, formatCooldown, prefersReducedMotion } from './format.ts';
-import { gemMarkup, icon } from './icons.ts';
+import { gemMarkup, icon, isIconName } from './icons.ts';
+import { PageView, ReadingView } from './page.ts';
 import { boonIconName, RARITY_LABEL } from './boonMeta.ts';
 import { isKeyMode, keysFor, type KeyMode } from './keys.ts';
 import { curioPromptSentence } from './curio-logic.ts';
@@ -201,6 +202,9 @@ export class HudView {
   private crownTimers: number[] = [];
   private lastCrownTotal = -1;
   private lastCrownLeft = -1;
+  private readonly pageView = new PageView();
+  private readonly readingView = new ReadingView();
+  private lastRewrite = false;
   private shadeEl!: HTMLElement;
   private shadeArc!: SVGCircleElement;
   private shadeEye!: SVGGElement;
@@ -307,6 +311,7 @@ export class HudView {
           <span class="ability-cd" aria-hidden="true"></span>
           <span class="ability-flash" aria-hidden="true"></span>
           <span class="ability-ready-mark" aria-hidden="true">${icon('check')}</span>
+          <span class="ability-copy" aria-hidden="true">${icon('quill')}</span>
         </div>
         <kbd class="ability-key keycap">${key}</kbd>
       </div>`;
@@ -554,6 +559,8 @@ export class HudView {
     this.vignette.dataset.testid = 'hud-vignette';
     this.vignette.setAttribute('aria-hidden', 'true');
 
+    this.layer.querySelector('.hud-abilities')!.append(this.pageView.el);
+    this.bossEl.append(this.readingView.el);
     this.shadeEl = this.layer.querySelector('.hud-shade') as HTMLElement;
     this.shadeArc = this.shadeEl.querySelector('.shade-arc') as SVGCircleElement;
     this.shadeEye = this.shadeEl.querySelector('.shade-eye') as SVGGElement;
@@ -878,6 +885,8 @@ export class HudView {
     this.visible = visible;
     this.layer.hidden = !visible;
     if (!visible) {
+      this.pageView.reset();
+      this.readingView.clear();
       this.vignette.style.opacity = '0';
       this.hideBoonTooltip();
     }
@@ -921,6 +930,9 @@ export class HudView {
     this.updateAbilities(state);
     this.updateDodge(state);
     this.updateShade(state.shade);
+    this.pageView.update(state.page);
+    if (state.boss) this.readingView.update(state.boss.reading);
+    else this.readingView.clear();
     this.updateTop(state);
     this.updateCrystals(state);
     this.updateCombo(state.combo);
@@ -1076,9 +1088,14 @@ export class HudView {
       element.light,
       denied.q
     );
+    const copies = !!active.rewrite;
+    if (copies !== this.lastRewrite) {
+      this.lastRewrite = copies;
+      this.abilityE.root.classList.toggle('is-rewrite', copies);
+    }
     this.applyAbility(
       this.abilityE,
-      info.e.icon,
+      isIconName(active.rewrite?.icon) ? active.rewrite.icon : info.e.icon,
       info.e.name,
       active.cooldowns.e,
       eSec,

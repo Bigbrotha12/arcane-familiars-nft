@@ -1,4 +1,5 @@
 import type { StageId, WildId } from '../core/contracts.ts';
+import { CREDITS_LINE } from './credits.ts';
 import { MEADOW_WILD_ORDER, WILDS, WILD_ORDER, wildVisible } from './data.ts';
 import { formatTime } from './format.ts';
 import { createPadListener } from './gamepad.ts';
@@ -136,7 +137,7 @@ export class TitleScreen {
         <ul class="wild-list">${wilds}</ul>
       </aside>
       <div class="title-credits" data-testid="title-credits">
-        ${gemMarkup(null, 'credits-gem')} A little storybook adventure · Fonts: Fredoka, DM Sans &amp; JetBrains Mono (OFL)
+        ${gemMarkup(null, 'credits-gem')} ${CREDITS_LINE.replace('&', '&amp;')}
       </div>
     `;
 
