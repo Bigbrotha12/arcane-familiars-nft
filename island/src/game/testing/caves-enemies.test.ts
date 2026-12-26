@@ -12,6 +12,7 @@ import { createStubAudio, createStubStage, createStubVfx, createStubWorld } from
 import type { StubAudio, StubStage, StubVfx, StubWorld } from './stubs.ts';
 import { CAVE_WARDEN } from '../caves/warden.ts';
 import { geodigEruptsLeft, isBurrowed, pingwingRings, registerCaveFamiliars } from '../caves/enemies.ts';
+import { plainStats } from './helpers.ts';
 
 function caveStage(rule?: StageRule): StageDef {
   return {
@@ -47,6 +48,7 @@ function makeGame(seed = 1234, islet = 1, rule?: StageRule): Harness {
   const stage = createStubStage();
   const team: readonly PlayableId[] = HERO_ORDER;
   const game = new Game({ world, vfx, audio, stage }, seed, team, caveStage(rule));
+  plainStats(game);
   game.placeAtIslet(islet);
   const frame = createInputFrame();
   game.frame = frame;

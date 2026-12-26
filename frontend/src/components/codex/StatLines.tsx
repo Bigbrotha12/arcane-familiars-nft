@@ -4,10 +4,12 @@ import { amount, codex, familiarPath, type FamiliarPage, type StatId, type Unit 
 import { inkOf } from './bits';
 
 const STATS: { id: StatId; label: string; unit: Unit; hint: string }[] = [
-  { id: 'health', label: 'Health', unit: 'health', hint: '' },
+  { id: 'attack', label: 'Attack', unit: 'damage', hint: 'damage a second, attack held' },
+  { id: 'defense', label: 'Defense', unit: '%', hint: 'less damage from every hit' },
   { id: 'speed', label: 'Speed', unit: 'm/s', hint: '' },
+  { id: 'arcane', label: 'Arcane', unit: '%', hint: 'strength of the combos it sets off' },
+  { id: 'health', label: 'Health', unit: 'health', hint: '' },
   { id: 'reach', label: 'Reach', unit: 'm', hint: 'of the attack' },
-  { id: 'dps', label: 'Damage a second', unit: 'damage', hint: 'with the attack held' },
 ];
 
 interface Tick {

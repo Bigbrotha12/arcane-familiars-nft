@@ -18,6 +18,7 @@ import { registerEmberFamiliars } from '../ember/enemies.ts';
 import { createEmberRule } from '../ember/rule.ts';
 import type { EmberRule } from '../ember/rule.ts';
 import { burstPool, hardenPool } from '../ember/shared.ts';
+import { plainStats } from './helpers.ts';
 
 function emberBossStage(ruleFactory: () => StageRule): StageDef {
   return {
@@ -57,6 +58,7 @@ function makeTitan(seed = 77, ruleFactory: () => StageRule = () => createEmberRu
   const stage = createStubStage();
   const team: readonly PlayableId[] = HERO_ORDER;
   const game = new Game({ world, vfx, audio, stage }, seed, team, emberBossStage(ruleFactory));
+  plainStats(game);
   game.placeAtIslet(4);
   game.prepareIsletCombat(4);
   game.director.startBoss(game);

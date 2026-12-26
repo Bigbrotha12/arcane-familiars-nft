@@ -7,6 +7,7 @@ import type { StageDef, StageRule } from '../stages/types.ts';
 import { HERO_ORDER } from '../tuning.ts';
 import type { TestHarness } from './helpers.ts';
 import { createStubAudio, createStubStage, createStubVfx, createStubWorld } from './stubs.ts';
+import { plainStats } from './helpers.ts';
 
 /** A meadow whose stage rule is a fake that records or answers one hook. */
 export function makeRuleGame(
@@ -20,6 +21,7 @@ export function makeRuleGame(
   const stubStage = createStubStage();
   const def: StageDef = { ...stage, createRule: rule ? () => rule : null };
   const game = new Game({ world, vfx, audio, stage: stubStage }, 42, team, def);
+  plainStats(game);
   game.placeAtIslet(0);
   const frame: InputFrame = createInputFrame();
   frame.aimX = 0;

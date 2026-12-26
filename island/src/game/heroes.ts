@@ -32,6 +32,8 @@ export function createHeroState(index: number, id: PlayableId): HeroState {
     element: def.element,
     hp: def.hp,
     maxHp: def.hp,
+    takenMul: 1 - def.defense / 100,
+    comboMul: def.arcane / 100,
     speed: def.speed,
     radius: def.radius * TUNING.visual.heroScale,
     height: def.height,

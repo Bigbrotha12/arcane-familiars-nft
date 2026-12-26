@@ -71,11 +71,11 @@ describe('Sunken Archive data', () => {
       expect(ABILITY_DEFS[PLAYABLES[id].qId].slot).toBe('q');
       expect(ABILITY_DEFS[PLAYABLES[id].eId].slot).toBe('e');
     }
-    expect(HEROES.quillcoil).toMatchObject({ element: 'water', hp: 116, speed: 6.9, melee: true });
+    expect(HEROES.quillcoil).toMatchObject({ element: 'water', hp: 113, speed: 6.9, melee: true });
     expect(HEROES.quillcoil.combo.map((s) => s.damage)).toEqual([16, 23]);
-    expect(HEROES.glyphstone).toMatchObject({ element: 'fire', hp: 150, speed: 5.8, melee: true });
+    expect(HEROES.glyphstone).toMatchObject({ element: 'fire', hp: 131, speed: 5.8, melee: true });
     expect(HEROES.glyphstone.combo.map((s) => s.damage)).toEqual([19, 27]);
-    expect(HEROES.foldwing).toMatchObject({ element: 'wind', hp: 92, speed: 7.3, melee: false });
+    expect(HEROES.foldwing).toMatchObject({ element: 'wind', hp: 91, speed: 7.3, melee: false });
     expect(HEROES.foldwing.bolt).toMatchObject({ damage: 7, range: 7, returns: true });
     expect(TUNING.enemies.quillcoil).toMatchObject({ hp: 108, splashDamage: 20, inkTime: 2 });
     expect(TUNING.enemies.glyphstone).toMatchObject({ hp: 185, boardTelegraph: 1.1, boardDamage: 30 });

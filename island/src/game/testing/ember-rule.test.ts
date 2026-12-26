@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Game } from '../sim.ts';
 import type { TestHarness } from './helpers.ts';
-import { hitEnemy, step } from './helpers.ts';
+import { hitEnemy, step, plainStats } from './helpers.ts';
 import { createInputFrame } from '../entities.ts';
 import type { EnemyState } from '../entities.ts';
 import type { PlayableId, WildId } from '../../core/contracts.ts';
@@ -49,6 +49,7 @@ function makeEmber(seed = 101, islet = 1, team: readonly PlayableId[] = HERO_ORD
   const audio = createStubAudio();
   const stage = createStubStage();
   const game = new Game({ world, vfx, audio, stage }, seed, team, EMBER_STAGE);
+  plainStats(game);
   game.placeAtIslet(islet);
   const frame = createInputFrame();
   game.frame = frame;

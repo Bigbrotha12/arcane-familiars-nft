@@ -87,7 +87,7 @@ describe('Frostpeak Summit data', () => {
   it('sets the hero stats, combos and abilities of each frost familiar', () => {
     expect(HEROES.glinthare.element).toBe('light');
     expect([HEROES.glinthare.hp, HEROES.glinthare.speed, HEROES.glinthare.radius, HEROES.glinthare.height]).toEqual([
-      92, 7.9, 0.4, 1.3,
+      90, 7.9, 0.4, 1.3,
     ]);
     expect(HEROES.glinthare.combo.map((s) => s.damage)).toEqual([6, 7, 16]);
     expect(HEROES.glinthare.q).toBe('Snow Double');
@@ -98,7 +98,7 @@ describe('Frostpeak Summit data', () => {
 
     expect(HEROES.hushowl.element).toBe('wind');
     expect([HEROES.hushowl.hp, HEROES.hushowl.speed, HEROES.hushowl.radius, HEROES.hushowl.height]).toEqual([
-      98, 7.1, 0.45, 1.35,
+      96, 7.1, 0.45, 1.35,
     ]);
     expect(HEROES.hushowl.melee).toBe(false);
     expect(HEROES.hushowl.darts?.count).toBe(3);
@@ -111,7 +111,7 @@ describe('Frostpeak Summit data', () => {
 
     expect(HEROES.mammoss.element).toBe('earth');
     expect([HEROES.mammoss.hp, HEROES.mammoss.speed, HEROES.mammoss.radius, HEROES.mammoss.height]).toEqual([
-      142, 5.9, 0.65, 1.45,
+      125, 5.9, 0.65, 1.45,
     ]);
     expect(HEROES.mammoss.combo.map((s) => s.damage)).toEqual([10, 13, 23]);
     expect(HEROES.mammoss.q).toBe('Snowball');

@@ -17,12 +17,21 @@ export interface TestHarness {
   frame: InputFrame;
 }
 
+/** Heroes that take and give damage exactly as written, so tests can name the numbers of the attacks. */
+export function plainStats(game: Game): void {
+  for (const h of game.heroes) {
+    h.takenMul = 1;
+    h.comboMul = 1;
+  }
+}
+
 export function makeGame(seed = 1234, placeIslet = 0, team: readonly PlayableId[] = HERO_ORDER): TestHarness {
   const world = createStubWorld();
   const vfx = createStubVfx();
   const audio = createStubAudio();
   const stage = createStubStage();
   const game = new Game({ world, vfx, audio, stage }, seed, team);
+  plainStats(game);
   game.placeAtIslet(placeIslet);
   const frame = createInputFrame();
   game.frame = frame;

@@ -24,6 +24,7 @@ import type {
   SnowmanView,
   WallView,
 } from '../frost/shared.ts';
+import { plainStats } from './helpers.ts';
 
 class FakeFrostRule implements StageRule, FrostRuleLike {
   blocks: BlockView[] = [];
@@ -175,6 +176,7 @@ function makeGame(seed = 11, islet = 1): Harness {
   const stage = createStubStage();
   const rule = new FakeFrostRule();
   const game = new Game({ world, vfx, audio, stage }, seed, HERO_ORDER, frostStage(rule));
+  plainStats(game);
   game.placeAtIslet(islet);
   const frame = createInputFrame();
   game.frame = frame;
@@ -697,6 +699,7 @@ describe('Frost wilds with the real frost rule', () => {
       ...frostStage(new FakeFrostRule()),
       createRule: () => rule,
     });
+    plainStats(game);
     game.placeAtIslet(1);
     game.frame = createInputFrame();
     const c = game.isletCenter(1);

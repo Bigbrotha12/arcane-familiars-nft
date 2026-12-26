@@ -613,6 +613,7 @@
 }
 
 .cx-stat-head b {
+  white-space: nowrap;
   color: var(--el-dark);
   font-family: var(--font-mono);
   font-size: 1.6rem;

@@ -465,7 +465,7 @@ class EmberRuleImpl implements EmberRule, SurgeHost {
 
   private applyHeroLavaTick(game: Game, hero: HeroState): void {
     if (hero.down || game.god || game.noHeroDown) return;
-    const dmg = RULE_TUNING.pool.heroTickDamage;
+    const dmg = RULE_TUNING.pool.heroTickDamage * hero.takenMul;
     const absorbed = absorbHeroDamage(game, hero, dmg);
     const taken = dmg - absorbed;
     const floor = hero.maxHp * TUNING.enemies.tameThreshold;

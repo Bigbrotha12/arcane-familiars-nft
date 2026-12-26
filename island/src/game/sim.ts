@@ -220,6 +220,8 @@ export class Game {
   lastAbility: { heroIndex: number; id: AbilityId } | null = null;
   /** Strength of single casts by castId; a cast that is not in here has full strength. */
   readonly castPower = new Map<number, number>();
+  /** Strength of the combos a cast sets off, by castId; full strength for a cast that is not in here. */
+  private readonly castCombo = new Map<number, number>();
   /** Casts whose hits, marks and areas carry another element than their ability's own. */
   readonly castElement = new Map<number, Element>();
   starGuardCastId = 0;
@@ -394,6 +396,7 @@ export class Game {
     this.castSeq = 0;
     this.lastAbility = null;
     this.castPower.clear();
+    this.castCombo.clear();
     this.castElement.clear();
     this.starGuardCastId = 0;
     this.tameTarget = null;
@@ -477,6 +480,7 @@ export class Game {
   /** The number of a new attack, ability or swap-in strike; all its hits carry it. */
   newCast(hero: HeroState, kind: CastKind): number {
     const castId = ++this.castSeq;
+    if (hero.comboMul !== 1) this.castCombo.set(castId, hero.comboMul);
     this.rule?.onHeroCast?.(this, hero, castId, kind);
     return castId;
   }
@@ -734,6 +738,10 @@ export class Game {
   /** Strength of a cast: 1 unless something set another. */
   powerOf(castId: number): number {
     return this.castPower.get(castId) ?? 1;
+  }
+
+  comboPowerOf(castId: number): number {
+    return this.castCombo.get(castId) ?? 1;
   }
 
   abilityArea(x: number, z: number, radius: number, element: Element, castId = 0): void {
@@ -1714,7 +1722,7 @@ export class Game {
     if (!h.down && !this.god && !this.noHeroDown) {
       const surf = this.world.sampleSurface(h.x, h.z);
       if (surf.burning > TUNING.surface.burningThreshold) {
-        const dmg = (fireHit / 3) * archiveGuardFactor(this, h);
+        const dmg = (fireHit / 3) * h.takenMul * archiveGuardFactor(this, h);
         const absorbed = absorbHeroDamage(this, h, dmg);
         const taken = dmg - absorbed;
         h.hp -= taken;

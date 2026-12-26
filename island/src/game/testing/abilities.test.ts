@@ -15,21 +15,21 @@ describe('playable teams and definitions', () => {
   it('defines all six playable familiars and builds the chosen team order', () => {
     expect(PLAYABLES.fernhop).toMatchObject({
       element: 'earth',
-      hp: 94,
+      hp: 89,
       speed: 7.6,
       q: 'Clover Leap',
       e: 'Thorn Garden',
     });
     expect(PLAYABLES.zephyrPip).toMatchObject({
       element: 'wind',
-      hp: 98,
+      hp: 97,
       speed: 7.8,
       q: 'Feather Blink',
       e: 'Whirlwind',
     });
     expect(PLAYABLES.honeyguard).toMatchObject({
       element: 'earth',
-      hp: 130,
+      hp: 116,
       speed: 6.0,
       q: 'Honey Charge',
       e: 'Royal Guard',
@@ -45,7 +45,7 @@ describe('playable teams and definitions', () => {
     }
     const states = createHeroStates(['honeyguard', 'fernhop', 'zephyrPip']);
     expect(states.map((s) => s.id)).toEqual(['honeyguard', 'fernhop', 'zephyrPip']);
-    expect(states.map((s) => s.maxHp)).toEqual([130, 94, 98]);
+    expect(states.map((s) => s.maxHp)).toEqual([116, 89, 97]);
     expect(HERO_ORDER).toEqual(['cinderKit', 'cometPup', 'rippleDrake']);
   });
 });

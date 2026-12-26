@@ -174,7 +174,7 @@ describe('the numbers are what the game does', () => {
       }
       const perRound = steps.reduce((sum, s) => sum + s.damage, 0);
       const dps = (before - e.hp) / (rounds * cycle);
-      expect(Math.abs(dps - familiar(id).stats.dps) * cycle).toBeLessThan(perRound * 0.18);
+      expect(Math.abs(dps - familiar(id).stats.attack) * cycle).toBeLessThan(perRound * 0.18);
     });
   }
 

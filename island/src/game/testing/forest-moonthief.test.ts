@@ -24,6 +24,7 @@ import { FIXED_DT, HERO_ORDER, TUNING } from '../tuning.ts';
 import { angleDiff, dist, mulberry32, yawFromDir } from '../util.ts';
 import { createStubAudio, createStubStage, createStubVfx, createStubWorld } from './stubs.ts';
 import type { StubAudio, StubVfx } from './stubs.ts';
+import { plainStats } from './helpers.ts';
 
 interface Fight {
   game: Game;
@@ -66,6 +67,7 @@ function start(team: readonly PlayableId[] = HERO_ORDER, seed = 7): Fight {
     createRule: createForestRule,
   };
   const game = new Game({ world, vfx, audio, stage: createStubStage() }, seed, team, def);
+  plainStats(game);
   game.placeAtIslet(4);
   game.prepareIsletCombat(4);
   game.director.startBoss(game);
