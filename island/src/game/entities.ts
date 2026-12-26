@@ -605,6 +605,8 @@ export interface GameEvent {
   rarity?: Rarity;
   /** The word of 'word', 'spell' and 'wordWipe', and of the water of a 'tide'. */
   element?: Element;
+  /** What wrote the word of 'word'. */
+  source?: string;
   wild?: WildId;
   name?: string;
   islet?: number;

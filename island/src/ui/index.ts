@@ -49,7 +49,7 @@ export type UiWithControls = Omit<UiSystem, 'showPause'> & {
   /** The reward word for an ambush at full strength. */
   ambushFlash(): void;
   /** The pictures and credits at the end of the journey. */
-  showEnding(): Promise<void>;
+  showEnding(canSkip?: boolean): Promise<void>;
   /** Puts "The ending" on the stage map; null takes it away. The map waits while it plays. */
   setEndingReplay(play: (() => Promise<void>) | null): void;
   controls: UiControls;
@@ -231,12 +231,12 @@ export function createUi(root: HTMLElement): UiWithControls {
     ambushFlash(): void {
       hud.ambushFlash();
     },
-    showEnding(): Promise<void> {
+    showEnding(canSkip?: boolean): Promise<void> {
       boon.clear();
       hud.show(false);
       hint.show(null);
       story.cancel();
-      return ending.show();
+      return ending.show(canSkip);
     },
     setEndingReplay(play: (() => Promise<void>) | null): void {
       stageMap.setEndingReplay(play);

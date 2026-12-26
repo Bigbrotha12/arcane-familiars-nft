@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { MusicState, StageId } from '../../core/contracts.ts';
+import type { MusicState, StageId, StoryCard } from '../../core/contracts.ts';
 import { ARCHIVE_ISLETS } from '../../world/archive/layout.ts';
+import type { ReaderBoss } from '../archive/reader.ts';
 import { CURIO_PROMPTS } from '../archive/tuning-rule.ts';
 import { createInputFrame } from '../entities.ts';
 import { BOSS_WORDS_HINT, ENDING_SEEN, PAGE_HINTS, RunFlow, curioDisplayName, stageInSentence } from '../run.ts';
@@ -38,6 +39,8 @@ afterEach(() => {
 
 interface EndingCalls {
   shown: number;
+  canSkip?: boolean;
+  summariesBefore?: number;
   replay: (() => Promise<void>) | null | undefined;
 }
 
@@ -51,8 +54,10 @@ function makeRun(options: { islet: number; save?: ReturnType<typeof createFreshS
   };
   const calls: EndingCalls = { shown: 0, replay: undefined };
   const ui = Object.assign(createStubUi(), {
-    showEnding: () => {
+    showEnding: (canSkip?: boolean) => {
       calls.shown++;
+      calls.canSkip = canSkip;
+      calls.summariesBefore = ui.summaries.length;
       return Promise.resolve();
     },
     setEndingReplay: (play: (() => Promise<void>) | null) => {
@@ -112,7 +117,7 @@ describe('Sunken Archive hints and texts', () => {
     run.game!.events.push({ type: 'spell', x: 0, z: 0, element: 'fire' });
     expect(until(PAGE_HINTS[2])).toBe(true);
     run.game!.events.push({ type: 'spell', x: 0, z: 0, element: 'water' });
-    for (let i = 0; i < 30; i++) run.update(frame, DT, DT);
+    for (let i = 0; i < 240; i++) run.update(frame, DT, DT);
     expect(PAGE_HINTS as readonly string[]).not.toContain(ui.hints.at(-1));
     run.dispose();
   });
@@ -150,13 +155,53 @@ describe('Sunken Archive hints and texts', () => {
   });
 });
 
+describe('the freed Reader', () => {
+  it('shuts his book after the last line, and a single new friend is saved before he speaks', async () => {
+    installStorage();
+    const save = createFreshSave();
+    save.storySeen.push('archive:opening');
+    const t = makeRun({ islet: 4, forceStory: true, save });
+    let card = null as StoryCard | null;
+    let done = (): void => {};
+    t.ui.showStory = (c) => {
+      card = c;
+      return new Promise<void>((resolve) => (done = resolve));
+    };
+    await flush(30);
+    const frame = createInputFrame();
+    const boss = (): ReaderBoss => t.run.game!.boss as ReaderBoss;
+    for (let i = 0; i < 3000 && !card; i++) {
+      t.run.update(frame, DT, DT);
+      if (i % 20 === 0) {
+        if (t.run.mode === 'playing' && t.run.game!.boss) {
+          if (t.run.game!.assists.length === 0) t.run.game!.addAssist('foldwing');
+          t.run.game!.killAll();
+        }
+        await flush(6);
+      }
+    }
+    expect(loadSave().tamed).toContain('foldwing');
+    expect(boss().book01).toBe(0);
+    card!.onLine?.(2);
+    for (let i = 0; i < 60; i++) t.run.update(frame, DT, DT);
+    expect(boss().book01).toBe(0);
+    for (let i = 0; i < 120; i++) t.run.update(frame, DT, DT);
+    expect(boss().book01).toBe(1);
+    done();
+    await flush();
+    t.run.dispose();
+  });
+});
+
 describe('the ending', () => {
-  it('follows the summary once, and the save remembers it', async () => {
+  it('comes before the summary once, and the save remembers it', async () => {
     installStorage();
     const first = makeRun({ islet: 4, forceStory: true });
     await win(first);
     expect(first.ui.summaries).toHaveLength(1);
     expect(first.calls.shown).toBe(1);
+    expect(first.calls.summariesBefore).toBe(0);
+    expect(first.calls.canSkip).toBe(false);
     expect(first.music).toContain('ending');
     expect(first.run.mode).toBe('title');
     first.run.dispose();

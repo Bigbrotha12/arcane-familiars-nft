@@ -42,6 +42,7 @@ export class EndingScreen {
   private stopInput: AbortController | null = null;
   private resolve: (() => void) | null = null;
   private mode: KeyMode = 'auto';
+  private canSkip = true;
 
   constructor() {
     this.layer = document.createElement('section');
@@ -92,13 +93,15 @@ export class EndingScreen {
   }
 
   private applyMode(): void {
-    this.hintEl.textContent =
-      this.mode === 'touch' ? 'Tap for the next picture · hold to skip' : 'Any key for the next picture · hold to skip';
+    const next = this.mode === 'touch' ? 'Tap for the next picture' : 'Any key for the next picture';
+    this.hintEl.textContent = this.canSkip ? `${next} · hold to skip` : next;
   }
 
-  show(): Promise<void> {
+  show(canSkip = true): Promise<void> {
     this.cancel();
-    this.clock = new EndingClock(ENDING_PICTURES.length);
+    this.canSkip = canSkip;
+    this.applyMode();
+    this.clock = new EndingClock(ENDING_PICTURES.length, canSkip);
     this.shown = -1;
     this.lastHold = -1;
     // Whatever is still held from the screen before must be let go first.

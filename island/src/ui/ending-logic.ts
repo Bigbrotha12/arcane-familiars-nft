@@ -23,7 +23,7 @@ export const ENDING_TIMING = {
   /** A press this soon after a picture came up was meant for the one before. */
   guard: 0.35,
   /** Holding a press this long goes to the last card. */
-  hold: 0.8,
+  hold: 1.2,
   /** The button on the last card takes no press before this. */
   endGuard: 0.9,
 } as const;
@@ -36,9 +36,12 @@ export class EndingClock {
   t = 0;
   private heldT = -1;
   private readonly count: number;
+  private readonly canSkip: boolean;
 
-  constructor(count: number) {
+  /** Without `canSkip` a held press turns one picture and no more, as a thumb resting on the screen would. */
+  constructor(count: number, canSkip = true) {
     this.count = count;
+    this.canSkip = canSkip;
   }
 
   get atEnd(): boolean {
@@ -47,7 +50,7 @@ export class EndingClock {
 
   /** 0..1, how far a held press has come. */
   get hold01(): number {
-    return this.atEnd || this.heldT < 0 ? 0 : Math.min(1, this.heldT / ENDING_TIMING.hold);
+    return !this.canSkip || this.atEnd || this.heldT < 0 ? 0 : Math.min(1, this.heldT / ENDING_TIMING.hold);
   }
 
   get canLeave(): boolean {
@@ -67,7 +70,7 @@ export class EndingClock {
   update(dt: number): void {
     this.t += dt;
     if (this.atEnd) return;
-    if (this.heldT >= 0) {
+    if (this.canSkip && this.heldT >= 0) {
       this.heldT += dt;
       if (this.heldT >= ENDING_TIMING.hold) {
         this.go(this.count);

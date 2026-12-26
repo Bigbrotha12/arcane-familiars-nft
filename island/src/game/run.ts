@@ -1,6 +1,7 @@
 import { STAGE_AFFINITY } from '../core/affinity.ts';
 import { Vector3 } from 'three';
 import type {
+  BossId,
   AudioSystem,
   Boon,
   Element,
@@ -64,6 +65,7 @@ import { heroLost, huntsHero } from './senses.ts';
 import { FOREST_LANDMARKS } from '../world/forest/layout.ts';
 import { getArchiveRule, tideLevel } from './archive/shared.ts';
 import { readerHud } from './archive/reader.ts';
+import type { ReaderBoss } from './archive/reader.ts';
 
 export type RunMode = 'title' | 'playing' | 'transition' | 'story' | 'paused' | 'ending' | 'summary';
 
@@ -73,15 +75,19 @@ export const BOSS_CROWN_HINT = 'Slide her ice into her crown';
 export const BOSS_MOON_HINT = 'Hide from the light, then strike him';
 export const BOSS_WORDS_HINT = 'Your words strike out his';
 export const PAGE_HINTS = [
-  'Every combo writes a word',
+  'Swap to react: a reaction writes a word',
   'Three words cast a spell',
   'The last word decides which',
 ] as const;
+export const LECTERN_HINT = 'An ability on a lectern writes a word too';
 export const SHADE_HINTS = [
   'Combine two elements: shade opens',
   'Step into the shade: they lose you',
   'Wait for the eyes, then strike',
 ] as const;
+/** Seconds. */
+const HINT_READ_TIME = 3.5;
+const LAST_LINE_TIME = 2.4;
 /** An ambush at least this strong shows the player has waited for the eyes. */
 const PATIENT_AMBUSH = 0.8;
 const ECHO_HINT_RANGE = 1.8;
@@ -159,7 +165,7 @@ export const ENDING_SEEN = 'ending';
 
 /** What the UI offers beyond the shared contract. */
 type EndingUi = UiSystem & {
-  showEnding?: () => Promise<void>;
+  showEnding?: (canSkip?: boolean) => Promise<void>;
   setEndingReplay?: (play: (() => Promise<void>) | null) => void;
 };
 
@@ -255,6 +261,9 @@ export class RunFlow {
   private runTutorial = false;
   private storyTime = 0;
   private endingStoryDone = true;
+  private keptFriend: WildId | null = null;
+  /** Seconds until the Reader shuts his book, or below 0. */
+  private bookT = -1;
   private curioQueue: { choices: number; rarity?: Rarity }[] = [];
   private curioResumeMode: RunMode | null = null;
   private arenaBoonBusy = false;
@@ -274,8 +283,10 @@ export class RunFlow {
   private bossCrownHintSeen = false;
   private bossCrownHintT = 0;
   private pageSteps = PAGE_HINTS.map((text) => ({ text, done: false }));
+  private lecternSteps = [{ text: LECTERN_HINT, done: false }, ...this.pageSteps];
   private firstSpell: Element | null = null;
   private wordStruck = false;
+  private shownChapter: BossId | null = null;
   private shadeSteps = SHADE_HINTS.map((text) => ({ text, done: false }));
   private moonKnocked = false;
 
@@ -803,9 +814,10 @@ export class RunFlow {
     this.bossCrownHintSeen = false;
     this.bossCrownHintT = 0;
     for (const step of this.shadeSteps) step.done = false;
-    for (const step of this.pageSteps) step.done = false;
+    for (const step of this.lecternSteps) step.done = false;
     this.firstSpell = null;
     this.wordStruck = false;
+    this.shownChapter = null;
     this.moonKnocked = false;
     this.resetSteps();
     this.postFade = null;
@@ -965,6 +977,7 @@ export class RunFlow {
         this.curioQueue.push({ choices: Math.max(0, Math.floor(ev.choices ?? 2)), rarity: ev.rarity });
       } else if (ev.type === 'word') {
         this.pageSteps[0]!.done = true;
+        if (ev.source === 'lectern') this.lecternSteps[0]!.done = true;
       } else if (ev.type === 'spell') {
         this.onSpell(ev.element ?? null);
       } else if (ev.type === 'sweep') {
@@ -1118,7 +1131,7 @@ export class RunFlow {
       world.setBarrier(null);
       for (let i = 0; i < 5; i++) world.setIsletBloom(i, 1);
       audio.play('arenaClear', { gain: 0.7 });
-      if (this.stageId === 'archive') audio.play('paperFold', { gain: 0.9, pitch: 0.55 });
+      this.keepFriend(game);
       ui.banner(this.stageDef.text.victoryTitle, this.stageDef.text.victorySub, 'victory');
       const key = `${this.stageDef.id}:freed`;
       const showStory =
@@ -1128,8 +1141,10 @@ export class RunFlow {
       if (showStory) {
         this.endingStoryDone = false;
         ui.showHud(false);
+        // He reads his last line awake before he shuts the book.
+        if (game.boss?.wild === 'reader') (game.boss as ReaderBoss).book01 = 0;
         void this.playFreedStory(game, this.gen, this.stageDef);
-      }
+      } else this.shutBook(game);
     } else {
       world.setBarrier(null);
       ui.banner(this.stageDef.text.defeatTitle, this.stageDef.text.defeatSub, 'boss');
@@ -1149,7 +1164,13 @@ export class RunFlow {
   }
 
   private async playFreedStory(game: Game, gen: number, def: StageDef): Promise<void> {
-    const card: StoryCard = { speaker: def.boss.name, portrait: def.boss.portrait, lines: def.story.freed };
+    const { freed } = def.story;
+    const card: StoryCard = { speaker: def.boss.name, portrait: def.boss.portrait, lines: freed };
+    if (def.id === 'archive') {
+      card.onLine = (index) => {
+        if (index === freed.length - 1) this.bookT = LAST_LINE_TIME;
+      };
+    }
     try {
       await this.deps.ui.showStory(card);
     } catch {
@@ -1158,6 +1179,21 @@ export class RunFlow {
     if (this.gen !== gen || this.game !== game) return;
     markStorySeen(this.deps.save, `${def.id}:freed`);
     this.endingStoryDone = true;
+    if (def.id === 'archive' && (game.boss as ReaderBoss).book01 < 1) this.shutBook(game);
+  }
+
+  private shutBook(game: Game): void {
+    if (game.boss?.wild !== 'reader') return;
+    this.bookT = -1;
+    (game.boss as ReaderBoss).book01 = 1;
+    this.deps.audio.play('paperFold', { gain: 0.9, pitch: 0.55 });
+  }
+
+  /** A single new friend needs no choice, so it is safe in the save before the guardian speaks. */
+  private keepFriend(game: Game): void {
+    const friends = this.newFriends(game);
+    this.keptFriend = friends.length === 1 ? friends[0]! : null;
+    if (this.keptFriend) addTamed(this.deps.save, this.keptFriend);
   }
 
   private pumpCurioBoons(): void {
@@ -1231,13 +1267,18 @@ export class RunFlow {
     }
     // Only a completed stage grows the collection.
     const friends = won ? this.newFriends(game) : [];
-    let home = friends[0] ?? null;
+    let home = this.keptFriend ?? friends[0] ?? null;
     if (friends.length > 1 && !this.autopilot) {
       const pick = await this.guard(ui.chooseFriend(friends));
       if (!pick.ok || this.gen !== gen) return;
       home = friends.find((id) => id === pick.value) ?? home;
     }
-    if (home) addTamed(this.deps.save, home);
+    if (home && home !== this.keptFriend) addTamed(this.deps.save, home);
+    if (won && this.endingDue()) {
+      await this.playEnding(false);
+      if (this.gen !== gen) return;
+      markStorySeen(this.deps.save, ENDING_SEEN);
+    }
     const summary: RunSummary = {
       stage: this.stageId,
       nextStage,
@@ -1254,13 +1295,6 @@ export class RunFlow {
     };
     const res = await this.guard(ui.showSummary(summary));
     if (!res.ok || this.gen !== gen) return;
-    if (won && this.endingDue()) {
-      await this.playEnding();
-      if (this.gen !== gen) return;
-      markStorySeen(this.deps.save, ENDING_SEEN);
-      this.enterTitle();
-      return;
-    }
     if (res.value === 'next' && nextStage) {
       let team = this.team.slice();
       // Each place favours another element, so the team is asked for again.
@@ -1293,17 +1327,17 @@ export class RunFlow {
     return !!this.deps.forceStory || (!this.autopilot && !this.runTutorial && !this.runSkipped);
   }
 
-  private async playEnding(): Promise<void> {
+  private async playEnding(canSkip: boolean): Promise<void> {
     const ui = this.deps.ui as EndingUi;
     if (!ui.showEnding) return;
     this.deps.audio.setMusic('ending');
-    await this.guard(ui.showEnding());
+    await this.guard(ui.showEnding(canSkip));
   }
 
   /** From the stage map, once every guardian is free. */
   private async replayEnding(): Promise<void> {
     const { gen } = this;
-    await this.playEnding();
+    await this.playEnding(true);
     if (this.gen === gen) this.deps.audio.setMusic('title');
   }
 
@@ -1478,6 +1512,16 @@ export class RunFlow {
     this.firstSpell ??= word;
   }
 
+  /** Names the older story the Reader turns to. */
+  private announceChapter(game: Game): void {
+    const chapter = game.boss?.wild === 'reader' ? (game.boss as ReaderBoss).chapter : null;
+    const figure = chapter?.figure ?? null;
+    if (figure === this.shownChapter) return;
+    this.shownChapter = figure;
+    const stage = figure && STAGE_IDS.map(stageById).find((s) => s.boss.id === figure);
+    if (stage) this.deps.ui.banner('An Old Chapter', `The ${stage.boss.name} strikes once more`, 'combo');
+  }
+
   /** While the Reader reads, until the player has struck out one of his words. */
   private bossWordsHint(game: Game): string | null {
     const boss = game.boss;
@@ -1491,7 +1535,7 @@ export class RunFlow {
   /** The forest rule keeps no lessons of its own: they are read off what the player has done. */
   private hintSteps(game: Game): readonly { text: string; done: boolean }[] | null {
     const forest = getForestRule(game);
-    if (getArchiveRule(game)) return this.pageSteps;
+    if (getArchiveRule(game)) return game.islet === 2 ? this.lecternSteps : this.pageSteps;
     if (!forest) return ruleHintSteps(game.rule);
     return this.shadeSteps;
   }
@@ -1550,7 +1594,9 @@ export class RunFlow {
     for (;;) {
       if (this.ruleHintIndex >= steps.length) return null;
       const step = steps[this.ruleHintIndex]!;
-      if (step.done || this.ruleHintT >= 12) {
+      // A line that came up stays long enough to be read, however fast it was followed.
+      const read = this.ruleHintT === 0 || this.ruleHintT >= HINT_READ_TIME;
+      if ((step.done && read) || this.ruleHintT >= 12) {
         this.ruleHintIndex++;
         this.ruleHintT = 0;
         continue;
@@ -2309,6 +2355,7 @@ export class RunFlow {
       game.advance(dt * (live ? this.timescale : 1), realDt);
       if (live) this.trackStageAudio(game);
       this.drainEvents(game);
+      this.announceChapter(game);
       this.updateCamera(game, used, realDt);
       this.syncHud(game);
       this.setHint(this.currentHint(game, realDt));
@@ -2319,7 +2366,16 @@ export class RunFlow {
       game.frame = this.blankFrame;
       game.advance(dt, realDt);
       // cinematic framing toward the boss
-      if (this.outcomeWon && game.boss) {
+      if (this.bookT >= 0) {
+        this.bookT -= realDt;
+        if (this.bookT < 0) this.shutBook(game);
+      }
+      if (this.outcomeWon && game.boss?.wild === 'reader') {
+        const b = game.boss;
+        // Close enough to see him open his eyes, and high enough in the picture to stay clear of the speech card.
+        this.camTarget.set(b.x, this.deps.world.heightAt(b.x, b.z) + 1.6, b.z + 1.2);
+        this.deps.stage.follow(this.camTarget, 0.85);
+      } else if (this.outcomeWon && game.boss) {
         const b = game.boss;
         const s =
           this.stageDef.id === 'meadow' || releasedNextStage(this.stageDef) !== null ? this.stairPoint(game) : b;

@@ -97,6 +97,15 @@ describe('the ending', () => {
     expect(clock.atEnd).toBe(true);
   });
 
+  it('cannot be skipped by a resting thumb the first time', () => {
+    const clock = new EndingClock(6, false);
+    clock.update(0.5);
+    clock.press();
+    clock.update(3);
+    expect(clock.index).toBe(1);
+    expect(clock.hold01).toBe(0);
+  });
+
   it('names the fonts and the engine once, for the title and the last card', () => {
     const all = CREDITS.map((c) => c.text).join(' ');
     for (const font of CREDIT_FONTS) {

@@ -778,7 +778,7 @@ describe('package 15 review fixes', () => {
     expect(h.run.game).not.toBeNull();
   });
 
-  it('teaches the first cave arena with three hints, each until done or 12 s', async () => {
+  it('teaches the first cave arena with three hints, each until done and read or 12 s', async () => {
     const h = makeRun();
     h.save.storySeen = ['caves:opening'];
     h.run.startRun({ stage: 'caves', islet: 1, team: STARTERS });
@@ -786,16 +786,21 @@ describe('package 15 review fixes', () => {
     const g = h.run.game!;
     g.god = true;
     const rule = g.rule as CavesRule;
+    const read = (): void => {
+      for (let k = 0; k < 215; k++) h.run.update(h.frame, 1 / 60, 1 / 60);
+    };
     h.run.update(h.frame, 1 / 60, 1 / 60);
     expect(lastHint(h)).toBe('Touch a grey crystal to wake it');
     rule.hints.touched = true;
     h.run.update(h.frame, 1 / 60, 1 / 60);
+    expect(lastHint(h)).toBe('Touch a grey crystal to wake it');
+    read();
     expect(lastHint(h)).toBe('Reactions near a lit crystal echo');
     rule.hints.echoed = true;
-    h.run.update(h.frame, 1 / 60, 1 / 60);
+    read();
     expect(lastHint(h)).toBe('Light all four at once');
     rule.hints.resonated = true;
-    h.run.update(h.frame, 1 / 60, 1 / 60);
+    read();
     expect(h.ui.hints.at(-1)).toBeNull();
 
     const h2 = makeRun();

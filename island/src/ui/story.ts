@@ -22,6 +22,7 @@ export class StoryScreen {
   private hintEl: HTMLElement;
   private nextEl: HTMLElement;
   private cursor: StoryCursor | null = null;
+  private onLine: ((index: number) => void) | null = null;
   private resolve: (() => void) | null = null;
   private openUntil = 0;
   private swapTimer = 0;
@@ -123,6 +124,8 @@ export class StoryScreen {
     this.layer.classList.add('is-open');
     this.layer.focus({ preventScroll: true });
     this.active = true;
+    this.onLine = card.onLine ?? null;
+    this.onLine?.(0);
 
     this.keyHandler = (e: KeyboardEvent) => {
       if (!this.active) return;
@@ -196,6 +199,7 @@ export class StoryScreen {
       return;
     }
     const nextLine = this.cursor.current;
+    this.onLine?.(this.cursor.index);
     this.guardFor(storyGuardMs('line'));
     this.renderHint();
     if (prefersReducedMotion()) {
@@ -232,6 +236,7 @@ export class StoryScreen {
     this.layer.hidden = true;
     this.cardEl.classList.remove('is-fading');
     this.cursor = null;
+    this.onLine = null;
     resolve();
   }
 }

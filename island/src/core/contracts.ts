@@ -530,6 +530,8 @@ export interface StoryCard {
   speaker: string;
   portrait: string | null;
   lines: readonly string[];
+  /** Told each time a line comes up, from 0. */
+  onLine?: (index: number) => void;
 }
 export interface StageCard {
   id: StageId;

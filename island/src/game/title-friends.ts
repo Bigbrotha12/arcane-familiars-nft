@@ -73,12 +73,12 @@ export const TITLE_FRIEND_STAGES: readonly StageId[] = FRIENDS.map((f) => f.stag
 
 /** Free sky on the title screen, in journey order; fractions of the screen from its top left corner. They keep clear of the full familiars card. */
 const WIDE_SPOTS: readonly Spot[] = [
-  [0.73, 0.095, 1],
-  [0.968, 0.085, 1],
-  [0.71, 0.27, 1],
-  [0.03, 0.1, 1],
-  [0.772, 0.155, 0.8],
-  [0.924, 0.155, 0.8],
+  [0.735, 0.08, 1],
+  [0.952, 0.085, 1],
+  [0.71, 0.265, 1],
+  [0.042, 0.1, 1],
+  [0.795, 0.15, 0.85],
+  [0.88, 0.15, 0.95],
 ];
 const PHONE_SPOTS: readonly Spot[] = [
   [0.04, 0.15, 1],
@@ -104,7 +104,7 @@ export function titleFriendSpots(width: number, height: number): readonly Spot[]
 
 /** Width of an islet on the screen in pixels. */
 export function titleFriendSize(height: number): number {
-  return Math.max(42, height * 0.1);
+  return Math.max(42, height * (height > 480 ? 0.12 : 0.1));
 }
 
 const DEPTH = 60;

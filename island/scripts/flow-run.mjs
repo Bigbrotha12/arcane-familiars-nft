@@ -119,6 +119,27 @@ const memory = async () => {
   };
 };
 
+/** The autopilot skips the stories, the ending among them. */
+const watchEnding = async () => {
+  await page.evaluate(() => window.__game.autopilot(false));
+  const ending = page.locator('[data-testid="ending"]');
+  const friend = page.locator('[data-testid="boon-card-0"]');
+  for (let i = 0; i < 40 && !(await ending.isVisible()); i++) {
+    await sleep(250);
+    if (await friend.isVisible()) await press(friend);
+  }
+  await ending.waitFor({ state: 'visible', timeout: 15000 });
+  for (let i = 0; i < 40 && (await ending.isVisible()); i++) {
+    await sleep(700);
+    if (i < 7) await snap(`the-end-${i + 1}`);
+    const again = page.locator('.ending-button');
+    if (!touch) await page.keyboard.press('Enter');
+    else if (await again.isVisible()) await again.tap();
+    else await page.touchscreen.tap(width / 2, height / 2);
+  }
+  await ending.waitFor({ state: 'hidden', timeout: 5000 });
+};
+
 try {
   await page.goto(`${base}/index.html`);
   await page.evaluate(
@@ -232,6 +253,7 @@ try {
         console.log(`round ${round + 1}: ${key} at ${((Date.now() - startRound) / 1000).toFixed(1)}s`);
         await sleep(450);
         await snap(`${targetStage}-${key}-${round + 1}`);
+        if (key === 'ending' && targetStage === 'archive' && round === 0) await watchEnding();
       }
       await sleep(150);
     }
@@ -243,23 +265,8 @@ try {
     );
     await snap(`summary-${round + 1}`);
     const mem = await memory();
-    // The autopilot skips the stories, the ending among them.
     await page.evaluate(() => window.__game.autopilot(false));
     await press(page.locator('[data-testid="summary-title"]'));
-    const ending = page.locator('[data-testid="ending"]');
-    const endingDue = targetStage === 'archive' && round === 0;
-    if (endingDue) {
-      await ending.waitFor({ state: 'visible', timeout: 15000 });
-      for (let i = 0; i < 40 && (await ending.isVisible()); i++) {
-        await sleep(700);
-        if (i < 7) await snap(`the-end-${i + 1}`);
-        const again = page.locator('.ending-button');
-        if (!touch) await page.keyboard.press('Enter');
-        else if (await again.isVisible()) await again.tap();
-        else await page.touchscreen.tap(width / 2, height / 2);
-      }
-      await ending.waitFor({ state: 'hidden', timeout: 5000 });
-    }
     await page.locator('[data-testid="title-play"]').waitFor({ state: 'visible', timeout: 30000 });
     await sleep(900);
     const t = await state();
