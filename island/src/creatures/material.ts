@@ -88,7 +88,7 @@ export function makeRenderState(): CreatureRenderState {
 
 // Shared lighting uniforms: every creature material references these same objects,
 // so setCreatureLighting switches the whole cast at once.
-export type CreatureLighting = 'day' | 'cave' | 'ember' | 'frost' | 'forest';
+export type CreatureLighting = 'day' | 'cave' | 'ember' | 'frost' | 'forest' | 'archive';
 
 export const LIGHT_UNIFORMS = {
   uSunDir: { value: SUN_DIR.clone() },

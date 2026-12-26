@@ -83,8 +83,15 @@ export type CastKind = 'attack' | 'ability' | 'swap';
 export interface StageRule {
   reset(game: Game): void;
   update(game: Game, dt: number): void;
-  /** A combo went off. `element` is the mark it was triggered with. */
-  onReaction?(game: Game, x: number, z: number, element: Element, target: EnemyState | null): void;
+  /** A reaction went off. `element` is the one of the strike that set it off, `prev` the mark it met; castId 0 is no hero's. */
+  onReaction?(
+    game: Game,
+    x: number,
+    z: number,
+    element: Element,
+    target: EnemyState | null,
+    info?: { readonly prev: Element | null; readonly castId: number }
+  ): void;
   /** Runs after a reaction has dealt all its damage and staggers. `target` may be dead or wavering by then. */
   onReactionEnd?(game: Game, target: EnemyState): void;
   /** An enemy took a hit and survived it. Runs last, after marks, reactions and wavering. */
@@ -164,7 +171,7 @@ export interface StageDef {
   /** Shown while the first bridge waits for startGateOpen. */
   startGateText?: string;
   /** Colours and light on the creatures. */
-  lighting: 'day' | 'cave' | 'ember' | 'frost' | 'forest';
+  lighting: 'day' | 'cave' | 'ember' | 'frost' | 'forest' | 'archive';
   /** The start islet is awake from the beginning. */
   startLit: boolean;
   /** Puddles that are there from the start of an arena. */

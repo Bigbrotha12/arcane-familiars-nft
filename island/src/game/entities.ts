@@ -589,7 +589,11 @@ export interface GameEvent {
     | 'shadeOpen'
     | 'hide'
     | 'ambush'
-    | 'gaze';
+    | 'gaze'
+    | 'word'
+    | 'spell'
+    | 'wordWipe'
+    | 'tide';
   /** Combo id for 'combo'. */
   id?: string;
   /** How many power-ups to choose from, for 'curioBoon'. */

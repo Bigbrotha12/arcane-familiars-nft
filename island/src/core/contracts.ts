@@ -10,7 +10,7 @@ export const ELEMENT_COLOR: Record<Element, number> = {
 };
 
 export type HeroId = 'cinderKit' | 'cometPup' | 'rippleDrake';
-export type StageId = 'meadow' | 'caves' | 'ember' | 'frost' | 'forest';
+export type StageId = 'meadow' | 'caves' | 'ember' | 'frost' | 'forest' | 'archive';
 export type WildId =
   | 'fernhop'
   | 'zephyrPip'
@@ -26,8 +26,11 @@ export type WildId =
   | 'mammoss'
   | 'duskpaw'
   | 'lunadust'
-  | 'briarfang';
-export type BossId = 'meadowGuardian' | 'caveWarden' | 'emberTitan' | 'frostQueen' | 'moonthief';
+  | 'briarfang'
+  | 'quillcoil'
+  | 'glyphstone'
+  | 'foldwing';
+export type BossId = 'meadowGuardian' | 'caveWarden' | 'emberTitan' | 'frostQueen' | 'moonthief' | 'reader';
 /** Anyone who can be on the team: the starters, plus wild familiars once tamed. */
 export type PlayableId = HeroId | WildId;
 export type CreatureId = PlayableId | BossId;
@@ -172,7 +175,9 @@ export type VfxName =
   | 'snowPuff' // soft powder kicked up by slides, dives and landings
   | 'shadeBurst' // a shade bursts into moths and leaves
   | 'briarBurst' // thorny vines shoot out of the ground
-  | 'moonDust'; // silver dust drifting down over a circle
+  | 'moonDust' // silver dust drifting down over a circle
+  | 'inkSplash' // a glossy splash of ink
+  | 'pageBurst'; // loose pages whirl up
 
 export interface VfxOptions {
   dir?: number;
@@ -224,7 +229,9 @@ export type Mood =
   | 'frost'
   | 'frostBoss'
   | 'forest'
-  | 'forestBoss';
+  | 'forestBoss'
+  | 'archive'
+  | 'archiveBoss';
 
 export interface Stage {
   readonly renderer: WebGLRenderer;
@@ -313,8 +320,18 @@ export type SfxName =
   | 'gaze' // the pale light fixes on a spot
   | 'briar' // vines burst from the ground
   | 'howl'
-  | 'moonFall'; // the moon is knocked out of the horns
-export type MusicState = 'title' | 'explore' | 'battle' | 'boss' | 'victory' | 'defeat' | 'none';
+  | 'moonFall' // the moon is knocked out of the horns
+  | 'wordWrite' // a word on the page; three variants rising in pitch
+  | 'spellCast'
+  | 'wordWipe'
+  | 'strikeOut' // one of the Reader's words is crossed out
+  | 'wordRead' // the Reader's sleepy murmur
+  | 'tideBell'
+  | 'tideRise'
+  | 'paperFold'
+  | 'tabletStamp'
+  | 'guardianAnswer';
+export type MusicState = 'title' | 'explore' | 'battle' | 'boss' | 'victory' | 'defeat' | 'ending' | 'none';
 
 /** Explore, battle and boss tracks plus ambience of one stage. */
 export type MusicSet = StageId;
@@ -322,7 +339,8 @@ export type MusicSet = StageId;
 export interface AudioSystem {
   /** Call from a user gesture. */
   unlock(): Promise<void>;
-  play(name: SfxName, options?: { x?: number; z?: number; gain?: number; pitch?: number }): void;
+  /** `variant` picks one file of the sound instead of a random one. */
+  play(name: SfxName, options?: { x?: number; z?: number; gain?: number; pitch?: number; variant?: number }): void;
   /** Stops a looping sfx such as tameLoop. */
   stop(name: SfxName): void;
   setMusic(state: MusicState): void;
@@ -388,6 +406,8 @@ export interface HudState {
     maxHp: number;
     phase: number;
     portrait: string;
+    /** Words the Reader is reading aloud. */
+    reading?: { words: { word: Element; struck: boolean; spoken: boolean }[]; next01: number } | null;
     /** Armour pips, when the boss has any. */
     plates?: { left: number; total: number };
   } | null;
@@ -399,6 +419,17 @@ export interface HudState {
     charge: number;
     /** Goes up by one with every resonance. */
     rang: number;
+  } | null;
+  /** The page of the archive, or null in stages without words. */
+  page?: {
+    /** Up to three words, oldest first. */
+    words: readonly Element[];
+    /** Goes up by one with every word, spell and wipe. */
+    seq: number;
+    /** The spell that would be cast if the active familiar wrote the last word now; null with fewer than two words. */
+    next: Element | null;
+    /** 1 plus 0.25 per matching earlier word. */
+    strength: number;
   } | null;
   /** Hiding in the forest, or null in stages without shade. */
   shade?: {
