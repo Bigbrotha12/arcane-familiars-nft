@@ -33,12 +33,12 @@ const totals = (def: StageDef): number[][] =>
   });
 
 describe('Sunken Archive data', () => {
-  it('is the last stage, saved and playable by address, but not released', () => {
+  it('is the last stage, released after the forest', () => {
     expect(stageOrder().at(-1)).toBe(ARCHIVE);
     expect(STAGE_IDS.at(-1)).toBe('archive');
     expect(isStageId('archive')).toBe(true);
-    expect(RELEASED_STAGES).not.toContain('archive');
-    expect(stageById('forest').next).toBeNull();
+    expect(RELEASED_STAGES.at(-1)).toBe('archive');
+    expect(stageById('forest').next).toBe('archive');
     expect(ARCHIVE.next).toBeNull();
     expect(nextStageInSequence('archive')).toBeNull();
     expect(stageSummaryCopy('archive').moreSoon).toBeNull();
@@ -88,11 +88,11 @@ describe('Sunken Archive data', () => {
     expect(affinityOf('archive', 'water')).toBe('soft');
   });
 
-  it('stays out of the title, the team page and the guide until it is out', () => {
-    for (const id of NEW) expect(visiblePlayableOrder([], [...RELEASED_STAGES])).not.toContain(id);
+  it('shows on the title, the team page and in the guide', () => {
+    for (const id of NEW) expect(visiblePlayableOrder([], [...RELEASED_STAGES])).toContain(id);
     expect(visiblePlayableOrder([], ['archive'])).toEqual(expect.arrayContaining([...NEW]));
     expect(visiblePlayableOrder(['quillcoil'])).toContain('foldwing');
-    expect(guideMarkup('auto')).not.toContain('Sunken Archive');
+    expect(guideMarkup('auto')).toContain('Sunken Archive');
   });
 
   it('has light, sounds and music of its own', () => {
