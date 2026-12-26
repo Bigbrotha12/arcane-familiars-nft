@@ -1766,7 +1766,12 @@ function buildQueenStarGeometry(asset: CreatureAsset): THREE.BufferGeometry {
 function buildDetailedResources(id: CreatureId, loaded: LoadedCreature, detail: DetailedModel): SpeciesResources {
   const { asset, profile } = loaded;
   const bodyGeo = buildCombinedGeometry(detail.geometry);
-  const bodyMat = createBodyMaterial({ height: profile.height, skin: detail.skin, outlinePx: detail.light ? 2.5 : 6 });
+  const bodyMat = createBodyMaterial({
+    height: profile.height,
+    skin: detail.skin,
+    outlinePx: detail.light ? 2.5 : 6,
+    paper: id === 'foldwing',
+  });
   const eyeSize = detail.light ? 256 : 512;
   const faceGeo = buildDrawnEyes(detail.meta, asset);
   const { material: faceMat, texture: eyeTex } = createFaceMaterial({
@@ -1787,6 +1792,14 @@ function buildDetailedResources(id: CreatureId, loaded: LoadedCreature, detail: 
       baseScale: 1,
     });
   }
+  // the steam from the golem's chimney; its runes are part of the sculpt
+  for (const def of id === 'glyphstone' ? buildArchiveExtras(asset) : []) {
+    if (def.role === 'mist') extras.push(def);
+    else {
+      def.geo.dispose();
+      def.mat.dispose();
+    }
+  }
   const smearGeo = buildSmearGeometry();
   const smearMat = createSmearMaterial(profile.smearColor ?? 0xfff0c0);
   return {
@@ -1805,7 +1818,10 @@ function buildDetailedResources(id: CreatureId, loaded: LoadedCreature, detail: 
     dispose(): void {
       for (const g of [bodyGeo, faceGeo, smearGeo]) g.dispose();
       for (const m of [bodyMat, faceMat, smearMat]) m.dispose();
-      for (const e of extras) e.mat.dispose();
+      for (const e of extras) {
+        e.mat.dispose();
+        if (e.role === 'mist') e.geo.dispose();
+      }
       eyeTex.dispose();
     },
   };

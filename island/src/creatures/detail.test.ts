@@ -13,8 +13,8 @@ const models = SCULPTED_CREATURES.flatMap((id) => [
   { id, folder: 'game', budget: 750_000 },
 ]);
 
-/** How far wings reach above the bounds of the light version, which leave them out. */
-const ABOVE_BOUNDS: Partial<Record<string, number>> = { lunadust: 0.31 };
+/** How far wings and the quill reach above the bounds of the light version, which leave them out. */
+const ABOVE_BOUNDS: Partial<Record<string, number>> = { lunadust: 0.31, quillcoil: 0.37 };
 
 describe.each(models)('$folder $id', ({ id, folder, budget }) => {
   const meta = JSON.parse(readFileSync(new URL(`${folder}/${id}.json`, dir), 'utf8')) as DetailMeta;
