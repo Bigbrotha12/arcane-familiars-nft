@@ -13,7 +13,7 @@ import { PLAYABLES, TUNING } from '../tuning.ts';
 import { dist } from '../util.ts';
 import { clearForestHazards, forestHeroSlow, updateForestHazards } from './enemies.ts';
 import { GazeSystem } from './gaze.ts';
-import { moonthiefAimBias, moonthiefAimProps, moonthiefStrike } from './moonthief.ts';
+import { moonthiefAimBias, moonthiefAimProps, moonthiefSearching, moonthiefStrike } from './moonthief.ts';
 import { ShadeSystem } from './shades.ts';
 import type {
   AmbushListener,
@@ -359,9 +359,12 @@ class ForestRuleImpl implements ForestRule {
       this.preyScore = Infinity;
     }
     const hero = game.activeHero();
-    // Somebody it can still hurt first, then the one aimed at, then the nearest.
+    // The Moonthief while he searches, then somebody it can still hurt, the one aimed at, the nearest.
     const score =
-      (killed ? 4000 : e.wavering ? 2000 : 0) + (e.id === hero.targetId ? 0 : 1000) + dist(e.x, e.z, hero.x, hero.z);
+      (moonthiefSearching(e) ? -10000 : 0) +
+      (killed ? 4000 : e.wavering ? 2000 : 0) +
+      (e.id === hero.targetId ? 0 : 1000) +
+      dist(e.x, e.z, hero.x, hero.z);
     if (score >= this.preyScore) return;
     this.prey = e;
     this.preyScore = score;

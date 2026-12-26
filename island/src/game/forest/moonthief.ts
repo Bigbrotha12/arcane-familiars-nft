@@ -1045,11 +1045,14 @@ export function moonthiefStrike(game: Game, x: number, z: number, radius: number
   return true;
 }
 
-/** While an ambush is ready, auto-aim goes for the real one. */
+/** He lifts his head or sweeps his light: the one time an ambush can knock out the moon. */
+export function moonthiefSearching(e: EnemyState): boolean {
+  return e.isBoss && states.has(e as BossState) && (e as MoonthiefBoss).search.state !== 'none';
+}
+
+/** While he searches and an ambush is ready, auto-aim goes for him, not for his shadow or a Duskpaw beside him. */
 export function moonthiefAimBias(game: Game, e: EnemyState): number {
-  if (!e.isBoss) return 0;
-  const b = moonthiefOf(game);
-  return b === e && b.shadow.alive && ambushArmed(game) ? M.shadow.bossBias : 0;
+  return moonthiefSearching(e) && ambushArmed(game) ? M.shadow.bossBias : 0;
 }
 
 // ---------------------------------------------------------------- the end

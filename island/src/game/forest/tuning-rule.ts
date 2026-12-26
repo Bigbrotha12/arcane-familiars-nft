@@ -51,7 +51,7 @@ export const RULE_TUNING = {
     followTime: 3.5,
     warnTime: 0.7,
     radius: 2.4,
-    heroDamage: 14,
+    heroDamage: 20,
     enemyDamage: 30,
     enemyRoot: 0.8,
     witherTime: 1,

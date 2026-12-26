@@ -55,7 +55,7 @@ describe('the gaze', () => {
     }
   });
 
-  it('follows at 4.5 m/s for 3.5 s, warns 0.7 s, then bursts with radius 2.4 for 14 damage', () => {
+  it('follows at 4.5 m/s for 3.5 s, warns 0.7 s, then bursts with radius 2.4 for 20 damage', () => {
     const h = makeForest(2);
     const c = h.game.isletCenter(2);
     const hero = h.game.activeHero();
@@ -72,7 +72,7 @@ describe('the gaze', () => {
     run(h, 0.6);
     expect(hero.hp).toBe(hp);
     run(h, 0.15);
-    expect(hp - hero.hp).toBeCloseTo(14, 5);
+    expect(hp - hero.hp).toBeCloseTo(20, 5);
     expect(h.rule.briars[0]).toMatchObject({ radius: 2.4, state: 'burst' });
     expect(h.vfx.stats.burstNames.get('briarBurst')).toBe(1);
     run(h, 1.1);

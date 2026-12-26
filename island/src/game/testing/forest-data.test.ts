@@ -47,8 +47,12 @@ describe('Shadow Forest data', () => {
     expect(FOREST.next).toBeNull();
   });
 
-  it('has as many waves and enemies as the frost arenas', () => {
-    expect(totals(FOREST)).toEqual(totals(FROST));
+  it('has as many waves as the frost arenas and about as many enemies as ember', () => {
+    expect(totals(FOREST)).toEqual([
+      { waves: 6, enemies: 36 },
+      { waves: 6, enemies: 36 },
+      { waves: 7, enemies: 42 },
+    ]);
     const met = new Set(
       ([1, 2, 3] as const).flatMap((i) => FOREST.arenas[i].waves.flatMap((w) => w.entries)).map((e) => e.wild)
     );

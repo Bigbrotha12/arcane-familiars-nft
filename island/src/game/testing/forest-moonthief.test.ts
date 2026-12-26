@@ -161,44 +161,44 @@ function toPhase(f: Fight, phase: 2 | 3): void {
 }
 
 describe('his attacks', () => {
-  it('swipes a cone of 130 degrees and 5.5 m for 22, and nothing outside it', () => {
+  it('swipes a cone of 170 degrees and 7 m for 30, and nothing outside it', () => {
     for (const [angle, r, hits] of [
       [0, 4, true],
       [60, 5, true],
       [-60, 5, true],
-      [80, 4, false],
-      [0, 6.4, false],
+      [100, 4, false],
+      [0, 7.9, false],
       [180, 3, false],
     ] as const) {
       const f = start();
       putHero(f, 0, 4.5);
       attack(f, 'swipe');
-      expect(f.shapes.at(-1)).toMatchObject({ kind: 'cone', radius: 5.5, angle: (130 * Math.PI) / 180 });
+      expect(f.shapes.at(-1)).toMatchObject({ kind: 'cone', radius: 7, angle: (170 * Math.PI) / 180 });
       const a = f.boss.attackDir + (angle * Math.PI) / 180;
       putHero(f, Math.sin(a) * r, Math.cos(a) * r);
       const hp = clearHurt(f);
       const t = until(f, () => f.boss.state !== 'telegraph');
       expect(t).toBeCloseTo(0.7, 1);
-      expect(hp - f.game.activeHero().hp).toBeCloseTo(hits ? 22 : 0);
+      expect(hp - f.game.activeHero().hp).toBeCloseTo(hits ? 30 : 0);
     }
   });
 
-  it('draws a line of briars, 12 by 1.6, for 18', () => {
+  it('draws a line of briars, 12 by 3, for 30', () => {
     for (const [along, side, hits] of [
       [6, 0, true],
-      [11.5, 0.7, true],
-      [6, 1.3, false],
+      [11.5, 1.4, true],
+      [6, 2, false],
       [12.6, 0, false],
     ] as const) {
       const f = start();
       putHero(f, 0, 7);
       attack(f, 'briarLine');
-      expect(f.shapes.at(-1)).toMatchObject({ kind: 'line', length: 12, width: 1.6 });
+      expect(f.shapes.at(-1)).toMatchObject({ kind: 'line', length: 12, width: 3 });
       const d = f.boss.attackDir;
       putHero(f, Math.sin(d) * along + Math.cos(d) * side, Math.cos(d) * along - Math.sin(d) * side);
       const hp = clearHurt(f);
       expect(until(f, () => f.boss.state !== 'telegraph')).toBeCloseTo(0.8, 1);
-      expect(hp - f.game.activeHero().hp).toBeCloseTo(hits ? 18 : 0);
+      expect(hp - f.game.activeHero().hp).toBeCloseTo(hits ? 30 : 0);
     }
   });
 
@@ -210,13 +210,13 @@ describe('his attacks', () => {
     const wisps = () => f.game.projectiles.filter((p) => p.source === 'wisp' && !p.dead);
     expect(wisps()).toHaveLength(3);
     for (const w of wisps()) {
-      expect(w.damage).toBe(14);
-      expect(Math.hypot(w.vx, w.vz)).toBeCloseTo(3.6);
+      expect(w.damage).toBe(17);
+      expect(Math.hypot(w.vx, w.vz)).toBeCloseTo(4);
       expect(w.maxT).toBe(6);
     }
     const hp = clearHurt(f);
     until(f, () => f.game.activeHero().hp < hp);
-    expect(hp - f.game.activeHero().hp).toBeCloseTo(14);
+    expect(hp - f.game.activeHero().hp).toBeCloseTo(17);
     const left = wisps();
     if (left.length > 0) {
       const w = left[0]!;
@@ -280,7 +280,11 @@ describe('the search', () => {
       expect(open).toHaveLength(3);
       const others = getForestRule(f.game)!.shades.filter((s) => s.kind !== 'search' && s.state === 'open');
       expect(others).toHaveLength(0);
-      expect(Math.min(...open.map((s) => dist(s.x, s.z, h.x, h.z)))).toBeLessThanOrEqual(6);
+      // Far away when his walk of 2.5 s was over: still time to get there at 5.5 m/s before the light comes round.
+      const light = M.search.liftTime + (Math.PI - M.search.half) / M.search.turnSpeed;
+      const nearest = Math.min(...open.map((s) => dist(s.x, s.z, h.x, h.z)));
+      expect(nearest).toBeLessThan(5.5 * light);
+      if (dist(f.boss.x, f.boss.z, h.x, h.z) <= M.search.startRange) expect(nearest).toBeLessThanOrEqual(6);
       let behind = 0;
       const facing = yawFromDir(h.x - f.boss.x, h.z - f.boss.z);
       for (const s of open) {
@@ -375,13 +379,14 @@ describe('the search', () => {
     let last = hp;
     const h = f.game.activeHero();
     while (t < 3.2) {
+      f.boss.attackCd = 1e6;
       tick(f);
       t += FIXED_DT;
       for (const b of rule.briars) if (!seen.has(b.id)) seen.set(b.id, { t, near: dist(b.x, b.z, h.x, h.z) });
       if (searchShades(f).length > 0) openFor = t;
       if (h.hp < last) {
         hits++;
-        expect(last - h.hp).toBeCloseTo(14);
+        expect(last - h.hp).toBeCloseTo(30);
         last = h.hp;
         h.invuln = 0;
       }
@@ -525,7 +530,7 @@ describe('outside the search', () => {
     expect(f.boss.state).toBe('telegraph');
   });
 
-  it('phase 2: two Duskpaws join, and again after 25 s when none is left', () => {
+  it('phase 2: two Duskpaws join, and again after 10 s when none is left', () => {
     const f = start();
     putHero(f, 0, 6);
     f.boss.hp = f.boss.maxHp * 0.59;
@@ -542,8 +547,8 @@ describe('outside the search', () => {
     }
     expect(paws()).toHaveLength(0);
     const t = until(f, () => paws().length > 0, 30);
-    expect(t).toBeGreaterThan(20);
-    expect(t).toBeLessThan(25.1);
+    expect(t).toBeGreaterThan(8);
+    expect(t).toBeLessThan(10.1);
   });
 
   it('phase 2: he sinks untouchable and rises behind the hero in exactly the circle shown', () => {
@@ -560,19 +565,19 @@ describe('outside the search', () => {
       expect(f.boss.hp).toBe(hp);
       expect(until(f, () => f.boss.dive.state === 'rise')).toBeCloseTo(0.8, 1);
       const D = f.boss.dive;
-      expect(f.shapes.at(-1)).toEqual({ kind: 'circle', x: D.x, z: D.z, radius: 2.8 });
+      expect(f.shapes.at(-1)).toEqual({ kind: 'circle', x: D.x, z: D.z, radius: 3.5 });
       expect(Math.abs(angleDiff(yawFromDir(D.x - h.x, D.z - h.z), h.yaw + Math.PI))).toBeLessThan(0.1);
       damageEnemy(f.game, f.boss, 50, null, 'melee', { heroHit: true });
       expect(f.boss.hp).toBe(hp);
       if (!stay) {
-        const out = 2.8 + h.radius * 0.5 + 0.05;
+        const out = 3.5 + h.radius * 0.5 + 0.05;
         const a = yawFromDir(h.x - D.x, h.z - D.z);
         h.x = D.x + Math.sin(a) * out;
         h.z = D.z + Math.cos(a) * out;
       }
       const before = clearHurt(f);
       expect(until(f, () => f.boss.dive.state === 'none')).toBeCloseTo(0.9, 1);
-      expect(before - h.hp).toBeCloseTo(stay ? 20 : 0);
+      expect(before - h.hp).toBeCloseTo(stay ? 30 : 0);
       damageEnemy(f.game, f.boss, 50, null, 'melee', { heroHit: true });
       expect(f.boss.hp).toBeLessThan(hp);
       expect(f.timers.diveT).toBeGreaterThan(1e5 - 1e6);
@@ -761,10 +766,10 @@ describe('two hundred seconds', () => {
     for (const k of ['swipe', 'wisps', 'briarLine', 'dive']) expect(kinds).toContain(k);
   });
 
-  it('is the boss of the forest: 7200 health, steadfast', () => {
+  it('is the boss of the forest: 7800 health, steadfast', () => {
     expect(stageById('forest').boss).toBe(MOONTHIEF);
     expect(MOONTHIEF.steadfast).toBe(true);
-    expect(start().boss.maxHp).toBe(7200);
+    expect(start().boss.maxHp).toBe(7800);
     expect(M.phase3GapFactor).toBeGreaterThanOrEqual(0.88);
   });
 });

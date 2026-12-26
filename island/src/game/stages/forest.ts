@@ -19,7 +19,7 @@ const FOREST_ARENAS: Record<1 | 2 | 3, ArenaDef> = {
         formation: 'arc',
         entries: [
           { wild: 'duskpaw', count: 3, gap: 0.55, delay: 0.8 },
-          { wild: 'fernhop', count: 2, gap: 0.55, delay: 1.2 },
+          { wild: 'fernhop', count: 3, gap: 0.55, delay: 1.2 },
         ],
       },
       {
@@ -66,7 +66,7 @@ const FOREST_ARENAS: Record<1 | 2 | 3, ArenaDef> = {
         formation: 'arc',
         entries: [
           { wild: 'lunadust', count: 2, gap: 0.55, delay: 0.8 },
-          { wild: 'duskpaw', count: 3, gap: 0.55, delay: 1.2 },
+          { wild: 'duskpaw', count: 4, gap: 0.55, delay: 1.2 },
         ],
       },
       {
@@ -112,7 +112,7 @@ const FOREST_ARENAS: Record<1 | 2 | 3, ArenaDef> = {
       {
         formation: 'behind',
         entries: [
-          { wild: 'duskpaw', count: 2, gap: 0.55, delay: 0.8 },
+          { wild: 'duskpaw', count: 3, gap: 0.55, delay: 0.8 },
           { wild: 'lunadust', count: 1, gap: 0.55, delay: 1.2 },
           { wild: 'briarfang', count: 2, gap: 0.55, delay: 1.6 },
         ],
@@ -120,7 +120,7 @@ const FOREST_ARENAS: Record<1 | 2 | 3, ArenaDef> = {
       {
         formation: 'pincer',
         entries: [
-          { wild: 'duskpaw', count: 2, gap: 0.55, delay: 0.8 },
+          { wild: 'duskpaw', count: 3, gap: 0.55, delay: 0.8 },
           { wild: 'lunadust', count: 1, gap: 0.55, delay: 1.2 },
           { wild: 'briarfang', count: 2, gap: 0.55, delay: 1.6 },
         ],
@@ -130,7 +130,7 @@ const FOREST_ARENAS: Record<1 | 2 | 3, ArenaDef> = {
         entries: [
           { wild: 'duskpaw', count: 2, gap: 0.55, delay: 0.8 },
           { wild: 'lunadust', count: 2, gap: 0.55, delay: 1.2 },
-          { wild: 'briarfang', count: 1, gap: 0.55, delay: 1.6 },
+          { wild: 'briarfang', count: 2, gap: 0.55, delay: 1.6 },
         ],
       },
       {
@@ -147,7 +147,7 @@ const FOREST_ARENAS: Record<1 | 2 | 3, ArenaDef> = {
       {
         formation: 'ring',
         entries: [
-          { wild: 'duskpaw', count: 2, gap: 0.55, delay: 0.8 },
+          { wild: 'duskpaw', count: 3, gap: 0.55, delay: 0.8 },
           { wild: 'lunadust', count: 1, gap: 0.55, delay: 1.2 },
           { wild: 'briarfang', count: 2, gap: 0.55, delay: 1.6 },
         ],
@@ -157,7 +157,7 @@ const FOREST_ARENAS: Record<1 | 2 | 3, ArenaDef> = {
         entries: [
           { wild: 'duskpaw', count: 2, gap: 0.55, delay: 0.8 },
           { wild: 'lunadust', count: 2, gap: 0.55, delay: 1.2 },
-          { wild: 'briarfang', count: 1, gap: 0.55, delay: 1.6 },
+          { wild: 'briarfang', count: 2, gap: 0.55, delay: 1.6 },
         ],
       },
       {
