@@ -4,6 +4,7 @@ import { MEADOW } from './meadow.ts';
 import { CAVES } from './caves.ts';
 import { EMBER } from './ember.ts';
 import { FROST } from './frost.ts';
+import { FOREST } from './forest.ts';
 
 const STAGES: Partial<Record<StageId, StageDef>> = {};
 const ORDER: StageId[] = [];
@@ -50,6 +51,8 @@ registerStage(MEADOW);
 registerStage(CAVES);
 registerStage(EMBER);
 registerStage(FROST);
+registerStage(FOREST);
 
 if (RELEASED_STAGES.includes('ember')) CAVES.next = 'ember';
 if (RELEASED_STAGES.includes('frost')) EMBER.next = 'frost';
+if (RELEASED_STAGES.includes('forest')) FROST.next = 'forest';

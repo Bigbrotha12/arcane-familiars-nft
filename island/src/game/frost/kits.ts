@@ -3,7 +3,7 @@ import type { TelegraphView } from '../../core/contracts.ts';
 import type { EnemyState, HeroState } from '../entities.ts';
 import { setAnim } from '../entities.ts';
 import { damageEnemy, healTeam, sfx } from '../combat.ts';
-import { heroSeenAt } from '../ember/kits.ts';
+import { heroSeenAt } from '../senses.ts';
 import type { Game } from '../sim.ts';
 import type { HitInfo } from '../stages/types.ts';
 import { angleDiff, clamp, dist, lerp, yawFromDir } from '../util.ts';

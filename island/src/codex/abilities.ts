@@ -1,6 +1,7 @@
 import { CAVE_KITS } from '../game/caves/kits.ts';
 import { EMBER_KITS } from '../game/ember/kits.ts';
 import { FROST_KITS } from '../game/frost/kits.ts';
+import { FOREST_KITS } from '../game/forest/kits.ts';
 import { FIXED_DT, TUNING } from '../game/tuning.ts';
 import { around, dash, degrees, disc, draw, fact, foe, landsAt, lane, measure, path, percent, say } from './shapes.ts';
 import type { AbilityId, AbilityPage, AnimName, Mark } from './types.ts';
@@ -11,6 +12,7 @@ const T = TUNING.abilities;
 const C = CAVE_KITS;
 const E = EMBER_KITS;
 const F = FROST_KITS;
+const S = FOREST_KITS;
 
 const play = (name: AnimName, seconds: number) => ({ name, seconds });
 
@@ -28,6 +30,7 @@ export function ticks(duration: number, tick: number): number {
   }
 }
 
+const more = (factor: number): number => percent(factor - 1);
 const every = (seconds: number): string => `every ${say(seconds)} s`;
 
 function fan(count: number, spread: number, length: number, shot: number): Mark[] {
@@ -594,5 +597,96 @@ export const ABILITIES: Record<AbilityId, Entry> = {
       path([-0.3, 2.2], [-0.15, 1.3])
     ),
     anim: play('windup', 1.2),
+  },
+  duskPounce: {
+    detail: 'You land on them and light them up. Step back into the shade you left if it gets busy.',
+    facts: [
+      fact('Damage', S.duskPounce.damage, 'damage'),
+      fact('Leap', S.duskPounce.distance, 'm'),
+      fact('Radius', S.duskPounce.radius, 'm'),
+    ],
+    diagram: landsAt(
+      S.duskPounce.distance,
+      S.duskPounce.radius,
+      'strike',
+      `A leap of ${say(S.duskPounce.distance)} m that hits ${say(S.duskPounce.radius)} m around the landing.`
+    ),
+    anim: play('leap', 0.8),
+  },
+  nineLives: {
+    detail: 'Best just before a big blow lands. It is wasted if nobody hits you.',
+    facts: [
+      fact('Lasts', S.nineLives.duration, 's'),
+      fact('Damage', S.nineLives.damage, 'damage'),
+      fact('Radius', S.nineLives.radius, 'm'),
+    ],
+    diagram: around(
+      S.nineLives.radius,
+      'strike',
+      `Fire claws at everything within ${say(S.nineLives.radius)} m of you.`,
+      foe(0.6, 1.5)
+    ),
+    anim: play('cast', 0.7),
+  },
+  moonbeam: {
+    detail: 'Turn while it shines and the light turns with you.',
+    facts: [
+      fact('Damage', S.moonbeam.damage, 'damage'),
+      fact('Reach', S.moonbeam.range, 'm'),
+      fact('Shines for', S.moonbeam.duration, 's'),
+    ],
+    diagram: landsAt(
+      S.moonbeam.range,
+      S.moonbeam.radius,
+      'strike',
+      `Moonlight up to ${say(S.moonbeam.range)} m away, ${say(S.moonbeam.radius * 2)} m across.`
+    ),
+    anim: play('cast', 0.9),
+  },
+  dreamDust: {
+    detail: 'Choose who gets to wake a sleeper: a heavy hit makes the most of it.',
+    facts: [
+      fact('Damage', S.dreamDust.damage, 'damage'),
+      fact('Sleep', S.dreamDust.sleep, 's'),
+      fact('Waking hit', S.dreamDust.wakeMul, 'x', 'the damage'),
+      fact('Reach', S.dreamDust.range, 'm'),
+      fact('Radius', S.dreamDust.radius, 'm'),
+    ],
+    diagram: landsAt(
+      S.dreamDust.range,
+      S.dreamDust.radius,
+      'linger',
+      `A cloud up to ${say(S.dreamDust.range)} m away that covers ${say(S.dreamDust.radius)} m around it.`
+    ),
+    anim: play('cast', 0.8),
+  },
+  brambleRun: {
+    detail: 'Lead them back over the briars and the thorns do it again.',
+    facts: [
+      fact('Damage', S.brambleRun.damage, 'damage'),
+      fact('Length', S.brambleRun.distance, 'm'),
+      fact('Radius', S.brambleRun.radius, 'm'),
+    ],
+    diagram: dash(
+      S.brambleRun.distance,
+      S.brambleRun.radius,
+      `A straight dash of ${say(S.brambleRun.distance)} m with thorns in its wake.`
+    ),
+    anim: play('charge', 0.7),
+  },
+  packHowl: {
+    detail: 'Howl first, then let the whole pack loose. It counts for tamed friends too.',
+    facts: [
+      fact('More damage', more(S.packHowl.damageMul), '%', `for ${say(S.packHowl.duration)} s`),
+      fact('Damage', S.packHowl.damage, 'damage'),
+      fact('Flinch', S.packHowl.flinch, 's', `within ${say(S.packHowl.radius)} m`),
+    ],
+    diagram: around(
+      S.packHowl.radius,
+      'push',
+      `Enemies within ${say(S.packHowl.radius)} m flinch. Your friends hear it anywhere.`,
+      foe(-1.4, 2.2)
+    ),
+    anim: play('cast', 1.1),
   },
 };

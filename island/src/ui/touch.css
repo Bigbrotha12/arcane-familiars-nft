@@ -2054,6 +2054,25 @@
   .af-ui.is-touch .wild-list.is-many .wild-slot {
     gap: 2px;
   }
+  /* Up to six rows: the star on the medallion says it all, so the word below it goes. */
+  .af-ui.is-touch .wild-list.is-crowded {
+    row-gap: 3px;
+  }
+  .af-ui.is-touch .wild-list.is-crowded .wild-medallion {
+    width: 28px;
+  }
+  .af-ui.is-touch .wild-list.is-crowded .wild-badge {
+    width: 13px;
+    height: 13px;
+  }
+  .af-ui.is-touch .wild-list.is-crowded .wild-status {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .af-ui.is-touch .wild-list.is-crowded .wild-slot {
+    position: relative;
+    gap: 0;
+  }
 }
 
 /* Narrow phones: keep each team slot's full role/HP line readable. */

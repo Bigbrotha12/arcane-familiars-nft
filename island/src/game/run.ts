@@ -53,6 +53,7 @@ import { comboBook, comboDef } from './combo-book.ts';
 import { titanStateOf } from './ember/titan.ts';
 import { TITAN_TUNING } from './ember/tuning-enemies.ts';
 import { getFrostRule } from './frost/shared.ts';
+import { heroLost, huntsHero } from './senses.ts';
 
 export type RunMode = 'title' | 'playing' | 'transition' | 'story' | 'paused' | 'ending' | 'summary';
 
@@ -60,6 +61,24 @@ const LOAD_FAIL_HINT = 'Could not load the next place. Check your connection and
 export const BOSS_DRINK_HINT = 'Cool the pool before he drinks';
 export const BOSS_CROWN_HINT = 'Slide her ice into her crown';
 const ECHO_HINT_RANGE = 1.8;
+const ECHO_LEADS: Record<StageId, string> = {
+  meadow: 'Carved in the wall',
+  caves: 'Carved in the wall',
+  ember: 'Carved in the wall',
+  frost: 'Frozen in the ice',
+  forest: 'Carved in the bark',
+};
+
+interface StepMix {
+  gain: number;
+  pitch: number;
+}
+/** Stages whose ground can be heard underfoot. */
+const FOOTSTEPS: Partial<Record<StageId, StepMix>> = {
+  ember: { gain: 0.42, pitch: 0.8 },
+  frost: { gain: 0.28, pitch: 0.74 },
+  forest: { gain: 0.3, pitch: 0.66 },
+};
 const PREPARE_TIMEOUT_MS = 25000;
 
 export interface RunDeps {
@@ -1382,7 +1401,7 @@ export class RunFlow {
 
   /** While the Queen's first sentinels stand, until one of them cracks her crown or they wake. */
   private bossCrownHint(game: Game, realDt: number): string | null {
-    if (this.stageDef.id !== 'frost' || game.islet !== 4 || !game.boss || this.bossCrownHintDone) return null;
+    if (game.boss?.wild !== 'frostQueen' || game.islet !== 4 || !game.boss || this.bossCrownHintDone) return null;
     const blocks = getFrostRule(game)?.blocks;
     let standing = false;
     if (blocks) {
@@ -1601,7 +1620,7 @@ export class RunFlow {
     if (h.down) return;
     if (Math.hypot(h.x - spot.x, h.z - spot.z) <= ECHO_HINT_RANGE) {
       this.echoShown = true;
-      const lead = this.stageDef.id === 'frost' ? 'Frozen in the ice' : 'Carved in the wall';
+      const lead = ECHO_LEADS[this.stageDef.id];
       this.queueNotice(`${lead}: "${this.stageDef.story.echo}"`, 5.5);
     }
   }
@@ -1681,19 +1700,18 @@ export class RunFlow {
 
   /** Stage mix for footsteps plus the kept stage systems that announce themselves only through state. */
   private trackStageAudio(game: Game): void {
-    if (this.stageDef.id === 'ember') {
-      this.trackTitanAudio(game);
-    } else if (this.stageDef.id === 'frost') {
-      this.trackQueenAudio(game);
-    } else {
+    const mix = FOOTSTEPS[this.stageDef.id];
+    if (!mix) {
       this.resetSteps();
       return;
     }
+    this.trackTitanAudio(game);
+    this.trackQueenAudio(game);
     if (game.mode !== 'playing') {
       this.resetSteps();
       return;
     }
-    this.trackSteps(game);
+    this.trackSteps(game, mix);
   }
 
   private trackTitanAudio(game: Game): void {
@@ -1750,7 +1768,7 @@ export class RunFlow {
     }
   }
 
-  private trackSteps(game: Game): void {
+  private trackSteps(game: Game, mix: StepMix): void {
     const h = game.activeHero();
     if (h.down) {
       this.resetSteps();
@@ -1764,11 +1782,7 @@ export class RunFlow {
     this.stepZ = h.z;
     if (this.stepAccum >= 1.05) {
       this.stepAccum = 0;
-      if (this.stageDef.id === 'frost') {
-        this.deps.audio.play('footstep', { x: h.x, z: h.z, gain: 0.28, pitch: 0.74 });
-      } else {
-        this.deps.audio.play('footstep', { x: h.x, z: h.z, gain: 0.42, pitch: 0.8 });
-      }
+      this.deps.audio.play('footstep', { x: h.x, z: h.z, gain: mix.gain, pitch: mix.pitch });
     }
   }
 
@@ -1986,7 +2000,9 @@ export class RunFlow {
 
     // enemy pips
     let count = 0;
-    const frostBlocks = this.stageDef.id === 'frost' ? getFrostRule(game)?.blocks : undefined;
+    this.hud.shade = shadeOf(game.rule);
+    const quietlyLost = heroLost(game)?.quiet === true;
+    const frostBlocks = getFrostRule(game)?.blocks;
     for (const e of game.enemies) {
       if (e.state === 'dead' || e.state === 'purified' || e.isBoss || e.graceT > 0) continue;
       let slot = this.hudEnemyPool[count];
@@ -2017,6 +2033,7 @@ export class RunFlow {
         slot.frozen = undefined;
       }
       slot.targeted = hero.targetId === e.id;
+      slot.lost = quietlyLost && huntsHero(game, e);
       count++;
     }
     this.hudEnemies.length = count;
@@ -2206,6 +2223,19 @@ function echoSpotOf(def: StageDef): { x: number; z: number } | null {
   if (!('x' in spot) || !('z' in spot)) return null;
   if (typeof spot.x !== 'number' || typeof spot.z !== 'number') return null;
   return { x: spot.x, z: spot.z };
+}
+
+/** A stage rule that hides the hero offers this for the HUD. */
+export interface ShadeHud {
+  hud?(): HudState['shade'];
+}
+
+function givesShadeHud(rule: StageRule): rule is StageRule & Required<ShadeHud> {
+  return 'hud' in rule && typeof rule.hud === 'function';
+}
+
+function shadeOf(rule: StageRule | null): HudState['shade'] {
+  return rule && givesShadeHud(rule) ? rule.hud() : null;
 }
 
 type CrystalRule = Pick<CavesRule, 'crystals' | 'resonanceCharge' | 'resonanceSeq'>;

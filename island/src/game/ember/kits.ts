@@ -6,6 +6,7 @@ import { cancelEnemyAttack, damageEnemy, sfx } from '../combat.ts';
 import type { Game } from '../sim.ts';
 import { TUNING } from '../tuning.ts';
 import { angleDiff, clamp, dist, lerp, yawFromDir } from '../util.ts';
+import { findHero, loseHero } from '../senses.ts';
 
 export const EMBER_KITS = {
   foxfireTrio: {
@@ -107,9 +108,6 @@ export interface EmberCloakState {
   heroIndex: number;
   vanishLeft: number;
   windowLeft: number;
-  /** Where the enemies last saw him. */
-  seenX: number;
-  seenZ: number;
 }
 
 export interface EmberHideState {
@@ -174,6 +172,7 @@ export function clearEmberKitState(game: Game): void {
     }
   }
   kits.hides.length = 0;
+  if (kits.cloaks.length > 0) findHero(game, 'cloak');
   kits.cloaks.length = 0;
   if (game.heroes) {
     for (let i = 0; i < game.heroes.length; i++) {
@@ -203,19 +202,6 @@ export function hasActiveCinderCloak(game: Game): boolean {
   return false;
 }
 
-/** Where wild familiars believe the active hero is: the spot a cloaked Foxfire vanished from. Bosses are not fooled. */
-export function heroSeenAt(game: Game): { x: number; z: number } {
-  const hero = game.activeHero();
-  const cloaks = game.emberKits?.cloaks;
-  if (cloaks) {
-    for (let i = 0; i < cloaks.length; i++) {
-      const c = cloaks[i]!;
-      if (c.heroIndex === hero.index && c.vanishLeft > 0) return { x: c.seenX, z: c.seenZ };
-    }
-  }
-  return hero;
-}
-
 export function hasActiveBasaltHide(game: Game, hero?: HeroState): boolean {
   const kits = game.emberKits;
   if (!kits) return false;
@@ -238,6 +224,7 @@ export function emberOnHeroSwap(game: Game, hero: HeroState): void {
     const c = kits.cloaks[i]!;
     if (c.heroIndex !== hero.index) continue;
     if (c.vanishLeft > 0 && hero.invuln > 0 && hero.invuln <= c.vanishLeft + 0.05) hero.invuln = 0;
+    findHero(game, 'cloak');
     kits.cloaks.splice(i, 1);
   }
   for (let i = kits.hides.length - 1; i >= 0; i--) {
@@ -369,13 +356,12 @@ export function castCinderCloak(game: Game, hero: HeroState): boolean {
     }
   }
   if (!rec) {
-    rec = { heroIndex: hero.index, vanishLeft: 0, windowLeft: 0, seenX: 0, seenZ: 0 };
+    rec = { heroIndex: hero.index, vanishLeft: 0, windowLeft: 0 };
     kits.cloaks.push(rec);
   }
   rec.vanishLeft = cfg.vanishTime;
   rec.windowLeft = cfg.window;
-  rec.seenX = hero.x;
-  rec.seenZ = hero.z;
+  loseHero(game, hero.x, hero.z, cfg.vanishTime, 'cloak', false);
   sfx(game, 'fireCast', hero.x, hero.z, 0.8, 1.1);
   game.vfx.burst('fireBurst', { x: hero.x, y: game.world.heightAt(hero.x, hero.z) + 0.6, z: hero.z } as never, {
     radius: 1.4,
@@ -793,12 +779,16 @@ function tickCloaks(game: Game, kits: EmberKitState, dt: number): void {
     const c = kits.cloaks[i]!;
     const hero = game.heroes[c.heroIndex];
     if (!hero || hero.down) {
+      findHero(game, 'cloak');
       kits.cloaks.splice(i, 1);
       continue;
     }
     if (c.vanishLeft > 0) c.vanishLeft = Math.max(0, c.vanishLeft - dt);
     c.windowLeft = Math.max(0, c.windowLeft - dt);
-    if (c.windowLeft <= 0) kits.cloaks.splice(i, 1);
+    if (c.windowLeft <= 0) {
+      findHero(game, 'cloak');
+      kits.cloaks.splice(i, 1);
+    }
   }
 }
 

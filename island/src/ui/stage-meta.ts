@@ -12,7 +12,8 @@ export const STAGE_SEQUENCE: readonly StageMeta[] = [
   { id: 'caves', name: 'Crystal Caves', guardian: 'Cave Warden' },
   { id: 'ember', name: 'Ember Hollow', guardian: 'Ember Titan' },
   { id: 'frost', name: 'Frostpeak Summit', guardian: 'Queen of Frostpeak' },
-  { id: 'shadow', name: 'Shadow Forest & Sunken Archive', guardian: 'Shadow Keeper' },
+  { id: 'forest', name: 'Shadow Forest', guardian: 'Moonthief' },
+  { id: 'archive', name: 'Sunken Archive', guardian: 'Archive Keeper' },
 ];
 
 export function stageMeta(id: StageId | string): StageMeta | undefined {
@@ -36,7 +37,8 @@ const STAGE_PLACES: Record<string, string> = {
   ember: 'hollow',
   frost: 'peak',
   frostpeak: 'peak',
-  shadow: 'forest',
+  forest: 'forest',
+  archive: 'archive',
 };
 
 export function stagePlace(id: StageId | string | null | undefined): string {
@@ -96,6 +98,16 @@ const STAGE_SUMMARY: Record<string, StageSummaryCopy> = {
       'The familiars rest in the frozen hush. Frostpeak Summit remembers your courage and will wake when you return.',
     emblem: 'water',
     moreSoon: 'The Shadow Forest and the Sunken Archive are still asleep. More soon.',
+  },
+  forest: {
+    kickerWon: 'The moon is home',
+    kickerLost: 'The night holds on',
+    storyWon:
+      'The Moonthief lets the moon go, silver light pours through the branches, and every shadow in the forest is only a shadow again.',
+    storyLost:
+      'The familiars rest under the dark leaves. The Shadow Forest remembers your courage and will keep a light for you.',
+    emblem: 'light',
+    moreSoon: 'The Sunken Archive is still asleep. More soon.',
   },
 };
 

@@ -121,6 +121,33 @@ export const WILD_LIFE: Record<WildId, Pick<WildPage, 'fights' | 'answer' | 'fac
       fact('Rolls', W.mammoss.ballLength, 'm'),
     ],
   },
+  duskpaw: {
+    fights: `Sinks into its own shadow. Two amber eyes glide round behind you for at most ${say(W.duskpaw.sinkTime)} s, then it pounces along a marked line.`,
+    answer: `Watch the eyes and sidestep the line. It rests for ${say(W.duskpaw.restTime)} s afterwards.`,
+    facts: [
+      fact('Health', W.duskpaw.hp, 'health'),
+      fact('Pounce', W.duskpaw.pounceDamage, 'damage', `${say(W.duskpaw.pounceLength)} m long`),
+      fact('Rest', W.duskpaw.restTime, 's'),
+    ],
+  },
+  lunadust: {
+    fights: `Keeps about ${say(W.lunadust.keepDistance)} m away and shakes moon dust over a marked circle. The dust lies there for ${say(W.lunadust.dustTime)} s and slows you by ${percent(W.lunadust.dustSlow)}%.`,
+    answer: 'Leave the circle, go round the dust, and get close. It has nothing for that.',
+    facts: [
+      fact('Health', W.lunadust.hp, 'health'),
+      fact('Dust', W.lunadust.dustDamage, 'damage', `${say(W.lunadust.dustRadius)} m around the spot`),
+      fact('Dust stays', W.lunadust.dustTime, 's'),
+    ],
+  },
+  briarfang: {
+    fights: `Briars run along a marked line towards you, then it dashes ${say(W.briarfang.lineLength)} m down that line and bites. The briars stay for ${say(W.briarfang.briarTime)} s and hurt.`,
+    answer: `Step off the line and stay off the briars. It rests for ${say(W.briarfang.restTime)} s after the bite.`,
+    facts: [
+      fact('Health', W.briarfang.hp, 'health'),
+      fact('Bite', W.briarfang.biteDamage, 'damage'),
+      fact('Briars', W.briarfang.briarDamage, 'damage'),
+    ],
+  },
 };
 
 const work = (id: WildId, ...more: Fact[]): Fact[] => [
@@ -146,6 +173,9 @@ export const ALLY_FACTS: Record<WildId, readonly Fact[]> = {
   glinthare: work('glinthare'),
   hushowl: work('hushowl'),
   mammoss: work('mammoss', fact('Slows by', percent(A.mammoss.slow), '%', `for ${say(A.mammoss.slowTime)} s`)),
+  duskpaw: work('duskpaw'),
+  lunadust: work('lunadust', fact('Slows by', percent(A.lunadust.slow), '%', `for ${say(A.lunadust.slowTime)} s`)),
+  briarfang: work('briarfang', fact('Roots for', A.briarfang.root, 's')),
 };
 
 /** The game writes "Joins you: pounces on your target". */

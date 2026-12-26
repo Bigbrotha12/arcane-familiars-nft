@@ -1,7 +1,7 @@
 import type { StageCard, StageId, WildId } from '../core/contracts.ts';
 import { guardianBefore, STAGE_SEQUENCE } from './stage-meta.ts';
 
-export const MAP_SLOT_COUNT = 5;
+export const MAP_SLOT_COUNT = STAGE_SEQUENCE.length;
 
 export interface MapSlot {
   index: number;

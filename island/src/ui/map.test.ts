@@ -21,9 +21,10 @@ const caves: StageCard = {
 };
 
 describe('stage map slots', () => {
-  it('shows five slots and leaves unbuilt stages as unnamed silhouettes', () => {
+  it('shows six slots and leaves unbuilt stages as unnamed silhouettes', () => {
     const slots = buildMapSlots([meadow, caves], 'meadow');
-    expect(slots).toHaveLength(MAP_SLOT_COUNT);
+    expect(slots).toHaveLength(6);
+    expect(MAP_SLOT_COUNT).toBe(6);
     expect(slots[0].name).toBe('Skybound Meadow');
     expect(slots[1].name).toBe('Crystal Caves');
     for (const slot of slots.slice(2)) {
@@ -62,7 +63,7 @@ describe('stage map slots', () => {
     expect(initialMapFocus(buildMapSlots([meadow], 'caves'), 'caves')).toBe(0);
   });
 
-  it('moves along the five-stage path in both directions and wraps', () => {
+  it('moves along the six-stage path in both directions and wraps', () => {
     const slots = buildMapSlots([meadow, caves], 'meadow');
     let focus = initialMapFocus(slots, 'meadow');
     focus = moveMapFocus(focus, 'next', slots.length);
@@ -71,8 +72,8 @@ describe('stage map slots', () => {
     expect(focus).toBe(2);
     focus = moveMapFocus(focus, 'prev', slots.length);
     expect(focus).toBe(1);
-    expect(moveMapFocus(0, 'prev', 5)).toBe(4);
-    expect(moveMapFocus(4, 'next', 5)).toBe(0);
+    expect(moveMapFocus(0, 'prev', 6)).toBe(5);
+    expect(moveMapFocus(5, 'next', 6)).toBe(0);
     expect(moveMapFocus(0, 'next', 0)).toBe(-1);
   });
 
@@ -92,7 +93,7 @@ describe('stage map slots', () => {
 
   it('only allows choosing unlocked built stages', () => {
     const slots = buildMapSlots([meadow, { ...caves, unlocked: false }], 'meadow' as StageId);
-    expect(slots.map((s) => s.canChoose)).toEqual([true, false, false, false, false]);
-    expect(slots.map((s) => s.id)).toEqual(['meadow', 'caves', null, null, null]);
+    expect(slots.map((s) => s.canChoose)).toEqual([true, false, false, false, false, false]);
+    expect(slots.map((s) => s.id)).toEqual(['meadow', 'caves', null, null, null, null]);
   });
 });

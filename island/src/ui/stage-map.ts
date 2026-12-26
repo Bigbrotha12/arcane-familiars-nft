@@ -165,20 +165,56 @@ const SCENE_ART: readonly string[] = [
   `<svg class="map-art-svg" viewBox="0 0 240 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <defs>
       <linearGradient id="mapArt4Sky" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#211a4f"/><stop offset=".55" stop-color="#3b2d7a"/><stop offset="1" stop-color="#16112f"/>
+        <stop offset="0" stop-color="#151a4a"/><stop offset=".6" stop-color="#31408f"/><stop offset="1" stop-color="#5b7bc0"/>
       </linearGradient>
-      <linearGradient id="mapArt4Tower" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="#43398c"/><stop offset="1" stop-color="#211a52"/>
+      <radialGradient id="mapArt4Moon" cx=".5" cy=".5" r=".5">
+        <stop offset="0" stop-color="#fffdf0"/><stop offset=".42" stop-color="#dfe9ff" stop-opacity=".55"/><stop offset="1" stop-color="#a9c0ff" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="mapArt4Glade" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#5fa7a6"/><stop offset="1" stop-color="#24486b"/>
       </linearGradient>
     </defs>
     <rect width="240" height="120" fill="url(#mapArt4Sky)"/>
+    <circle cx="124" cy="36" r="46" fill="url(#mapArt4Moon)"/>
+    <circle cx="124" cy="36" r="17" fill="#fffbe6" stroke="#1e1b4b" stroke-width="2"/>
+    <circle cx="118" cy="31" r="3.4" fill="#e4e4f5"/><circle cx="130" cy="41" r="2.4" fill="#e4e4f5"/>
+    <g fill="#26316f" opacity=".85">
+      <path d="M44 100V44c-9-4-14-14-9-23 6-11 24-11 31-1 6 9 1 20-9 24v56z"/>
+      <path d="M176 100V50c-9-4-13-13-8-21 6-10 22-10 28-1 5 8 1 18-8 22v50z"/>
+      <path d="M88 100V62c-6-3-9-9-6-15 4-7 15-7 19 0 4 6 1 12-5 15v38z"/>
+    </g>
+    <path d="M0 120V96c36-14 78-18 124-17 44 1 84 6 116 17v24z" fill="url(#mapArt4Glade)" stroke="#1e1b4b" stroke-width="2.4"/>
+    <ellipse cx="124" cy="98" rx="50" ry="10" fill="#e8f0ff" opacity=".5"/>
+    <g fill="#141a47" stroke="#1e1b4b" stroke-width="2.2" stroke-linejoin="round">
+      <path d="M8 120c4-26 5-48 1-70C-8 48-14 30-4 16 6 2 34 0 46 14c11 13 4 30-13 35 0 22 3 44 12 71z"/>
+      <path d="M232 120c-4-28-5-50-1-72 14-2 24-18 14-33-10-14-38-15-49-1-10 13-4 30 12 34 1 24-1 46-10 72z"/>
+    </g>
+    <path d="M22 50c-2 16-2 34 0 52M220 50c2 18 2 36 0 54" fill="none" stroke="#5b6fd0" stroke-width="1.8" stroke-linecap="round" opacity=".7"/>
+    <g fill="#8fe3d2" stroke="#1e1b4b" stroke-width="1.6" stroke-linejoin="round">
+      <path d="M50 106c-1-7 4-11 10-11s11 4 10 11z"/><path d="M180 108c-1-6 3-9 8-9s9 3 8 9z"/>
+    </g>
+    <path d="M57 106h6v8h-6zM185 108h6v7h-6z" fill="#f3f7ff" stroke="#1e1b4b" stroke-width="1.4"/>
+    <g fill="#fde68a">
+      <circle cx="82" cy="76" r="2.4"/><circle cx="104" cy="62" r="1.8"/><circle cx="156" cy="70" r="2.4"/><circle cx="168" cy="88" r="1.8"/><circle cx="142" cy="90" r="1.6"/><circle cx="72" cy="92" r="1.6"/>
+    </g>
+  </svg>`,
+  `<svg class="map-art-svg" viewBox="0 0 240 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="mapArt5Sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#211a4f"/><stop offset=".55" stop-color="#3b2d7a"/><stop offset="1" stop-color="#16112f"/>
+      </linearGradient>
+      <linearGradient id="mapArt5Tower" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#43398c"/><stop offset="1" stop-color="#211a52"/>
+      </linearGradient>
+    </defs>
+    <rect width="240" height="120" fill="url(#mapArt5Sky)"/>
     <circle cx="190" cy="28" r="16" fill="#c4b5fd" opacity=".45"/>
     <g fill="#2a2164" opacity=".8">
       <path d="M20 96l16-34 6 12 8-18 14 40z"/><path d="M174 96l14-30 6 10 9-16 17 36z"/>
     </g>
     <path d="M0 120V102c32-10 68-8 100-2 34 6 76 2 140-10v30z" fill="#1c1747"/>
     <g transform="rotate(-9 154 78)">
-      <path d="M138 36h34v68h-34z" fill="url(#mapArt4Tower)" stroke="#1e1b4b" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M138 36h34v68h-34z" fill="url(#mapArt5Tower)" stroke="#1e1b4b" stroke-width="2.4" stroke-linejoin="round"/>
       <path d="M135 36h40v-9h-8v5h-8v-5h-8v5h-8v-5h-8z" fill="#4a3f99" stroke="#1e1b4b" stroke-width="2.2" stroke-linejoin="round"/>
       <path d="M150 52c4-3 8 0 8 6v10h-8z" fill="#fde68a"/>
       <rect x="144" y="74" width="5" height="8" rx="2" fill="#1a1540"/>
@@ -210,6 +246,16 @@ const SLEEP_ART: Record<number, string> = {
     <path d="M132 108l-10-22-8 22M40 112l10-18 9 18" fill="#0d1638" stroke="#0d1638" stroke-width="2" stroke-linejoin="round"/>
   </svg>`,
   4: `<svg class="map-sleep-svg" viewBox="0 0 240 120" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+    <g fill="#0b1030">
+      <path d="M34 114c4-22 4-42 1-58-15-2-22-17-14-29 9-13 34-13 43 0 8 12 1 26-13 29-2 18 0 36 7 58z"/>
+      <path d="M182 114c5-24 5-44 2-62-13-3-19-16-12-27 8-12 31-12 39 0 7 11 1 24-12 27-2 20 0 40 6 62z"/>
+      <path d="M108 114c3-16 3-30 1-42-9-2-13-11-8-19 6-9 22-9 28 0 5 8 1 17-8 19-2 12 0 26 4 42z"/>
+    </g>
+    <path d="M118 12a14 14 0 1 0 14 20 12 12 0 0 1-14-20z" fill="#c7d2fe" opacity=".5"/>
+    <g fill="#fde68a" opacity=".5"><circle cx="82" cy="84" r="2"/><circle cx="152" cy="74" r="2"/><circle cx="94" cy="100" r="1.6"/></g>
+    <path d="M0 120v-9c40-7 80-9 122-8 44 0 84 3 118 9v8z" fill="#080b24"/>
+  </svg>`,
+  5: `<svg class="map-sleep-svg" viewBox="0 0 240 120" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
     <g transform="rotate(-9 154 78)">
       <path d="M138 30h34v70h-34z" fill="#0d0a26"/>
       <path d="M135 30h40v-9h-8v5h-8v-5h-8v5h-8v-5h-8z" fill="#0d0a26"/>
@@ -467,7 +513,7 @@ export class StageMapScreen {
       btn.classList.toggle('is-silhouette', slot.kind === 'silhouette');
       btn.classList.toggle('is-current', slot.current);
       if (slot.kind === 'silhouette') {
-        const art = SLEEP_ART[index] ?? SLEEP_ART[4];
+        const art = SLEEP_ART[index] ?? SLEEP_ART[5];
         const lockText = slot.lockText ?? 'Not yet awake';
         btn.innerHTML = `
           <span class="map-node-art map-silhouette-art" aria-hidden="true">${art}</span>

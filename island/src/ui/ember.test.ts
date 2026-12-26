@@ -8,8 +8,8 @@ import { pauseSubtitle, stageDisplayName, stageSummaryCopy } from './stage-meta.
 
 describe('Ember Hollow interface data', () => {
   it('offers the three ember familiars once the stage is unlocked or one is tamed', () => {
-    expect(WILD_ORDER.slice(-6, -3)).toEqual(['foxfire', 'basaltusk', 'kettletoad']);
-    expect(PLAYABLE_ORDER).toHaveLength(15);
+    expect(WILD_ORDER.slice(6, 9)).toEqual(['foxfire', 'basaltusk', 'kettletoad']);
+    expect(PLAYABLE_ORDER).toHaveLength(18);
     expect(visiblePlayableOrder([], [])).not.toContain('foxfire');
     expect(visiblePlayableOrder([], ['ember'])).toEqual([...visiblePlayableOrder([], []), ...EMBER_WILD_ORDER]);
     expect(visiblePlayableOrder(['foxfire'])).toContain('kettletoad');

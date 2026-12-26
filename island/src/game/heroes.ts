@@ -106,25 +106,19 @@ export function createHeroState(index: number, id: PlayableId): HeroState {
 
 const NO_AIM_PROPS: readonly AimProp[] = [];
 
-/** Stage rules may weigh an ability differently from the next basic hit. */
-interface AbilityAimRule {
-  aimProps?(game: Game, ability: boolean): readonly AimProp[];
-  aimBias?(game: Game, e: EnemyState, ability: boolean): number;
-}
-
 function aimPropsOf(game: Game, ability = false): readonly AimProp[] {
-  return (game.rule as AbilityAimRule | null)?.aimProps?.(game, ability) ?? NO_AIM_PROPS;
+  return game.rule?.aimProps?.(game, ability) ?? NO_AIM_PROPS;
 }
 
 type AimBias = (e: Targetable) => number;
 const aimBiases = new WeakMap<Game, { basic: AimBias; ability: AimBias }>();
 
 function aimBiasOf(game: Game, ability = false): AimBias | undefined {
-  if (!(game.rule as AbilityAimRule | null)?.aimBias) return undefined;
+  if (!game.rule?.aimBias) return undefined;
   let pair = aimBiases.get(game);
   if (!pair) {
     const bias = (e: Targetable, forAbility: boolean): number =>
-      (game.rule as AbilityAimRule | null)?.aimBias?.(game, e as EnemyState, forAbility) ?? 0;
+      game.rule?.aimBias?.(game, e as EnemyState, forAbility) ?? 0;
     pair = { basic: (e) => bias(e, false), ability: (e) => bias(e, true) };
     aimBiases.set(game, pair);
   }
@@ -330,7 +324,7 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
   const strikeTarget = facingTarget(attackUsefulRange(hero.id, nextAttackStep(hero)));
   if (strikeTarget) hero.targetId = strikeTarget.id;
   const strike = dirTowardTarget(hero.x, hero.z, strikeTarget, yawFromDir(aimX, aimZ));
-  const wantAttack = frame.attackHeld || buf.attack > 0;
+  const wantAttack = buf.attack > 0 || (frame.attackHeld && !game.rule?.holdAttack?.(game, hero));
 
   // 1. ongoing locked states
   if (hero.leapDur > 0) {
@@ -720,7 +714,7 @@ function startAttackWithDir(game: Game, hero: HeroState, dirX: number, dirZ: num
   const stepIdx = hero.attackStep % def.combo.length;
   const cfg = def.combo[stepIdx];
   hero.volleySeq++;
-  hero.attackCastId = ++game.castSeq;
+  hero.attackCastId = game.newCast(hero, 'attack');
   hero.attackHeavy = stepIdx === def.combo.length - 1;
   if (stepIdx === 0) {
     hero.chainCast = hero.attackCastId;
@@ -1156,7 +1150,7 @@ export function trySwap(game: Game, hero: HeroState, pick: number, swapEdge: boo
   );
   sfx(game, 'swap', target.x, target.z, 0.75);
   game.shake(0.15);
-  const swapCastId = ++game.castSeq;
+  const swapCastId = game.newCast(target, 'swap');
   const list = game.enemies.slice();
   for (const e of list) {
     if (e.state === 'dead' || e.graceT > 0) continue;

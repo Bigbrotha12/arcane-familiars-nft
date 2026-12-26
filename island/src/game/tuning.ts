@@ -26,6 +26,9 @@ export const WILD_PLAYABLE_ORDER: readonly WildId[] = [
   'glinthare',
   'hushowl',
   'mammoss',
+  'duskpaw',
+  'lunadust',
+  'briarfang',
 ];
 export const PLAYABLE_ORDER: readonly PlayableId[] = [...HERO_ORDER, ...WILD_PLAYABLE_ORDER];
 export const ALL_TEAMS: readonly (readonly PlayableId[])[] = [
@@ -81,7 +84,13 @@ export type AbilityId =
   | 'silentDive'
   | 'blizzardWings'
   | 'snowball'
-  | 'woollyHuddle';
+  | 'woollyHuddle'
+  | 'duskPounce'
+  | 'nineLives'
+  | 'moonbeam'
+  | 'dreamDust'
+  | 'brambleRun'
+  | 'packHowl';
 
 export const HERO_NAMES: Record<HeroId, string> = {
   cinderKit: 'Cinder Kit',
@@ -102,6 +111,9 @@ export const WILD_NAMES: Record<WildId, string> = {
   glinthare: 'Glinthare',
   hushowl: 'Hushowl',
   mammoss: 'Mammoss',
+  duskpaw: 'Duskpaw',
+  lunadust: 'Lunadust',
+  briarfang: 'Briarfang',
 };
 
 export interface ComboStep {
@@ -507,6 +519,76 @@ export const HEROES: Record<PlayableId, HeroDef> = {
     preferredRange: 2.4,
     viewScale: 0.95,
   },
+  duskpaw: {
+    id: 'duskpaw',
+    name: 'Duskpaw',
+    element: 'fire',
+    hp: 96,
+    speed: 7.8,
+    radius: 0.42,
+    height: 1.3,
+    melee: true,
+    combo: [
+      { windup: 0.06, active: 0.07, chain: 0.05, recovery: 0.3, damage: 9, range: 1.9, arc: 0.95, lunge: 1.7 },
+      { windup: 0.06, active: 0.07, chain: 0.05, recovery: 0.3, damage: 10, range: 1.9, arc: 1, lunge: 0.8 },
+      { windup: 0.14, active: 0.12, recovery: 0.5, damage: 17, range: 2.4, arc: 1.15, lunge: 2.6, dash: true },
+    ],
+    q: 'Dusk Pounce',
+    e: 'Nine Lives',
+    qId: 'duskPounce',
+    eId: 'nineLives',
+    role: 'Sly shadow',
+    attack: 'Two very fast claws, then a pouncing rake.',
+    preferredRange: 1.9,
+    viewScale: 1.25,
+  },
+  lunadust: {
+    id: 'lunadust',
+    name: 'Lunadust',
+    element: 'light',
+    hp: 94,
+    speed: 6.9,
+    radius: 0.42,
+    height: 1.35,
+    melee: false,
+    combo: [
+      { windup: 0.09, active: 0.06, chain: 0.08, recovery: 0.34, damage: 0, range: 0, arc: 0, lunge: 0 },
+      { windup: 0.09, active: 0.06, chain: 0.08, recovery: 0.34, damage: 0, range: 0, arc: 0, lunge: 0, boltMul: 1.15 },
+      { windup: 0.15, active: 0.06, recovery: 0.56, damage: 0, range: 0, arc: 0, lunge: 0, boltMul: 1.2, darts: 3 },
+    ],
+    darts: { count: 2, spread: 0.24, damage: 7, speed: 15, range: 8.5, radius: 0.25, homing: 3.6 },
+    q: 'Moonbeam',
+    e: 'Dream Dust',
+    qId: 'moonbeam',
+    eId: 'dreamDust',
+    role: 'Dream weaver',
+    attack: 'Two pairs of seeking moon motes, then three at once.',
+    preferredRange: 6,
+    viewScale: 1.2,
+  },
+  briarfang: {
+    id: 'briarfang',
+    name: 'Briarfang',
+    element: 'earth',
+    hp: 126,
+    speed: 7.0,
+    radius: 0.55,
+    height: 1.5,
+    melee: true,
+    combo: [
+      { windup: 0.1, active: 0.09, chain: 0.09, recovery: 0.44, damage: 14, range: 2.4, arc: 1.05, lunge: 1.6 },
+      { windup: 0.1, active: 0.09, chain: 0.09, recovery: 0.44, damage: 15, range: 2.4, arc: 1.1, lunge: 0.9 },
+      { windup: 0.18, active: 0.12, recovery: 0.66, damage: 23, range: 2.7, arc: 1.2, lunge: 2.4, dash: true },
+    ],
+    q: 'Bramble Run',
+    e: 'Pack Howl',
+    qId: 'brambleRun',
+    eId: 'packHowl',
+    role: 'Pack leader',
+    attack: 'Two strong bites, then a leaping one that shakes.',
+    preferredRange: 2.1,
+    viewScale: 1.1,
+  },
 };
 
 /** Seconds until a spent dodge is back. Fast familiars get it back sooner. */
@@ -847,6 +929,49 @@ export const TUNING = {
       ballWidth: 1.6,
       ballDamage: 17,
     },
+    duskpaw: {
+      hp: 88,
+      speed: 4.9,
+      radius: 0.48,
+      height: 1.25,
+      attackCooldown: 1.7,
+      sinkTime: 1.4,
+      sinkSpeed: 7.5,
+      pounceTelegraph: 0.6,
+      pounceLength: 5,
+      pounceWidth: 1.4,
+      pounceDamage: 14,
+      restTime: 1.4,
+    },
+    lunadust: {
+      hp: 80,
+      speed: 3.9,
+      radius: 0.48,
+      height: 1.3,
+      keepDistance: 7.5,
+      attackCooldown: 2.0,
+      dustTelegraph: 0.9,
+      dustRadius: 2.2,
+      dustDamage: 8,
+      dustTime: 3,
+      dustSlow: 0.35,
+      recovery: 0.8,
+    },
+    briarfang: {
+      hp: 150,
+      speed: 4.2,
+      radius: 0.65,
+      height: 1.5,
+      attackCooldown: 1.9,
+      lineTelegraph: 0.8,
+      lineLength: 9,
+      lineWidth: 1.5,
+      dashSpeed: 16,
+      biteDamage: 17,
+      briarTime: 2,
+      briarDamage: 5,
+      restTime: 1.2,
+    },
   },
   boss: {
     hp: 5600,
@@ -917,6 +1042,9 @@ export const TUNING = {
     glinthare: { damage: 12, radius: 1.2, cooldown: 1.7, reach: 7 },
     hushowl: { damage: 15, radius: 1.5, cooldown: 2.0, reach: 8 },
     mammoss: { damage: 14, radius: 1.2, cooldown: 2.2, reach: 7, slow: 0.3, slowTime: 1.5 },
+    duskpaw: { damage: 12, radius: 1.2, cooldown: 1.7, reach: 7 },
+    lunadust: { damage: 8, radius: 1.8, cooldown: 2.1, reach: 8, slow: 0.35, slowTime: 2 },
+    briarfang: { damage: 15, radius: 1.2, cooldown: 2.0, reach: 7, root: 0.6 },
   },
   boons: {
     rarityWeight: { common: 6, rare: 3, epic: 1.5 } as Record<Rarity, number>,

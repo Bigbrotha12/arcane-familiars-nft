@@ -258,6 +258,18 @@ describe('Cinder Cloak', () => {
     for (const p of aims()) expect(p).toMatchObject({ x: next.x, z: next.z });
   });
 
+  it('is seen again as soon as the strong hit lands', () => {
+    const h = makeEmberGame(115, ['foxfire', 'cometPup', 'rippleDrake'], { rule: true });
+    resetHero(h);
+    const hero = h.game.activeHero();
+    const e = dummy(h, 0, -4, 300);
+    cast(h, 'ePressed');
+    hero.x += 5;
+    damageEnemy(h.game, e, 10, 'fire', 'ability', { heroHit: true });
+    h.game.stepFixed(FIXED_DT);
+    expect(targetPos(h.game, e)).toMatchObject({ x: hero.x, z: hero.z });
+  });
+
   it('expires when no hit lands within 4 s', () => {
     const h = makeEmberGame(112, ['foxfire', 'cometPup', 'rippleDrake'], { rule: true });
     resetHero(h);

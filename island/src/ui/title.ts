@@ -224,6 +224,7 @@ export class TitleScreen {
     this.countEl.textContent = `${tamedVisible} / ${visible} tamed`;
     const list = this.layer.querySelector('.wild-list') as HTMLElement | null;
     list?.classList.toggle('is-many', visible > 4);
+    list?.classList.toggle('is-crowded', visible > 12);
     const strong = this.bestEl.querySelector('strong') as HTMLElement;
     if (options.bestSeconds != null) {
       strong.textContent = formatTime(options.bestSeconds);

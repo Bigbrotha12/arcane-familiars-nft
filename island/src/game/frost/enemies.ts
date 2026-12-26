@@ -9,7 +9,7 @@ import { damageHero, releaseToken, sfx } from '../combat.ts';
 import { angleDiff, dist, dist2, mulberry32, yawFromDir } from '../util.ts';
 import type { Rng } from '../util.ts';
 import { freezeEnemy } from './shared.ts';
-import { heroSeenAt } from '../ember/kits.ts';
+import { heroSeenAt } from '../senses.ts';
 import { frostLureAt } from './kits.ts';
 import { registerAlly } from '../assist.ts';
 import { FROST_ALLY_BEHAVIOURS } from './allies.ts';
@@ -418,9 +418,9 @@ function diveLand(game: Game, e: EnemyState, st: FrostEnemyState): void {
   let lx = st.hShadowX;
   let lz = st.hShadowZ;
   if (!spotOk(game, lx, lz)) {
-    const h = game.activeHero();
-    lx = h.x;
-    lz = h.z;
+    const seen = heroSeenAt(game);
+    lx = seen.x;
+    lz = seen.z;
   }
   e.x = lx;
   e.z = lz;

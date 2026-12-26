@@ -74,14 +74,14 @@ function totalForArena(arenas: typeof FROST.arenas, index: 1 | 2 | 3): number {
 }
 
 describe('Frostpeak Summit data', () => {
-  it('names the three frost familiars and grows the orders at the end', () => {
+  it('names the three frost familiars and adds them after the ember ones', () => {
     expect(WILD_NAMES.glinthare).toBe('Glinthare');
     expect(WILD_NAMES.hushowl).toBe('Hushowl');
     expect(WILD_NAMES.mammoss).toBe('Mammoss');
-    expect(WILD_PLAYABLE_ORDER.slice(-3)).toEqual(['glinthare', 'hushowl', 'mammoss']);
+    expect(WILD_PLAYABLE_ORDER.slice(9, 12)).toEqual(['glinthare', 'hushowl', 'mammoss']);
     expect(PLAYABLE_ORDER).toEqual([...HERO_ORDER, ...WILD_PLAYABLE_ORDER]);
     expect(ALL_TEAMS).toHaveLength(20);
-    expect(WILD_ORDER.slice(-3)).toEqual(FROST_WILD_ORDER);
+    expect(WILD_ORDER.slice(9, 12)).toEqual(FROST_WILD_ORDER);
   });
 
   it('sets the hero stats, combos and abilities of each frost familiar', () => {
@@ -253,7 +253,11 @@ describe('Frostpeak Summit data', () => {
 
   it('releases the frost stage last, after ember', () => {
     expect(RELEASED_STAGES).toEqual(['meadow', 'caves', 'ember', 'frost']);
-    expect(stageOrder().map((s) => s.id)).toEqual(['meadow', 'caves', 'ember', 'frost']);
+    expect(
+      stageOrder()
+        .map((s) => s.id)
+        .slice(0, 4)
+    ).toEqual(['meadow', 'caves', 'ember', 'frost']);
     expect(EMBER.next).toBe('frost');
     expect(FROST.id).toBe('frost');
     expect(FROST.name).toBe('Frostpeak Summit');

@@ -207,7 +207,18 @@ export interface VfxSystem {
 }
 
 export type Mood =
-  'title' | 'meadow' | 'boss' | 'victory' | 'caves' | 'cavesBoss' | 'ember' | 'emberBoss' | 'frost' | 'frostBoss' | 'forest' | 'forestBoss';
+  | 'title'
+  | 'meadow'
+  | 'boss'
+  | 'victory'
+  | 'caves'
+  | 'cavesBoss'
+  | 'ember'
+  | 'emberBoss'
+  | 'frost'
+  | 'frostBoss'
+  | 'forest'
+  | 'forestBoss';
 
 export interface Stage {
   readonly renderer: WebGLRenderer;

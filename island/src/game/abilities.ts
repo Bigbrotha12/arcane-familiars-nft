@@ -47,6 +47,16 @@ import {
   updateSilentDive,
 } from './frost/kits.ts';
 import { frostKitBotUse } from './frost/bot-kits.ts';
+import {
+  FOREST_KITS,
+  castBrambleRun,
+  castDreamDust,
+  castDuskPounce,
+  castMoonbeam,
+  castNineLives,
+  castPackHowl,
+} from './forest/kits.ts';
+import { forestKitBotUse } from './forest/bot-kits.ts';
 
 export interface AbilityCastCtx {
   frame: InputFrame;
@@ -1268,6 +1278,72 @@ const woollyHuddle: AbilityDef = {
   botUse: (ctx) => frostKitBotUse('woollyHuddle', ctx),
 };
 
+const duskPounce: AbilityDef = {
+  id: 'duskPounce',
+  name: 'Dusk Pounce',
+  slot: 'q',
+  cooldown: FOREST_KITS.duskPounce.cooldown,
+  usefulRange: FOREST_KITS.duskPounce.usefulRange,
+  icon: 'swoop',
+  cast: castDuskPounce,
+  botUse: (ctx) => forestKitBotUse('duskPounce', ctx),
+};
+
+const nineLives: AbilityDef = {
+  id: 'nineLives',
+  name: 'Nine Lives',
+  slot: 'e',
+  cooldown: FOREST_KITS.nineLives.cooldown,
+  usefulRange: FOREST_KITS.nineLives.usefulRange,
+  icon: 'blink',
+  cast: castNineLives,
+  botUse: (ctx) => forestKitBotUse('nineLives', ctx),
+};
+
+const moonbeam: AbilityDef = {
+  id: 'moonbeam',
+  name: 'Moonbeam',
+  slot: 'q',
+  cooldown: FOREST_KITS.moonbeam.cooldown,
+  usefulRange: FOREST_KITS.moonbeam.usefulRange,
+  icon: 'dive',
+  cast: castMoonbeam,
+  botUse: (ctx) => forestKitBotUse('moonbeam', ctx),
+};
+
+const dreamDust: AbilityDef = {
+  id: 'dreamDust',
+  name: 'Dream Dust',
+  slot: 'e',
+  cooldown: FOREST_KITS.dreamDust.cooldown,
+  usefulRange: FOREST_KITS.dreamDust.usefulRange,
+  icon: 'whirlwind',
+  cast: castDreamDust,
+  botUse: (ctx) => forestKitBotUse('dreamDust', ctx),
+};
+
+const brambleRun: AbilityDef = {
+  id: 'brambleRun',
+  name: 'Bramble Run',
+  slot: 'q',
+  cooldown: FOREST_KITS.brambleRun.cooldown,
+  usefulRange: FOREST_KITS.brambleRun.usefulRange,
+  icon: 'thorn',
+  cast: castBrambleRun,
+  botUse: (ctx) => forestKitBotUse('brambleRun', ctx),
+};
+
+const packHowl: AbilityDef = {
+  id: 'packHowl',
+  name: 'Pack Howl',
+  slot: 'e',
+  cooldown: FOREST_KITS.packHowl.cooldown,
+  usefulRange: FOREST_KITS.packHowl.usefulRange,
+  icon: 'sonar',
+  cast: castPackHowl,
+  botUse: (ctx) => forestKitBotUse('packHowl', ctx),
+};
+
 export const ABILITY_DEFS: Record<AbilityId, AbilityDef> = {
   cinderDash,
   blazeRing,
@@ -1299,6 +1375,12 @@ export const ABILITY_DEFS: Record<AbilityId, AbilityDef> = {
   blizzardWings,
   snowball,
   woollyHuddle,
+  duskPounce,
+  nineLives,
+  moonbeam,
+  dreamDust,
+  brambleRun,
+  packHowl,
 };
 
 export function abilityDef(id: AbilityId): AbilityDef {

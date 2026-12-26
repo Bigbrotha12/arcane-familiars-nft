@@ -96,7 +96,27 @@ export const SFX_NAMES: SfxName[] = [
   'windSigh',
   'owlDive',
   'snowRoll',
+  'shadeOpen',
+  'hide',
+  'eyesOpen',
+  'ambush',
+  'gaze',
+  'briar',
+  'howl',
+  'moonFall',
 ];
+
+/** New sounds borrow the closest older one until their own files are in the manifest. */
+const SFX_FALLBACK: Partial<Record<SfxName, SfxName>> = {
+  shadeOpen: 'windCast',
+  hide: 'dodge',
+  eyesOpen: 'crystalChime',
+  ambush: 'critHit',
+  gaze: 'warn',
+  briar: 'bloom',
+  howl: 'windSigh',
+  moonFall: 'resonance',
+};
 
 export const SFX_VARIANTS: Record<SfxName, number> = {
   uiHover: 2,
@@ -157,6 +177,14 @@ export const SFX_VARIANTS: Record<SfxName, number> = {
   windSigh: 2,
   owlDive: 2,
   snowRoll: 2,
+  shadeOpen: 2,
+  hide: 2,
+  eyesOpen: 2,
+  ambush: 2,
+  gaze: 2,
+  briar: 2,
+  howl: 2,
+  moonFall: 1,
 };
 
 export const SFX_GAIN: Record<SfxName, number> = {
@@ -218,6 +246,14 @@ export const SFX_GAIN: Record<SfxName, number> = {
   windSigh: 0.72,
   owlDive: 0.62,
   snowRoll: 0.72,
+  shadeOpen: 0.7,
+  hide: 0.6,
+  eyesOpen: 0.5,
+  ambush: 0.9,
+  gaze: 0.62,
+  briar: 0.72,
+  howl: 0.72,
+  moonFall: 0.9,
 };
 
 export interface DuckSpec {
@@ -307,6 +343,14 @@ export const SFX_VOICE_LIMITS: Partial<Record<SfxName, number>> = {
   windSigh: 1,
   owlDive: 2,
   snowRoll: 2,
+  shadeOpen: 2,
+  hide: 1,
+  eyesOpen: 1,
+  ambush: 2,
+  gaze: 1,
+  briar: 3,
+  howl: 2,
+  moonFall: 1,
 };
 
 export const CAVES_FOOTSTEP_ECHO = { delay: 0.16, gain: 0.22, pitch: 0.98 };
@@ -346,6 +390,9 @@ export function fallbackMusic(): Partial<Record<Exclude<MusicState, 'none'>, Mus
     defeat: { files: ['music/defeat.ogg'], bpm: 60, beatsPerBar: 3, bars: 2, loop: false, duration: 6 },
   };
 }
+
+/** Stages play another stage's music until their own set is in the manifest. */
+const SET_FALLBACK: Partial<Record<MusicSet, MusicSet>> = { forest: 'frost' };
 
 export function fallbackMusicSets(): Partial<Record<MusicSet, MusicSetEntry>> {
   const sets: Partial<Record<MusicSet, MusicSetEntry>> = {
@@ -437,6 +484,7 @@ export function fallbackMusicSets(): Partial<Record<MusicSet, MusicSetEntry>> {
       ambient: { files: ['ambient/frost.ogg'], loop: true },
     },
   };
+  for (const [set, source] of Object.entries(SET_FALLBACK) as [MusicSet, MusicSet][]) sets[set] ??= sets[source];
   return sets;
 }
 
@@ -444,8 +492,9 @@ export function fallbackManifest(): AudioManifest {
   const sfx = {} as Record<SfxName, SfxEntry>;
   for (const name of SFX_NAMES) {
     const files: string[] = [];
-    const count = SFX_VARIANTS[name];
-    for (let i = 1; i <= count; i++) files.push(`sfx/${name}_${i}.ogg`);
+    const source = SFX_FALLBACK[name] ?? name;
+    const count = SFX_VARIANTS[source];
+    for (let i = 1; i <= count; i++) files.push(`sfx/${source}_${i}.ogg`);
     sfx[name] = { files, loop: name === 'tameLoop', gain: SFX_GAIN[name] };
   }
   return {

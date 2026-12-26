@@ -33,6 +33,18 @@ function setup() {
 }
 
 describe('InputManager touch API', () => {
+  it('makes every new tap on Attack a fresh press, and a hold only one', () => {
+    const { input, poll } = setup();
+    input.setTouchMode(true);
+    input.touchDown('attack');
+    expect(poll().attackPressed).toBe(true);
+    expect(poll()).toMatchObject({ attackPressed: false, attackHeld: true });
+    input.touchUp('attack');
+    expect(poll()).toMatchObject({ attackPressed: false, attackHeld: false });
+    input.touchDown('attack');
+    expect(poll().attackPressed).toBe(true);
+  });
+
   it('combines stick, attack and an ability across simultaneous fingers', () => {
     const { input, poll } = setup();
     input.setTouchMode(true);

@@ -832,6 +832,7 @@ const STAGE_VIEW_FACTORIES: Record<StageId, (() => Promise<StageViewFactory | nu
     const mod = await import('./view/frost.ts');
     return (deps) => mod.createFrostViews(deps);
   },
+  forest: null,
 };
 let stageViews: StageViews | null = null;
 let kitViews: StageViews | null = null;
@@ -1392,6 +1393,9 @@ async function warmShaders(): Promise<void> {
   }
 }
 
+/** The light that leads to the next stage; stages not named here get the warm glow. */
+const WAYS_ONWARD: Partial<Record<StageId, () => WayOnward>> = { frost: createColdWay };
+
 /** What familiars make, in every stage, and the way down in the meadow. */
 async function createSharedViews(id: StageId, token: number): Promise<void> {
   const [kitsMod, stairMod] = await Promise.all([
@@ -1403,7 +1407,7 @@ async function createSharedViews(id: StageId, token: number): Promise<void> {
   kitViews = kitsMod.createKitViews(viewDeps);
   if (stairMod) stair = stairMod.createCrystalStair(viewDeps);
   const next = id === 'meadow' ? null : releasedNextStage(stageById(id));
-  if (next) wayOnward = next.id === 'frost' ? createColdWay() : createWarmGlow();
+  if (next) wayOnward = (WAYS_ONWARD[next.id] ?? createWarmGlow)();
 }
 
 async function prepareStage(def: StageDef, signal?: AbortSignal): Promise<void> {

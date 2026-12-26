@@ -65,8 +65,10 @@ import { clearEmberKitState, createEmberKitState, emberKitStep } from './ember/k
 import type { EmberKitState } from './ember/kits.ts';
 import { clearFrostKitState, createFrostKitState, frostKitStep } from './frost/kits.ts';
 import type { FrostKitState } from './frost/kits.ts';
+import { createSenses, resetSenses, tickSenses } from './senses.ts';
+import type { Senses } from './senses.ts';
 import { MEADOW } from './stages/meadow.ts';
-import type { AimProp, HitInfo, StageDef, StageRule } from './stages/types.ts';
+import type { AimProp, CastKind, HitInfo, StageDef, StageRule } from './stages/types.ts';
 import { Director } from './director.ts';
 import { HitStopBudget, ImpactAccumulator } from './impact.ts';
 import type { Tutorial } from './tutorial.ts';
@@ -242,6 +244,7 @@ export class Game {
   kits: KitState;
   emberKits: EmberKitState;
   frostKits: FrostKitState;
+  readonly senses: Senses = createSenses();
 
   constructor(
     deps: SimDeps,
@@ -296,6 +299,7 @@ export class Game {
     clearKitState(this);
     clearEmberKitState(this);
     clearFrostKitState(this);
+    resetSenses(this);
     this.activeIndex = 0;
     this.assists = [];
     this.enemies = [];
@@ -392,6 +396,7 @@ export class Game {
     clearKitState(this);
     clearEmberKitState(this);
     clearFrostKitState(this);
+    resetSenses(this);
     if (this.abilityTelegraph) {
       this.abilityTelegraph.destroy();
       this.abilityTelegraph = null;
@@ -440,9 +445,15 @@ export class Game {
   }
 
   beginCast(hero: HeroState): number {
-    this.castSeq++;
-    hero.castId = this.castSeq;
-    return this.castSeq;
+    hero.castId = this.newCast(hero, 'ability');
+    return hero.castId;
+  }
+
+  /** The number of a new attack, ability or swap-in strike; all its hits carry it. */
+  newCast(hero: HeroState, kind: CastKind): number {
+    const castId = ++this.castSeq;
+    this.rule?.onHeroCast?.(this, hero, castId, kind);
+    return castId;
   }
 
   setActiveHero(index: number, quiet: boolean, auto: boolean): void {
@@ -1098,6 +1109,7 @@ export class Game {
       clearKitState(this);
       clearEmberKitState(this);
       clearFrostKitState(this);
+      resetSenses(this);
       return;
     }
     kitStepPre(this, dt);
@@ -1160,6 +1172,7 @@ export class Game {
     this.tameTarget = null;
     updateActiveHero(this, this.frame, dt);
     emberKitStep(this, dt);
+    tickSenses(this, dt);
     frostKitStep(this, dt);
     this.director.update(this, dt);
     updateEnemies(this, dt);
@@ -1187,6 +1200,7 @@ export class Game {
       clearKitState(this);
       clearEmberKitState(this);
       clearFrostKitState(this);
+      resetSenses(this);
       return;
     }
     kitStepPost(this, dt);
