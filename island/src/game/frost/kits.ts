@@ -138,6 +138,8 @@ export interface FrostHuddleState {
   heroIndex: number;
   remaining: number;
   shield: number;
+  /** The shield at its start. */
+  full: number;
   castId: number;
 }
 
@@ -688,11 +690,12 @@ export function castWoollyHuddle(game: Game, hero: HeroState): boolean {
     }
   }
   if (!rec) {
-    rec = { heroIndex: hero.index, remaining: 0, shield: 0, castId: hero.castId };
+    rec = { heroIndex: hero.index, remaining: 0, shield: 0, full: 0, castId: hero.castId };
     kits.huddles.push(rec);
   }
   rec.remaining = cfg.duration;
-  rec.shield = cfg.shield;
+  rec.full = cfg.shield * hero.arcaneMul;
+  rec.shield = rec.full;
   rec.castId = hero.castId;
   const py = game.world.heightAt(hero.x, hero.z);
   game.vfx.burst('earthBurst', { x: hero.x, y: py + 0.35, z: hero.z } as never, { radius: 1.6, color: 0x8fb35a });

@@ -159,6 +159,8 @@ export interface GeodeEffect {
 export interface TidalEffect {
   casterIndex: number;
   remaining: number;
+  /** What it could take when it was cast. */
+  full: number;
   timeLeft: number;
   view: TelegraphView | null;
   viewT: number;
@@ -391,7 +393,7 @@ function absorbTidalDamage(game: Game, kits: KitState, amount: number): number {
     const v = e.visual;
     v.hits = e.hits;
     v.flashSeq = e.flashSeq;
-    v.strength = clamp(e.remaining / CAVE_KITS.tidalShell.absorb, 0, 1);
+    v.strength = clamp(e.remaining / e.full, 0, 1);
   }
   if (absorbed > 0) {
     let anyDone = false;
@@ -458,7 +460,7 @@ function refreshKitVisuals(game: Game, kits: KitState): void {
     v.radius = shellCfg.bubbleRadius;
     v.remaining = clamp(t.timeLeft / shellCfg.duration, 0, 1);
     v.hits = t.hits;
-    v.strength = clamp(t.remaining / shellCfg.absorb, 0, 1);
+    v.strength = clamp(t.remaining / t.full, 0, 1);
     v.flashSeq = t.flashSeq;
     list[n++] = v;
   }
@@ -574,7 +576,8 @@ export function castTidalShell(game: Game, hero: HeroState): boolean {
   });
   const effect: TidalEffect = {
     casterIndex: hero.index,
-    remaining: cfg.absorb,
+    remaining: cfg.absorb * hero.arcaneMul,
+    full: cfg.absorb * hero.arcaneMul,
     timeLeft: cfg.duration,
     view: makeBubbleView(game, hero.x, hero.z),
     viewT: cfg.viewRefresh,

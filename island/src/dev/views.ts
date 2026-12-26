@@ -1904,7 +1904,7 @@ function setupFrostStage(): Stub {
       };
     } else if (mode === 'huddle') {
       heroes.push(frostHeroState('mammoss', cx, cz, 0.4));
-      frostKits.huddles.push({ heroIndex: 0, remaining: 2.4, shield: 20, castId: 1 });
+      frostKits.huddles.push({ heroIndex: 0, remaining: 2.4, shield: 20, full: 20, castId: 1 });
       let ht = 0;
       updateFn = (dt): void => {
         ht += dt;
@@ -1919,7 +1919,7 @@ function setupFrostStage(): Stub {
       heroes.push(h0, h1, h2);
       activeIndex = 0;
       frostKits.hares.push({ x: cx - 0.9, z: cz + 1.3, remaining: 2.2, duration: 2.5, castId: 1, view: null });
-      frostKits.huddles.push({ heroIndex: 2, remaining: 2.4, shield: 20, castId: 1 });
+      frostKits.huddles.push({ heroIndex: 2, remaining: 2.4, shield: 20, full: 20, castId: 1 });
       const roll: FrostRollState = {
         x: h2.x,
         z: h2.z + 0.3,

@@ -3,6 +3,8 @@ import { Vector3 } from 'three';
 import type {
   BossId,
   AudioSystem,
+  Bond,
+  BondGain,
   Boon,
   Element,
   HudState,
@@ -20,7 +22,15 @@ import type {
   VfxSystem,
 } from '../core/contracts.ts';
 import { selectTitleView } from './title-scene.ts';
-import { BOON_BY_ID, PLAYABLES, TITLE_ORBIT_SPEED, TUNING, WILD_NAMES, dodgeRecharge } from './tuning.ts';
+import {
+  BOON_BY_ID,
+  PLAYABLES,
+  PLAYABLE_ORDER,
+  TITLE_ORBIT_SPEED,
+  TUNING,
+  WILD_NAMES,
+  dodgeRecharge,
+} from './tuning.ts';
 import { Game } from './sim.ts';
 import type { InputFrame } from './entities.ts';
 import { createInputFrame } from './entities.ts';
@@ -42,6 +52,7 @@ import {
 } from './save.ts';
 import type { SaveData } from './save.ts';
 import { ABILITY_DEFS, rewriteSource } from './abilities.ts';
+import { bondLevel, bondOf, gainXp, pointsEarned, runXp } from './bond.ts';
 import { publicBoon, rollBoonChoices } from './boons.ts';
 import { damp, mulberry32 } from './util.ts';
 import { healHero } from './combat.ts';
@@ -262,6 +273,9 @@ export class RunFlow {
   private storyTime = 0;
   private endingStoryDone = true;
   private keptFriend: WildId | null = null;
+  private arenasCleared = 0;
+  /** Set once the run has counted for the bond with its team. */
+  private bondGains: BondGain[] | null = null;
   /** Seconds until the Reader shuts his book, or below 0. */
   private bookT = -1;
   private curioQueue: { choices: number; rarity?: Rarity }[] = [];
@@ -645,16 +659,19 @@ export class RunFlow {
     const gen = this.gen;
     const remembered = validTeamForUnlocked(save.team, save.tamed);
     const unlocked = unlockedWilds(save);
-    if (unlocked.length === 0) return remembered;
+    const earned = PLAYABLE_ORDER.some((id) => pointsEarned(bondLevel(bondOf(save.bonds, id).xp)) > 0);
+    if (unlocked.length === 0 && !earned) return remembered;
     const unlockedStages: StageId[] = [];
     for (const def of stageOrder()) {
       if (def.id === 'meadow' || !isStageReleased(def.id)) continue;
       if (isStageUnlocked(save, def.id)) unlockedStages.push(def.id);
     }
-    const options =
-      unlockedStages.length > 0
-        ? { unlocked, team: remembered, stage, unlockedStages }
-        : { unlocked, team: remembered, stage };
+    const onBond = (id: PlayableId, bond: Bond): void => {
+      save.bonds = { ...save.bonds, [id]: bond };
+      writeSave(save);
+    };
+    const base = { unlocked, team: remembered, stage, bonds: save.bonds, onBond };
+    const options = unlockedStages.length > 0 ? { ...base, unlockedStages } : base;
     const pick = await this.guard(ui.showTeamSelect(options));
     if (!pick.ok || this.gen !== gen) return undefined;
     if (!pick.value) return null;
@@ -772,7 +789,7 @@ export class RunFlow {
         ? [...opts.team]
         : validTeamForUnlocked(save.team, save.tamed);
     this.team = chosenTeam;
-    const game = new Game({ world, vfx: this.deps.vfx, audio, stage }, runSeed, chosenTeam, def);
+    const game = new Game({ world, vfx: this.deps.vfx, audio, stage }, runSeed, chosenTeam, def, save.bonds);
     this.game = game;
     getForestRule(game)?.onAmbush((_g, target, charge) => this.onAmbush(charge, target.isBoss));
     this.bot = createBot(runSeed, save.settings.aim === 'auto');
@@ -788,6 +805,9 @@ export class RunFlow {
     this.lastVignette = 0;
     this.victoryHandled = false;
     this.clearedHandledFor = -1;
+    this.arenasCleared = 0;
+    this.bondGains = null;
+    this.keptFriend = null;
     this.boonOpen = false;
     this.hintShownT = { react: 0, tame: 0 };
     this.bossGoalDelay = 0;
@@ -1043,6 +1063,7 @@ export class RunFlow {
     this.mode = 'transition';
     this.transitioning = true;
     this.setHint(null);
+    this.arenasCleared++;
     if (islet >= 1 && islet <= 3) {
       const st = this.metrics.arenaStarts[islet];
       this.metrics.arenaDurations[islet] = st >= 0 ? Math.max(0, this.runRealTime - st) : this.runRealTime;
@@ -1127,6 +1148,7 @@ export class RunFlow {
     game.dispose();
     this.setHint(null);
     this.endingStoryDone = true;
+    this.growBonds(won);
     if (won) {
       recordBest(save, Math.round(this.runRealTime), this.stageId);
       writeSave(save);
@@ -1152,6 +1174,15 @@ export class RunFlow {
       ui.banner(this.stageDef.text.defeatTitle, this.stageDef.text.defeatSub, 'boss');
       audio.setMusic('defeat');
     }
+  }
+
+  private growBonds(won: boolean): void {
+    if (this.bondGains) return;
+    const { save } = this.deps;
+    const { bonds, gains } = gainXp(save.bonds, this.team, runXp(won, this.arenasCleared));
+    this.bondGains = gains;
+    save.bonds = bonds;
+    writeSave(save);
   }
 
   /** Where the way down opens: clear of the freed guardian, on the boss islet. */
@@ -1297,6 +1328,7 @@ export class RunFlow {
       team: this.team.slice(),
       unlocked: home ? [home] : [],
       released: [...new Set(game.stats.tamed)].filter((id) => !this.deps.save.tamed.includes(id)),
+      bonds: this.bondGains ?? undefined,
     };
     const res = await this.guard(ui.showSummary(summary));
     if (!res.ok || this.gen !== gen) return;

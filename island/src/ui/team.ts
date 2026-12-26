@@ -1,8 +1,19 @@
-import type { PlayableId, StageId, WildId } from '../core/contracts.ts';
+import type { Bond, BondStat, Bonds, PlayableId, StageId, WildId } from '../core/contracts.ts';
 import { STAGE_AFFINITY, affinityOf } from '../core/affinity.ts';
+import {
+  BOND,
+  BOND_STATS,
+  MAX_BOND_LEVEL,
+  bondOf,
+  bondProgress,
+  bondTitle,
+  movePoint,
+  pointBoost,
+  pointsLeft,
+} from '../game/bond.ts';
 import { PLAYABLES, PLAYABLE_ORDER, elementInfo, visiblePlayableOrder } from './data.ts';
 import { createPadListener } from './gamepad.ts';
-import { emblemMarkup, gemMarkup, icon } from './icons.ts';
+import { emblemMarkup, gemMarkup, icon, type IconName } from './icons.ts';
 import { reactionFormula, reactionsForTeam } from './lessons.ts';
 import { isKeyMode, keysFor, type KeyMode } from './keys.ts';
 import { stageDisplayName } from './stage-meta.ts';
@@ -34,6 +45,16 @@ const DIR_KEYS: Record<string, FocusDir | undefined> = {
 };
 const FOCUS_BACK = 'back';
 const FOCUS_START = 'start';
+const FOCUS_BOND = 'bond';
+
+const STAT_ROWS: Record<BondStat, { name: string; icon: IconName; sign: '+' | '−'; text: string }> = {
+  attack: { name: 'Attack', icon: 'sword', sign: '+', text: 'Basic attacks' },
+  defense: { name: 'Defense', icon: 'shield', sign: '−', text: 'Damage it takes' },
+  speed: { name: 'Speed', icon: 'feather', sign: '+', text: 'Running and dodging' },
+  arcane: { name: 'Arcane', icon: 'sparkle', sign: '+', text: 'Abilities and combos' },
+};
+
+const pointCount = (n: number): string => (n === 1 ? '1 point' : `${n} points`);
 
 export class TeamSelectScreen {
   readonly layer: HTMLElement;
@@ -60,6 +81,10 @@ export class TeamSelectScreen {
   private keyHandler: ((e: KeyboardEvent) => void) | null = null;
   private stage: StageId | null = null;
   private hideTimer = 0;
+  private bonds: Bonds = {};
+  private onBond: ((id: PlayableId, bond: Bond) => void) | null = null;
+  /** The panel shows the bond instead of the abilities. */
+  private bondOpen = false;
 
   constructor() {
     let index = 0;
@@ -136,12 +161,18 @@ export class TeamSelectScreen {
     // The press moves the focus, and with it the panel, before the click arrives.
     this.layer.addEventListener('pointerdown', () => (this.shownAtPress = this.detailId), true);
     this.detailEl.addEventListener('click', (e) => {
-      if (this.resolve && (e.target as Element).closest('.crew-do')) this.toggle(this.detailId);
+      if (!this.resolve) return;
+      const target = e.target as Element;
+      if (target.closest('.crew-do')) this.toggle(this.detailId);
+      const key = target.closest<HTMLElement>('[data-focus]')?.dataset.focus;
+      if (key) this.usePanel(key);
     });
     // Keeps the key target in step with focus moved by a click or assistive tech.
     this.layer.addEventListener('focusin', (e) => {
       if (e.target === this.startBtn) this.focusKey = FOCUS_START;
       else if (e.target === this.backBtn) this.focusKey = FOCUS_BACK;
+      else if (this.detailEl.contains(e.target as Node))
+        this.focusKey = (e.target as HTMLElement).dataset.focus ?? this.focusKey;
       else
         for (const [id, btn] of this.cards) {
           if (e.target !== btn) continue;
@@ -156,7 +187,8 @@ export class TeamSelectScreen {
       const id = card?.dataset.id as PlayableId | undefined;
       if (!id || id === this.detailId) return;
       // One marker on the grid: the pointer takes the focus along, but never away from Start or Back.
-      if (this.cards.has(this.focusKey as PlayableId)) this.cards.get(id)!.focus({ preventScroll: true });
+      if (this.cards.has(this.focusKey as PlayableId) || this.inPanel(this.focusKey))
+        this.cards.get(id)!.focus({ preventScroll: true });
       else this.showDetail(id);
     });
     this.backBtn.addEventListener('click', () => this.cancel());
@@ -168,6 +200,8 @@ export class TeamSelectScreen {
     team: PlayableId[];
     stage?: StageId;
     unlockedStages?: readonly StageId[];
+    bonds?: Bonds;
+    onBond?: (id: PlayableId, bond: Bond) => void;
   }): Promise<PlayableId[] | null> {
     if (this.resolve) this.cancel();
     window.clearTimeout(this.hideTimer);
@@ -183,6 +217,10 @@ export class TeamSelectScreen {
     this.gridEl.classList.toggle('is-columns', groups > 3);
     this.gridEl.scrollTop = 0;
     this.showAffinity(options.stage ?? null);
+    this.bonds = { ...options.bonds };
+    this.onBond = options.onBond ?? null;
+    this.bondOpen = false;
+    this.focusKey = FOCUS_BACK;
     this.selection = makeSelection(options.team ?? [], this.unlocked);
     this.layer.hidden = false;
     this.layer.classList.remove('is-leaving');
@@ -206,17 +244,23 @@ export class TeamSelectScreen {
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
-        if (!e.repeat) this.cancel();
+        if (!e.repeat) this.goBack();
         return;
       }
       const key = e.key;
       const lower = key.toLowerCase();
       if (lower === '1' || lower === '2' || lower === '3') {
-        if (this.focusKey !== FOCUS_BACK && this.focusKey !== FOCUS_START) {
+        if (this.cards.has(this.focusKey as PlayableId)) {
           e.preventDefault();
           e.stopPropagation();
           if (!e.repeat) this.assignToSlot(this.focusKey as PlayableId, Number(lower) - 1);
         }
+        return;
+      }
+      if (lower === 'b') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!e.repeat) this.openBond(!this.bondOpen);
         return;
       }
       const dir = DIR_KEYS[lower];
@@ -234,7 +278,8 @@ export class TeamSelectScreen {
     };
     document.addEventListener('keydown', this.keyHandler, true);
     this.stopPad = createPadListener((a) => {
-      if (a === 'back') this.cancel();
+      if (a === 'back') this.goBack();
+      else if (a === 'other') this.openBond(!this.bondOpen);
       else if (a === 'start') {
         if (canStart(this.selection)) this.startTeam();
       } else if (a === 'left' || a === 'right' || a === 'up' || a === 'down') this.moveDir(a);
@@ -279,7 +324,7 @@ export class TeamSelectScreen {
   }
 
   private focusableKeys(): string[] {
-    const list: string[] = [FOCUS_BACK, ...this.visible];
+    const list: string[] = [FOCUS_BACK, ...this.visible, ...this.panelRows().flat()];
     if (canStart(this.selection)) list.push(FOCUS_START);
     return list;
   }
@@ -287,6 +332,7 @@ export class TeamSelectScreen {
   private keyEl(key: string): HTMLButtonElement | null {
     if (key === FOCUS_BACK) return this.backBtn;
     if (key === FOCUS_START) return this.startBtn;
+    if (this.inPanel(key)) return this.detailEl.querySelector(`[data-focus="${key}"]`);
     return this.cards.get(key as PlayableId) ?? null;
   }
 
@@ -295,7 +341,8 @@ export class TeamSelectScreen {
     if (!el || el.disabled) return;
     this.focusKey = key;
     el.focus({ preventScroll: true });
-    this.revealInGrid(el);
+    if (this.inPanel(key)) el.scrollIntoView({ block: 'nearest' });
+    else this.revealInGrid(el);
   }
 
   /** Keeps a keyboard or gamepad focused card inside the scrolling grid on short screens. */
@@ -321,7 +368,62 @@ export class TeamSelectScreen {
   private moveDir(dir: FocusDir): void {
     const startOk = canStart(this.selection);
     const rows = this.gridRows();
-    this.focusKeyEl(nextFocus(this.focusKey, dir, rows, FOCUS_BACK, FOCUS_START, startOk, this.detailId));
+    this.focusKeyEl(
+      nextFocus(this.focusKey, dir, rows, FOCUS_BACK, FOCUS_START, startOk, this.detailId, this.panelRows())
+    );
+  }
+
+  private inPanel(key: string): boolean {
+    return key === FOCUS_BOND || key.includes(':');
+  }
+
+  /** What can be focused in the detail panel, as it lies on screen. */
+  private panelRows(): string[][] {
+    if (!isUnlocked(this.detailId, this.unlocked)) return [];
+    return this.bondOpen ? [[FOCUS_BOND], ...BOND_STATS.map((stat) => [`${stat}:-`, `${stat}:+`])] : [[FOCUS_BOND]];
+  }
+
+  /** Back closes the bond first when the focus is in it. */
+  private goBack(): void {
+    if (this.bondOpen && this.inPanel(this.focusKey)) this.openBond(false);
+    else this.cancel();
+  }
+
+  private openBond(open: boolean): void {
+    if (!isUnlocked(this.detailId, this.unlocked)) return;
+    this.bondOpen = open;
+    this.renderDetail();
+    this.detailEl.scrollTop = 0;
+    this.focusKeyEl(open ? `${BOND_STATS[0]}:+` : this.detailId);
+  }
+
+  private usePanel(key: string): void {
+    if (key === FOCUS_BOND) {
+      this.bondOpen = !this.bondOpen;
+      this.renderDetail();
+      this.detailEl.scrollTop = 0;
+      return;
+    }
+    const [stat, sign] = key.split(':') as [BondStat, string];
+    const id = this.detailId;
+    const bond = movePoint(bondOf(this.bonds, id), stat, sign === '+' ? 1 : -1);
+    if (!bond) return;
+    this.bonds[id] = bond;
+    this.onBond?.(id, bond);
+    this.showPoints(id);
+    this.renderDetail();
+    this.announceEl.textContent = `${STAT_ROWS[stat].name} ${bond.points[stat]}. ${pointCount(pointsLeft(bond))} left.`;
+  }
+
+  /** The mark on a card with points that wait to be placed. */
+  private showPoints(id: PlayableId): void {
+    const card = this.cards.get(id)!;
+    const bond = bondOf(this.bonds, id);
+    const left = isUnlocked(id, this.unlocked) ? pointsLeft(bond) : 0;
+    const mark = card.querySelector('.crew-points') as HTMLElement;
+    mark.hidden = left === 0;
+    mark.textContent = `+${left}`;
+    card.classList.toggle('is-bond-max', bondProgress(bond.xp).level === MAX_BOND_LEVEL);
   }
 
   /** The layout decides which cards share a row, so the rows are read off the screen. */
@@ -345,6 +447,10 @@ export class TeamSelectScreen {
     }
     if (this.focusKey === FOCUS_START) {
       if (canStart(this.selection)) this.startTeam();
+      return;
+    }
+    if (this.inPanel(this.focusKey)) {
+      this.usePanel(this.focusKey);
       return;
     }
     const id = this.focusKey as PlayableId;
@@ -384,7 +490,7 @@ export class TeamSelectScreen {
     help.innerHTML =
       this.keyMode === 'touch'
         ? 'Tap a familiar to see what it does · tap it again or use the button to pick'
-        : '<strong>Keys:</strong> arrows move · Enter / Space / J pick · 1 2 3 set slot · Esc back';
+        : '<strong>Keys:</strong> arrows move · Enter / Space / J pick · 1 2 3 set slot · B bond · Esc back';
     this.layer.dataset.mode = this.keyMode;
   }
 
@@ -402,6 +508,7 @@ export class TeamSelectScreen {
       </span></span>
       <span class="crew-lock" aria-hidden="true">${icon('lock')}</span>
       <span class="crew-badge" aria-hidden="true"></span>
+      <span class="crew-points" aria-hidden="true" hidden></span>
     </button>`;
   }
 
@@ -428,13 +535,19 @@ export class TeamSelectScreen {
     this.detailEl.dataset.id = id;
     this.detailEl.style.cssText = this.elementVars(id);
     this.detailEl.classList.toggle('is-locked', !unlocked);
+    const bond = bondOf(this.bonds, id);
+    const progress = bondProgress(bond.xp);
+    const title = unlocked ? bondTitle(progress.level) : null;
+    const showBond = unlocked && this.bondOpen;
+    this.detailEl.classList.toggle('is-bond', showBond);
+    this.detailEl.classList.toggle('is-bond-max', unlocked && progress.level === MAX_BOND_LEVEL);
 
     const line = (glyph: string, title: string, text: string) =>
       `<li><span class="crew-do-ico">${glyph}</span><p><strong>${title}</strong> <span>${text}</span></p></li>`;
     const stats = unlocked
       ? `<div class="crew-stats">
           <span class="hp">${icon('heart')}<b>${h.hp}</b> HP</span>
-          <span class="spd">${icon('feather')}<b>${h.speed.toFixed(1)}</b> speed</span>
+          <span class="spd">${icon('feather')}<b>${(h.speed * pointBoost(bond.points.speed)).toFixed(1)}</b> speed</span>
         </div>`
       : '';
     const body = unlocked
@@ -454,10 +567,11 @@ export class TeamSelectScreen {
           <div class="crew-detail-title">
             <h2 data-testid="team-detail-name">${h.name}</h2>
             <p class="crew-role">${h.role}</p>
-            <span class="crew-el">${emblemMarkup(h.element, 'crew-emblem')}${el.label}${hit ? `<span class="crew-affinity is-${hit}">${hit === 'strong' ? '▲' : '▼'}<span> hits ${hit === 'strong' ? 'harder' : 'softer'} here</span></span>` : ''}</span>
+            <span class="crew-el">${emblemMarkup(h.element, 'crew-emblem')}${el.label}${hit ? `<span class="crew-affinity is-${hit}">${hit === 'strong' ? '▲' : '▼'}<span> hits ${hit === 'strong' ? 'harder' : 'softer'} here</span></span>` : ''}${title ? `<b class="crew-title" data-testid="team-bond-title">${title}</b>` : ''}</span>
           </div>
         </div>${stats}</div>
-        ${body}
+        ${unlocked ? this.bondMarkup(bond) : ''}
+        ${showBond ? this.pointsMarkup(bond) : body}
         ${this.actionMarkup(id, unlocked)}
       </div>`;
     if (changed && this.resolve) {
@@ -469,6 +583,53 @@ export class TeamSelectScreen {
         { duration: 150, easing: 'ease-out' }
       );
     }
+    // The markup is new, so the focus has to be given back.
+    if (this.resolve && this.inPanel(this.focusKey)) {
+      const el = this.keyEl(this.focusKey);
+      if (el) el.focus({ preventScroll: true });
+      else this.focusKeyEl(id);
+    }
+  }
+
+  private bondMarkup(bond: Bond): string {
+    const { level, into, need } = bondProgress(bond.xp);
+    const left = pointsLeft(bond);
+    const label = `Bond level ${level}${need > 0 ? `, ${into} of ${need} XP` : ', the highest'}${left > 0 ? `, ${pointCount(left)} to place` : ''}. ${this.bondOpen ? 'Shows the abilities.' : 'Shows its points.'}`;
+    return `<button type="button" tabindex="-1" class="crew-bond" data-focus="${FOCUS_BOND}" data-testid="team-bond"
+        aria-expanded="${this.bondOpen}" aria-label="${label}">
+        <span class="crew-bond-heart">${icon('heart')}<b>${level}</b></span>
+        <span class="crew-bond-mid">
+          <span class="crew-bond-line"><strong><span class="long">Bond</span><span class="short">${bondTitle(level) ?? 'Bond'}</span></strong><span>${need > 0 ? `${into} / ${need} XP` : 'Highest level'}</span></span>
+          <span class="crew-bond-bar"><i style="width:${need > 0 ? (into / need) * 100 : 100}%"></i></span>
+        </span>
+        ${left > 0 ? `<span class="crew-points">+${left}</span>` : ''}
+        <span class="crew-bond-more">${icon(this.bondOpen ? 'x' : 'arrowRight')}</span>
+      </button>`;
+  }
+
+  private pointsMarkup(bond: Bond): string {
+    const { level } = bondProgress(bond.xp);
+    const left = pointsLeft(bond);
+    const next = BOND.pointLevels.find((l) => l > level);
+    const note =
+      left > 0
+        ? `<b>${pointCount(left)} left</b> to place. Move them any time.`
+        : next
+          ? `<b>0 points left.</b> The next one comes at bond level ${next}.`
+          : '<b>0 points left.</b> Move them any time.';
+    const step = (stat: BondStat, sign: '-' | '+', off: boolean): string =>
+      `<button type="button" tabindex="-1" class="crew-step" data-focus="${stat}:${sign}" data-testid="team-point-${stat}-${sign === '+' ? 'add' : 'take'}"
+        aria-disabled="${off}" aria-label="${sign === '+' ? 'Add a point to' : 'Take a point from'} ${STAT_ROWS[stat].name}"><span>${sign === '+' ? '+' : '−'}</span></button>`;
+    const rows = BOND_STATS.map((stat) => {
+      const row = STAT_ROWS[stat];
+      const n = bond.points[stat];
+      return `<li data-stat="${stat}">
+          <span class="crew-do-ico">${icon(row.icon)}</span>
+          <p><strong>${row.name}${n > 0 ? ` <em>${row.sign}${n * BOND.pointValue}%</em>` : ''}</strong><span>${row.text}</span></p>
+          <span class="crew-steps-pair">${step(stat, '-', n === 0)}<b data-testid="team-point-${stat}">${n}</b>${step(stat, '+', left === 0)}</span>
+        </li>`;
+    }).join('');
+    return `<div class="crew-bond-page"><p class="crew-bond-note" data-testid="team-points-left">${note}</p><ul class="crew-does crew-stat-rows">${rows}</ul></div>`;
   }
 
   private unlockSteps(id: PlayableId): [string, string][] {
@@ -507,6 +668,9 @@ export class TeamSelectScreen {
       const h = PLAYABLES[id];
       const unlocked = isUnlocked(id, this.unlocked);
       const slot = slotOf(this.selection, id);
+      this.showPoints(id);
+      const bond = bondOf(this.bonds, id);
+      const left = pointsLeft(bond);
       btn.classList.toggle('is-locked', !unlocked);
       btn.classList.toggle('is-selected', unlocked && slot >= 0);
       btn.setAttribute('aria-pressed', String(unlocked && slot >= 0));
@@ -520,8 +684,13 @@ export class TeamSelectScreen {
         : slot >= 0
           ? `${h.name}, in team slot ${slot + 1}. ${elementInfo(h.element).label} ${h.role}, ${h.hp} HP. Attack: ${h.attack} Abilities: ${h.q.name}, ${h.e.name}. ${this.keyMode === 'touch' ? 'Tap to see it, tap again to remove.' : 'Press Enter to remove.'}`
           : `${h.name}, ${elementInfo(h.element).label} ${h.role}, ${h.hp} HP, speed ${h.speed.toFixed(1)}. Attack: ${h.attack} Abilities: ${h.q.name}: ${h.q.desc} ${h.e.name}: ${h.e.desc}. ${this.keyMode === 'touch' ? 'Tap to see it, tap again to add to team.' : 'Press Enter to add to team.'}`;
-      btn.setAttribute('aria-label', label + (unlocked ? this.affinityLabel(id) : ''));
-
+      btn.setAttribute(
+        'aria-label',
+        label +
+          (unlocked
+            ? `${this.affinityLabel(id)} Bond level ${bondProgress(bond.xp).level}.${left > 0 ? ` ${pointCount(left)} to place.` : ''}`
+            : '')
+      );
       btn.dataset.slot = unlocked && slot >= 0 ? String(slot + 1) : '';
       btn.dataset.locked = unlocked ? '0' : '1';
       btn.dataset.el = h.element;
@@ -537,7 +706,8 @@ export class TeamSelectScreen {
         </li>`;
         }
         const h = PLAYABLES[id];
-        return `<li class="crew-slot is-filled" data-testid="team-slot-${i}" data-id="${id}" style="${this.elementVars(id)}">
+        const max = bondProgress(bondOf(this.bonds, id).xp).level === MAX_BOND_LEVEL;
+        return `<li class="crew-slot is-filled${max ? ' is-bond-max' : ''}" data-testid="team-slot-${i}" data-id="${id}" style="${this.elementVars(id)}">
         <span class="crew-face"><img src="${h.portrait}" alt="" draggable="false"><b class="crew-badge">${i + 1}</b></span>
         <span class="crew-slot-info"><strong><span class="long">${h.name}</span><span class="short">${h.shortName}</span></strong><span>${elementInfo(h.element).label} · ${h.hp} HP</span></span>
       </li>`;

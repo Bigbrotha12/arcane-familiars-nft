@@ -1,4 +1,5 @@
-import type { Boon, PlayableId, RunSummary, StageId, WildId } from '../core/contracts.ts';
+import type { BondGain, Boon, PlayableId, RunSummary, StageId, WildId } from '../core/contracts.ts';
+import { bondLevel, bondProgress, bondTitle, gainedPoint } from '../game/bond.ts';
 import { PLAYABLES, STARTER_ORDER, WILDS, elementInfo } from './data.ts';
 import { stageDisplayName, stageSummaryCopy } from './stage-meta.ts';
 import { clearChildren } from './dom.ts';
@@ -16,6 +17,9 @@ export class SummaryScreen {
   private moreEl: HTMLElement;
   private tamedStage: HTMLElement;
   private teamList: HTMLElement;
+  private bondXpEl: HTMLElement;
+  /** Moves the bond bars to a moment of the count up, 0 to 1. */
+  private bondBars: ((t: number) => void)[] = [];
   private unlockedEl: HTMLElement;
   private unlockedTextEl: HTMLElement;
   private boonsList: HTMLElement;
@@ -61,7 +65,7 @@ export class SummaryScreen {
               <span class="unlocked-text"></span>
             </div>
             <div class="summary-team">
-              <h3 class="section-label">Your team</h3>
+              <h3 class="section-label">Your team <span class="summary-bond-xp" data-testid="summary-bond-xp" hidden></span></h3>
               <div class="summary-team-list" data-testid="summary-team"></div>
             </div>
             <div class="summary-tamed">
@@ -108,6 +112,7 @@ export class SummaryScreen {
     this.moreEl = this.layer.querySelector('.summary-more') as HTMLElement;
     this.tamedStage = this.layer.querySelector('.tamed-stage') as HTMLElement;
     this.teamList = this.layer.querySelector('.summary-team-list') as HTMLElement;
+    this.bondXpEl = this.layer.querySelector('.summary-bond-xp') as HTMLElement;
     this.unlockedEl = this.layer.querySelector('[data-testid="summary-unlocked"]') as HTMLElement;
     this.unlockedTextEl = this.layer.querySelector('.unlocked-text') as HTMLElement;
     this.boonsList = this.layer.querySelector('.boon-list') as HTMLElement;
@@ -153,7 +158,7 @@ export class SummaryScreen {
     this.playAgainBtn.classList.toggle('btn-soft', nextName !== null);
     this.nextBtn.classList.toggle('btn-primary', nextName !== null);
 
-    this.renderTeam(summary.team ?? []);
+    this.renderTeam(summary.team ?? [], summary.bonds ?? []);
     this.renderHomecoming(summary.unlocked ?? [], summary.released ?? []);
     this.renderTamed(summary.tamed, summary.unlocked ?? []);
     this.renderBoons(summary.boons);
@@ -170,6 +175,7 @@ export class SummaryScreen {
       this.defeatedEl.textContent = String(Math.round(t * totals.defeated));
       this.comboEl.textContent = String(Math.round(t * totals.combo));
       this.reactionsEl.textContent = String(Math.round(t * totals.reactions));
+      for (const bar of this.bondBars) bar(t);
     };
     if (prefersReducedMotion()) {
       render(1);
@@ -242,8 +248,12 @@ export class SummaryScreen {
     });
   }
 
-  private renderTeam(team: PlayableId[]): void {
+  private renderTeam(team: PlayableId[], gains: BondGain[]): void {
     clearChildren(this.teamList);
+    this.bondBars = [];
+    const most = Math.max(0, ...gains.map((g) => g.to - g.from));
+    this.bondXpEl.hidden = most === 0;
+    this.bondXpEl.textContent = `+${most} bond XP`;
     const ids = Array.from(new Set((team ?? []).filter((id): id is PlayableId => !!PLAYABLES[id]))).slice(0, 3);
     const showIds = ids.length > 0 ? ids : [...STARTER_ORDER];
     for (const id of showIds) {
@@ -258,7 +268,38 @@ export class SummaryScreen {
       (item.querySelector('.summary-team-name') as HTMLElement).textContent = h.name;
       item.setAttribute('aria-label', `${h.name}, ${el.label}`);
       this.teamList.appendChild(item);
+      const gain = gains.find((g) => g.id === id);
+      if (gain) this.addBond(item, gain);
     }
+  }
+
+  private addBond(item: HTMLElement, gain: BondGain): void {
+    const before = bondLevel(gain.from);
+    const after = bondLevel(gain.to);
+    const grew = after > before;
+    const reward = !grew ? '' : gainedPoint(gain) ? '1 point to place' : `New title: ${bondTitle(after)}`;
+    item.classList.add('has-bond');
+    item.setAttribute('role', 'group');
+    item.setAttribute(
+      'aria-label',
+      `${item.getAttribute('aria-label')}. Bond level ${after}.${grew ? ` Level up! ${reward}.` : ''}`
+    );
+    item.insertAdjacentHTML(
+      'beforeend',
+      `<span class="summary-bond"><span class="summary-bond-heart">${icon('heart')}<b></b></span><span class="summary-bond-bar"><i></i></span></span>
+      <span class="summary-bond-line"></span>
+      ${grew ? `<span class="summary-bond-gift">${reward}</span>` : ''}`
+    );
+    const bar = item.querySelector('.summary-bond-bar i') as HTMLElement;
+    const levelEl = item.querySelector('.summary-bond-heart b') as HTMLElement;
+    const lineEl = item.querySelector('.summary-bond-line') as HTMLElement;
+    this.bondBars.push((t) => {
+      const { level, into, need } = bondProgress(gain.from + (gain.to - gain.from) * t);
+      bar.style.width = `${need > 0 ? (into / need) * 100 : 100}%`;
+      levelEl.textContent = String(level);
+      lineEl.textContent = level > before ? 'Level up!' : need > 0 ? `${Math.round(into)}/${need} XP` : 'Top level';
+      item.classList.toggle('is-level-up', level > before);
+    });
   }
 
   private renderHomecoming(home: WildId[], released: WildId[]): void {

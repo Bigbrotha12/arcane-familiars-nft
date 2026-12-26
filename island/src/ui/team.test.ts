@@ -159,6 +159,27 @@ describe('team screen focus grid', () => {
     ]);
     expect(go('f', 'down')).toBe('h');
   });
+  it('reaches the bond panel from the cards or Start, and leaves it on both sides', () => {
+    const panel = [['bond'], ['attack:-', 'attack:+'], ['arcane:-', 'arcane:+']];
+    const move = (from: string, dir: 'left' | 'right' | 'up' | 'down', canStart = true) =>
+      nextFocus(from, dir, rows, 'back', 'start', canStart, 'e', panel);
+    expect([move('start', 'up'), move('c', 'right', false), move('c', 'right')]).toEqual(['arcane:+', 'bond', 'start']);
+    expect([move('bond', 'down'), move('attack:-', 'down'), move('attack:+', 'up')]).toEqual([
+      'attack:+',
+      'arcane:-',
+      'bond',
+    ]);
+    expect([move('attack:-', 'right'), move('attack:+', 'left'), move('attack:-', 'left')]).toEqual([
+      'attack:+',
+      'attack:-',
+      'e',
+    ]);
+    expect([move('arcane:+', 'down'), move('arcane:+', 'down', false), move('bond', 'left')]).toEqual([
+      'start',
+      'arcane:+',
+      'e',
+    ]);
+  });
   it('reaches Start and Back from the edges, and Start only when it is enabled', () => {
     expect([go('c', 'right'), go('h', 'right'), go('g', 'down'), go('b', 'up')]).toEqual([
       'start',

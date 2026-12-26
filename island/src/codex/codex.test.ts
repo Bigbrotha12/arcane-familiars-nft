@@ -3,6 +3,7 @@ import type { PlayableId, StageId, WildId } from '../core/contracts.ts';
 import type { EnemyState } from '../game/entities.ts';
 import { ABILITY_DEFS } from '../game/abilities.ts';
 import { COMBO_BOOK } from '../game/combo-book.ts';
+import { MAX_BOND_XP, bondLevel, bondTitle, pointBoost, pointsEarned, runXp } from '../game/bond.ts';
 import { SAVE_KEY, STAGES_KEY, defaultSave, loadSave, recordBest, writeSave } from '../game/save.ts';
 import { RELEASED_STAGES, stageById } from '../game/stages/index.ts';
 import { makeGame, spawnDummyAt, step, type TestHarness } from '../game/testing/helpers.ts';
@@ -260,6 +261,16 @@ describe('reading the save', () => {
     expect([...m.combos]).toEqual(loaded.combos);
     expect([...m.freed]).toEqual(expect.arrayContaining(EVERY_STAGE));
     expect(kept).toEqual(before);
+  });
+
+  it('tells the bond rules of the game', () => {
+    const { maxLevel, pointLevels, pointValue, titles, winXp, arenaXp, lossMaxXp } = codex.bond;
+    expect(bondLevel(MAX_BOND_XP)).toBe(maxLevel);
+    expect(pointsEarned(maxLevel)).toBe(pointLevels.length);
+    for (const level of pointLevels) expect(pointsEarned(level) - pointsEarned(level - 1)).toBe(1);
+    expect(pointBoost(1)).toBeCloseTo(1 + pointValue / 100);
+    for (const t of titles) expect(bondTitle(t.level)).toBe(t.name);
+    expect([winXp, arenaXp, lossMaxXp]).toEqual([runXp(true, 0), runXp(false, 1), runXp(false, 99)]);
   });
 
   it('keeps quiet about familiars and places that are not out', () => {

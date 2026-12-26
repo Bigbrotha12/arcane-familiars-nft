@@ -182,6 +182,19 @@ export interface ElementInk {
   gem: string;
 }
 
+export interface BondPage {
+  maxLevel: number;
+  /** Levels that bring a stat point. */
+  pointLevels: readonly number[];
+  /** Percent per point. */
+  pointValue: number;
+  titles: readonly { level: number; name: string }[];
+  winXp: number;
+  /** XP of a lost run, for each arena cleared and at most. */
+  arenaXp: number;
+  lossMaxXp: number;
+}
+
 export interface CodexData {
   familiars: readonly FamiliarPage[];
   combos: readonly ComboPage[];
@@ -191,6 +204,7 @@ export interface CodexData {
   rarities: Record<Rarity, string>;
   bench: readonly Fact[];
   taming: readonly Fact[];
+  bond: BondPage;
   markSeconds: number;
   /** Times the health of an ordinary one. */
   eliteHealth: number;

@@ -295,7 +295,7 @@ describe('frost kit visuals', () => {
           },
         ],
         runs: [],
-        huddles: [{ heroIndex: 0, remaining: 2, shield: 20, castId: 1 }],
+        huddles: [{ heroIndex: 0, remaining: 2, shield: 20, full: 20, castId: 1 }],
         trailTick: 1,
       },
     };

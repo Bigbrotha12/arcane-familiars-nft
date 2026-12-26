@@ -458,7 +458,7 @@ function tickWards(game: Game, kits: ArchiveKitState, dt: number): void {
         if (tick) sting(game, e, cfg.burnDps * cfg.inkTick, w.castId);
       } else {
         e.burnT = Math.max(e.burnT, cfg.burnTime);
-        e.burnDps = Math.max(e.burnDps, cfg.burnDps);
+        e.burnDps = Math.max(e.burnDps, cfg.burnDps * game.powerOf(w.castId));
       }
     }
     if (w.remaining > 1e-9) {

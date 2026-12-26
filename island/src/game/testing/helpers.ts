@@ -22,6 +22,8 @@ export function plainStats(game: Game): void {
   for (const h of game.heroes) {
     h.takenMul = 1;
     h.comboMul = 1;
+    h.attackMul = 1;
+    h.arcaneMul = 1;
   }
 }
 

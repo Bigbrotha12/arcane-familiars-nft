@@ -1,6 +1,8 @@
 import { TUTORIAL_GOALS } from '../game/tutorial.ts';
 import type {
   AimMode,
+  BondGain,
+  Bonds,
   Boon,
   ComboEntry,
   Element,
@@ -19,6 +21,7 @@ import { createUi } from '../ui/index.ts';
 import { LESSON_ORDER } from '../ui/lessons.ts';
 import { CANONICAL_COMBOS } from '../ui/combo-logic.ts';
 import { PLAYABLES, PLAYABLE_ORDER, STAGE_WILD_ORDERS, STARTER_ORDER, WILD_ORDER } from '../ui/data.ts';
+import { BOND_STATS, noPoints, parseBonds } from '../game/bond.ts';
 import { STAGE_IDS, isStageId } from '../game/save.ts';
 import { stageDisplayName } from '../ui/stage-meta.ts';
 
@@ -79,6 +82,25 @@ function parseWildList(value: string): WildId[] {
 function parseUnlocked(value: string | null): WildId[] {
   if (value === null) return ['fernhop', 'zephyrPip'];
   return parseWildList(value);
+}
+
+/** `?bonds=cinderKit:350:2.0.0.0,fernhop:1700` sets XP and placed points (attack.defense.speed.arcane). */
+function parseBondParam(value: string | null): Bonds {
+  const raw = (value ?? '').split(',').map((item) => {
+    const [id = '', xp, placed = ''] = item.split(':');
+    const points = noPoints();
+    placed.split('.').forEach((n, i) => (points[BOND_STATS[i] ?? 'attack'] = Number(n)));
+    return [id, { xp: Number(xp), points }];
+  });
+  return parseBonds(Object.fromEntries(raw));
+}
+
+/** `?gains=90-190,300-400,1600-1700` is the bond XP of the team before and after the run. */
+function parseGains(value: string | null, team: PlayableId[]): BondGain[] | undefined {
+  return value?.split(',').map((item, i) => {
+    const [from = 0, to = 0] = item.split('-').map(Number);
+    return { id: team[i]!, from, to };
+  });
 }
 
 const teamParam = ensureTeam(parseIds(params.get('team')));
@@ -359,6 +381,10 @@ if (screen === 'gate') {
     unlocked: unlockedParam,
     team: initial,
     stage: (params.get('stage') ?? undefined) as StageId | undefined,
+    bonds: parseBondParam(params.get('bonds')),
+    onBond: (id, bond) => {
+      w.__bonds = { ...(w.__bonds as Bonds | undefined), [id]: bond };
+    },
   }).then((result) => {
     w.__teamResult = result;
   });
@@ -480,6 +506,7 @@ if (screen === 'gate') {
   };
   if (params.has('released')) s.released = parseWildList(params.get('released') ?? '');
   if (params.has('unlocked')) s.unlocked = parseWildList(params.get('unlocked') ?? '');
+  s.bonds = parseGains(params.get('gains'), s.team);
   w.__summary = s;
   ui.showSummary(s).then((a) => {
     w.__lastSummary = a;

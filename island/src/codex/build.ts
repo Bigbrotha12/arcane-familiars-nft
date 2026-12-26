@@ -3,6 +3,7 @@ import { ABILITY_DEFS } from '../game/abilities.ts';
 import { allyRole } from '../game/assist.ts';
 // Registers the cave allies; the other stages register theirs themselves.
 import '../game/caves/enemies.ts';
+import { BOND, MAX_BOND_LEVEL } from '../game/bond.ts';
 import { SAVE_KEY, STAGES_KEY } from '../game/save.ts';
 import { RELEASED_STAGES, stageById, stageOrder } from '../game/stages/index.ts';
 import type { StageDef } from '../game/stages/types.ts';
@@ -139,6 +140,15 @@ export function buildCodex(released: readonly StageId[] = RELEASED_STAGES): Code
       fact('Stand within', E.tameRange, 'm'),
       fact('Hold F or the tame button for', E.tameTime, 's'),
     ],
+    bond: {
+      maxLevel: MAX_BOND_LEVEL,
+      pointLevels: BOND.pointLevels,
+      pointValue: BOND.pointValue,
+      titles: BOND.titles,
+      winXp: BOND.winXp,
+      arenaXp: BOND.arenaXp,
+      lossMaxXp: BOND.lossMaxXp,
+    },
     markSeconds: TUNING.markDuration,
     eliteHealth: TUNING.visual.eliteHpMul,
     starters: HERO_ORDER,

@@ -481,6 +481,23 @@ export interface Boon {
   element: Element | null;
   rarity: Rarity;
 }
+export type BondStat = 'attack' | 'defense' | 'speed' | 'arcane';
+export type BondPoints = Record<BondStat, number>;
+/** How close a familiar and the player have grown. */
+export interface Bond {
+  /** All bond XP ever gained. */
+  xp: number;
+  /** Stat points the player has placed. */
+  points: BondPoints;
+}
+/** A familiar that is not in here is at the start: level 1 without XP. */
+export type Bonds = Partial<Record<PlayableId, Bond>>;
+/** Bond XP of one familiar before and after a run. */
+export interface BondGain {
+  id: PlayableId;
+  from: number;
+  to: number;
+}
 export interface RunSummary {
   stage: StageId;
   /** The stage that opens after this one, when won and built. */
@@ -497,6 +514,8 @@ export interface RunSummary {
   unlocked: WildId[];
   /** New friends tamed in this run that were no longer there at its end. */
   released?: WildId[];
+  /** What the run did for the bond with each familiar of the team. */
+  bonds?: BondGain[];
 }
 /**
  * auto: attacks lock onto the best nearby foe. manual: attacks go where the familiar faces, on any device.
@@ -560,8 +579,17 @@ export interface UiSystem {
     bestSeconds: number | null;
     tutorialDone: boolean;
   }): Promise<'play' | 'tutorial'>;
-  /** Pick three different familiars. Shown only when something is unlocked. Resolves null when the player goes back to the title. */
-  showTeamSelect(options: { unlocked: WildId[]; team: PlayableId[]; stage?: StageId }): Promise<PlayableId[] | null>;
+  /**
+   * Pick three different familiars. Shown only when something is unlocked or a stat point has been earned.
+   * onBond fires with every stat point that moves. Resolves null when the player goes back to the title.
+   */
+  showTeamSelect(options: {
+    unlocked: WildId[];
+    team: PlayableId[];
+    stage?: StageId;
+    bonds?: Bonds;
+    onBond?: (id: PlayableId, bond: Bond) => void;
+  }): Promise<PlayableId[] | null>;
   /** Tutorial panel for the current step, or null to hide it. onTutorialSkip fires from its skip button. */
   tutorial(view: TutorialView | null): void;
   onTutorialSkip: (() => void) | null;

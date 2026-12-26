@@ -2545,6 +2545,118 @@
   line-height: 1.15;
   white-space: nowrap;
 }
+/* With bonds: portrait left, name, bar and level beside it, the gift below */
+.summary-bond-xp {
+  margin-left: 4px;
+  font-family: 'DM Sans', sans-serif;
+  font-weight: 800;
+  font-size: 0.8em;
+  letter-spacing: 0;
+  color: #be185d;
+}
+.summary-team-list:has(.has-bond) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.af-ui .summary-team-list .summary-team-item.has-bond {
+  display: grid;
+  grid-template: auto auto auto auto / auto minmax(0, 1fr);
+  align-items: center;
+  justify-items: start;
+  gap: 1px 8px;
+  padding: 3px 0 0 3px;
+}
+.has-bond .summary-team-med {
+  grid-row: 1 / 4;
+}
+.has-bond .summary-team-name {
+  font-size: 12.5px;
+}
+.summary-bond {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  width: 100%;
+}
+.summary-bond-heart {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  color: #f472b6;
+}
+.summary-bond-heart svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+.summary-bond-heart b {
+  position: relative;
+  margin-top: -2px;
+  font-family: 'Fredoka', 'Trebuchet MS', sans-serif;
+  font-weight: 700;
+  font-size: 11.5px;
+  line-height: 1;
+  color: var(--ink);
+}
+.summary-bond-bar {
+  flex: 1;
+  height: 8px;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  background: #fffdf8;
+  overflow: hidden;
+}
+.summary-bond-bar i {
+  display: block;
+  height: 100%;
+  background: #f472b6;
+}
+.summary-bond-line,
+.summary-bond-gift {
+  font-family: 'DM Sans', sans-serif;
+  font-weight: 700;
+  font-size: 11.5px;
+  line-height: 1.25;
+  color: #4a4678;
+  white-space: nowrap;
+}
+.summary-bond-gift {
+  grid-column: 1 / 3;
+  color: var(--ink);
+}
+.is-level-up .summary-bond-line {
+  font-weight: 800;
+  color: #be185d;
+}
+.has-bond:not(.is-level-up) .summary-bond-gift {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .is-level-up :is(.summary-bond-line, .summary-bond-gift) {
+    animation: bondUp 0.3s ease-out;
+  }
+}
+@media (max-width: 760px) {
+  .af-ui .summary-team-list .summary-team-item.has-bond {
+    column-gap: 5px;
+    padding-left: 2px;
+  }
+  .has-bond .summary-bond-gift {
+    margin-left: -2px;
+    letter-spacing: -0.01em;
+    font-size: 11px;
+  }
+}
+@keyframes bondUp {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
 @media (max-width: 1120px) {
   .summary-unlocked {
     font-size: 10px;
@@ -2646,4 +2758,71 @@
   line-height: 1.3;
   color: #5b5788;
   text-align: right;
+}
+
+/* Upright windows: one page under the other, with the buttons in view */
+@media (max-width: 600px) and (orientation: portrait) {
+  .af-ui .book-pages {
+    grid-template-columns: minmax(0, 1fr);
+    max-height: calc(var(--screen-h) - 40px);
+    overflow-y: auto;
+  }
+  .af-ui .book-page {
+    padding: 14px 18px;
+  }
+  .af-ui .book-page.right {
+    padding-top: 12px;
+  }
+  .book-spine,
+  .book-bookmark,
+  .af-ui .summary-seal {
+    display: none;
+  }
+  .af-ui .summary-heading {
+    font-size: 34px;
+  }
+  .af-ui .summary-story {
+    font-size: 13px;
+    line-height: 1.35;
+    margin: 4px 0 8px !important;
+  }
+  .has-bond .summary-team-med {
+    width: 30px;
+    height: 30px;
+  }
+  .has-bond .summary-team-name {
+    font-size: 11.5px;
+    letter-spacing: -0.01em;
+  }
+  .af-ui .summary-team-list:has(.has-bond) {
+    gap: 6px;
+  }
+  .af-ui .hop-med {
+    width: 52px;
+    height: 52px;
+  }
+  .af-ui .tamed-stage {
+    min-height: 74px;
+  }
+  .af-ui .summary-actions .btn {
+    min-height: 48px;
+    padding-block: 7px;
+    font-size: 17px;
+    white-space: nowrap;
+  }
+  .af-ui .summary-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 14px;
+  }
+  .af-ui .summary-play-again,
+  .af-ui .summary-title {
+    min-width: 0;
+  }
+}
+
+@media (max-height: 420px) {
+  .af-ui .tamed-stage {
+    margin-top: 7px;
+  }
 }

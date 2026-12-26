@@ -249,11 +249,10 @@ export function emberConsumeCloakHit(game: Game): boolean {
 }
 
 export function emberApplyCloakBurn(game: Game, e: EnemyState): void {
-  void game;
   if (!e || e.state === 'dead' || e.state === 'purified' || e.hp <= 0) return;
   const cfg = EMBER_KITS.cinderCloak;
   e.burnT = Math.max(e.burnT, cfg.burnSeconds);
-  e.burnDps = Math.max(e.burnDps, cfg.burnDps);
+  e.burnDps = Math.max(e.burnDps, cfg.burnDps * game.activeHero().arcaneMul);
   if (e.mark !== 'fire') {
     e.mark = 'fire';
     e.markT = TUNING.markDuration;
