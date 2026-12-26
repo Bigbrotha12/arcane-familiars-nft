@@ -364,6 +364,8 @@ export interface HeroHud {
   cooldowns: { q: number; e: number; swap: number };
   /** Same cooldowns in seconds left, for the countdown numbers. */
   cooldownSeconds: { q: number; e: number; swap: number };
+  /** The ability this familiar's Rewrite would repeat now; null or missing for everyone else. */
+  rewrite?: { icon: string; name: string } | null;
 }
 /** Counters that go up by one each time the player presses something that is not ready. */
 export interface DeniedCounts {
@@ -528,6 +530,8 @@ export interface StoryCard {
   speaker: string;
   portrait: string | null;
   lines: readonly string[];
+  /** Told each time a line comes up, from 0. */
+  onLine?: (index: number) => void;
 }
 export interface StageCard {
   id: StageId;
@@ -570,7 +574,7 @@ export interface UiSystem {
   chooseBoon(choices: Boon[]): Promise<string>;
   /** Two new friends when a stage is completed: resolves with the one that comes home, or '' when closed. */
   chooseFriend(wilds: WildId[]): Promise<string>;
-  banner(title: string, subtitle: string, tone: 'arena' | 'clear' | 'boss' | 'tame' | 'combo'): void;
+  banner(title: string, subtitle: string, tone: 'arena' | 'clear' | 'victory' | 'boss' | 'tame' | 'combo'): void;
   hint(text: string | null): void;
   showSummary(summary: RunSummary): Promise<'retry' | 'title' | 'next'>;
   /** Lines that advance by themselves; any key or tap moves on. Resolves when finished or skipped. */

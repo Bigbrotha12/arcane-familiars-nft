@@ -1,0 +1,414 @@
+/* ---- Sunken Archive: element glyphs, the page of words, the Reader's words ---- */
+.af-glyph {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.af-glyph path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.glyph-ink path {
+  stroke: #1e1b4b;
+  stroke-width: 8;
+}
+.glyph-fill path {
+  stroke: var(--g);
+  stroke-width: 4.2;
+}
+.af-glyph.is-pen path {
+  stroke-dasharray: 1 1.2;
+  animation: glyph-pen calc(360ms / var(--n)) cubic-bezier(0.4, 0, 0.3, 1) calc(var(--i) * 360ms / var(--n)) backwards;
+}
+@keyframes glyph-pen {
+  from {
+    stroke-dashoffset: 1.1;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.hud-page {
+  --slot: clamp(34px, 3vw, 50px);
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-left: clamp(4px, 0.6vw, 10px);
+  pointer-events: none;
+}
+.hud-page[hidden] {
+  display: none;
+}
+.page-name {
+  min-height: 1.25em;
+  font-family: 'Fredoka', 'Trebuchet MS', sans-serif;
+  font-weight: 700;
+  font-size: clamp(14px, 1.15vw, 19px);
+  line-height: 1.25;
+  white-space: nowrap;
+  color: var(--el, #fff8f0);
+  -webkit-text-stroke: 4px #1e1b4b;
+  paint-order: stroke fill;
+}
+.page-name em {
+  margin-left: 5px;
+  font-family: 'DM Sans', sans-serif;
+  font-style: normal;
+  font-size: 0.8em;
+  color: #fff8f0;
+}
+.page-book {
+  position: relative;
+  display: flex;
+  perspective: 420px;
+  filter: drop-shadow(0 5px 8px rgba(15, 13, 45, 0.45));
+}
+.page-leaf {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 7px 7px;
+  background: linear-gradient(180deg, #fffaf0 0%, #f3e4c8 100%);
+  border: 2.5px solid #1e1b4b;
+}
+.page-leaf.is-left {
+  border-radius: 9px 2px 3px 11px;
+  border-right-width: 1.2px;
+  background: linear-gradient(90deg, #fffaf0 0%, #fff6e6 72%, #dcc8a4 100%);
+}
+.page-leaf.is-right {
+  border-radius: 2px 9px 11px 3px;
+  border-left-width: 1.2px;
+  background: linear-gradient(270deg, #fffaf0 0%, #fff6e6 72%, #dcc8a4 100%);
+}
+.page-slot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--slot);
+  height: var(--slot);
+  padding: 4px;
+}
+.page-slot.is-last {
+  width: calc(var(--slot) * 1.16);
+  padding: 2px;
+}
+.page-line {
+  width: 62%;
+  height: 0;
+  border-bottom: 2.5px dashed rgba(76, 60, 40, 0.36);
+  transform: translateY(8px);
+}
+.hud-page .is-ghost {
+  animation: page-ghost 1.3s ease-in-out infinite;
+}
+.hud-page .is-ghost .glyph-ink path {
+  stroke-width: 7;
+  opacity: 0.45;
+}
+@keyframes page-ghost {
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.05);
+  }
+}
+.hud-page.is-full .page-leaf {
+  box-shadow: 0 0 14px 2px rgba(255, 224, 138, 0.85);
+}
+.page-turn {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 46%;
+  height: calc(var(--slot) + 18px);
+  transform-origin: 0 50%;
+  border: 2.5px solid #1e1b4b;
+  border-radius: 2px 9px 11px 3px;
+  background: linear-gradient(270deg, #fffaf0, #ead8b4);
+  animation: page-turn 460ms ease-in-out forwards;
+}
+@keyframes page-turn {
+  from {
+    transform: perspective(420px) rotateY(0deg);
+  }
+  80% {
+    opacity: 1;
+  }
+  to {
+    transform: perspective(420px) rotateY(-178deg);
+    opacity: 0;
+  }
+}
+.page-fly {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--slot) + 22px);
+  white-space: nowrap;
+  font-family: 'Fredoka', 'Trebuchet MS', sans-serif;
+  font-weight: 700;
+  font-size: clamp(21px, 1.9vw, 32px);
+  line-height: 1.2;
+  color: var(--el);
+  -webkit-text-stroke: 6px #1e1b4b;
+  paint-order: stroke fill;
+  animation: page-fly 1100ms cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+@keyframes page-fly {
+  from {
+    transform: translate(-50%, 24px) scale(0.6);
+    opacity: 0;
+  }
+  22% {
+    transform: translate(-50%, 0) scale(1.12);
+    opacity: 1;
+  }
+  70% {
+    transform: translate(-50%, -20px) scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: translate(-50%, -44px) scale(1);
+    opacity: 0;
+  }
+}
+.page-drip {
+  position: absolute;
+  left: 9px;
+  bottom: 9px;
+  width: var(--slot);
+  height: var(--slot);
+  padding: 4px;
+  animation: page-drip 760ms cubic-bezier(0.5, 0, 0.9, 0.6) forwards;
+}
+.page-drip.is-slot-1 {
+  left: calc(var(--slot) + 12px);
+}
+.page-drip.is-slot-2 {
+  left: calc(var(--slot) * 2 + 34px);
+}
+@keyframes page-drip {
+  from {
+    transform: none;
+    transform-origin: 50% 0;
+    opacity: 1;
+  }
+  45% {
+    transform: scaleY(1.5) scaleX(0.86);
+    transform-origin: 50% 0;
+    opacity: 1;
+  }
+  to {
+    transform: translateY(34px) scaleY(2.1) scaleX(0.5);
+    transform-origin: 50% 0;
+    opacity: 0;
+  }
+}
+
+.af-ui.is-touch .hud-page {
+  --slot: 30px;
+  position: absolute;
+  right: calc(env(safe-area-inset-right, 0px) + 182px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+  margin: 0;
+  gap: 2px;
+}
+.af-ui.is-touch .page-leaf {
+  padding: 3px 5px 4px;
+  border-width: 2px;
+}
+.af-ui.is-touch .page-turn {
+  height: calc(var(--slot) + 11px);
+}
+.af-ui.is-touch .page-name {
+  font-size: 13px;
+}
+/* The large tame button takes the page's place for a moment. */
+.af-ui.is-touch:has(.touch-tame-btn:not([hidden])) .hud-page {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 82px);
+}
+.af-ui.is-touch:has(.hud-page:not([hidden])) .hint-layer {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 80px);
+}
+
+/* Rewrite shows the ability it repeats; the quill in the corner says whose copy it is. */
+.ability-copy {
+  display: none;
+  position: absolute;
+  top: 5px;
+  left: 6px;
+  width: 27%;
+  height: 27%;
+  padding: 2px;
+  border-radius: 50%;
+  background: #1e1b4b;
+  color: #99f6e4;
+}
+.ability.is-rewrite .ability-copy {
+  display: block;
+}
+
+/* ---- the Reader's words ---- */
+.boss-reading {
+  --card: clamp(32px, 2.7vw, 44px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 0.7vw, 11px);
+  margin-top: 4px;
+  animation: reading-in 260ms cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+.boss-reading[hidden] {
+  display: none;
+}
+.boss-reading.is-closing {
+  opacity: 0;
+  transition: opacity 300ms ease 560ms;
+}
+@keyframes reading-in {
+  from {
+    transform: translateY(-14px);
+    opacity: 0;
+  }
+}
+.reading-label {
+  font-family: 'DM Sans', sans-serif;
+  font-weight: 800;
+  font-size: clamp(12px, 0.95vw, 15px);
+  color: #d6f5f0;
+  -webkit-text-stroke: 4px #1e1b4b;
+  paint-order: stroke fill;
+  white-space: nowrap;
+}
+.reading-row {
+  display: flex;
+  align-items: center;
+}
+.reading-line {
+  width: clamp(18px, 2vw, 34px);
+  height: 8px;
+  overflow: hidden;
+  background: rgba(30, 27, 75, 0.86);
+  border: 2px solid #1e1b4b;
+}
+.reading-line i {
+  display: block;
+  height: 100%;
+  background: #5eead4;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+.reading-line:first-child {
+  border-radius: 6px 0 0 6px;
+}
+.reading-card {
+  position: relative;
+  width: var(--card);
+  height: calc(var(--card) * 1.14);
+  padding: 5px 4px;
+  display: flex;
+  border: 2.5px solid #1e1b4b;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #fffaf0, #efdfc0);
+  box-shadow: 0 4px 8px rgba(15, 13, 45, 0.4);
+}
+.reading-strike {
+  position: absolute;
+  inset: -5px;
+  overflow: visible;
+}
+.reading-strike path {
+  fill: none;
+  stroke: #1e1b4b;
+  stroke-width: 6.5;
+  stroke-linecap: round;
+  stroke-dasharray: 1 1.2;
+  stroke-dashoffset: 1.1;
+  opacity: 0;
+}
+.reading-card.is-struck {
+  background: #b9b2a8;
+  transform: rotate(-4deg);
+}
+.reading-card.is-struck .af-glyph {
+  opacity: 0.5;
+}
+.reading-card.is-struck .reading-strike path {
+  opacity: 1;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 170ms cubic-bezier(0.6, 0, 0.2, 1);
+}
+.reading-card.is-spoken {
+  animation: reading-burn 620ms ease-in forwards;
+}
+@keyframes reading-burn {
+  18% {
+    background: #fde68a;
+    border-color: #f97316;
+    box-shadow: 0 0 18px 5px rgba(249, 115, 22, 0.9);
+    transform: scale(1.12);
+    opacity: 1;
+  }
+  to {
+    background: #43302b;
+    border-color: #1c1412;
+    box-shadow: none;
+    transform: translateY(-9px) scale(0.72) rotate(7deg);
+    opacity: 0.22;
+  }
+}
+.af-ui.is-touch .boss-reading {
+  --card: 25px;
+  gap: 5px;
+  margin-top: 2px;
+}
+.af-ui.is-touch .reading-card {
+  padding: 3px 2px;
+  border-width: 2px;
+  border-radius: 5px;
+}
+.af-ui.is-touch .reading-line {
+  width: 16px;
+  height: 6px;
+  border-width: 1.5px;
+}
+.af-ui.is-touch .reading-label {
+  font-size: 11px;
+}
+.af-ui:has([data-testid='hud-boss-bar']:not([hidden]) .boss-reading:not([hidden])) .hint-layer {
+  top: calc(clamp(10px, 1.8vh, 20px) + 138px);
+}
+.af-ui.is-touch:has([data-testid='hud-boss-bar']:not([hidden]) .boss-reading:not([hidden])) .hint-layer {
+  top: calc(env(safe-area-inset-top, 0px) + 92px);
+}
+@media (min-width: 2200px) {
+  .af-ui:not(.is-touch):has([data-testid='hud-boss-bar']:not([hidden]) .boss-reading:not([hidden])) .hint-layer {
+    top: 222px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-glyph.is-pen path,
+  .boss-reading,
+  .hud-page .is-ghost {
+    animation: none;
+  }
+  .page-turn {
+    display: none;
+  }
+}

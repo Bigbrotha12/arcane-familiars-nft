@@ -1,11 +1,12 @@
 import { icon, type IconName } from './icons.ts';
 import { DiscoveryQueue } from './banner-logic.ts';
 
-type Tone = 'arena' | 'clear' | 'boss' | 'tame' | 'combo';
+type Tone = 'arena' | 'clear' | 'victory' | 'boss' | 'tame' | 'combo';
 
 const TONE_ICONS: Record<Tone, IconName> = {
   arena: 'sword',
   clear: 'sparkle',
+  victory: 'sparkle',
   boss: 'flame',
   tame: 'heart',
   combo: 'star',
@@ -14,6 +15,7 @@ const TONE_ICONS: Record<Tone, IconName> = {
 const TONE_ICONS_LEFT: Record<Tone, IconName> = {
   arena: 'sparkle',
   clear: 'leaf',
+  victory: 'leaf',
   boss: 'flame',
   tame: 'sparkle',
   combo: 'sparkle',
@@ -22,6 +24,7 @@ const TONE_ICONS_LEFT: Record<Tone, IconName> = {
 const HOLD_MS: Record<Tone, number> = {
   arena: 2000,
   clear: 2000,
+  victory: 2000,
   boss: 2000,
   tame: 2000,
   combo: 1960,

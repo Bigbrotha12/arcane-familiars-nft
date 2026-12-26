@@ -200,34 +200,46 @@ const SCENE_ART: readonly string[] = [
   </svg>`,
   `<svg class="map-art-svg" viewBox="0 0 240 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <defs>
-      <linearGradient id="mapArt5Sky" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#211a4f"/><stop offset=".55" stop-color="#3b2d7a"/><stop offset="1" stop-color="#16112f"/>
+      <linearGradient id="mapArt5Sea" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#7be3d6"/><stop offset=".45" stop-color="#2a9aa8"/><stop offset="1" stop-color="#114a6d"/>
       </linearGradient>
-      <linearGradient id="mapArt5Tower" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="#43398c"/><stop offset="1" stop-color="#211a52"/>
+      <linearGradient id="mapArt5Air" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#d9f6e8"/><stop offset="1" stop-color="#ffe9b8"/>
       </linearGradient>
     </defs>
-    <rect width="240" height="120" fill="url(#mapArt5Sky)"/>
-    <circle cx="190" cy="28" r="16" fill="#c4b5fd" opacity=".45"/>
-    <g fill="#2a2164" opacity=".8">
-      <path d="M20 96l16-34 6 12 8-18 14 40z"/><path d="M174 96l14-30 6 10 9-16 17 36z"/>
+    <rect width="240" height="120" fill="url(#mapArt5Sea)"/>
+    <g fill="#e9fff6" opacity=".3">
+      <path d="M52 0h22L46 96H8z"/><path d="M118 0h14l14 90h-40z"/><path d="M186 0h20l32 96h-38z"/>
     </g>
-    <path d="M0 120V102c32-10 68-8 100-2 34 6 76 2 140-10v30z" fill="#1c1747"/>
-    <g transform="rotate(-9 154 78)">
-      <path d="M138 36h34v68h-34z" fill="url(#mapArt5Tower)" stroke="#1e1b4b" stroke-width="2.4" stroke-linejoin="round"/>
-      <path d="M135 36h40v-9h-8v5h-8v-5h-8v5h-8v-5h-8z" fill="#4a3f99" stroke="#1e1b4b" stroke-width="2.2" stroke-linejoin="round"/>
-      <path d="M150 52c4-3 8 0 8 6v10h-8z" fill="#fde68a"/>
-      <rect x="144" y="74" width="5" height="8" rx="2" fill="#1a1540"/>
-      <rect x="160" y="74" width="5" height="8" rx="2" fill="#1a1540"/>
+    <g fill="#14607c" opacity=".7">
+      <path d="M0 120V76c8-10 26-10 34 0v44z"/><path d="M206 120V70c8-10 28-10 34 0v50z"/>
     </g>
-    <g fill="#120e33">
-      <path d="M52 108l18-46 18 46z"/><path d="M44 104l26-36 26 36z"/>
-      <path d="M24 112l16-36 16 36z"/>
-      <path d="M98 116l18-44 18 44z"/>
-      <path d="M190 116l17-38 17 38z"/>
+    <path d="M58 104V66a62 52 0 0 1 124 0v38z" fill="url(#mapArt5Air)" stroke="#1e1b4b" stroke-width="2.6" stroke-linejoin="round"/>
+    <g stroke="#1e1b4b" stroke-width="1.4" stroke-linejoin="round">
+      <path d="M66 104V60h30v44z" fill="#8a5a3c"/><path d="M144 104V60h30v44z" fill="#8a5a3c"/>
+      <path d="M69 64h4v14h-4zM75 66h4v12h-4zM81 63h5v15h-5zM88 66h5v12h-5z" fill="#d5574a"/>
+      <path d="M69 84h5v15h-5zM76 86h4v13h-4zM82 83h4v16h-4zM88 85h5v14h-5z" fill="#2f8f8c"/>
+      <path d="M147 65h5v13h-5zM154 63h4v15h-4zM160 66h4v12h-4zM166 64h5v14h-5z" fill="#f0b64a"/>
+      <path d="M147 85h4v14h-4zM153 83h5v16h-5zM160 86h5v13h-5zM167 84h4v15h-4z" fill="#3f5bb5"/>
     </g>
-    <path d="M0 120V108c30-8 66-8 104-2 36 6 80 4 136-6v20z" fill="#0f0c28" stroke="#1e1b4b" stroke-width="2.4"/>
-    <ellipse cx="130" cy="108" rx="84" ry="6" fill="#a78bfa" opacity=".16"/>
+    <g fill="none" stroke="#c9962f" stroke-width="2.4" opacity=".9">
+      <path d="M120 14v26M82 28c8 10 22 14 38 14s30-4 38-14"/>
+    </g>
+    <path d="M120 84c-8-6-19-7-28-4v20c9-3 20-2 28 4 8-6 19-7 28-4V80c-9-3-20-2-28 4z" fill="#fff8e8" stroke="#1e1b4b" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M120 84v20" stroke="#1e1b4b" stroke-width="2"/>
+    <path d="M98 86c6-1 11 0 16 3M98 92c6-1 11 0 16 3M142 86c-6-1-11 0-16 3M142 92c-6-1-11 0-16 3" fill="none" stroke="#2f8f8c" stroke-width="2" stroke-linecap="round"/>
+    <path d="M120 46l3 9 9 3-9 3-3 9-3-9-9-3 9-3z" fill="#ffd24a" stroke="#1e1b4b" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M0 120v-13c30-7 74-8 120-4 44 4 88 2 120-5v22z" fill="#e8d5a4" stroke="#1e1b4b" stroke-width="2.4"/>
+    <g fill="#f27f6b" stroke="#1e1b4b" stroke-width="1.6" stroke-linejoin="round">
+      <path d="M22 110c-1-9-7-10-6-17 5 2 7 5 8 9 1-6 1-10 6-14 3 7-1 12-2 22z"/>
+      <path d="M212 108c-1-8-6-9-5-15 4 2 6 4 7 8 1-6 2-9 6-12 2 6-1 11-2 19z"/>
+    </g>
+    <g fill="#ffb84a" stroke="#1e1b4b" stroke-width="1.5" stroke-linejoin="round">
+      <path d="M26 46c7-6 16-5 21 0l7-5v11l-7-5c-5 5-14 5-21-1z"/><path d="M212 40c-6-5-13-4-18 0l-6-4v9l6-4c5 4 12 4 18-1z"/>
+    </g>
+    <g fill="none" stroke="#eafff8" stroke-width="1.5" opacity=".85">
+      <circle cx="40" cy="66" r="3.4"/><circle cx="47" cy="24" r="2.4"/><circle cx="200" cy="66" r="3"/><circle cx="194" cy="20" r="2"/>
+    </g>
   </svg>`,
 ];
 
@@ -256,18 +268,12 @@ const SLEEP_ART: Record<number, string> = {
     <path d="M0 120v-9c40-7 80-9 122-8 44 0 84 3 118 9v8z" fill="#080b24"/>
   </svg>`,
   5: `<svg class="map-sleep-svg" viewBox="0 0 240 120" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-    <g transform="rotate(-9 154 78)">
-      <path d="M138 30h34v70h-34z" fill="#0d0a26"/>
-      <path d="M135 30h40v-9h-8v5h-8v-5h-8v5h-8v-5h-8z" fill="#0d0a26"/>
-      <path d="M150 50c4-3 8 0 8 6v10h-8z" fill="#fbbf24" opacity=".5"/>
-    </g>
-    <g fill="#090720">
-      <path d="M34 112l20-50 20 50z"/><path d="M28 106l26-36 26 36z"/>
-      <path d="M84 114l18-44 18 44z"/>
-      <path d="M190 114l17-38 17 38z"/>
-    </g>
-    <path d="M0 120V107c32-8 72-6 114 0 36 5 82 3 126-7v20z" fill="#08061d"/>
-    <path d="M146 32v58" stroke="#8f86e8" stroke-width="2" opacity=".18"/>
+    <path d="M58 108V66a62 52 0 0 1 124 0v42z" fill="#0b1c38"/>
+    <path d="M120 14v26M82 28c8 10 22 14 38 14s30-4 38-14" fill="none" stroke="#5eead4" stroke-width="2.2" opacity=".28"/>
+    <path d="M120 84c-8-6-19-7-28-4v20c9-3 20-2 28 4 8-6 19-7 28-4V80c-9-3-20-2-28 4z" fill="#5eead4" opacity=".4"/>
+    <g fill="#0b1c38"><path d="M6 114V78c8-10 24-10 32 0v36z"/><path d="M204 114V74c8-10 24-10 30 0v40z"/></g>
+    <path d="M0 120v-11c36-6 78-7 120-3 42 4 84 2 120-4v18z" fill="#071328"/>
+    <g fill="none" stroke="#99f6e4" stroke-width="1.6" opacity=".4"><circle cx="46" cy="54" r="3.4"/><circle cx="196" cy="48" r="2.8"/><circle cx="52" cy="38" r="2"/></g>
   </svg>`,
 };
 
@@ -309,6 +315,10 @@ export class StageMapScreen {
   private marker: HTMLElement;
   private helpEl: HTMLElement;
   private backBtn: HTMLButtonElement;
+  private endingBtn: HTMLButtonElement;
+  private headOrn: HTMLElement;
+  private playEnding: (() => Promise<void>) | null = null;
+  private endingPlays = false;
   private nodes: HTMLButtonElement[] = [];
   private slots: MapSlot[] = [];
   private focusIndex = 0;
@@ -403,6 +413,9 @@ export class StageMapScreen {
             <h1 class="map-heading" id="stage-map-heading">The Journey Down</h1>
           </div>
           <span class="map-head-orn" aria-hidden="true">${icon('sparkle')}</span>
+          <button type="button" class="btn btn-soft map-ending" data-testid="map-ending" tabindex="-1" hidden>
+            <span class="btn-ico">${icon('book')}</span><span>The ending</span>
+          </button>
         </header>
         <div class="map-board">
           <svg class="map-trail" aria-hidden="true"></svg>
@@ -420,6 +433,14 @@ export class StageMapScreen {
     this.helpEl = this.layer.querySelector('.map-help') as HTMLElement;
     this.backBtn = this.layer.querySelector('.map-back') as HTMLButtonElement;
     this.backBtn.addEventListener('click', () => this.finish(null));
+    this.headOrn = this.layer.querySelector('.map-head-orn') as HTMLElement;
+    this.endingBtn = this.layer.querySelector('.map-ending') as HTMLButtonElement;
+    this.endingBtn.addEventListener('click', () => void this.replayEnding());
+    this.endingBtn.addEventListener('focus', () => {
+      if (this.focusIndex === this.slots.length) return;
+      this.focusIndex = this.slots.length;
+      this.updateFocus(false);
+    });
     this.applyMode();
   }
 
@@ -434,6 +455,23 @@ export class StageMapScreen {
     this.helpEl.textContent = touch
       ? 'Tap a stage to travel · Tap Back to return'
       : 'Arrows or WASD move · Enter, J or Space choose · Esc back';
+  }
+
+  setEndingReplay(play: (() => Promise<void>) | null): void {
+    this.playEnding = play;
+    this.endingBtn.hidden = play === null;
+    this.headOrn.style.display = play ? 'none' : '';
+  }
+
+  private async replayEnding(): Promise<void> {
+    if (!this.playEnding || this.endingPlays) return;
+    this.endingPlays = true;
+    try {
+      await this.playEnding();
+    } finally {
+      this.endingPlays = false;
+    }
+    if (this.resolve) this.updateFocus(true);
   }
 
   show(stages: StageCard[], current: StageId): Promise<StageId | null> {
@@ -456,7 +494,7 @@ export class StageMapScreen {
     }
 
     this.keyHandler = (e: KeyboardEvent) => {
-      if (!this.resolve) return;
+      if (!this.resolve || this.endingPlays) return;
       e.preventDefault();
       e.stopPropagation();
       if (e.key === 'Escape') {
@@ -482,7 +520,7 @@ export class StageMapScreen {
     };
     window.addEventListener('keydown', this.keyHandler, true);
     this.stopPad = createPadListener((action) => {
-      if (!this.resolve) return;
+      if (!this.resolve || this.endingPlays) return;
       if (action === 'back') this.finish(null);
       else if (action === 'left' || action === 'up' || action === 'lb') this.move(-1);
       else if (action === 'right' || action === 'down' || action === 'rb') this.move(1);
@@ -665,8 +703,10 @@ export class StageMapScreen {
       node.classList.toggle('is-focused', active);
       node.tabIndex = active ? 0 : -1;
     });
+    const onEnding = this.focusIndex === this.slots.length && this.playEnding !== null;
+    this.endingBtn.classList.toggle('is-focused', onEnding);
     if (focusNode) {
-      const node = this.nodes[this.focusIndex];
+      const node = onEnding ? this.endingBtn : this.nodes[this.focusIndex];
       if (node) {
         try {
           node.focus({ preventScroll: true });
@@ -680,11 +720,20 @@ export class StageMapScreen {
 
   private move(delta: number): void {
     if (this.slots.length === 0) return;
-    this.focusIndex = moveMapFocus(this.focusIndex, delta > 0 ? 'next' : 'prev', this.slots.length);
+    this.focusIndex = moveMapFocus(
+      this.focusIndex,
+      delta > 0 ? 'next' : 'prev',
+      // "The ending" comes after the last stage.
+      this.slots.length + (this.playEnding ? 1 : 0)
+    );
     this.updateFocus(true);
   }
 
   private chooseFocused(): void {
+    if (this.playEnding && this.focusIndex === this.slots.length) {
+      void this.replayEnding();
+      return;
+    }
     const slot = this.slots[this.focusIndex];
     if (!slot) return;
     if (slot.canChoose && slot.id) this.finish(slot.id);

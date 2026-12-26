@@ -22,12 +22,15 @@ import './screens.css';
 import './team.css';
 import './touch.css';
 import './c10.css';
+import './page.css';
+import './ending.css';
 import { BannerView } from './banner.ts';
 import { BoonScreen } from './boon.ts';
 import { GateScreen } from './gate.ts';
 import { FadeScreen } from './fade.ts';
 import { StoryScreen } from './story.ts';
 import { StageMapScreen } from './stage-map.ts';
+import { EndingScreen } from './ending.ts';
 import { HintView } from './hint.ts';
 import { HudView } from './hud.ts';
 import { PauseScreen } from './pause.ts';
@@ -45,6 +48,10 @@ export type UiWithControls = Omit<UiSystem, 'showPause'> & {
   sweepFlash(): void;
   /** The reward word for an ambush at full strength. */
   ambushFlash(): void;
+  /** The pictures and credits at the end of the journey. */
+  showEnding(canSkip?: boolean): Promise<void>;
+  /** Puts "The ending" on the stage map; null takes it away. The map waits while it plays. */
+  setEndingReplay(play: (() => Promise<void>) | null): void;
   controls: UiControls;
   showPause(
     settings: Settings,
@@ -73,6 +80,7 @@ export function createUi(root: HTMLElement): UiWithControls {
   const fade = new FadeScreen();
   const story = new StoryScreen();
   const stageMap = new StageMapScreen();
+  const ending = new EndingScreen();
 
   const portraitCover = document.createElement('section');
   portraitCover.className = 'portrait-cover';
@@ -96,6 +104,7 @@ export function createUi(root: HTMLElement): UiWithControls {
     stageMap.layer,
     pause.layer,
     summary.layer,
+    ending.layer,
     gate.layer,
     portraitCover
   );
@@ -120,6 +129,7 @@ export function createUi(root: HTMLElement): UiWithControls {
     boon.setAimMode(mode);
     story.setAimMode(mode);
     stageMap.setAimMode(mode);
+    ending.setAimMode(mode);
     title.setTouchMode(touch.isTouch());
     hud.setTouchMode(touch.isTouch());
     hint.setTouchMode(touch.isTouch());
@@ -192,6 +202,7 @@ export function createUi(root: HTMLElement): UiWithControls {
       tutorial.update(null);
       story.cancel();
       stageMap.cancel();
+      ending.cancel();
       applyMode();
       return title.show(options);
     },
@@ -220,6 +231,16 @@ export function createUi(root: HTMLElement): UiWithControls {
     ambushFlash(): void {
       hud.ambushFlash();
     },
+    showEnding(canSkip?: boolean): Promise<void> {
+      boon.clear();
+      hud.show(false);
+      hint.show(null);
+      story.cancel();
+      return ending.show(canSkip);
+    },
+    setEndingReplay(play: (() => Promise<void>) | null): void {
+      stageMap.setEndingReplay(play);
+    },
     chooseBoon(choices: Boon[]): Promise<string> {
       story.cancel();
       stageMap.cancel();
@@ -232,7 +253,7 @@ export function createUi(root: HTMLElement): UiWithControls {
       stageMap.cancel();
       return boon.chooseFriend(wilds);
     },
-    banner(titleText: string, subtitle: string, tone: 'arena' | 'clear' | 'boss' | 'tame' | 'combo'): void {
+    banner(titleText: string, subtitle: string, tone: 'arena' | 'clear' | 'victory' | 'boss' | 'tame' | 'combo'): void {
       banner.show(titleText, subtitle, tone);
     },
     hint(text: string | null): void {

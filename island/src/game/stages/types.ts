@@ -166,6 +166,12 @@ export interface StageDef {
   tokens: readonly [number, number, number];
   wilds: readonly WildId[];
   enemyHpMul: number;
+  /** Factor on what resting familiars heal; 1 when absent. */
+  benchRegenMul?: number;
+  /** Factor on what Steam Engine heals; 1 when absent. */
+  steamEngineMul?: number;
+  /** Power-ups that read differently here, by id. */
+  boonTexts?: Readonly<Record<string, string>>;
   boss: BossDef;
   crystals: { kind: 'pickup' | 'resonance'; perIslet: readonly number[] };
   /** Shown while the first bridge waits for startGateOpen. */

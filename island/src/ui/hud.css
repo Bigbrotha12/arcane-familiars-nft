@@ -1320,11 +1320,17 @@
   --ribbon-text: #1e1b4b;
   --ribbon-icon: #1e1b4b;
 }
-.banner-layer[data-tone='clear'] {
+.banner-layer[data-tone='clear'],
+.banner-layer[data-tone='victory'] {
   --ribbon-bg: #2dd4bf;
   --ribbon-bg-dark: #0d9488;
   --ribbon-text: #1e1b4b;
   --ribbon-icon: #1e1b4b;
+}
+/* On a low screen it would cover the freed guardian and the way that opens behind it. */
+.af-ui.is-touch .banner-layer[data-tone='victory'] {
+  top: auto;
+  bottom: 14px;
 }
 .banner-layer[data-tone='boss'] {
   --ribbon-bg: #2d2466;

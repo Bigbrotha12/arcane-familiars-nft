@@ -435,7 +435,7 @@ export function triggerReaction(
       }
     }
     if (game.boons.has('steamEngine')) {
-      healTeam(game, TUNING.boons.steamEngineHeal);
+      healTeam(game, TUNING.boons.steamEngineHeal * (game.stageDef.steamEngineMul ?? 1));
       game.boonProc('steamEngine');
     }
   } else if (kind === 'prism') {
@@ -781,7 +781,7 @@ export function triggerSteamAt(game: Game, x: number, z: number, radius: number,
     }
   }
   if (game.boons.has('steamEngine')) {
-    healTeam(game, TUNING.boons.steamEngineHeal);
+    healTeam(game, TUNING.boons.steamEngineHeal * (game.stageDef.steamEngineMul ?? 1));
     game.boonProc('steamEngine');
   }
   if (game.rule?.onReactionEnd) {

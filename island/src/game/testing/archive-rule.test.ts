@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Element, PlayableId } from '../../core/contracts.ts';
 import { ARCHIVE_DOOR, ARCHIVE_ISLETS, ARCHIVE_LECTERNS, ARCHIVE_PLATES } from '../../world/archive/layout.ts';
 import * as shared from '../archive/shared.ts';
+import { boonById, publicBoon } from '../boons.ts';
 import { damageEnemy, damageHero, triggerSteamAt } from '../combat.ts';
+import { STAGE_IDS } from '../save.ts';
+import { stageById } from '../stages/index.ts';
 import { FIXED_DT, HERO_ORDER, TUNING } from '../tuning.ts';
 import { mulberry32 } from '../util.ts';
 import type { ArchiveHarness } from './archive-rule-harness.ts';
@@ -30,13 +33,38 @@ function cast(h: ArchiveHarness, word: Element, strength = 1, blank = false): vo
   shared.castSpell(h.game, word, strength, center(h).x, center(h).z, blank);
 }
 
+describe('healing', () => {
+  it('is weaker down here, but never stops: a fifth for resting familiars and Steam Engine', () => {
+    const h = hall();
+    for (const hero of h.game.heroes) hero.hp = 50;
+    run(h, 4);
+    expect(h.game.heroes[1]!.hp).toBeCloseTo(50 + 4 * TUNING.benchedRegen * 0.2, 1);
+    for (const hero of h.game.heroes) hero.hp = 50;
+    h.game.giveBoon('steamEngine');
+    triggerSteamAt(h.game, center(h).x, center(h).z, 3);
+    for (const hero of h.game.heroes) expect(hero.hp).toBeCloseTo(52);
+    const { boonTexts } = h.game.stageDef;
+    expect(publicBoon(boonById('steamEngine')!, boonTexts).description).toBe(
+      'Steam Burst heals the whole team for 2 HP.'
+    );
+  });
+
+  it('is the same as ever on the other stages', () => {
+    for (const id of STAGE_IDS) {
+      if (id === 'archive') continue;
+      const def = stageById(id);
+      expect([def.benchRegenMul ?? 1, def.steamEngineMul ?? 1, def.boonTexts]).toEqual([1, 1, undefined]);
+    }
+  });
+});
+
 describe('words', () => {
   it('writes the element of the strike that set the reaction off', () => {
     const h = hall();
     const e = dummy(h, 3, 0);
     react(h, e, 'light');
     expect(words(h)).toEqual(['light']);
-    expect(h.game.events).toContainEqual({ type: 'word', element: 'light', x: e.x, z: e.z });
+    expect(h.game.events).toContainEqual({ type: 'word', element: 'light', x: e.x, z: e.z, source: 'reaction' });
   });
 
   it('takes one word per cast, however many enemies react', () => {
@@ -258,7 +286,7 @@ describe('spells', () => {
     expect(h.rule.spells).toHaveLength(0);
   });
 
-  it('Undertow rolls through the hall: 20 damage, wet, 3 m away, and 10 health for the living', () => {
+  it('Undertow rolls through the hall: 20 damage, wet, 3 m away, and 2 health for the living', () => {
     const h = hall();
     const near = dummy(h, 2, 0);
     const far = dummy(h, -11, 0);
@@ -266,7 +294,7 @@ describe('spells', () => {
     h.game.heroes[2]!.down = true;
     const x0 = near.x;
     cast(h, 'water');
-    expect(h.game.heroes.map((hero) => Math.round(hero.hp))).toEqual([60, 60, 50]);
+    expect(h.game.heroes.map((hero) => Math.round(hero.hp))).toEqual([52, 52, 50]);
     run(h, 0.2);
     expect(near.hp).toBe(980);
     expect(far.hp).toBe(1000);
@@ -501,12 +529,12 @@ describe('lecterns', () => {
     expect(h.rule.lecterns.every((l) => l.rest === 0)).toBe(true);
   });
 
-  it('rest 6 s in the hall of the Reader, or as long as he says', () => {
+  it('rest 12 s in the hall of the Reader, or as long as he says', () => {
     const h = hall(4);
     const boss = ARCHIVE_LECTERNS.find((l) => l.islet === 4)!;
     const view = h.rule.lecterns.find((l) => l.islet === 4)!;
     strike(h, true, h.game.beginCast(h.game.activeHero()), boss);
-    run(h, 5.9);
+    run(h, 11.9);
     expect(view.rest).toBeGreaterThan(0);
     run(h, 0.15);
     expect(view.rest).toBe(0);

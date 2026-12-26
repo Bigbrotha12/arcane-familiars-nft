@@ -26,9 +26,11 @@ const browser = await pw.chromium.launch({
 setTimeout(() => {
   console.log('TIMEOUT');
   process.exit(2);
-}, 85000).unref();
+}, 110000).unref();
 const errors = [];
-const stageLead = ['caves', 'ember', 'frost', 'forest'].includes(process.env.STAGE) ? `stage=${process.env.STAGE}` : '';
+const stageLead = ['caves', 'ember', 'frost', 'forest', 'archive'].includes(process.env.STAGE)
+  ? `stage=${process.env.STAGE}`
+  : '';
 const withStage = (q) => `index.html?${[stageLead, q].filter(Boolean).join('&')}`;
 const t0 = Date.now();
 async function part(run) {
@@ -103,7 +105,7 @@ const unlockFlow = async ({ page, id, snap, ok, state, start, seed }) => {
     __game.god(true);
     __game.timescale(8);
   });
-  await id('summary-play-again').waitFor({ state: 'visible', timeout: 70000 });
+  await id('summary-play-again').waitFor({ state: 'visible', timeout: 90000 });
   await page.waitForTimeout(1200);
   await snap('summary');
   s = await state();

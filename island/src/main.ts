@@ -7,6 +7,8 @@ import {
   CircleGeometry,
   CylinderGeometry,
   BoxGeometry,
+  PlaneGeometry,
+  SphereGeometry,
   TorusGeometry,
   BufferGeometry,
   Float32BufferAttribute,
@@ -14,6 +16,7 @@ import {
   ShaderMaterial,
   MeshStandardMaterial,
   MeshBasicMaterial,
+  MeshLambertMaterial,
   BackSide,
   DoubleSide,
   AdditiveBlending,
@@ -38,7 +41,7 @@ import type { InputFrame } from './game/entities.ts';
 import { FIXED_DT, HERO_ORDER, PLAYABLE_ORDER, PLAYABLES, TITLE_ORBIT_SPEED, TUNING } from './game/tuning.ts';
 import { isPlayableTeam, isStageId, loadSave } from './game/save.ts';
 import { isStageReleased, releasedNextStage, stageById } from './game/stages/index.ts';
-import { wrapAngle } from './game/util.ts';
+import { mulberry32, wrapAngle } from './game/util.ts';
 import { allyColor, allyHoverY } from './game/assist.ts';
 import { burstPool, getEmberRule, hardenPool } from './game/ember/shared.ts';
 import { getFrostRule } from './game/frost/shared.ts';
@@ -48,6 +51,8 @@ import { heroUnderground } from './game/caves/kits.ts';
 import { enemyUnderground } from './game/caves/enemies.ts';
 import { TitleScene, selectTitleArea } from './game/title-scene.ts';
 import { createTitleProps, type TitleProps } from './vfx/title-props.ts';
+import { TITLE_FRIEND_STAGES, createTitleFriends, type TitleFriends } from './game/title-friends.ts';
+import { FOREST_LANDMARKS } from './world/forest/layout.ts';
 
 const params = new URLSearchParams(location.search);
 const seedParam = params.get('seed');
@@ -351,6 +356,7 @@ let titleHeroReady = false;
 let titleScene: TitleScene | null = null;
 let titleProps: TitleProps | null = null;
 let titleActive = false;
+let titleFriends: TitleFriends | null = null;
 let titleViewW = 0;
 let titleViewH = 0;
 const titleAnimSeqs = [-1, -1, -1];
@@ -425,6 +431,7 @@ function leaveTitleScene(): void {
   if (!titleActive) return;
   titleActive = false;
   if (titleProps) titleProps.setVisible(false);
+  titleFriends?.hide();
   for (let i = 0; i < 3; i++) {
     const id = HERO_ORDER[i]!;
     const view = heroViews.get(id);
@@ -477,6 +484,14 @@ function updateTitleHeroes(realDt: number): void {
     }
   }
   titleScene.update(realDt);
+  if (!titleActive) {
+    const freed = TITLE_FRIEND_STAGES.filter((id) => save.stages[id]?.cleared);
+    if (freed.length > 0) {
+      titleFriends ??= createTitleFriends(stage.scene, stage.renderer);
+      titleFriends.setFreed(freed);
+    }
+  }
+  titleFriends?.update(titleScene.time, stage.camera, w, h, reduced);
   titleActive = true;
   let sleepMax = 0;
   let sleeperX = 0;
@@ -838,7 +853,10 @@ const STAGE_VIEW_FACTORIES: Record<StageId, (() => Promise<StageViewFactory | nu
     const mod = await import('./view/forest.ts');
     return (deps) => mod.createForestViews(deps);
   },
-  archive: null,
+  archive: async () => {
+    const mod = await import('./view/archive.ts');
+    return (deps) => mod.createArchiveViews(deps);
+  },
 };
 let stageViews: StageViews | null = null;
 let kitViews: StageViews | null = null;
@@ -1536,6 +1554,246 @@ function createLeafWay(): WayOnward {
   };
 }
 
+const ARCHIVE_GLOW_FRAG = /* glsl */ `
+precision highp float;
+uniform float uTime;
+uniform float uPart;
+varying vec2 vUv;
+void main() {
+  vec2 p = vec2((vUv.x - 0.5) * 2.1, vUv.y * 2.35);
+  // Straight below, round above: the shape of the arch.
+  float side = p.y < 1.15 ? abs(p.x) : length(vec2(p.x, p.y - 1.15));
+  float inside = 1.0 - smoothstep(0.98, 1.05, side);
+  float open = smoothstep(0.0, 0.55, uPart);
+  if (inside * open < 0.01) discard;
+  float ripple = 0.5 + 0.5 * sin(p.y * 7.0 + sin(p.x * 5.0 + uTime * 1.3) * 1.2 - uTime * 1.7);
+  vec3 col = mix(vec3(0.05, 0.42, 0.47), vec3(0.42, 0.95, 0.88), 0.35 + 0.4 * ripple);
+  col = mix(col, vec3(0.93, 1.0, 0.94), exp(-side * side * 4.0) * 0.45);
+  gl_FragColor = vec4(col, inside * open);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
+`;
+
+const ARCHIVE_SPILL_FRAG = /* glsl */ `
+precision highp float;
+uniform float uTime;
+uniform float uPart;
+varying vec2 vUv;
+void main() {
+  // vUv.y runs from the door outwards; the light widens as it goes.
+  float out01 = vUv.y;
+  float across = abs(vUv.x - 0.5) * 2.0;
+  float wide = mix(0.3, 0.95, out01);
+  float reach = smoothstep(0.15, 1.0, uPart);
+  float a = (1.0 - smoothstep(wide * 0.55, wide, across)) * (1.0 - smoothstep(reach * 0.35, reach, out01));
+  vec2 q = vec2((vUv.x - 0.5) * 9.0, out01 * 11.0);
+  float net = abs(sin(q.x * 1.3 + sin(q.y * 0.9 + uTime * 0.8) * 1.4)) * abs(sin(q.y * 1.1 - uTime * 0.6 + sin(q.x * 0.8) * 1.3));
+  a *= 0.4 + 0.5 * smoothstep(0.35, 0.95, net);
+  if (a < 0.004) discard;
+  gl_FragColor = vec4(vec3(0.3, 0.92, 0.86) * a, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
+`;
+
+const ARCHIVE_PAGE_VERT = /* glsl */ `
+uniform float uTime;
+uniform float uPixels;
+uniform float uPart;
+attribute float aPhase;
+attribute float aSize;
+varying float vFade;
+varying float vSpin;
+varying float vPage;
+void main() {
+  float life = fract(uTime * (0.11 + 0.05 * fract(aPhase * 7.3)) + aPhase);
+  vec3 p = position;
+  p.z += life * 6.5;
+  p.x *= 1.0 + life * 2.1;
+  p.x += sin(uTime * 0.9 + aPhase * 40.0) * 0.25;
+  p.y += life * 2.4 + sin(uTime * 1.3 + aPhase * 23.0) * 0.18;
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mv;
+  vFade = smoothstep(0.0, 0.12, life) * (1.0 - smoothstep(0.6, 1.0, life)) * smoothstep(0.35, 0.8, uPart);
+  vSpin = uTime * (0.8 + fract(aPhase * 3.7)) + aPhase * 6.283;
+  vPage = step(0.62, fract(aPhase * 13.7));
+  gl_PointSize = aSize * mix(0.55, 1.2, vPage) * (uPixels / max(1.0, -mv.z));
+}
+`;
+
+const ARCHIVE_PAGE_FRAG = /* glsl */ `
+precision highp float;
+varying float vFade;
+varying float vSpin;
+varying float vPage;
+void main() {
+  if (vFade < 0.02) discard;
+  vec2 c = gl_PointCoord - 0.5;
+  float r = length(c);
+  if (vPage < 0.5) {
+    // A bubble: a bright rim and one highlight.
+    float rim = smoothstep(0.3, 0.42, r) * (1.0 - smoothstep(0.44, 0.49, r));
+    float dot_ = 1.0 - smoothstep(0.05, 0.09, length(c + vec2(0.14, 0.16)));
+    float a = max(rim * 0.85, dot_) * vFade;
+    if (a < 0.02) discard;
+    gl_FragColor = vec4(0.78, 1.0, 0.97, a);
+  } else {
+    float s = sin(vSpin);
+    float k = cos(vSpin);
+    vec2 q = mat2(k, -s, s, k) * c;
+    q.x /= 0.4 + 0.6 * abs(cos(vSpin * 0.7));
+    if (abs(q.x) > 0.27 || abs(q.y) > 0.36) discard;
+    float line = step(0.5, fract(q.y * 11.0)) * step(abs(q.x), 0.19) * 0.28;
+    gl_FragColor = vec4(mix(vec3(0.99, 0.95, 0.84), vec3(0.3, 0.42, 0.5), line), vFade);
+  }
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
+`;
+
+const ARCHIVE_PAGE_COUNT = 46;
+
+/** The Moonthief's way down to the Sunken Archive: the carved door under the roots opens and turquoise light falls out. */
+function createArchiveDoor(): WayOnward {
+  const spot = FOREST_LANDMARKS.archiveDoor;
+  const group = new Group();
+  group.name = 'archive_door_way';
+  group.visible = false;
+  stage.scene.add(group);
+  const uTime = { value: 0 };
+  const uPart = { value: 0 };
+  const uPixels = { value: 1 };
+  const kept: { dispose(): void }[] = [];
+  const keep = <T extends { dispose(): void }>(thing: T): T => {
+    kept.push(thing);
+    return thing;
+  };
+
+  // It hangs just in front of the closed door that is part of the landmark.
+  const glow = new Mesh(
+    keep(new PlaneGeometry(2.1, 2.35)),
+    keep(
+      new ShaderMaterial({
+        uniforms: { uTime, uPart },
+        vertexShader: WARM_GLOW_VERT,
+        fragmentShader: ARCHIVE_GLOW_FRAG,
+        transparent: true,
+        depthWrite: false,
+      })
+    )
+  );
+  glow.position.set(0, 1.12, -0.74);
+  glow.renderOrder = 3;
+  group.add(glow);
+
+  const spillGeo = keep(new PlaneGeometry(9, 10));
+  spillGeo.rotateX(-Math.PI / 2);
+  const spill = new Mesh(
+    spillGeo,
+    keep(
+      new ShaderMaterial({
+        uniforms: { uTime, uPart },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() {
+            vUv = vec2(uv.x, 1.0 - uv.y);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: ARCHIVE_SPILL_FRAG,
+        transparent: true,
+        depthWrite: false,
+        blending: AdditiveBlending,
+      })
+    )
+  );
+  spill.position.set(0, 0.1, 4.4);
+  spill.renderOrder = 3;
+  group.add(spill);
+
+  const leafGeo = keep(new BoxGeometry(1, 1.95, 0.1));
+  const wood = keep(new MeshLambertMaterial({ color: 0x5a4b66 }));
+  const brass = keep(new MeshLambertMaterial({ color: 0xe8c27a, emissive: 0x6b4a18 }));
+  const knobGeo = keep(new SphereGeometry(0.08, 10, 8));
+  const hinges = [-1, 1].map((side) => {
+    const hinge = new Group();
+    hinge.position.set(side * 1.02, 0.99, -0.7);
+    const leaf = new Mesh(leafGeo, wood);
+    leaf.position.x = -side * 0.5;
+    leaf.castShadow = true;
+    const knob = new Mesh(knobGeo, brass);
+    knob.position.set(-side * 0.84, 0, 0.09);
+    hinge.add(leaf, knob);
+    group.add(hinge);
+    return { hinge, side };
+  });
+
+  const positions = new Float32Array(ARCHIVE_PAGE_COUNT * 3);
+  const sizes = new Float32Array(ARCHIVE_PAGE_COUNT);
+  const phases = new Float32Array(ARCHIVE_PAGE_COUNT);
+  const rand = mulberry32(0x3a7c21d5);
+  for (let i = 0; i < ARCHIVE_PAGE_COUNT; i++) {
+    positions[i * 3] = (rand() - 0.5) * 1.6;
+    positions[i * 3 + 1] = 0.4 + rand() * 1.2;
+    positions[i * 3 + 2] = -0.5;
+    sizes[i] = 9 + rand() * 8;
+    phases[i] = rand();
+  }
+  const pageGeo = keep(new BufferGeometry());
+  pageGeo.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  pageGeo.setAttribute('aSize', new Float32BufferAttribute(sizes, 1));
+  pageGeo.setAttribute('aPhase', new Float32BufferAttribute(phases, 1));
+  const pages = new Points(
+    pageGeo,
+    keep(
+      new ShaderMaterial({
+        uniforms: { uTime, uPart, uPixels },
+        vertexShader: ARCHIVE_PAGE_VERT,
+        fragmentShader: ARCHIVE_PAGE_FRAG,
+        transparent: true,
+        depthWrite: false,
+      })
+    )
+  );
+  pages.renderOrder = 5;
+  pages.frustumCulled = false;
+  group.add(pages);
+
+  let elapsed = 0;
+  let disposed = false;
+  return {
+    open(): void {
+      if (disposed) return;
+      group.position.set(spot.x, world.heightAt(spot.x, spot.z), spot.z);
+      group.rotation.y = Math.PI / 2 - spot.angle;
+      group.visible = true;
+      elapsed = 0;
+      uTime.value = 0;
+      uPart.value = 0;
+      uPixels.value = stage.renderer.domElement.height * 0.032;
+    },
+    update(dt: number): void {
+      if (disposed || !group.visible) return;
+      elapsed += Math.min(0.1, Math.max(0, Number.isFinite(dt) ? dt : 0));
+      uTime.value = elapsed;
+      const part = Math.min(1, elapsed / 2.4);
+      uPart.value = part;
+      const swing = part * part * (3 - 2 * part) * 1.5;
+      for (const { hinge, side } of hinges) hinge.rotation.y = side * swing;
+    },
+    hide(): void {
+      group.visible = false;
+    },
+    dispose(): void {
+      if (disposed) return;
+      disposed = true;
+      stage.scene.remove(group);
+      for (const thing of kept) thing.dispose();
+    },
+  };
+}
+
 function disposeStageViews(): void {
   stageViews?.dispose();
   stageViews = null;
@@ -1590,6 +1848,7 @@ async function warmShaders(): Promise<void> {
 const WAYS_ONWARD: Partial<Record<StageId, () => WayOnward>> = {
   frost: createColdWay,
   forest: createLeafWay,
+  archive: createArchiveDoor,
 };
 
 /** What familiars make, in every stage, and the way down in the meadow. */

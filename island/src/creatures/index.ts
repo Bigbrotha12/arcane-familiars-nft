@@ -112,6 +112,9 @@ export const SCULPTED_CREATURES: readonly CreatureId[] = [
   'duskpaw',
   'lunadust',
   'briarfang',
+  'quillcoil',
+  'glyphstone',
+  'foldwing',
 ];
 
 const details = new Map<CreatureId, DetailedModel>();

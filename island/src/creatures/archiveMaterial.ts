@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { bindState, FOG_UNIFORMS, LIGHT_UNIFORMS, NOISE_GLSL } from './material.ts';
+import { bindState, FOG_UNIFORMS, LIGHT_UNIFORMS, NOISE_GLSL, SCREEN_DOOR_GLSL } from './material.ts';
 
 const SKIN_VERTEX = /* glsl */ `
 #include <common>
@@ -39,6 +39,8 @@ varying vec2 vUv;
 varying vec3 vLocal;
 varying vec3 vNormalW;
 ${NOISE_GLSL}
+uniform float uSeen;
+${SCREEN_DOOR_GLSL}
 float hashI(int x, int y) {
   uint n = uint(x) * 1597334677u ^ uint(y) * 3812015801u;
   n = (n ^ (n >> 15)) * 2246822519u;
@@ -55,6 +57,7 @@ float glyph(vec2 p, int seed) {
   return max(stem * in1, max(slant * step(0.22, p.x) * step(p.x, 0.86), second * step(0.5, hashI(seed, 9)) * step(p.y, 0.94) * step(mix(0.06, 0.45, h), p.y)));
 }
 void main() {
+  if (screenDoor(uSeen)) discard;
   // Shut away, the pages are only the block between the covers.
   if (uShut > 0.85) discard;
   if (uDissolve > 0.001 && fbm3(vLocal * 5.2 + 1.7) < uDissolve * 1.02) discard;
@@ -110,6 +113,7 @@ export function createPageMaterial(): THREE.ShaderMaterial {
       uInk: { value: 0 },
       uFlash: { value: 0 },
       uDissolve: { value: 0 },
+      uSeen: { value: 1 },
       uTime: { value: 0 },
       uSunColor: LIGHT_UNIFORMS.uSunColor,
       uFaceMul: LIGHT_UNIFORMS.uFaceMul,
@@ -142,8 +146,11 @@ uniform float uTime;
 varying vec2 vUv;
 varying vec3 vLocal;
 varying vec3 vNormalW;
+uniform float uSeen;
 ${NOISE_GLSL}
+${SCREEN_DOOR_GLSL}
 void main() {
+  if (screenDoor(uSeen)) discard;
   if (uDissolve > 0.001 && fbm3(vLocal * 5.2 + 1.7) < uDissolve * 1.02) discard;
   vec2 p = vUv * 2.0 - 1.0;
   float r = length(p);
@@ -190,6 +197,7 @@ export function createLidMaterial(): THREE.ShaderMaterial {
       uOpen: { value: 0 },
       uFlash: { value: 0 },
       uDissolve: { value: 0 },
+      uSeen: { value: 1 },
       uTime: { value: 0 },
       ...FOG_UNIFORMS(),
     },

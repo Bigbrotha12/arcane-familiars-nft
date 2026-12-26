@@ -7,14 +7,14 @@ import { NOISE_TEXTURE_UNIFORM, valueNoiseGLSL } from '../world/noiseTexture.ts'
  */
 
 const TAU = Math.PI * 2;
-const NOISE = valueNoiseGLSL('fxNoise', 'fxFbm');
+export const NOISE = valueNoiseGLSL('fxNoise', 'fxFbm');
 
-const OUTPUT = /* glsl */ `
+export const OUTPUT = /* glsl */ `
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 `;
 
-const HASH = /* glsl */ `
+export const HASH = /* glsl */ `
 float cellHash(ivec2 c) {
   uvec2 q = uvec2(c) * uvec2(1597334677u, 3812015801u);
   uint n = (q.x ^ q.y) * 1597334677u;
@@ -25,14 +25,14 @@ float cellHash(ivec2 c) {
 }
 `;
 
-function flatQuad(): THREE.BufferGeometry {
+export function flatQuad(): THREE.BufferGeometry {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 1, 1, 0, 1, 1, 0, -1, -1, 0, -1], 3));
   geo.setIndex([0, 1, 2, 0, 2, 3]);
   return geo;
 }
 
-function uprightQuad(): THREE.BufferGeometry {
+export function uprightQuad(): THREE.BufferGeometry {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
   geo.setIndex([0, 1, 2, 0, 2, 3]);
@@ -42,7 +42,7 @@ function uprightQuad(): THREE.BufferGeometry {
 type Uniforms = Record<string, THREE.IUniform>;
 
 /** One instanced draw whose instances are vec4s written from scratch every frame. */
-class FramePool {
+export class FramePool {
   readonly mesh: THREE.Mesh;
   protected readonly data: Float32Array[] = [];
   protected readonly capacity: number;

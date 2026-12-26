@@ -1,6 +1,7 @@
 import guardian from '@/assets/landing/skybound/guardian.webp';
 import moonthief from '@/assets/landing/skybound/moonthief.webp';
 import queen from '@/assets/landing/skybound/queen.webp';
+import reader from '@/assets/landing/skybound/reader.webp';
 import titan from '@/assets/landing/skybound/titan.webp';
 import warden from '@/assets/landing/skybound/warden.webp';
 import { ISLET_PATH, JOURNEY_STEPS } from './skyboundData';
@@ -159,6 +160,33 @@ function Journey(): JSX.Element {
             <img
               src={moonthief}
               alt="The Moonthief, a tall masked spirit with the moon between its horns, behind Cinder Kit, who is stepping into a pool of shade"
+              width={1280}
+              height={720}
+              loading="lazy"
+              decoding="async"
+              className="w-full rounded-lg border border-border shadow-card-hover"
+            />
+          </div>
+        </div>
+
+        <div className="mt-3xl grid items-center gap-2xl lg:grid-cols-12 lg:gap-xl">
+          <div className="lg:order-last lg:col-span-6">
+            <h2 className="font-display text-[2rem] font-semibold leading-tight text-text-primary">
+              At the very bottom, the Sunken Archive keeps the story.
+            </h2>
+            <p className="mt-md max-w-[52ch] font-body text-base leading-relaxed text-text-secondary">
+              Every element reaction writes a word on your page. Three words make a spell, and the last word decides
+              which one.
+            </p>
+            <p className="mt-md max-w-[52ch] font-body text-base leading-relaxed text-text-secondary">
+              Quillcoil, Glyphstone and Foldwing keep the shelves. The Reader fell asleep one line before the end, and
+              what he reads comes true. Every word you write strikes out one of his.
+            </p>
+          </div>
+          <div className="lg:col-span-6">
+            <img
+              src={reader}
+              alt="The Reader, a sleeping giant in a blue hooded robe, reads three glowing words from his book in front of Cinder Kit"
               width={1280}
               height={720}
               loading="lazy"

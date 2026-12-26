@@ -23,7 +23,7 @@ export interface PaperChapter {
   beats: readonly PaperBeat[];
 }
 
-const DAMAGE = 20;
+const DAMAGE = 30;
 const NOWHERE = { x: 0, z: 0, dir: 0 };
 
 const root = (at: number): PaperBeat => ({

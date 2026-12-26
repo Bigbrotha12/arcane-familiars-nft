@@ -214,7 +214,7 @@ class ArchiveRuleImpl implements ArchiveRule {
     const place = this.pageSys.write(word, castId, wx, wz, source === 'lectern');
     if (place < 0) return false;
     game.audio.play('wordWrite', { x: wx, z: wz, gain: 0.8, pitch: 1, variant: place });
-    game.events.push({ type: 'word', element: word, x: wx, z: wz });
+    game.events.push({ type: 'word', element: word, x: wx, z: wz, source });
     for (const listener of Array.from(this.wordListeners)) listener(game, word, source);
     return true;
   }

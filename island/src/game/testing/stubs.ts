@@ -632,7 +632,7 @@ export function createStubUi(): StubUi {
       ui.friendChoices.push(wilds);
       return Promise.resolve(ui.friendPick ? ui.friendPick(wilds) : '');
     },
-    banner(title: string, subtitle: string, tone: 'arena' | 'clear' | 'boss' | 'tame'): void {
+    banner(title: string, subtitle: string, tone: 'arena' | 'clear' | 'victory' | 'boss' | 'tame'): void {
       ui.banners.push({ title, subtitle, tone });
     },
     hint(text: string | null): void {

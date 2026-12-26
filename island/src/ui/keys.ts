@@ -75,7 +75,7 @@ const AUTO: KeyLayout = {
   },
   texts: {
     ...KEYBOARD_TEXTS,
-    controlsNote: 'Auto-aim: your familiar faces where you move — no mouse needed. Change it in the pause menu.',
+    controlsNote: 'Auto-aim: your familiar faces where you move, no mouse needed. Change it in the pause menu.',
     aimGuide: 'Aim is set to Auto: your familiar faces where you move and attacks lock onto the nearest foe.',
     tamePrompt: 'Hold F to tame',
     lessonMove: 'Use WASD or the arrow keys to reach the glowing markers. Familiars face where they move.',
@@ -86,7 +86,7 @@ const AUTO: KeyLayout = {
     lessonSwap:
       'Press I or Tab for your next familiar, or 1 2 3 to pick one. The two dots above a portrait are that familiar’s abilities: bright is ready, dark is recharging.',
     lessonDodge:
-      'Pink shapes on the ground show where an attack will land. Press Space to dash through it — you are briefly untouchable. Fast familiars get their dodge back sooner.',
+      'Pink shapes on the ground show where an attack will land. Press Space to dash through it: you are briefly untouchable. Fast familiars get their dodge back sooner.',
     lessonReact:
       'Hits leave an element on the enemy. Swap to a different familiar to set it off. The gem over the bar shows the element left.',
     lessonTame:
@@ -142,7 +142,7 @@ const MOUSE: KeyLayout = {
     lessonSwap:
       'Press Tab for your next familiar, or 1 2 3 to pick one. The two dots above a portrait are that familiar’s abilities: bright is ready, dark is recharging.',
     lessonDodge:
-      'Pink shapes on the ground show where an attack will land. Press Space to dash through it — you are briefly untouchable. Fast familiars get their dodge back sooner.',
+      'Pink shapes on the ground show where an attack will land. Press Space to dash through it: you are briefly untouchable. Fast familiars get their dodge back sooner.',
     lessonReact:
       'Hits leave an element on the enemy. Swap to a different familiar to set it off. The gem over the bar shows the element left.',
     lessonTame:
@@ -188,7 +188,7 @@ const TOUCH: KeyLayout = {
     lessonSwap:
       'Tap a portrait to swap to that familiar. The two dots above a portrait are that familiar’s abilities: bright is ready, dark is recharging.',
     lessonDodge:
-      'Pink shapes on the ground show where an attack will land. Tap Dodge to dash through it — you are briefly untouchable. Fast familiars get their dodge back sooner.',
+      'Pink shapes on the ground show where an attack will land. Tap Dodge to dash through it: you are briefly untouchable. Fast familiars get their dodge back sooner.',
     lessonReact:
       'Hits leave an element on the enemy. Tap a different familiar to set it off. The gem over the bar shows the element left.',
     lessonTame:

@@ -9,6 +9,8 @@ import { MOONTHIEF_TUNING } from '../game/forest/tuning-enemies.ts';
 import { CURIO_PROMPTS as FOREST_CURIOS, RULE_TUNING as FOREST } from '../game/forest/tuning-rule.ts';
 import { READER_TUNING } from '../game/archive/tuning-enemies.ts';
 import { CURIO_PROMPTS as ARCHIVE_CURIOS, RULE_TUNING as ARCHIVE } from '../game/archive/tuning-rule.ts';
+import { wordDue } from '../game/archive/reader.ts';
+import { ARCHIVE as ARCHIVE_STAGE } from '../game/stages/archive.ts';
 import type { StageDef } from '../game/stages/types.ts';
 import { TUNING } from '../game/tuning.ts';
 import { AFFINITY_FACTOR, STAGE_AFFINITY } from '../core/affinity.ts';
@@ -22,6 +24,8 @@ const Q = QUEEN_TUNING;
 const G = TITAN_TUNING;
 const M = MOONTHIEF_TUNING;
 const R = READER_TUNING;
+
+const restingHeal = (def: StageDef): number => Number(say(TUNING.benchedRegen * (def.benchRegenMul ?? 1)));
 
 const more = (factor: number): number => percent(factor - 1);
 
@@ -322,6 +326,14 @@ export const PLACE_NOTES: Record<StageId, Notes> = {
             `${ARCHIVE.spell.illumination.targets} enemies`
           ),
           fact('Deep Root', ARCHIVE.spell.deepRoot.damage, 'damage', `roots for ${say(ARCHIVE.spell.deepRoot.root)} s`),
+        ],
+      },
+      {
+        title: 'Cold water',
+        text: 'It is cold down here: resting familiars heal slowly, and Steam Engine warms them only a little. Crystals and the reading nook help as much as ever.',
+        facts: [
+          fact('Resting familiars', restingHeal(ARCHIVE_STAGE), 'health', 'every second'),
+          fact('Steam Engine', TUNING.boons.steamEngineHeal * (ARCHIVE_STAGE.steamEngineMul ?? 1), 'health'),
         ],
       },
       {
@@ -647,32 +659,39 @@ export const GUARDIANS: Record<StageId, GuardianNotes> = {
     intro:
       'A giant in a midnight-blue robe with a book as large as a door. He is asleep, and he reads in his sleep. Everything he reads comes true.',
     health: R.hp,
-    weakness: `Every ${say(R.reading.interval)} s ${R.reading.words} words appear above his book. Every word you write strikes out one of his. Strike them all and he loses his place: stunned for ${say(R.lost.stun)} s, and ${more(R.lost.bonusFactor)}% more damage for ${say(R.lost.bonusTime)} s.`,
+    weakness: `Every ${say(R.reading.interval)} s ${R.reading.words} words appear above his book. Every word you write strikes out one of his. Strike them all and he loses his place: stunned for ${say(R.lost.stun)} s, and ${more(R.lost.bonusFactor)}% more damage for ${say(R.lost.bonusTime)} s. A spell of three equal words also tears ${percent(R.chant.frac)}% of his health out of the book, or ${percent(R.chant.alone)}% if your whole team has the same element.`,
     phases: [
       phase(
         R.phase2At,
-        `He turns to older stories, and the guardians you freed step out of the pages. ${R.foldwings.count} Foldwings join in.`
+        `He turns to older stories, and the guardians you freed step out of the pages. ${R.foldwings.count} Foldwings join in. From now on the tide rises when he reads. If your whole team has the same element, it does so from the start.`
       ),
       phase(
         R.phase3At,
-        `He reads ${R.reading.phase3Words} words every ${say(R.reading.phase3Interval)} s. When he loses his place now, the guardians you freed answer for you.`
+        `He reads ${R.reading.phase3Words} words every ${say(R.reading.phase3Interval)} s, two at a time, and tells two old chapters in between. ${R.foldwings.phase3Count} more Foldwings come. When he loses his place now, the guardians you freed answer for you.`
       ),
     ],
     attacks: [
       {
         id: 'reading',
         name: 'The reading',
-        looks: `Words appear above the book. The first comes true after ${say(R.reading.wordTime)} s, then one every ${say(R.reading.wordTime)} s.`,
+        looks: `Words appear above the book. The first comes true after ${say(wordDue(1, 0))} s, then one every ${say(wordDue(1, 1) - wordDue(1, 0))} s. In the last phase they come in pairs, the second word ${say(wordDue(3, 1) - wordDue(3, 0))} s after the first.`,
         answer: 'Set off combos, or touch a lectern with an ability. The next unread word is struck out first.',
-        facts: [fact('Between two words', R.reading.wordTime, 's')],
+        facts: [
+          fact('Between two words', R.reading.wordTime, 's'),
+          fact('Within a pair', R.reading.pairGap, 's', 'last phase'),
+        ],
         diagram: null,
       },
       {
         id: 'oldChapter',
         name: 'Old chapters',
         looks: 'A great paper figure of a guardian you know rises beside him.',
-        answer: 'It strikes once, just as it did then. You have dodged it before.',
-        facts: [fact('Into each round', R.oldChapter.at, 's')],
+        answer:
+          'Each strikes once, just as it did then, and you have dodged them all before. In the last phase he tells two in every round.',
+        facts: [
+          fact('Into each round', R.oldChapter.at, 's'),
+          fact('The second one', R.oldChapter.again, 's', 'last phase'),
+        ],
         diagram: null,
       },
     ],

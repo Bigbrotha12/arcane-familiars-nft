@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { bindState, CAUSTIC_GLSL, FOG_UNIFORMS, LIGHT_UNIFORMS, NOISE_GLSL } from './material.ts';
+import { bindState, CAUSTIC_GLSL, FOG_UNIFORMS, LIGHT_UNIFORMS, NOISE_GLSL, SCREEN_DOOR_GLSL } from './material.ts';
 
 /** Vertices of a skinned card: `glow` ignores the light, `grow` opens with the flowers. */
 const CARD_VERTEX = /* glsl */ `
@@ -65,7 +65,10 @@ varying vec2 vUv;
 varying float vGlow;
 ${NOISE_GLSL}
 ${CAUSTIC_GLSL}
+uniform float uSeen;
+${SCREEN_DOOR_GLSL}
 void main() {
+  if (screenDoor(uSeen)) discard;
   vec4 tex = vUv.x < -0.5 ? vec4(1.0) : texture2D(uMap, vUv);
   if (tex.a < 0.5) discard;
   if (uDissolve > 0.001 && fbm3(vLocal * 5.2 + 1.7) < uDissolve * 1.02) discard;
@@ -135,6 +138,7 @@ export function createCardMaterial(opts: CardMaterialOpts): THREE.ShaderMaterial
       uWither: { value: opts.wither ? 1 : 0 },
       uMask: { value: opts.mask ? 1 : 0 },
       uDissolve: { value: 0 },
+      uSeen: { value: 1 },
       uDouble: { value: 0 },
       uFlowers: { value: 0 },
       uTime: { value: 0 },
@@ -278,7 +282,7 @@ export function createHaloMaterial(color: number, opacity: number, moon: boolean
     blendDstAlpha: THREE.OneFactor,
   });
   bindState(mat, (u, st) => {
-    const fade = Math.max(0, 1 - st.dissolve * 1.4) * (1 - st.double);
+    const fade = Math.max(0, 1 - st.dissolve * 1.4) * (1 - st.double) * st.seen;
     u.uPower.value = moon ? fade * st.moon * (0.8 + st.gaze * 0.9) : fade * (1 - st.blight * 0.6);
     u.uTime.value = st.time;
   });
@@ -329,7 +333,7 @@ export function createMistMaterial(calmHex = 0x8fa6c4, sickHex = 0x3a3466): THRE
   });
   bindState(mat, (u, st) => {
     (u.uColor.value as THREE.Color).copy(calm).lerp(sick, Math.max(st.blight, st.double, st.readerInk));
-    u.uFade.value = 0.62 * Math.max(0, 1 - st.dissolve * 1.4);
+    u.uFade.value = 0.62 * Math.max(0, 1 - st.dissolve * 1.4) * st.seen;
     u.uTime.value = st.time;
   });
   return mat;

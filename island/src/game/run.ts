@@ -1,8 +1,10 @@
 import { STAGE_AFFINITY } from '../core/affinity.ts';
 import { Vector3 } from 'three';
 import type {
+  BossId,
   AudioSystem,
   Boon,
+  Element,
   HudState,
   PlayableId,
   Rarity,
@@ -25,6 +27,7 @@ import { createInputFrame } from './entities.ts';
 import { createBot, botThink, pickBotBoon } from './bot.ts';
 import type { BotState } from './bot.ts';
 import {
+  STAGE_IDS,
   addTamed,
   discoverCombo,
   isPlayableTeam,
@@ -38,7 +41,7 @@ import {
   writeSave,
 } from './save.ts';
 import type { SaveData } from './save.ts';
-import { ABILITY_DEFS } from './abilities.ts';
+import { ABILITY_DEFS, rewriteSource } from './abilities.ts';
 import { publicBoon, rollBoonChoices } from './boons.ts';
 import { damp, mulberry32 } from './util.ts';
 import { healHero } from './combat.ts';
@@ -59,6 +62,10 @@ import { moonthiefTimers } from './forest/moonthief.ts';
 import type { MoonthiefBoss } from './forest/moonthief.ts';
 import { MOONTHIEF_TUNING } from './forest/tuning-enemies.ts';
 import { heroLost, huntsHero } from './senses.ts';
+import { FOREST_LANDMARKS } from '../world/forest/layout.ts';
+import { getArchiveRule, tideLevel } from './archive/shared.ts';
+import { readerHud } from './archive/reader.ts';
+import type { ReaderBoss } from './archive/reader.ts';
 
 export type RunMode = 'title' | 'playing' | 'transition' | 'story' | 'paused' | 'ending' | 'summary';
 
@@ -66,11 +73,21 @@ const LOAD_FAIL_HINT = 'Could not load the next place. Check your connection and
 export const BOSS_DRINK_HINT = 'Cool the pool before he drinks';
 export const BOSS_CROWN_HINT = 'Slide her ice into her crown';
 export const BOSS_MOON_HINT = 'Hide from the light, then strike him';
+export const BOSS_WORDS_HINT = 'Your words strike out his';
+export const PAGE_HINTS = [
+  'Swap to react: a reaction writes a word',
+  'Three words cast a spell',
+  'The last word decides which',
+] as const;
+export const LECTERN_HINT = 'An ability on a lectern writes a word too';
 export const SHADE_HINTS = [
   'Combine two elements: shade opens',
   'Step into the shade: they lose you',
   'Wait for the eyes, then strike',
 ] as const;
+/** Seconds. */
+const HINT_READ_TIME = 3.5;
+const LAST_LINE_TIME = 2.4;
 /** An ambush at least this strong shows the player has waited for the eyes. */
 const PATIENT_AMBUSH = 0.8;
 const ECHO_HINT_RANGE = 1.8;
@@ -128,13 +145,14 @@ type HudStateExt = Omit<HudState, 'boss' | 'enemies'> & { boss: HudBossExt | nul
 interface HudHeroObj {
   id: PlayableId;
   name: string;
-  element: import('../core/contracts.ts').Element;
+  element: Element;
   hp: number;
   maxHp: number;
   active: boolean;
   down: boolean;
   cooldowns: { q: number; e: number; swap: number };
   cooldownSeconds: { q: number; e: number; swap: number };
+  rewrite: { icon: string; name: string } | null;
 }
 
 /** Kept with the seen story cards. */
@@ -142,6 +160,14 @@ const DOTS_TIP = 'tip:ability-dots';
 const GAZE_TIP = 'tip:forest-gaze';
 const AFFINITY_TIP = 'tip:affinity-';
 const REPLACE_TIP = 'tip:friend-replaced';
+/** Kept there too, once the pictures at the end of the journey have been watched. */
+export const ENDING_SEEN = 'ending';
+
+/** What the UI offers beyond the shared contract. */
+type EndingUi = UiSystem & {
+  showEnding?: (canSkip?: boolean) => Promise<void>;
+  setEndingReplay?: (play: (() => Promise<void>) | null) => void;
+};
 
 export class RunFlow {
   mode: RunMode = 'title';
@@ -235,6 +261,9 @@ export class RunFlow {
   private runTutorial = false;
   private storyTime = 0;
   private endingStoryDone = true;
+  private keptFriend: WildId | null = null;
+  /** Seconds until the Reader shuts his book, or below 0. */
+  private bookT = -1;
   private curioQueue: { choices: number; rarity?: Rarity }[] = [];
   private curioResumeMode: RunMode | null = null;
   private arenaBoonBusy = false;
@@ -253,6 +282,11 @@ export class RunFlow {
   private bossCrownHintDone = false;
   private bossCrownHintSeen = false;
   private bossCrownHintT = 0;
+  private pageSteps = PAGE_HINTS.map((text) => ({ text, done: false }));
+  private lecternSteps = [{ text: LECTERN_HINT, done: false }, ...this.pageSteps];
+  private firstSpell: Element | null = null;
+  private wordStruck = false;
+  private shownChapter: BossId | null = null;
   private shadeSteps = SHADE_HINTS.map((text) => ({ text, done: false }));
   private moonKnocked = false;
 
@@ -272,6 +306,7 @@ export class RunFlow {
       down: false,
       cooldowns: { q: 0, e: 0, swap: 0 },
       cooldownSeconds: { q: 0, e: 0, swap: 0 },
+      rewrite: null,
     }));
     this.hud = {
       heroes: this.hudHeroes as unknown as HudState['heroes'],
@@ -589,6 +624,8 @@ export class RunFlow {
     let current: StageId = parseStageId(save.lastStage);
     if (!isStageReleased(current) || !isStageUnlocked(save, current)) current = 'meadow';
     if (!this.hasStageChoice()) return current;
+    const allFree = STAGE_IDS.every((id) => save.stages[id]?.cleared);
+    (ui as EndingUi).setEndingReplay?.(allFree ? () => this.replayEnding() : null);
     const res = await this.guard(ui.showStageMap(this.stageCards(), current));
     if (!res.ok || this.gen !== gen) return undefined;
     const value = res.value;
@@ -777,6 +814,10 @@ export class RunFlow {
     this.bossCrownHintSeen = false;
     this.bossCrownHintT = 0;
     for (const step of this.shadeSteps) step.done = false;
+    for (const step of this.lecternSteps) step.done = false;
+    this.firstSpell = null;
+    this.wordStruck = false;
+    this.shownChapter = null;
     this.moonKnocked = false;
     this.resetSteps();
     this.postFade = null;
@@ -934,6 +975,11 @@ export class RunFlow {
         }
       } else if (ev.type === 'curioBoon') {
         this.curioQueue.push({ choices: Math.max(0, Math.floor(ev.choices ?? 2)), rarity: ev.rarity });
+      } else if (ev.type === 'word') {
+        this.pageSteps[0]!.done = true;
+        if (ev.source === 'lectern') this.lecternSteps[0]!.done = true;
+      } else if (ev.type === 'spell') {
+        this.onSpell(ev.element ?? null);
       } else if (ev.type === 'sweep') {
         (this.deps.ui as unknown as { sweepFlash?: () => void }).sweepFlash?.();
       } else if (ev.type === 'arenaCleared') {
@@ -1027,7 +1073,9 @@ export class RunFlow {
         this.boonRng,
         TUNING.boons.offerCount,
         this.team,
-        this.stageDef.boons
+        this.stageDef.boons,
+        undefined,
+        this.stageDef.boonTexts
       );
       if (choices.length > 0) {
         if (this.autopilot) {
@@ -1085,7 +1133,8 @@ export class RunFlow {
       world.setBarrier(null);
       for (let i = 0; i < 5; i++) world.setIsletBloom(i, 1);
       audio.play('arenaClear', { gain: 0.7 });
-      ui.banner(this.stageDef.text.victoryTitle, this.stageDef.text.victorySub, 'clear');
+      this.keepFriend(game);
+      ui.banner(this.stageDef.text.victoryTitle, this.stageDef.text.victorySub, 'victory');
       const key = `${this.stageDef.id}:freed`;
       const showStory =
         this.stageDef.story.freed.length > 0 &&
@@ -1094,8 +1143,10 @@ export class RunFlow {
       if (showStory) {
         this.endingStoryDone = false;
         ui.showHud(false);
+        // He reads his last line awake before he shuts the book.
+        if (game.boss?.wild === 'reader') (game.boss as ReaderBoss).book01 = 0;
         void this.playFreedStory(game, this.gen, this.stageDef);
-      }
+      } else this.shutBook(game);
     } else {
       world.setBarrier(null);
       ui.banner(this.stageDef.text.defeatTitle, this.stageDef.text.defeatSub, 'boss');
@@ -1105,6 +1156,7 @@ export class RunFlow {
 
   /** Where the way down opens: clear of the freed guardian, on the boss islet. */
   stairPoint(game: Game): { x: number; z: number } {
+    if (this.stageDef.id === 'forest') return FOREST_LANDMARKS.archiveDoor;
     const isl = game.isletCenter(4);
     const b = game.boss;
     if (!b) return { x: isl.x, z: isl.z };
@@ -1114,7 +1166,13 @@ export class RunFlow {
   }
 
   private async playFreedStory(game: Game, gen: number, def: StageDef): Promise<void> {
-    const card: StoryCard = { speaker: def.boss.name, portrait: def.boss.portrait, lines: def.story.freed };
+    const { freed } = def.story;
+    const card: StoryCard = { speaker: def.boss.name, portrait: def.boss.portrait, lines: freed };
+    if (def.id === 'archive') {
+      card.onLine = (index) => {
+        if (index === freed.length - 1) this.bookT = LAST_LINE_TIME;
+      };
+    }
     try {
       await this.deps.ui.showStory(card);
     } catch {
@@ -1123,6 +1181,21 @@ export class RunFlow {
     if (this.gen !== gen || this.game !== game) return;
     markStorySeen(this.deps.save, `${def.id}:freed`);
     this.endingStoryDone = true;
+    if (def.id === 'archive' && (game.boss as ReaderBoss).book01 < 1) this.shutBook(game);
+  }
+
+  private shutBook(game: Game): void {
+    if (game.boss?.wild !== 'reader') return;
+    this.bookT = -1;
+    (game.boss as ReaderBoss).book01 = 1;
+    this.deps.audio.play('paperFold', { gain: 0.9, pitch: 0.55 });
+  }
+
+  /** A single new friend needs no choice, so it is safe in the save before the guardian speaks. */
+  private keepFriend(game: Game): void {
+    const friends = this.newFriends(game);
+    this.keptFriend = friends.length === 1 ? friends[0]! : null;
+    if (this.keptFriend) addTamed(this.deps.save, this.keptFriend);
   }
 
   private pumpCurioBoons(): void {
@@ -1144,7 +1217,8 @@ export class RunFlow {
       choiceCount as 3,
       this.team,
       this.stageDef.boons,
-      rarity
+      rarity,
+      this.stageDef.boonTexts
     );
     if (choices.length === 0) return;
     const prevMode = this.mode;
@@ -1196,13 +1270,18 @@ export class RunFlow {
     }
     // Only a completed stage grows the collection.
     const friends = won ? this.newFriends(game) : [];
-    let home = friends[0] ?? null;
+    let home = this.keptFriend ?? friends[0] ?? null;
     if (friends.length > 1 && !this.autopilot) {
       const pick = await this.guard(ui.chooseFriend(friends));
       if (!pick.ok || this.gen !== gen) return;
       home = friends.find((id) => id === pick.value) ?? home;
     }
-    if (home) addTamed(this.deps.save, home);
+    if (home && home !== this.keptFriend) addTamed(this.deps.save, home);
+    if (won && this.endingDue()) {
+      await this.playEnding(false);
+      if (this.gen !== gen) return;
+      markStorySeen(this.deps.save, ENDING_SEEN);
+    }
     const summary: RunSummary = {
       stage: this.stageId,
       nextStage,
@@ -1212,7 +1291,9 @@ export class RunFlow {
       tamed: game.stats.tamed.slice(),
       bestCombo: game.bestCombo,
       reactions: game.stats.reactions,
-      boons: game.boonOrder.map((id) => publicBoon(BOON_BY_ID[id])).filter((b): b is Boon => !!b),
+      boons: game.boonOrder
+        .map((id) => publicBoon(BOON_BY_ID[id], this.stageDef.boonTexts))
+        .filter((b): b is Boon => !!b),
       team: this.team.slice(),
       unlocked: home ? [home] : [],
       released: [...new Set(game.stats.tamed)].filter((id) => !this.deps.save.tamed.includes(id)),
@@ -1245,6 +1326,26 @@ export class RunFlow {
     else this.enterTitle();
   }
 
+  /** The first time the last guardian is freed; the same runs that skip the other stories skip this one. */
+  private endingDue(): boolean {
+    if (this.stageId !== 'archive' || this.deps.save.storySeen.includes(ENDING_SEEN)) return false;
+    return !!this.deps.forceStory || (!this.autopilot && !this.runTutorial && !this.runSkipped);
+  }
+
+  private async playEnding(canSkip: boolean): Promise<void> {
+    const ui = this.deps.ui as EndingUi;
+    if (!ui.showEnding) return;
+    this.deps.audio.setMusic('ending');
+    await this.guard(ui.showEnding(canSkip));
+  }
+
+  /** From the stage map, once every guardian is free. */
+  private async replayEnding(): Promise<void> {
+    const { gen } = this;
+    await this.playEnding(true);
+    if (this.gen === gen) this.deps.audio.setMusic('title');
+  }
+
   /** Kinds at the player's side that are not in the collection yet, newest first. */
   private newFriends(game: Game): WildId[] {
     const { tamed } = this.deps.save;
@@ -1263,7 +1364,7 @@ export class RunFlow {
       ? this.game.boonOrder
           .map((id) => BOON_BY_ID[id])
           .filter((def): def is NonNullable<typeof def> => !!def)
-          .map(publicBoon)
+          .map((def) => publicBoon(def, this.stageDef.boonTexts))
       : [];
     const res = await this.guard(
       ui.showPause({ ...save.settings }, this.team.slice(), boons, comboBook(save.combos), this.stageId)
@@ -1332,7 +1433,11 @@ export class RunFlow {
       if (this.bossGoalDelay <= 0 && goal && game.islet === 4) this.queueNotice(goal, 7);
     }
     // What the boss is doing right now cannot wait for older notices; they go on afterwards.
-    const bossHint = this.bossWalkHint(game) ?? this.bossMoonHint(game) ?? this.bossCrownHint(game, realDt);
+    const bossHint =
+      this.bossWalkHint(game) ??
+      this.bossMoonHint(game) ??
+      this.bossWordsHint(game) ??
+      this.bossCrownHint(game, realDt);
     if (bossHint !== null) return bossHint;
     if (this.noticeText !== null) {
       this.noticeT -= realDt;
@@ -1394,7 +1499,7 @@ export class RunFlow {
     if (!rule || this.deps.save.storySeen.includes(tip)) return;
     markStorySeen(this.deps.save, tip);
     this.queueNotice(
-      `In ${this.stageDef.name}, ${rule.strong} hits harder ▲ and ${rule.soft} hits softer ▼. Combos always hit in full`,
+      `In ${stageInSentence(this.stageDef)}, ${rule.strong} hits harder ▲ and ${rule.soft} hits softer ▼. Combos always hit in full`,
       7
     );
   }
@@ -1405,9 +1510,37 @@ export class RunFlow {
     if (charge >= 1 && !onBoss) (this.deps.ui as { ambushFlash?: () => void }).ambushFlash?.();
   }
 
+  /** Two different spells show that the last word has been noticed. */
+  private onSpell(word: Element | null): void {
+    this.pageSteps[1]!.done = true;
+    if (this.firstSpell !== null && word !== this.firstSpell) this.pageSteps[2]!.done = true;
+    this.firstSpell ??= word;
+  }
+
+  /** Names the older story the Reader turns to. */
+  private announceChapter(game: Game): void {
+    const chapter = game.boss?.wild === 'reader' ? (game.boss as ReaderBoss).chapter : null;
+    const figure = chapter?.figure ?? null;
+    if (figure === this.shownChapter) return;
+    this.shownChapter = figure;
+    const stage = figure && STAGE_IDS.map(stageById).find((s) => s.boss.id === figure);
+    if (stage) this.deps.ui.banner('An Old Chapter', `The ${stage.boss.name} strikes once more`, 'combo');
+  }
+
+  /** While the Reader reads, until the player has struck out one of his words. */
+  private bossWordsHint(game: Game): string | null {
+    const boss = game.boss;
+    if (!boss || boss.wild !== 'reader' || game.islet !== 4 || this.wordStruck) return null;
+    const reading = readerHud(boss);
+    if (!reading) return null;
+    for (let i = 0; i < reading.words.length; i++) if (reading.words[i]!.struck) this.wordStruck = true;
+    return this.wordStruck ? null : BOSS_WORDS_HINT;
+  }
+
   /** The forest rule keeps no lessons of its own: they are read off what the player has done. */
   private hintSteps(game: Game): readonly { text: string; done: boolean }[] | null {
     const forest = getForestRule(game);
+    if (getArchiveRule(game)) return game.islet === 2 ? this.lecternSteps : this.pageSteps;
     if (!forest) return ruleHintSteps(game.rule);
     return this.shadeSteps;
   }
@@ -1466,7 +1599,9 @@ export class RunFlow {
     for (;;) {
       if (this.ruleHintIndex >= steps.length) return null;
       const step = steps[this.ruleHintIndex]!;
-      if (step.done || this.ruleHintT >= 12) {
+      // A line that came up stays long enough to be read, however fast it was followed.
+      const read = this.ruleHintT === 0 || this.ruleHintT >= HINT_READ_TIME;
+      if ((step.done && read) || this.ruleHintT >= 12) {
         this.ruleHintIndex++;
         this.ruleHintT = 0;
         continue;
@@ -1866,7 +2001,10 @@ export class RunFlow {
     this.stepZ = h.z;
     if (this.stepAccum >= 1.05) {
       this.stepAccum = 0;
-      this.deps.audio.play('footstep', { x: h.x, z: h.z, gain: mix.gain, pitch: mix.pitch });
+      const wet = tideLevel(game);
+      const gain = mix.gain * (1 - 0.6 * wet);
+      this.deps.audio.play('footstep', { x: h.x, z: h.z, gain, pitch: mix.pitch });
+      if (wet > 0.3) this.deps.audio.play('waterCast', { x: h.x, z: h.z, gain: 0.16 * wet, pitch: 1.7 });
     }
   }
 
@@ -1904,6 +2042,7 @@ export class RunFlow {
       dst.cooldownSeconds.q = Math.max(0, src.cooldowns.q);
       dst.cooldownSeconds.e = Math.max(0, src.cooldowns.e);
       dst.cooldownSeconds.swap = Math.max(0, src.cooldowns.swap);
+      dst.rewrite = pdef.eId === 'rewrite' ? rewriteSource(game) : null;
     }
     const hero = game.activeHero();
     const charges = hero.dodgeCharges;
@@ -1940,6 +2079,7 @@ export class RunFlow {
       const moon = this.moonGauge(game);
       if (moon === null) delete this.hudBoss.moon;
       else this.hudBoss.moon = moon;
+      this.hudBoss.reading = readerHud(game.boss);
       const thirst = this.titanThirst(game);
       if (thirst === null) delete this.hudBoss.thirst;
       else this.hudBoss.thirst = thirst;
@@ -2048,7 +2188,7 @@ export class RunFlow {
     for (const id of game.boonOrder) {
       const def = BOON_BY_ID[id];
       if (!def) continue;
-      const pub = publicBoon(def);
+      const pub = publicBoon(def, this.stageDef.boonTexts);
       this.hudBoons.push({ ...pub, procs: game.boonProcs[id] ?? 0 });
     }
 
@@ -2220,6 +2360,7 @@ export class RunFlow {
       game.advance(dt * (live ? this.timescale : 1), realDt);
       if (live) this.trackStageAudio(game);
       this.drainEvents(game);
+      this.announceChapter(game);
       this.updateCamera(game, used, realDt);
       this.syncHud(game);
       this.setHint(this.currentHint(game, realDt));
@@ -2230,14 +2371,25 @@ export class RunFlow {
       game.frame = this.blankFrame;
       game.advance(dt, realDt);
       // cinematic framing toward the boss
-      if (this.outcomeWon && game.boss) {
+      if (this.bookT >= 0) {
+        this.bookT -= realDt;
+        if (this.bookT < 0) this.shutBook(game);
+      }
+      if (this.outcomeWon && game.boss?.wild === 'reader') {
+        const b = game.boss;
+        // Close enough to see him open his eyes, and high enough in the picture to stay clear of the speech card.
+        this.camTarget.set(b.x, this.deps.world.heightAt(b.x, b.z) + 1.6, b.z + 1.2);
+        this.deps.stage.follow(this.camTarget, 0.85);
+      } else if (this.outcomeWon && game.boss) {
         const b = game.boss;
         const s =
           this.stageDef.id === 'meadow' || releasedNextStage(this.stageDef) !== null ? this.stairPoint(game) : b;
         const cx = b.x + (s.x - b.x) * 0.45;
         const cz = b.z + (s.z - b.z) * 0.45;
         this.camTarget.set(cx, this.deps.world.heightAt(b.x, b.z) + 2.4, cz);
-        this.deps.stage.follow(this.camTarget, 1.5);
+        // The door under the roots stays where it is, however far away the Moonthief was freed.
+        const far = Math.hypot(s.x - b.x, s.z - b.z) - 10;
+        this.deps.stage.follow(this.camTarget, 1.5 + Math.min(0.9, Math.max(0, far) * 0.045));
       } else if (game.boss) {
         const b = game.boss;
         const h = game.activeHero();
@@ -2368,6 +2520,11 @@ function curioOf(game: Game): {
     };
   } | null;
   return rule?.curio ?? null;
+}
+
+/** The stage's name in the middle of a sentence: "the Sunken Archive", but "Ember Hollow". */
+export function stageInSentence(def: Pick<StageDef, 'id' | 'name'>): string {
+  return def.id === 'ember' || def.id === 'frost' ? def.name : `the ${def.name}`;
 }
 
 export function curioDisplayName(kind: string | null): string {

@@ -23,7 +23,7 @@ import { setAnim } from '../entities.ts';
 import { onLine } from '../forest/enemies.ts';
 import type { Game } from '../sim.ts';
 import type { BossDef } from '../stages/types.ts';
-import { TUNING } from '../tuning.ts';
+import { TUNING, tokensForStage } from '../tuning.ts';
 import { angleDiff, approachAngle, clamp, dist, mulberry32, yawFromDir } from '../util.ts';
 import type { Rng } from '../util.ts';
 import { PAPER_CHAPTERS } from './chapters.ts';
@@ -31,6 +31,7 @@ import type { PaperBeat, PaperChapter } from './chapters.ts';
 import { setBladeDamage } from './enemies.ts';
 import { endTide, onSpell, onWord, startTide, wipeWord } from './shared.ts';
 import { READER_TUNING as R } from './tuning-enemies.ts';
+import { RULE_TUNING } from './tuning-rule.ts';
 
 export interface ReaderWord {
   word: Element;
@@ -131,10 +132,13 @@ interface ReaderState {
   rng: Rng;
   /** Seconds into the round. */
   clock: number;
-  chapterDone: boolean;
+  /** Chapters told or skipped this round. */
+  chapters: number;
   /** Seconds until he may announce something new. */
   quietT: number;
   lastAttack: AttackKind | null;
+  /** Blows since his last long breath. */
+  blows: number;
   attackShape: TelegraphShape | null;
   bonusT: number;
   drift: number;
@@ -165,6 +169,8 @@ const SOURCES: Record<Element, string> = {
 /** The page takes no two words closer than 0.6 s; two calls closer than this are one blow. */
 const SAME_BLOW = 0.3;
 const MAX_SPOTS = 6;
+/** The strength of a spell of three equal words. */
+const CHANT = 1 + (RULE_TUNING.page.words - 1) * RULE_TUNING.page.echoBonus;
 
 function readerOf(game: Game): ReaderBoss | null {
   const b = game.boss;
@@ -172,7 +178,7 @@ function readerOf(game: Game): ReaderBoss | null {
 }
 
 /** The clock of the fight, for the tests and the bot. */
-export function readerClock(b: BossState): Pick<ReaderState, 'clock' | 'quietT' | 'chapterDone' | 'summoned'> | null {
+export function readerClock(b: BossState): Pick<ReaderState, 'clock' | 'quietT' | 'chapters' | 'summoned'> | null {
   return states.get(b) ?? null;
 }
 
@@ -181,8 +187,22 @@ export function readerHud(b: BossState): NonNullable<HudState['boss']>['reading'
   if (!states.has(b)) return null;
   const { reading } = b as ReaderBoss;
   if (reading.state === 'none') return null;
-  const W = R.reading.wordTime;
-  return { words: reading.words, next01: reading.state === 'open' ? clamp((reading.t % W) / W, 0, 1) : 1 };
+  if (reading.state !== 'open') return { words: reading.words, next01: 1 };
+  let i = 0;
+  while (i < reading.words.length - 1 && reading.t >= wordDue(b.phase, i)) i++;
+  const from = i > 0 ? wordDue(b.phase, i - 1) : 0;
+  return { words: reading.words, next01: clamp((reading.t - from) / (wordDue(b.phase, i) - from), 0, 1) };
+}
+
+/** Seconds into a reading at which its word i comes true. */
+export function wordDue(phase: number, i: number): number {
+  const { wordTime, pairGap } = R.reading;
+  return phase === 3 ? wordTime * (Math.floor(i / 2) + 1) + pairGap * (i % 2) : wordTime * (i + 1);
+}
+
+/** Quiet he leaves between two things of his. */
+function gapOf(b: BossState): number {
+  return b.phase === 3 ? R.phase3Cooldown : R.attackCooldown;
 }
 
 function newWord(): WordState {
@@ -239,9 +259,10 @@ function create(game: Game, x: number, z: number): BossState {
   const st: ReaderState = {
     rng,
     clock: R.reading.interval - R.firstReading,
-    chapterDone: true,
+    chapters: 0,
     quietT: R.attackCooldown,
     lastAttack: null,
+    blows: 0,
     attackShape: null,
     bonusT: 0,
     drift: rng() < 0.5 ? 1 : -1,
@@ -268,14 +289,22 @@ function create(game: Game, x: number, z: number): BossState {
     onWord(game, (g) => {
       if (g.boss === b) strikeOut(g, b, st);
     }),
-    onSpell(game, (g) => {
-      if (g.boss === b && st.bonusT > 0 && awake(g, b)) tear(g, b, R.lost.spellFrac * b.maxHp, 1, 'lostPlace');
+    onSpell(game, (g, _word, strength) => {
+      if (g.boss !== b || !awake(g, b)) return;
+      if (st.bonusT > 0) tear(g, b, R.lost.spellFrac * b.maxHp, 1, 'lostPlace');
+      if (strength >= CHANT) tear(g, b, (oneVoice(g) ? R.chant.alone : R.chant.frac) * b.maxHp, 1, 'chant');
     })
   );
   return b;
 }
 
 // ---------------------------------------------------------------- small helpers
+
+function oneVoice(game: Game): boolean {
+  const { heroes } = game;
+  for (let i = 1; i < heroes.length; i++) if (heroes[i]!.element !== heroes[0]!.element) return false;
+  return true;
+}
 
 function awake(game: Game, b: BossState): boolean {
   return game.mode === 'playing' && b.state !== 'purified' && b.state !== 'dead';
@@ -401,7 +430,7 @@ function startReading(game: Game, b: ReaderBoss, st: ReaderState): void {
   const { reading } = b;
   const count = b.phase === 3 ? R.reading.phase3Words : R.reading.words;
   st.clock = 0;
-  st.chapterDone = b.phase === 1;
+  st.chapters = 0;
   reading.state = 'open';
   reading.index = 0;
   reading.t = 0;
@@ -417,7 +446,8 @@ function startReading(game: Game, b: ReaderBoss, st: ReaderState): void {
     slot.spoken = false;
     reading.words.push(slot);
   }
-  if (b.phase >= 2) startTide(game);
+  // One element alone sets off nothing: only the tide and the lecterns let such a team write.
+  if (b.phase >= 2 || oneVoice(game)) startTide(game);
   b.attackKind = 'reading';
   b.attackSeq++;
   setAnim(b.anim, 'windup', 0.8);
@@ -440,7 +470,7 @@ function updateReading(game: Game, b: ReaderBoss, st: ReaderState, dt: number): 
   if (reading.state === 'open') {
     for (let i = 0; i < reading.words.length; i++) {
       const w = reading.words[i]!;
-      const at = R.reading.wordTime * (i + 1) - R.reading.warn - 1e-6;
+      const at = wordDue(b.phase, i) - R.reading.warn - 1e-6;
       if (!w.struck && !w.spoken && before < at && reading.t >= at) announce(game, b, st, i);
     }
     return;
@@ -797,7 +827,7 @@ function updateWords(game: Game, b: ReaderBoss, st: ReaderState, dt: number): vo
       if (e.t >= AFTERGLOW) endWord(e);
     }
   }
-  if (wasBusy && !anyBusy(st)) st.quietT = Math.max(st.quietT, R.attackCooldown);
+  if (wasBusy && !anyBusy(st)) st.quietT = Math.max(st.quietT, gapOf(b));
 }
 
 /** He keeps his place while a word is about to come true and while his beams turn around him. */
@@ -811,12 +841,22 @@ function rooted(st: ReaderState): boolean {
 
 // ---------------------------------------------------------------- his own blows
 
+const ATTACKS: readonly AttackKind[] = ['fan', 'slam', 'inkLine'];
+
+/** By weight, and never the same one twice in a row. */
 function chooseAttack(st: ReaderState, d: number): AttackKind {
-  const roll = st.rng();
-  let pick: AttackKind;
-  if (d <= R.fan.radius) pick = roll < 0.4 ? 'fan' : roll < 0.75 ? 'slam' : 'inkLine';
-  else pick = roll < 0.5 ? 'inkLine' : 'slam';
-  if (pick === st.lastAttack) pick = pick === 'inkLine' ? 'slam' : 'inkLine';
+  const odds = d <= R.fan.radius ? R.odds.near : R.odds.far;
+  let sum = 0;
+  for (let i = 0; i < ATTACKS.length; i++) if (ATTACKS[i] !== st.lastAttack) sum += odds[ATTACKS[i]!];
+  let roll = st.rng() * sum;
+  let pick: AttackKind = st.lastAttack === 'slam' ? 'inkLine' : 'slam';
+  for (let i = 0; i < ATTACKS.length; i++) {
+    const kind = ATTACKS[i]!;
+    if (kind === st.lastAttack || odds[kind] <= 0) continue;
+    pick = kind;
+    roll -= odds[kind];
+    if (roll < 0) break;
+  }
   st.lastAttack = pick;
   return pick;
 }
@@ -853,6 +893,10 @@ function startAttack(game: Game, b: ReaderBoss, st: ReaderState): void {
   say(game, b, 'warn', 0.6, 0.9);
 }
 
+function blowDamage(b: BossState, kind: AttackKind): number {
+  return b.phase === 3 ? R[kind].phase3Damage : R[kind].damage;
+}
+
 function resolveAttack(game: Game, b: ReaderBoss, st: ReaderState): void {
   const kind = b.attackKind as AttackKind;
   const shape = st.attackShape!;
@@ -862,7 +906,7 @@ function resolveAttack(game: Game, b: ReaderBoss, st: ReaderState): void {
     const line = kind === 'inkLine';
     const dirX = line ? Math.sin(b.attackDir) : h.x - shape.x;
     const dirZ = line ? Math.cos(b.attackDir) : h.z - shape.z;
-    if (hurt(game, b, R[kind].damage, READER_SOURCES[kind], R[kind].knockback, dirX, dirZ) === 'hit' && line) {
+    if (hurt(game, b, blowDamage(b, kind), READER_SOURCES[kind], R[kind].knockback, dirX, dirZ) === 'hit' && line) {
       wipeWord(game);
     }
   }
@@ -885,6 +929,10 @@ function resolveAttack(game: Game, b: ReaderBoss, st: ReaderState): void {
   }
   b.state = 'recovery';
   b.stateT = R[kind].recovery;
+  if (++st.blows >= R.breath.every) {
+    st.blows = 0;
+    st.quietT = b.stateT + R.breath.time;
+  }
   b.attackKind = null;
   restAnim(b);
 }
@@ -898,6 +946,33 @@ function clearAttack(game: Game, b: ReaderBoss, st: ReaderState): void {
 
 // ---------------------------------------------------------------- old chapters
 
+/** The camera looks towards -z: this close to his x and at a smaller z, a figure stands behind him on the screen. */
+const HIDES_WITHIN = 3;
+
+function hiddenBy(b: BossState, x: number, z: number): boolean {
+  return z < b.z && Math.abs(x - b.x) < HIDES_WITHIN;
+}
+
+/** On either side of the way to him, whichever his body does not cover. */
+function placeFigure(game: Game, b: ReaderBoss, h: HeroState, f: ReaderChapter, stand: PaperChapter['stand']): void {
+  const back = stand.from === 'back';
+  const way = back ? h.yaw + Math.PI : yawFromDir(b.x - h.x, b.z - h.z);
+  const a = way + stand.angle;
+  game.moveEntity(h.x, h.z, Math.sin(a) * stand.dist, Math.cos(a) * stand.dist, 0.6);
+  f.x = game.moveResX;
+  f.z = game.moveResZ;
+  if (back) return;
+  const other = way - stand.angle;
+  game.moveEntity(h.x, h.z, Math.sin(other) * stand.dist, Math.cos(other) * stand.dist, 0.6);
+  const x = game.moveResX;
+  const z = game.moveResZ;
+  const hidden = hiddenBy(b, f.x, f.z);
+  const wider = Math.abs(x - b.x) > Math.abs(f.x - b.x);
+  if (hidden === hiddenBy(b, x, z) ? !wider : !hidden) return;
+  f.x = x;
+  f.z = z;
+}
+
 function openChapter(game: Game, b: ReaderBoss, st: ReaderState): boolean {
   const last = PAPER_CHAPTERS.findIndex((c) => c.figure === st.lastFigure);
   const n = PAPER_CHAPTERS.length;
@@ -906,17 +981,13 @@ function openChapter(game: Game, b: ReaderBoss, st: ReaderState): boolean {
   let dur = 0;
   for (const beat of chapter.beats) dur = Math.max(dur, beat.at + beat.warn);
   dur += R.oldChapter.fold;
-  st.chapterDone = true;
+  st.chapters++;
   // A late word may have eaten the time for it: then he skips the page rather than read over it.
   if (st.clock + dur > roundTime(b)) return false;
   const h = game.activeHero();
-  const { stand } = chapter;
-  const a = stand.angle + (stand.from === 'back' ? h.yaw + Math.PI : yawFromDir(b.x - h.x, b.z - h.z));
-  game.moveEntity(h.x, h.z, Math.sin(a) * stand.dist, Math.cos(a) * stand.dist, 0.6);
   const f = st.figure;
   f.figure = chapter.figure;
-  f.x = game.moveResX;
-  f.z = game.moveResZ;
+  placeFigure(game, b, h, f, chapter.stand);
   f.dir = yawFromDir(h.x - f.x, h.z - f.z);
   f.t = 0;
   f.dur = dur;
@@ -968,7 +1039,7 @@ function updateChapter(game: Game, b: ReaderBoss, st: ReaderState, dt: number): 
   }
   if (f.t < f.dur) return;
   closeChapter(b, st);
-  st.quietT = Math.max(st.quietT, R.attackCooldown);
+  st.quietT = Math.max(st.quietT, gapOf(b));
 }
 
 function endBeat(s: BeatState): void {
@@ -1021,9 +1092,10 @@ function updateAnswers(game: Game, b: ReaderBoss, st: ReaderState, dt: number): 
 
 // ---------------------------------------------------------------- phases and Foldwings
 
-function summonFoldwings(game: Game, b: ReaderBoss, st: ReaderState): void {
-  for (let i = 0; i < R.foldwings.count; i++) {
-    const a = b.yaw + Math.PI + (i === 0 ? -0.8 : 0.8);
+function summonFoldwings(game: Game, b: ReaderBoss, st: ReaderState, count: number): void {
+  game.maxTokens = Math.max(game.maxTokens, R.foldwings.atOnce);
+  for (let i = 0; i < count; i++) {
+    const a = b.yaw + Math.PI + (i % 2 === 0 ? -1 : 1) * (0.8 + 0.7 * Math.floor(i / 2));
     game.moveEntity(b.x, b.z, Math.sin(a) * 6, Math.cos(a) * 6, 0.6);
     const crane = game.spawnEnemy('foldwing', game.moveResX, game.moveResZ);
     setBladeDamage(game, crane, R.foldwings.bladeDamage);
@@ -1070,9 +1142,9 @@ function startPhase(game: Game, b: ReaderBoss, st: ReaderState, phase: 2 | 3): v
   burstAt(game, 'pageBurst', b.x, b.z, 2.4, 6);
   burstAt(game, 'lightBurst', b.x, b.z, 2.6, 6, 0xbfeee6);
   // The new part begins with a reading.
-  st.chapterDone = true;
+  st.chapters = Infinity;
   st.clock = roundTime(b) - R.phaseReading;
-  if (phase === 2) summonFoldwings(game, b, st);
+  summonFoldwings(game, b, st, phase === 2 ? R.foldwings.count : R.foldwings.phase3Count);
 }
 
 // ---------------------------------------------------------------- every step
@@ -1081,7 +1153,7 @@ function backToIdle(game: Game, b: ReaderBoss, st: ReaderState): void {
   releaseToken(game, b);
   b.state = 'idle';
   b.attackKind = null;
-  st.quietT = Math.max(st.quietT, R.attackCooldown);
+  st.quietT = Math.max(st.quietT, gapOf(b));
   restAnim(b);
 }
 
@@ -1142,6 +1214,12 @@ function update(game: Game, boss: BossState, dt: number): void {
   if (atRest(b, st)) begin(game, b, st);
 }
 
+/** Seconds into the round at which he tells the next old chapter. */
+function nextChapter(b: ReaderBoss, st: ReaderState): number {
+  if (b.phase === 1 || st.chapters > (b.phase === 3 ? 1 : 0)) return Infinity;
+  return st.chapters === 0 ? R.oldChapter.at : R.oldChapter.again;
+}
+
 /** The next thing on the clock, if its time has come. */
 function begin(game: Game, b: ReaderBoss, st: ReaderState): void {
   const round = roundTime(b);
@@ -1149,11 +1227,10 @@ function begin(game: Game, b: ReaderBoss, st: ReaderState): void {
     startReading(game, b, st);
     return;
   }
-  const chapterDue = !st.chapterDone;
-  if (chapterDue && st.clock >= R.oldChapter.at && openChapter(game, b, st)) return;
+  while (st.clock >= nextChapter(b, st)) if (openChapter(game, b, st)) return;
   // Only what is over before the next thing begins.
-  const free = (chapterDue && !st.chapterDone ? R.oldChapter.at : round) - st.clock;
-  if (free >= R.slam.telegraph + R.slam.recovery + R.attackCooldown) startAttack(game, b, st);
+  const free = Math.min(nextChapter(b, st), round) - st.clock;
+  if (free >= R.slam.telegraph + R.slam.recovery + gapOf(b)) startAttack(game, b, st);
 }
 
 function clearAll(game: Game, b: ReaderBoss): void {
@@ -1165,6 +1242,7 @@ function clearAll(game: Game, b: ReaderBoss): void {
   closeReading(b);
   closeChapter(b, st);
   clearSummoned(game, st);
+  game.maxTokens = tokensForStage(game.stageDef, game.islet);
   st.answersLeft = 0;
   b.answer.length = 0;
   st.bonusT = 0;
@@ -1178,7 +1256,7 @@ function clearAll(game: Game, b: ReaderBoss): void {
 export const READER: BossDef = {
   id: 'reader',
   name: 'Reader',
-  subtitle: 'Wake him before the last line',
+  subtitle: 'Strike out his words to wake him',
   portrait: './ui/reader.webp',
   steadfast: true,
   create,

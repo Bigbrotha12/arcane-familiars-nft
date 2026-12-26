@@ -148,7 +148,7 @@ export class TutorialPanel {
     this.point(view.done ? null : step);
     const content = lessonContent(step, this.aimMode);
     const announce = view.done
-      ? `${content.title} — done!`
+      ? `${content.title}: done!`
       : `${content.title}. Step ${index + 1} of ${total}. ${shown} of ${goal}.`;
     if (announce !== this.lastAnnounce) {
       this.lastAnnounce = announce;

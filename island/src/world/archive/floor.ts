@@ -377,11 +377,11 @@ vec3 archiveGround(vec2 p) {
   brass = max(brass * (1.0 - border), lineAt(abs(rim - 1.75) - 0.72, 0.03, aa));
   brass *= 1.0 - fill(rim - 0.2, aa);
 
-  vec3 cream = mix(${glslHex(0xb8b09c)}, ${glslHex(0xc9c1ae)}, smoothstep(0.25, 0.75, wide));
+  vec3 cream = mix(${glslHex(0xc3b49f)}, ${glslHex(0xd5c8b2)}, smoothstep(0.25, 0.75, wide));
   float vein = abs(forestFbm(p * 0.62 + vec2(4.0, 9.0)) * 2.0 - 1.0);
-  cream = mix(cream, ${glslHex(0x9d9a8c)}, (1.0 - smoothstep(0.0, 0.07, vein)) * 0.3);
-  cream = mix(cream, ${glslHex(0xbfa88a)}, smoothstep(0.56, 0.8, mid) * 0.25);
-  vec3 sea = mix(${glslHex(0x639692)}, ${glslHex(0x76a89d)}, smoothstep(0.3, 0.7, mid));
+  cream = mix(cream, ${glslHex(0xa09383)}, (1.0 - smoothstep(0.0, 0.07, vein)) * 0.3);
+  cream = mix(cream, ${glslHex(0xc9a688)}, smoothstep(0.56, 0.8, mid) * 0.2);
+  vec3 sea = mix(${glslHex(0x4f8d8d)}, ${glslHex(0x64a098)}, smoothstep(0.3, 0.7, mid));
 
   // large quiet slabs in the marble
   #if HALL == 2

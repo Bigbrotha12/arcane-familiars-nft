@@ -11,7 +11,7 @@ export const RULE_TUNING = {
   spell: {
     /** Pages start one after another and each falls for `fall` seconds. */
     emberfall: { targets: 6, damage: 26, fall: 0.45, stagger: 0.07 },
-    undertow: { damage: 20, push: 3, heal: 10, speed: 18 },
+    undertow: { damage: 20, push: 3, heal: 2, speed: 18 },
     /** `gather`: how much of the way to the middle an enemy is drawn. */
     pageStorm: { radius: 8, damage: 16, gather: 0.85, shown: 0.8 },
     illumination: { targets: 3, damage: 45, stagger: 1.2, shown: 0.6 },
@@ -21,7 +21,7 @@ export const RULE_TUNING = {
     perArena: 2,
     bossCount: 3,
     rest: 12,
-    bossRest: 6,
+    bossRest: 12,
     /** Seconds the last word written under a lectern's light takes off every cooldown of the team. */
     blankPage: 3,
     /** Auto-aim for abilities sees a rested lectern this many metres farther away than it is. */
