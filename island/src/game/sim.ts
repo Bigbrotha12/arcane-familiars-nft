@@ -219,6 +219,9 @@ export class Game {
   /** The last ability a hero used; what Quillcoil casts is left out, since its Rewrite repeats the others. */
   lastAbility: { heroIndex: number; id: AbilityId } | null = null;
   /** Strength of single casts by castId; a cast that is not in here has full strength. */
+  /** How long the attack button has been down. */
+  attackHoldT = 0;
+  chargeHum = false;
   readonly castPower = new Map<number, number>();
   /** Strength of the combos a cast sets off, by castId; full strength for a cast that is not in here. */
   private readonly castCombo = new Map<number, number>();

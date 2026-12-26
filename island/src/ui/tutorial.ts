@@ -7,6 +7,8 @@ import { elementInfo } from './data.ts';
 import {
   BASE_REACTIONS,
   LESSON_ORDER,
+  CHARGE_NEXT,
+  CHARGE_NEXT_TOUCH,
   TAME_AGAIN,
   TAME_AGAIN_TOUCH,
   TOUCH_LESSONS,
@@ -193,7 +195,7 @@ export class TutorialPanel {
     else if (content.diagram) this.renderDiagram(this.diagramEl);
   }
 
-  /** The react and tame lessons change what they ask for as the player gets on. */
+  /** The attack, react and tame lessons change what they ask for as the player gets on. */
   private renderTask(step: TutorialStepId, view: TutorialView): void {
     const touch = this.aimMode === 'touch';
     let text = touch ? TOUCH_LESSONS[step] : lessonContent(step, this.aimMode).body;
@@ -204,6 +206,8 @@ export class TutorialPanel {
       this.diagramEl.querySelectorAll<HTMLElement>('.react-row').forEach((row) => {
         row.classList.toggle('is-found', found.includes(row.dataset.combo ?? ''));
       });
+    } else if (step === 'attack' && view.charge && !view.done) {
+      text = touch ? CHARGE_NEXT_TOUCH : CHARGE_NEXT(keysFor(this.aimMode).words.attack);
     } else if (step === 'tame' && view.progress >= 1 && !view.done) {
       text = touch ? TAME_AGAIN_TOUCH : TAME_AGAIN;
     }

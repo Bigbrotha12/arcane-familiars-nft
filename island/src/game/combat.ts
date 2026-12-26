@@ -1,3 +1,4 @@
+import { dropCharge } from './attack-chain.ts';
 import { Vector3 } from 'three';
 import type { Element, SfxName, WildId } from '../core/contracts.ts';
 import { AFFINITY_FACTOR, affinityOf } from '../core/affinity.ts';
@@ -969,6 +970,7 @@ export function damageHero(
     return 'stoneheart';
   }
   hero.hp -= taken;
+  dropCharge(hero);
   game.stats.hurtCount++;
   hero.invuln = TUNING.mercyInvuln;
   hero.hurtTimer = TUNING.hurtStagger;
@@ -1076,6 +1078,10 @@ function reviveHeroState(game: Game, hero: import('./entities.ts').HeroState, fr
   hero.dashLeft = 0;
   hero.attackCastId = 0;
   hero.attackHeavy = false;
+  hero.charging = false;
+  hero.charged = false;
+  hero.chargeT = 0;
+  hero.restT = 0;
   hero.volleySeq = 0;
   hero.castId = 0;
   hero.dashT = 0;
@@ -1163,6 +1169,7 @@ export function downHero(game: Game, hero: import('./entities.ts').HeroState): v
   game.events.push({ type: 'heroDown', heroId: hero.id, name: hero.name });
   game.stats.deathsByIslet[game.islet] = (game.stats.deathsByIslet[game.islet] ?? 0) + 1;
   hero.attacking = false;
+  dropCharge(hero);
   if (hero.castKind) game.endAbilityTelegraph();
   if (game.castElement.has(hero.castId)) clearRewritten(hero);
   hero.dashT = 0;

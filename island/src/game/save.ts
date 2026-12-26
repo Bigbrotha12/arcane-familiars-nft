@@ -75,6 +75,7 @@ export function defaultSettings(): Settings {
     quality: touchDevice() ? 'low' : 'high',
     aim: 'auto',
     fixedStick: false,
+    holdRepeats: false,
   };
 }
 
@@ -209,6 +210,7 @@ function loadLegacy(st: Storage, fallback: SaveData): { save: LegacySave; valid:
       quality: s.quality === 'low' || s.quality === 'high' ? s.quality : fallback.settings.quality,
       aim: s.aim === 'mouse' || s.aim === 'manual' ? s.aim : 'auto',
       fixedStick: s.fixedStick === true,
+      holdRepeats: s.holdRepeats === true,
     };
     return {
       save: {

@@ -688,3 +688,9 @@ export function visiblePlayableOrder(
     return wildVisible(id as WildId, unlocked, unlockedStages);
   });
 }
+
+/** The attack in a sentence or two, with the name of the charged one. */
+export function attackText(id: PlayableId): string {
+  const charged = STATS[id].charged;
+  return charged ? `${PLAYABLES[id].attack} Charged: ${charged.name}.` : PLAYABLES[id].attack;
+}

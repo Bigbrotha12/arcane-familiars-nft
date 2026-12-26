@@ -15,7 +15,7 @@ function controlsMarkup(mode: KeyMode): string {
   if (mode === 'touch') {
     return `
       <div class="ctrl-item"><span class="keys">${caps(k.move)}</span><span class="ctrl-label">Move</span></div>
-      <div class="ctrl-item"><span class="keys">${caps(k.attack)}</span><span class="ctrl-label">Attack · hold</span></div>
+      <div class="ctrl-item"><span class="keys">${caps(k.attack)}</span><span class="ctrl-label">Attack · hold to charge</span></div>
       <div class="ctrl-item"><span class="keys">${caps(k.abilities)}</span><span class="ctrl-label">Abilities</span></div>
       <div class="ctrl-item"><span class="keys">${caps(k.dodge)}</span><span class="ctrl-label">Dodge</span></div>
       <div class="ctrl-item"><span class="keys">${caps(k.swapNext)}</span><span class="ctrl-label">Swap familiar</span></div>
@@ -25,7 +25,7 @@ function controlsMarkup(mode: KeyMode): string {
   if (mode === 'auto' || mode === 'manual') {
     return `
       <div class="ctrl-item"><span class="keys">${caps(k.move)}</span><span class="ctrl-label">Move</span></div>
-      <div class="ctrl-item"><span class="keys">${caps(k.attack)}</span><span class="ctrl-label">Attack · hold</span></div>
+      <div class="ctrl-item"><span class="keys">${caps(k.attack)}</span><span class="ctrl-label">Attack · hold to charge</span></div>
       <div class="ctrl-item"><span class="keys">${caps(k.abilities)}</span><span class="ctrl-label">Abilities</span></div>
       <div class="ctrl-item"><span class="keys">${caps(k.dodge)}</span><span class="ctrl-label">Dodge</span></div>
       <div class="ctrl-item"><span class="keys">${caps(k.swapNext)}</span><span class="ctrl-label">Next familiar</span></div>
@@ -36,7 +36,7 @@ function controlsMarkup(mode: KeyMode): string {
   return `
     <div class="ctrl-item"><span class="keys">${caps(k.move)}</span><span class="ctrl-label">Move</span></div>
     <div class="ctrl-item"><span class="keys"><kbd class="keycap keycap-icon mouse-key">${icon('mouse')}</kbd></span><span class="ctrl-label">Aim with mouse</span></div>
-    <div class="ctrl-item"><span class="keys"><kbd class="keycap wide">Click</kbd><kbd class="keycap wide">hold</kbd></span><span class="ctrl-label">Attack chain</span></div>
+    <div class="ctrl-item"><span class="keys"><kbd class="keycap wide">Click</kbd></span><span class="ctrl-label">Attack · hold to charge</span></div>
     <div class="ctrl-item"><span class="keys">${caps(k.dodge)}</span><span class="ctrl-label">Dodge</span></div>
     <div class="ctrl-item"><span class="keys">${caps(k.abilities)}</span><span class="ctrl-label">Abilities</span></div>
     <div class="ctrl-item"><span class="keys">${caps(k.swapPick)}${caps(k.swapNext)}</span><span class="ctrl-label">Swap familiar</span></div>

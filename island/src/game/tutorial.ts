@@ -3,7 +3,7 @@ import type { TelegraphView, TutorialStepId, TutorialView } from '../core/contra
 import type { EnemyState } from './entities.ts';
 import { setAnim } from './entities.ts';
 import type { Game } from './sim.ts';
-import { TUNING } from './tuning.ts';
+import { PLAYABLES, TUNING } from './tuning.ts';
 import { dist, yawFromDir } from './util.ts';
 
 export interface TutorialHooks {
@@ -72,8 +72,11 @@ export class Tutorial {
     this.onHit = (e, _amount, _heavy, source) => {
       if (!this.active || this.done || e !== this.training) return;
       const step = this.steps[this.stepIndex];
-      if (step === 'attack') this.progress = Math.min(TUTORIAL_GOALS.attack, this.progress + 1);
-      else if (step === 'react' && source !== 'swap') this.struck = true;
+      if (step === 'attack') {
+        // The last tick of the lesson is a charged attack, for a team that has one.
+        const cap = this.wantsCharge() && source !== 'charged' ? TUTORIAL_GOALS.attack - 1 : TUTORIAL_GOALS.attack;
+        this.progress = Math.max(this.progress, Math.min(cap, this.progress + 1));
+      } else if (step === 'react' && source !== 'swap') this.struck = true;
       else if (step === 'tame') this.practiceHits++;
     };
     this.onAbility = (_hero, slot) => {
@@ -163,6 +166,10 @@ export class Tutorial {
     };
   }
 
+  private wantsCharge(): boolean {
+    return this.game.frame.hold !== 'chain' && !!PLAYABLES[this.game.activeHero().id].charged;
+  }
+
   private goal(): number {
     return TUTORIAL_GOALS[this.steps[this.stepIndex]!];
   }
@@ -175,6 +182,7 @@ export class Tutorial {
       progress: Math.min(this.goal(), this.progress),
       goal: this.goal(),
       done: this.done,
+      charge: this.steps[this.stepIndex] === 'attack' && this.progress === this.goal() - 1 && this.wantsCharge(),
       found: [...this.found],
     };
   }

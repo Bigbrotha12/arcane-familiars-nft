@@ -399,6 +399,7 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
   frame.moveZ = 0;
   frame.attackHeld = false;
   frame.attackPressed = false;
+  frame.hold = 'chain';
   frame.dodgePressed = false;
   frame.qPressed = false;
   frame.ePressed = false;

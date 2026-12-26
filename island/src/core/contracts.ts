@@ -177,7 +177,9 @@ export type VfxName =
   | 'briarBurst' // thorny vines shoot out of the ground
   | 'moonDust' // silver dust drifting down over a circle
   | 'inkSplash' // a glossy splash of ink
-  | 'pageBurst'; // loose pages whirl up
+  | 'pageBurst' // loose pages whirl up
+  | 'chargeMotes' // a few motes drawn into a charging familiar
+  | 'chargeReady'; // the charge is full, a short star
 
 export interface VfxOptions {
   dir?: number;
@@ -330,7 +332,9 @@ export type SfxName =
   | 'tideRise'
   | 'paperFold'
   | 'tabletStamp'
-  | 'guardianAnswer';
+  | 'guardianAnswer'
+  | 'chargeUp' // rises while an attack charges
+  | 'chargeReady';
 export type MusicState = 'title' | 'explore' | 'battle' | 'boss' | 'victory' | 'defeat' | 'ending' | 'none';
 
 /** Explore, battle and boss tracks plus ambience of one stage. */
@@ -341,7 +345,7 @@ export interface AudioSystem {
   unlock(): Promise<void>;
   /** `variant` picks one file of the sound instead of a random one. */
   play(name: SfxName, options?: { x?: number; z?: number; gain?: number; pitch?: number; variant?: number }): void;
-  /** Stops a looping sfx such as tameLoop. */
+  /** Stops a long sfx such as tameLoop or chargeUp. */
   stop(name: SfxName): void;
   setMusic(state: MusicState): void;
   /** Loads and selects the tracks of a stage. */
@@ -530,6 +534,8 @@ export interface Settings {
   aim: AimMode;
   /** Touch joystick stays in its corner instead of appearing under the thumb. */
   fixedStick: boolean;
+  /** Holding attack goes on striking and charges after the last hit of a chain. */
+  holdRepeats: boolean;
 }
 
 export type TutorialStepId = 'move' | 'attack' | 'abilities' | 'swap' | 'dodge' | 'react' | 'tame';
@@ -540,6 +546,8 @@ export interface TutorialView {
   progress: number;
   goal: number;
   done: boolean;
+  /** The attack lesson now waits for a charged attack. */
+  charge?: boolean;
   /** Combos already set off in the react lesson. */
   found?: readonly string[];
 }

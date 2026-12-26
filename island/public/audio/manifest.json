@@ -596,6 +596,19 @@
         "sfx/guardianAnswer_1.ogg"
       ],
       "loop": false
+    },
+    "chargeUp": {
+      "files": [
+        "sfx/chargeUp_1.ogg"
+      ],
+      "loop": false
+    },
+    "chargeReady": {
+      "files": [
+        "sfx/chargeReady_1.ogg",
+        "sfx/chargeReady_2.ogg"
+      ],
+      "loop": false
     }
   },
   "ambient": {

@@ -156,6 +156,20 @@ export interface DartFan {
   homing: number;
 }
 
+/** What a familiar does when a held attack is let go once it glows. */
+export interface ChargedAttack {
+  name: string;
+  desc: string;
+  /** Seconds to hold until it is ready. */
+  time: number;
+  damage: number;
+  /** How far away it picks a target. */
+  reach: number;
+  /** Of the circle it lands on, the lane it draws or the fan it sweeps. */
+  size: number;
+  knockback: number;
+}
+
 export interface HeroDef {
   id: PlayableId;
   name: string;
@@ -181,6 +195,7 @@ export interface HeroDef {
     returns?: boolean;
   };
   darts?: DartFan;
+  charged?: ChargedAttack;
   q: string;
   e: string;
   qId: AbilityId;
@@ -208,6 +223,15 @@ export const HEROES: Record<PlayableId, HeroDef> = {
       { windup: 0.08, active: 0.08, chain: 0.08, recovery: 0.42, damage: 15, range: 2.3, arc: 1.1, lunge: 1 },
       { windup: 0.16, active: 0.12, recovery: 0.66, damage: 30, range: 2.6, arc: 1.2, lunge: 3.2, dash: true },
     ],
+    charged: {
+      name: 'Ember Pounce',
+      desc: 'Leaps at a foe and lands in a burst of flame. The ground keeps burning.',
+      time: 0.9,
+      damage: 48,
+      reach: 5,
+      size: 2.4,
+      knockback: 1.5,
+    },
     q: 'Cinder Dash',
     e: 'Blaze Ring',
     qId: 'cinderDash',
@@ -234,6 +258,15 @@ export const HEROES: Record<PlayableId, HeroDef> = {
       { windup: 0.16, active: 0.12, recovery: 0.62, damage: 22, range: 2.4, arc: 1.15, lunge: 2.8, dash: true },
     ],
     shard: { damage: 3, range: 5.0, speed: 21, radius: 0.28 },
+    charged: {
+      name: 'Starlight Lance',
+      desc: 'A long beam of light through everything in its way. It electrifies wet ground.',
+      time: 0.9,
+      damage: 44,
+      reach: 8.5,
+      size: 0.75,
+      knockback: 1.3,
+    },
     q: 'Comet Dive',
     e: 'Star Guard',
     qId: 'cometDive',
@@ -260,6 +293,15 @@ export const HEROES: Record<PlayableId, HeroDef> = {
       { windup: 0.18, active: 0.06, recovery: 0.72, damage: 0, range: 0, arc: 0, lunge: 0, boltMul: 2 },
     ],
     bolt: { damage: 11, speed: 19, range: 11.5, homing: 2.4, radius: 0.32 },
+    charged: {
+      name: 'Breakwater',
+      desc: 'A wide wave right in front that throws foes back and soaks the ground.',
+      time: 0.9,
+      damage: 38,
+      reach: 4.6,
+      size: 0.95,
+      knockback: 3,
+    },
     q: 'Tide Rush',
     e: 'Healing Spring',
     qId: 'tideRush',
@@ -743,6 +785,24 @@ export const TUNING = {
   /** Swing animations hit at 40% (casts release at 45%), so they are sized from the windup. */
   attackAnimImpact: 0.4,
   castAnimRelease: 0.45,
+  charge: {
+    /** A press shorter than this is a tap and never starts a charge. */
+    tap: 0.22,
+    /** Letting go this much too early still counts. */
+    mercy: 0.08,
+    move: 0.4,
+    /** Pause after the release before the next attack. */
+    rest: 0.28,
+    stagger: 0.5,
+    moteEvery: 0.07,
+    /** Beat of the glow once it is ready. */
+    pulseEvery: 0.28,
+    leapTime: 0.3,
+    leapHeight: 1.7,
+    leapAhead: 3,
+    fireRadius: 1.7,
+    beamTime: 0.3,
+  },
   attackMoveWindup: 0.35,
   attackMoveRecovery: 0.6,
   reactionLabelGap: 0.6,
