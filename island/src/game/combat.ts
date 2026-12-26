@@ -929,7 +929,8 @@ export function damageHero(
   if (forestNineLives(game, hero)) return 'dodged';
   amount *= hero.takenMul;
   if (hero.guardT > 0) amount *= TUNING.abilities.royalGuard.damageMul;
-  amount *= archiveGuardFactor(game, hero);
+  const ward = archiveGuardFactor(game, hero);
+  amount *= ward;
   const alive = game.heroes.reduce((n, h) => n + (h.down ? 0 : 1), 0);
   if (alive <= 1 && hero.hp < hero.maxHp * TUNING.lastStandingThreshold) {
     amount *= TUNING.lastStandingDamageMul;
@@ -970,7 +971,9 @@ export function damageHero(
     return 'stoneheart';
   }
   hero.hp -= taken;
-  const steady = keepsCharge(hero);
+  const guarded = hero.shieldTimer > 0 || hero.guardT > 0 || ward < 1 || absorbed > 0 || frostHuddleActive(game, hero);
+  const steady = keepsCharge(hero, guarded);
+  if (steady && guarded) game.addFxRing(hero.x, hero.z, 0xfff3c4, 0.5, 1.3, 0.3);
   game.stats.hurtCount++;
   hero.invuln = TUNING.mercyInvuln;
   hero.hurtTimer = TUNING.hurtStagger;

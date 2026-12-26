@@ -106,6 +106,81 @@ describe('charged attacks', () => {
     }
   });
 
+  describe('behind a guard', () => {
+    const hit = (h: ReturnType<typeof makeGame>): void => {
+      const hero = h.game.activeHero();
+      hero.invuln = 0;
+      damageHero(h.game, hero, 5, 'test');
+      h.game.stepFixed(FIXED_DT);
+    };
+    const swapped = (guard: boolean) => {
+      const h = makeGame(5, 0, ['cometPup', 'cinderKit']);
+      h.frame.autoAim = true;
+      spawnDummyAt(h, 'honeyguard', h.game.activeHero().x, h.game.activeHero().z + 3).armorFactor = 1;
+      h.frame.hold = 'charge';
+      if (guard) {
+        h.frame.ePressed = true;
+        h.game.stepFixed(FIXED_DT);
+        h.frame.ePressed = false;
+        step(h.game, 0.35);
+      }
+      h.frame.swapPressed = true;
+      h.game.stepFixed(FIXED_DT);
+      h.frame.swapPressed = false;
+      expect(h.game.activeHero().id).toBe('cinderKit');
+      return h;
+    };
+
+    it('takes one more hit after Star Guard and a swap', () => {
+      for (const guard of [false, true]) {
+        const h = swapped(guard);
+        press(h, 0.6);
+        hit(h);
+        hit(h);
+        expect(h.game.activeHero().charging).toBe(guard);
+        if (!guard) continue;
+        step(h.game, 0.5);
+        release(h, 1);
+        expect(charged(h)).toBeGreaterThan(0);
+      }
+    });
+
+    it('breaks at the hit after that, and at the usual one once the guard is gone', () => {
+      const h = swapped(true);
+      press(h, 0.6);
+      for (let i = 0; i < 3; i++) hit(h);
+      expect(h.game.activeHero().charging).toBe(false);
+
+      const late = swapped(true);
+      press(late, 0.6);
+      hit(late);
+      step(late.game, TUNING.abilities.starGuard.duration);
+      expect(late.game.activeHero().charging).toBe(true);
+      hit(late);
+      expect(late.game.activeHero().charging).toBe(false);
+    });
+
+    it('holds for a guard of its own and on a ward stone', () => {
+      const guards: ((h: ReturnType<typeof makeGame>) => void)[] = [
+        (h) => (h.game.activeHero().guardT = 3),
+        (h) => {
+          const { x, z } = h.game.activeHero();
+          h.game.archiveKits.wards.push({ x, z, radius: 3, guard: 0.4, remaining: 5 } as never);
+        },
+      ];
+      for (const raise of guards) {
+        const { h, hero } = arena('cometPup', 2);
+        press(h, 0.6);
+        raise(h);
+        hero.invuln = 0;
+        damageHero(h.game, hero, 5, 'test');
+        hero.invuln = 0;
+        damageHero(h.game, hero, 5, 'test');
+        expect(hero.charging).toBe(true);
+      }
+    });
+  });
+
   it('is dropped by the dodge, a swap and an ability', () => {
     const breaks: ((a: ReturnType<typeof arena>) => void)[] = [
       ({ h }) => (h.frame.dodgePressed = true),
