@@ -529,7 +529,7 @@ export interface StubUi extends UiSystem {
   friendChoices: WildId[][];
   friendPick: ((wilds: WildId[]) => string) | null;
   teamSelectCalls: number;
-  teamSelectOptions: { unlocked: WildId[]; team: import('../../core/contracts.ts').PlayableId[] }[];
+  teamSelectOptions: Parameters<UiSystem['showTeamSelect']>[0][];
   teamSelectResult: import('../../core/contracts.ts').PlayableId[] | null;
   teamSelectResolve: ((team: import('../../core/contracts.ts').PlayableId[] | null) => void) | null;
   pauseTeams: import('../../core/contracts.ts').PlayableId[][];
@@ -692,6 +692,7 @@ export function createFreshSave(): SaveData {
     combos: [],
     storySeen: [],
     lastStage: 'meadow',
+    bonds: {},
   };
 }
 

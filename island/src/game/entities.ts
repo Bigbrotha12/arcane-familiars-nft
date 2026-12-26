@@ -82,6 +82,9 @@ export interface HeroState {
   takenMul: number;
   /** Factor on the combos it sets off. */
   comboMul: number;
+  /** Factors from its bond points on its attacks and on its abilities. */
+  attackMul: number;
+  arcaneMul: number;
   speed: number;
   radius: number;
   height: number;

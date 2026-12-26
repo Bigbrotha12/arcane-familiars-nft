@@ -377,7 +377,7 @@ function updateBlazeRing(game: Game, hero: HeroState, dt: number): void {
         });
         if ((e.state as string) !== 'dead' && !game.castElement.has(hero.castId)) {
           e.burnT = Math.max(e.burnT, cfg.burnDur);
-          e.burnDps = Math.max(e.burnDps, cfg.burnDps);
+          e.burnDps = Math.max(e.burnDps, cfg.burnDps * hero.arcaneMul);
         }
       }
     }

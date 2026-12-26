@@ -56,6 +56,8 @@ describe('team selection flow', () => {
       unlocked: ['fernhop'],
       stage: 'meadow',
       team: ['cinderKit', 'cometPup', 'rippleDrake'],
+      bonds: {},
+      onBond: expect.any(Function),
     });
     expect(h.run.mode).toBe('title'); // waiting on the team screen
     const picked = ['fernhop', 'cinderKit', 'rippleDrake'] as const;

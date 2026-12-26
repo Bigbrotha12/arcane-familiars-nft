@@ -121,7 +121,8 @@ export type FocusDir = 'left' | 'right' | 'up' | 'down';
 
 /**
  * Moves over the card rows as they lie on screen, with Back above them and Start below and to their right.
- * Going back from Start lands on `home`. Returns the same key at an edge.
+ * `panel` holds the rows of the detail panel, between the cards and Start.
+ * Going back from Start or the panel lands on `home`. Returns the same key at an edge.
  */
 export function nextFocus(
   current: string,
@@ -130,17 +131,31 @@ export function nextFocus(
   back: string,
   start: string,
   startEnabled: boolean,
-  home: string
+  home: string,
+  panel: readonly (readonly string[])[] = []
 ): string {
   if (current === back) return dir === 'down' || dir === 'right' ? rows[0]![0]! : current;
-  if (current === start) return dir === 'left' || dir === 'up' ? home : current;
+  if (current === start) {
+    if (dir === 'up') return panel.at(-1)?.at(-1) ?? home;
+    return dir === 'left' ? home : current;
+  }
+  const p = panel.findIndex((row) => row.includes(current));
+  if (p >= 0) {
+    const row = panel[p]!;
+    const c = row.indexOf(current);
+    if (dir === 'left') return row[c - 1] ?? home;
+    if (dir === 'right') return row[c + 1] ?? current;
+    const next = panel[dir === 'up' ? p - 1 : p + 1];
+    if (!next) return dir === 'down' && startEnabled ? start : current;
+    return next[Math.min(next.length - 1, row.length === 1 ? next.length - 1 : c)]!;
+  }
   const r = rows.findIndex((row) => row.includes(current));
   if (r < 0) return rows[0]![0]!;
   const row = rows[r]!;
   const c = row.indexOf(current);
   const toStart = startEnabled ? start : current;
   if (dir === 'left') return row[c - 1] ?? current;
-  if (dir === 'right') return row[c + 1] ?? toStart;
+  if (dir === 'right') return row[c + 1] ?? (startEnabled ? start : (panel[0]?.[0] ?? current));
   const next = rows[dir === 'up' ? r - 1 : r + 1];
   if (!next) return dir === 'up' ? back : toStart;
   return next[Math.min(c, next.length - 1)]!;

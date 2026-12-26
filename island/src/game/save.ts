@@ -1,6 +1,7 @@
-import type { PlayableId, Settings, StageId, WildId } from '../core/contracts.ts';
+import type { Bonds, PlayableId, Settings, StageId, WildId } from '../core/contracts.ts';
 import { HERO_ORDER, PLAYABLE_ORDER, WILD_PLAYABLE_ORDER } from './tuning.ts';
 import { stageOrder } from './stages/index.ts';
+import { parseBonds } from './bond.ts';
 
 export interface StageProgress {
   cleared: boolean;
@@ -17,6 +18,7 @@ export interface SaveData {
   combos: string[];
   storySeen: string[];
   lastStage: StageId;
+  bonds: Bonds;
 }
 
 interface LegacySave {
@@ -33,6 +35,7 @@ interface StagesSave {
   combos: string[];
   storySeen: string[];
   lastStage: StageId;
+  bonds: Bonds;
   team?: PlayableId[];
 }
 
@@ -138,6 +141,7 @@ export function defaultSave(): SaveData {
     combos: [],
     storySeen: [],
     lastStage: 'meadow',
+    bonds: {},
   };
 }
 
@@ -228,6 +232,7 @@ function loadStages(st: Storage): { save: StagesSave; teamRaw: unknown } {
     combos: [],
     storySeen: [],
     lastStage: 'meadow',
+    bonds: {},
   };
   try {
     const raw = st.getItem(STAGES_KEY);
@@ -244,6 +249,7 @@ function loadStages(st: Storage): { save: StagesSave; teamRaw: unknown } {
         combos: uniqueStrings(parsed.combos),
         storySeen: uniqueStrings(parsed.storySeen),
         lastStage: parseStageId(parsed.lastStage),
+        bonds: parseBonds(parsed.bonds),
       },
       teamRaw: parsed.team,
     };
@@ -274,6 +280,7 @@ export function loadSave(): SaveData {
     combos: stages.save.combos,
     storySeen: stages.save.storySeen,
     lastStage: stages.save.lastStage,
+    bonds: stages.save.bonds,
   };
 }
 
@@ -314,6 +321,7 @@ function writeStages(st: Storage, data: SaveData): void {
     combos: uniqueStrings(data.combos),
     storySeen: uniqueStrings(data.storySeen),
     lastStage: parseStageId(data.lastStage),
+    bonds: parseBonds(data.bonds),
   };
   if (data.team.some((id) => isSecondKeyPlayable(id))) payload.team = [...data.team];
   st.setItem(STAGES_KEY, JSON.stringify(payload));

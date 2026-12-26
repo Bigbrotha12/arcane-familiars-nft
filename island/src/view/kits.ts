@@ -1930,7 +1930,7 @@ export function createKitViews(deps: ViewDeps): StageViews {
         woolPar[o4] = alpha;
         woolPar[o4 + 1] = radius;
         woolPar[o4 + 2] = h.heroIndex * 1.7 + 0.4;
-        woolPar[o4 + 3] = clamp(h.shield / 20, 0, 1);
+        woolPar[o4 + 3] = clamp(h.shield / h.full, 0, 1);
         woolCount++;
         if (rng() < dt * 54 * alpha) {
           const a = rng() * TAU;

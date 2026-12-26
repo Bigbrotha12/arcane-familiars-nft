@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { ELEMENT_COLOR } from '../core/contracts.ts';
-import type { DeniedCounts } from '../core/contracts.ts';
+import type { Bonds, DeniedCounts } from '../core/contracts.ts';
 import type {
   Element,
   Islet,
@@ -263,12 +263,14 @@ export class Game {
   forestKits: ForestKitState;
   archiveKits: ArchiveKitState;
   readonly senses: Senses = createSenses();
+  private readonly bonds: Bonds;
 
   constructor(
     deps: SimDeps,
     seed: number,
     team: readonly import('../core/contracts.ts').PlayableId[] = ['cinderKit', 'cometPup', 'rippleDrake'],
-    stageDef: StageDef = MEADOW
+    stageDef: StageDef = MEADOW,
+    bonds: Bonds = {}
   ) {
     this.world = deps.world;
     this.vfx = deps.vfx;
@@ -279,8 +281,9 @@ export class Game {
     this.seed = seed;
     this.rng = mulberry32(seed);
     this.team = team.slice(0, 3);
+    this.bonds = bonds;
     this.buffers = createBuffers();
-    this.heroes = createHeroStates(this.team);
+    this.heroes = createHeroStates(this.team, this.bonds);
     this.steamHandler = (x: number, z: number) => this.onWorldSteam(x, z);
     this.world.onSteam = this.steamHandler;
     this.kits = createKitState();
@@ -315,7 +318,7 @@ export class Game {
     this.alpha = 0;
     this.islet = 0;
     this.arenaLocked = false;
-    this.heroes = createHeroStates(this.team);
+    this.heroes = createHeroStates(this.team, this.bonds);
     clearKitState(this);
     clearEmberKitState(this);
     clearFrostKitState(this);
@@ -481,6 +484,8 @@ export class Game {
   newCast(hero: HeroState, kind: CastKind): number {
     const castId = ++this.castSeq;
     if (hero.comboMul !== 1) this.castCombo.set(castId, hero.comboMul);
+    const power = kind === 'attack' ? hero.attackMul : kind === 'ability' ? hero.arcaneMul : 1;
+    if (power !== 1) this.castPower.set(castId, this.powerOf(castId) * power);
     this.rule?.onHeroCast?.(this, hero, castId, kind);
     return castId;
   }

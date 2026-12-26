@@ -1,4 +1,5 @@
-import type { PlayableId } from '../core/contracts.ts';
+import type { Bonds, PlayableId } from '../core/contracts.ts';
+import { bondOf, noPoints, pointBoost, pointGuard } from './bond.ts';
 import type { AbilityId } from './tuning.ts';
 import type { Game } from './sim.ts';
 import type { EnemyState, HeroState, InputFrame } from './entities.ts';
@@ -23,8 +24,9 @@ import { frostHuddleActive, frostOnHeroSwap, frostSpeedMul } from './frost/kits.
 import { forestOnHeroSwap } from './forest/kits.ts';
 import { archiveOnHeroSwap, archiveSpeedMul } from './archive/kits.ts';
 
-export function createHeroState(index: number, id: PlayableId): HeroState {
+export function createHeroState(index: number, id: PlayableId, points = noPoints()): HeroState {
   const def = PLAYABLES[id];
+  const arcane = pointBoost(points.arcane);
   return {
     index,
     id,
@@ -32,9 +34,11 @@ export function createHeroState(index: number, id: PlayableId): HeroState {
     element: def.element,
     hp: def.hp,
     maxHp: def.hp,
-    takenMul: 1 - def.defense / 100,
-    comboMul: def.arcane / 100,
-    speed: def.speed,
+    takenMul: (1 - def.defense / 100) * pointGuard(points.defense),
+    comboMul: (def.arcane / 100) * arcane,
+    attackMul: pointBoost(points.attack),
+    arcaneMul: arcane,
+    speed: def.speed * pointBoost(points.speed),
     radius: def.radius * TUNING.visual.heroScale,
     height: def.height,
     x: 0,
@@ -130,8 +134,8 @@ function aimBiasOf(game: Game, ability = false): AimBias | undefined {
   return ability ? pair.ability : pair.basic;
 }
 
-export function createHeroStates(team: readonly PlayableId[] = HERO_ORDER): HeroState[] {
-  return team.slice(0, 3).map((id, i) => createHeroState(i, id));
+export function createHeroStates(team: readonly PlayableId[] = HERO_ORDER, bonds: Bonds = {}): HeroState[] {
+  return team.slice(0, 3).map((id, i) => createHeroState(i, id, bondOf(bonds, id).points));
 }
 
 export function placeHeroes(game: Game, x: number, z: number, yaw: number): void {

@@ -153,6 +153,26 @@ function Taming({ page, ally }: { page: FamiliarPage; ally: AllyPage }): JSX.Ele
   );
 }
 
+const list = (items: readonly (string | number)[]): string => `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
+
+function Bond({ page }: { page: FamiliarPage }): JSX.Element {
+  const { maxLevel, pointLevels, pointValue, titles, winXp, arenaXp, lossMaxXp } = codex.bond;
+  return (
+    <section>
+      <h2>Bond</h2>
+      <p>
+        Play {page.name} and it grows closer to you, up to bond level {maxLevel}. Winning a run brings it {winXp} XP. A
+        lost run brings {arenaXp} XP for each arena you cleared, up to {lossMaxXp}.
+      </p>
+      <p>
+        Levels {list(pointLevels)} each bring a point. A point makes its attack, defense, speed or arcane {pointValue}%
+        better, and you can move points around between runs.
+      </p>
+      <p className="cx-aside">Titles: {list(titles.map((t) => `${t.name} at level ${t.level}`))}.</p>
+    </section>
+  );
+}
+
 function FamiliarSpread({ page }: { page: FamiliarPage }): JSX.Element {
   const marks = useMarks();
   const number = codex.familiars.indexOf(page) + 1;
@@ -193,6 +213,7 @@ function FamiliarSpread({ page }: { page: FamiliarPage }): JSX.Element {
         <div className="cx-leaf">
           <Partners page={page} />
           <Bench page={page} />
+          <Bond page={page} />
         </div>
       </div>
       {page.wild && page.ally && (
