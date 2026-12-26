@@ -11,14 +11,14 @@ Every stage adds one rule that changes how you fight, taught by its first arena 
 Six guardians hold the sky islands up. The Blight rises from below and puts them to sleep one after another.
 Nobody knows where it starts. Each freed guardian remembers one piece and points further down.
 
-| Stage            | What the guardian reveals when freed                                                                         |
-| ---------------- | ------------------------------------------------------------------------------------------------------------ |
-| Skybound Meadow  | The blight climbed up from the caves. The Warden's lights went out, one by one.                              |
-| Crystal Caves    | The Warden put the lights out himself, to hide from something that hunts by light. It went to the fire.      |
-| Ember Hollow     | The Titan burned the blight and only fed it.                                                                 |
-| Frostpeak Summit | The Queen froze her peak to slow it. It speaks in words from old books.                                      |
-| Shadow Forest    | The Moonthief hid the moon so the voice could not read by it. But shadows listen, and his learned the words. |
-| Sunken Archive   | The Keeper read a sleeping spell to end the storms, and fell asleep before the last page.                    |
+| Stage            | What the guardian reveals when freed                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------------------- |
+| Skybound Meadow  | The blight climbed up from the caves. The Warden's lights went out, one by one.                               |
+| Crystal Caves    | The Warden put the lights out himself, to hide from something that hunts by light. It went to the fire.       |
+| Ember Hollow     | The Titan burned the blight and only fed it.                                                                  |
+| Frostpeak Summit | The Queen froze her peak to slow it. It speaks in words from old books.                                       |
+| Shadow Forest    | The Moonthief hid the moon so the voice could not read by it. But shadows listen, and his learned the words.  |
+| Sunken Archive   | The Reader read a lullaby against the storms and fell asleep before its last line. It cannot stop without it. |
 
 How it is told, always short and never in the way:
 
@@ -363,6 +363,96 @@ under these roots. I took the moon so he could not read by it, and grew the wood
 "He is not wicked, the one who reads. He is asleep. Someone has to wake him. Take my moon, little ones. It is dark down there."
 
 **Echo,** carved into bark: "He read to us when the storms were bad. We asked for one more page. We always asked for one more page."
+
+## Sunken Archive
+
+The last stage. Under the roots of the wood a stair goes down into a library as large as a city that sank with everything in it. The clearings
+are reading halls inside great domes of air; outside is deep turquoise water with shafts of light, fish between the shelves, coral growing over
+book spines, kelp like bookmarks. Cream marble and teal mosaic, brass lamps and globes, warm parchment. Blighted, ink hangs in the water and lines
+of writing crawl over the floor. Clearing an arena washes the ink away: light falls in, coral colours up, fish return, the letters settle into the
+mosaic. After dark caves, fire, snow and night this is the bright one: turquoise, cream, brass and coral red.
+
+### The rule: write a spell
+
+Every reaction writes a word. Three words cast a spell, and **the last word decides which**: finish on the familiar whose spell you want.
+
+- **The page** (HUD, three slots beside the ability buttons): a reaction writes the element of the strike that set it off. One word per swing, swap or cast, and never two within 0.6 s.
+  Words stay through swaps until the arena ends. Puddle steam writes nothing.
+- **The next spell is always shown:** with two words written, the third slot shows the ghost of the spell the active familiar would cast.
+- **Three words** are read aloud 0.4 s later, centred on the hero's current target. The last word is the spell; each earlier word of the same element adds 25%:
+  - fire, **Emberfall:** burning pages fall on up to six enemies: 26 damage and burning.
+  - water, **Undertow:** a wave from the hero through the whole hall: 20 damage, water mark, pushes 3 m, heals the team 10.
+  - wind, **Page Storm:** draws everything within 8 m together: 16 damage, wind mark.
+  - light, **Illumination:** beams on the three nearest enemies: 45 damage, 1.2 s stagger.
+  - earth, **Deep Root:** roots everything within 8 m for 2.5 s: 16 damage; what is rooted takes 25% more.
+- Spells are never reactions, write no words, and never take an enemy below the taming threshold. Enemies have 10% more health to make up for them.
+- **Two lecterns per arena:** an ability that touches one writes its element, then it rests 12 s. Under a lectern's light the word is worth more: written there as the last word it also brings both abilities of the
+  whole team 3 s closer (**Blank Page**). So a team of one element can write too.
+- **Ink blots:** a hit by ink that really hurts wipes your last word, at most every 3 s.
+
+### Hazard: the tide
+
+Arena 2 every 26 s, arena 3 every 24 s: a ship's bell, 1.5 s of rising water, then the hall stands ankle-deep for 6 s. At its start and again after 3 s every enemy is wet (water mark; marks younger
+than 2 s stay): any other element reacts at once, so the tide is the time to write. For water familiars every ability cast writes a word during the tide. Heroes on foot are 15% slower, water and wind familiars are not.
+Fire on the ground goes out.
+
+### Familiars
+
+|            | Element | Wild behaviour                                                                                                                                                                                             | As an ally                              | Playable kit                                                                                                                                                                          |
+| ---------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Quillcoil  | water   | A small sea serpent with a quill on its head. Signs its name: three ink splashes one after another in a curve that ends at you. Ink slows for 2 s                                                          | Ink on your target: water mark and slow | Tail sweeps in wide arcs. Flourish: glides along an S leaving ink that hurts and slows. Rewrite: repeats the last ability another familiar of the team used, in ink, at 70% strength  |
+| Glyphstone | fire    | A golem of kiln-fired clay tablets, soot-dark at the edges, runes glowing like embers, a wisp of smoke. Stamps: a board of nine squares, five light up (cross or X, in turn), 1.1 s to stand on the others | Stamps your target, burns               | Slow heavy fists. Ward Stone: a rune, radius 3, 5 s: the team takes 40% less damage in it, enemies burn. Tablet Toss: a tablet that leaps between four enemies                        |
+| Foldwing   | wind    | A crane folded from old pages. Throws paper blades along two marked lines that come back the same way 0.8 s later                                                                                          | A blade through your target, wind mark  | Ranged blade that returns and hits twice. Thousand Cranes: eight cranes circle you for 4 s and strike what comes near. Fold Away: flat as paper for 0.8 s, untouchable, a gust behind |
+
+### Arenas
+
+0. **The Stair of Pages:** start. A brass door with three dark letters; three rune plates on the floor before it. A hit or ability lights one in the element of the familiar; the third makes the door cast that
+   spell harmlessly and open. Also opens after 12 s.
+1. **The Reading Hall:** Quillcoils and some Fernhops. Learn to write.
+2. **The Tidal Stacks:** Foldwings and Quillcoils; the tide begins.
+3. **The Drowned Observatory:** all three; Glyphstones; elites last.
+4. **The Unfinished Chapter:** boss.
+
+### Boss: the Reader
+
+A giant in a long midnight-blue robe with brass trim, deep hood, two closed eyes whose teal light shows through the lids, hands of sea-green light in wide sleeves,
+and before him a floating book as large as a door. He is asleep and reads in his sleep. About 5 high. 8000 HP, about 125 s. Reactions never stagger him.
+
+- **He reads.** On a fixed clock of 20 s: three words appear above the book, the first comes true after 3 s, then one every 3 s. **Every word you write strikes out one of his**, the next unread first.
+  Three lecterns stand in his hall and rest only 6 s.
+  - All struck out: he loses his place: stunned 4 s, 30% more damage for 6 s, and a spell cast now takes 2% of his health on top.
+  - Every word he gets to read comes true: fire, six marked spots burn; water, a wave with one gap; wind, a ring to dodge through; light, three slowly turning
+    beams; earth, stone columns in a row.
+- Phase 1: slam of the book (circle), fan of page blades (cone), a line of ink that blots.
+- Phase 2 at 60%, **Old Chapters:** 13 s into each round he turns to an older story and a great paper cut-out of a guardian you freed strikes once as it did then: the Meadow Guardian's
+  root circles, the Warden's roll, the Titan's slam with its ring, the Queen's snowflake, the Moonthief's swipe. The tide comes with his readings. Nothing else of his is announced while a figure strikes. Two Foldwings join once.
+- Phase 3 at 28%, **The Last Page:** rounds of 16 s and four words. When he loses his place now, the guardians answer: one after another they appear in light beside you and strike him once, 3% of his health each,
+  never below 5%: the last blow is yours.
+- Freed: his eyes open, warm and tired. He reads the last line awake and closes the book. The ink runs out of the water, the sun comes down to the bottom.
+
+### Power-ups found only here
+
+- **Bold Ink** (common): spells do 40% more.
+- **Footnote** (rare): a perfect dodge writes a word.
+- **Rhyme** (rare): three of the same word are read twice, the second time at 60%.
+- **Author's Hand** (epic): after a spell the last word stays on the page.
+
+### Curios
+
+- **Overdue Book,** after arena 1: choose one of three rare power-ups; the next arena's enemies have 15% more health.
+- **Reading Nook,** after arena 2: everyone heals 40%.
+
+### Story lines
+
+**Opening:** "The stair is wet, and every step has a word on it." / "The Moonthief was wrong about the dark. Every lamp is still lit." / "Listen. He is still reading."
+
+**The Reader, freed:** "...Oh. Is it morning? I was only resting my eyes." / "The storms were so loud, and the little ones could not sleep. So I read. But a lullaby without a last line cannot stop. It went up looking for
+anyone still awake: every light, every fire." / "Here it is. I had my thumb on it. '...and the storm went out to sea, and everyone slept well. The end.'"
+
+**Echo,** on a library card: "Borrowed by: everyone. Due back: when the storm is over."
+
+**Ending,** the first time, after the victory: six still pictures of the healed islands with one line each, then "The End", the credits and thanks. The button to play again reads "One more page?".
+From then on the title meadow shows the guardians you freed far away on their islands, and the Reader with his book closed.
 
 ## For all stages
 
