@@ -26,6 +26,7 @@ uniform float uProgress;
 uniform float uTime;
 uniform float uAlpha;
 uniform float uVariant;
+uniform vec4 uHall;
 varying vec3 vWorld;
 ${GLSL_NOISE}
 vec4 overLayer(vec4 dst, vec4 src) {
@@ -69,16 +70,26 @@ void main() {
       d = max(rr - R, (abs(ang) - halfAng) * rr);
       fillFront = rr - R * progress;
     }
+    // Where a hall is set, a warning ends at its wall, and a very large one is quiet inside.
+    float calm = 0.0;
+    if (uHall.z > 0.0 && uFriendly < 0.5) {
+      vec2 q = abs(vWorld.xz - uHall.xy);
+      float wall = mix(length(q), max(max(q.x, q.y), (q.x + q.y) * 0.70710678), uHall.w) - uHall.z;
+      d = max(d, wall);
+      float small = uKind < 0.5 ? uDims.x : uKind < 1.5 ? uDims.x - uDims.y : uKind < 2.5 ? min(uDims.y, uDims.w) * 0.5 : uDims.x * 0.6;
+      calm = smoothstep(4.4, 5.4, small);
+    }
     float inside = cov(d, aa);
     float inkOuter = cov(d - 0.085, aa);
     // Friendly areas stay see-through: only an outline, no dark bed.
-    res = overLayer(res, vec4(uInk, inkOuter * 0.88 * (1.0 - inside * uFriendly)));
-    res = overLayer(res, vec4(uInk * 0.85, inside * 0.36 * (1.0 - uFriendly)));
+    res = overLayer(res, vec4(uInk, inkOuter * 0.88 * (1.0 - inside * max(uFriendly, calm))));
+    res = overLayer(res, vec4(uInk * 0.85, inside * mix(0.36, 0.14, calm) * (1.0 - uFriendly)));
     float fillMask = inside * cov(fillFront, aa);
     float pat = 0.5 + 0.5 * sin((l.x + l.y) * 9.0 - uTime * 3.2);
     vec3 fillCol = mix(uColor * 0.9, uColor * 1.3, step(0.72, pat));
-    res = overLayer(res, vec4(fillCol, fillMask * 0.6));
-    float edge = inside * cov(abs(fillFront) - 0.075, aa);
+    res = overLayer(res, vec4(mix(fillCol, uColor, calm), fillMask * mix(0.6, 0.26, calm)));
+    float edge = inside * cov(abs(fillFront) - mix(0.075, 0.15, calm), aa);
+    res = overLayer(res, vec4(uColor * 1.2, inside * calm * 0.55 * smoothstep(-2.2, 0.0, fillFront) * step(fillFront, 0.0)));
     res = overLayer(res, vec4(mix(uColor, vec3(1.0), 0.82) * 1.9, edge * 0.95));
 
     float chev = 0.0;
@@ -90,9 +101,9 @@ void main() {
       float stripe = fract(rr / 0.62 - uTime * 1.5);
       chev = (1.0 - smoothstep(0.05, 0.15, abs(stripe - 0.5))) * inside * smoothstep(0.15, 0.6, rr);
     }
-    res = overLayer(res, vec4(vec3(1.0, 0.97, 0.88) * 1.45, chev * 0.85));
+    res = overLayer(res, vec4(vec3(1.0, 0.97, 0.88) * 1.45, chev * mix(0.85, 0.0, calm)));
 
-    float borderW = 0.105;
+    float borderW = mix(0.105, 0.2, calm);
     float border = inside * (1.0 - cov(d + borderW, aa));
     float pulse = 0.88 + 0.22 * sin(uTime * 11.0 + uProgress * 7.0);
     res = overLayer(res, vec4(mix(uColor * 1.75, vec3(1.0), 0.15) * pulse, border));
@@ -290,6 +301,16 @@ void main() {
 
 const GRID = 21;
 const MAX_DECALS = 16;
+/** A hall with its Reader warns of more things at once. */
+const HALL_DECALS = 28;
+
+/** The walls that warnings end at. */
+export interface HallShape {
+  x: number;
+  z: number;
+  half: number;
+  eight: boolean;
+}
 
 interface Decal {
   active: boolean;
@@ -315,8 +336,14 @@ export class GroundDecals {
   private readonly pool: Decal[] = [];
   private groundFn: (x: number, z: number) => number = () => 0;
   private nextFree = 0;
+  /** Middle, half the width, and 1 for eight walls or 0 for a round one; no width means no hall. */
+  private readonly hall = { value: new THREE.Vector4() };
+
+  private readonly root: THREE.Object3D;
+  private readonly indexAttr: THREE.BufferAttribute;
 
   constructor(root: THREE.Object3D) {
+    this.root = root;
     const indices: number[] = [];
     for (let row = 0; row < GRID - 1; row++) {
       for (let col = 0; col < GRID - 1; col++) {
@@ -327,14 +354,18 @@ export class GroundDecals {
         indices.push(a, c, b, b, c, d);
       }
     }
-    const indexAttr = new THREE.Uint16BufferAttribute(indices, 1);
-    for (let i = 0; i < MAX_DECALS; i++) {
+    this.indexAttr = new THREE.Uint16BufferAttribute(indices, 1);
+    this.grow(MAX_DECALS);
+  }
+
+  private grow(size: number): void {
+    while (this.pool.length < size) {
       const geometry = new THREE.BufferGeometry();
       const positions = new Float32Array(GRID * GRID * 3);
       const posAttr = new THREE.BufferAttribute(positions, 3);
       posAttr.setUsage(THREE.DynamicDrawUsage);
       geometry.setAttribute('position', posAttr);
-      geometry.setIndex(indexAttr);
+      geometry.setIndex(this.indexAttr);
       const material = new THREE.ShaderMaterial({
         vertexShader: DECAL_VERT,
         fragmentShader: DECAL_FRAG,
@@ -354,13 +385,14 @@ export class GroundDecals {
           uTime: { value: 0 },
           uAlpha: { value: 1 },
           uVariant: { value: 0 },
+          uHall: this.hall,
         },
       });
       const mesh = new THREE.Mesh(geometry, material);
       mesh.frustumCulled = false;
       mesh.visible = false;
       mesh.renderOrder = 1;
-      root.add(mesh);
+      this.root.add(mesh);
       this.pool.push({
         active: false,
         mesh,
@@ -377,15 +409,22 @@ export class GroundDecals {
     }
   }
 
+  setHall(hall: HallShape | null): void {
+    if (hall) {
+      this.grow(HALL_DECALS);
+      this.hall.value.set(hall.x, hall.z, hall.half, hall.eight ? 1 : 0);
+    } else this.hall.value.set(0, 0, 0, 0);
+  }
+
   setGround(fn: (x: number, z: number) => number): void {
     this.groundFn = fn;
   }
 
   private acquire(): Decal {
-    for (let n = 0; n < MAX_DECALS; n++) {
-      const i = (this.nextFree + n) % MAX_DECALS;
+    for (let n = 0; n < this.pool.length; n++) {
+      const i = (this.nextFree + n) % this.pool.length;
       if (!this.pool[i].active) {
-        this.nextFree = (i + 1) % MAX_DECALS;
+        this.nextFree = (i + 1) % this.pool.length;
         const d = this.pool[i];
         d.active = true;
         d.released = false;
@@ -395,7 +434,7 @@ export class GroundDecals {
       }
     }
     const d = this.pool[this.nextFree];
-    this.nextFree = (this.nextFree + 1) % MAX_DECALS;
+    this.nextFree = (this.nextFree + 1) % this.pool.length;
     d.active = true;
     d.released = false;
     d.generation++;

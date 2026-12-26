@@ -50,6 +50,13 @@ const SHAPE_CHUNK = 17;
 const SHAPE_MOTH = 18;
 const SHAPE_BRIAR = 19;
 const SHAPE_CLAW = 20;
+const SHAPE_PAGE = 21;
+
+const INK_GLEAM = rgb(0x7fb2e0);
+const INK_BLUE = rgb(0x1b3560);
+const INK_DEEP = rgb(0x0b1430);
+const PAGE_LIGHT = rgb(0xf7ecd2);
+const PAGE_SHADE = rgb(0xeadcb8);
 
 const COL = {
   white: PAL.white,
@@ -445,6 +452,12 @@ export class Effects {
       case 'moonDust':
         this.moonDust(x, y, z, opt.radius ?? 1.8);
         break;
+      case 'inkSplash':
+        this.inkSplash(x, y, z, opt.radius ?? 1.2);
+        break;
+      case 'pageBurst':
+        this.pageBurst(x, y, z, opt.radius ?? 2);
+        break;
       default:
         break;
     }
@@ -746,6 +759,94 @@ export class Effects {
           { drag: 0.25, w1: 0.05, h1: 0.05, erodeStart: 0.75, delay: this.r(0, 0.25) }
         );
       }
+    }
+  }
+
+  /** A blot that leaps up in a crown of dark drops. */
+  private inkSplash(x: number, y: number, z: number, radius: number): void {
+    const n = Math.min(20, Math.round(8 + radius * 5));
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + this.r(-0.25, 0.25);
+      const out = radius * this.r(0.9, 2.1);
+      const size = this.r(0.14, 0.34);
+      this.c.particles.spawn({
+        shape: SHAPE_DROP,
+        x: x + Math.cos(a) * radius * 0.25,
+        y: y + 0.1,
+        z: z + Math.sin(a) * radius * 0.25,
+        vx: Math.cos(a) * out,
+        vy: this.r(2.4, 5),
+        vz: Math.sin(a) * out,
+        ay: -13,
+        drag: 0.5,
+        life: this.r(0.4, 0.68),
+        w0: size,
+        h0: size * 1.25,
+        w1: size * 0.6,
+        h1: size * 0.8,
+        rot: this.r(-0.4, 0.4),
+        spin: 0,
+        a: INK_GLEAM,
+        b: INK_BLUE,
+        c: INK_DEEP,
+        erodeStart: 0.85,
+        erodeMax: 1.1,
+        attack: 0.1,
+        delay: 0,
+      });
+    }
+    for (let i = 0; i < 4; i++) {
+      const a = this.r(0, Math.PI * 2);
+      this.softPuff(
+        x + Math.cos(a) * radius * 0.3,
+        y + 0.2,
+        z + Math.sin(a) * radius * 0.3,
+        Math.cos(a) * 1.4,
+        this.r(0.6, 1.4),
+        Math.sin(a) * 1.4,
+        radius * this.r(0.4, 0.62),
+        this.r(0.24, 0.36),
+        INK_GLEAM,
+        INK_BLUE,
+        INK_DEEP
+      );
+    }
+  }
+
+  private pageBurst(x: number, y: number, z: number, radius: number): void {
+    const n = Math.min(20, Math.round(6 + radius * 2.4));
+    this.shock(x, z, radius * 0.2, radius, 0.07, 0xf0e4c4, 0.32);
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.39996 + this.r(-0.3, 0.3);
+      const out = radius * this.r(0.9, 2.6);
+      const size = this.r(0.3, 0.52);
+      this.c.particles.spawn({
+        shape: SHAPE_PAGE,
+        x: x + Math.cos(a) * radius * 0.12,
+        y: y + this.r(0, 0.5),
+        z: z + Math.sin(a) * radius * 0.12,
+        vx: Math.cos(a) * out,
+        vy: this.r(1.4, 4.6),
+        vz: Math.sin(a) * out,
+        ay: -3.4,
+        drag: 2.3,
+        life: this.r(0.55, 1.15),
+        w0: size,
+        h0: size,
+        w1: size,
+        h1: size,
+        rot: this.r(0, Math.PI * 2),
+        spin: this.r(-4, 4),
+        a: PAGE_LIGHT,
+        b: PAGE_SHADE,
+        c: INK_BLUE,
+        erodeStart: 0.8,
+        erodeMax: 1.2,
+        attack: 0.12,
+        sway: 5,
+        swayFreq: this.r(3, 7),
+        delay: 0,
+      });
     }
   }
 

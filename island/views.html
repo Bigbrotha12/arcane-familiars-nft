@@ -67,8 +67,9 @@
     <div id="hud"></div>
     <div id="modes"></div>
     <script type="module">
-      const forest = new URLSearchParams(location.search).get('stage') === 'forest';
-      if (forest) await import('/src/dev/views-forest.ts');
+      const stage = new URLSearchParams(location.search).get('stage');
+      if (stage === 'forest') await import('/src/dev/views-forest.ts');
+      else if (stage === 'archive') await import('/src/dev/views-archive.ts');
       else await import('/src/dev/views.ts');
     </script>
   </body>

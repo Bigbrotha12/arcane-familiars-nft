@@ -346,6 +346,18 @@ vec4 shadeShape(int shape, vec2 p, float t, float seed, float erode, vec4 ex, ve
     col = mix(cc, cb, cov(d + 0.012, aa));
     col = mix(col, ca, cov(d + 0.045, aa));
     inkW = 0.028;
+  } else if (shape == 21) { // page of a book, turning over as it flies
+    float turn = cos(t * 13.0 + seed * 6.28318);
+    float thin = 0.24 + 0.76 * abs(turn);
+    vec2 q = vec2(p.x / thin, p.y + 0.16 * (p.x / thin) * (p.x / thin) * turn);
+    d = max(abs(q.x) - 0.62, abs(q.y) - 0.76) * thin;
+    float aa = max(fwidth(d) * 0.8, 0.004);
+    float rows = q.y * 5.5;
+    float text = step(abs(q.x), 0.44) * step(abs(q.y), 0.62) * (1.0 - smoothstep(0.16, 0.28, abs(fract(rows) - 0.5)));
+    float m = cov(d, aa);
+    vec3 side = turn > 0.0 ? ca : cb;
+    col = mix(INK, mix(side, cc, text * 0.6), m);
+    inkW = 0.035;
   } else { // fallback orb
     d = length(p) - 0.6;
     float aa = max(fwidth(d) * 0.8, 0.004);

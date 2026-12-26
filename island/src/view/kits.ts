@@ -18,6 +18,7 @@ import {
   type ViewDeps,
 } from './common.ts';
 import { MoteField } from './particles.ts';
+import { createArchiveKitFx } from './archive-kits.ts';
 import { createForestKitFx } from './forest-kits.ts';
 import { EmberPuffField, EmberRingPool } from '../vfx/ember.ts';
 import { TUNING } from '../game/tuning.ts';
@@ -1082,6 +1083,7 @@ export function createKitViews(deps: ViewDeps): StageViews {
   if (motes) root.add(motes.mesh);
 
   const forestKits = createForestKitFx(deps, root, uTime);
+  const archiveKits = createArchiveKitFx(deps, root, uTime);
 
   // --- ember kit resources ---
   const emberPuffs = new EmberPuffField(high ? 150 : 64, 0x1c1177);
@@ -1536,6 +1538,7 @@ export function createKitViews(deps: ViewDeps): StageViews {
     resetEmber();
     resetFrostKits();
     forestKits.reset();
+    archiveKits.reset();
   };
 
   const emitLidPuff = (x: number, y: number, z: number, dirX: number, dirZ: number, power: number): void => {
@@ -3140,6 +3143,7 @@ export function createKitViews(deps: ViewDeps): StageViews {
       syncEmberKitFx(game, dt);
       syncFrostKitFx(game, dt);
       forestKits.sync(game, dt, time);
+      archiveKits.sync(game, dt, time);
       if (motes) motes.update(dt, time);
     },
 
@@ -3154,6 +3158,7 @@ export function createKitViews(deps: ViewDeps): StageViews {
       disposed = true;
       reset();
       forestKits.dispose();
+      archiveKits.dispose();
       disposeRoot(root);
     },
   };

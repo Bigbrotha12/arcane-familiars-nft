@@ -11,6 +11,7 @@ import type {
 import { Particles } from './particles.ts';
 import { SlashPool } from './slash.ts';
 import { GroundDecals } from './decals.ts';
+import type { HallShape } from './decals.ts';
 import { Ribbons } from './ribbons.ts';
 import { Projectiles } from './projectiles.ts';
 import { DamageText } from './text.ts';
@@ -19,6 +20,8 @@ import { rgb } from './colors.ts';
 
 export interface VfxSystemFull extends VfxSystem {
   setGround(fn: (x: number, z: number) => number): void;
+  /** Hostile warnings end at the walls of this hall, and very large ones are drawn quietly; null for no hall. */
+  setHall(hall: HallShape | null): void;
   clear(): void;
   dispose(): void;
   stats(): { particles: number; ribbons: number; glyphs: number; decals: number };
@@ -87,6 +90,10 @@ export function createVfx(): VfxSystemFull {
 
     setGround(fn: (x: number, z: number) => number): void {
       decals.setGround(fn);
+    },
+
+    setHall(hall: HallShape | null): void {
+      decals.setHall(hall);
     },
 
     clear(): void {
