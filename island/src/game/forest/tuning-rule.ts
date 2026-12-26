@@ -41,8 +41,8 @@ export const RULE_TUNING = {
     castMemory: 6,
   },
   gaze: {
-    arena2Interval: 13,
-    arena3Interval: 10,
+    arena2Interval: 9,
+    arena3Interval: 6,
     /** Never sooner than this after the start of an arena. */
     firstDelay: 6,
     /** How far from the hero the ring appears. */
@@ -51,7 +51,7 @@ export const RULE_TUNING = {
     followTime: 3.5,
     warnTime: 0.7,
     radius: 2.4,
-    heroDamage: 20,
+    heroDamage: 34,
     enemyDamage: 30,
     enemyRoot: 0.8,
     witherTime: 1,

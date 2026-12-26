@@ -303,17 +303,17 @@ A reaction leaves a patch of deep shade. Step in and you are gone; the first hit
 
 ### Hazard: the gaze
 
-Arena 2 every 13 s, arena 3 every 10 s: a pale ring of light slides after the active hero at 4.5 m/s for 3.5 s, stops, and 0.7 s later briars
-burst out of it: radius 2.4, 14 damage to heroes, 30 and 0.8 s of root to enemies, never below the taming threshold. While you are hidden it
+Arena 2 every 9 s, arena 3 every 6 s: a pale ring of light slides after the active hero at 4.5 m/s for 3.5 s, stops, and 0.7 s later briars
+burst out of it: radius 2.4, 34 damage to heroes, 30 and 0.8 s of root to enemies, never below the taming threshold. While you are hidden it
 goes to the spot where you vanished, like everybody else: hide and lead it into the ones who are looking for you.
 
 ### Familiars
 
-|           | Element | Wild behaviour                                                                                                                     | As an ally                             | Playable kit                                                                                                                                                                    |
-| --------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Duskpaw   | fire    | Sinks into its own shadow; two amber eyes glide round behind you for at most 1.4 s, then a pounce along a marked line. Rests 1.4 s | Pounces on your target, burns          | Very fast claws. Dusk Pounce: a leap that leaves a small shade where it began. Nine Lives: for 4 s the next hit misses you and you claw back with fire                          |
-| Lunadust  | light   | Keeps its distance and shakes moon dust over a marked circle; it lies there for 3 s and makes you slow                             | Dusts your target: slow and light mark | Ranged moon motes that seek. Moonbeam: a beam that follows your aim for 2 s. Dream Dust: a cloud that puts enemies to sleep; the first hit on a sleeper is half as strong again |
-| Briarfang | earth   | Briars run along a marked line towards you, then it dashes down that line and bites. The briars stay 2 s and hurt                  | Bites your target and roots it briefly | Strong three-bite combo. Bramble Run: dash that leaves briars. Pack Howl: the team and its allies hit 20% harder for 5 s, enemies near you flinch                               |
+|           | Element | Wild behaviour                                                                                                                            | As an ally                             | Playable kit                                                                                                                                                                    |
+| --------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Duskpaw   | fire    | Sinks into its own shadow; two amber eyes glide round behind you for at most 1.4 s, then a pounce along a marked line for 34. Rests 0.6 s | Pounces on your target, burns          | Very fast claws. Dusk Pounce: a leap that leaves a small shade where it began. Nine Lives: for 4 s the next hit misses you and you claw back with fire                          |
+| Lunadust  | light   | Keeps its distance and shakes moon dust over a marked circle, 26 damage; it lies there for 3 s and makes you slow                         | Dusts your target: slow and light mark | Ranged moon motes that seek. Moonbeam: a beam that follows your aim for 2 s. Dream Dust: a cloud that puts enemies to sleep; the first hit on a sleeper is half as strong again |
+| Briarfang | earth   | Briars run along a marked line towards you, then it dashes down that line and bites for 36. The briars stay 2 s and hurt for 15           | Bites your target and roots it briefly | Strong three-bite combo. Bramble Run: dash that leaves briars. Pack Howl: the team and its allies hit 20% harder for 5 s, enemies near you flinch                               |
 
 ### Arenas
 
@@ -327,16 +327,19 @@ goes to the spot where you vanished, like everybody else: hide and lead it into 
 ### Boss: the Moonthief
 
 The lord of the wood: a huge horned forest spirit with a mane of wine-red leaves and shadow, long strong arms of birch and moss, a cloak of roots, and
-between his two crescent horns the moon he took from the sky. About 4.8 high. 7200 HP, about 110 s. Reactions never stagger him; they open shade as always.
+between his two crescent horns the moon he took from the sky. About 4.8 high. 7800 HP, about 110 s. Reactions never stagger him; they open shade as always.
 
 - **He is not fooled** by shade except while he searches. An ambush at any other time is its extra damage and breaks off the attack he is warning of.
 - **He searches.** Every 16 s he lifts his head for 1.5 s, which bursts every shade; three new ones open 4 to 6 m from him, and the moon's light sweeps the clearing as a slow cone for 5 s.
   The 1.2 s after stepping out of shade hide you from the light too. These shades stay until the search is over.
   - **A full ambush** during the search knocks the moon out of his horns: stunned 3.5 s, 30% more damage for 6 s.
-  - **Caught** by the light outside shade: the search ends, three briar bursts chase you, 0.6 s apart; the shades stay 2 s longer.
+  - **Caught** by the light outside shade: the search ends, three briar bursts of 24 chase you, 0.6 s apart; the shades stay 2 s longer.
   - Neither: he snorts and goes on.
-- Phase 1: wide claw swipe, three slow seeking wisps of pale flame that go out in shade, a line of briars.
-- Phase 2 at 60%: he sinks into the ground and rises behind you, two glowing eyes showing where for 0.9 s; two Duskpaws join.
+- He keeps 4 to 7 m away and leaves at least 0.5 s between attacks, 0.44 s in phase 3, after a recovery of at least 0.4 s.
+- Phase 1: wide claw swipe (140 degrees, 6.2 m, 26 damage), four slow seeking wisps of pale flame that go out in shade (23 each), a line of
+  briars (12 by 2.2 m, 26).
+- Phase 2 at 60%: he sinks into the ground and rises behind you, two glowing eyes showing where for 0.9 s (radius 3.5, 26 damage, at most every 8 s); two
+  Duskpaws join, whose pounce does 24, and again 20 s after the last one is gone.
 - Phase 3 at 28%: he searches every 14 s and his shadow searches with him. The shadow has no moon between its horns; striking it only bursts it and costs
   no ambush, and auto-aim prefers him.
 - Freed: the moon rises from his horns into the sky and the whole wood turns silver; flowers open in his mane.

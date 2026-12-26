@@ -4,6 +4,7 @@ import { rollBoonChoices } from '../boons.ts';
 import { FOREST_CURIO } from '../../world/forest/layout.ts';
 import { ABILITY_DEFS } from '../abilities.ts';
 import { damageEnemy } from '../combat.ts';
+import { RULE_TUNING } from '../forest/tuning-rule.ts';
 import { burstBriars, burstShade, clearBriars, onAmbush, openShade, startGaze } from '../forest/shared.ts';
 import { CURIO_PROMPTS } from '../forest/tuning-rule.ts';
 import { stageById } from '../stages/index.ts';
@@ -37,10 +38,10 @@ function ambush(h: ForestHarness, wait = 1.1) {
 }
 
 describe('the gaze', () => {
-  it('comes every 13 s in arena 2 and every 10 s in arena 3, nowhere else', () => {
+  it('comes every 9 s in arena 2 and every 6 s in arena 3, nowhere else', () => {
     for (const [islet, every] of [
-      [2, 13],
-      [3, 10],
+      [2, 9],
+      [3, 6],
     ] as const) {
       const h = makeForest(islet);
       h.game.god = true;
@@ -55,7 +56,7 @@ describe('the gaze', () => {
     }
   });
 
-  it('follows at 4.5 m/s for 3.5 s, warns 0.7 s, then bursts with radius 2.4 for 20 damage', () => {
+  it('follows at 4.5 m/s for 3.5 s, warns 0.7 s, then bursts with radius 2.4 for 34 damage', () => {
     const h = makeForest(2);
     const c = h.game.isletCenter(2);
     const hero = h.game.activeHero();
@@ -72,7 +73,7 @@ describe('the gaze', () => {
     run(h, 0.6);
     expect(hero.hp).toBe(hp);
     run(h, 0.15);
-    expect(hp - hero.hp).toBeCloseTo(20, 5);
+    expect(hp - hero.hp).toBeCloseTo(34, 5);
     expect(h.rule.briars[0]).toMatchObject({ radius: 2.4, state: 'burst' });
     expect(h.vfx.stats.burstNames.get('briarBurst')).toBe(1);
     run(h, 1.1);
@@ -244,8 +245,8 @@ describe('forest curios', () => {
     h.game.stepFixed(FIXED_DT);
     const hero = h.game.activeHero();
     hero.cooldowns.q = 10;
-    expect(untilGaze(h, 30)).toBeCloseTo(6.5, 1);
-    expect(10 - hero.cooldowns.q).toBeCloseTo(6.5 * 1.3, 1);
+    expect(untilGaze(h, 30)).toBeCloseTo(RULE_TUNING.gaze.firstDelay, 1);
+    expect(10 - hero.cooldowns.q).toBeCloseTo(RULE_TUNING.gaze.firstDelay * 1.3, 1);
     h.game.prepareIsletCombat(3);
     h.game.director.islet = 3;
     h.game.stepFixed(FIXED_DT);

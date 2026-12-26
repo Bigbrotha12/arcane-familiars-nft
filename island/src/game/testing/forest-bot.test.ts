@@ -11,7 +11,7 @@ import type { MoonthiefBoss } from '../forest/moonthief.ts';
 import { onAmbush } from '../forest/shared.ts';
 import type { ForestRuleLike } from '../forest/shared.ts';
 import { MOONTHIEF_TUNING as M } from '../forest/tuning-enemies.ts';
-import { FIXED_DT, TUNING } from '../tuning.ts';
+import { FIXED_DT } from '../tuning.ts';
 import { dist } from '../util.ts';
 import { dummy, hideIn, makeForest, moveHero, old, run } from './forest-rule-harness.ts';
 import type { ForestHarness } from './forest-rule-harness.ts';
@@ -309,12 +309,26 @@ it('keeps the density of ember: enemies per arena, and six alive at most', async
     expect(Math.max(...sizes)).toBeLessThanOrEqual(6);
     if (islet < 3) expect(waves.some((w) => w.entries.some((e) => e.elite))).toBe(false);
   }
-  for (const v of [M.swipe.damage, M.briarLine.damage, M.sink.damage, M.wisps.damage, M.search.caughtDamage]) {
-    expect(v).toBeLessThanOrEqual(30);
+  for (const v of [
+    M.swipe.damage,
+    M.briarLine.damage,
+    M.sink.damage,
+    M.wisps.damage,
+    M.search.caughtDamage,
+    M.duskpaws.pounceDamage,
+  ]) {
+    expect(v).toBeLessThanOrEqual(26);
   }
+  for (const a of [M.swipe, M.briarLine, M.wisps, M.sink]) expect(a.recovery).toBeGreaterThanOrEqual(0.4);
+  expect(M.attackCooldown).toBeGreaterThanOrEqual(0.5);
+  expect(M.attackCooldown * M.phase3GapFactor).toBeGreaterThanOrEqual(0.4);
+  expect(M.swipe.radius).toBeLessThanOrEqual(6.2);
+  expect(M.swipe.angle).toBeLessThanOrEqual((140 * Math.PI) / 180);
+  expect(M.briarLine.width).toBeLessThanOrEqual(2.2);
+  expect(M.sink.interval).toBeGreaterThanOrEqual(8);
+  expect(M.duskpaws.again).toBeGreaterThanOrEqual(20);
   expect(M.hp).toBeGreaterThanOrEqual(6500);
   expect(M.hp).toBeLessThanOrEqual(8000);
-  expect(TUNING.enemies.duskpaw.pounceDamage).toBeLessThanOrEqual(30);
 });
 
 describe('the curios', () => {

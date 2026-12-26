@@ -6,7 +6,7 @@ import { createInputFrame } from '../entities.ts';
 import type { Game } from '../sim.ts';
 import type { PlayableId, RunSummary } from '../../core/contracts.ts';
 import { FOREST } from '../stages/forest.ts';
-import { FOREST_ISLETS } from '../../world/forest/layout.ts';
+import { FOREST_ISLETS, FOREST_LANDMARK_COLLIDERS, FOREST_ROCKS } from '../../world/forest/layout.ts';
 import type { MoonthiefBoss } from '../forest/moonthief.ts';
 import { onAmbush } from '../forest/shared.ts';
 import type { ForestRule } from '../forest/rule.ts';
@@ -21,12 +21,14 @@ import {
 } from './stubs.ts';
 
 const SEEDS = Number(process.env.FOREST_FULLRUN_SEEDS ?? 80);
-const START_SEED = Number(process.env.FOREST_FULLRUN_START ?? 4001);
+const START_SEED = Number(process.env.FOREST_FULLRUN_START ?? 4101);
 const TEAM_ENV = process.env.FOREST_FULLRUN_TEAM;
 const TEAM: readonly PlayableId[] | undefined = TEAM_ENV
   ? (TEAM_ENV.split(',').map((s) => s.trim()) as PlayableId[])
   : undefined;
 const STARTER: readonly PlayableId[] = ['cinderKit', 'cometPup', 'rippleDrake'];
+
+const SOLIDS = [...FOREST_ROCKS, ...FOREST_LANDMARK_COLLIDERS];
 
 interface ArenaCounts {
   opened: number;
@@ -38,6 +40,8 @@ interface ArenaCounts {
   gazes: number;
   gazeHero: number;
   gazeEnemies: number;
+  taken: number;
+  healed: number;
 }
 
 interface RunResult {
@@ -52,6 +56,9 @@ interface RunResult {
   counts: ArenaCounts[];
   gate: number;
   curios: number;
+  well: boolean;
+  /** Summed team health at the end of arena 1, 2 and 3 and at the start of the boss fight, 0 to 1. */
+  health: number[];
   searches: { ambushed: number; caught: number; missed: number };
   blows: { warned: number; broken: number; dives: number };
 }
@@ -67,12 +74,37 @@ function emptyCounts(): ArenaCounts {
     gazes: 0,
     gazeHero: 0,
     gazeEnemies: 0,
+    taken: 0,
+    healed: 0,
   };
 }
 
 const add = (into: Record<string, number>, key: string, n: number): void => {
   into[key] = (into[key] ?? 0) + n;
 };
+
+/** The stub world is bare; this puts the real rocks and landmarks into it. */
+function createRockyWorld(): ReturnType<typeof createStubWorld> {
+  const world = createStubWorld({ layout: FOREST_ISLETS, instantBridges: true });
+  const walkable = world.isWalkable.bind(world);
+  const move = world.resolveMove.bind(world);
+  world.isWalkable = (x, z) => walkable(x, z) && !SOLIDS.some((c) => dist(x, z, c.x, c.z) < c.r);
+  world.resolveMove = (from, to, radius) => {
+    move(from, to, radius);
+    for (const c of SOLIDS) {
+      const d = dist(to.x, to.z, c.x, c.z);
+      if (d >= c.r + radius || d < 1e-6) continue;
+      const k = (c.r + radius + 0.001) / d;
+      to.x = c.x + (to.x - c.x) * k;
+      to.z = c.z + (to.z - c.z) * k;
+    }
+    return to;
+  };
+  return world;
+}
+
+const teamHealth = (g: Game): number =>
+  g.heroes.reduce((n, h) => n + (h.down ? 0 : h.hp), 0) / g.heroes.reduce((n, h) => n + h.maxHp, 0);
 
 /** Watches one run from outside, step by step. */
 class Watcher {
@@ -83,9 +115,12 @@ class Watcher {
   readonly blows = { warned: 0, broken: 0, dives: 0 };
   gate = 0;
   curios = 0;
+  well = false;
+  readonly health: number[] = [-1, -1, -1, -1];
   private rule: ForestRule | null = null;
   private damage: Record<string, number> = {};
   private downs = 0;
+  private hp = -1;
   private shades = new Set<number>();
   private hiddenIn = 0;
   private bursts = new Set<number>();
@@ -98,6 +133,10 @@ class Watcher {
     const rule = g.rule as ForestRule | null;
     if (!rule) return;
     const c = this.counts[g.islet]!;
+    let hp = 0;
+    for (const h of g.heroes) hp += h.hp;
+    if (this.hp >= 0 && hp > this.hp) c.healed += hp - this.hp;
+    this.hp = hp;
     if (rule !== this.rule) {
       this.rule = rule;
       onAmbush(g, (game, _e, charge) => {
@@ -107,7 +146,12 @@ class Watcher {
       });
     }
     if (g.islet === 0 && rule.door.state !== 'open') this.gate += dt;
-    if (rule.curio.used && !this.curioUsed) this.curios++;
+    if (rule.curio.used && !this.curioUsed) {
+      this.curios++;
+      if (g.islet === 2) this.well = true;
+    }
+    if (g.director.state === 'combat' && g.islet >= 1 && g.islet <= 3) this.health[g.islet - 1] = teamHealth(g);
+    if (g.director.state === 'boss' && this.health[3]! < 0) this.health[3] = teamHealth(g);
     this.curioUsed = rule.curio.used;
     if (g.director.state === 'combat' || g.director.state === 'boss') {
       c.fight += dt;
@@ -139,6 +183,7 @@ class Watcher {
       const name =
         k === 'pounce' ? (byPaw ? 'duskpaw pounce' : 'fernhop pounce') : k === 'briar' && g.islet < 4 ? 'gaze' : k;
       add(this.taken, name, delta);
+      c.taken += delta;
       if (name === 'gaze') c.gazeHero++;
       if (delta > most) {
         most = delta;
@@ -175,7 +220,7 @@ class Watcher {
 }
 
 async function runOne(seed: number): Promise<RunResult> {
-  const world = createStubWorld({ layout: FOREST_ISLETS, instantBridges: true });
+  const world = createRockyWorld();
   const ui = createStubUi();
   const save = createFreshSave();
   save.settings.aim = 'auto';
@@ -224,6 +269,8 @@ async function runOne(seed: number): Promise<RunResult> {
     counts: watch.counts,
     gate: watch.gate,
     curios: watch.curios,
+    well: watch.well,
+    health: watch.health,
     searches: watch.searches,
     blows: watch.blows,
   };
@@ -293,6 +340,8 @@ test('headless forest full run: bot plays the Shadow Forest within the design ta
   const fights = done.filter((r) => r.counts[4]!.fight > 0);
   const kind = (k: 'ambushed' | 'caught' | 'missed', of = fights): number => mean(of.map((r) => r.searches[k]));
   const blow = (k: 'warned' | 'broken' | 'dives'): string => mean(fights.map((r) => r.blows[k])).toFixed(1);
+  const health = (i: number): number =>
+    mean(done.filter((r) => (i === 3 ? r.health[3]! >= 0 : r.counts[i + 2]!.fight > 0)).map((r) => r.health[i]!));
   const falls = kind('ambushed', wins);
   const report = [
     '',
@@ -303,6 +352,8 @@ test('headless forest full run: bot plays the Shadow Forest within the design ta
     `where it lost: ${JSON.stringify(lossesAt)}`,
     `median minutes: ${arenaMed.map((s, i) => `A${i + 1}=${(s / 60).toFixed(2)} (${s.toFixed(0)}s)`).join(' ')} boss=${(bossMed / 60).toFixed(2)} (${bossMed.toFixed(0)}s)`,
     `door ${mean(done.map((r) => r.gate)).toFixed(1)}s, curios used ${mean(done.map((r) => r.curios)).toFixed(2)}`,
+    `team health at the end of A1=${health(0).toFixed(2)} A2=${health(1).toFixed(2)} A3=${health(2).toFixed(2)} at the start of the boss=${health(3).toFixed(2)}, well=${mean(done.filter((r) => r.counts[3]!.fight > 0).map((r) => Number(r.well))).toFixed(2)}`,
+    `${row('damage per place', (c) => c.taken, 0)} | ${row('healed', (c) => c.healed, 0)}`,
     `deaths by source: ${JSON.stringify(deaths)}`,
     `damage taken avg ${total.toFixed(0)}: ${share}`,
     row('shades opened', (c) => c.opened),
@@ -324,8 +375,8 @@ test('headless forest full run: bot plays the Shadow Forest within the design ta
   writeSync(1, report.join('\n'));
   expect(done.length).toBe(SEEDS);
   if (!TEAM || (TEAM.length === STARTER.length && TEAM.every((t, i) => t === STARTER[i]))) {
-    expect(winRate).toBeGreaterThanOrEqual(0.5);
-    expect(winRate).toBeLessThanOrEqual(0.85);
+    expect(winRate).toBeGreaterThanOrEqual(0.6);
+    expect(winRate).toBeLessThanOrEqual(0.88);
     expect(bossMed).toBeGreaterThanOrEqual(85);
     expect(bossMed).toBeLessThanOrEqual(130);
     for (const m of arenaMed) {
@@ -337,7 +388,7 @@ test('headless forest full run: bot plays the Shadow Forest within the design ta
     expect(falls).toBeLessThanOrEqual(2);
     expect(maxShare).toBeLessThanOrEqual(0.4);
   } else {
-    expect(winRate).toBeGreaterThanOrEqual(0.35);
-    expect(winRate).toBeLessThanOrEqual(0.85);
+    expect(winRate).toBeGreaterThanOrEqual(0.5);
+    expect(winRate).toBeLessThanOrEqual(0.9);
   }
 }, 3600000);

@@ -7,7 +7,7 @@ import type { AimProp, BossDef, HitInfo } from '../stages/types.ts';
 import { TUNING } from '../tuning.ts';
 import { angleDiff, approachAngle, clamp, dist, mulberry32, wrapAngle, yawFromDir } from '../util.ts';
 import type { Rng } from '../util.ts';
-import { clearForestHazards, onLine } from './enemies.ts';
+import { clearForestHazards, onLine, setPounceDamage } from './enemies.ts';
 import {
   ambushArmed,
   burstAllShades,
@@ -861,7 +861,9 @@ function summonDuskpaws(game: Game, b: BossState, st: MoonState): void {
   for (let i = 0; i < M.duskpaws.count; i++) {
     const a = b.yaw + Math.PI + (i === 0 ? -0.7 : 0.7);
     game.moveEntity(b.x, b.z, Math.sin(a) * 6, Math.cos(a) * 6, 0.6);
-    st.summoned.push(game.spawnEnemy('duskpaw', game.moveResX, game.moveResZ).id);
+    const paw = game.spawnEnemy('duskpaw', game.moveResX, game.moveResZ);
+    setPounceDamage(game, paw, M.duskpaws.pounceDamage);
+    st.summoned.push(paw.id);
   }
   say(game, b, 'howl', 0.5, 0.8);
 }
