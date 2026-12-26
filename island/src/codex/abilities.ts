@@ -100,8 +100,12 @@ export const ABILITIES: Record<AbilityId, Entry> = {
   },
   starGuard: {
     detail:
-      'It covers the whole team, so it holds when you swap. It only stops things that fly: a paw or a slam still hurts.',
-    facts: [fact('Lasts', T.starGuard.duration, 's'), fact('Returned shot', T.starGuard.reflectDamage, 'damage')],
+      'It covers the whole team, so it holds when you swap. It only stops things that fly: a paw or a slam still hurts, though it takes one more to break a charged attack.',
+    facts: [
+      fact('Lasts', T.starGuard.duration, 's'),
+      fact('Returned shot', T.starGuard.reflectDamage, 'damage'),
+      fact('Steadies a charge', TUNING.charge.guardGrit, 'count', 'more hit before it breaks'),
+    ],
     diagram: draw(
       'A shield close around whoever you are playing. Shots that touch it fly back at the nearest enemy.',
       { t: 'ring', x: 0, z: 0, inner: 0.7, outer: 1, tone: 'help' },
@@ -286,7 +290,7 @@ export const ABILITIES: Record<AbilityId, Entry> = {
     anim: play('charge', 0.9),
   },
   tidalShell: {
-    detail: `The bubble soaks up hits for the whole team until it is full or time runs out. Then it bursts into ${C.tidalShell.puddleCount} puddles.`,
+    detail: `The bubble soaks up hits for the whole team until it is full or time runs out, and a hit it soaks up never breaks a charged attack. Then it bursts into ${C.tidalShell.puddleCount} puddles.`,
     facts: [
       fact('Soaks up', C.tidalShell.absorb, 'health', 'worth of damage'),
       fact('Lasts', C.tidalShell.duration, 's', 'at most'),
@@ -723,6 +727,7 @@ export const ABILITIES: Record<AbilityId, Entry> = {
     detail: 'Put it down where you want to stand, then stay there and swing.',
     facts: [
       fact('Less damage taken', percent(R.wardStone.guard), '%', `inside, for ${say(R.wardStone.duration)} s`),
+      fact('Steadies a charge', TUNING.charge.guardGrit, 'count', 'more hit before it breaks'),
       fact('Burning', R.wardStone.burnDps, 'damage', 'a second to foes inside'),
       fact('Reach', R.wardStone.range, 'm'),
       fact('Radius', R.wardStone.radius, 'm'),

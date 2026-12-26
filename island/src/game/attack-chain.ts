@@ -34,11 +34,12 @@ export function dropCharge(hero: HeroState): void {
   }
 }
 
-/** Counts a hit against the charge under way. True while the familiar holds on to it. */
-export function keepsCharge(hero: HeroState): boolean {
+/** Counts a hit against the charge under way. True while the familiar holds on to it, longer behind a guard. */
+export function keepsCharge(hero: HeroState, guarded: boolean): boolean {
   if (!hero.charging) return false;
   hero.chargeHits++;
-  if (hero.chargeHits <= (PLAYABLES[hero.id].charged?.grit ?? 0)) return true;
+  const grit = PLAYABLES[hero.id].charged?.grit ?? 0;
+  if (hero.chargeHits <= grit + (guarded ? TUNING.charge.guardGrit : 0)) return true;
   dropCharge(hero);
   return false;
 }

@@ -163,7 +163,7 @@ export const PLAYABLES: Record<PlayableId, PlayableInfo> = {
     e: {
       name: 'Star Guard',
       icon: 'shield',
-      desc: 'A shield that bounces shots back for a moment, whoever you swap to.',
+      desc: 'Bounces shots back and steadies a charged attack, whoever you swap to.',
     },
   },
   rippleDrake: {

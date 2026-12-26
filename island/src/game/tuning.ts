@@ -799,6 +799,8 @@ export const TUNING = {
     /** Pause after the release before the next attack. */
     rest: 0.28,
     stagger: 0.5,
+    /** Hits a charge can take on top of the familiar's own while a guard is up. */
+    guardGrit: 1,
     moteEvery: 0.07,
     /** Beat of the glow once it is ready. */
     pulseEvery: 0.28,
