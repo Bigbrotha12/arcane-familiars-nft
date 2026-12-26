@@ -110,6 +110,7 @@ export const SCULPTED_CREATURES: readonly CreatureId[] = [
   'kettletoad',
   'mammoss',
   'duskpaw',
+  'lunadust',
   'briarfang',
 ];
 

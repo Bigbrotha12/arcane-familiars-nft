@@ -62,8 +62,10 @@ for row, (count, y, long, wide, r0, spread, tag) in enumerate(((17, 0.585, 0.2, 
         d = np.array((np.sin(a), 0, np.cos(a) * 0.95))
         o = np.array((0, 0, 0.012))
         wag = 1 + 0.1 * np.sin(i * 2.7 + row)
+        # Tucked in at the sides and behind, where the lower wings sweep past in the attacks.
+        reach = spread * (1 - 0.42 * float(smoothstep(0.1, -0.35, d[2])))
         s.tube(
-            [o + d * r0 + (0, y, 0), o + d * (r0 + spread * 0.62) + (0, y - 0.018, 0), o + d * (r0 + spread) + (0, y - long * 0.6 * wag, 0), o + d * (r0 + spread * 0.94) + (0, y - long * wag, 0)],
+            [o + d * r0 + (0, y, 0), o + d * (r0 + reach * 0.62) + (0, y - 0.018, 0), o + d * (r0 + reach) + (0, y - long * 0.6 * wag, 0), o + d * (r0 + reach * 0.94) + (0, y - long * wag, 0)],
             [wide * 0.8, wide, wide * 0.82, 0.006],
             ['chest'], tag, 0.005, 20, flat=0.6, normal=d + (0, 0.55, 0),
         )

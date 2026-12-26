@@ -66,9 +66,9 @@ for i in range(23):
     u /= np.linalg.norm(u)
     o = u * np.cos(a) + np.cross(d, u) * np.sin(a)
     r = float(np.interp(at, [7, 14, 21, 30, 40, 50], [0.115, 0.14, 0.165, 0.16, 0.125, 0.085]))
-    long = 0.21 + 0.03 * rng.uniform(-1, 1)
+    long = float(np.interp(at, [30, 46], [0.21, 0.33])) + 0.03 * rng.uniform(-1, 1)
     q = LINE[at] + o * r * 0.68
-    s.fur([q, q + o * 0.075 + d * long * 0.5, q + o * float(np.interp(at, [32, 44], [0.135, 0.075])) + d * long], 0.086, [T[min(4, at // 10)]], 'fur', 0.024, 0.66, o, 0.68)
+    s.fur([q, q + o * float(np.interp(at, [30, 44], [0.075, 0.028])) + d * long * 0.5, q + o * float(np.interp(at, [30, 44], [0.135, 0.035])) + d * long], float(np.interp(at, [34, 46], [0.086, 0.074])), [T[min(4, at // 10)]], 'fur', 0.024, 0.66, o, 0.68)
 
 # ---- head -------------------------------------------------------------------------------------------------------------
 s.ball((0, 1.18, 0.355), (0.272, 0.228, 0.24), H)
@@ -206,12 +206,16 @@ for q in collar:
     vine(q, 0.024, CN, 'vine' if q is collar[0] else 'vine2', 1)
 for at, o, along, i in lies:
     along = along / np.linalg.norm(along)
-    lift = 0.62 if i % 2 == 0 else -0.62
-    leaf(at + o * 0.016, o * 0.62 + UP * lift * 1.35 + along * (0.45 if i % 4 < 2 else -0.45), 0.168 + 0.035 * ((i * 7) % 3) / 2, 0.056, CN, o - UP * lift * 0.3, 0.2)
+    # Spread out flat like a wreath: sideways and down in front, where the blossoms sit, and outwards in spikes at the sides.
+    front = float(smoothstep(0.25, 0.8, o[2]))
+    turn = 1 if i % 2 else -1
+    flat = along * turn * (1.0 if i % 4 < 2 else 0.6) + o * 0.22 + np.array((0, -0.2 if i % 4 < 2 else -0.85, 0))
+    spike = o * 1.0 + np.array((0, 0.42 * turn, 0)) + along * (0.4 if i % 4 < 2 else -0.4)
+    leaf(at + o * 0.012, flat * front + spike * (1 - front), 0.185 + 0.035 * ((i * 7) % 3) / 2, 0.056, CN, o * front + np.array((0, 0.75, 0.6)) * (1 - front), 0.16)
     if i % 3 == 1:
         thorn(at, o + UP * 0.35, 0.095, CN)
 for at, o in flowers:
-    blossom(at + o * 0.045 + UP * 0.012, o + UP * 0.35, 0.056, CN)
+    blossom(at + o * 0.058 + UP * 0.012, o + UP * 0.2, 0.064, CN)
 for p, o, bones, r, size in legs:
     vine(p, r, bones)
     way = np.gradient(p, axis=0)

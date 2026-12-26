@@ -13,6 +13,9 @@ const models = SCULPTED_CREATURES.flatMap((id) => [
   { id, folder: 'game', budget: 750_000 },
 ]);
 
+/** How far wings reach above the bounds of the light version, which leave them out. */
+const ABOVE_BOUNDS: Partial<Record<string, number>> = { lunadust: 0.31 };
+
 describe.each(models)('$folder $id', ({ id, folder, budget }) => {
   const meta = JSON.parse(readFileSync(new URL(`${folder}/${id}.json`, dir), 'utf8')) as DetailMeta;
   const rig = JSON.parse(readFileSync(new URL(`${id}.json`, dir), 'utf8')) as CreatureAsset;
@@ -41,7 +44,7 @@ describe.each(models)('$folder $id', ({ id, folder, budget }) => {
     geometry.computeBoundingBox();
     const box = geometry.boundingBox!;
     expect(Math.abs(box.min.y)).toBeLessThan(0.02);
-    expect(Math.abs(box.max.y - rig.bounds.max[1])).toBeLessThan(0.15);
+    expect(Math.abs(box.max.y - rig.bounds.max[1] - (ABOVE_BOUNDS[id] ?? 0))).toBeLessThan(0.15);
   });
 
   it('has an eye on each side of the face', () => {
