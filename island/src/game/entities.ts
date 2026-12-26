@@ -1,4 +1,4 @@
-import type { AnimName, BossId, Element, Islet, PlayableId, VfxName, WildId } from '../core/contracts.ts';
+import type { AnimName, BossId, Element, Islet, PlayableId, Rarity, VfxName, WildId } from '../core/contracts.ts';
 import type { TelegraphView, ProjectileView } from '../core/contracts.ts';
 
 export interface InputFrame {
@@ -601,6 +601,10 @@ export interface GameEvent {
   id?: string;
   /** How many power-ups to choose from, for 'curioBoon'. */
   choices?: number;
+  /** Only power-ups this rare, for 'curioBoon'; any when absent. */
+  rarity?: Rarity;
+  /** The word of 'word', 'spell' and 'wordWipe', and of the water of a 'tide'. */
+  element?: Element;
   wild?: WildId;
   name?: string;
   islet?: number;

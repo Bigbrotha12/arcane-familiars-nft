@@ -4,7 +4,8 @@ import { TUNING } from '../tuning.ts';
 import type { ArenaDef } from '../tuning.ts';
 import { registerArchiveAllies } from '../archive/allies.ts';
 import { registerArchiveWilds } from '../archive/enemies.ts';
-import { MOONTHIEF } from '../forest/moonthief.ts';
+import { createArchiveRule } from '../archive/rule.ts';
+import { READER } from '../archive/reader.ts';
 import type { StageDef } from './types.ts';
 
 registerArchiveWilds();
@@ -174,7 +175,6 @@ const ARCHIVE_ARENAS: Record<1 | 2 | 3, ArenaDef> = {
   },
 };
 
-/** The Moonthief stands in until the Reader is there. */
 export const ARCHIVE: StageDef & { echoSpot: { x: number; z: number } } = {
   id: 'archive',
   name: 'Sunken Archive',
@@ -191,14 +191,14 @@ export const ARCHIVE: StageDef & { echoSpot: { x: number; z: number } } = {
   tokens: [6, 6, 6],
   wilds: ['quillcoil', 'glyphstone', 'foldwing'],
   enemyHpMul: 1.1,
-  boss: MOONTHIEF,
+  boss: READER,
   crystals: { kind: 'pickup', perIslet: TUNING.crystals.perIslet },
   startGateText: 'Light the three plates: the door is waiting for a word',
   lighting: 'archive',
   startLit: true,
   startPuddles: false,
-  boons: [],
-  createRule: null,
+  boons: ['boldInk', 'footnote', 'rhyme', 'authorsHand'],
+  createRule: createArchiveRule,
   moods: { explore: 'archive', boss: 'archiveBoss' },
   music: 'archive',
   story: {

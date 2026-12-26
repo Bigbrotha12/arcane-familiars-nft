@@ -10,6 +10,7 @@ import { angleDiff, clamp, dist, dist2, yawFromDir } from './util.ts';
 import { EMBER_KITS, emberApplyCloakBurn, emberConsumeCloakHit } from './ember/kits.ts';
 import { frostAbsorbHit, frostHuddleActive } from './frost/kits.ts';
 import { forestHitFactor, forestNineLives } from './forest/kits.ts';
+import { archiveGuardFactor } from './archive/kits.ts';
 
 export interface DamageOpts {
   heroHit?: boolean;
@@ -925,6 +926,7 @@ export function damageHero(
   }
   if (forestNineLives(game, hero)) return 'dodged';
   if (hero.guardT > 0) amount *= TUNING.abilities.royalGuard.damageMul;
+  amount *= archiveGuardFactor(game, hero);
   const alive = game.heroes.reduce((n, h) => n + (h.down ? 0 : 1), 0);
   if (alive <= 1 && hero.hp < hero.maxHp * TUNING.lastStandingThreshold) {
     amount *= TUNING.lastStandingDamageMul;
@@ -1143,8 +1145,7 @@ export function reviveAllDown(
 }
 
 /** A rewritten cast is cut short: nothing else ends what it left, since that hangs on familiars by id. */
-function clearRewritten(game: Game, hero: import('./entities.ts').HeroState): void {
-  if (hero.castKind) game.endAbilityTelegraph();
+function clearRewritten(hero: import('./entities.ts').HeroState): void {
   hero.dashKind = null;
   hero.leapKind = null;
   hero.carryIds.clear();
@@ -1160,7 +1161,8 @@ export function downHero(game: Game, hero: import('./entities.ts').HeroState): v
   game.events.push({ type: 'heroDown', heroId: hero.id, name: hero.name });
   game.stats.deathsByIslet[game.islet] = (game.stats.deathsByIslet[game.islet] ?? 0) + 1;
   hero.attacking = false;
-  if (game.castElement.has(hero.castId)) clearRewritten(game, hero);
+  if (hero.castKind) game.endAbilityTelegraph();
+  if (game.castElement.has(hero.castId)) clearRewritten(hero);
   hero.dashT = 0;
   hero.leapDur = 0;
   hero.castKind = null;

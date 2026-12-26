@@ -1796,6 +1796,38 @@ export const BOON_DEFS: BoonDef[] = [
     stage: 'forest',
     description: 'An ambush at full strength gives back a dodge and 25% of both ability cooldowns.',
   },
+  {
+    id: 'boldInk',
+    name: 'Bold Ink',
+    element: 'earth',
+    rarity: 'common',
+    stage: 'archive',
+    description: 'Spells do 40% more.',
+  },
+  {
+    id: 'footnote',
+    name: 'Footnote',
+    element: 'wind',
+    rarity: 'rare',
+    stage: 'archive',
+    description: 'A perfect dodge writes a word.',
+  },
+  {
+    id: 'rhyme',
+    name: 'Rhyme',
+    element: 'water',
+    rarity: 'rare',
+    stage: 'archive',
+    description: 'Three of the same word are read twice, the second time at 60%.',
+  },
+  {
+    id: 'authorsHand',
+    name: "Author's Hand",
+    element: 'light',
+    rarity: 'epic',
+    stage: 'archive',
+    description: 'After a spell the last word stays on the page.',
+  },
 ];
 
 export const BOON_BY_ID: Record<string, BoonDef> = Object.fromEntries(BOON_DEFS.map((b) => [b.id, b]));
@@ -1857,4 +1889,8 @@ export const BOON_PREFS = [
   'mothSwarm',
   'patientPaws',
   'nightWalker',
+  'boldInk',
+  'footnote',
+  'rhyme',
+  'authorsHand',
 ];

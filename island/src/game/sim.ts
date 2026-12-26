@@ -67,6 +67,8 @@ import { clearFrostKitState, createFrostKitState, frostKitStep } from './frost/k
 import type { FrostKitState } from './frost/kits.ts';
 import { clearForestKitState, createForestKitState, forestKitStep } from './forest/kits.ts';
 import type { ForestKitState } from './forest/kits.ts';
+import { archiveGuardFactor, archiveKitStep, clearArchiveKitState, createArchiveKitState } from './archive/kits.ts';
+import type { ArchiveKitState } from './archive/kits.ts';
 import { createSenses, resetSenses, tickSenses } from './senses.ts';
 import type { Senses } from './senses.ts';
 import { MEADOW } from './stages/meadow.ts';
@@ -214,7 +216,7 @@ export class Game {
   perfectDodges = 0;
   healSfxCd = 0;
   castSeq = 0;
-  /** The last ability a hero used, Rewrite aside. */
+  /** The last ability a hero used; what Quillcoil casts is left out, since its Rewrite repeats the others. */
   lastAbility: { heroIndex: number; id: AbilityId } | null = null;
   /** Strength of single casts by castId; a cast that is not in here has full strength. */
   readonly castPower = new Map<number, number>();
@@ -257,6 +259,7 @@ export class Game {
   emberKits: EmberKitState;
   frostKits: FrostKitState;
   forestKits: ForestKitState;
+  archiveKits: ArchiveKitState;
   readonly senses: Senses = createSenses();
 
   constructor(
@@ -282,6 +285,7 @@ export class Game {
     this.emberKits = createEmberKitState();
     this.frostKits = createFrostKitState();
     this.forestKits = createForestKitState();
+    this.archiveKits = createArchiveKitState();
     this.resetRun(seed);
   }
 
@@ -314,6 +318,7 @@ export class Game {
     clearEmberKitState(this);
     clearFrostKitState(this);
     clearForestKitState(this);
+    clearArchiveKitState(this);
     resetSenses(this);
     this.activeIndex = 0;
     this.assists = [];
@@ -401,7 +406,7 @@ export class Game {
     this.reactionLabelT = { steam: -99, prism: -99, solar: -99, gale: -99, bloom: -99 };
     clearInputFrame(this.frame);
     this.nextId = 1;
-    this.abilityTelegraph = null;
+    this.endAbilityTelegraph();
     this.setIsletGeometry(0);
     this.initCrystals();
     this.rule?.reset(this);
@@ -415,6 +420,7 @@ export class Game {
     clearEmberKitState(this);
     clearFrostKitState(this);
     clearForestKitState(this);
+    clearArchiveKitState(this);
     resetSenses(this);
     if (this.abilityTelegraph) {
       this.abilityTelegraph.destroy();
@@ -1144,6 +1150,8 @@ export class Game {
       clearEmberKitState(this);
       clearFrostKitState(this);
       clearForestKitState(this);
+      clearArchiveKitState(this);
+      this.endAbilityTelegraph();
       resetSenses(this);
       return;
     }
@@ -1210,6 +1218,7 @@ export class Game {
     tickSenses(this, dt);
     frostKitStep(this, dt);
     forestKitStep(this, dt);
+    archiveKitStep(this, dt);
     this.director.update(this, dt);
     updateEnemies(this, dt);
     updateAssists(this, dt);
@@ -1237,6 +1246,8 @@ export class Game {
       clearEmberKitState(this);
       clearFrostKitState(this);
       clearForestKitState(this);
+      clearArchiveKitState(this);
+      this.endAbilityTelegraph();
       resetSenses(this);
       return;
     }
@@ -1703,7 +1714,7 @@ export class Game {
     if (!h.down && !this.god && !this.noHeroDown) {
       const surf = this.world.sampleSurface(h.x, h.z);
       if (surf.burning > TUNING.surface.burningThreshold) {
-        const dmg = fireHit / 3;
+        const dmg = (fireHit / 3) * archiveGuardFactor(this, h);
         const absorbed = absorbHeroDamage(this, h, dmg);
         const taken = dmg - absorbed;
         h.hp -= taken;

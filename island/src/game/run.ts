@@ -5,6 +5,7 @@ import type {
   Boon,
   HudState,
   PlayableId,
+  Rarity,
   RunSummary,
   Settings,
   Stage,
@@ -233,7 +234,7 @@ export class RunFlow {
   private runTutorial = false;
   private storyTime = 0;
   private endingStoryDone = true;
-  private curioQueue: number[] = [];
+  private curioQueue: { choices: number; rarity?: Rarity }[] = [];
   private curioResumeMode: RunMode | null = null;
   private arenaBoonBusy = false;
   private startGateWait = false;
@@ -931,7 +932,7 @@ export class RunFlow {
           if (def) this.deps.ui.banner(def.name, def.description, 'combo');
         }
       } else if (ev.type === 'curioBoon') {
-        this.curioQueue.push(Math.max(0, Math.floor(ev.choices ?? 2)));
+        this.curioQueue.push({ choices: Math.max(0, Math.floor(ev.choices ?? 2)), rarity: ev.rarity });
       } else if (ev.type === 'sweep') {
         (this.deps.ui as unknown as { sweepFlash?: () => void }).sweepFlash?.();
       } else if (ev.type === 'arenaCleared') {
@@ -1128,11 +1129,11 @@ export class RunFlow {
     if (this.mode !== 'playing' && this.mode !== 'transition') return;
     const game = this.game;
     if (!game) return;
-    const choiceCount = this.curioQueue.shift()!;
-    void this.openCurioBoon(game, choiceCount);
+    const { choices, rarity } = this.curioQueue.shift()!;
+    void this.openCurioBoon(game, choices, rarity);
   }
 
-  private async openCurioBoon(game: Game, choiceCount: number): Promise<void> {
+  private async openCurioBoon(game: Game, choiceCount: number, rarity?: Rarity): Promise<void> {
     if (choiceCount <= 0) return;
     const gen = this.gen;
     const { ui } = this.deps;
@@ -1141,7 +1142,8 @@ export class RunFlow {
       this.boonRng,
       choiceCount as 3,
       this.team,
-      this.stageDef.boons
+      this.stageDef.boons,
+      rarity
     );
     if (choices.length === 0) return;
     const prevMode = this.mode;
@@ -2380,6 +2382,10 @@ export function curioDisplayName(kind: string | null): string {
       return 'Firefly Jar';
     case 'moonWell':
       return 'Moon Well';
+    case 'overdueBook':
+      return 'Overdue Book';
+    case 'readingNook':
+      return 'Reading Nook';
     default:
       return '';
   }
