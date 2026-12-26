@@ -486,7 +486,7 @@ if (screen === 'gate') {
   });
 } else if (screen === 'banner') {
   showHudDemo(hudState, false);
-  const tone = (params.get('tone') as 'arena' | 'clear' | 'boss' | 'tame' | 'combo' | null) ?? 'arena';
+  const tone = (params.get('tone') as 'arena' | 'clear' | 'victory' | 'boss' | 'tame' | 'combo' | null) ?? 'arena';
   const banners: Record<string, [string, string]> = {
     arena: ['Arena 2', 'Thornwick Hollow'],
     clear: ['Arena Cleared', 'The islet blooms'],

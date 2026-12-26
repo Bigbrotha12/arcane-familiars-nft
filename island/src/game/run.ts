@@ -1119,7 +1119,7 @@ export class RunFlow {
       for (let i = 0; i < 5; i++) world.setIsletBloom(i, 1);
       audio.play('arenaClear', { gain: 0.7 });
       if (this.stageId === 'archive') audio.play('paperFold', { gain: 0.9, pitch: 0.55 });
-      ui.banner(this.stageDef.text.victoryTitle, this.stageDef.text.victorySub, 'clear');
+      ui.banner(this.stageDef.text.victoryTitle, this.stageDef.text.victorySub, 'victory');
       const key = `${this.stageDef.id}:freed`;
       const showStory =
         this.stageDef.story.freed.length > 0 &&

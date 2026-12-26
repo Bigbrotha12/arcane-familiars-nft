@@ -89,6 +89,8 @@ const FLY_TIME = 0.4;
 const ORBIT_RADIUS = 1.2;
 const ORBIT_SIZE = 0.36;
 const LETTER_SLOTS = 10;
+/** Metres between the words above his book. */
+const WORD_GAP = 1.7;
 
 type LetterPhase = 'off' | 'write' | 'fly' | 'orbit' | 'cast' | 'drip' | 'fade';
 
@@ -836,7 +838,8 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
     const total = f.dur * speed;
     const crest = f.t < f.dur ? f.crest : total + (f.t - f.dur) * speed * 0.3;
     const height = (f.show ? 1.1 : 2.3) * (0.82 + 0.18 * f.strength);
-    const up = smoothstep(0, 3, crest + 0.4) * (1 - 0.55 * smoothstep(total * 0.7, total, crest));
+    // Low while it is still among the fighters, so that it hides neither the hero nor a warning.
+    const up = (0.12 + 0.88 * smoothstep(2.5, 6.5, crest)) * (1 - 0.55 * smoothstep(total * 0.7, total, crest));
     const fade = 1 - smoothstep(f.dur, f.life, f.t);
     const y = heightAt(f.fromX, f.fromZ);
     wave.circle(f.fromX, f.fromZ, crest + 0.5, height * up * (0.4 + 0.6 * fade), fade);
@@ -1426,6 +1429,8 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
   const syncReading = (b: ReaderBoss, dt: number): void => {
     const { reading } = b;
     const n = reading.words.length;
+    // The row hangs on the side the book is on, clear of his hat.
+    const aside = clamp((anchor.x - b.x) / 1.2, -1, 1) * WORD_GAP * 0.6;
     for (let i = 0; i < n; i++) {
       const w = reading.words[i]!;
       const r = read[i]!;
@@ -1433,7 +1438,15 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
       const fresh = reading.state === 'open' && reading.t <= dt + 1e-3 && r.t > 0.1;
       if (r.state === now && r.word === w.word && !fresh) continue;
       if (now === 'struck')
-        spray(anchor.x + (i - (n - 1) / 2) * 1.65, anchor.y + 2.9, anchor.z, 10, 2, 0.14, WORD_LIGHT);
+        spray(
+          anchor.x + aside * (n - 1) * 0.5 + (i - (n - 1) / 2) * WORD_GAP,
+          anchor.y + 2.9,
+          anchor.z,
+          10,
+          2,
+          0.14,
+          WORD_LIGHT
+        );
       r.word = w.word;
       r.state = now;
       r.t = 0;
@@ -1451,7 +1464,7 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
       if (r.state === 'off') continue;
       r.t += dt;
       const side = i - (count - 1) / 2;
-      const x = anchor.x + side * 1.65;
+      const x = anchor.x + aside * (count - 1) * 0.5 + side * WORD_GAP;
       const y = anchor.y + 2.9 - 0.2 * side * side + 0.07 * Math.sin(time * 2 + i * 1.3);
       const z = anchor.z;
       if (r.state === 'hangs') {

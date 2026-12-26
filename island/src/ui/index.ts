@@ -253,7 +253,7 @@ export function createUi(root: HTMLElement): UiWithControls {
       stageMap.cancel();
       return boon.chooseFriend(wilds);
     },
-    banner(titleText: string, subtitle: string, tone: 'arena' | 'clear' | 'boss' | 'tame' | 'combo'): void {
+    banner(titleText: string, subtitle: string, tone: 'arena' | 'clear' | 'victory' | 'boss' | 'tame' | 'combo'): void {
       banner.show(titleText, subtitle, tone);
     },
     hint(text: string | null): void {

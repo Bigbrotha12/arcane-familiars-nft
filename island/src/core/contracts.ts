@@ -572,7 +572,7 @@ export interface UiSystem {
   chooseBoon(choices: Boon[]): Promise<string>;
   /** Two new friends when a stage is completed: resolves with the one that comes home, or '' when closed. */
   chooseFriend(wilds: WildId[]): Promise<string>;
-  banner(title: string, subtitle: string, tone: 'arena' | 'clear' | 'boss' | 'tame' | 'combo'): void;
+  banner(title: string, subtitle: string, tone: 'arena' | 'clear' | 'victory' | 'boss' | 'tame' | 'combo'): void;
   hint(text: string | null): void;
   showSummary(summary: RunSummary): Promise<'retry' | 'title' | 'next'>;
   /** Lines that advance by themselves; any key or tap moves on. Resolves when finished or skipped. */
