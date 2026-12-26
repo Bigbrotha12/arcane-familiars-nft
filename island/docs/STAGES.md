@@ -1,6 +1,6 @@
 # Stages: design
 
-The game becomes a journey through five stages. Each stage is its own run of 8 to 12 minutes on five islets
+The game becomes a journey through six stages. Each stage is its own run of 8 to 12 minutes on five islets
 (start, three arenas, boss), ends by freeing a guardian, and unlocks the next one. Power-ups last one run; tamed
 familiars, found combos, unlocked stages and best times are kept.
 
@@ -8,16 +8,17 @@ Every stage adds one rule that changes how you fight, taught by its first arena 
 
 ## Story
 
-Five guardians hold the sky islands up. The Blight rises from below and puts them to sleep one after another.
+Six guardians hold the sky islands up. The Blight rises from below and puts them to sleep one after another.
 Nobody knows where it starts. Each freed guardian remembers one piece and points further down.
 
-| Stage                         | What the guardian reveals when freed                                                                    |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Skybound Meadow               | The blight climbed up from the caves. The Warden's lights went out, one by one.                         |
-| Crystal Caves                 | The Warden put the lights out himself, to hide from something that hunts by light. It went to the fire. |
-| Ember Hollow                  | The Titan burned the blight and only fed it.                                                            |
-| Frostpeak Summit              | The Queen froze her peak to slow it. It speaks in words from old books.                                 |
-| Shadow Forest, Sunken Archive | The Keeper read a sleeping spell aloud to end the storms, and could not stop it.                        |
+| Stage            | What the guardian reveals when freed                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------ |
+| Skybound Meadow  | The blight climbed up from the caves. The Warden's lights went out, one by one.                              |
+| Crystal Caves    | The Warden put the lights out himself, to hide from something that hunts by light. It went to the fire.      |
+| Ember Hollow     | The Titan burned the blight and only fed it.                                                                 |
+| Frostpeak Summit | The Queen froze her peak to slow it. It speaks in words from old books.                                      |
+| Shadow Forest    | The Moonthief hid the moon so the voice could not read by it. But shadows listen, and his learned the words. |
+| Sunken Archive   | The Keeper read a sleeping spell to end the storms, and fell asleep before the last page.                    |
 
 How it is told, always short and never in the way:
 
@@ -271,6 +272,98 @@ it down, below the tree line. And knock softly."
 
 **Echo,** frozen inside clear ice: "If you can read this, it is spring. If it is not spring, please hold still."
 
+## Shadow Forest
+
+Below the snow line the sky islands are the crowns and roots of giant trees standing in a sea of mist. Silver birch trunks as thick as
+towers, foliage in deep wine and copper, moss, pale mushrooms, a night without a moon. Blighted, the wood holds its breath: grey-green
+gloom, leaves hanging still, eyes in the bark. Clearing an arena brings the moonlight back: beams fall through the crowns, fireflies rise in
+amber clouds, white moonflowers open. The caves were teal and pink crystal; this is silver, wine red and amber.
+
+### The rule: hide, then strike
+
+A reaction leaves a patch of deep shade. Step in and you are gone; the first hit from the dark is an ambush.
+
+- **Shade:** a reaction opens one, radius 2.1, 3 m behind the enemy it hit along the blow, 0.3 s later, for 8 s, always on open walkable ground; at
+  most three, the oldest goes first. Two old shades per arena (one on the start islet) lie at fixed places and come back 12 s after use. A
+  perfect dodge opens one under you. So every team can hide, and entering is always a choice.
+- **Hidden:** 0.2 s after stepping in, wild familiars lose you, whichever familiar you swap to. They strike once at the spot where you
+  vanished, then sniff around it and start nothing new against you. A warning already on the ground still comes true. Hiding is not armour.
+  Allies can still be attacked. When you are seen again nobody attacks at once: 0.4 to 1.2 s.
+- **Ambush:** the first hit of your next attack or ability begun while hidden, or within 1.2 s of stepping out. The longer you waited, the harder: 25
+  extra damage at once, 90 after 1 s, shown by eyes opening in the rim of the shade; its strength is set when the attack begins. The enemy is frightened for 1 s, those
+  within 3 m take a third and flinch for 0.5 s; then nobody is frightened again for 3 s. The extra damage never goes below the taming threshold;
+  the hit itself is a normal hit.
+- **Hold waits, tap strikes.** While hidden, a held attack button starts nothing until all eyes are open; a fresh press strikes now.
+- Swap-in hits, bolts already flying, allies, burning, shards and other repeated damage never spring an ambush. Ambushes are never reactions.
+- **One shade, one ambush.** The strike bursts the shade into moths and leaves. After 3 s of hiding it sinks away. However hiding ends, you cannot
+  hide again for 2.5 s.
+- **Readability:** shade is dark indigo with a bright silver rim and a few fireflies circling it; a hidden hero is a dark silhouette with a
+  bright outline and glowing eyes, never invisible to the player. Enemies who lost you show a small question mark. No large dark areas
+  on the ground except shade; the floor is a mid-value moss teal.
+
+### Hazard: the gaze
+
+Arena 2 every 13 s, arena 3 every 10 s: a pale ring of light slides after the active hero at 4.5 m/s for 3.5 s, stops, and 0.7 s later briars
+burst out of it: radius 2.4, 14 damage to heroes, 30 and 0.8 s of root to enemies, never below the taming threshold. While you are hidden it
+goes to the spot where you vanished, like everybody else: hide and lead it into the ones who are looking for you.
+
+### Familiars
+
+|           | Element | Wild behaviour                                                                                                                     | As an ally                             | Playable kit                                                                                                                                                                    |
+| --------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Duskpaw   | fire    | Sinks into its own shadow; two amber eyes glide round behind you for at most 1.4 s, then a pounce along a marked line. Rests 1.4 s | Pounces on your target, burns          | Very fast claws. Dusk Pounce: a leap that leaves a small shade where it began. Nine Lives: for 4 s the next hit misses you and you claw back with fire                          |
+| Lunadust  | light   | Keeps its distance and shakes moon dust over a marked circle; it lies there for 3 s and makes you slow                             | Dusts your target: slow and light mark | Ranged moon motes that seek. Moonbeam: a beam that follows your aim for 2 s. Dream Dust: a cloud that puts enemies to sleep; the first hit on a sleeper is half as strong again |
+| Briarfang | earth   | Briars run along a marked line towards you, then it dashes down that line and bites. The briars stay 2 s and hurt                  | Bites your target and roots it briefly | Strong three-bite combo. Bramble Run: dash that leaves briars. Pack Howl: the team and its allies hit 20% harder for 5 s, enemies near you flinch                               |
+
+### Arenas
+
+0. **The Root Door:** start. A great door of roots with one open eye closes the bridge. It only opens when it does not see you: step into the
+   old shade beside the path for a moment and the eye falls shut. Also opens after 12 s.
+1. **Firefly Glade:** Duskpaws and some Fernhops. Learn hide and strike.
+2. **The Watching Wood:** Lunadusts and Duskpaws; the gaze begins.
+3. **Moonless Hollow:** all three; Briarfangs; elites last.
+4. **Under the Stolen Moon:** boss.
+
+### Boss: the Moonthief
+
+The lord of the wood: a huge horned forest spirit with a mane of wine-red leaves and shadow, long strong arms of birch and moss, a cloak of roots, and
+between his two crescent horns the moon he took from the sky. About 4.8 high. 7200 HP, about 110 s. Reactions never stagger him; they open shade as always.
+
+- **He is not fooled** by shade except while he searches. An ambush at any other time is its extra damage and breaks off the attack he is warning of.
+- **He searches.** Every 16 s he lifts his head for 1.5 s, which bursts every shade; three new ones open 4 to 6 m from him, and the moon's light sweeps the clearing as a slow cone for 5 s.
+  The 1.2 s after stepping out of shade hide you from the light too. These shades stay until the search is over.
+  - **A full ambush** during the search knocks the moon out of his horns: stunned 3.5 s, 30% more damage for 6 s.
+  - **Caught** by the light outside shade: the search ends, three briar bursts chase you, 0.6 s apart; the shades stay 2 s longer.
+  - Neither: he snorts and goes on.
+- Phase 1: wide claw swipe, three slow seeking wisps of pale flame that go out in shade, a line of briars.
+- Phase 2 at 60%: he sinks into the ground and rises behind you, two glowing eyes showing where for 0.9 s; two Duskpaws join.
+- Phase 3 at 28%: he searches every 14 s and his shadow searches with him. The shadow has no moon between its horns; striking it only bursts it and costs
+  no ambush, and auto-aim prefers him.
+- Freed: the moon rises from his horns into the sky and the whole wood turns silver; flowers open in his mane.
+
+### Power-ups found only here
+
+- **Long Dusk** (common): shade lies twice as long and is half as wide again.
+- **Moth Swarm** (rare): an ambush sends moths at four more enemies, 20 damage each.
+- **Patient Paws** (rare): the eyes open twice as fast.
+- **Night Walker** (epic): a full ambush gives back a dodge charge and 25% of both ability cooldowns.
+
+### Curios
+
+- **Firefly Jar,** after arena 1: abilities recharge 30% faster in the next arena, but the gaze comes twice as often.
+- **Moon Well,** after arena 2: everyone heals 40%.
+
+### Story lines
+
+**Opening:** "Below the snow, the trees begin. They are older than the islands." / "Someone took the moon out of this sky." / "Do not knock.
+Let the wood think nobody came."
+
+**Moonthief, freed:** "...You walked in my shade and I did not hear you. Then perhaps the one below did not hear you either." / "There is a door
+under these roots. I took the moon so he could not read by it, and grew the wood over him. But shadows listen, and mine learned the words by heart." /
+"He is not wicked, the one who reads. He is asleep. Someone has to wake him. Take my moon, little ones. It is dark down there."
+
+**Echo,** carved into bark: "He read to us when the storms were bad. We asked for one more page. We always asked for one more page."
+
 ## For all stages
 
 ### Combos
@@ -298,7 +391,7 @@ Caves only at first. Used by holding the tame button, one plain sentence, never 
 
 ### Stage map
 
-After Play, once the caves are unlocked: the five stages on a path going down through the clouds, with best time and
+After Play, once the caves are unlocked: the six stages on a path going down through the clouds, with best time and
 found familiars; later ones are silhouettes. Players who already beat the meadow start with the caves unlocked.
 
 ## Story lines

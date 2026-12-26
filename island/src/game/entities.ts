@@ -585,7 +585,11 @@ export interface GameEvent {
     | 'lavaSurge'
     | 'freeze'
     | 'blockLaunch'
-    | 'sweep';
+    | 'sweep'
+    | 'shadeOpen'
+    | 'hide'
+    | 'ambush'
+    | 'gaze';
   /** Combo id for 'combo'. */
   id?: string;
   /** How many power-ups to choose from, for 'curioBoon'. */

@@ -10,7 +10,7 @@ export const ELEMENT_COLOR: Record<Element, number> = {
 };
 
 export type HeroId = 'cinderKit' | 'cometPup' | 'rippleDrake';
-export type StageId = 'meadow' | 'caves' | 'ember' | 'frost';
+export type StageId = 'meadow' | 'caves' | 'ember' | 'frost' | 'forest';
 export type WildId =
   | 'fernhop'
   | 'zephyrPip'
@@ -23,8 +23,11 @@ export type WildId =
   | 'kettletoad'
   | 'glinthare'
   | 'hushowl'
-  | 'mammoss';
-export type BossId = 'meadowGuardian' | 'caveWarden' | 'emberTitan' | 'frostQueen';
+  | 'mammoss'
+  | 'duskpaw'
+  | 'lunadust'
+  | 'briarfang';
+export type BossId = 'meadowGuardian' | 'caveWarden' | 'emberTitan' | 'frostQueen' | 'moonthief';
 /** Anyone who can be on the team: the starters, plus wild familiars once tamed. */
 export type PlayableId = HeroId | WildId;
 export type CreatureId = PlayableId | BossId;
@@ -160,7 +163,10 @@ export type VfxName =
   | 'iceShatter' // a block bursts into chunks and glitter
   | 'glassBurst' // hardened lava bursts, splinters skim out to its reach
   | 'glassShard' // splinters fly along `dir` over `radius` metres and strike the position
-  | 'snowPuff'; // soft powder kicked up by slides, dives and landings
+  | 'snowPuff' // soft powder kicked up by slides, dives and landings
+  | 'shadeBurst' // a shade bursts into moths and leaves
+  | 'briarBurst' // thorny vines shoot out of the ground
+  | 'moonDust'; // silver dust drifting down over a circle
 
 export interface VfxOptions {
   dir?: number;
@@ -195,13 +201,13 @@ export interface VfxSystem {
   damageNumber(
     position: Vector3,
     text: string,
-    style: 'normal' | 'crit' | 'strong' | 'soft' | 'reaction' | 'heal' | 'hurt'
+    style: 'normal' | 'crit' | 'strong' | 'soft' | 'reaction' | 'heal' | 'hurt' | 'ambush'
   ): void;
   update(dt: number, camera: PerspectiveCamera): void;
 }
 
 export type Mood =
-  'title' | 'meadow' | 'boss' | 'victory' | 'caves' | 'cavesBoss' | 'ember' | 'emberBoss' | 'frost' | 'frostBoss';
+  'title' | 'meadow' | 'boss' | 'victory' | 'caves' | 'cavesBoss' | 'ember' | 'emberBoss' | 'frost' | 'frostBoss' | 'forest' | 'forestBoss';
 
 export interface Stage {
   readonly renderer: WebGLRenderer;
@@ -282,7 +288,15 @@ export type SfxName =
   | 'sweep' // three or more bowled over
   | 'windSigh' // the Queen's breath, long and soft
   | 'owlDive'
-  | 'snowRoll';
+  | 'snowRoll'
+  | 'shadeOpen' // a hush, leaves folding over
+  | 'hide' // stepping into the dark
+  | 'eyesOpen' // the ambush is at full strength
+  | 'ambush' // the strike out of the dark
+  | 'gaze' // the pale light fixes on a spot
+  | 'briar' // vines burst from the ground
+  | 'howl'
+  | 'moonFall'; // the moon is knocked out of the horns
 export type MusicState = 'title' | 'explore' | 'battle' | 'boss' | 'victory' | 'defeat' | 'none';
 
 /** Explore, battle and boss tracks plus ambience of one stage. */
@@ -369,6 +383,16 @@ export interface HudState {
     /** Goes up by one with every resonance. */
     rang: number;
   } | null;
+  /** Hiding in the forest, or null in stages without shade. */
+  shade?: {
+    hidden: boolean;
+    /** 0..1, how far the eyes are open; 1 is an ambush at full strength. */
+    charge: number;
+    /** 0..1 of the hiding time left. */
+    left: number;
+    /** 0..1 of the time until you can hide again. */
+    lockout: number;
+  } | null;
   tamePrompt: {
     name: string;
     progress: number;
@@ -388,6 +412,8 @@ export interface HudState {
     targeted: boolean;
     /** Frost marks, 0..3; three freeze. Absent in stages without frost. */
     frost?: number;
+    /** Lost sight of the hero and is looking for it. */
+    lost?: boolean;
   }[];
   /** Newest ally, kept for older consumers; `allies` carries the full list. */
   assist: { id: WildId; name: string } | null;

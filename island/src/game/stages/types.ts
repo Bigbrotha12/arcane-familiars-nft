@@ -1,7 +1,7 @@
 import type { BossId, Element, Mood, MusicSet, StageId, WildId, WorldView } from '../../core/contracts.ts';
 import type { ArenaDef } from '../tuning.ts';
 import type { Game } from '../sim.ts';
-import type { AssistState, BossState, EnemyState } from '../entities.ts';
+import type { AssistState, BossState, EnemyState, HeroState } from '../entities.ts';
 
 export interface StageIslet {
   readonly x: number;
@@ -76,6 +76,9 @@ export interface HitInfo {
   castId: number;
 }
 
+/** What started a cast. Only attacks and abilities are the player striking. */
+export type CastKind = 'attack' | 'ability' | 'swap';
+
 /** Systems only one stage has. Everything random in here uses its own stream, never game.rng. */
 export interface StageRule {
   reset(game: Game): void;
@@ -86,10 +89,20 @@ export interface StageRule {
   onReactionEnd?(game: Game, target: EnemyState): void;
   /** An enemy took a hit and survived it. Runs last, after marks, reactions and wavering. */
   onEnemyHit?(game: Game, e: EnemyState, hit: HitInfo): void;
+  /** The active hero hit an enemy, also when the hit defeated it or made it waver. Runs once per enemy and hit, after onEnemyHit. */
+  onHeroHit?(game: Game, e: EnemyState, hit: HitInfo, killed: boolean): void;
+  /** A hero began an attack, an ability or a swap-in strike; every hit of it carries this castId. */
+  onHeroCast?(game: Game, hero: HeroState, castId: number, kind: CastKind): void;
+  /** True: a held attack button starts nothing this tick. A fresh press still does. */
+  holdAttack?(game: Game, hero: HeroState): boolean;
+  /** Added to an enemy's auto-aim score, in metres: negative is picked sooner. */
+  aimBias?(game: Game, e: EnemyState, ability: boolean): number;
+  /** Multiplies every hit on an enemy standing here; 1 when absent. */
+  damageFactor?(game: Game, x: number, z: number): number;
   /** A hero's swing, shot or ability covered this circle. True when it struck something solid of the rule, which stops a shot. */
   onStrike?(game: Game, x: number, z: number, radius: number, damage: number, hit: HitInfo): boolean;
   /** Things auto-aim, lunges and homing shots may pick besides enemies. The same array every call. */
-  aimProps?(game: Game): readonly AimProp[];
+  aimProps?(game: Game, ability?: boolean): readonly AimProp[];
   /** Moves the active hero besides its own steps, in m/s, and scales its speed. On ice `slip` is the time in
    * seconds a change of speed takes. The same object every call; null when still. */
   heroDrift?(
@@ -151,7 +164,7 @@ export interface StageDef {
   /** Shown while the first bridge waits for startGateOpen. */
   startGateText?: string;
   /** Colours and light on the creatures. */
-  lighting: 'day' | 'cave' | 'ember' | 'frost';
+  lighting: 'day' | 'cave' | 'ember' | 'frost' | 'forest';
   /** The start islet is awake from the beginning. */
   startLit: boolean;
   /** Puddles that are there from the start of an arena. */
