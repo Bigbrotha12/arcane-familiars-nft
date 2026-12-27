@@ -84,6 +84,8 @@ export const FROST_UNIFORMS = {
   uFocus: { value: new THREE.Vector3(0, 0, 0) },
   uSkyBloom: { value: 1 },
   uSkyTime: { value: 0 },
+  /** 1 on the moonlit peak of the second journey. */
+  uNight: { value: 0 },
   uWindDir: { value: new THREE.Vector2(1, 0) },
   uWindStrength: { value: 0 },
   uPushers: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, 0, 0, 0)) },

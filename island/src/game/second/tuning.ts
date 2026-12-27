@@ -114,3 +114,51 @@ export const SECOND_TITAN = {
     brokenStun: 2.4,
   },
 } as const;
+
+/** The second Frostpeak. Metres and seconds. */
+export const BLIZZARD = {
+  /** Quiet time before the first blizzard of a fight, and between two, on islands 1 to 3. */
+  firstAfter: 6,
+  every: [12, 11, 10],
+  warn: 2.2,
+  blow: 7.5,
+  /** From this part of its speed on a hero keeps warm. The slower below it, the faster the cold takes hold. */
+  warmPace: 0.5,
+  /** From warm to frozen solid while standing still. Holding a charge keeps some warmth in. */
+  freezeAfter: 2.2,
+  chargeFactor: 0.5,
+  /** From frozen to warm: on the move, at a fire or resting, and once the storm is over. */
+  thawMoving: 2,
+  thawWarm: 0.9,
+  thawCalm: 1.2,
+  /** Frozen solid. Every press of a button takes some of it away. */
+  frozenTime: 2.2,
+  pressBreaks: 0.28,
+  /** The cold cannot take hold again for this long. */
+  frozenRest: 2,
+  /** Part of its full health a hero loses when it freezes, never below the floor. */
+  bite: 0.12,
+  floor: 0.12,
+  /** A fire burns down in this time while it warms a hero, and builds up again by itself in the calm. */
+  fuel: 6,
+  regrow: 6,
+  /** It catches again on its own from this much on. */
+  catchAt: 0.5,
+  /** A combo this near lights it at once, and so does a fire strike that touches it. */
+  comboReach: 5,
+  /** Factor on the damage of a foe's blow. */
+  strike: 1.35,
+  strikeReach: 0.8,
+} as const;
+
+export const SECOND_QUEEN = {
+  hpMul: 1.25,
+  call: {
+    telegraph: 3.2,
+    recovery: 0.8,
+    /** Attacks between two of these, at least. */
+    every: 4,
+    /** How long she is off balance when ice breaks it. */
+    brokenStun: 2.4,
+  },
+} as const;

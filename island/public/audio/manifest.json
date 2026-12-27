@@ -663,6 +663,12 @@
         "sfx/lavaTide_1.ogg"
       ],
       "loop": false
+    },
+    "whiteout": {
+      "files": [
+        "sfx/whiteout_1.ogg"
+      ],
+      "loop": false
     }
   },
   "ambient": {

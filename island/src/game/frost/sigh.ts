@@ -22,6 +22,8 @@ export class SighSystem {
   private readonly drift: DriftState = { vx: 0, vz: 0, speedMul: 1, slip: 0 };
   private iceT = 0;
   private readonly rng: Rng = mulberry32(0x51a7);
+  /** Blows by itself on the two windy islands. */
+  auto = true;
   private autoActive = false;
   private autoIslet = -1;
   private autoT = 0;
@@ -139,6 +141,7 @@ export class SighSystem {
     this.updateIce(dt);
     const isArena = game.islet === 2 || game.islet === 3;
     const inArena =
+      this.auto &&
       isArena &&
       this.clearedIslet !== game.islet &&
       game.director.state !== 'cleared' &&

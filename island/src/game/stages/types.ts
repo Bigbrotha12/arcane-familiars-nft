@@ -102,6 +102,10 @@ export interface StageRule {
   onHeroCast?(game: Game, hero: HeroState, castId: number, kind: CastKind): void;
   /** True: a held attack button starts nothing this tick. A fresh press still does. */
   holdAttack?(game: Game, hero: HeroState): boolean;
+  /** What the player has to do this very moment. Shown before every other line. */
+  urgentHint?(game: Game): string | null;
+  /** True: the active hero can do nothing this tick but swap. `pressed` is a fresh press of any action. */
+  holdHero?(game: Game, hero: HeroState, pressed: boolean): boolean;
   /** Added to an enemy's auto-aim score, in metres: negative is picked sooner. */
   aimBias?(game: Game, e: EnemyState, ability: boolean): number;
   /** Multiplies every hit on an enemy standing here; 1 when absent. */

@@ -2039,6 +2039,9 @@ async function boot(): Promise<void> {
           curio?: unknown;
           stalactites?: readonly unknown[];
           tide?: { state: string };
+          blizzard?: { state: string };
+          chill?: readonly number[];
+          frozenT?: number;
         } | null;
         const plates = g.boss ? (g.stageDef.boss.plates?.(g.boss) ?? null) : null;
         return {
@@ -2047,6 +2050,9 @@ async function boot(): Promise<void> {
           gameMode: g.mode,
           islet: g.islet,
           tide: rule?.tide?.state,
+          blizzard: rule?.blizzard?.state,
+          chill: rule?.chill?.slice(),
+          frozen: rule?.frozenT,
           team: g.team.slice(),
           time: Number(g.time.toFixed(2)),
           director: g.director.state,

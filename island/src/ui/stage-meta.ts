@@ -147,6 +147,15 @@ const STAGE_SUMMARY: Record<string, StageSummaryCopy> = {
     storyLost:
       'The familiars rest on the stair, above the heat. The lava will fall again, and you know where the stones are.',
     emblem: 'fire',
+    moreSoon: null,
+  },
+  'second-frost': {
+    kickerWon: 'The storm lies down',
+    kickerLost: 'The cold closes in',
+    storyWon:
+      'The wind drops, and for the first time tonight you can hear the fires crackle. The Queen folds her cloak around the smallest of you and stays until morning.',
+    storyLost: 'The familiars huddle on the stair, warm again and close together. The storm will tire before you do.',
+    emblem: 'fire',
     moreSoon: 'The next page of the Second Journey is still drying. More soon.',
   },
 };

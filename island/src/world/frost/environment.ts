@@ -26,6 +26,13 @@ function hashf(a: number, b: number): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
+const nightGLSL = /* glsl */ `
+vec3 frostNight(vec3 c) {
+  float l = dot(c, vec3(0.299, 0.587, 0.114));
+  return mix(c, mix(vec3(l), c, 0.45) * vec3(0.2, 0.29, 0.6), uNight);
+}
+`;
+
 function createBackdrop(): { mesh: THREE.Mesh; mat: THREE.ShaderMaterial } {
   const geo = new THREE.PlaneGeometry(560, 203, 1, 1);
   const mat = new THREE.ShaderMaterial({
@@ -36,6 +43,7 @@ function createBackdrop(): { mesh: THREE.Mesh; mat: THREE.ShaderMaterial } {
       uNoiseTex: NOISE_TEXTURE_UNIFORM,
       uSkyBloom: FROST_UNIFORMS.uSkyBloom,
       uSkyTime: FROST_UNIFORMS.uSkyTime,
+      uNight: FROST_UNIFORMS.uNight,
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -48,8 +56,10 @@ function createBackdrop(): { mesh: THREE.Mesh; mat: THREE.ShaderMaterial } {
     fragmentShader: /* glsl */ `
       uniform float uSkyBloom;
       uniform float uSkyTime;
+      uniform float uNight;
       varying vec2 vUv;
       ${frostNoiseGLSL}
+      ${nightGLSL}
       float ridgeProfile(float x, float seed) {
         float p1 = x * 5.2 + seed * 2.3;
         float p2 = x * 9.1 + seed * 4.1 + 0.8 * sin(x * 4.7 + seed);
@@ -209,6 +219,7 @@ function createBackdrop(): { mesh: THREE.Mesh; mat: THREE.ShaderMaterial } {
         col += auroraCol * mix(0.1, 0.2, b) * smoothstep(0.35, 0.8, h);
         if (cloudMask > 0.01) col = mix(col, sea, cloudMask);
 
+        col = frostNight(col);
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -236,6 +247,7 @@ function createCloudSea(_quality: 'high' | 'low'): THREE.Mesh {
       uNoiseTex: NOISE_TEXTURE_UNIFORM,
       uSkyBloom: FROST_UNIFORMS.uSkyBloom,
       uSkyTime: FROST_UNIFORMS.uSkyTime,
+      uNight: FROST_UNIFORMS.uNight,
     },
     fog: false,
     vertexShader: /* glsl */ `
@@ -249,8 +261,10 @@ function createCloudSea(_quality: 'high' | 'low'): THREE.Mesh {
     fragmentShader: /* glsl */ `
       uniform float uSkyBloom;
       uniform float uSkyTime;
+      uniform float uNight;
       varying vec3 vWPos;
       ${frostNoiseGLSL}
+      ${nightGLSL}
       void main() {
         vec2 p = vWPos.xz;
         float b = uSkyBloom;
@@ -270,7 +284,7 @@ function createCloudSea(_quality: 'high' | 'low'): THREE.Mesh {
         col = mix(col, haze, smoothstep(28.0, 48.0, dist) * 0.8);
         float vis = 1.0 - smoothstep(44.0, 58.0, dist);
         if (vis < 0.01) discard;
-        gl_FragColor = vec4(col, vis);
+        gl_FragColor = vec4(frostNight(col), vis);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
@@ -305,6 +319,7 @@ function createMistSheet(
       uNoiseTex: NOISE_TEXTURE_UNIFORM,
       uSkyBloom: FROST_UNIFORMS.uSkyBloom,
       uSkyTime: FROST_UNIFORMS.uSkyTime,
+      uNight: FROST_UNIFORMS.uNight,
       uAlpha: { value: alpha },
       uScale: { value: scale },
       uDrift: { value: drift },
@@ -321,12 +336,14 @@ function createMistSheet(
     fragmentShader: /* glsl */ `
       uniform float uSkyBloom;
       uniform float uSkyTime;
+      uniform float uNight;
       uniform float uAlpha;
       uniform float uScale;
       uniform float uDrift;
       uniform float uSeed;
       varying vec3 vWPos;
       ${frostNoiseGLSL}
+      ${nightGLSL}
       void main() {
         vec2 p = vWPos.xz * uScale + vec2(uSeed * 3.7, uSeed * 1.9);
         vec2 dr = vec2(uSkyTime * uDrift, uSkyTime * uDrift * 0.55);
@@ -340,7 +357,7 @@ function createMistSheet(
         vec3 cA = mix(${glslHex(colorA)}, ${glslHex(0xb8a8d4)}, uSkyBloom * 0.5);
         vec3 cB = mix(${glslHex(colorB)}, ${glslHex(0xffead8)}, uSkyBloom);
         vec3 col = mix(cA, cB, smoothstep(0.3, 0.8, n));
-        gl_FragColor = vec4(col, a);
+        gl_FragColor = vec4(frostNight(col), a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
@@ -776,6 +793,7 @@ function createSteamPuffs(quality: 'high' | 'low'): THREE.Mesh {
       varying float vSeed;
       varying float vWarm;
       ${frostNoiseGLSL}
+      ${nightGLSL}
       void main() {
         vec2 q = vUv - 0.5;
         float d = length(q * vec2(1.0, 1.15));

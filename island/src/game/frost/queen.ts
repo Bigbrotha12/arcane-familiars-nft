@@ -21,6 +21,8 @@ import {
   startSigh,
 } from './shared.ts';
 import type { BlockView, QueenStruckKind } from './shared.ts';
+import { SECOND_QUEEN } from '../second/tuning.ts';
+import { FIRE_WARMTH } from '../../world/frost/layout.ts';
 
 export interface WinterSpot {
   x: number;
@@ -64,6 +66,7 @@ export interface QueenAliveState {
   winterActive: boolean;
   winterT: number;
   winterBitten: number;
+  winterRadius: number;
   spotX: number[];
   spotZ: number[];
   summoned: number[];
@@ -77,6 +80,8 @@ export interface QueenAliveState {
   eyes: number;
   ox: number;
   oz: number;
+  /** Second journey: attacks since she last called the storm. */
+  sinceCall: number;
   unsubStruck: (() => void) | null;
   unsubWake: (() => void) | null;
   tmpVec: Vector3;
@@ -256,6 +261,7 @@ function createQueenBossState(game: Game, x: number, z: number): BossState {
     winterActive: false,
     winterT: 0,
     winterBitten: 0,
+    winterRadius: Q.winter.radius,
     spotX: [0, 0, 0],
     spotZ: [0, 0, 0],
     summoned: [],
@@ -269,6 +275,7 @@ function createQueenBossState(game: Game, x: number, z: number): BossState {
     eyes: 0,
     ox: x,
     oz: z,
+    sinceCall: 0,
     unsubStruck: null,
     unsubWake: null,
     tmpVec: new Vector3(),
@@ -549,6 +556,56 @@ function pickWinterSpots(game: Game, b: BossState, st: QueenAliveState): void {
   }
 }
 
+interface StormCaller {
+  mayCallStorm(): boolean;
+  warnStorm(game: Game, seconds: number): void;
+  callStorm(game: Game): void;
+  breakStorm(game: Game): void;
+  /** The fires, all burning again: the safe places of her Long Winter. */
+  winterFires(game: Game): readonly { readonly x: number; readonly z: number }[];
+}
+
+/** The rule of the second journey, where she can call a blizzard. */
+function stormOf(game: Game): StormCaller | null {
+  const rule = game.rule as Partial<StormCaller> | null;
+  return rule?.callStorm ? (rule as StormCaller) : null;
+}
+
+function startStormCall(game: Game, b: BossState, st: QueenAliveState, storm: StormCaller): void {
+  clearAttackViews(b, st);
+  b.state = 'telegraph';
+  b.attackKind = 'stormCall';
+  b.attackT = 0;
+  b.attackDur = SECOND_QUEEN.call.telegraph;
+  b.attackDone = false;
+  b.attackSeq++;
+  b.attackCount++;
+  st.lastAttack = 'stormCall';
+  st.sinceCall = 0;
+  st.staffTarget = 1;
+  if (!sentinelsStanding(game)) {
+    raiseSentinels(game, QUEEN_TUNING.sentinels.phase1, b.x, b.z);
+    st.sentinelT = QUEEN_TUNING.sentinels.interval;
+  }
+  storm.warnStorm(game, b.attackDur);
+  setAnim(b.anim, 'cast', b.attackDur);
+  sfx(game, 'bossRoar', b.x, b.z, 0.6, 1.3);
+}
+
+/** Ice struck her while she called: no storm, and she loses her balance. */
+function breakStormCall(game: Game, b: BossState, st: QueenAliveState): void {
+  const { brokenStun } = SECOND_QUEEN.call;
+  stormOf(game)?.breakStorm(game);
+  releaseToken(game, b);
+  st.staffTarget = 0;
+  b.state = 'stunned';
+  b.stunT = brokenStun;
+  b.attackKind = null;
+  setAnim(b.anim, 'stun', brokenStun);
+  st.tmpVec.set(b.x, game.world.heightAt(b.x, b.z) + 4.2, b.z);
+  showDamageNumber(game, st.tmpVec, 'STORM BROKEN', 'crit');
+}
+
 function startWinter(game: Game, b: BossState, st: QueenAliveState): void {
   const Q = QUEEN_TUNING;
   const W = Q.winter;
@@ -560,7 +617,14 @@ function startWinter(game: Game, b: BossState, st: QueenAliveState): void {
     releaseToken(game, b);
   }
   crumbleSentinels(game);
-  pickWinterSpots(game, b, st);
+  const fires = stormOf(game)?.winterFires(game);
+  if (fires) {
+    st.winterRadius = FIRE_WARMTH;
+    fires.forEach((f, i) => {
+      st.spotX[i] = f.x;
+      st.spotZ[i] = f.z;
+    });
+  } else pickWinterSpots(game, b, st);
   st.winterActive = true;
   st.winterT = 0;
   st.winterBitten = 0;
@@ -571,7 +635,7 @@ function startWinter(game: Game, b: BossState, st: QueenAliveState): void {
     const s = qb.winter.spots[i]!;
     s.x = st.spotX[i]!;
     s.z = st.spotZ[i]!;
-    s.r = W.radius;
+    s.r = st.winterRadius;
   }
   b.state = 'storm';
   b.attackKind = 'winter';
@@ -599,7 +663,7 @@ function updateWinter(game: Game, b: BossState, st: QueenAliveState, dt: number)
   const hr = h.radius * 0.5;
   let safe = false;
   for (let i = 0; i < W.spots; i++) {
-    if (dist(h.x, h.z, st.spotX[i]!, st.spotZ[i]!) <= W.radius + hr) {
+    if (dist(h.x, h.z, st.spotX[i]!, st.spotZ[i]!) <= st.winterRadius + hr) {
       safe = true;
       break;
     }
@@ -792,6 +856,7 @@ function startQueenPhase(game: Game, b: BossState, nextPhase: 2 | 3): void {
   cancelEnemyAttack(game, b);
   releaseToken(game, b);
   if (st.winterActive) endWinter(qb, st);
+  if (b.attackKind === 'stormCall') stormOf(game)?.breakStorm(game);
   b.phase = nextPhase;
   b.state = 'phase';
   b.stateT = Q.transitionTime;
@@ -895,11 +960,13 @@ export function queenStruck(game: Game, kind: QueenStruckKind, x?: number, z?: n
   if (b.state === 'purified' || b.state === 'dead') return;
   if (b.invulnT > 0 || b.state === 'phase') return;
   if (st.crown <= 0) return;
+  const calling = b.attackKind === 'stormCall';
   st.crown--;
   (b as QueenBoss).crown = st.crown;
   const dealt = damageEnemy(game, b, Q.crown.blockDamage, null, kind === 'sentinel' ? 'sentinelBlock' : 'slidingBlock');
   if (dealt > 0) smashEffects(game, b, st, x ?? b.x, z ?? b.z);
   if ((b.state as string) === 'purified' || (b.state as string) === 'dead') return;
+  if (calling) breakStormCall(game, b, st);
   if (st.crown <= 0) breakCrown(game, b, st);
 }
 
@@ -1073,6 +1140,18 @@ function updateQueenBoss(game: Game, b: BossState, dt: number): void {
     b.attackT += dt;
     const prog = Math.min(1, b.attackT / b.attackDur);
     for (let i = 0; i < st.viewCount; i++) st.views[i]?.setProgress(prog);
+    if (b.attackKind === 'stormCall') {
+      if (prog < 1) return;
+      stormOf(game)?.callStorm(game);
+      game.shake(0.35);
+      b.state = 'recovery';
+      b.stateT = SECOND_QUEEN.call.recovery;
+      b.attackKind = null;
+      st.staffTarget = 0;
+      b.anim.name = null;
+      b.anim.seq++;
+      return;
+    }
     if (b.attackT >= b.attackDur) resolveQueenAttack(game, b, st);
     return;
   }
@@ -1120,6 +1199,11 @@ function updateQueenBoss(game: Game, b: BossState, dt: number): void {
         b.attackCd = 0.12;
         return;
       }
+    }
+    const storm = stormOf(game);
+    if (storm && st.crown > 0 && ++st.sinceCall > SECOND_QUEEN.call.every && storm.mayCallStorm()) {
+      startStormCall(game, b, st, storm);
+      return;
     }
     const kind = chooseAttack(b, st, d);
     startQueenAttack(game, b, st, kind);
@@ -1240,5 +1324,15 @@ export const FROST_QUEEN: BossDef = {
   },
   dispose(game: Game): void {
     disposeQueen(game);
+  },
+};
+
+export const SECOND_FROST_QUEEN: BossDef = {
+  ...FROST_QUEEN,
+  subtitle: 'She calls the storm down on every fire',
+  create(game, x, z) {
+    const b = createQueenBossState(game, x, z);
+    b.maxHp = b.hp = Math.round(b.maxHp * SECOND_QUEEN.hpMul);
+    return b;
   },
 };
