@@ -85,6 +85,7 @@ interface HeroRefs {
   lastSwapText: string | null;
   lastPipKey: string | null;
   lastReact: boolean;
+  lastMark: 'crossed' | 'underlined' | null;
   lastKey: string;
   lastAria: string;
   lastElement: string;
@@ -292,6 +293,10 @@ export class HudView {
           <span class="med-swap-cd" aria-hidden="true"></span>
           <span class="med-key">1</span>
           <span class="med-ab-pips" aria-hidden="true"><i class="med-ab-pip" data-slot="q"></i><i class="med-ab-pip" data-slot="e"></i></span>
+          <svg class="med-pen" viewBox="0 0 100 100" aria-hidden="true">
+            <path class="pen-cross" d="M8 38 C34 45 62 27 93 37 M10 58 C38 65 62 48 91 57"/>
+            <path class="pen-under" d="M12 112 C36 107 66 116 90 109 M26 121 C46 117 60 123 76 118"/>
+          </svg>
           <span class="med-down">${icon('x')}</span>
           <span class="med-hpnum">0</span>
         </div>
@@ -461,6 +466,7 @@ export class HudView {
         lastSwapText: null,
         lastPipKey: null,
         lastReact: false,
+        lastMark: null,
         lastKey: '',
         lastAria: '',
         lastElement: hero.element,
@@ -968,9 +974,10 @@ export class HudView {
         refs.lastSwapText = null;
         refs.lastPipKey = null;
         refs.lastReact = false;
+        refs.lastMark = null;
         refs.lastKey = '';
         refs.lastAria = '';
-        refs.root.classList.remove('can-react');
+        refs.root.classList.remove('can-react', 'is-crossed', 'is-underlined');
       }
       if (refs.lastElement !== element) {
         refs.lastElement = element;
@@ -989,6 +996,12 @@ export class HudView {
       if (down !== refs.lastDown) {
         refs.root.classList.toggle('is-down', down);
         refs.lastDown = down;
+      }
+      const mark = down ? null : (h.mark ?? null);
+      if (mark !== refs.lastMark) {
+        refs.root.classList.toggle('is-crossed', mark === 'crossed');
+        refs.root.classList.toggle('is-underlined', mark === 'underlined');
+        refs.lastMark = mark;
       }
       const low = !down && ratio > 0 && ratio <= 0.3;
       if (low !== refs.lastLow) {
@@ -1039,7 +1052,7 @@ export class HudView {
         refs.lastReact = react;
       }
       const heroName = h.name || info.name;
-      const label = `${heroName}: ${Math.max(0, Math.ceil(h.hp))} of ${h.maxHp} health${active ? ', active' : ''}${down ? ', down' : ''}${swap > 0.005 ? `, swap cooldown ${swapText || Math.round(swap * 100) + ' percent'}` : ''}`;
+      const label = `${heroName}: ${Math.max(0, Math.ceil(h.hp))} of ${h.maxHp} health${active ? ', active' : ''}${down ? ', down' : ''}${mark === 'crossed' ? ', crossed out: hits for half' : mark === 'underlined' ? ', underlined: hits harder' : ''}${swap > 0.005 ? `, swap cooldown ${swapText || Math.round(swap * 100) + ' percent'}` : ''}`;
       if (label !== refs.lastAria) {
         refs.lastAria = label;
         refs.root.setAttribute('aria-label', label);

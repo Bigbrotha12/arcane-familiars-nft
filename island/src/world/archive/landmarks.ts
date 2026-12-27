@@ -838,7 +838,7 @@ export function createWindow(): THREE.Group {
             float body = step(abs(fract(q) - 0.5), 0.34) * (1.0 - smoothstep(top - 0.02, top, h));
             sea = mix(sea, mix(sea, ${glslHex(0x2f7f92)}, 0.34 + 0.2 * fk), body);
           }
-          vec3 c = mix(sick, sea, heal);
+          vec3 c = archiveNight(mix(sick, sea, heal));
           gl_FragColor = vec4(c, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>

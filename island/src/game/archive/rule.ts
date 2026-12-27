@@ -51,7 +51,8 @@ interface Echo {
   t: number;
 }
 
-class ArchiveRuleImpl implements ArchiveRule {
+/** Also the ground the second journey builds on. */
+export class ArchiveRuleImpl implements ArchiveRule {
   private readonly pageSys = new PageSystem();
   private readonly spellSys = new SpellSystem();
   private readonly tideSys = new TideSystem();
@@ -72,7 +73,7 @@ class ArchiveRuleImpl implements ArchiveRule {
   private readonly drift = { vx: 0, vz: 0, speedMul: 1 };
   private game: Game | null = null;
   /** The hall the page, the water and the ink belong to; -1 between two. */
-  private hall = -1;
+  protected hall = -1;
   private echo: Echo | null = null;
   private inkId = 1;
   private tougherIslet = -1;

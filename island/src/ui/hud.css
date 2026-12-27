@@ -2598,3 +2598,54 @@
 .af-ui.is-touch .boss-moon-label {
   font-size: 8.5px;
 }
+
+/* The red pen of the second archive. */
+.med-pen {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  overflow: visible;
+  pointer-events: none;
+}
+.med-pen path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-dasharray: 280;
+  stroke-dashoffset: 280;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.pen-cross {
+  stroke: #ef2b45;
+  stroke-width: 6.5;
+  filter: drop-shadow(0 0 1.5px #2a0410) drop-shadow(0 0 1.5px #2a0410);
+}
+.pen-under {
+  stroke: #ffd25a;
+  stroke-width: 6;
+  filter: drop-shadow(0 0 2px #3a2503) drop-shadow(0 0 5px rgba(255, 196, 60, 0.8));
+}
+.is-crossed .pen-cross,
+.is-underlined .pen-under {
+  opacity: 1;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.6s ease-out;
+}
+.is-crossed .med-portrait {
+  filter: grayscale(0.75) brightness(0.8);
+}
+.is-underlined {
+  z-index: 4;
+}
+.is-underlined .med-body {
+  box-shadow:
+    0 0 0 3px #ffd25a,
+    0 0 0 6px var(--ink),
+    0 0 14px 5px rgba(255, 200, 70, 0.6);
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-crossed .pen-cross,
+  .is-underlined .pen-under {
+    transition: none;
+  }
+}

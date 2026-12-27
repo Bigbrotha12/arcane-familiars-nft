@@ -165,7 +165,17 @@ const STAGE_SUMMARY: Record<string, StageSummaryCopy> = {
       'A thin silver line comes up behind the trees. The Moonthief holds his breath until it is a moon again, and every shadow in the wood lies down at the feet of someone it knows.',
     storyLost: 'The familiars rest at the root door, back to back. The shadows wait outside, and so does the morning.',
     emblem: 'light',
-    moreSoon: 'The last page of the Second Journey is still drying. More soon.',
+    moreSoon: null,
+  },
+  'second-archive': {
+    kickerWon: 'The last page is clean',
+    kickerLost: 'The pen writes on',
+    storyWon:
+      'The red runs out of the sea, and every crossed out word comes back by itself. The Reader reads the whole book once more, slowly, and does not change a thing.',
+    storyLost:
+      'The familiars rest on the wet stair and read their own names in the margin. Not one of them is misspelled.',
+    emblem: 'water',
+    moreSoon: null,
   },
 };
 

@@ -178,8 +178,18 @@ export function damageEnemy(
   const rule = source === 'ambush' ? null : game.rule;
   let dmg = amount * game.powerOf(castId);
   // Combos carry no element here, so they always land in full.
-  const affinity = heroHit ? affinityOf(game.stageDef.id, element) : null;
-  if (affinity) dmg *= AFFINITY_FACTOR[affinity];
+  const own = heroHit ? game.rule?.elementFactor?.(game, element) : undefined;
+  const affinity =
+    own !== undefined
+      ? own === 1
+        ? null
+        : own > 1
+          ? 'strong'
+          : 'soft'
+      : heroHit
+        ? affinityOf(game.stageDef.id, element)
+        : null;
+  if (affinity) dmg *= own ?? AFFINITY_FACTOR[affinity];
   let cloakHit = false;
   if (heroHit && game.emberKits) {
     cloakHit = emberConsumeCloakHit(game);

@@ -22,7 +22,9 @@ export type Mood =
   | 'forestNight'
   | 'forestNightBoss'
   | 'archive'
-  | 'archiveBoss';
+  | 'archiveBoss'
+  | 'archiveNight'
+  | 'archiveNightBoss';
 
 export interface MoodParams {
   exposure: number;
@@ -302,6 +304,28 @@ export const MOODS: Record<Mood, MoodParams> = {
     bloomTint: [1.02, 1.0, 0.96],
     vignette: 0.3,
     grain: 0.01,
+  },
+  archiveNight: {
+    exposure: 1.0,
+    contrast: 1.08,
+    saturation: 1.08,
+    shadowTint: [0.96, 0.96, 1.12],
+    highlightTint: [1.12, 1.02, 0.9],
+    bloom: 0.62,
+    bloomTint: [1.08, 0.96, 0.9],
+    vignette: 0.32,
+    grain: 0.012,
+  },
+  archiveNightBoss: {
+    exposure: 1.0,
+    contrast: 1.1,
+    saturation: 1.08,
+    shadowTint: [0.98, 0.94, 1.1],
+    highlightTint: [1.14, 1.0, 0.9],
+    bloom: 0.62,
+    bloomTint: [1.1, 0.95, 0.9],
+    vignette: 0.38,
+    grain: 0.012,
   },
 };
 

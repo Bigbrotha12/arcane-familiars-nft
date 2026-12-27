@@ -121,8 +121,12 @@ function createBed(): THREE.Mesh {
         float wide = forestFbm(p * 0.035 + 3.0);
         float mid = forestFbm(p * 0.13 + 7.0);
         vec3 deep = deepWater();
-        vec3 pale = mix(${glslHex(0x6f8b94)}, ${glslHex(0x5cc0bb)}, uSkyBloom);
-        vec3 dark = mix(${glslHex(0x3a5260)}, ${glslHex(0x146a80)}, uSkyBloom);
+        vec3 pale = archiveNight(mix(${glslHex(0x6f8b94)}, ${glslHex(0x5cc0bb)}, uSkyBloom));
+        vec3 dark = archiveNight(mix(${glslHex(0x3a5260)}, ${glslHex(0x146a80)}, uSkyBloom));
+        // red ink spreads through the deep
+        float bleed = smoothstep(0.52, 0.8, forestFbm(p * 0.05 + vec2(uTime * 0.008, 3.0 - uTime * 0.005)));
+        pale = mix(pale, ${glslHex(0x8c1a34)}, bleed * 0.75 * uNight);
+        deep = mix(deep, ${glslHex(0x57122c)}, bleed * 0.7 * uNight);
         vec3 c = mix(deep, pale, smoothstep(0.42, 0.72, wide) * 0.62);
         c = mix(c, dark, (1.0 - smoothstep(0.26, 0.48, wide)) * 0.7);
         float ripple = sin(p.y * 1.5 + 5.0 * forestNoise(p * 0.16) + p.x * 0.35);
@@ -327,7 +331,7 @@ function createKelp(quality: 'high' | 'low'): THREE.Mesh {
         c *= 0.78 + 0.26 * vTwist + 0.16 * smoothstep(0.0, 0.2, abs(vAt.x)) + 0.12 * sin(vAt.y * 3.0);
         c = archiveTint(c, vLook.x);
         c += c * caustics(vWPos.xz + vWPos.y * 0.4, uTime) * 0.35 * vLook.x;
-        gl_FragColor = vec4(sinkInto(c, vWPos.y), 1.0);
+        gl_FragColor = vec4(sinkInto(archiveNight(c), vWPos.y), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
@@ -389,7 +393,7 @@ function createFish(quality: 'high' | 'low'): THREE.Mesh {
       vec3 c = mix(base, vec3(1.0), smoothstep(0.1, 0.5, -p.y) * 0.4);
       c = mix(c, base * 0.62, step(abs(p.x - 0.12), 0.09) * 0.8);
       c = mix(c, vec3(0.08, 0.1, 0.16), step(length(p - vec2(0.62, 0.1)), 0.13));
-      color = vec4(sinkInto(c, vWPos.y * 0.6), 1.0);
+      color = vec4(sinkInto(archiveNight(c), vWPos.y * 0.6), 1.0);
     `,
   });
 }
@@ -468,7 +472,7 @@ function createGiants(): THREE.Mesh {
         c = mix(c, ${glslHex(0x2f6a5c)}, (1.0 - smoothstep(0.0, 0.04, abs(shell + 0.02))) * 0.7);
         m = max(m, max(fin, max(hind, head)));
       }
-      color = vec4(sinkInto(c, vWPos.y * 0.7), m * vExtra.x);
+      color = vec4(sinkInto(archiveNight(c), vWPos.y * 0.7), m * vExtra.x);
     `,
   });
 }
@@ -508,7 +512,7 @@ function createShafts(quality: 'high' | 'low'): THREE.Mesh {
       float ends =
 smoothstep(0.0, 0.7, up) * (1.0 - smoothstep(0.72, 1.0, up)) * 0.5;
       vec3 c = mix(${glslHex(0xc8fff0)}, ${glslHex(0xffe2a0)}, uDawn);
-      color = vec4(c, side * side * streaks * ends * vExtra.x * (1.0 + uDawn * 0.8));
+      color = vec4(c, side * side * streaks * ends * vExtra.x * (1.0 + uDawn * 0.8) * (1.0 - 0.75 * uNight));
     `,
   });
 }
@@ -535,8 +539,8 @@ function createInk(quality: 'high' | 'low'): THREE.Mesh {
     vertex: /* glsl */ `
       int idx = int(iB.x + 0.5);
       float heal = archiveBloom(iA.xz, idx);
-      vExtra.x = 1.0 - smoothstep(0.1, 0.9, heal);
-      wp.y += heal * 3.0;
+      vExtra.x = max(1.0 - smoothstep(0.1, 0.9, heal), 0.85 * uNight);
+      wp.y += heal * 3.0 * (1.0 - uNight);
       wp.x += sin(uTime * 0.09 + iB.y * 9.0) * 1.1;
       wp += (camRight * corner.x * 1.35 + camUp * corner.y) * iA.w * (1.0 + heal * 0.5);
     `,
@@ -547,7 +551,7 @@ function createInk(quality: 'high' | 'low'): THREE.Mesh {
       float n = forestFbm(q * 1.4 + curl * 3.2);
       float wisp = 1.0 - abs(n * 2.0 - 1.0);
       float soft = (1.0 - smoothstep(0.15, 1.0, r)) * (smoothstep(0.42, 0.7, n) * 0.6 + smoothstep(0.8, 1.0, wisp) * 0.5);
-      color = vec4(mix(${glslHex(0x2c4150)}, ${glslHex(0x46505f)}, n), soft * 0.6 * vExtra.x);
+      color = vec4(mix(mix(${glslHex(0x2c4150)}, ${glslHex(0x46505f)}, n), mix(${glslHex(0x6e0f28)}, ${glslHex(0xc02a40)}, n), uNight), soft * 0.6 * vExtra.x);
     `,
   });
 }
@@ -665,7 +669,7 @@ function createPages(quality: 'high' | 'low'): THREE.Mesh {
       float line = smoothstep(0.5, 0.7, abs(fract(vUv.y * 4.5) - 0.5) * 2.0) * step(abs(vUv.x), 0.7) * step(abs(vUv.y), 0.8);
       line *= step(0.3, forestNoise(vec2(vUv.x * 5.0, floor(vUv.y * 4.5) * 3.0 + vB.z * 40.0)));
       vec3 c = mix(${glslHex(0xddd0b0)}, ${glslHex(0x6a8a8c)}, line * 0.5);
-      color = vec4(sinkInto(archiveTint(c, vExtra.x), vWPos.y), 1.0);
+      color = vec4(sinkInto(archiveNight(archiveTint(c, vExtra.x)), vWPos.y), 1.0);
     `,
   });
 }
@@ -687,7 +691,7 @@ function createGlows(glows: readonly Glow[]): THREE.Mesh {
     order: 6,
     vertex: /* glsl */ `
       float heal = archiveBloom(iA.xz, archiveNearest(iA.xz));
-      vExtra.x = (0.24 + 0.76 * heal) * iB.w * (0.92 + 0.08 * sin(uTime * 1.9 + iA.x * 11.0 + iA.z * 7.0));
+      vExtra.x = (0.24 + 0.76 * heal) * (1.0 + 0.45 * uNight) * iB.w * (0.92 + 0.08 * sin(uTime * 1.9 + iA.x * 11.0 + iA.z * 7.0));
       vec3 toCam = normalize(cameraPosition - wp);
       wp += toCam * 0.5 + (camRight * corner.x + camUp * corner.y) * iA.w;
     `,
@@ -747,7 +751,7 @@ function createDome(): THREE.Mesh {
         float web = caustics(vec2(vUv.x * 0.9, vWPos.y * 0.8), uTime);
         float a = (0.05 + sheen * 0.13 + web * 0.12 * heal) * (1.0 - smoothstep(0.35, 1.0, vUv.y));
         vec3 c = mix(${glslHex(0x9ab4bc)}, ${glslHex(0xc4fff4)}, heal);
-        gl_FragColor = vec4(mix(c, ${glslHex(0xffe6b0)}, uDawn * 0.6), a);
+        gl_FragColor = vec4(archiveNight(mix(c, ${glslHex(0xffe6b0)}, uDawn * 0.6)), a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }

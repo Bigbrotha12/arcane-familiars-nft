@@ -138,6 +138,21 @@ describe('Sunken Archive hints and texts', () => {
     run.dispose();
   });
 
+  it('names an old chapter while the fight goes on', async () => {
+    const { run, ui } = makeRun({ islet: 4 });
+    await flush(40);
+    const frame = createInputFrame();
+    const named = () => ui.banners.some((b) => b.title === 'An Old Chapter');
+    for (let i = 0; i < 7200 && !named(); i++) {
+      run.update(frame, DT, DT);
+      const boss = run.game!.boss;
+      if (boss && boss.hp > boss.maxHp * 0.5) boss.hp = boss.maxHp * 0.5;
+    }
+    expect(named()).toBe(true);
+    expect(run.mode).toBe('playing');
+    run.dispose();
+  });
+
   it('puts stage names into a sentence', () => {
     const said = STAGE_IDS.map((id) => stageInSentence(stageById(id)));
     expect(said).toEqual([

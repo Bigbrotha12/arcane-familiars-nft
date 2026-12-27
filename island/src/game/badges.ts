@@ -454,6 +454,18 @@ export const BADGES: readonly BadgeDef[] = [
     title: 'Shadow Friend',
     secondPicture: 'forest',
   },
+  {
+    id: 'second-archive',
+    name: 'The Last Word',
+    text: 'Second Journey: free the Reader from his red pen',
+    icon: 'boonRhyme',
+    group: 'journey',
+    rank: 3,
+    goal: 1,
+    have: (s) => (s.second.archive?.cleared ? 1 : 0),
+    title: 'Last Word',
+    secondPicture: 'archive',
+  },
 ];
 
 const BY_ID = new Map(BADGES.map((b) => [b.id, b]));

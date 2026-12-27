@@ -173,6 +173,7 @@ interface HudHeroObj {
   cooldowns: { q: number; e: number; swap: number };
   cooldownSeconds: { q: number; e: number; swap: number };
   rewrite: { icon: string; name: string } | null;
+  mark: 'crossed' | 'underlined' | null;
 }
 
 /** Kept with the seen story cards. */
@@ -355,6 +356,7 @@ export class RunFlow {
       cooldowns: { q: 0, e: 0, swap: 0 },
       cooldownSeconds: { q: 0, e: 0, swap: 0 },
       rewrite: null,
+      mark: null,
     }));
     this.hud = {
       heroes: this.hudHeroes as unknown as HudState['heroes'],
@@ -1339,7 +1341,7 @@ export class RunFlow {
     if (this.gen !== gen || this.game !== game) return;
     markStorySeen(this.deps.save, storyKey(def, 'freed'));
     this.endingStoryDone = true;
-    if (def.id === 'archive' && (game.boss as ReaderBoss).book01 < 1) this.shutBook(game);
+    if (def.id === 'archive' && ((game.boss as ReaderBoss | null)?.book01 ?? 1) < 1) this.shutBook(game);
   }
 
   private shutBook(game: Game): void {
@@ -1661,7 +1663,7 @@ export class RunFlow {
   /** Once per player and place, when the first number with an arrow shows. */
   private offerAffinityTip(game: Game): void {
     if (this.autopilot || !game.affinitySeen || game.mode !== 'playing') return;
-    const rule = STAGE_AFFINITY[this.stageId];
+    const rule = game.rule?.elementFactor ? null : STAGE_AFFINITY[this.stageId];
     const tip = `${AFFINITY_TIP}${this.stageId}`;
     if (!rule || this.deps.save.storySeen.includes(tip)) return;
     markStorySeen(this.deps.save, tip);
@@ -1686,6 +1688,8 @@ export class RunFlow {
 
   /** Names the older story the Reader turns to. */
   private announceChapter(game: Game): void {
+    const news = game.rule?.takeNews?.();
+    if (news) this.deps.ui.banner(news.title, news.sub, 'combo');
     const chapter = game.boss?.wild === 'reader' ? (game.boss as ReaderBoss).chapter : null;
     const figure = chapter?.figure ?? null;
     if (figure === this.shownChapter) return;
@@ -1707,7 +1711,7 @@ export class RunFlow {
   /** The forest rule keeps no lessons of its own: they are read off what the player has done. */
   private hintSteps(game: Game): readonly { text: string; done: boolean }[] | null {
     const forest = getForestRule(game);
-    if (getArchiveRule(game)) return game.islet === 2 ? this.lecternSteps : this.pageSteps;
+    if (getArchiveRule(game) && !game.stageDef.second) return game.islet === 2 ? this.lecternSteps : this.pageSteps;
     if (!forest || game.stageDef.second) return ruleHintSteps(game.rule);
     return this.shadeSteps;
   }
@@ -2210,6 +2214,7 @@ export class RunFlow {
       dst.cooldownSeconds.q = Math.max(0, src.cooldowns.q);
       dst.cooldownSeconds.e = Math.max(0, src.cooldowns.e);
       dst.cooldownSeconds.swap = Math.max(0, src.cooldowns.swap);
+      dst.mark = game.rule?.heroMark?.(game, src) ?? null;
       dst.rewrite = pdef.eId === 'rewrite' ? rewriteSource(game) : null;
     }
     const hero = game.activeHero();
@@ -2508,6 +2513,7 @@ export class RunFlow {
       this.drainEvents(game);
       this.updateBloomProgress(game);
       if (this.mode === 'playing') {
+        this.announceChapter(game);
         this.updateCamera(game, frame, realDt);
         this.checkEcho(game);
         this.setHint(this.currentHint(game, realDt));
@@ -2530,7 +2536,6 @@ export class RunFlow {
       game.advance(dt * (live ? this.timescale : 1), realDt);
       if (live) this.trackStageAudio(game);
       this.drainEvents(game);
-      this.announceChapter(game);
       this.updateCamera(game, used, realDt);
       this.syncHud(game);
       this.setHint(this.currentHint(game, realDt));

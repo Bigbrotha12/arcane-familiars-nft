@@ -676,6 +676,13 @@
         "sfx/shadowHunt_2.ogg"
       ],
       "loop": false
+    },
+    "redPen": {
+      "files": [
+        "sfx/redPen_1.ogg",
+        "sfx/redPen_2.ogg"
+      ],
+      "loop": false
     }
   },
   "ambient": {
