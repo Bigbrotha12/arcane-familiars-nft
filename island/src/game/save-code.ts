@@ -1,13 +1,15 @@
 import type { Settings } from '../core/contracts.ts';
+import { packBytes, unpackBytes } from './save-pack.ts';
 import { packSave, unpackSave, type SaveData } from './save.ts';
 
 /** Letters and digits only: chat apps turn other characters into bold, italics or links. */
 const DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 const BASE = 62n;
-const PREFIX = 'AF1';
+/** The first codes held packed JSON. */
+const OLD_PREFIX = 'AF1';
+const PREFIX = 'AF2';
 const MAX_CODE = 20_000;
 const MAX_JSON = 200_000;
-const PLAIN = 0;
 const DEFLATED = 1;
 
 export const SAVE_HASH = '#save=';
@@ -35,44 +37,28 @@ function toBytes(text: string): Uint8Array<ArrayBuffer> | null {
   return Uint8Array.from({ length: (hex.length - 1) / 2 }, (_, i) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16));
 }
 
-/** Null when it grows beyond `limit`. Throws on broken data. */
-async function pipe(
-  bytes: Uint8Array<ArrayBuffer>,
-  through: CompressionStream | DecompressionStream,
-  limit: number
-): Promise<Uint8Array<ArrayBuffer> | null> {
-  const reader = new Blob([bytes]).stream().pipeThrough(through).getReader();
-  const parts: Uint8Array[] = [];
-  let size = 0;
+/** Unpacks what the first codes held. Null when it is larger than any save; throws on broken data. */
+async function inflate(bytes: Uint8Array<ArrayBuffer>): Promise<string | null> {
+  const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
+  const text = new TextDecoder();
+  let out = '';
   for (;;) {
     const { done, value } = await reader.read();
-    if (done) break;
-    size += value.length;
-    if (size > limit) {
+    if (done) return out + text.decode();
+    out += text.decode(value, { stream: true });
+    if (out.length > MAX_JSON) {
       await reader.cancel();
       return null;
     }
-    parts.push(value);
   }
-  const out = new Uint8Array(size);
-  let at = 0;
-  for (const p of parts) {
-    out.set(p, at);
-    at += p.length;
-  }
-  return out;
 }
 
 /** The whole progress as text that can be sent anywhere. */
-export async function saveCode(data: SaveData): Promise<string> {
-  const json = new TextEncoder().encode(JSON.stringify(packSave(data)));
-  const small =
-    typeof CompressionStream === 'function' ? await pipe(json, new CompressionStream('deflate'), MAX_JSON) : null;
-  const body = small ?? json;
-  const bytes = new Uint8Array(5 + body.length);
-  bytes[0] = small ? DEFLATED : PLAIN;
-  new DataView(bytes.buffer).setUint32(1, checksum(body));
-  bytes.set(body, 5);
+export function saveCode(data: SaveData): string {
+  const body = packBytes(packSave(data));
+  const bytes = new Uint8Array(4 + body.length);
+  new DataView(bytes.buffer).setUint32(0, checksum(body));
+  bytes.set(body, 4);
   return PREFIX + toText(bytes);
 }
 
@@ -80,14 +66,18 @@ export async function saveCode(data: SaveData): Promise<string> {
 export async function readSaveCode(text: string, settings: Settings): Promise<SaveData | null> {
   const hash = text.lastIndexOf(SAVE_HASH);
   const code = (hash >= 0 ? text.slice(hash + SAVE_HASH.length) : text).replace(/\s+/g, '');
-  if (code.length > MAX_CODE || !/^AF1[0-9A-Za-z]+$/.test(code)) return null;
+  const old = code.startsWith(OLD_PREFIX);
+  if (code.length > MAX_CODE || !/^AF[12][0-9A-Za-z]+$/.test(code)) return null;
   try {
     const bytes = toBytes(code.slice(PREFIX.length));
-    if (!bytes || bytes.length < 6) return null;
-    const body = bytes.slice(5);
-    if (new DataView(bytes.buffer).getUint32(1) !== checksum(body)) return null;
-    const json = bytes[0] === DEFLATED ? await pipe(body, new DecompressionStream('deflate'), MAX_JSON) : body;
-    return json && unpackSave(JSON.parse(new TextDecoder().decode(json)), settings);
+    // The first codes begin with a byte that tells how they were packed.
+    const start = old ? 1 : 0;
+    if (!bytes || bytes.length < start + 5) return null;
+    const body = bytes.slice(start + 4);
+    if (new DataView(bytes.buffer).getUint32(start) !== checksum(body)) return null;
+    if (!old) return unpackSave(unpackBytes(body), settings);
+    const json = bytes[0] === DEFLATED ? await inflate(body) : new TextDecoder().decode(body);
+    return json ? unpackSave(JSON.parse(json), settings) : null;
   } catch {
     return null;
   }

@@ -1,3 +1,4 @@
+import type { PlayableId } from '../core/contracts.ts';
 import { BADGES, bestBadges } from '../game/badges.ts';
 import { CARD_PICTURES, cardName, titleText, type CardPicture, type TeamCard } from '../game/team-card.ts';
 import { STAGE_IDS } from '../game/save.ts';
@@ -11,10 +12,10 @@ import { stageDisplayName } from './stage-meta.ts';
 export const CARD_W = 1200;
 export const CARD_H = 675;
 
-const INK = '#1E1B4B';
-const CREAM = '#FFF8F0';
-const DISPLAY = "'Fredoka', 'Trebuchet MS', sans-serif";
-const BODY = "'DM Sans', 'Trebuchet MS', sans-serif";
+export const INK = '#1E1B4B';
+export const CREAM = '#FFF8F0';
+export const DISPLAY = "'Fredoka', 'Trebuchet MS', sans-serif";
+export const BODY = "'DM Sans', 'Trebuchet MS', sans-serif";
 
 export function pictureName(id: CardPicture): string {
   if (id === 'sky') return 'Open Sky';
@@ -25,7 +26,7 @@ export function pictureName(id: CardPicture): string {
 const images = new Map<string, Promise<HTMLImageElement | null>>();
 
 /** Null when it cannot be loaded, so one missing picture does not cost the whole card. */
-function load(src: string): Promise<HTMLImageElement | null> {
+export function load(src: string): Promise<HTMLImageElement | null> {
   let ready = images.get(src);
   if (!ready) {
     ready = new Promise((resolve) => {
@@ -43,10 +44,17 @@ function load(src: string): Promise<HTMLImageElement | null> {
 }
 
 const svg = (markup: string): string => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`;
-const mark = (markup: string, color: string): string =>
+export const mark = (markup: string, color: string): string =>
   svg(markup.replace('<svg ', `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" color="${color}" `));
 
-function outlined(g: CanvasRenderingContext2D, text: string, x: number, y: number, width: number, fill: string): void {
+export function outlined(
+  g: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  width: number,
+  fill: string
+): void {
   g.lineJoin = 'round';
   g.lineWidth = width;
   g.strokeStyle = INK;
@@ -56,23 +64,60 @@ function outlined(g: CanvasRenderingContext2D, text: string, x: number, y: numbe
 }
 
 /** Sets the largest size up to `size` at which the text fits. */
-function fitFont(g: CanvasRenderingContext2D, text: string, weight: number, size: number, family: string, max: number) {
+export function fitFont(
+  g: CanvasRenderingContext2D,
+  text: string,
+  weight: number,
+  size: number,
+  family: string,
+  max: number
+) {
   for (let px = size; ; px -= 2) {
     g.font = `${weight} ${px}px ${family}`;
     if (px <= 14 || g.measureText(text).width <= max) return;
   }
 }
 
-function box(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+export function box(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
   g.beginPath();
   g.roundRect(x, y, w, h, r);
 }
 
-function cover(g: CanvasRenderingContext2D, img: HTMLImageElement): void {
+export function cover(g: CanvasRenderingContext2D, img: HTMLImageElement): void {
+  const { width, height } = g.canvas;
   const w = img.naturalWidth || 1600;
   const h = img.naturalHeight || 900;
-  const k = Math.max(CARD_W / w, CARD_H / h);
-  g.drawImage(img, (CARD_W - w * k) / 2, (CARD_H - h * k) / 2, w * k, h * k);
+  const k = Math.max(width / w, height / h);
+  g.drawImage(img, (width - w * k) / 2, (height - h * k) / 2, w * k, h * k);
+}
+
+export const pictureFile = (picture: CardPicture): string =>
+  picture === 'sky' ? './ui/meadow-bg.svg' : `./ui/ending/${picture}.webp`;
+
+/** A familiar's face in a ring of its element. */
+export function medallion(
+  g: CanvasRenderingContext2D,
+  id: PlayableId,
+  face: HTMLImageElement | null,
+  x: number,
+  y: number,
+  r: number
+): void {
+  const el = elementInfo(PLAYABLES[id].element);
+  const glow = g.createRadialGradient(x - r * 0.3, y - r * 0.4, r * 0.1, x, y, r);
+  glow.addColorStop(0, '#FFFDF8');
+  glow.addColorStop(0.6, el.pale);
+  glow.addColorStop(1, el.light);
+  const disc = (radius: number, fill: string | CanvasGradient): void => {
+    g.beginPath();
+    g.arc(x, y, radius, 0, Math.PI * 2);
+    g.fillStyle = fill;
+    g.fill();
+  };
+  disc(r + 9, INK);
+  disc(r + 4, el.color);
+  disc(r - 4, glow);
+  if (face) g.drawImage(face, x - r * 0.96, y - r * 1.02, r * 1.92, r * 1.92);
 }
 
 /** Paints the whole card. `address` is where the game can be played. */
@@ -80,7 +125,7 @@ export async function paintCard(canvas: HTMLCanvasElement, card: TeamCard, addre
   const picture = CARD_PICTURES.includes(card.picture) ? card.picture : 'sky';
   const medals = bestBadges(card.badges, 6);
   const [back, heart, clock, sparkle, faces, medalArt] = await Promise.all([
-    load(picture === 'sky' ? './ui/meadow-bg.svg' : `./ui/ending/${picture}.webp`),
+    load(pictureFile(picture)),
     load(mark(icon('heart'), '#E0457B')),
     load(mark(icon('clock'), '#B45309')),
     load(mark(icon('sparkle'), '#7C5CFC')),
@@ -159,25 +204,7 @@ export async function paintCard(canvas: HTMLCanvasElement, card: TeamCard, addre
     const y = panelY + 8;
     const r = 92;
     const info = PLAYABLES[id];
-    const el = elementInfo(info.element);
-    const glow = g.createRadialGradient(x - r * 0.3, y - r * 0.4, r * 0.1, x, y, r);
-    glow.addColorStop(0, '#FFFDF8');
-    glow.addColorStop(0.6, el.pale);
-    glow.addColorStop(1, el.light);
-    g.beginPath();
-    g.arc(x, y, r + 9, 0, Math.PI * 2);
-    g.fillStyle = INK;
-    g.fill();
-    g.beginPath();
-    g.arc(x, y, r + 4, 0, Math.PI * 2);
-    g.fillStyle = el.color;
-    g.fill();
-    g.beginPath();
-    g.arc(x, y, r - 4, 0, Math.PI * 2);
-    g.fillStyle = glow;
-    g.fill();
-    const face = faces[i];
-    if (face) g.drawImage(face, x - r * 0.96, y - r * 1.02, r * 1.92, r * 1.92);
+    medallion(g, id, faces[i] ?? null, x, y, r);
 
     g.fillStyle = INK;
     fitFont(g, info.name, 600, 29, DISPLAY, 194);
@@ -226,6 +253,6 @@ export async function paintCard(canvas: HTMLCanvasElement, card: TeamCard, addre
   g.strokeRect(0, 0, CARD_W, CARD_H);
 }
 
-export function cardBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
-  return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+export function cardBlob(canvas: HTMLCanvasElement, type = 'image/png'): Promise<Blob | null> {
+  return new Promise((resolve) => canvas.toBlob(resolve, type, 0.93));
 }

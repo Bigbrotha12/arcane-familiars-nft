@@ -18,7 +18,7 @@ import { createPadListener } from './gamepad.ts';
 import { icon } from './icons.ts';
 import { isKeyMode, type KeyMode } from './keys.ts';
 import { medalMarkup } from './medal.ts';
-import { SavePage } from './save-page.ts';
+import { SavePage, canShareFiles } from './save-page.ts';
 
 type Tab = 'badges' | 'card' | 'save';
 const TABS: readonly Tab[] = ['badges', 'card', 'save'];
@@ -164,10 +164,15 @@ export class BookScreen {
     this.choice = options.save.card ?? { ...randomName(), title: null, picture: 'sky' };
     this.renderBadges();
     this.say('');
-    this.shareBtn.hidden = !canShareFiles();
+    this.shareBtn.hidden = !canShareFiles('image/png');
     this.layer.hidden = false;
     this.layer.classList.remove('is-leaving');
-    this.savePage.render({ save: options.save, address: gameAddress(), onRestore: (next) => this.restore(next) });
+    this.savePage.render({
+      save: options.save,
+      address: gameAddress(),
+      choice: () => this.choice,
+      onRestore: (next) => this.restore(next),
+    });
     const tab = options.page ?? 'badges';
     this.openTab(tab);
     this.list.scrollTop = 0;
@@ -176,7 +181,7 @@ export class BookScreen {
     this.keyHandler = (e) => this.onKey(e);
     document.addEventListener('keydown', this.keyHandler, true);
     this.stopPad = createPadListener((a) => {
-      if (a === 'back') this.finish();
+      if (a === 'back') this.leave();
       else if (a === 'lb') this.turn(-1);
       else if (a === 'rb') this.turn(1);
       else if (a === 'left' || a === 'right' || a === 'up' || a === 'down') this.move(a);
@@ -193,7 +198,13 @@ export class BookScreen {
 
   // --- pages ---
 
+  /** One step back: from an opened picture to its page, or out of the book. */
+  private leave(): void {
+    if (this.tab !== 'save' || !this.savePage.back()) this.finish();
+  }
+
   private openTab(tab: Tab): void {
+    if (tab !== this.tab) this.savePage.back();
     this.tab = tab;
     for (const id of TABS) {
       this.pages[id].hidden = id !== tab;
@@ -302,7 +313,7 @@ export class BookScreen {
     const row = btn.closest<HTMLElement>('[data-row]')?.dataset.row as RowId | undefined;
     switch (act) {
       case 'back':
-        this.finish();
+        this.leave();
         break;
       case 'badges':
       case 'card':
@@ -453,7 +464,7 @@ export class BookScreen {
     e.stopPropagation();
     if (dir) return this.move(dir);
     if (e.repeat) return;
-    if (key === 'escape') this.finish();
+    if (key === 'escape') this.leave();
     else if (key === 'q') this.turn(-1);
     else if (key === 'e') this.turn(1);
     else if (key === 'tab') {
@@ -481,14 +492,5 @@ export class BookScreen {
       this.layer.classList.remove('is-leaving');
     }, 160);
     resolve();
-  }
-}
-
-function canShareFiles(): boolean {
-  try {
-    const probe = new File([new Uint8Array(1)], FILE_NAME, { type: 'image/png' });
-    return typeof navigator.share === 'function' && navigator.canShare?.({ files: [probe] }) === true;
-  } catch {
-    return false;
   }
 }
