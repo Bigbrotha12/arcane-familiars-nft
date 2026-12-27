@@ -601,7 +601,7 @@ export function createPond(): THREE.Mesh {
         c = mix(c, mix(${glslHex(0x5d7a78)}, ${glslHex(0x9ab4d8)}, heal), smoothstep(0.8, 1.02, r + (forestNoise(vAt * 2.0) - 0.5) * 0.12) * 0.6);
         float ring = abs(fract(r * 2.2 - t * 0.09) - 0.5);
         c += ${glslHex(0x9ab8e8)} * (1.0 - smoothstep(0.0, 0.03, ring)) * 0.12 * heal * smoothstep(0.1, 0.5, r);
-        gl_FragColor = vec4(c, 1.0);
+        gl_FragColor = vec4(forestNight(c), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }

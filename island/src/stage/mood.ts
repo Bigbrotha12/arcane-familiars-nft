@@ -19,6 +19,8 @@ export type Mood =
   | 'frostNightBoss'
   | 'forest'
   | 'forestBoss'
+  | 'forestNight'
+  | 'forestNightBoss'
   | 'archive'
   | 'archiveBoss';
 
@@ -256,6 +258,28 @@ export const MOODS: Record<Mood, MoodParams> = {
     bloomTint: [1.04, 1.0, 0.94],
     vignette: 0.36,
     grain: 0.012,
+  },
+  forestNight: {
+    exposure: 0.97,
+    contrast: 1.1,
+    saturation: 1.06,
+    shadowTint: [0.94, 0.98, 1.12],
+    highlightTint: [1.12, 1.02, 0.9],
+    bloom: 0.72,
+    bloomTint: [1.08, 0.98, 0.9],
+    vignette: 0.36,
+    grain: 0.014,
+  },
+  forestNightBoss: {
+    exposure: 0.97,
+    contrast: 1.1,
+    saturation: 1.06,
+    shadowTint: [0.94, 0.98, 1.12],
+    highlightTint: [1.12, 1.02, 0.9],
+    bloom: 0.72,
+    bloomTint: [1.08, 0.98, 0.9],
+    vignette: 0.4,
+    grain: 0.014,
   },
   archive: {
     exposure: 1.05,

@@ -53,6 +53,7 @@ import {
 import type { ReaderBoss } from './archive/reader.ts';
 import { lanternSteer, lanternX, lanternZ } from './second/bot-dark.ts';
 import { tideSteer, tideX, tideZ } from './second/bot-tide.ts';
+import { huntThreat, looksForMoon } from './second/bot-hunt.ts';
 import { blizzardSteer, blizzardX, blizzardZ, shakeOffIce } from './second/bot-blizzard.ts';
 import { blightSteer, blightSteeredX, blightSteeredZ } from './second/bot-blight.ts';
 import { nextHitHeavy } from './frost/blocks.ts';
@@ -371,6 +372,10 @@ function evaluateThreats(game: Game, hero: HeroState, bot: BotState): void {
   if (game.stageDef.id === 'forest' && forestBriarThreat(game, hero, forestThreatScratch)) {
     const f = forestThreatScratch;
     addThreat(bot, f.time, f.dirX, f.dirZ, `briar:${f.sub}`);
+  }
+  if (game.stageDef.second && huntThreat(game, hero, forestThreatScratch)) {
+    const f = forestThreatScratch;
+    addThreat(bot, f.time, f.dirX, f.dirZ, `hunter:${f.sub}`);
   }
   // incoming enemy projectiles
   for (const p of game.projectiles) {
@@ -1043,6 +1048,10 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
     moveZ = blizzardZ();
   }
   if (game.stageDef.second) shakeOffIce(game, frame);
+  if (game.stageDef.second && !dodgingNow && looksForMoon(game)) {
+    moveX = moveZ = 0;
+    frame.attackPressed = frame.attackHeld = false;
+  }
   frame.moveX = moveX;
   frame.moveZ = moveZ;
   let archiveCast = false;

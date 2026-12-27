@@ -22,6 +22,8 @@ export const FOREST_UNIFORMS = {
   uSkyBloom: { value: 1 },
   uSkyTime: { value: 0 },
   uMoon: { value: 0 },
+  /** 1 on the night without a moon. */
+  uNight: { value: 0 },
   uPushers: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) },
   uPusherCount: { value: 0 },
 };
@@ -92,6 +94,12 @@ uniform float uBloom[5];
 uniform float uSkyBloom;
 uniform float uSkyTime;
 uniform float uMoon;
+uniform float uNight;
+
+/** What has no lamp of its own, on the night without a moon. */
+vec3 forestNight(vec3 c) {
+  return c * mix(vec3(1.0), vec3(0.2, 0.28, 0.44), uNight);
+}
 
 float forestBloom(vec2 p, int idx) {
   float b = uBloom[idx];
@@ -132,6 +140,7 @@ export const stateUniforms = (): Record<string, THREE.IUniform> => ({
   uSkyBloom: FOREST_UNIFORMS.uSkyBloom,
   uSkyTime: FOREST_UNIFORMS.uSkyTime,
   uMoon: FOREST_UNIFORMS.uMoon,
+  uNight: FOREST_UNIFORMS.uNight,
   uPushers: FOREST_UNIFORMS.uPushers,
   uPusherCount: FOREST_UNIFORMS.uPusherCount,
 });

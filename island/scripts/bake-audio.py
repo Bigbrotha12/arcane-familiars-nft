@@ -5127,6 +5127,27 @@ def sfx_whiteout(rng, v):
     return finish_sfx(reverb_mono(np.tanh(y * 1.1), 0.26, 0.45, 0.6, seed=960 + v), peak_db=-3.0, fade_out=0.1)
 
 
+def sfx_shadowHunt(rng, v):
+    """A breath drawn in the dark that turns into a low growl, with two dull steps."""
+    dur = 1.25
+    n = int(dur * SR)
+    t = tt(n)
+    u = t / dur
+    air = white(n, rng)
+    draw = np.clip(u / 0.42, 0, 1) ** 2.2 * np.clip((0.5 - u) / 0.08, 0, 1)
+    y = 0.42 * highpass(lowpass(air, 2600), 500) * draw
+    f = (74 - 6 * v) * (1.12 - 0.24 * u)
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    growl = np.clip((u - 0.36) / 0.12, 0, 1) * np.clip((1 - u) / 0.4, 0, 1)
+    rasp = 0.55 + 0.45 * np.sin(2 * np.pi * (23 + 3 * v) * t)
+    y += 0.5 * np.tanh(2.2 * (np.sin(ph) + 0.5 * np.sin(2 * ph + 0.4) + 0.3 * np.sin(3 * ph))) * growl * rasp
+    y += 0.14 * highpass(lowpass(air, 900), 160) * growl
+    for at in (0.52, 0.8):
+        w = np.clip(t - at, 0, None)
+        y += 0.5 * np.sin(2 * np.pi * (88 * w - 40 * w ** 2)) * np.exp(-w * 26) * (t >= at)
+    return finish_sfx(reverb_mono(np.tanh(y), 0.24, 0.35, 0.5, seed=970 + v), peak_db=-3.0, fade_out=0.1)
+
+
 def sfx_crystalChime(rng, v):
     dur = 0.62
     n = int(dur * SR)
@@ -5989,6 +6010,7 @@ SFX_FUNCS = {
     "firestorm": sfx_firestorm, "maelstrom": sfx_maelstrom, "aurora": sfx_aurora,
     "magmaBurst": sfx_magmaBurst, "crystalBloom": sfx_crystalBloom, "blightBurn": sfx_blightBurn,
     "lightsOut": sfx_lightsOut, "lavaTide": sfx_lavaTide, "whiteout": sfx_whiteout,
+    "shadowHunt": sfx_shadowHunt,
 }
 
 SFX_VARIANTS = {
@@ -6013,7 +6035,7 @@ SFX_VARIANTS = {
     "tideRise": 2, "paperFold": 2, "tabletStamp": 2, "guardianAnswer": 1,
     "chargeUp": 1, "chargeReady": 2,
     "firestorm": 2, "maelstrom": 2, "aurora": 2, "magmaBurst": 2, "crystalBloom": 2, "blightBurn": 2,
-    "lightsOut": 1, "lavaTide": 1, "whiteout": 1,
+    "lightsOut": 1, "lavaTide": 1, "whiteout": 1, "shadowHunt": 2,
 }
 
 SFX_DURATIONS = {
@@ -6025,7 +6047,7 @@ SFX_DURATIONS = {
     "tideBell": 1.6, "tideRise": 1.4, "paperFold": 0.4, "tabletStamp": 0.5, "guardianAnswer": 1.4,
     "chargeUp": 0.8, "chargeReady": 0.45,
     "firestorm": 1.75, "maelstrom": 1.86, "aurora": 2.48, "magmaBurst": 1.65, "crystalBloom": 1.93,
-    "blightBurn": 1.53, "lightsOut": 1.86, "lavaTide": 2.8, "whiteout": 2.9,
+    "blightBurn": 1.53, "lightsOut": 1.86, "lavaTide": 2.8, "whiteout": 2.9, "shadowHunt": 1.7,
 }
 
 

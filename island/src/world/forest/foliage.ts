@@ -144,7 +144,7 @@ function createFoliageMaterial(islet: number): THREE.ShaderMaterial {
         c += ${glslHex(0xa8bce0)} * smoothstep(0.72, 1.0, lit) * (0.02 + 0.05 * heal + 0.05 * uMoon);
         float sunk = (1.0 - smoothstep(-19.0, -2.5, vWPos.y));
         c = mix(c, mix(${glslHex(0x6d827d)}, ${glslHex(0x7f92b4)}, uSkyBloom), sunk * 0.92);
-        gl_FragColor = vec4(c, 1.0);
+        gl_FragColor = vec4(forestNight(c), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }

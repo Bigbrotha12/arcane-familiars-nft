@@ -1708,7 +1708,7 @@ export class RunFlow {
   private hintSteps(game: Game): readonly { text: string; done: boolean }[] | null {
     const forest = getForestRule(game);
     if (getArchiveRule(game)) return game.islet === 2 ? this.lecternSteps : this.pageSteps;
-    if (!forest) return ruleHintSteps(game.rule);
+    if (!forest || game.stageDef.second) return ruleHintSteps(game.rule);
     return this.shadeSteps;
   }
 

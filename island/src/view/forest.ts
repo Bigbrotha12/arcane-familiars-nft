@@ -32,6 +32,8 @@ import {
   easeOutBack,
 } from '../vfx/forest.ts';
 import { FOREST_CURIO, FOREST_DOOR, FOREST_ECHO } from '../world/forest/layout.ts';
+import { createForestHunt } from './forest-hunt.ts';
+import type { HuntRuleLike } from './forest-hunt.ts';
 import type { StageViews, ViewDeps } from './common.ts';
 import { ColorWriter, TAU, clamp, createPropMaterial, disposeRoot, hash01, smoothstep } from './common.ts';
 import { MoteField } from './particles.ts';
@@ -792,12 +794,13 @@ export function createForestViews(deps: ViewDeps): StageViews {
   const shafts = new ShaftField(8, uTime);
   const briars = new BriarField(high ? 220 : 120);
   const flowers = new FlowerField(high ? 90 : 45, uTime);
-  const pools = [shadeField, ground, cones, eyes, marks, glows, shafts, briars, flowers];
+  const hunt = createForestHunt(uTime, eyes, marks);
+  const pools = [shadeField, ground, cones, eyes, marks, glows, shafts, briars, flowers, hunt.pool];
   const motes = new MoteField(high ? 320 : 130, 0x0f0e58);
   const puffs = new EmberPuffField(high ? 90 : 40, 0x0f0e59);
   const rings = new EmberRingPool(12);
   for (const p of pools) root.add(p.mesh);
-  root.add(motes.mesh, puffs.mesh, rings.mesh);
+  root.add(motes.mesh, puffs.mesh, rings.mesh, hunt.root);
 
   const propMat = createPropMaterial();
 
@@ -2095,6 +2098,7 @@ export function createForestViews(deps: ViewDeps): StageViews {
     heroBodies.clear();
     for (const g of ghosts.values()) g.view.root.visible = false;
     if (double) double.root.visible = false;
+    hunt.hide();
     moon.visible = false;
     jar.visible = false;
     well.visible = false;
@@ -2148,6 +2152,15 @@ export function createForestViews(deps: ViewDeps): StageViews {
       syncCurio(rule, hero, dt);
       syncEcho(hero, dt);
       syncBoss(game, dt);
+      const thief = game.boss as MoonthiefBoss | null;
+      hunt.sync(
+        rule as HuntRuleLike,
+        thief?.trick ?? null,
+        bossRoot?.scale.x ?? TUNING.visual.enemyScale,
+        dt,
+        time,
+        heightAt
+      );
       syncFreedom(dt);
       syncWisps(game, dt);
       for (const p of pools) p.end();
@@ -2171,6 +2184,7 @@ export function createForestViews(deps: ViewDeps): StageViews {
         double.dispose();
         double = null;
       }
+      hunt.dispose();
       for (const p of pools) {
         p.mesh.removeFromParent();
         p.dispose();

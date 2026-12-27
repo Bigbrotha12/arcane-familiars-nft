@@ -86,12 +86,12 @@ diffuseColor.rgb = forestTint(paintSurface(diffuseColor.rgb, heal), heal);`
   vec3 toCam = normalize(cameraPosition - vWPos);
   float edge = pow(1.0 - clamp(dot(n, toCam), 0.0, 1.0), 3.0);
   // a silver edge towards the moon
-  outgoingLight += ${glslHex(0xc4d6f2)} * edge * (1.0 - smoothstep(-0.7, 0.1, n.x)) * (0.1 + 0.34 * heal + 0.2 * uMoon) * (0.3 + diffuseColor.rgb);
+  outgoingLight += ${glslHex(0xc4d6f2)} * edge * (1.0 - smoothstep(-0.7, 0.1, n.x)) * (0.1 + 0.34 * heal + 0.2 * uMoon) * (1.0 - 0.75 * uNight) * (0.3 + diffuseColor.rgb);
   float flicker = 0.88 + 0.12 * sin(uTime * 1.7 + vWPos.x * 1.3 + vWPos.z * 1.9);
-  outgoingLight += vColor.rgb * vPaint.y * heal * flicker;
+  outgoingLight += vColor.rgb * vPaint.y * max(heal, uNight) * (1.0 + 0.6 * uNight) * flicker;
   // what stands in the mist fades into it
   float sunk = (1.0 - smoothstep(-21.0, -3.0, vWPos.y));
-  outgoingLight = mix(outgoingLight, mix(${glslHex(0x6d827d)}, ${glslHex(0x7f92b4)}, uSkyBloom), sunk);
+  outgoingLight = mix(outgoingLight, mix(${glslHex(0x6d827d)}, ${glslHex(0x7f92b4)}, uSkyBloom) * mix(vec3(1.0), vec3(0.2, 0.28, 0.44), uNight), sunk);
 }`
       );
   };
