@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { PlayableId } from '../../core/contracts.ts';
 import { createInputFrame } from '../entities.ts';
 import { RunFlow } from '../run.ts';
@@ -96,5 +96,48 @@ describe('badges in a run', () => {
     expect(h.save.card).not.toBeNull();
     expect(h.save.feats.fresh).toEqual([]);
     expect(h.ui.titleCalls).toBeGreaterThan(shown);
+  });
+
+  it('opens the save page from the title, and puts a save that is brought in to use', async () => {
+    const h = await makeRun();
+    h.run.enterTitle();
+    await flush();
+    h.ui.titleResolve!('save' as never);
+    await flush(60);
+    const book = h.ui.books[0]!;
+    expect(book).toMatchObject({ page: 'save', incoming: undefined });
+    h.save.settings.music = 0.2;
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+    const next = createFreshSave();
+    Object.assign(next, { tutorialDone: true, tamed: ['fernhop'], bestSeconds: 400 });
+    expect(book.onRestore(next)).toBe(true);
+    vi.unstubAllGlobals();
+    expect(h.save.tamed).toEqual(['fernhop']);
+    expect(h.save.settings.music).toBe(0.2);
+    expect(h.save.feats.badges).toContain('friend-1');
+    expect(h.save.card).not.toBeNull();
+    expect(h.ui.titleOptions.at(-1)!.tamed).toEqual([]);
+  });
+
+  it('offers a save from a link once, before the first title', async () => {
+    const ui = createStubUi();
+    const run = new RunFlow({
+      stage: createStubStage(),
+      world: createStubWorld(),
+      vfx: createStubVfx(),
+      audio: createStubAudio(),
+      ui,
+      save: createFreshSave(),
+      seed: 7,
+      delayScale: 0,
+    });
+    void run.boot({ skipGate: true, incoming: '#save=AF1x' });
+    await flush(80);
+    expect(ui.books).toHaveLength(1);
+    expect(ui.books[0]).toMatchObject({ page: 'save', incoming: '#save=AF1x' });
+    expect(ui.titleCalls).toBe(1);
+    run.enterTitle();
+    await flush(60);
+    expect(ui.books).toHaveLength(1);
   });
 });

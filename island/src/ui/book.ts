@@ -1,4 +1,5 @@
 import type { BookOptions } from '../core/contracts.ts';
+import type { SaveData } from '../game/save.ts';
 import { BADGES, BADGE_GROUPS, type BadgeDef } from '../game/badges.ts';
 import {
   NAME_FIRST,
@@ -17,8 +18,10 @@ import { createPadListener } from './gamepad.ts';
 import { icon } from './icons.ts';
 import { isKeyMode, type KeyMode } from './keys.ts';
 import { medalMarkup } from './medal.ts';
+import { SavePage } from './save-page.ts';
 
-type Tab = 'badges' | 'card';
+type Tab = 'badges' | 'card' | 'save';
+const TABS: readonly Tab[] = ['badges', 'card', 'save'];
 type RowId = 'first' | 'second' | 'title' | 'picture';
 
 const ROWS: readonly { id: RowId; label: string }[] = [
@@ -38,7 +41,7 @@ export function gameAddress(): string {
 const step = <T>(list: readonly T[], now: T, by: number): T =>
   list[(Math.max(0, list.indexOf(now)) + by + list.length) % list.length]!;
 
-/** The badge book and the team card, two pages of one screen. */
+/** The badge book, the team card and the save: pages of one screen. */
 export class BookScreen {
   readonly layer: HTMLElement;
   private tabs: Record<Tab, HTMLButtonElement>;
@@ -61,6 +64,7 @@ export class BookScreen {
   private noteTimer = 0;
   private hideTimer = 0;
   private busy = false;
+  private savePage = new SavePage();
 
   constructor() {
     this.layer = document.createElement('section');
@@ -68,7 +72,7 @@ export class BookScreen {
     this.layer.dataset.testid = 'book-screen';
     this.layer.setAttribute('role', 'dialog');
     this.layer.setAttribute('aria-modal', 'true');
-    this.layer.setAttribute('aria-label', 'Badges and team card');
+    this.layer.setAttribute('aria-label', 'Badges, team card and save');
     this.layer.tabIndex = -1;
     this.layer.hidden = true;
     this.layer.innerHTML = `
@@ -84,6 +88,9 @@ export class BookScreen {
             </button>
             <button type="button" role="tab" class="keep-tab" data-act="card" data-testid="book-tab-card">
               ${icon('heart')}<span>Team card</span>
+            </button>
+            <button type="button" role="tab" class="keep-tab" data-act="save" data-testid="book-tab-save">
+              ${icon('home')}<span>Your save</span>
             </button>
           </div>
           <span></span>
@@ -110,7 +117,7 @@ export class BookScreen {
               <button type="button" class="btn btn-primary" data-act="share" data-testid="card-share">
                 <span class="btn-ico">${icon('heart')}</span><span>Share</span>
               </button>
-              <button type="button" class="btn btn-primary" data-act="save" data-testid="card-save">
+              <button type="button" class="btn btn-primary" data-act="picture" data-testid="card-save">
                 <span class="btn-ico">${icon('star')}</span><span>Save picture</span>
               </button>
               <button type="button" class="btn btn-soft" data-act="link" data-testid="card-link">
@@ -123,13 +130,18 @@ export class BookScreen {
         <p class="keep-help"></p>
       </div>`;
     const find = <T extends HTMLElement>(q: string): T => this.layer.querySelector(q) as T;
-    this.tabs = { badges: find('.keep-tab[data-act="badges"]'), card: find('.keep-tab[data-act="card"]') };
-    this.pages = { badges: find('.keep-badges'), card: find('.keep-card') };
+    this.tabs = {
+      badges: find('.keep-tab[data-act="badges"]'),
+      card: find('.keep-tab[data-act="card"]'),
+      save: find('.keep-tab[data-act="save"]'),
+    };
+    this.pages = { badges: find('.keep-badges'), card: find('.keep-card'), save: this.savePage.el };
+    this.pages.card.after(this.savePage.el);
     this.list = this.pages.badges;
     this.backBtn = find('[data-act="back"]');
     this.canvas = find('canvas');
     this.shareBtn = find('[data-act="share"]');
-    this.noteEl = find('.keep-note');
+    this.noteEl = find('.keep-card .keep-note');
     this.helpEl = find('.keep-help');
     for (const row of ROWS) this.rows.set(row.id, find(`[data-row="${row.id}"]`));
     this.layer.addEventListener('click', (e) => {
@@ -155,15 +167,18 @@ export class BookScreen {
     this.shareBtn.hidden = !canShareFiles();
     this.layer.hidden = false;
     this.layer.classList.remove('is-leaving');
-    this.openTab('badges');
+    this.savePage.render({ save: options.save, address: gameAddress(), onRestore: (next) => this.restore(next) });
+    const tab = options.page ?? 'badges';
+    this.openTab(tab);
     this.list.scrollTop = 0;
-    this.tabs.badges.focus({ preventScroll: true });
+    this.tabs[tab].focus({ preventScroll: true });
+    if (options.incoming) void this.savePage.receive(options.incoming);
     this.keyHandler = (e) => this.onKey(e);
     document.addEventListener('keydown', this.keyHandler, true);
     this.stopPad = createPadListener((a) => {
       if (a === 'back') this.finish();
-      else if (a === 'lb') this.turn('badges');
-      else if (a === 'rb') this.turn('card');
+      else if (a === 'lb') this.turn(-1);
+      else if (a === 'rb') this.turn(1);
       else if (a === 'left' || a === 'right' || a === 'up' || a === 'down') this.move(a);
       else if (a === 'select' || a === 'start') this.press();
     });
@@ -180,16 +195,26 @@ export class BookScreen {
 
   private openTab(tab: Tab): void {
     this.tab = tab;
-    for (const id of ['badges', 'card'] as const) {
+    for (const id of TABS) {
       this.pages[id].hidden = id !== tab;
       this.tabs[id].setAttribute('aria-selected', String(id === tab));
     }
     if (tab === 'card') this.renderCard();
   }
 
-  private turn(tab: Tab): void {
-    if (this.tab !== tab) this.openTab(tab);
+  private turn(by: -1 | 1): void {
+    const tab = TABS[TABS.indexOf(this.tab) + by];
+    if (!tab) return;
+    this.openTab(tab);
     this.tabs[tab].focus({ preventScroll: true });
+  }
+
+  private restore(next: SaveData): boolean {
+    const { save, onRestore } = this.options!;
+    if (!onRestore(next)) return false;
+    this.choice = save.card ?? this.choice;
+    this.renderBadges();
+    return true;
   }
 
   private renderBadges(): void {
@@ -272,14 +297,17 @@ export class BookScreen {
   // --- what the buttons do ---
 
   private act(btn: HTMLElement): void {
+    const { act } = btn.dataset;
+    if (!act || (this.tab === 'save' && this.savePage.act(act))) return;
     const row = btn.closest<HTMLElement>('[data-row]')?.dataset.row as RowId | undefined;
-    switch (btn.dataset.act) {
+    switch (act) {
       case 'back':
         this.finish();
         break;
       case 'badges':
       case 'card':
-        this.openTab(btn.dataset.act);
+      case 'save':
+        this.openTab(act);
         break;
       case 'prev':
         if (row) this.stepRow(row, -1);
@@ -291,8 +319,8 @@ export class BookScreen {
         this.change(randomName());
         break;
       case 'share':
-      case 'save':
-        void this.givePicture(btn.dataset.act === 'share');
+      case 'picture':
+        void this.givePicture(act === 'share');
         break;
       case 'link':
         void this.copyLink();
@@ -352,9 +380,10 @@ export class BookScreen {
 
   /** Every stop of the current page, top to bottom, each with its choices from left to right. */
   private stops(): HTMLElement[][] {
-    const head = [this.backBtn, this.tabs.badges, this.tabs.card];
+    const head = [this.backBtn, ...TABS.map((id) => this.tabs[id])];
     if (this.tab === 'badges') return [head];
-    const actions = [...this.layer.querySelectorAll<HTMLElement>('.keep-actions .btn:not([hidden])')];
+    if (this.tab === 'save') return [head, ...this.savePage.stops()];
+    const actions = [...this.pages.card.querySelectorAll<HTMLElement>('.keep-actions .btn:not([hidden])')];
     const pairs: HTMLElement[][] = [];
     for (let i = 0; i < actions.length; i += 2) pairs.push(actions.slice(i, i + 2));
     const rows = [...this.rows.values()].filter((r) => !r.classList.contains('is-single'));
@@ -375,8 +404,9 @@ export class BookScreen {
       const line = stops[y + by];
       if (!line) return;
       const x = stops[y]!.indexOf(active);
-      // Entering a row lands on its forward arrow, leaving it at the top on the open tab.
-      const to = y + by === 0 ? this.tabs.card : line[y === 0 ? line.length - 1 : Math.min(x, line.length - 1)]!;
+      // Entering a row of the card lands on its forward arrow, leaving a page at the top on its tab.
+      const from = y > 0 ? x : this.tab === 'card' ? line.length - 1 : 0;
+      const to = y + by === 0 ? this.tabs[this.tab] : line[Math.min(from, line.length - 1)]!;
       to.focus({ preventScroll: true });
       to.scrollIntoView({ block: 'nearest' });
       return;
@@ -392,7 +422,7 @@ export class BookScreen {
     const to = line[line.indexOf(active) + by];
     if (!to) return;
     to.focus({ preventScroll: true });
-    if (to === this.tabs.badges || to === this.tabs.card) this.act(to);
+    if (to.classList.contains('keep-tab')) this.act(to);
   }
 
   private press(): void {
@@ -402,6 +432,10 @@ export class BookScreen {
 
   private onKey(e: KeyboardEvent): void {
     const key = e.key.toLowerCase();
+    if (this.savePage.isField(document.activeElement) && !['escape', 'tab', 'arrowup', 'arrowdown'].includes(key)) {
+      e.stopPropagation();
+      return;
+    }
     const dirs: Record<string, 'left' | 'right' | 'up' | 'down'> = {
       arrowleft: 'left',
       a: 'left',
@@ -420,8 +454,8 @@ export class BookScreen {
     if (dir) return this.move(dir);
     if (e.repeat) return;
     if (key === 'escape') this.finish();
-    else if (key === 'q') this.turn('badges');
-    else if (key === 'e') this.turn('card');
+    else if (key === 'q') this.turn(-1);
+    else if (key === 'e') this.turn(1);
     else if (key === 'tab') {
       const all = this.stops().flat();
       const at = all.indexOf(document.activeElement as HTMLElement);

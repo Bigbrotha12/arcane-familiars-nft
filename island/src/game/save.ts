@@ -51,6 +51,7 @@ interface StagesSave {
 
 export const SAVE_KEY = 'arcane-familiars-island-save-v1';
 export const STAGES_KEY = 'arcane-familiars-island-stages-v1';
+export const BEFORE_KEY = 'arcane-familiars-island-before-v1';
 
 export const STAGE_IDS: readonly StageId[] = ['meadow', 'caves', 'ember', 'frost', 'forest', 'archive'];
 
@@ -363,6 +364,82 @@ export function writeSave(data: SaveData): void {
   } catch {
     // Storage can be unavailable in private contexts; saving is best effort.
   }
+}
+
+/** Everything but the settings, which belong to the device. */
+export type PortableSave = Omit<SaveData, 'settings'>;
+
+export function packSave(data: SaveData): PortableSave {
+  return {
+    tamed: data.tamed,
+    team: data.team,
+    bestSeconds: data.bestSeconds,
+    tutorialDone: data.tutorialDone,
+    stages: parseStages(data.stages),
+    second: parseStages(data.second),
+    combos: data.combos,
+    storySeen: data.storySeen,
+    lastStage: data.lastStage,
+    bonds: parseBonds(data.bonds),
+    feats: parseFeats(data.feats),
+    card: parseCardChoice(data.card),
+  };
+}
+
+const shortStrings = (value: unknown): string[] =>
+  uniqueStrings(value)
+    .filter((s) => s.length < 40)
+    .slice(0, 200);
+
+/** Reads a save that came from outside; null when it is not one. */
+export function unpackSave(raw: unknown, settings: Settings): SaveData | null {
+  if (!isObject(raw) || !Array.isArray(raw.tamed) || !isObject(raw.stages)) return null;
+  const tamed = Array.from(new Set(raw.tamed.filter(isWildId)));
+  const best = raw.bestSeconds;
+  return {
+    tamed,
+    team: validTeamForUnlocked(raw.team, tamed),
+    bestSeconds: typeof best === 'number' && Number.isFinite(best) && best > 0 ? best : null,
+    tutorialDone: raw.tutorialDone === true,
+    settings: { ...settings },
+    stages: parseStages(raw.stages),
+    second: parseStages(raw.second),
+    combos: shortStrings(raw.combos),
+    storySeen: shortStrings(raw.storySeen),
+    lastStage: parseStageId(raw.lastStage),
+    bonds: parseBonds(raw.bonds),
+    feats: parseFeats(raw.feats),
+    card: parseCardChoice(raw.card),
+  };
+}
+
+export function hasProgress(data: SaveData): boolean {
+  return data.tutorialDone || data.bestSeconds !== null || data.tamed.length > 0 || Object.keys(data.bonds).length > 0;
+}
+
+/** The save that was here before another one was brought in. */
+export function loadBefore(settings: Settings): SaveData | null {
+  try {
+    const raw = storage()?.getItem(BEFORE_KEY);
+    return raw ? unpackSave(JSON.parse(raw), settings) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Puts `next` in place of `data` and keeps what was there. False when nothing could be stored; then nothing changes. */
+export function replaceSave(data: SaveData, next: SaveData): boolean {
+  const st = storage();
+  if (!st) return false;
+  try {
+    if (hasProgress(data)) st.setItem(BEFORE_KEY, JSON.stringify(packSave(data)));
+    else st.removeItem(BEFORE_KEY);
+  } catch {
+    return false;
+  }
+  Object.assign(data, next, { settings: data.settings });
+  writeSave(data);
+  return true;
 }
 
 export function addTamed(data: SaveData, id: WildId): boolean {

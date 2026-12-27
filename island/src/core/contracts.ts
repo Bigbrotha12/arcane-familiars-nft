@@ -619,12 +619,18 @@ export interface ComboEntry {
   found: boolean;
 }
 
-export type TitleAction = 'play' | 'tutorial' | 'book';
+export type TitleAction = 'play' | 'tutorial' | 'book' | 'save';
 
 export interface BookOptions {
   save: SaveData;
   /** Fires with every change to the card. */
   onCard: (choice: CardChoice) => void;
+  /** Puts another save in place of this one; `save` then holds the new one. False when it could not be stored. */
+  onRestore: (next: SaveData) => boolean;
+  /** The page to open on, the badges when absent. */
+  page?: 'badges' | 'save';
+  /** Text with a save in it that came with the link. */
+  incoming?: string;
 }
 
 export interface UiSystem {
