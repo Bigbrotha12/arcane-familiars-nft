@@ -47,20 +47,20 @@ export function comboBurst(c: Ctx, name: ComboBurst, x: number, y: number, z: nu
 /** Flames climb a helix, so the column seems to turn. */
 function firestorm(c: Ctx, x: number, y: number, z: number, R: number): void {
   c.decals.spawnCombo(x, z, R, 0xff8a22, 0, 0.95);
-  const n = 26;
+  const n = 18;
   for (let i = 0; i < n; i++) {
     const f = i / n;
-    const a = f * TAU * 3.2;
-    const r = R * (0.1 + 0.2 * f) + rnd(0, 0.15);
-    const size = rnd(0.85, 1.15) * (0.8 + 0.4 * f);
+    const a = f * TAU * 2.4;
+    const r = R * (0.06 + 0.5 * f * f + 0.12 * f);
+    const size = rnd(0.9, 1.1) * (0.55 + 0.5 * f);
     c.particles.spawn({
       shape: SHAPE_ROUND_FLAME,
       x: x + Math.sin(a) * r,
-      y: y - 0.4 + f * 2.7,
+      y: y - 0.5 + f * 2.9,
       z: z + Math.cos(a) * r,
-      vx: Math.cos(a) * 3,
-      vy: rnd(0.8, 1.4),
-      vz: -Math.sin(a) * 3,
+      vx: Math.cos(a) * (2 + 4 * f),
+      vy: rnd(0.2, 0.6),
+      vz: -Math.sin(a) * (2 + 4 * f),
       drag: 1.3,
       life: rnd(0.55, 0.75),
       w0: size,
