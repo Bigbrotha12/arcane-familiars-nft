@@ -163,7 +163,9 @@ export class SummaryScreen {
       this.sealRing.dataset.stage = stage;
       this.sealRing.innerHTML = sealEmblem;
     }
-    const nextName = summary.nextStage ? stageDisplayName(summary.nextStage) : null;
+    const nextName = summary.nextStage
+      ? (summary.second && secondStage(summary.nextStage)?.name) || stageDisplayName(summary.nextStage)
+      : null;
     this.nextBtn.hidden = nextName === null;
     (this.nextBtn.querySelector('.summary-next-stage') as HTMLElement).textContent = nextName ?? '';
     this.playAgainBtn.classList.toggle('btn-primary', nextName === null);

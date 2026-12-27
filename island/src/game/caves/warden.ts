@@ -9,6 +9,7 @@ import { cancelEnemyAttack, damageHero, releaseToken, sfx, showDamageNumber } fr
 import type { TelegraphView } from '../../core/contracts.ts';
 import { WARDEN_TUNING } from './tuning-enemies.ts';
 import { caveLitCrystalAt } from './shared.ts';
+import { SECOND_WARDEN } from '../second/tuning.ts';
 
 interface WardenState {
   plates: number;
@@ -20,6 +21,10 @@ interface WardenState {
   rollLegDist: number;
   rollLegHit: boolean;
   spikeTelegraphs: TelegraphView[];
+  /** Second journey: the crystals he is about to put out, and the attacks since he last did. */
+  snuffAt: { x: number; z: number }[];
+  sinceSnuff: number;
+  strength: number;
   dustT: number;
   snuffPending: boolean;
   rainPending: boolean;
@@ -51,7 +56,7 @@ function attackGap(b: BossState, base: number): number {
 }
 
 function damageMul(b: BossState): number {
-  return b.phase === 3 ? WARDEN_TUNING.phase3DamageFactor : 1;
+  return (b.phase === 3 ? WARDEN_TUNING.phase3DamageFactor : 1) * wStateOf(b).strength;
 }
 
 function clearSpikes(st: WardenState): void {
@@ -193,6 +198,9 @@ function createCaveBossState(game: Game, x: number, z: number): BossState {
     rollLegDist: 0,
     rollLegHit: false,
     spikeTelegraphs: [],
+    snuffAt: [],
+    sinceSnuff: 0,
+    strength: game.stageDef.second ? SECOND_WARDEN.damageMul : 1,
     dustT: 0,
     snuffPending: false,
     rainPending: false,
@@ -392,6 +400,20 @@ function startWardenAttack(game: Game, b: BossState, kind: string): void {
     }
     setAnim(b.anim, 'cast', b.attackDur);
     sfx(game, 'bossRoar', b.x, b.z, 0.5, 1.2);
+  } else if (kind === 'snuff') {
+    const S = SECOND_WARDEN.snuff;
+    b.state = 'telegraph';
+    b.attackDur = S.telegraph;
+    st.snuffAt = litCrystals(game);
+    st.sinceSnuff = 0;
+    for (const at of st.snuffAt) {
+      const view = game.vfx.telegraph({ kind: 'circle', x: at.x, z: at.z, radius: S.radius }, true);
+      view.setProgress(0);
+      st.spikeTelegraphs.push(view);
+    }
+    setAnim(b.anim, 'cast', b.attackDur);
+    sfx(game, 'warn', b.x, b.z, 0.8, 0.7);
+    sfx(game, 'bossRoar', b.x, b.z, 0.5, 0.7);
   } else {
     b.state = 'telegraph';
     b.attackDur = Math.max(b.phase === 3 ? PHASE3_MIN_TELEGRAPH : MIN_TELEGRAPH, 0.5);
@@ -399,9 +421,23 @@ function startWardenAttack(game: Game, b: BossState, kind: string): void {
   }
 }
 
+/** The lit crystals of the island he stands on. */
+function litCrystals(game: Game): { x: number; z: number }[] {
+  const list = (game.rule as { crystals?: readonly { x: number; z: number; islet: number; lit: number }[] } | null)
+    ?.crystals;
+  return (list ?? []).filter((c) => c.lit > 0 && c.islet === game.islet).map(({ x, z }) => ({ x, z }));
+}
+
 function chooseWardenAttack(game: Game, b: BossState, d: number): string {
-  void game;
   const st = wStateOf(b);
+  if (game.stageDef.second) {
+    st.sinceSnuff++;
+    if (st.sinceSnuff > SECOND_WARDEN.snuff.every && litCrystals(game).length > 0) {
+      b.lastAttack = 'snuff';
+      b.attackCount++;
+      return 'snuff';
+    }
+  }
   const opts: string[] = ['roll', 'tailSlam', 'spikes'];
   if (d > 11) opts.push('roll', 'roll');
   if (d < 5) opts.push('tailSlam');
@@ -461,6 +497,37 @@ function resolveWardenAttack(game: Game, b: BossState): void {
     game.rule?.onHeavySlam?.(game, b.x, b.z, false);
     b.state = 'recovery';
     b.stateT = S.recovery * tf(b) * (b.phase === 3 ? W.recoveryPhase3 : 1);
+    b.attackKind = null;
+    b.anim.name = null;
+    b.anim.seq++;
+    return;
+  }
+  if (kind === 'snuff') {
+    clearSpikes(st);
+    const S = SECOND_WARDEN.snuff;
+    const h = game.activeHero();
+    for (const at of st.snuffAt) {
+      (game.rule as { snuffAt?: (game: Game, x: number, z: number) => void } | null)?.snuffAt?.(game, at.x, at.z);
+    }
+    if (st.snuffAt.length > 0) {
+      (game.rule as { rain?: (count: number, seconds: number) => void } | null)?.rain?.(S.rocks, S.rockTime);
+    }
+    const near = st.snuffAt.find((at) => dist(h.x, h.z, at.x, at.z) <= S.radius + h.radius * 0.5);
+    if (near && !h.down) {
+      const dx = h.x - near.x;
+      const dz = h.z - near.z;
+      const l = Math.hypot(dx, dz) || 1;
+      damageHero(game, h, S.damage * damageMul(b), 'snuff', {
+        dirX: dx / l,
+        dirZ: dz / l,
+        knockback: S.knockback,
+        attackerId: b.id,
+      });
+    }
+    sfx(game, 'lightsOut', b.x, b.z, 1);
+    game.shake(0.3);
+    b.state = 'recovery';
+    b.stateT = S.recovery * tf(b);
     b.attackKind = null;
     b.anim.name = null;
     b.anim.seq++;
@@ -637,7 +704,7 @@ function updateCaveBoss(game: Game, b: BossState, dt: number): void {
     return;
   }
   if (b.invulnT > 0) b.invulnT = Math.max(0, b.invulnT - dt);
-  if (b.state !== 'telegraph' || b.attackKind !== 'spikes') {
+  if (b.state !== 'telegraph' || (b.attackKind !== 'spikes' && b.attackKind !== 'snuff')) {
     if (st.spikeTelegraphs.length > 0) clearSpikes(st);
   }
   if (st.openT > 0) {
@@ -764,7 +831,7 @@ function updateCaveBoss(game: Game, b: BossState, dt: number): void {
   if (b.state === 'telegraph') {
     b.attackT += dt;
     const prog = Math.min(1, b.attackT / b.attackDur);
-    if (b.attackKind === 'spikes') {
+    if (b.attackKind === 'spikes' || b.attackKind === 'snuff') {
       for (let i = 0; i < st.spikeTelegraphs.length; i++) {
         st.spikeTelegraphs[i]?.setProgress(prog);
       }
@@ -813,6 +880,23 @@ function wardenPlates(b: BossState): { left: number; total: number } {
   st.plateInfo.left = st.plates;
   st.plateInfo.total = WARDEN_TUNING.plates;
   return st.plateInfo;
+}
+
+/** A combo while he gathers the dark: the crystals stay lit and he loses his balance. */
+function breakSnuff(game: Game, b: BossState): void {
+  const { brokenStun } = SECOND_WARDEN.snuff;
+  clearSpikes(wStateOf(b));
+  cancelEnemyAttack(game, b);
+  releaseToken(game, b);
+  b.state = 'stunned';
+  b.stunT = brokenStun;
+  b.stunnedFromWall = false;
+  b.attackKind = null;
+  setAnim(b.anim, 'stun', brokenStun);
+  const py = game.world.heightAt(b.x, b.z);
+  game.vfx.burst('lightBurst', { x: b.x, y: py + 2.4, z: b.z } as never, { radius: 4, color: 0xbff2ff });
+  showDamageNumber(game, new Vector3(b.x, py + 4.2, b.z), 'LIGHTS STAY ON', 'crit');
+  sfx(game, 'crystalChime', b.x, b.z, 0.9, 1.2);
 }
 
 export function startWardenPhase(game: Game, b: BossState, phase: 2 | 3): void {
@@ -864,7 +948,9 @@ export const CAVE_WARDEN: BossDef = {
     if (b.hp > 0 && ratio <= at) startCavePhase(game, b, phase);
   },
   onReaction(game: Game, b: BossState): void {
+    const snuffing = b.state === 'telegraph' && b.attackKind === 'snuff';
     applyPlateBreak(game, b, 1);
+    if (snuffing && b.state === 'telegraph') breakSnuff(game, b);
   },
   onFreed(game: Game, b: BossState): void {
     const st = wStateOf(b);
@@ -875,5 +961,15 @@ export const CAVE_WARDEN: BossDef = {
   },
   dispose(game: Game): void {
     disposeCaveWarden(game);
+  },
+};
+
+export const SECOND_CAVE_WARDEN: BossDef = {
+  ...CAVE_WARDEN,
+  subtitle: 'He puts the lights out again',
+  create(game, x, z) {
+    const b = createCaveBossState(game, x, z);
+    b.maxHp = b.hp = Math.round(b.maxHp * SECOND_WARDEN.hpMul);
+    return b;
   },
 };

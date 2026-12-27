@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Game } from '../game/sim.ts';
 import type { CavesRule } from '../game/caves/rule.ts';
 import type { StalactiteView } from '../game/caves/hazards.ts';
+import { DARK } from '../game/second/tuning.ts';
 import { RULE_TUNING } from '../game/caves/tuning-rule.ts';
 import { CAVES_ECHO } from '../world/caves/layout.ts';
 import { mulberry32 } from '../game/util.ts';
@@ -1380,7 +1381,8 @@ export function createCavesViews(deps: ViewDeps): StageViews {
         }
         const placed = Math.min(CRYSTAL_CAP, placedCount);
         const longEcho = !!game.boons && typeof game.boons.has === 'function' && game.boons.has('longEcho');
-        const blinkStart = 3 / (longEcho ? 32 : 16);
+        const dark = game.stageDef.second === true;
+        const blinkStart = 3 / ((dark ? DARK.burn : 16) * (longEcho ? 2 : 1));
         for (let i = 0; i < placed; i++) {
           const c = list[i]!;
           const lit = clamp(Number.isFinite(c.lit) ? c.lit : 0, 0, 1);
@@ -1397,6 +1399,9 @@ export function createCavesViews(deps: ViewDeps): StageViews {
             const local = (((time + crystalPhase[i]! * 1.4) % period) + period) % period;
             const g = local / 0.34;
             if (g < 1) glint = Math.sin(g * Math.PI);
+            // With the lights out, a crystal that can be woken glimmers all the time and a sleeping one never.
+            if (dark)
+              glint = c.asleep ? 0 : Math.max(glint * 0.9, 0.5 + 0.16 * Math.sin(time * 2.6 + crystalPhase[i]!));
           }
           const o = i * 4;
           cState[o] = lit;

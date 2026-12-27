@@ -946,6 +946,7 @@ function createGroundMaterial(
     uBloom: CAVES_UNIFORMS.uBloom,
     uFocus: CAVES_UNIFORMS.uFocus,
     uLightPos: CAVES_UNIFORMS.uLightPos,
+    uDark: CAVES_UNIFORMS.uDark,
     uLightCount: CAVES_UNIFORMS.uLightCount,
     uFirePos: CAVES_UNIFORMS.uFirePos,
     uFireCount: CAVES_UNIFORMS.uFireCount,
@@ -1367,7 +1368,7 @@ diffuseColor.rgb = groundCave(vWPos.xz, caveGroundGlow);`
   float dim = caveDimAt(vWPos.xz, uIsletIndex, lb);
   outgoingLight *= dim;
   outgoingLight = max(outgoingLight, diffuseColor.rgb * vec3(0.56, 0.6, 0.92) * 0.6 * dim);
-  outgoingLight += caveGroundGlow;
+  outgoingLight += caveGroundGlow * caveGlowAt(vWPos.xz);
   outgoingLight += diffuseColor.rgb * vec3(1.0, 0.52, 0.2) * caveFireAt(vWPos.xz) * 0.45;
 }`
       );

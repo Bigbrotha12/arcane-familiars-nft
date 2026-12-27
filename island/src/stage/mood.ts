@@ -7,6 +7,8 @@ export type Mood =
   | 'victory'
   | 'caves'
   | 'cavesBoss'
+  | 'cavesDark'
+  | 'cavesDarkBoss'
   | 'ember'
   | 'emberBoss'
   | 'frost'
@@ -118,6 +120,28 @@ export const MOODS: Record<Mood, MoodParams> = {
     bloomTint: [0.86, 0.92, 1.12],
     vignette: 0.42,
     grain: 0.018,
+  },
+  cavesDark: {
+    exposure: 1.0,
+    contrast: 1.06,
+    saturation: 1.02,
+    shadowTint: [0.82, 0.88, 1.14],
+    highlightTint: [1.08, 1.03, 0.94],
+    bloom: 0.85,
+    bloomTint: [0.94, 0.98, 1.06],
+    vignette: 0.42,
+    grain: 0.02,
+  },
+  cavesDarkBoss: {
+    exposure: 1.0,
+    contrast: 1.09,
+    saturation: 1.02,
+    shadowTint: [0.82, 0.84, 1.18],
+    highlightTint: [1.02, 1.02, 1.08],
+    bloom: 0.95,
+    bloomTint: [0.9, 0.94, 1.12],
+    vignette: 0.48,
+    grain: 0.02,
   },
   ember: {
     exposure: 1.02,

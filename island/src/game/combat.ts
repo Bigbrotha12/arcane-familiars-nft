@@ -937,6 +937,7 @@ export function damageHero(
   }
   if (forestNineLives(game, hero)) return 'dodged';
   amount *= hero.takenMul;
+  if (opts.attackerId != null) amount *= game.rule?.strikeFactor?.(game, opts.attackerId) ?? 1;
   if (hero.guardT > 0) amount *= TUNING.abilities.royalGuard.damageMul;
   const ward = archiveGuardFactor(game, hero);
   amount *= ward;

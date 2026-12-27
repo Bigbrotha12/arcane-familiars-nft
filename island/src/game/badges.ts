@@ -406,6 +406,18 @@ export const BADGES: readonly BadgeDef[] = [
     title: 'Night Gardener',
     secondPicture: 'meadow',
   },
+  {
+    id: 'second-caves',
+    name: 'The Lamplighter',
+    text: 'Second Journey: free the Cave Warden with the lights out',
+    icon: 'boonLanternHeart',
+    group: 'journey',
+    rank: 3,
+    goal: 1,
+    have: (s) => (s.second.caves?.cleared ? 1 : 0),
+    title: 'Lamplighter',
+    secondPicture: 'caves',
+  },
 ];
 
 const BY_ID = new Map(BADGES.map((b) => [b.id, b]));

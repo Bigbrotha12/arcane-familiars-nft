@@ -486,6 +486,10 @@ export class CreatureViewImpl implements CreatureView {
     this.state.outlineColor.setHex(color === null ? 0x1e1b4b : color);
   }
 
+  setGloom(amount: number): void {
+    this.state.gloom = Math.min(1, Math.max(0, amount));
+  }
+
   setPlates(lit01: number): void {
     this.state.plates = Math.min(1, Math.max(0, lit01));
   }

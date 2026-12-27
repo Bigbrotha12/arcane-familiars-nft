@@ -108,6 +108,8 @@ const HINT_READ_TIME = 3.5;
 const LAST_LINE_TIME = 2.4;
 /** An ambush at least this strong shows the player has waited for the eyes. */
 const PATIENT_AMBUSH = 0.8;
+/** How deep in the dark a foe has to stand to lose its health bar. */
+const UNSEEN = 0.7;
 const ECHO_HINT_RANGE = 1.8;
 const ECHO_LEADS: Record<StageId, string> = {
   meadow: 'Carved in the wall',
@@ -704,17 +706,24 @@ export class RunFlow {
   private secondCards(): StageCard[] {
     const { save } = this.deps;
     const ready = PLAYABLE_ORDER.filter((id) => this.mayJoinSecond(id)).length;
+    let before: StageDef | null = null;
     return STAGE_IDS.flatMap((id) => {
       const def = secondStage(id);
       if (!def) return [];
+      const waitsFor = before && !save.second[before.id]?.cleared ? before.name : null;
+      before = def;
       return {
         id,
         name: def.name,
-        unlocked: ready >= 3,
+        unlocked: ready >= 3 && !waitsFor,
         bestSeconds: save.second[id]?.bestSeconds ?? null,
         found: [],
         wilds: [],
-        lockText: ready >= 3 ? undefined : `Needs 3 familiars at bond level ${BOND.choiceLevel}. You have ${ready}`,
+        lockText: waitsFor
+          ? `Finish ${waitsFor} first`
+          : ready >= 3
+            ? undefined
+            : `Needs 3 familiars at bond level ${BOND.choiceLevel}. You have ${ready}`,
       };
     });
   }
@@ -1454,10 +1463,11 @@ export class RunFlow {
     const res = await this.guard(ui.showSummary(summary));
     if (!res.ok || this.gen !== gen) return;
     if (res.value === 'next' && nextStage) {
+      const second = this.stageDef.second === true;
       let team = this.team.slice();
       // Each place favours another element, so the team is asked for again.
       if (!this.autopilot) {
-        const picked = await this.chooseTeam({ stage: nextStage, second: false });
+        const picked = await this.chooseTeam({ stage: nextStage, second });
         if (picked === undefined || this.gen !== gen) return;
         if (!picked) {
           this.enterTitle();
@@ -1465,7 +1475,7 @@ export class RunFlow {
         }
         team = picked;
       }
-      this.startRun({ stage: nextStage, team });
+      this.startRun({ stage: nextStage, team, second });
       return;
     }
     if (res.value !== 'retry') {
@@ -1855,7 +1865,6 @@ export class RunFlow {
 
   /** Raises the islet bloom as enemies are beaten or tamed; the clear sends the full wave. */
   private updateBloomProgress(game: Game): void {
-    if (this.stageDef.second) return;
     if (this.startGateWait && game.rule?.startGateOpen?.(game)) {
       this.startGateWait = false;
       if (!this.startAwake) {
@@ -1864,6 +1873,7 @@ export class RunFlow {
       }
       this.openStartBridge(game, this.gen);
     }
+    if (this.stageDef.second) return;
     let target: number;
     if (game.director.state === 'combat' && game.islet >= 1 && game.islet <= 3 && this.arenaTotal > 0) {
       const removed = game.stats.defeated + game.stats.tamed.length - this.arenaRemovedBase;
@@ -2391,6 +2401,8 @@ export class RunFlow {
     const frostBlocks = getFrostRule(game)?.blocks;
     for (const e of game.enemies) {
       if (e.state === 'dead' || e.state === 'purified' || e.isBoss || e.graceT > 0) continue;
+      // A bar over a foe in the dark would give it away.
+      if (!e.wavering && (game.rule?.gloomAt?.(e.x, e.z) ?? 0) > UNSEEN) continue;
       let slot = this.hudEnemyPool[count];
       if (!slot) {
         slot = { screenX: 0, screenY: 0, hp: 1, mark: null, wavering: false, targeted: false };
@@ -2576,6 +2588,9 @@ export class RunFlow {
   }
 
   private registeredNextStage(): StageId | null {
+    if (this.stageDef.second) {
+      return STAGE_IDS.slice(STAGE_IDS.indexOf(this.stageDef.id) + 1).find((id) => secondStage(id)) ?? null;
+    }
     return releasedNextStage(this.stageDef)?.id ?? null;
   }
 

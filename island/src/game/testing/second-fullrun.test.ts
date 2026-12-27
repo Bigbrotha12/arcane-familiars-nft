@@ -1,10 +1,12 @@
 import { expect, test } from 'vitest';
 import { writeSync } from 'node:fs';
 import { Vector3 } from 'three';
-import type { Bonds, PlayableId, WildId } from '../../core/contracts.ts';
+import type { Bonds, PlayableId, StageId, WildId } from '../../core/contracts.ts';
 import { createInputFrame } from '../entities.ts';
 import { RunFlow } from '../run.ts';
 import { getBlightRule } from '../second/blight-rule.ts';
+import { getDarkRule } from '../second/dark-rule.ts';
+import { secondStage } from '../stages/index.ts';
 import { HERO_ORDER } from '../tuning.ts';
 import {
   createFreshSave,
@@ -25,12 +27,18 @@ function levelFive(team: readonly PlayableId[]): Bonds {
   return Object.fromEntries(team.map((id) => [id, { xp: 500, points }])) as Bonds;
 }
 
-let ticks = 0;
-let inBlight = 0;
-let covered = 0;
+/** Shares of the fights, sampled twice a second. */
+interface Shares {
+  ticks: number;
+  inBlight: number;
+  covered: number;
+  lit: number;
+  foes: number;
+  darkFoes: number;
+}
 
-async function runOne(seed: number, team: PlayableId[], bonds: Bonds) {
-  const world = createStubWorld();
+async function runOne(stage: StageId, seed: number, team: PlayableId[], bonds: Bonds, shares: Shares) {
+  const world = createStubWorld(secondStage(stage)!.layout);
   const ui = createStubUi();
   const save = createFreshSave();
   save.team = team;
@@ -47,7 +55,7 @@ async function runOne(seed: number, team: PlayableId[], bonds: Bonds) {
     delayScale: 0,
   });
   run.init();
-  run.startRun({ islet: 0, autopilot: true, team, stage: 'meadow', second: true });
+  run.startRun({ islet: 0, autopilot: true, team, stage, second: true });
   const frame = createInputFrame();
   const focus = new Vector3();
   for (let i = 0; i < 60 * 60 * 20 && ui.summaries.length === 0; i++) {
@@ -57,50 +65,71 @@ async function runOne(seed: number, team: PlayableId[], bonds: Bonds) {
     if (rule?.field) {
       const { field } = rule;
       const hero = run.game!.activeHero();
-      ticks++;
-      if (rule.blighted(hero.x, hero.z)) inBlight++;
-      covered +=
+      shares.ticks++;
+      if (rule.blighted(hero.x, hero.z)) shares.inBlight++;
+      shares.covered +=
         (field.data.reduce((n, v) => n + (v > 127 ? 1 : 0), 0) * (field.span / 64) ** 2) /
         (Math.PI * field.radius ** 2);
+    }
+    const dark = i % 30 === 0 && run.game && run.game.islet > 0 ? getDarkRule(run.game) : null;
+    if (dark && run.game!.enemies.length > 0) {
+      const { islet, enemies } = run.game!;
+      shares.ticks++;
+      shares.lit += dark.crystals.filter((c) => c.islet === islet && c.lit > 0).length;
+      shares.foes += enemies.length;
+      shares.darkFoes += enemies.filter((e) => dark.isDark(e.x, e.z)).length;
     }
     const flow = run.mode === 'transition' || run.mode === 'ending' || run.mode === 'summary';
     if (flow || i % 30 === 0) for (let k = 0; k < (flow ? 24 : 1); k++) await Promise.resolve();
   }
   const { metrics } = run;
+  const g = run.game!;
+  const at = `${run.mode} on island ${g.islet}, ${g.director.state}, hero at ${g.activeHero().x.toFixed(1)}, ${g.activeHero().z.toFixed(1)}, foes ${g.enemies.map((e) => `${e.wild} ${e.state} ${e.x.toFixed(1)}, ${e.z.toFixed(1)}`).join('; ')}`;
   const out = {
+    at,
     summary: ui.summaries[0] ?? null,
     taken: { ...run.game!.stats.damageTakenBySource },
     lostAt: metrics.lostAtIslet,
     arenas: metrics.arenaDurations.slice(1, 4),
     boss: metrics.bossDuration,
-    saved: save.second.meadow?.cleared === true,
+    saved: save.second[stage]?.cleared === true,
   };
   run.dispose();
   return out;
 }
 
-test('a level 5 team can win the Meadow at Midnight, but not every time', async () => {
-  const taken: Record<string, number> = {};
-  const lost: Record<number, number> = {};
-  const wins: Awaited<ReturnType<typeof runOne>>[] = [];
-  let reactions = 0;
-  for (let i = 0; i < SEEDS; i++) {
-    const r = await runOne(FIRST + i, TEAM, levelFive(TEAM));
-    expect(r.summary, `seed ${FIRST + i} got stuck`).not.toBeNull();
-    expect(r.saved).toBe(r.summary!.won);
-    reactions += r.summary!.reactions;
-    for (const [k, v] of Object.entries(r.taken)) taken[k] = (taken[k] ?? 0) + v;
-    if (r.summary!.won) wins.push(r);
-    else lost[r.lostAt] = (lost[r.lostAt] ?? 0) + 1;
-  }
-  const mid = (list: number[]): number => list.sort((a, b) => a - b)[Math.floor(list.length / 2)] ?? 0;
-  writeSync(
-    1,
-    `midnight ${TEAM.join('+')}: ${wins.length}/${SEEDS} won in ${mid(wins.map((r) => r.summary!.seconds))}s, boss ${mid(wins.map((r) => r.boss)).toFixed(0)}s,` +
-      ` arenas ${[0, 1, 2].map((n) => mid(wins.map((r) => r.arenas[n]!)).toFixed(0)).join('/')}, lost at ${JSON.stringify(lost)},` +
-      ` ${(reactions / SEEDS).toFixed(0)} combos a run, taken ${JSON.stringify(Object.fromEntries(Object.entries(taken).map(([k, v]) => [k, Math.round(v / SEEDS)])))}, in blight ${((100 * inBlight) / ticks).toFixed(0)}% of the fights, blighted ${((100 * covered) / ticks).toFixed(0)}% of the ground\n`
-  );
-  const rate = wins.length / SEEDS;
-  expect(rate).toBeGreaterThanOrEqual(0.25);
-  expect(rate).toBeLessThanOrEqual(0.65);
-}, 300000);
+test.each(['meadow', 'caves'] as const)(
+  'a level 5 team can win the second %s, but not every time',
+  async (stage) => {
+    const shares: Shares = { ticks: 0, inBlight: 0, covered: 0, lit: 0, foes: 0, darkFoes: 0 };
+    const taken: Record<string, number> = {};
+    const lost: Record<number, number> = {};
+    const wins: Awaited<ReturnType<typeof runOne>>[] = [];
+    let reactions = 0;
+    for (let i = 0; i < SEEDS; i++) {
+      const r = await runOne(stage, FIRST + i, TEAM, levelFive(TEAM), shares);
+      expect(r.summary, `seed ${FIRST + i} got stuck: ${r.at}`).not.toBeNull();
+      expect(r.saved).toBe(r.summary!.won);
+      reactions += r.summary!.reactions;
+      for (const [k, v] of Object.entries(r.taken)) taken[k] = (taken[k] ?? 0) + v;
+      if (r.summary!.won) wins.push(r);
+      else lost[r.lostAt] = (lost[r.lostAt] ?? 0) + 1;
+    }
+    const mid = (list: number[]): number => list.sort((a, b) => a - b)[Math.floor(list.length / 2)] ?? 0;
+    const pct = (n: number, of: number): string => `${((100 * n) / of).toFixed(0)}%`;
+    const rule =
+      stage === 'meadow'
+        ? `in blight ${pct(shares.inBlight, shares.ticks)} of the fights, blighted ${pct(shares.covered, shares.ticks)} of the ground`
+        : `${(shares.lit / shares.ticks).toFixed(1)} crystals lit, ${pct(shares.darkFoes, shares.foes)} of the foes in the dark`;
+    writeSync(
+      1,
+      `${secondStage(stage)!.name} ${TEAM.join('+')}: ${wins.length}/${SEEDS} won in ${mid(wins.map((r) => r.summary!.seconds))}s, boss ${mid(wins.map((r) => r.boss)).toFixed(0)}s,` +
+        ` arenas ${[0, 1, 2].map((n) => mid(wins.map((r) => r.arenas[n]!)).toFixed(0)).join('/')}, lost at ${JSON.stringify(lost)},` +
+        ` ${(reactions / SEEDS).toFixed(0)} combos a run, taken ${JSON.stringify(Object.fromEntries(Object.entries(taken).map(([k, v]) => [k, Math.round(v / SEEDS)])))}, ${rule}\n`
+    );
+    const rate = wins.length / SEEDS;
+    expect(rate).toBeGreaterThanOrEqual(0.25);
+    expect(rate).toBeLessThanOrEqual(0.65);
+  },
+  300000
+);

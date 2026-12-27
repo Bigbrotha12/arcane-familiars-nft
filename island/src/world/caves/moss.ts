@@ -74,6 +74,7 @@ function createMossMaterial(def: CaveIsletDef, field: SurfaceField, texture: THR
       uBloom: CAVES_UNIFORMS.uBloom,
       uFocus: CAVES_UNIFORMS.uFocus,
       uLightPos: CAVES_UNIFORMS.uLightPos,
+      uDark: CAVES_UNIFORMS.uDark,
       uLightCount: CAVES_UNIFORMS.uLightCount,
       uFirePos: CAVES_UNIFORMS.uFirePos,
       uFireCount: CAVES_UNIFORMS.uFireCount,
@@ -168,7 +169,7 @@ function createMossMaterial(def: CaveIsletDef, field: SurfaceField, texture: THR
 
         float dim = caveDimAt(root.xz, uIsletIndex, lb);
         col *= dim * (0.72 + 0.34 * hFrac);
-        col += tipCol * lb * smoothstep(0.55, 1.0, hFrac) * (0.08 + 0.08 * sin(uTime * 1.9 + seed * 19.0));
+        col += tipCol * lb * smoothstep(0.55, 1.0, hFrac) * (0.08 + 0.08 * sin(uTime * 1.9 + seed * 19.0)) * caveGlowAt(root.xz);
         col += col * vec3(1.0, 0.55, 0.25) * caveFireAt(root.xz) * 0.8;
 
         vColor = col;

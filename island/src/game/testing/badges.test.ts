@@ -41,7 +41,7 @@ function fullSave(): SaveData {
   save.combos = COMBO_BOOK.map((c) => c.id);
   save.bestSeconds = 300;
   for (const id of STAGE_IDS) save.stages[id] = { cleared: true, bestSeconds: 300 };
-  save.second.meadow = { cleared: true, bestSeconds: 300 };
+  for (const id of STAGE_IDS.filter(secondStage)) save.second[id] = { cleared: true, bestSeconds: 300 };
   for (const id of PLAYABLE_ORDER)
     save.bonds[id] = { xp: MAX_BOND_XP, points: { attack: 0, defense: 0, speed: 0, arcane: 0 } };
   save.feats = {

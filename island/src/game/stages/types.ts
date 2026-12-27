@@ -106,6 +106,10 @@ export interface StageRule {
   aimBias?(game: Game, e: EnemyState, ability: boolean): number;
   /** Multiplies every hit on an enemy standing here; 1 when absent. */
   damageFactor?(game: Game, x: number, z: number): number;
+  /** Multiplies what an enemy's blow does to a hero; 1 when absent. */
+  strikeFactor?(game: Game, attackerId: number): number;
+  /** How deep in darkness a place is: 0 = lit, 1 = pitch black. Only a stage without light has it. */
+  gloomAt?(x: number, z: number): number;
   /** A hero's swing, shot or ability covered this circle. True when it struck something solid of the rule, which stops a shot. */
   onStrike?(game: Game, x: number, z: number, radius: number, damage: number, hit: HitInfo): boolean;
   /** Things auto-aim, lunges and homing shots may pick besides enemies. The same array every call. */

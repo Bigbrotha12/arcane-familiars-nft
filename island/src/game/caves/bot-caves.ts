@@ -2,6 +2,7 @@ import type { Game } from '../sim.ts';
 import type { EnemyState, HeroState } from '../entities.ts';
 import { TUNING } from '../tuning.ts';
 import { dist } from '../util.ts';
+import { SECOND_WARDEN } from '../second/tuning.ts';
 import { WARDEN_TUNING } from './tuning-enemies.ts';
 import { getCaveRule } from './shared.ts';
 import { pingwingRings } from './enemies.ts';
@@ -187,6 +188,12 @@ export function caveThreatForEnemy(game: Game, e: EnemyState, hero: HeroState, o
       } else if (e.attackKind === 'tailSlam') {
         const left = Math.max(0, e.attackDur - e.attackT);
         if (circleThreat(e.x, e.z, W.tailSlam.radius, hero.x, hero.z, out, left)) return true;
+      } else if (e.attackKind === 'snuff') {
+        const left = Math.max(0, e.attackDur - e.attackT);
+        for (const c of getCaveRule(game)?.crystals ?? []) {
+          if (c.lit <= 0) continue;
+          if (circleThreat(c.x, c.z, SECOND_WARDEN.snuff.radius, hero.x, hero.z, out, left)) return true;
+        }
       } else if (e.attackKind === 'spikes') {
         const S = W.spikes;
         const rx = hero.x - e.x;

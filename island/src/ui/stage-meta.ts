@@ -127,6 +127,16 @@ const STAGE_SUMMARY: Record<string, StageSummaryCopy> = {
     storyLost:
       'The familiars rest by the light of the runes, where the blight never comes. The meadow will wait for you.',
     emblem: 'earth',
+    moreSoon: null,
+  },
+  'second-caves': {
+    kickerWon: 'The lights stay on',
+    kickerLost: 'The dark goes on',
+    storyWon:
+      'One crystal after another stays awake, until the whole cavern hums. The Warden counts them twice, just to be sure.',
+    storyLost:
+      'The familiars rest around the last glimmer on the stair. The caves will wait for you, and so will the light.',
+    emblem: 'light',
     moreSoon: 'The next page of the Second Journey is still drying. More soon.',
   },
 };

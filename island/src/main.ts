@@ -187,6 +187,7 @@ interface EnemyViewEntry {
   squashDirZ: number;
   squashStrength: number;
   blight: number;
+  gloom: number;
   dying: boolean;
   dyingT: number;
   dyingDur: number;
@@ -644,6 +645,7 @@ function syncGameViews(game: RunFlow['game'], realDt: number, alpha: number): vo
         squashDirZ: 1,
         squashStrength: 0,
         blight: 1,
+        gloom: game.rule?.gloomAt?.(e.x, e.z) ?? 0,
         dying: false,
         dyingT: 0,
         dyingDur: 0.7,
@@ -705,6 +707,8 @@ function syncGameViews(game: RunFlow['game'], realDt: number, alpha: number): vo
     entry.blight += (targetBlight - entry.blight) * Math.min(1, realDt * 2.2);
     view.setBlight(entry.blight);
     view.setDissolve(0);
+    entry.gloom += ((e.wavering ? 0 : (game.rule?.gloomAt?.(e.x, e.z) ?? 0)) - entry.gloom) * Math.min(1, realDt * 7);
+    view.setGloom?.(entry.gloom);
     view.setOutline(e.wavering ? TUNING.visual.tameOutline : e.elite ? TUNING.visual.eliteOutline : null);
     updateCreatureView(view, realDt);
   }
@@ -797,6 +801,7 @@ function syncGameViews(game: RunFlow['game'], realDt: number, alpha: number): vo
       view.flash(a.flashColor, 0.14);
     }
     view.setBlight(0);
+    view.setGloom?.((game.rule?.gloomAt?.(a.x, a.z) ?? 0) * 0.6);
     view.setDissolve(0);
     updateCreatureView(view, realDt);
   }

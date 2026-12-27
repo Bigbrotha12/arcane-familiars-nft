@@ -56,6 +56,7 @@ export function createCaveToonMaterial(opts: CaveToonOptions = {}): THREE.MeshTo
     shader.uniforms.uBloom = CAVES_UNIFORMS.uBloom;
     shader.uniforms.uFocus = CAVES_UNIFORMS.uFocus;
     shader.uniforms.uLightPos = CAVES_UNIFORMS.uLightPos;
+    shader.uniforms.uDark = CAVES_UNIFORMS.uDark;
     shader.uniforms.uLightCount = CAVES_UNIFORMS.uLightCount;
     shader.uniforms.uFirePos = CAVES_UNIFORMS.uFirePos;
     shader.uniforms.uFireCount = CAVES_UNIFORMS.uFireCount;
@@ -149,11 +150,11 @@ ${fade ? 'bool cutAway = focusConeCut(vWPos, gl_FragCoord.xy);' : ''}
   outgoingLight = max(outgoingLight, diffuseColor.rgb * vec3(0.42, 0.47, 0.82) * 0.36 * dim);
   float flick = 0.72 + 0.28 * sin(uTime * 1.6 + vWPos.x * 0.8 + vWPos.y * 1.4 + vWPos.z * 0.6);
   #ifdef CAVE_CRYSTAL
-    outgoingLight += diffuseColor.rgb * lb * uEmissiveStrength * flick;
+    outgoingLight += diffuseColor.rgb * lb * uEmissiveStrength * flick * caveGlowAt(vWPos.xz);
   #endif
   #ifdef CAVE_AGLOW
     float gp = 0.65 + 0.35 * sin(uTime * 2.1 + vWPos.x * 1.2 + vWPos.z * 1.5);
-    outgoingLight += diffuseColor.rgb * vec3(1.12, 1.16, 1.2) * vGlow * lb * uGlowStrength * gp;
+    outgoingLight += diffuseColor.rgb * vec3(1.12, 1.16, 1.2) * vGlow * lb * uGlowStrength * gp * caveGlowAt(vWPos.xz);
   #endif
   float fire = caveFireAt(vWPos.xz);
   outgoingLight += diffuseColor.rgb * vec3(1.0, 0.55, 0.22) * fire * 0.55;
