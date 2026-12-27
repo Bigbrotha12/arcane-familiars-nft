@@ -48,6 +48,7 @@ import {
   parseStageId,
   recordBest,
   recordSecond,
+  replaceSave,
   starterTeam,
   unlockedWilds,
   validTeamForUnlocked,
@@ -287,6 +288,8 @@ export class RunFlow {
   private echoShown = false;
   /** The side of the map that was travelled last. */
   private lastSecond = false;
+  /** A save that came with the link; offered once, in place of the first title. */
+  private incoming: string | undefined;
   private loadId = 0;
   private loading = false;
   private postFade: (() => void) | null = null;
@@ -394,9 +397,11 @@ export class RunFlow {
       team?: PlayableId[];
       stage?: StageId;
       second?: boolean;
+      incoming?: string;
     } = {}
   ): Promise<void> {
     this.cancelToken();
+    this.incoming = opts.incoming;
     this.wireSettings();
     if (!opts.skipGate) {
       const gate = await this.guard(this.deps.ui.showGate());
@@ -614,12 +619,14 @@ export class RunFlow {
     const gen = this.gen;
     if (awardBadges(save).length > 0) writeSave(save);
     const titleOptions = this.titleOptions();
-    const choice = ui.showTitle(titleOptions);
+    const { incoming } = this;
+    this.incoming = undefined;
+    const choice = incoming ? Promise.resolve('save' as const) : ui.showTitle(titleOptions);
     if (this.titleHint) ui.hint(this.titleHint);
     void this.guard(choice).then(async (res) => {
       if (!res.ok || this.gen !== gen || this.mode !== 'title') return;
-      if (res.value === 'book') {
-        const closed = await this.guard(this.openBook());
+      if (res.value === 'book' || res.value === 'save') {
+        const closed = await this.guard(this.openBook(res.value === 'save' ? 'save' : 'badges', incoming));
         if (closed.ok && this.gen === gen && this.mode === 'title') this.enterTitle();
         return;
       }
@@ -648,18 +655,28 @@ export class RunFlow {
     });
   }
 
-  private async openBook(): Promise<void> {
+  private async openBook(page: 'badges' | 'save', incoming?: string): Promise<void> {
     const { ui, save } = this.deps;
     if (!save.card) save.card = { ...randomName(), title: null, picture: 'sky' };
     writeSave(save);
     await ui.showBook({
       save,
+      page,
+      incoming,
+      onRestore: (next) => {
+        if (!replaceSave(save, next)) return false;
+        this.lastSecond = false;
+        awardBadges(save);
+        if (!save.card) save.card = { ...randomName(), title: null, picture: 'sky' };
+        writeSave(save);
+        return true;
+      },
       onCard: (choice) => {
         save.card = { ...choice };
         writeSave(save);
       },
     });
-    save.feats.fresh = [];
+    if (page === 'badges') save.feats.fresh = [];
     writeSave(save);
   }
 

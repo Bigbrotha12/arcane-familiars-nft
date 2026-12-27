@@ -295,6 +295,130 @@
   display: none;
 }
 
+/* Your save */
+.keep-save {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 480px));
+  grid-template-rows: minmax(0, auto) auto;
+  place-content: center;
+  gap: 14px 18px;
+}
+.keep-save .keep-side {
+  gap: 12px;
+  padding: 20px 22px 22px;
+}
+.keep-ask,
+.keep-found {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.keep-ask[hidden],
+.keep-found[hidden] {
+  display: none;
+}
+.af-ui .keep-save h2 {
+  margin: 0;
+  font-family: 'Fredoka', 'Trebuchet MS', sans-serif;
+  font-weight: 600;
+  font-size: 23px;
+  line-height: 1.15;
+  color: var(--ink);
+}
+.keep-save p {
+  margin: 0;
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.35;
+  color: #45416f;
+}
+.keep-warn:empty {
+  display: none;
+}
+.keep-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--ink);
+}
+.keep-facts li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.keep-facts svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: #7c5cfc;
+}
+.af-ui .keep-field {
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 14px;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  background: #fffdf8;
+  font-family: 'DM Sans', sans-serif;
+  font-weight: 600;
+  /* Phones zoom in on fields with smaller letters. */
+  font-size: 16px;
+  color: var(--ink);
+  user-select: text;
+  -webkit-user-select: text;
+  touch-action: auto;
+}
+.af-ui .keep-field:focus {
+  outline: 3px solid #7c5cfc;
+  outline-offset: 2px;
+}
+.keep-save .keep-note {
+  grid-column: 1 / -1;
+  min-height: 1.4em;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+  color: #ffe9b8;
+}
+
+@media (max-height: 480px) {
+  .keep-save {
+    gap: 6px 10px;
+  }
+  .af-ui .keep-save .keep-side {
+    gap: 7px;
+    padding: 10px 12px;
+  }
+  .keep-ask,
+  .keep-found {
+    gap: 7px;
+  }
+  .af-ui .keep-save h2 {
+    font-size: 18px;
+  }
+  .keep-save p {
+    font-size: 13px;
+    line-height: 1.25;
+  }
+  .keep-facts {
+    gap: 2px;
+    font-size: 14px;
+  }
+  .keep-facts svg {
+    width: 16px;
+    height: 16px;
+  }
+  .af-ui .keep-field {
+    min-height: 42px;
+    padding: 4px 12px;
+    border-width: 2.5px;
+  }
+  .keep-save .keep-note {
+    font-size: 14px;
+  }
+}
 @media (max-height: 480px) {
   .keep-inner {
     width: calc(100vw - 2 * max(12px, env(safe-area-inset-left), env(safe-area-inset-right)));
@@ -390,6 +514,25 @@
   font-size: 13px;
   line-height: 1.25;
 }
+.af-ui .title-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  margin-top: 5px;
+  padding: 3px 14px 4px 10px;
+  border: 2.5px solid var(--ink);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fffdf8, #ece6ff);
+  font-family: 'DM Sans', sans-serif;
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--ink);
+}
+.title-save svg {
+  width: 1.15em;
+  height: 1.15em;
+}
 .title-visitor {
   display: flex;
   align-items: center;
@@ -445,6 +588,11 @@
   }
   .title-book b {
     display: none;
+  }
+  .af-ui .title-save {
+    min-height: 36px;
+    margin-top: 2px;
+    font-size: 13px;
   }
   .title-book-new {
     top: -12px;
@@ -582,6 +730,20 @@
     display: none;
   }
   .summary-badges:not([hidden]) + .summary-boons {
+    display: none;
+  }
+}
+@media (max-height: 340px) {
+  .keep-save .keep-side:first-child p {
+    display: none;
+  }
+  .keep-facts {
+    gap: 0;
+  }
+}
+/* Too narrow for the list beside the buttons. */
+@media (max-width: 700px) and (max-height: 480px) {
+  .af-ui.is-touch .title-layer .collection-card {
     display: none;
   }
 }

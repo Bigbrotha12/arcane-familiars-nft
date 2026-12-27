@@ -39,6 +39,7 @@ import { InputManager } from './game/input.ts';
 import { createInputFrame } from './game/entities.ts';
 import type { InputFrame } from './game/entities.ts';
 import { FIXED_DT, HERO_ORDER, PLAYABLE_ORDER, PLAYABLES, TITLE_ORBIT_SPEED, TUNING } from './game/tuning.ts';
+import { SAVE_HASH } from './game/save-code.ts';
 import { parseVisit } from './game/team-card.ts';
 import { isPlayableTeam, isStageId, loadSave } from './game/save.ts';
 import { isStageReleased, releasedNextStage, stageById } from './game/stages/index.ts';
@@ -80,6 +81,12 @@ const urlTeamRaw = teamParam
       .map((v) => v.trim())
       .filter(Boolean)
   : null;
+/** A save that came along in a link. It leaves the address, so a reload does not offer it again. */
+const incoming = location.hash.startsWith(SAVE_HASH) ? location.hash : undefined;
+if (incoming) history.replaceState(null, '', location.pathname + location.search);
+window.addEventListener('hashchange', () => {
+  if (location.hash.startsWith(SAVE_HASH)) location.reload();
+});
 /** A friend's team that came along in a visit link. */
 const visitor = parseVisit(params.get('visit'));
 const titleCast: readonly PlayableId[] = visitor?.team ?? HERO_ORDER;
@@ -2336,10 +2343,12 @@ async function boot(): Promise<void> {
     cancelAnimationFrame(gatePadRaf);
   }
   // Not awaited: the meadow must already be moving behind the "press any key" screen.
-  void run.boot({ skipGate, autoplay, skipTo, team: urlTeam, stage: bootStage, second: bootSecond }).then(() => {
-    input.reset();
-    void audio.unlock();
-  });
+  void run
+    .boot({ skipGate, autoplay, skipTo, team: urlTeam, stage: bootStage, second: bootSecond, incoming })
+    .then(() => {
+      input.reset();
+      void audio.unlock();
+    });
 
   let last = performance.now();
   let wasTitle = false;

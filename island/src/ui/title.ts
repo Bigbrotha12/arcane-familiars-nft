@@ -55,6 +55,7 @@ export class TitleScreen {
   private tutorialBtn: HTMLButtonElement;
   private tutorialNote: HTMLElement;
   private bookBtn: HTMLButtonElement;
+  private saveBtn: HTMLButtonElement;
   private visitorEl: HTMLElement;
   private countEl: HTMLElement;
   private controlsGrid: HTMLElement;
@@ -117,6 +118,7 @@ export class TitleScreen {
               </button>
             </div>
             <span class="title-tutorial-note" data-testid="title-tutorial-note" hidden>${icon('leaf')} Starts with a short tutorial</span>
+            <button type="button" class="title-save" data-testid="title-save">${icon('home')}<span></span></button>
           </div>
         </div>
         <div class="title-visitor" data-testid="title-visitor" hidden>
@@ -151,6 +153,7 @@ export class TitleScreen {
     this.tutorialBtn = this.layer.querySelector('[data-testid="title-tutorial"]') as HTMLButtonElement;
     this.tutorialNote = this.layer.querySelector('[data-testid="title-tutorial-note"]') as HTMLElement;
     this.bookBtn = this.layer.querySelector('[data-testid="title-book"]') as HTMLButtonElement;
+    this.saveBtn = this.layer.querySelector('[data-testid="title-save"]') as HTMLButtonElement;
     this.visitorEl = this.layer.querySelector('[data-testid="title-visitor"]') as HTMLElement;
     this.countEl = this.layer.querySelector('.collection-count') as HTMLElement;
     this.controlsGrid = this.layer.querySelector('.controls-grid') as HTMLElement;
@@ -179,6 +182,10 @@ export class TitleScreen {
     this.bookBtn.addEventListener('click', (e) => {
       if (e.detail > 0 && performance.now() < this.mouseClickGuardUntil) return;
       this.finish('book');
+    });
+    this.saveBtn.addEventListener('click', (e) => {
+      if (e.detail > 0 && performance.now() < this.mouseClickGuardUntil) return;
+      this.finish('save');
     });
     const warmGems = () => placeLogoGems(this.logo);
     if (document.fonts && document.fonts.ready) {
@@ -243,6 +250,9 @@ export class TitleScreen {
     freshEl.hidden = fresh === 0;
     freshEl.textContent = `${fresh} new`;
     this.tutorialNote.hidden = !!options.tutorialDone;
+    (this.saveBtn.querySelector('span') as HTMLElement).textContent = options.tutorialDone
+      ? 'Back up or move your save'
+      : 'Played before? Bring your save';
     this.layer.hidden = false;
     this.layer.classList.remove('is-leaving');
     void this.layer.offsetWidth;
@@ -325,7 +335,7 @@ export class TitleScreen {
   }
 
   private moveFocus(by: number, around = false): void {
-    const all = [this.playBtn, this.tutorialBtn, this.bookBtn];
+    const all = [this.playBtn, this.tutorialBtn, this.bookBtn, this.saveBtn];
     const at = Math.max(0, all.indexOf(document.activeElement as HTMLButtonElement)) + by;
     const to = around ? (at + all.length) % all.length : Math.min(all.length - 1, Math.max(0, at));
     all[to]!.focus({ preventScroll: true });
@@ -334,6 +344,7 @@ export class TitleScreen {
   private activateFocused(): void {
     if (document.activeElement === this.tutorialBtn) this.finish('tutorial');
     else if (document.activeElement === this.bookBtn) this.finish('book');
+    else if (document.activeElement === this.saveBtn) this.finish('save');
     else this.finish('play');
   }
 
@@ -345,7 +356,7 @@ export class TitleScreen {
     this.keyHandler = null;
     if (this.stopPad) this.stopPad();
     this.stopPad = null;
-    const pressed = { play: this.playBtn, tutorial: this.tutorialBtn, book: this.bookBtn }[action];
+    const pressed = { play: this.playBtn, tutorial: this.tutorialBtn, book: this.bookBtn, save: this.saveBtn }[action];
     pressed.classList.add('is-pressed');
     this.layer.classList.remove('is-open');
     this.layer.classList.add('is-leaving');
