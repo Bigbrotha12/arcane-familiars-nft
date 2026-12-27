@@ -4963,6 +4963,116 @@ def sfx_bloom(rng, v):
     return finish_sfx(reverb_mono(y, 0.22, 0.3, 0.8, seed=420 + v), peak_db=-2.2, fade_in=0.002, fade_out=0.03)
 
 
+def sfx_firestorm(rng, v):
+    """A roar that climbs and turns: fire caught in a whirlwind."""
+    dur = 1.0
+    n = int(dur * SR)
+    t = tt(n)
+    u = t / dur
+    turn = 0.62 + 0.38 * np.sin(2 * np.pi * (5.5 + 5 * u) * t + v)
+    fc = 260 + 1500 * u ** 0.7
+    y = 0.9 * svf_bp(white(n, rng), fc, q=0.5) * turn * np.sin(np.pi * np.minimum(1, u * 1.05)) ** 0.8
+    y += 0.8 * lowpass(white(n, rng), 420) * turn * np.exp(-t / 0.4)
+    y += 0.95 * sine(52 + 95 * np.exp(-t / 0.08), n) * exp_env(n, 0.17, 0.004)
+    y += _crackle_noise(rng, n, density=1.2) * np.exp(-t / 0.5) * 0.7
+    y = np.tanh(y * 1.2) / 1.2
+    return finish_sfx(reverb_mono(y, 0.18, 0.3, 0.8, seed=880 + v), peak_db=-2.4, fade_out=0.06)
+
+
+def sfx_maelstrom(rng, v):
+    """Water pulled round and down: the pitch sinks while the bubbles hurry."""
+    dur = 1.1
+    n = int(dur * SR)
+    t = tt(n)
+    u = t / dur
+    turn = 0.55 + 0.45 * np.sin(2 * np.pi * (4 + 6 * u) * t + v)
+    fc = 1500 - 1150 * u ** 0.8
+    y = 0.85 * svf_bp(white(n, rng), fc, q=0.4) * turn * np.sin(np.pi * np.minimum(1, u + 0.12)) ** 0.9
+    y += 0.6 * bandpass(white(n, rng), 380, 3400) * exp_env(n, 0.1, 0.004)
+    y += 0.55 * sine(150 - 95 * u, n) * np.exp(-t / 0.5) * (0.6 + 0.4 * turn)
+    for i in range(20):
+        w = (i + rng.uniform(0, 0.8)) / 20
+        b = _bubble(rng.uniform(620, 1000) * (1 - 0.6 * w), rng.uniform(0.05, 0.1), rng, rise=0.3)
+        st = int((0.08 + 0.85 * w ** 0.8) * (n - len(b)))
+        y[st:st + len(b)] += b * rng.uniform(0.35, 0.65)
+    y = np.tanh(y * 1.1) / 1.1
+    return finish_sfx(reverb_mono(y, 0.2, 0.32, 0.8, seed=890 + v), peak_db=-2.6, fade_out=0.06)
+
+
+def sfx_aurora(rng, v):
+    """Glassy voices that open into a wide chord over a breath of wind."""
+    dur = 1.3
+    n = int(dur * SR)
+    t = tt(n)
+    u = t / dur
+    y = 0.3 * svf_bp(white(n, rng), 900 + 1500 * np.sin(np.pi * u), q=0.35) * np.sin(np.pi * u) ** 1.4
+    notes = [62, 69, 74, 78, 81] if v == 0 else [62, 67, 74, 79, 83]
+    for i, pitch in enumerate(notes):
+        f = freq_of(pitch)
+        late = np.maximum(0, t - i * 0.05)
+        env = (1 - np.exp(-late / 0.09)) * np.exp(-late / 0.55)
+        for cents in (-5, 6):
+            g = f * 2 ** (cents / 1200)
+            y += 0.15 * np.sin(2 * np.pi * g * t + i) * env
+        y += 0.05 * np.sin(4 * np.pi * f * t) * env * (0.5 + 0.5 * np.sin(2 * np.pi * 6 * t + i))
+    y += _light_shimmer(n, rng, 0.14)
+    return finish_sfx(reverb_mono(y, 0.36, 0.45, 1.2, seed=900 + v), peak_db=-3.2, fade_in=0.004, fade_out=0.09)
+
+
+def sfx_magmaBurst(rng, v):
+    """The ground cracks, then throws up something thick and hot."""
+    dur = 0.95
+    n = int(dur * SR)
+    t = tt(n)
+    y = np.zeros(n)
+    y += 0.8 * bandpass(white(n, rng), 600, 2400) * exp_env(n, 0.02, 0.001)
+    y += 1.1 * sine(34 + 62 * np.exp(-t / 0.07), n) * exp_env(n, 0.24, 0.003)
+    rn = n - int(0.09 * SR)
+    ur = tt(rn) / (rn / SR)
+    y[-rn:] += 0.8 * svf_bp(white(rn, rng), 190 + 520 * np.exp(-ur * 3), q=0.5) * np.exp(-ur * 3.2)
+    for i in range(9):
+        b = _bubble(rng.uniform(95, 210), rng.uniform(0.07, 0.13), rng, rise=0.9)
+        st = int(rng.uniform(0.12, 0.72) * (n - len(b)))
+        y[st:st + len(b)] += b * rng.uniform(0.4, 0.8)
+    add_crackles(y, rng, 16 + 3 * v, 600, 2600, dur_range=(0.006, 0.03), gain=0.5, span=(0.03, 0.7))
+    y = np.tanh(y * 1.25) / 1.25
+    return finish_sfx(reverb_mono(y, 0.16, 0.3, 0.7, seed=910 + v), peak_db=-2.0, fade_out=0.05)
+
+
+def sfx_crystalBloom(rng, v):
+    """Five crystals snap open one after another, on a warm low note."""
+    dur = 1.05
+    n = int(dur * SR)
+    t = tt(n)
+    f0 = freq_of(50)
+    y = 0.34 * lowpass(np.sin(2 * np.pi * f0 * t) + 0.3 * np.sin(4 * np.pi * f0 * t), 700)
+    y *= (1 - np.exp(-t / 0.03)) * np.exp(-t / 0.4)
+    notes = [74, 78, 81, 86, 90] if v == 0 else [74, 79, 83, 86, 91]
+    for i, pitch in enumerate(notes):
+        st = int((0.02 + i * 0.055) * SR)
+        cn = int(0.03 * SR)
+        y[st:st + cn] += 0.4 * bandpass(white(cn, rng), 2200, 6000) * exp_env(cn, 0.007, 0.0006)
+        b = bell_tone(freq_of(pitch), 0.6, decay=0.24, bright=1.1, rng=rng)[: n - st]
+        y[st:st + len(b)] += b * 0.42
+    return finish_sfx(reverb_mono(y, 0.3, 0.4, 1.0, seed=920 + v), peak_db=-2.6, fade_out=0.07)
+
+
+def sfx_blightBurn(rng, v):
+    """Dry, dark leaves catch, and a clean breath follows."""
+    dur = 0.75
+    n = int(dur * SR)
+    t = tt(n)
+    u = t / dur
+    y = 0.7 * svf_bp(white(n, rng), 500 + 2600 * u, q=0.45) * np.sin(np.pi * u) ** 1.1
+    y += _crackle_noise(rng, n, density=1.5) * np.exp(-t / 0.22) * 0.65
+    for i, pitch in enumerate([81, 86] if v == 0 else [83, 86]):
+        b = bell_tone(freq_of(pitch), 0.45, decay=0.18, bright=0.8, rng=rng)
+        st = int((0.16 + i * 0.07) * SR)
+        b = b[: n - st]
+        y[st:st + len(b)] += b * 0.3
+    return finish_sfx(reverb_mono(y, 0.24, 0.32, 0.8, seed=930 + v), peak_db=-3.2, fade_out=0.05)
+
+
 def sfx_crystalChime(rng, v):
     dur = 0.62
     n = int(dur * SR)
@@ -5822,6 +5932,8 @@ SFX_FUNCS = {
     "tideRise": sfx_tideRise, "paperFold": sfx_paperFold, "tabletStamp": sfx_tabletStamp,
     "guardianAnswer": sfx_guardianAnswer,
     "chargeUp": sfx_chargeUp, "chargeReady": sfx_chargeReady,
+    "firestorm": sfx_firestorm, "maelstrom": sfx_maelstrom, "aurora": sfx_aurora,
+    "magmaBurst": sfx_magmaBurst, "crystalBloom": sfx_crystalBloom, "blightBurn": sfx_blightBurn,
 }
 
 SFX_VARIANTS = {
@@ -5845,6 +5957,7 @@ SFX_VARIANTS = {
     "wordWrite": 3, "spellCast": 2, "wordWipe": 2, "strikeOut": 2, "wordRead": 2, "tideBell": 1,
     "tideRise": 2, "paperFold": 2, "tabletStamp": 2, "guardianAnswer": 1,
     "chargeUp": 1, "chargeReady": 2,
+    "firestorm": 2, "maelstrom": 2, "aurora": 2, "magmaBurst": 2, "crystalBloom": 2, "blightBurn": 2,
 }
 
 SFX_DURATIONS = {
@@ -5855,6 +5968,8 @@ SFX_DURATIONS = {
     "wordWrite": 0.35, "spellCast": 0.9, "wordWipe": 0.4, "strikeOut": 0.35, "wordRead": 0.9,
     "tideBell": 1.6, "tideRise": 1.4, "paperFold": 0.4, "tabletStamp": 0.5, "guardianAnswer": 1.4,
     "chargeUp": 0.8, "chargeReady": 0.45,
+    "firestorm": 1.75, "maelstrom": 1.86, "aurora": 2.48, "magmaBurst": 1.65, "crystalBloom": 1.93,
+    "blightBurn": 1.53,
 }
 
 

@@ -1,0 +1,20 @@
+/** Shape numbers of the particle shader. */
+export const SHAPE_STAR = 1;
+export const SHAPE_DROP = 2;
+export const SHAPE_SHARD = 3;
+export const SHAPE_CRESCENT = 5;
+export const SHAPE_RING = 6;
+export const SHAPE_LEAF = 7;
+export const SHAPE_PETAL = 8;
+export const SHAPE_RAY = 9;
+export const SHAPE_HEART = 10;
+export const SHAPE_ROCK = 11;
+export const SHAPE_PLUS = 13;
+export const SHAPE_ROUND_FLAME = 14;
+export const SHAPE_SOFT_PUFF = 15;
+export const SHAPE_FLAKE = 16;
+export const SHAPE_CHUNK = 17;
+export const SHAPE_MOTH = 18;
+export const SHAPE_BRIAR = 19;
+export const SHAPE_CLAW = 20;
+export const SHAPE_PAGE = 21;

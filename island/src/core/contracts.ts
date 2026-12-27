@@ -163,6 +163,12 @@ export type VfxName =
   | 'purify'
   | 'swapIn'
   | 'petals'
+  | 'firestorm' // a turning column of flame
+  | 'maelstrom' // a whirlpool with spray at its rim
+  | 'aurora' // curtains of light rise and wave
+  | 'magmaBurst' // the ground cracks open and throws embers
+  | 'crystalBloom' // a flower of crystals snaps open
+  | 'blightBurn' // blight goes up in light and petals
   | 'bloomPetals' // a low, open ring of petals that leaves the fight in view
   | 'levelUp'
   | 'summon'
@@ -336,7 +342,13 @@ export type SfxName =
   | 'tabletStamp'
   | 'guardianAnswer'
   | 'chargeUp' // rises while an attack charges
-  | 'chargeReady';
+  | 'chargeReady'
+  | 'firestorm' // the five named wind and earth combos
+  | 'maelstrom'
+  | 'aurora'
+  | 'magmaBurst'
+  | 'crystalBloom'
+  | 'blightBurn'; // a combo clears blighted ground
 export type MusicState = 'title' | 'explore' | 'battle' | 'boss' | 'victory' | 'defeat' | 'ending' | 'none';
 
 /** Explore, battle and boss tracks plus ambience of one stage. */

@@ -215,7 +215,7 @@ void main() {
     res = overLayer(res, vec4(bright, cov(rr - Dr * 0.56, aa)));
     res = overLayer(res, vec4(mix(bright, vec3(1.0), 0.55), cov(rr - Dr * 0.3, aa)));
     res.a *= uAlpha;
-  } else {
+  } else if (uMode < 4.5) {
     // ground motif for swaps / emblems: star, flame or splash
     float t = clamp(uProgress, 0.0, 1.0);
     float grow = 1.0 - pow(1.0 - t, 2.0);
@@ -290,6 +290,79 @@ void main() {
       res = overLayer(res, vec4(bright, cov(dropS + 0.05, aaQ) * 0.9));
       float core = cov(rq - 0.13, aaQ);
       res = overLayer(res, vec4(0.55 * (uColor + vec3(1.0)), core * 0.9));
+    }
+    res.a *= uAlpha;
+  } else {
+    // the signature of a combo: fire whirl, whirlpool, aurora, magma cracks, crystal flower
+    float t = clamp(uProgress, 0.0, 1.0);
+    float grow = 1.0 - pow(1.0 - min(1.0, t * 2.4), 3.0);
+    float R = uDims.x * mix(0.3, 1.0, grow);
+    float rr = length(rel);
+    float q = rr / R;
+    float ang = atan(rel.y, rel.x);
+    float aaQ = max(aa / R, 0.002);
+    vec3 bright = mix(uColor, vec3(1.0, 0.98, 0.9), 0.55) * 1.2;
+    vec3 deep = mix(uColor, uInk, 0.45);
+    if (uVariant < 0.5) {
+      // three burning arms, thinner towards the rim
+      float a = ang + log(max(q, 0.05)) * 2.1 + uTime * 9.0;
+      float arm = abs(mod(a, 2.0944) - 1.0472);
+      float wob = 0.12 * sin(q * 14.0 - uTime * 16.0);
+      float d = arm - mix(0.62, 0.12, q) - wob;
+      float edge = cov(q - 1.0, aaQ) * cov(0.1 - q, aaQ);
+      float aaA = max(aa / max(rr, 0.1), 0.004);
+      res = overLayer(res, vec4(uInk, cov(d - 0.1, aaA) * edge * 0.7));
+      res = overLayer(res, vec4(mix(uColor, vec3(0.9, 0.14, 0.04), 0.55), cov(d, aaA) * edge));
+      res = overLayer(res, vec4(uColor * 1.25, cov(d + 0.16, aaA) * edge));
+      res = overLayer(res, vec4(vec3(1.0, 0.9, 0.5) * 1.3, cov(d + 0.36, aaA) * edge));
+    } else if (uVariant < 1.5) {
+      // a whirlpool: foam lines winding into a dark eye
+      float body = cov(q - 1.0 - 0.025 * sin(ang * 6.0 - uTime * 5.0), aaQ);
+      res = overLayer(res, vec4(uInk, cov(q - 1.035 - 0.025 * sin(ang * 6.0 - uTime * 5.0), aaQ) * 0.6));
+      res = overLayer(res, vec4(mix(deep, uColor, smoothstep(0.1, 0.95, q)), body * 0.82));
+      float w = fract((ang + log(max(q, 0.04)) * 3.4 + uTime * 6.5) / 6.28318 * 4.0);
+      float foam = smoothstep(0.0, 0.1, w) * (1.0 - smoothstep(0.16, 0.34, w));
+      res = overLayer(res, vec4(vec3(0.86, 0.97, 1.0) * 1.1, foam * body * smoothstep(0.14, 0.3, q) * 0.92));
+      float rim = cov(abs(q - 0.95) - 0.03, aaQ);
+      res = overLayer(res, vec4(vec3(0.9, 0.98, 1.0) * 1.1, rim * 0.9));
+      res = overLayer(res, vec4(uInk * 0.9, cov(q - 0.13, aaQ) * 0.85));
+    } else if (uVariant < 2.5) {
+      // curtains of light, waving
+      float wave = 0.09 * sin(ang * 3.0 + uTime * 2.4) + 0.05 * sin(ang * 7.0 - uTime * 3.2);
+      for (int i = 0; i < 3; i++) {
+        float fi = float(i);
+        float r0 = 0.42 + fi * 0.22 + wave * (1.0 + fi * 0.3);
+        float band = abs(q - r0);
+        float ray = 0.55 + 0.45 * sin(ang * (22.0 + fi * 6.0) + uTime * (3.0 - fi * 2.5));
+        vec3 hue = i == 0 ? vec3(0.32, 1.0, 0.72) : (i == 1 ? vec3(0.3, 0.86, 1.0) : vec3(0.86, 0.55, 1.0));
+        res = overLayer(res, vec4(hue * 0.9, (1.0 - smoothstep(0.0, 0.13, band)) * ray * 0.75));
+        res = overLayer(res, vec4(mix(hue, vec3(1.0), 0.35), cov(band - 0.012, aaQ) * 0.9));
+      }
+    } else if (uVariant < 3.5) {
+      // the ground splits, and what is below shines through
+      float n = fbm(vWorld.xz * 1.6);
+      float sector = 6.28318 / 7.0;
+      float a = ang + (n - 0.5) * 1.5 * q + 0.35 * sin(q * 9.0 + floor(ang / sector) * 2.0);
+      float d = abs(mod(a, sector) - sector * 0.5) * q - 0.1 * (1.0 - q * 0.85) * (1.0 - t * 0.6);
+      float reach = cov(q - 1.0, aaQ);
+      float pool = q - 0.26 - (n - 0.5) * 0.22;
+      d = min(d, pool);
+      res = overLayer(res, vec4(uInk * 0.8, cov(d - 0.05, aaQ) * reach * 0.88));
+      res = overLayer(res, vec4(vec3(0.92, 0.2, 0.05), cov(d, aaQ) * reach));
+      res = overLayer(res, vec4(vec3(1.0, 0.5, 0.1) * 1.1, cov(d + 0.028, aaQ) * reach));
+      res = overLayer(res, vec4(vec3(1.0, 0.8, 0.34) * 1.1, cov(d + 0.11, aaQ) * reach));
+    } else {
+      // a flower of five crystals
+      float sector = 6.28318 / 5.0;
+      float a = mod(ang + 0.3, sector) - sector * 0.5;
+      vec2 p = vec2(cos(a), abs(sin(a))) * q;
+      float blade = max(p.y - 0.2 * min(p.x / 0.45, (1.0 - p.x) / 0.55), 0.06 - p.x);
+      res = overLayer(res, vec4(uInk, cov(blade - 0.035, aaQ) * 0.85));
+      res = overLayer(res, vec4(uColor * 0.86, cov(blade, aaQ)));
+      res = overLayer(res, vec4(mix(uColor, vec3(1.0, 0.97, 0.85), 0.5), cov(blade, aaQ) * step(0.0, a) * 0.8));
+      res = overLayer(res, vec4(vec3(1.0, 0.99, 0.92), cov(abs(p.y) - 0.008, aaQ) * cov(blade, aaQ) * 0.9));
+      float ring = abs(q - 0.6) - 0.018;
+      res = overLayer(res, vec4(vec3(0.42, 0.95, 0.68) * 1.2, cov(ring, aaQ) * (1.0 - cov(blade - 0.035, aaQ)) * 0.9));
     }
     res.a *= uAlpha;
   }
@@ -630,6 +703,14 @@ export class GroundDecals {
     u.uVariant.value = variant;
     const pad = 0.35;
     this.fillGround(x - radius - pad, x + radius + pad, z - radius - pad, z + radius + pad, d);
+    return d;
+  }
+
+  /** 0 fire whirl, 1 whirlpool, 2 aurora, 3 magma cracks, 4 crystal flower. */
+  spawnCombo(x: number, z: number, radius: number, color: number, variant: number, duration: number): Decal {
+    const d = this.spawnMotif(x, z, radius, color, variant, duration);
+    d.mode = 5;
+    d.material.uniforms.uMode.value = 5;
     return d;
   }
 
