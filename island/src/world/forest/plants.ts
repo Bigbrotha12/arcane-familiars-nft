@@ -220,7 +220,8 @@ function plantMaterial(name: string, blooms: boolean): THREE.ShaderMaterial {
         float lit = 0.66 + 0.4 * clamp(dot(normalize(vNrm), uMoonDir), 0.0, 1.0);
         vec3 c = forestTint(vCol, vHeal) * lit;
         c *= 0.72 + 0.28 * smoothstep(0.0, 0.2, vWPos.y);
-        c += vCol * vGlow * vHeal * (0.16 + 0.05 * sin(uTime * 1.3 + vWPos.x * 2.0));
+        c = forestNight(c);
+        c += vCol * vGlow * max(vHeal, 0.8 * uNight) * (1.0 + 3.0 * uNight) * (0.16 + 0.05 * sin(uTime * 1.3 + vWPos.x * 2.0));
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

@@ -162,3 +162,56 @@ export const SECOND_QUEEN = {
     brokenStun: 2.4,
   },
 } as const;
+
+/** The second Shadow Forest. Metres and seconds. */
+export const HUNT = {
+  /** How long one shade hides a hero here. */
+  hideTime: 1.9,
+  /** Quiet time before the first shadow of a fight, and before the next one on islands 1 to 3 and with the boss. */
+  firstAfter: 4,
+  again: [7, 6, 5, 11],
+  /** How many hunt at once. */
+  most: [1, 2, 2, 1],
+  /** Rises this far from the hero. */
+  riseFrom: 8.5,
+  riseTime: 1.3,
+  /** Crawls slowly at first and faster the longer it hunts. */
+  speed: 4.6,
+  topSpeed: 6.4,
+  speedUp: 7,
+  /** Rears up this near, and bites the marked circle. */
+  reach: 2.2,
+  rearTime: 0.7,
+  biteRadius: 1.9,
+  damage: 24,
+  knockback: 1.6,
+  /** A bite that misses leaves it lying still, and so does a strike of light. */
+  dazed: 2,
+  radius: 0.8,
+  /** It searches this long for a hero it cannot see, then gives up. */
+  giveUp: 1.5,
+  sniffSpeed: 5.5,
+  fade: 0.5,
+  /** An ambush gathers every shadow this near, and each adds this much. */
+  gather: 8,
+  gatherDamage: 40,
+  /** How long the shade lasts that a struck shadow leaves. */
+  shadeTime: 6,
+  /** Factor on the damage of a foe's blow, and of the Moonthief's: a worn team meets him. */
+  strike: 1.3,
+  bossStrike: 1.15,
+} as const;
+
+export const SECOND_THIEF = {
+  hpMul: 1,
+  trick: {
+    /** Attacks between two of these, at least. */
+    every: 4,
+    /** Not when his search is nearer than this. */
+    clearOf: 6,
+    ring: 5.4,
+    apart: 4.5,
+    stand: 3.4,
+    brokenStun: 2.4,
+  },
+} as const;

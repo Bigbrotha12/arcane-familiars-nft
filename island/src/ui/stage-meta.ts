@@ -156,7 +156,16 @@ const STAGE_SUMMARY: Record<string, StageSummaryCopy> = {
       'The wind drops, and for the first time tonight you can hear the fires crackle. The Queen folds her cloak around the smallest of you and stays until morning.',
     storyLost: 'The familiars huddle on the stair, warm again and close together. The storm will tire before you do.',
     emblem: 'fire',
-    moreSoon: 'The next page of the Second Journey is still drying. More soon.',
+    moreSoon: null,
+  },
+  'second-forest': {
+    kickerWon: 'The shadows sit down',
+    kickerLost: 'The dark keeps walking',
+    storyWon:
+      'A thin silver line comes up behind the trees. The Moonthief holds his breath until it is a moon again, and every shadow in the wood lies down at the feet of someone it knows.',
+    storyLost: 'The familiars rest at the root door, back to back. The shadows wait outside, and so does the morning.',
+    emblem: 'light',
+    moreSoon: 'The last page of the Second Journey is still drying. More soon.',
   },
 };
 

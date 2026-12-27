@@ -52,9 +52,9 @@ function isPresent(e: EnemyState): boolean {
   return e.state !== 'dead' && e.state !== 'purified' && e.state !== 'spawn' && e.graceT <= 0;
 }
 
-class ForestRuleImpl implements ForestRule {
-  private readonly shadeSys = new ShadeSystem();
-  private readonly gazeSys = new GazeSystem();
+export class ForestRuleImpl implements ForestRule {
+  protected readonly shadeSys = new ShadeSystem();
+  protected readonly gazeSys = new GazeSystem();
   readonly shades: readonly Shade[] = this.shadeSys.shades;
   readonly gaze: GazeView = this.gazeSys.view;
   readonly briars: readonly BriarView[] = this.gazeSys.briars;
@@ -70,6 +70,8 @@ class ForestRuleImpl implements ForestRule {
   private time = 0;
   /** Seconds of the hiding time that are used up. */
   private hidingT = 0;
+  /** How long one shade hides the hero. */
+  protected hideTime: number = H.maxTime;
   private veilT = 0;
   /** Hiding in a search shade leaves no lockout. */
   private free = false;
@@ -174,7 +176,7 @@ class ForestRuleImpl implements ForestRule {
   }
 
   /** The clearing where shade lies now, or -1 on the way between two. */
-  private clearing(game: Game): number {
+  protected clearing(game: Game): number {
     const s = game.director.state;
     return game.mode === 'playing' && s !== 'cleared' && s !== 'done' ? game.islet : -1;
   }
@@ -199,11 +201,16 @@ class ForestRuleImpl implements ForestRule {
     this.shadeSys.update(dt, this.hide.state === 'hidden' ? this.hide.shadeId : 0);
     if (clearing >= 0) this.updateHiding(game, dt);
     this.updateDoor(game, dt);
-    const jar = clearing === this.jarIslet && clearing > 0;
+    const jar = this.jarOpen(clearing);
     const fighting = game.director.state === 'combat' ? clearing : -1;
     this.gazeSys.update(game, dt, fighting, jar ? RULE_TUNING.curio.fireflyGazeMul : 1);
     if (jar) this.quicken(game, dt);
     updateForestHazards(game, dt);
+  }
+
+  /** The fireflies of the jar are out in this clearing: the forest looks for the hero twice as often. */
+  protected jarOpen(clearing: number): boolean {
+    return clearing === this.jarIslet && clearing > 0;
   }
 
   // --- hiding ---
@@ -233,7 +240,7 @@ class ForestRuleImpl implements ForestRule {
       this.openEyes(game, dt);
       if (this.free) return;
       this.hidingT += dt;
-      if (this.hidingT >= H.maxTime - 1e-6) {
+      if (this.hidingT >= this.hideTime - 1e-6) {
         this.shadeSys.sink(shade);
         this.endHiding(game, false);
       }
@@ -337,7 +344,7 @@ class ForestRuleImpl implements ForestRule {
     const h = this.hudState;
     h.hidden = v.state === 'hidden';
     h.charge = this.canAmbush() ? v.charge : 0;
-    h.left = h.hidden ? 1 - this.hidingT / H.maxTime : 1;
+    h.left = h.hidden ? 1 - this.hidingT / this.hideTime : 1;
     h.lockout = v.state === 'lockout' ? Math.max(0, 1 - v.t / H.lockout) : v.state === 'grace' && !this.free ? 1 : 0;
     return h;
   }
@@ -418,7 +425,7 @@ class ForestRuleImpl implements ForestRule {
     for (const listener of Array.from(this.listeners)) listener(game, prey, cast.charge);
   }
 
-  private hurt(game: Game, e: EnemyState, damage: number, dirX: number, dirZ: number): void {
+  protected hurt(game: Game, e: EnemyState, damage: number, dirX: number, dirZ: number): void {
     // The floor is there for whoever can be tamed; a guardian has no such threshold.
     damageEnemy(game, e, damage, null, 'ambush', {
       floorFrac: e.isBoss ? undefined : 0,

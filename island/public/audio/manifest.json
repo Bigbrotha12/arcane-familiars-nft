@@ -669,6 +669,13 @@
         "sfx/whiteout_1.ogg"
       ],
       "loop": false
+    },
+    "shadowHunt": {
+      "files": [
+        "sfx/shadowHunt_1.ogg",
+        "sfx/shadowHunt_2.ogg"
+      ],
+      "loop": false
     }
   },
   "ambient": {

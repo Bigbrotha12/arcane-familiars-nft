@@ -156,7 +156,7 @@ function createBackdrop(): THREE.Mesh {
         c = mix(c, face, disc * near);
         float sea = forestFbm(vec2(x * 2.2 + uSkyTime * 0.02, h * 4.0));
         c = mix(c, low * 1.06, (1.0 - smoothstep(0.0, 0.42, h + (sea - 0.5) * 0.3)));
-        gl_FragColor = vec4(c, 1.0);
+        gl_FragColor = vec4(forestNight(c), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         gl_FragColor.rgb += (forestHash(gl_FragCoord.xy * vec2(0.73, 1.31)) - 0.5) * (3.0 / 255.0);
@@ -209,7 +209,7 @@ function createMistSea(): THREE.Mesh {
         float dist = distance(cameraPosition.xz, p);
         float a = 1.0 - smoothstep(40.0, 66.0, dist);
         if (a < 0.01) discard;
-        gl_FragColor = vec4(c, a);
+        gl_FragColor = vec4(forestNight(c), a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
@@ -252,7 +252,7 @@ function createVeils(quality: 'high' | 'low'): THREE.Mesh {
       float n = forestFbm(vUv * 1.8 + vB.yz * 20.0);
       float heal = forestBloom(vWPos.xz, int(vB.x + 0.5));
       float soft = (1.0 - smoothstep(0.1, 1.0, r)) * smoothstep(0.25, 0.7, n);
-      color = vec4(mix(${glslHex(0x8a9f96)}, ${glslHex(0xb6c8e6)}, heal), soft * 0.42);
+      color = vec4(forestNight(mix(${glslHex(0x8a9f96)}, ${glslHex(0xb6c8e6)}, heal)), soft * 0.42);
     `,
   });
 }
@@ -301,7 +301,7 @@ function createLeaves(quality: 'high' | 'low'): THREE.Mesh {
       if (abs(vUv.y + 0.12 * t * t) > w || focusConeCut(vWPos, gl_FragCoord.xy)) discard;
       vec3 c = vB.w < 0.36 ? ${glslHex(0x8e3850)} : (vB.w < 0.72 ? ${glslHex(0xb9653f)} : ${glslHex(0xd9a05a)});
       c *= 0.86 + 0.2 * vExtra.y + 0.2 * (1.0 - smoothstep(0.0, 0.1, abs(vUv.y)));
-      color = vec4(forestTint(c, 0.35 + 0.65 * vExtra.x), 1.0);
+      color = vec4(forestTint(c, 0.35 + 0.65 * vExtra.x) * (1.0 - 0.45 * uNight), 1.0);
     `,
   });
 }
@@ -345,7 +345,7 @@ function createFireflies(quality: 'high' | 'low'): THREE.Mesh {
       wp += vec3(sin(t + ph) * 0.55 + sin(t * 2.3 + ph * 2.0) * 0.16, sin(t * 1.4 + ph * 3.0) * 0.3 - (1.0 - heal) * 1.2, cos(t * 0.9 + ph) * 0.5);
       float blink = 0.35 + 0.65 * smoothstep(-0.5, 0.7, sin(uTime * (0.9 + iB.w) + ph * 5.0));
       vExtra.x = heal * blink;
-      wp += (camRight * corner.x + camUp * corner.y) * iA.w * 4.2;
+      wp += (camRight * corner.x + camUp * corner.y) * iA.w * (4.2 + 1.8 * uNight);
     `,
     fragment: /* glsl */ `
       float r = length(vUv);
@@ -383,7 +383,7 @@ function createBeams(quality: 'high' | 'low'): THREE.Mesh {
     vertex: /* glsl */ `
       int idx = int(iB.x + 0.5);
       float heal = forestBloom(iA.xz, idx);
-      vExtra.x = smoothstep(0.35, 1.0, heal) * (0.75 + 0.25 * sin(uTime * 0.35 + iB.y * 20.0)) * (1.0 + (idx == 4 ? uMoon * 0.8 : 0.0));
+      vExtra.x = (1.0 - uNight) * smoothstep(0.35, 1.0, heal) * (0.75 + 0.25 * sin(uTime * 0.35 + iB.y * 20.0)) * (1.0 + (idx == 4 ? uMoon * 0.8 : 0.0));
       if (iB.w > 0.5) {
         wp += vec3(corner.x * iA.w * 1.5, 0.0, corner.y * iA.w * 1.1);
       } else {
@@ -424,7 +424,8 @@ function createGlows(glows: readonly Glow[]): THREE.Mesh {
     order: 6,
     vertex: /* glsl */ `
       float heal = forestBloom(iA.xz, forestNearest(iA.xz));
-      vExtra.x = heal * iB.w * (0.9 + 0.1 * sin(uTime * 1.9 + iA.x * 11.0 + iA.z * 7.0));
+      // lamps are all the light there is without a moon, also where the wood is still sick
+      vExtra.x = max(heal, 0.75 * uNight) * (1.0 + 0.5 * uNight) * iB.w * (0.9 + 0.1 * sin(uTime * 1.9 + iA.x * 11.0 + iA.z * 7.0));
       vec3 toCam = normalize(cameraPosition - wp);
       wp += toCam * 0.5 + (camRight * corner.x + camUp * corner.y) * iA.w;
     `,

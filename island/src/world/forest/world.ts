@@ -177,6 +177,7 @@ export function createForestWorld(quality: 'high' | 'low'): ForestWorldView {
   let skyBlend = 1;
   let moon = 0;
   let moonTarget = 0;
+  let night = 0;
   let simAccumulator = 0;
   const wasActive = fields.map(() => false);
   let standaloneScene: THREE.Scene | null = null;
@@ -186,6 +187,11 @@ export function createForestWorld(quality: 'high' | 'low'): ForestWorldView {
   const lightHealed = new THREE.Color(0xf4f6ff);
   const skySick = new THREE.Color(0xeaf6ee);
   const skyHealed = new THREE.Color(0xe6eeff);
+  const lightNight = new THREE.Color(0xb4c6ee);
+  const skyNight = new THREE.Color(0x7c97c0);
+  const groundNight = new THREE.Color(0x4a4468);
+  const groundDay = hemi.groundColor.clone();
+  const fogNight = new THREE.Color(0x232f4c);
   const fogSick = new THREE.Color(FOREST_COLORS.fogSick);
   const fogHealed = new THREE.Color(FOREST_COLORS.fogHealed);
 
@@ -568,6 +574,9 @@ export function createForestWorld(quality: 'high' | 'low'): ForestWorldView {
     setMoon(amount: number): void {
       moonTarget = clamp(amount, 0, 1);
     },
+    setNight(amount: number): void {
+      night = clamp(amount, 0, 1);
+    },
     setLights(_lights: readonly WorldLight[]): void {
       // The forest has its own light.
     },
@@ -623,6 +632,15 @@ export function createForestWorld(quality: 'high' | 'low'): ForestWorldView {
       sun.color.lerpColors(lightSick, lightHealed, skyBlend);
       hemi.color.lerpColors(skySick, skyHealed, skyBlend);
       fog.color.lerpColors(fogSick, fogHealed, skyBlend);
+      // The moon that is set free brings some of its light back.
+      const dark = night * (1 - 0.55 * FOREST_UNIFORMS.uMoon.value);
+      FOREST_UNIFORMS.uNight.value = dark;
+      sun.color.lerp(lightNight, dark);
+      sun.intensity = 1.7 * (1 - 0.62 * dark);
+      hemi.color.lerp(skyNight, dark);
+      hemi.groundColor.lerpColors(groundDay, groundNight, dark);
+      hemi.intensity = 1.45 * (1 - 0.36 * dark);
+      fog.color.lerp(fogNight, dark);
       bgColor.copy(fog.color);
 
       simAccumulator += d;

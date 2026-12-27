@@ -23,6 +23,8 @@ interface BriarPatch extends BriarView {
 export class GazeSystem {
   readonly view: GazeView = { state: 'idle', x: 0, z: 0, t: 0 };
   readonly briars: BriarPatch[] = [];
+  /** Comes by itself in the second and third clearing. */
+  auto = true;
   private rng: Rng = mulberry32(SEED);
   private follow: number = G.followTime;
   private islet = -1;
@@ -140,7 +142,7 @@ export class GazeSystem {
       this.view.state = 'idle';
     }
     this.move(game, dt);
-    if (arena !== 2 && arena !== 3) return;
+    if (!this.auto || (arena !== 2 && arena !== 3)) return;
     const interval = (arena === 2 ? G.arena2Interval : G.arena3Interval) / rate;
     this.arenaT += dt;
     this.waitT += dt;

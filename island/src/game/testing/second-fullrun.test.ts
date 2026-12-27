@@ -7,6 +7,7 @@ import { RunFlow } from '../run.ts';
 import { getBlightRule } from '../second/blight-rule.ts';
 import { getDarkRule } from '../second/dark-rule.ts';
 import { getBlizzardRule } from '../second/blizzard-rule.ts';
+import { getHuntRule } from '../second/hunt-rule.ts';
 import { getTideRule } from '../second/tide-rule.ts';
 import { secondStage } from '../stages/index.ts';
 import { HERO_ORDER } from '../tuning.ts';
@@ -42,6 +43,10 @@ interface Shares {
   inTide: number;
   storms: number;
   freezes: number;
+  risen: number;
+  bites: number;
+  scattered: number;
+  found: number;
 }
 
 async function runOne(stage: StageId, seed: number, team: PlayableId[], bonds: Bonds, shares: Shares) {
@@ -100,6 +105,8 @@ async function runOne(stage: StageId, seed: number, team: PlayableId[], bonds: B
   const cold = run.game && getBlizzardRule(run.game);
   shares.storms += cold?.storms ?? 0;
   shares.freezes += cold?.freezes ?? 0;
+  const hunt = run.game && getHuntRule(run.game);
+  for (const k of ['risen', 'bites', 'scattered', 'found'] as const) shares[k] += hunt?.[k] ?? 0;
   const { metrics } = run;
   const g = run.game!;
   const at = `${run.mode} on island ${g.islet}, ${g.director.state}, hero at ${g.activeHero().x.toFixed(1)}, ${g.activeHero().z.toFixed(1)}, foes ${g.enemies.map((e) => `${e.wild} ${e.state} ${e.x.toFixed(1)}, ${e.z.toFixed(1)}`).join('; ')}`;
@@ -116,7 +123,7 @@ async function runOne(stage: StageId, seed: number, team: PlayableId[], bonds: B
   return out;
 }
 
-test.each(['meadow', 'caves', 'ember', 'frost'] as const)(
+test.each(['meadow', 'caves', 'ember', 'frost', 'forest'] as const)(
   'a level 5 team can win the second %s, but not every time',
   async (stage) => {
     const shares: Shares = {
@@ -131,6 +138,10 @@ test.each(['meadow', 'caves', 'ember', 'frost'] as const)(
       inTide: 0,
       storms: 0,
       freezes: 0,
+      risen: 0,
+      bites: 0,
+      scattered: 0,
+      found: 0,
     };
     const taken: Record<string, number> = {};
     const lost: Record<number, number> = {};
@@ -154,7 +165,9 @@ test.each(['meadow', 'caves', 'ember', 'frost'] as const)(
           ? `${(shares.tides / SEEDS).toFixed(1)} tides a run, up ${pct(shares.tideUp, shares.ticks)} of the fights, hero in it ${pct(shares.inTide, shares.ticks)}`
           : stage === 'frost'
             ? `${(shares.storms / SEEDS).toFixed(1)} blizzards a run, frozen ${(shares.freezes / SEEDS).toFixed(1)} times`
-            : `${(shares.lit / shares.ticks).toFixed(1)} crystals lit, ${pct(shares.darkFoes, shares.foes)} of the foes in the dark`;
+            : stage === 'forest'
+              ? `${(shares.risen / SEEDS).toFixed(1)} shadows a run, ${(shares.bites / SEEDS).toFixed(1)} bites, ${(shares.scattered / SEEDS).toFixed(1)} burst, the moon found ${(shares.found / SEEDS).toFixed(1)} times`
+              : `${(shares.lit / shares.ticks).toFixed(1)} crystals lit, ${pct(shares.darkFoes, shares.foes)} of the foes in the dark`;
     writeSync(
       1,
       `${secondStage(stage)!.name} ${TEAM.join('+')}: ${wins.length}/${SEEDS} won in ${mid(wins.map((r) => r.summary!.seconds))}s, boss ${mid(wins.map((r) => r.boss)).toFixed(0)}s,` +

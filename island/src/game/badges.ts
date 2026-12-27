@@ -442,6 +442,18 @@ export const BADGES: readonly BadgeDef[] = [
     title: 'Fire Keeper',
     secondPicture: 'frost',
   },
+  {
+    id: 'second-forest',
+    name: 'The Shadow Friend',
+    text: 'Second Journey: free the Moonthief on the night without a moon',
+    icon: 'boonNightWalker',
+    group: 'journey',
+    rank: 3,
+    goal: 1,
+    have: (s) => (s.second.forest?.cleared ? 1 : 0),
+    title: 'Shadow Friend',
+    secondPicture: 'forest',
+  },
 ];
 
 const BY_ID = new Map(BADGES.map((b) => [b.id, b]));

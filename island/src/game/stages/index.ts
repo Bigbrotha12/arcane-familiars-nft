@@ -8,6 +8,7 @@ import { FOREST } from './forest.ts';
 import { ARCHIVE } from './archive.ts';
 import { SECOND_CAVES } from './second-caves.ts';
 import { SECOND_EMBER } from './second-ember.ts';
+import { SECOND_FOREST } from './second-forest.ts';
 import { SECOND_FROST } from './second-frost.ts';
 import { SECOND_MEADOW } from './second-meadow.ts';
 
@@ -41,6 +42,7 @@ const SECOND_STAGES: Partial<Record<StageId, StageDef>> = {
   caves: SECOND_CAVES,
   ember: SECOND_EMBER,
   frost: SECOND_FROST,
+  forest: SECOND_FOREST,
 };
 
 export function secondStage(id: StageId): StageDef | null {

@@ -19,6 +19,7 @@ import {
   setSearching,
   shadeAt,
 } from './shared.ts';
+import { SECOND_THIEF } from '../second/tuning.ts';
 import { MOONTHIEF_TUNING as M } from './tuning-enemies.ts';
 import { RULE_TUNING } from './tuning-rule.ts';
 
@@ -53,7 +54,16 @@ export interface MoonDive {
   radius: number;
 }
 
+/** Second journey: he stands in three places at once, and only one of the three carries the moon. */
+export interface MoonTrick {
+  state: 'none' | 'stand';
+  t: number;
+  /** The two that are only shadows. `gone` counts since one was struck or let go. */
+  copies: { x: number; z: number; dir: number; alive: boolean; gone: number }[];
+}
+
 export interface MoonthiefBoss extends BossState {
+  trick: MoonTrick;
   search: MoonSearch;
   shadow: MoonShadow;
   dive: MoonDive;
@@ -92,7 +102,10 @@ interface MoonState {
   summonT: number;
   summoned: number[];
   drift: number;
+  /** Second journey: attacks since his last trick. */
+  sinceTrick: number;
   props: ShadowProp[];
+  copyProps: ShadowProp[];
   shadowProp: ShadowProp;
   unsubscribe: (() => void) | null;
 }
@@ -202,6 +215,7 @@ function create(game: Game, x: number, z: number): BossState {
     shadow: { x, z, dir: 0, alive: false, t: 0 },
     dive: { state: 'none', t: 0, x, z, radius: M.sink.radius },
     moon01: 1,
+    trick: { state: 'none', t: 0, copies: [] },
   };
   const rng = mulberry32(((game.seed + b.id * 6151) ^ 0x2c9277b5) >>> 0);
   const st: MoonState = {
@@ -226,7 +240,9 @@ function create(game: Game, x: number, z: number): BossState {
     summonT: 0,
     summoned: [],
     drift: rng() < 0.5 ? 1 : -1,
+    sinceTrick: 0,
     props: [],
+    copyProps: [-910002, -910003].map((id) => ({ id, x, z, radius: M.shadow.radius, hoverY: 0, reluctance: 0 })),
     shadowProp: { id: -910001, x, z, radius: M.shadow.radius, hoverY: 0, reluctance: M.shadow.reluctance },
     unsubscribe: null,
   };
@@ -816,6 +832,10 @@ function placeRise(game: Game, b: MoonthiefBoss): void {
 function updateDive(game: Game, b: MoonthiefBoss, st: MoonState, dt: number): void {
   const S = M.sink;
   const D = b.dive;
+  if (b.trick.state === 'stand') {
+    updateTrick(game, b, st, dt);
+    return;
+  }
   D.t += dt;
   // Renewed every step: out of the ground he can be hit at once.
   b.invulnT = dt * 2;
@@ -823,6 +843,10 @@ function updateDive(game: Game, b: MoonthiefBoss, st: MoonState, dt: number): vo
   if (D.state === 'sink') {
     b.y = -b.height * 1.1 * clamp(D.t / S.sinkTime, 0, 1);
     if (D.t < S.sinkTime) return;
+    if (b.attackKind === 'falseMoons') {
+      standInThree(game, b, st);
+      return;
+    }
     placeRise(game, b);
     D.state = 'rise';
     D.t = 0;
@@ -853,6 +877,130 @@ function updateDive(game: Game, b: MoonthiefBoss, st: MoonState, dt: number): vo
   game.shake(0.4);
   recover(b, S.recovery);
   setAnim(b.anim, 'attack3', S.recovery);
+}
+
+// ---------------------------------------------------------------- three moons, second journey
+
+interface Hunt {
+  /** A shadow that hunts the hero rises here. */
+  raiseHunter(game: Game, x: number, z: number): void;
+  /** Every shadow that hunts lets go. */
+  callOff(): void;
+}
+
+/** The rule of the second journey, where shadows hunt. */
+function huntOf(game: Game): Hunt | null {
+  const rule = game.rule as Partial<Hunt> | null;
+  return rule?.raiseHunter ? (rule as Hunt) : null;
+}
+
+function startTrick(game: Game, b: MoonthiefBoss, st: MoonState): void {
+  startDive(game, b, st);
+  st.sinceTrick = 0;
+  b.attackKind = 'falseMoons';
+  b.attackCount++;
+}
+
+/** West, north and east of the hero, so that nobody stands between them and the camera. */
+function trickSpots(game: Game, b: BossState): { x: number; z: number }[] {
+  const h = game.activeHero();
+  const T = SECOND_THIEF.trick;
+  const spots: { x: number; z: number }[] = [];
+  for (const want of [Math.PI * 0.52, Math.PI, -Math.PI * 0.52]) {
+    let found: { x: number; z: number } | null = null;
+    for (let pull = 0; pull <= 1 && !found; pull += 0.1) {
+      const cx = h.x + (game.arenaCenterX - h.x) * pull;
+      const cz = h.z + (game.arenaCenterZ - h.z) * pull;
+      const x = cx + Math.sin(want) * T.ring;
+      const z = cz + Math.cos(want) * T.ring;
+      if (dist(x, z, h.x, h.z) < T.ring * 0.75 || !groundHolds(game, x, z, b.radius)) continue;
+      if (spots.every((s) => dist(s.x, s.z, x, z) > T.apart)) found = { x, z };
+    }
+    if (found) spots.push(found);
+  }
+  return spots;
+}
+
+function standInThree(game: Game, b: MoonthiefBoss, st: MoonState): void {
+  const h = game.activeHero();
+  const spots = trickSpots(game, b);
+  const mine = spots.length > 0 ? spots.splice(Math.floor(st.rng() * spots.length), 1)[0]! : { x: b.x, z: b.z };
+  b.dive.state = 'none';
+  b.dive.t = 0;
+  b.x = b.prevX = mine.x;
+  b.z = b.prevZ = mine.z;
+  b.y = 0;
+  b.graceT = 0;
+  b.invulnT = 0;
+  b.yaw = yawFromDir(h.x - b.x, h.z - b.z);
+  b.trick.state = 'stand';
+  b.trick.t = 0;
+  b.trick.copies = spots.map((s) => ({ ...s, dir: yawFromDir(h.x - s.x, h.z - s.z), alive: true, gone: 0 }));
+  setAnim(b.anim, 'cast', SECOND_THIEF.trick.stand);
+  for (const s of [mine, ...spots]) burstAt(game, 'shadeBurst', s.x, s.z, 0.6, 2.4);
+  say(game, b, 'bossRoar', 0.6, 1.25);
+  say(game, b, 'warn', 0.8, 0.8);
+}
+
+function updateTrick(game: Game, b: MoonthiefBoss, st: MoonState, dt: number): void {
+  const T = b.trick;
+  T.t += dt;
+  face(game, b, dt, 3);
+  const h = game.activeHero();
+  for (const c of T.copies) {
+    if (c.alive) c.dir = approachAngle(c.dir, yawFromDir(h.x - c.x, h.z - c.z), 3 * dt);
+    else c.gone += dt;
+  }
+  if (T.t < SECOND_THIEF.trick.stand) return;
+  st.chaseLeft = 1 + T.copies.filter((c) => c.alive).length;
+  st.chaseT = 0;
+  endTrick(b);
+  recover(b, M.search.caughtGap * (st.chaseLeft - 1) + M.search.caughtWarn);
+  b.attackKind = 'caught';
+  setAnim(b.anim, 'attack1', 0.6);
+  say(game, b, 'bossRoar', 0.7, 1.1);
+}
+
+function endTrick(b: MoonthiefBoss): void {
+  b.trick.state = 'none';
+  b.trick.t = 0;
+  for (const c of b.trick.copies) c.alive = false;
+}
+
+/** One of the shadows was struck: it bursts, and what is left of it hunts. */
+function strikeCopies(game: Game, b: MoonthiefBoss, x: number, z: number, radius: number): boolean {
+  let struck = false;
+  for (const c of b.trick.copies) {
+    if (!c.alive || dist(x, z, c.x, c.z) > radius + M.shadow.radius) continue;
+    c.alive = false;
+    c.gone = 0;
+    struck = true;
+    burstAt(game, 'shadeBurst', c.x, c.z, 0.8, 2.6);
+    sfx(game, 'hide', c.x, c.z, 0.7, 1.4);
+    huntOf(game)?.raiseHunter(game, c.x, c.z);
+  }
+  return struck;
+}
+
+/** A hero struck the one with the moon: the trick is over and the moon comes loose. */
+export function seeThroughTrick(game: Game, e: EnemyState): boolean {
+  const b = moonthiefOf(game);
+  if (!b || e !== b || b.trick.state !== 'stand' || b.state === 'purified') return false;
+  const st = states.get(b)!;
+  endTrick(b);
+  breakOff(game, b, st);
+  huntOf(game)?.callOff();
+  b.state = 'stunned';
+  b.stunT = SECOND_THIEF.trick.brokenStun;
+  b.stateT = 0;
+  b.moon01 = 0;
+  setAnim(b.anim, 'stun', b.stunT);
+  burstAt(game, 'lightBurst', b.x, b.z, b.height * 0.8, 4.5, 0xeef2ff);
+  say(game, b, 'moonFall', 0.9, 1.1);
+  game.shake(0.4);
+  game.tmpVec.set(b.x, game.world.heightAt(b.x, b.z) + 4.4, b.z);
+  showDamageNumber(game, game.tmpVec, 'FOUND HIM', 'ambush');
+  return true;
 }
 
 // ---------------------------------------------------------------- phases and Duskpaws
@@ -892,7 +1040,13 @@ function summonedLeft(game: Game, st: MoonState): boolean {
 
 /** A search, a fallen moon and a dive are played to their end before the next phase begins. */
 function phaseMayStart(b: MoonthiefBoss): boolean {
-  return b.state !== 'storm' && b.state !== 'stunned' && b.state !== 'phase' && b.dive.state === 'none';
+  return (
+    b.trick.state === 'none' &&
+    b.state !== 'storm' &&
+    b.state !== 'stunned' &&
+    b.state !== 'phase' &&
+    b.dive.state === 'none'
+  );
 }
 
 function startPhase(game: Game, b: MoonthiefBoss, st: MoonState, phase: 2 | 3): void {
@@ -1021,6 +1175,10 @@ function idle(game: Game, b: MoonthiefBoss, st: MoonState, dt: number): void {
     b.attackCd = 0.12;
     return;
   }
+  if (huntOf(game) && ++st.sinceTrick > SECOND_THIEF.trick.every && st.searchT > SECOND_THIEF.trick.clearOf) {
+    startTrick(game, b, st);
+    return;
+  }
   const h = game.activeHero();
   startAttack(game, b, st, chooseAttack(st, dist(h.x, h.z, b.x, b.z)));
 }
@@ -1034,8 +1192,18 @@ export function moonthiefAimProps(game: Game, _ability = false): readonly AimPro
   const st = states.get(b)!;
   if (!b.shadow.alive) {
     st.props.length = 0;
+    if (b.trick.state === 'stand') {
+      b.trick.copies.forEach((c, i) => {
+        if (!c.alive) return;
+        const prop = st.copyProps[i]!;
+        prop.x = c.x;
+        prop.z = c.z;
+        st.props.push(prop);
+      });
+    }
     return st.props;
   }
+  st.props.length = 1;
   st.shadowProp.x = b.shadow.x;
   st.shadowProp.z = b.shadow.z;
   st.props[0] = st.shadowProp;
@@ -1045,6 +1213,7 @@ export function moonthiefAimProps(game: Game, _ability = false): readonly AimPro
 /** A hero's blow covered this circle. True when it popped the shadow. */
 export function moonthiefStrike(game: Game, x: number, z: number, radius: number, hit: HitInfo): boolean {
   const b = moonthiefOf(game);
+  if (b && hit.heroHit && b.trick.state === 'stand') return strikeCopies(game, b, x, z, radius);
   if (!b || !b.shadow.alive || !hit.heroHit) return false;
   if (dist(x, z, b.shadow.x, b.shadow.z) > radius + M.shadow.radius) return false;
   b.shadow.alive = false;
@@ -1086,6 +1255,7 @@ function clearAll(game: Game, b: MoonthiefBoss): void {
   b.search.t = 0;
   b.shadow.alive = false;
   b.shadow.t = 0;
+  endTrick(b);
   b.dive.state = 'none';
   b.dive.t = 0;
   b.moon01 = 1;
@@ -1116,5 +1286,15 @@ export const MOONTHIEF: BossDef = {
   dispose(game: Game): void {
     const b = moonthiefOf(game);
     if (b) clearAll(game, b);
+  },
+};
+
+export const SECOND_MOONTHIEF: BossDef = {
+  ...MOONTHIEF,
+  subtitle: 'Three of him, and one moon',
+  create(game, x, z) {
+    const b = create(game, x, z);
+    b.maxHp = b.hp = Math.round(b.maxHp * SECOND_THIEF.hpMul);
+    return b;
   },
 };
