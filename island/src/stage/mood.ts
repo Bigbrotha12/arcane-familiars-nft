@@ -11,6 +11,8 @@ export type Mood =
   | 'cavesDarkBoss'
   | 'ember'
   | 'emberBoss'
+  | 'emberTide'
+  | 'emberTideBoss'
   | 'frost'
   | 'frostBoss'
   | 'forest'
@@ -164,6 +166,28 @@ export const MOODS: Record<Mood, MoodParams> = {
     bloomTint: [1.08, 0.94, 0.78],
     vignette: 0.34,
     grain: 0.014,
+  },
+  emberTide: {
+    exposure: 0.93,
+    contrast: 1.1,
+    saturation: 1.08,
+    shadowTint: [0.95, 0.88, 1.1],
+    highlightTint: [1.1, 0.98, 0.88],
+    bloom: 0.72,
+    bloomTint: [1.12, 0.9, 0.7],
+    vignette: 0.38,
+    grain: 0.016,
+  },
+  emberTideBoss: {
+    exposure: 0.92,
+    contrast: 1.13,
+    saturation: 1.1,
+    shadowTint: [0.98, 0.85, 1.06],
+    highlightTint: [1.12, 0.96, 0.86],
+    bloom: 0.76,
+    bloomTint: [1.14, 0.88, 0.66],
+    vignette: 0.44,
+    grain: 0.016,
   },
   frost: {
     exposure: 1.0,

@@ -221,6 +221,38 @@ export const EMBER_CHANNELS: readonly (readonly ChannelDef[])[] = EMBER_ISLET_DE
   });
 });
 
+/** Raised stones of the second journey: the lava tide never covers them. Per islet, relative spots checked for room. */
+const STONE_SPOTS: readonly (readonly (readonly [number, number])[])[] = [
+  [],
+  [
+    [-2, -5],
+    [-1, 5.5],
+  ],
+  [
+    [-1, -1.5],
+    [-2, 8],
+  ],
+  [
+    [-3.5, -1],
+    [8, 1.5],
+  ],
+  [
+    [0, -8],
+    [-9.5, -1],
+  ],
+];
+
+export const STONE_RADIUS = 2.1;
+export const STONE_HEIGHT = 0.24;
+
+export const EMBER_STONES: readonly (readonly PoolSpot[])[] = STONE_SPOTS.map((spots, i) =>
+  spots.map(([x, z]) => ({ x: EMBER_ISLET_DEFS[i]!.x + x, z: EMBER_ISLET_DEFS[i]!.z + z, r: STONE_RADIUS }))
+);
+
+/** How far a full lava tide comes out of a pool, and in from the shore as a share of the islet's radius. */
+export const TIDE_REACH: readonly number[] = [0, 17, 17, 18, 21];
+export const TIDE_SHORE = 0.4;
+
 export interface EchoSpot {
   readonly x: number;
   readonly z: number;

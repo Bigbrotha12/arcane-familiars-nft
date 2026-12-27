@@ -1,3 +1,4 @@
+import { createEmberStones, stoneHeightAt } from './stones.ts';
 import * as THREE from 'three';
 import type { SurfaceSample, WorldLight, WorldView } from '../../core/contracts.ts';
 import {
@@ -104,6 +105,8 @@ export function createEmberWorld(quality: 'high' | 'low'): WorldView {
   // --- props, terrain, plants, fire, bridges, barriers, environment ---
   const props = createEmberProps(EMBER_ISLET_DEFS, quality);
   root.add(props.root);
+  const stones = createEmberStones();
+  root.add(stones);
 
   const terrain: EmberTerrainView[] = [];
   for (let i = 0; i < EMBER_ISLET_DEFS.length; i++) {
@@ -392,7 +395,7 @@ export function createEmberWorld(quality: 'high' | 'low'): WorldView {
     islets: EMBER_ISLETS,
     heightAt(x: number, z: number): number {
       for (let i = 0; i < EMBER_ISLET_DEFS.length; i++) {
-        if (insideIslet(i, x, z)) return 0;
+        if (insideIslet(i, x, z)) return stones.visible ? stoneHeightAt(x, z) : 0;
       }
       const bp = bridgePoint(x, z, 0.15);
       if (bp.on) return bp.y;
@@ -501,6 +504,9 @@ export function createEmberWorld(quality: 'high' | 'low'): WorldView {
     setIsletBloom(islet: number, amount: number): void {
       if (islet < 0 || islet >= bloomTarget.length) return;
       bloomTarget[islet] = clamp(amount, 0, 1);
+    },
+    setNight(amount: number): void {
+      stones.visible = amount > 0;
     },
     setLights(_lights: readonly WorldLight[]): void {
       // Ember Hollow is lit by its own lava and sky.

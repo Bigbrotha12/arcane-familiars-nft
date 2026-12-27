@@ -4,11 +4,11 @@ exports[`the code of a save > never puts a new thing before an old one, or older
 [
   "cinderKit cometPup rippleDrake fernhop zephyrPip honeyguard driftshell geodig pingwing foxfire basaltusk kettletoad glinthare hushowl mammoss duskpaw lunadust briarfang quillcoil glyphstone foldwing",
   "meadow caves ember frost forest archive",
-  "freed-meadow freed-caves freed-ember freed-frost freed-forest freed-archive friend-1 friend-9 friend-all bond-5 bond-10 winners-9 winners-all combo-1 combo-all reactions dodge-10 dodge-100 charge-25 charge-all combo-hits clean-island no-faint swift same-element clean-boss starters tame-3 resonance glass sweep ambush spells second-meadow second-caves",
+  "freed-meadow freed-caves freed-ember freed-frost freed-forest freed-archive friend-1 friend-9 friend-all bond-5 bond-10 winners-9 winners-all combo-1 combo-all reactions dodge-10 dodge-100 charge-25 charge-all combo-hits clean-island no-faint swift same-element clean-boss starters tame-3 resonance glass sweep ambush spells second-meadow second-caves second-ember",
   "steam prism solar gale bloom firestorm maelstrom aurora magma crystalBloom",
   "comboHits tame3 cleanIsland cleanBoss noFaint sameElement startersArchive resonance sweep spell:fire spell:water spell:light spell:wind spell:earth",
   "meadow:opening meadow:freed caves:opening caves:freed ember:opening ember:freed frost:opening frost:freed forest:opening forest:freed archive:opening archive:freed second-meadow:opening second-meadow:freed second-caves:opening second-caves:freed second-ember:opening second-ember:freed second-frost:opening second-frost:freed second-forest:opening second-forest:freed second-archive:opening second-archive:freed tip:affinity-meadow tip:affinity-caves tip:affinity-ember tip:affinity-frost tip:affinity-forest tip:affinity-archive ending tip:ability-dots tip:forest-gaze tip:friend-replaced",
-  "sky meadow caves ember frost forest archive second-meadow second-caves",
+  "sky meadow caves ember frost forest archive second-meadow second-caves second-ember",
   "dodges charged reactions ambushes glass",
 ]
 `;

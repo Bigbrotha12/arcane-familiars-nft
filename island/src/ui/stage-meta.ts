@@ -137,6 +137,16 @@ const STAGE_SUMMARY: Record<string, StageSummaryCopy> = {
     storyLost:
       'The familiars rest around the last glimmer on the stair. The caves will wait for you, and so will the light.',
     emblem: 'light',
+    moreSoon: null,
+  },
+  'second-ember': {
+    kickerWon: 'The tide goes out',
+    kickerLost: 'The lava takes the floor',
+    storyWon:
+      'The lava sinks back into its pools and stays there. The Titan lowers his arms, one after the other, and sits down on the warm stone.',
+    storyLost:
+      'The familiars rest on the stair, above the heat. The lava will fall again, and you know where the stones are.',
+    emblem: 'fire',
     moreSoon: 'The next page of the Second Journey is still drying. More soon.',
   },
 };

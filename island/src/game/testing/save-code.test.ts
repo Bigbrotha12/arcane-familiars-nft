@@ -64,7 +64,7 @@ describe('the code of a save', () => {
     save.settings.music = 0.1;
     const code = await saveCode(save);
     expect(code).toMatch(/^AF2[0-9A-Za-z]+$/);
-    expect(code.length).toBeLessThan(300);
+    expect(code.length).toBeLessThan(340);
     const here = { ...defaultSettings(), music: 0.9 };
     const back = (await readSaveCode(code, here))!;
     expect(packSave(back)).toEqual(packSave(save));

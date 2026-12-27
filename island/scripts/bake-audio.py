@@ -5089,6 +5089,27 @@ def sfx_lightsOut(rng, v):
     return finish_sfx(reverb_mono(y, 0.3, 0.45, 0.6, seed=940 + v), peak_db=-3.2, fade_out=0.08)
 
 
+def sfx_lavaTide(rng, v):
+    """Two slow horn calls out of the ground over a rumble that comes closer."""
+    dur = 2.2
+    n = int(dur * SR)
+    t = tt(n)
+    u = t / dur
+    y = 0.5 * lowpass(white(n, rng), 210) * u ** 1.3 * (1 - u ** 10)
+    y += 0.22 * np.sin(2 * np.pi * (38 * t + 5 * t * t)) * np.sin(np.pi * u) ** 0.8
+    for i, (start, pitch) in enumerate([(0.0, 38), (0.85, 41)]):
+        st = int(start * SR)
+        m = n - st
+        k = tt(m) / 1.15
+        env = np.where(k < 1, np.sin(np.pi * np.clip(k, 0, 1)) ** 0.7, 0)
+        f = freq_of(pitch)
+        ph = 2 * np.pi * f * tt(m) + 0.05 * np.sin(2 * np.pi * 4.6 * tt(m))
+        horn = sum(np.sin(h * ph) / h ** 1.25 for h in range(1, 7))
+        y[st:] += 0.34 * lowpass(horn, 700 + 220 * i) * env
+    add_crackles(y, rng, 20, 450, 1900, dur_range=(0.003, 0.01), gain=0.16, span=(0.35, 0.95))
+    return finish_sfx(reverb_mono(np.tanh(y * 1.1), 0.24, 0.4, 0.7, seed=950 + v), peak_db=-2.6, fade_out=0.08)
+
+
 def sfx_crystalChime(rng, v):
     dur = 0.62
     n = int(dur * SR)
@@ -5950,7 +5971,7 @@ SFX_FUNCS = {
     "chargeUp": sfx_chargeUp, "chargeReady": sfx_chargeReady,
     "firestorm": sfx_firestorm, "maelstrom": sfx_maelstrom, "aurora": sfx_aurora,
     "magmaBurst": sfx_magmaBurst, "crystalBloom": sfx_crystalBloom, "blightBurn": sfx_blightBurn,
-    "lightsOut": sfx_lightsOut,
+    "lightsOut": sfx_lightsOut, "lavaTide": sfx_lavaTide,
 }
 
 SFX_VARIANTS = {
@@ -5975,7 +5996,7 @@ SFX_VARIANTS = {
     "tideRise": 2, "paperFold": 2, "tabletStamp": 2, "guardianAnswer": 1,
     "chargeUp": 1, "chargeReady": 2,
     "firestorm": 2, "maelstrom": 2, "aurora": 2, "magmaBurst": 2, "crystalBloom": 2, "blightBurn": 2,
-    "lightsOut": 1,
+    "lightsOut": 1, "lavaTide": 1,
 }
 
 SFX_DURATIONS = {
@@ -5987,7 +6008,7 @@ SFX_DURATIONS = {
     "tideBell": 1.6, "tideRise": 1.4, "paperFold": 0.4, "tabletStamp": 0.5, "guardianAnswer": 1.4,
     "chargeUp": 0.8, "chargeReady": 0.45,
     "firestorm": 1.75, "maelstrom": 1.86, "aurora": 2.48, "magmaBurst": 1.65, "crystalBloom": 1.93,
-    "blightBurn": 1.53, "lightsOut": 1.86,
+    "blightBurn": 1.53, "lightsOut": 1.86, "lavaTide": 2.8,
 }
 
 

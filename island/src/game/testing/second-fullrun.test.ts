@@ -6,6 +6,7 @@ import { createInputFrame } from '../entities.ts';
 import { RunFlow } from '../run.ts';
 import { getBlightRule } from '../second/blight-rule.ts';
 import { getDarkRule } from '../second/dark-rule.ts';
+import { getTideRule } from '../second/tide-rule.ts';
 import { secondStage } from '../stages/index.ts';
 import { HERO_ORDER } from '../tuning.ts';
 import {
@@ -35,6 +36,9 @@ interface Shares {
   lit: number;
   foes: number;
   darkFoes: number;
+  tides: number;
+  tideUp: number;
+  inTide: number;
 }
 
 async function runOne(stage: StageId, seed: number, team: PlayableId[], bonds: Bonds, shares: Shares) {
@@ -79,9 +83,17 @@ async function runOne(stage: StageId, seed: number, team: PlayableId[], bonds: B
       shares.foes += enemies.length;
       shares.darkFoes += enemies.filter((e) => dark.isDark(e.x, e.z)).length;
     }
+    const tide = i % 30 === 0 && run.game && run.game.islet > 0 ? getTideRule(run.game) : null;
+    if (tide && run.game!.enemies.length > 0) {
+      const hero = run.game!.activeHero();
+      shares.ticks++;
+      if (tide.tide.level > 0) shares.tideUp++;
+      if (tide.floodedAt(hero.x, hero.z)) shares.inTide++;
+    }
     const flow = run.mode === 'transition' || run.mode === 'ending' || run.mode === 'summary';
     if (flow || i % 30 === 0) for (let k = 0; k < (flow ? 24 : 1); k++) await Promise.resolve();
   }
+  shares.tides += (run.game && getTideRule(run.game)?.tides) || 0;
   const { metrics } = run;
   const g = run.game!;
   const at = `${run.mode} on island ${g.islet}, ${g.director.state}, hero at ${g.activeHero().x.toFixed(1)}, ${g.activeHero().z.toFixed(1)}, foes ${g.enemies.map((e) => `${e.wild} ${e.state} ${e.x.toFixed(1)}, ${e.z.toFixed(1)}`).join('; ')}`;
@@ -98,10 +110,20 @@ async function runOne(stage: StageId, seed: number, team: PlayableId[], bonds: B
   return out;
 }
 
-test.each(['meadow', 'caves'] as const)(
+test.each(['meadow', 'caves', 'ember'] as const)(
   'a level 5 team can win the second %s, but not every time',
   async (stage) => {
-    const shares: Shares = { ticks: 0, inBlight: 0, covered: 0, lit: 0, foes: 0, darkFoes: 0 };
+    const shares: Shares = {
+      ticks: 0,
+      inBlight: 0,
+      covered: 0,
+      lit: 0,
+      foes: 0,
+      darkFoes: 0,
+      tides: 0,
+      tideUp: 0,
+      inTide: 0,
+    };
     const taken: Record<string, number> = {};
     const lost: Record<number, number> = {};
     const wins: Awaited<ReturnType<typeof runOne>>[] = [];
@@ -120,7 +142,9 @@ test.each(['meadow', 'caves'] as const)(
     const rule =
       stage === 'meadow'
         ? `in blight ${pct(shares.inBlight, shares.ticks)} of the fights, blighted ${pct(shares.covered, shares.ticks)} of the ground`
-        : `${(shares.lit / shares.ticks).toFixed(1)} crystals lit, ${pct(shares.darkFoes, shares.foes)} of the foes in the dark`;
+        : stage === 'ember'
+          ? `${(shares.tides / SEEDS).toFixed(1)} tides a run, up ${pct(shares.tideUp, shares.ticks)} of the fights, hero in it ${pct(shares.inTide, shares.ticks)}`
+          : `${(shares.lit / shares.ticks).toFixed(1)} crystals lit, ${pct(shares.darkFoes, shares.foes)} of the foes in the dark`;
     writeSync(
       1,
       `${secondStage(stage)!.name} ${TEAM.join('+')}: ${wins.length}/${SEEDS} won in ${mid(wins.map((r) => r.summary!.seconds))}s, boss ${mid(wins.map((r) => r.boss)).toFixed(0)}s,` +

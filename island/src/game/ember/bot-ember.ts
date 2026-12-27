@@ -9,6 +9,7 @@ import type { PoolView } from './shared.ts';
 import { getEmberRule } from './shared.ts';
 import { TITAN_TUNING } from './tuning-enemies.ts';
 import { RULE_TUNING } from './tuning-rule.ts';
+import { tideCallPool } from '../second/bot-tide.ts';
 import { titanStateOf } from './titan.ts';
 import type { EmberThreatOut } from './bot-kits.ts';
 
@@ -827,6 +828,19 @@ export function emberUpdatePlan(
         return;
       }
     }
+  }
+
+  const callPool = tideCallPool(game, hero);
+  if (
+    callPool >= 0 &&
+    boss &&
+    noticesDrink(mem, boss.attackSeq) &&
+    reacted(mem, game, 4_000_000_000 + boss.attackSeq)
+  ) {
+    assignPoolTask(game, hero, callPool, 'titan', 'harden', canCastCombat);
+    if (chooseSlot !== 0) emberPlan.castSlot = chooseSlot;
+    if (swapChoice >= 0) emberPlan.swapHero = swapChoice;
+    return;
   }
 
   pickArenaPool(game, hero, mem, titanMode ? titanPool : -1, canCastCombat);

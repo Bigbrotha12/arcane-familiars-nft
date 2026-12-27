@@ -153,7 +153,7 @@ export interface WorldView {
   setDawn?(amount: number): void;
   /** Blight on the move over one islet, called again whenever it changed; null lets it fade away. Only the meadow has it. */
   setBlight?(field: BlightView | null): void;
-  /** 0 = day, 1 = moonlit night in the meadow, no light of its own in the caves. */
+  /** 0 = day, 1 = moonlit night in the meadow, no light of its own in the caves, raised stones in the hollow. */
   setNight?(amount: number): void;
   update(dt: number, focus: Vector3): void;
 }
@@ -256,6 +256,8 @@ export type Mood =
   | 'cavesDarkBoss'
   | 'ember'
   | 'emberBoss'
+  | 'emberTide'
+  | 'emberTideBoss'
   | 'frost'
   | 'frostBoss'
   | 'forest'
@@ -369,7 +371,8 @@ export type SfxName =
   | 'magmaBurst'
   | 'crystalBloom'
   | 'blightBurn' // a combo clears blighted ground
-  | 'lightsOut'; // the Warden puts the crystals out
+  | 'lightsOut' // the Warden puts the crystals out
+  | 'lavaTide'; // the lava is about to rise
 export type MusicState = 'title' | 'explore' | 'battle' | 'boss' | 'victory' | 'defeat' | 'ending' | 'none';
 
 /** Explore, battle and boss tracks plus ambience of one stage. */

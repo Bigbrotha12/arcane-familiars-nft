@@ -9,6 +9,7 @@ import { approachAngle, dist, mulberry32, yawFromDir } from '../util.ts';
 import type { Rng } from '../util.ts';
 import { cancelEnemyAttack, damageEnemy, damageHero, releaseToken, sfx, showDamageNumber } from '../combat.ts';
 import { TITAN_TUNING } from './tuning-enemies.ts';
+import { SECOND_TITAN } from '../second/tuning.ts';
 import { getEmberRule, onBurst, startBossSurges, stopBossSurges } from './shared.ts';
 
 export interface TitanAliveState {
@@ -56,6 +57,10 @@ export interface TitanAliveState {
   smokeT: number;
   burstCd: number;
   unsubBurst: (() => void) | null;
+  /** Second journey: attacks since he last called the tide, and the glass made before this call. */
+  sinceCall: number;
+  glassBefore: number;
+  strength: number;
 }
 
 export interface TitanBoss extends BossState {
@@ -87,7 +92,7 @@ function tf(b: BossState): number {
 }
 
 function damageMul(b: BossState): number {
-  return b.phase === 3 ? TITAN_TUNING.phase3DamageFactor : 1;
+  return (b.phase === 3 ? TITAN_TUNING.phase3DamageFactor : 1) * (stateOf(b)?.strength ?? 1);
 }
 
 function timeOf(b: BossState, base: number): number {
@@ -283,6 +288,9 @@ function createTitanBossState(game: Game, x: number, z: number): BossState {
     smokeT: 0,
     burstCd: 0,
     unsubBurst: null,
+    sinceCall: 0,
+    glassBefore: 0,
+    strength: 1,
   };
   titanStates.set(b, st);
   const burstRadius = T.drink.burstRadius;
@@ -464,6 +472,55 @@ function startCoals(game: Game, b: BossState, st: TitanAliveState, sizeMul: numb
   }
   setAnim(b.anim, 'cast', b.attackDur);
   sfx(game, 'bossRoar', b.x, b.z, 0.55, 1.25);
+}
+
+interface TideCaller {
+  arenaGlassed: number;
+  mayCallTide(game: Game): boolean;
+  warnTide(game: Game, seconds: number): void;
+  callTide(game: Game): void;
+  breakTide(game: Game): void;
+}
+
+/** The rule of the second journey, where he can call the lava. */
+function tideOf(game: Game): TideCaller | null {
+  const rule = game.rule as Partial<TideCaller> | null;
+  return rule?.callTide ? (rule as TideCaller) : null;
+}
+
+function startTideCall(game: Game, b: BossState, st: TitanAliveState, tide: TideCaller): void {
+  clearTelegraphs(b, st);
+  b.attackT = 0;
+  b.attackSeq++;
+  b.attackCount++;
+  b.attackKind = 'tideCall';
+  b.lastAttack = 'tideCall';
+  b.attackDone = false;
+  b.state = 'telegraph';
+  b.attackDur = SECOND_TITAN.call.telegraph;
+  st.sinceCall = 0;
+  st.glassBefore = tide.arenaGlassed;
+  tide.warnTide(game, b.attackDur);
+  setAnim(b.anim, 'cast', b.attackDur);
+  sfx(game, 'bossRoar', b.x, b.z, 0.7, 0.8);
+}
+
+/** A pool turned to glass while he called: the lava does not come and he loses his balance. */
+function breakTideCall(game: Game, b: BossState, st: TitanAliveState, tide: TideCaller): void {
+  const { brokenStun } = SECOND_TITAN.call;
+  tide.breakTide(game);
+  releaseToken(game, b);
+  b.state = 'stunned';
+  b.stunT = brokenStun;
+  b.stunnedFromWall = false;
+  b.attackKind = null;
+  st.doorOpen = 1;
+  setAnim(b.anim, 'stun', brokenStun);
+  const py = game.world.heightAt(b.x, b.z);
+  game.vfx.burst('lightBurst', { x: b.x, y: py + 2.6, z: b.z } as never, { radius: 3.4, color: 0xbff8ff });
+  showDamageNumber(game, new Vector3(b.x, py + 4.2, b.z), 'TIDE BROKEN', 'crit');
+  sfx(game, 'critHit', b.x, b.z, 0.9, 0.75);
+  game.shake(0.35);
 }
 
 function beginAttack(game: Game, b: BossState, st: TitanAliveState, kind: string): void {
@@ -985,6 +1042,22 @@ function updateTitanBoss(game: Game, b: BossState, dt: number): void {
 
   if (b.state === 'telegraph') {
     b.attackT += dt;
+    const tide = b.attackKind === 'tideCall' ? tideOf(game) : null;
+    if (tide) {
+      moveBossNoop(game, b, dt);
+      if (tide.arenaGlassed > st.glassBefore) breakTideCall(game, b, st, tide);
+      else if (b.attackT >= b.attackDur) {
+        tide.callTide(game);
+        game.shake(0.4);
+        b.state = 'recovery';
+        b.stateT = SECOND_TITAN.call.recovery * tf(b);
+        b.attackKind = null;
+        b.anim.name = null;
+        b.anim.seq++;
+      }
+      tb.heat01 = b.state === 'telegraph' ? b.attackT / b.attackDur : st.heat;
+      return;
+    }
     const prog = Math.min(1, b.attackT / b.attackDur);
     if (b.attackKind === 'coals') {
       for (let i = 0; i < st.coalViews.length; i++) st.coalViews[i]?.setProgress(prog);
@@ -1023,7 +1096,11 @@ function updateTitanBoss(game: Game, b: BossState, dt: number): void {
         return;
       }
     }
-    if (wantsDrink) {
+    const tide = tideOf(game);
+    if (tide) st.sinceCall++;
+    if (tide && st.sinceCall > SECOND_TITAN.call.every && tide.mayCallTide(game)) {
+      startTideCall(game, b, st, tide);
+    } else if (wantsDrink) {
       const idx = nearestLavaIndex(game, b.x, b.z);
       if (idx < 0) {
         st.drinkTimer = drinkInterval(b);
@@ -1145,5 +1222,16 @@ export const EMBER_TITAN: BossDef = {
   },
   dispose(game: Game): void {
     disposeEmberTitan(game);
+  },
+};
+
+export const SECOND_EMBER_TITAN: BossDef = {
+  ...EMBER_TITAN,
+  subtitle: 'He calls the lava out of the ground',
+  create(game, x, z) {
+    const b = createTitanBossState(game, x, z);
+    b.maxHp = b.hp = Math.round(b.maxHp * SECOND_TITAN.hpMul);
+    stateOf(b)!.strength = SECOND_TITAN.damageMul;
+    return b;
   },
 };
