@@ -65,6 +65,8 @@ describe('charged attacks', () => {
     step(h.game, 2);
     expect(charged(h)).toBe(dealt);
     expect(h.game.blows).toHaveLength(0);
+    // The badges count these.
+    expect(h.game.events.filter((e) => e.type === 'charged')).toEqual([{ type: 'charged', heroId: id }]);
   });
 
   it.each(CHARGERS)('%s gets nothing for letting go early', (id) => {
