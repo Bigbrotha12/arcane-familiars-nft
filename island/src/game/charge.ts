@@ -1,10 +1,12 @@
 import { dropCharge, leaveAttack, strikeLanded } from './attack-chain.ts';
 import { RELEASES } from './charged-attacks.ts';
+import { SECOND_RELEASES } from './second-attacks.ts';
+import { SECOND_CHARGED } from './second-charged.ts';
 import { sfx } from './combat.ts';
 import type { HeroState, InputFrame } from './entities.ts';
 import { setAnim } from './entities.ts';
 import type { Game } from './sim.ts';
-import { PLAYABLES, TUNING } from './tuning.ts';
+import { TUNING } from './tuning.ts';
 import type { ChargedAttack } from './tuning.ts';
 import { yawFromDir } from './util.ts';
 
@@ -19,7 +21,7 @@ export function chargeMayStart(game: Game, hero: HeroState, frame: InputFrame): 
 }
 
 export function startCharge(game: Game, hero: HeroState): void {
-  const def = PLAYABLES[hero.id].charged;
+  const def = hero.chargedAttack;
   leaveAttack(hero);
   hero.charging = true;
   hero.charged = false;
@@ -94,5 +96,5 @@ export function releaseCharge(
   hero.yaw = yawFromDir(dirX, dirZ);
   hero.restT = C.rest;
   game.events.push({ type: 'charged', heroId: hero.id });
-  RELEASES[hero.id](game, hero, def, target, ahead);
+  (def === SECOND_CHARGED[hero.id] ? SECOND_RELEASES : RELEASES)[hero.id](game, hero, def, target, ahead);
 }

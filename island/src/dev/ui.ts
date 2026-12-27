@@ -85,13 +85,13 @@ function parseUnlocked(value: string | null): WildId[] {
   return parseWildList(value);
 }
 
-/** `?bonds=cinderKit:350:2.0.0.0,fernhop:1700` sets XP and placed points (attack.defense.speed.arcane). */
+/** `?bonds=cinderKit:350:2.0.0.0,fernhop:1700` sets XP and placed points (attack.defense.speed.arcane); a third part `:2` picks the second charged attack. */
 function parseBondParam(value: string | null): Bonds {
   const raw = (value ?? '').split(',').map((item) => {
-    const [id = '', xp, placed = ''] = item.split(':');
+    const [id = '', xp, placed = '', way] = item.split(':');
     const points = noPoints();
     placed.split('.').forEach((n, i) => (points[BOND_STATS[i] ?? 'attack'] = Number(n)));
-    return [id, { xp: Number(xp), points }];
+    return [id, { xp: Number(xp), points, second: way === '2' }];
   });
   return parseBonds(Object.fromEntries(raw));
 }

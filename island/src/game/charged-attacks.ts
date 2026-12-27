@@ -1,322 +1,41 @@
-import type { Element, PlayableId, ProjectileView, TelegraphView, VfxName } from '../core/contracts.ts';
-import { cancelEnemyAttack, damageEnemy, sfx, staggerEnemy } from './combat.ts';
-import type { EnemyState, HeroState } from './entities.ts';
+import type { PlayableId } from '../core/contracts.ts';
+import {
+  addBlow,
+  ahead,
+  burst,
+  circle,
+  eruptions,
+  fan,
+  from,
+  landing,
+  lane,
+  leapTo,
+  lob,
+  shadowOf,
+  slow,
+  strike,
+  strikeCircle,
+  strikeProps,
+  wet,
+} from './blows.ts';
+import type { Release, Spot, Target } from './blows.ts';
+import { sfx, staggerEnemy } from './combat.ts';
+import type { HeroState } from './entities.ts';
 import { setAnim } from './entities.ts';
 import type { Game } from './sim.ts';
-import { leapLanding } from './targeting.ts';
-import { CHARGED, PLAYABLES, TUNING } from './tuning.ts';
+import { CHARGED, TUNING } from './tuning.ts';
 import type { ChargedAttack } from './tuning.ts';
-import { angleDiff, clamp, lerp, yawFromDir } from './util.ts';
+import { lerp, yawFromDir } from './util.ts';
 
 const C = TUNING.charge;
 
-export type Spot = { x: number; z: number };
-type Target = (Spot & { radius: number }) | null;
-
-/** What a flying blow looks like: a glowing shot, or one of the things `view/charged-kits.ts` draws. */
-export type BlowLook = 'shot' | 'boulder' | 'moon' | 'blade';
-
-/** The part of a charged attack that is still to come: it lands after a delay or strikes along its way. */
-export interface Blow {
-  heroId: PlayableId;
-  element: Element;
-  castId: number;
-  t: number;
-  dur: number;
-  x: number;
-  z: number;
-  /** Above the ground. */
-  y: number;
-  look: BlowLook | null;
-  size: number;
-  view: ProjectileView | null;
-  /** On the ground where it will land; fills up on the way. */
-  mark: TelegraphView | null;
-  step?: (blow: Blow, dt: number) => void;
-  land?: (blow: Blow) => void;
-}
-
-interface Strike {
-  x: number;
-  z: number;
-  castId: number;
-  element: Element;
-  damage: number;
-  knockback: number;
-  covers: (dx: number, dz: number, radius: number) => boolean;
-  /** Direction of the push; away from the centre without one. */
-  push?: Spot;
-  /** Metres towards the centre in place of a push, never past it. */
-  pull?: number;
-  /** Struck already; whoever is struck now joins them. */
-  struck?: Set<number>;
-  stagger?: number;
-  after?: (e: EnemyState) => void;
-}
-
-function strike(game: Game, s: Strike): void {
-  for (const e of game.enemies.slice()) {
-    if (e.state === 'dead' || e.state === 'purified' || e.graceT > 0 || s.struck?.has(e.id)) continue;
-    const dx = e.x - s.x;
-    const dz = e.z - s.z;
-    if (!s.covers(dx, dz, e.radius)) continue;
-    s.struck?.add(e.id);
-    const l = Math.hypot(dx, dz) || 1;
-    const dir = s.push ?? { x: dx / l, z: dz / l };
-    damageEnemy(game, e, s.damage, s.element, 'charged', {
-      heroHit: true,
-      heavy: true,
-      ability: false,
-      castId: s.castId,
-      knockback: s.pull ? 0 : s.knockback,
-      dirX: dir.x,
-      dirZ: dir.z,
-    });
-    if (e.hp <= 0) continue;
-    if (s.pull && !e.isBoss && !e.carryImmune && e.state !== 'frozen') {
-      const by = Math.min(s.pull, Math.max(0, l - e.radius - 1)) / TUNING.impact.knockbackTau;
-      e.vx -= (dx / l) * by;
-      e.vz -= (dz / l) * by;
-    }
-    // Guardians are not thrown off their attack: without a cooldown that would hold them for good.
-    if (!e.isBoss && !e.wavering) {
-      cancelEnemyAttack(game, e);
-      staggerEnemy(game, e, s.stagger ?? C.stagger);
-    }
-    s.after?.(e);
-  }
-}
-
-const circle =
-  (r: number) =>
-  (dx: number, dz: number, radius: number): boolean =>
-    Math.hypot(dx, dz) <= r + radius;
-
-const lane =
-  (dir: Spot, length: number, half: number) =>
-  (dx: number, dz: number, r: number): boolean => {
-    const along = dx * dir.x + dz * dir.z;
-    return along >= -r && along <= length + r && Math.abs(dx * dir.z - dz * dir.x) <= half + r;
-  };
-
-const fan =
-  (yaw: number, reach: number, half: number, body: number) =>
-  (dx: number, dz: number, r: number): boolean => {
-    const d = Math.hypot(dx, dz);
-    if (d > reach + r) return false;
-    return d <= r + body + 0.3 || Math.abs(angleDiff(yaw, Math.atan2(dx, dz))) <= half;
-  };
-
-/** Strikes crystals and whatever else the stage has standing around. */
-function strikeProps(game: Game, castId: number, x: number, z: number, radius: number, damage: number, dir?: Spot) {
-  game.damageCrystalsAt(x, z, radius, damage, {
-    heroHit: true,
-    heavy: true,
-    ability: false,
-    dirX: dir?.x ?? 0,
-    dirZ: dir?.z ?? 0,
-    castId,
-  });
-}
-
-/** A circle that strikes everything in it once, with the props inside. */
-function strikeCircle(
-  game: Game,
-  blow: Pick<Strike, 'x' | 'z' | 'castId' | 'element' | 'damage' | 'knockback'> &
-    Partial<Pick<Strike, 'push' | 'struck' | 'stagger' | 'after' | 'pull'>>,
-  radius: number
-): void {
-  strikeProps(game, blow.castId, blow.x, blow.z, radius, blow.damage, blow.push);
-  strike(game, { ...blow, covers: circle(radius) });
-}
-
-function slow(factor: number, seconds: number): (e: EnemyState) => void {
-  return (e) => {
-    e.slowFactor = e.slowT > 0 ? Math.min(e.slowFactor, factor) : factor;
-    e.slowT = Math.max(e.slowT, seconds);
-  };
-}
-
-function burst(
-  game: Game,
-  name: VfxName,
-  x: number,
-  z: number,
-  y: number,
-  options: Parameters<Game['vfx']['burst']>[2]
-) {
-  game.vfx.burst(name, game.tmpVec.set(x, game.world.heightAt(x, z) + y, z), options);
-}
-
-const ahead = (hero: Spot & { yaw: number }, away: number, turn = 0): Spot => ({
-  x: hero.x + Math.sin(hero.yaw + turn) * away,
-  z: hero.z + Math.cos(hero.yaw + turn) * away,
-});
-
-// ---------------------------------------------------------------- blows still to come
-
-function addBlow(
-  game: Game,
-  hero: HeroState,
-  at: Spot,
-  dur: number,
-  rest: Partial<Pick<Blow, 'look' | 'size' | 'y' | 'mark' | 'step' | 'land'>>
-): Blow {
-  const blow: Blow = {
-    heroId: hero.id,
-    element: hero.element,
-    castId: hero.attackCastId,
-    t: 0,
-    dur,
-    x: at.x,
-    z: at.z,
-    y: 0.9,
-    look: null,
-    size: 1,
-    view: null,
-    mark: null,
-    ...rest,
-  };
-  if (blow.look === 'shot') blow.view = game.vfx.projectile(blow.element, blow.size);
-  showBlow(game, blow);
-  game.blows.push(blow);
-  return blow;
-}
-
-function showBlow(game: Game, blow: Blow): void {
-  blow.view?.setPosition(blow.x, game.world.heightAt(blow.x, blow.z) + blow.y, blow.z);
-  blow.mark?.setProgress(blow.dur > 0 ? blow.t / blow.dur : 1);
-}
-
-function hideBlow(blow: Blow): void {
-  blow.view?.destroy(false);
-  blow.mark?.destroy();
-}
-
-export function updateBlows(game: Game, dt: number): void {
-  for (let i = game.blows.length - 1; i >= 0; i--) {
-    const blow = game.blows[i]!;
-    blow.t = Math.min(blow.dur, blow.t + dt);
-    blow.step?.(blow, dt);
-    showBlow(game, blow);
-    if (blow.t < blow.dur - 1e-9) continue;
-    game.blows.splice(i, 1);
-    hideBlow(blow);
-    blow.land?.(blow);
-  }
-}
-
-export function clearBlows(game: Game): void {
-  for (const blow of game.blows) hideBlow(blow);
-  game.blows.length = 0;
-}
-
-/** Something thrown in an arc from the familiar to a spot. */
-function lob(
-  game: Game,
-  hero: HeroState,
-  to: Spot,
-  cfg: { flight: number; height: number },
-  look: BlowLook,
-  size: number,
-  mark: TelegraphView,
-  land: (blow: Blow) => void
-): void {
-  const from = ahead(hero, 0.6);
-  addBlow(game, hero, from, cfg.flight, {
-    look,
-    size,
-    mark,
-    y: 1.2,
-    step: (b) => {
-      const k = b.t / b.dur;
-      b.x = lerp(from.x, to.x, k);
-      b.z = lerp(from.z, to.z, k);
-      b.y = 1.2 * (1 - k) + 0.4 * k + Math.sin(k * Math.PI) * cfg.height;
-    },
-    land,
-  });
-}
-
-/** Where a throw or a leap comes down: on the target, or as far ahead as the cursor points. */
-function landing(game: Game, hero: HeroState, reach: number, target: Target, off: number): Spot {
-  const to = leapLanding(hero.x, hero.z, reach, target, hero.yaw, clamp(off, 0.6, reach));
-  game.moveEntity(hero.x, hero.z, to.x - hero.x, to.z - hero.z, hero.radius);
-  return { x: game.moveResX, z: game.moveResZ };
-}
-
-function shadowOf(game: Game, at: Spot, radius: number, element: Element) {
-  return game.vfx.telegraph({ kind: 'circle', x: at.x, z: at.z, radius }, false, game.elementColor(element));
-}
-
-// ---------------------------------------------------------------- leaps
-
-function leapTo(game: Game, hero: HeroState, to: Spot, seconds: number): void {
-  hero.leapKind = 'charged';
-  hero.leapT = 0;
-  hero.leapDur = seconds;
-  hero.leapStartX = hero.x;
-  hero.leapStartZ = hero.z;
-  hero.leapTargetX = to.x;
-  hero.leapTargetZ = to.z;
-  hero.vx = 0;
-  hero.vz = 0;
-  setAnim(hero.anim, 'leap', seconds);
-  sfx(game, 'swing3', hero.x, hero.z, 0.6);
-  burst(game, 'dust', hero.x, hero.z, 0.15, { radius: 1.1 });
-}
-
-const LANDINGS: Partial<Record<PlayableId, { height: number; land: (game: Game, hero: HeroState) => void }>> = {
-  cinderKit: { height: C.leapHeight, land: landPounce },
-  fernhop: { height: CHARGED.fernhop.height, land: landSkyHop },
-  glinthare: { height: 0.25, land: landGlint },
-};
-
-export function updateChargedLeap(game: Game, hero: HeroState, dt: number): void {
-  const leap = LANDINGS[hero.id];
-  hero.leapT += dt;
-  const k = clamp(hero.leapT / hero.leapDur, 0, 1);
-  hero.x = lerp(hero.leapStartX, hero.leapTargetX, k);
-  hero.z = lerp(hero.leapStartZ, hero.leapTargetZ, k);
-  hero.y = Math.sin(k * Math.PI) * (leap?.height ?? 0);
-  if (k < 1) return;
-  hero.leapDur = 0;
-  hero.leapT = 0;
-  hero.leapKind = null;
-  hero.y = 0;
-  hero.restT = C.rest;
-  if (hero.anim.name === 'leap') {
-    hero.anim.name = null;
-    hero.anim.seq++;
-  }
-  leap?.land(game, hero);
-}
-
-/** The numbers every hit of this familiar's charged attack starts from, at the place it stands. */
-function from(hero: HeroState, def: ChargedAttack, at: Spot = hero) {
-  return {
-    x: at.x,
-    z: at.z,
-    castId: hero.attackCastId,
-    element: hero.element,
-    damage: def.damage,
-    knockback: def.knockback,
-  };
-}
-
-const defOf = (hero: HeroState): ChargedAttack => PLAYABLES[hero.id].charged;
-
-// ---------------------------------------------------------------- one for every familiar
-
-type Release = (game: Game, hero: HeroState, def: ChargedAttack, target: Target, off: number) => void;
-
 function emberPounce(game: Game, hero: HeroState, def: ChargedAttack, target: Target, off: number): void {
-  leapTo(game, hero, landing(game, hero, def.reach, target, off), C.leapTime);
+  leapTo(game, hero, landing(game, hero, def.reach, target, off), C.leapTime, C.leapHeight, landPounce);
   sfx(game, 'fireCast', hero.x, hero.z, 0.9, 0.9);
 }
 
 function landPounce(game: Game, hero: HeroState): void {
-  const def = defOf(hero);
+  const def = hero.chargedAttack;
   const { x, z } = hero;
   burst(game, 'landing', x, z, 0.1, { radius: def.size });
   burst(game, 'fireBurst', x, z, 0.3, { radius: def.size });
@@ -372,20 +91,15 @@ function breakwater(game: Game, hero: HeroState, def: ChargedAttack): void {
   game.shake(0.22);
 }
 
-/** Wets the ground without the stage hearing of it, or a charged attack would harden lava all day. */
-function wet(game: Game, at: Spot, radius: number): void {
-  game.world.soak(at.x, at.z, radius);
-}
-
 function skyHop(game: Game, hero: HeroState, def: ChargedAttack, target: Target, off: number): void {
   const cfg = CHARGED.fernhop;
-  leapTo(game, hero, landing(game, hero, def.reach, target, off), cfg.airtime);
+  leapTo(game, hero, landing(game, hero, def.reach, target, off), cfg.airtime, cfg.height, landSkyHop);
   // Too high up to be hit until it comes down.
   hero.invuln = Math.max(hero.invuln, cfg.airtime);
 }
 
 function landSkyHop(game: Game, hero: HeroState): void {
-  const def = defOf(hero);
+  const def = hero.chargedAttack;
   const { x, z } = hero;
   burst(game, 'landing', x, z, 0.1, { radius: def.size });
   burst(game, 'earthBurst', x, z, 0.2, { radius: def.size, color: 0x10b981 });
@@ -454,33 +168,6 @@ function undertow(game: Game, hero: HeroState, def: ChargedAttack): void {
   sfx(game, 'waterBurst', x, z, 0.95, 0.8);
   sfx(game, 'waterCast', x, z, 0.7, 0.75);
   game.shake(0.3);
-}
-
-/** Eruptions that run away from the familiar in one or more rows; each foe is struck by one of them only. */
-function eruptions(
-  game: Game,
-  hero: HeroState,
-  def: ChargedAttack,
-  cfg: { rows: readonly number[]; steps: number; gap: number },
-  erupt: (at: Spot, step: number) => void,
-  more: Partial<Pick<Strike, 'after' | 'stagger'>> = {}
-): void {
-  const struck = new Set<number>();
-  const base = from(hero, def);
-  const stride = (def.reach - def.size) / cfg.steps;
-  for (let i = 1; i <= cfg.steps; i++) {
-    for (const row of i === 1 ? [0] : cfg.rows) {
-      const at = ahead(hero, stride * i, row);
-      const push = { x: Math.sin(hero.yaw + row), z: Math.cos(hero.yaw + row) };
-      addBlow(game, hero, at, i === 1 ? 0 : cfg.gap * (i - 1), {
-        land: () => {
-          if (!game.world.isWalkable(at.x, at.z)) return;
-          erupt(at, i);
-          strikeCircle(game, { ...base, ...at, push, struck, ...more }, def.size);
-        },
-      });
-    }
-  }
 }
 
 function crystalRow(game: Game, hero: HeroState, def: ChargedAttack): void {
@@ -565,7 +252,7 @@ function boulderToss(game: Game, hero: HeroState, def: ChargedAttack, target: Ta
   burst(game, 'earthBurst', hero.x, hero.z, 0.2, { radius: 1.2 });
   sfx(game, 'earthSlam', hero.x, hero.z, 0.6, 1.2);
   const mark = shadowOf(game, to, def.size, hero.element);
-  lob(game, hero, to, CHARGED.basaltusk, 'boulder', CHARGED.basaltusk.radius, mark, () => {
+  lob(game, hero, to, CHARGED.basaltusk, { look: 'boulder', size: CHARGED.basaltusk.radius }, mark, () => {
     burst(game, 'rockfall', to.x, to.z, 0.1, { radius: def.size });
     sfx(game, 'rockfall', to.x, to.z, 0.85);
     game.shake(0.42);
@@ -599,13 +286,13 @@ function glintDash(game: Game, hero: HeroState, def: ChargedAttack, target: Targ
   const far = target
     ? Math.min(def.reach, Math.hypot(target.x - hero.x, target.z - hero.z) + target.radius + cfg.past)
     : def.reach * 0.75;
-  leapTo(game, hero, landing(game, hero, def.reach, null, far), cfg.time);
+  leapTo(game, hero, landing(game, hero, def.reach, null, far), cfg.time, 0.25, landGlint);
   hero.invuln = Math.max(hero.invuln, cfg.time);
   sfx(game, 'lightCast', hero.x, hero.z, 0.9, 1.35);
 }
 
 function landGlint(game: Game, hero: HeroState): void {
-  const def = defOf(hero);
+  const def = hero.chargedAttack;
   const start = { x: hero.leapStartX, z: hero.leapStartZ };
   const length = Math.hypot(hero.x - start.x, hero.z - start.z);
   const dir = { x: hero.attackDirX, z: hero.attackDirZ };

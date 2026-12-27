@@ -1,4 +1,5 @@
 import type { HeroDef } from '../game/tuning.ts';
+import { SECOND, SECOND_CHARGED } from '../game/second-charged.ts';
 import { CHARGED, TUNING } from '../game/tuning.ts';
 import { around, degrees, disc, draw, fact, foe, landsAt, lane, measure, path, percent, say } from './shapes.ts';
 import type { ChargedPage, Diagram, Fact, Mark } from './types.ts';
@@ -20,7 +21,9 @@ function rows(c: HeroDef['charged'], cfg: { rows: readonly number[]; steps: numb
   ).flat();
 }
 
-const ENTRIES: Record<HeroDef['id'], (c: HeroDef['charged']) => Entry> = {
+type Entries = Record<HeroDef['id'], (c: HeroDef['charged']) => Entry>;
+
+const ENTRIES: Entries = {
   cinderKit: (c) => ({
     facts: [
       fact('Leaps', c.reach, 'm', 'at most'),
@@ -293,15 +296,297 @@ const ENTRIES: Record<HeroDef['id'], (c: HeroDef['charged']) => Entry> = {
   }),
 };
 
-export function chargedPage(def: HeroDef): ChargedPage {
-  const c = def.charged;
-  const entry = ENTRIES[def.id](c);
+const S = SECOND;
+const burns = fact('Burning ground', TUNING.surface.fireDps, 'damage', 'a second to enemies in it');
+const shocks = fact('Charged water', TUNING.surface.chargedDps, 'damage', 'a second to enemies in it');
+
+/** Straight ahead, as wide as it says to either side. */
+const line = (c: HeroDef['charged'], text: string, tone: 'strike' | 'push' = 'strike'): Diagram =>
+  draw(
+    text,
+    lane(c.reach, c.size * 2, tone),
+    foe(0.2, c.reach * 0.4),
+    foe(-0.2, c.reach * 0.8),
+    measure(-c.size - 0.6, 0, -c.size - 0.6, c.reach)
+  );
+
+const SECOND_ENTRIES: Entries = {
+  cinderKit: (c) => ({
+    facts: [
+      fact('Reach', c.reach, 'm'),
+      fact('Each burst', c.damage / S.cinderKit.beats, 'damage'),
+      fact('Bursts', S.cinderKit.beats, 'count'),
+      burns,
+    ],
+    diagram: draw(
+      `Fire ${say(c.reach)} m deep, in an arc ${degrees(c.size) * 2} degrees wide that moves along with you.`,
+      { t: 'sector', r: c.reach, half: c.size, dir: 0, tone: 'strike' },
+      foe(0.4, 3),
+      measure(0, 0, Math.sin(c.size) * c.reach, Math.cos(c.size) * c.reach)
+    ),
+  }),
+  cometPup: (c) => ({
+    facts: [
+      fact('Reach', c.reach, 'm'),
+      fact('Stars', S.cometPup.stars, 'count', 'all on the same foe if it is alone'),
+      fact('Each star', c.damage / S.cometPup.stars, 'damage'),
+      shocks,
+    ],
+    diagram: draw(
+      `The stars fall on the foes within ${say(c.reach)} m, wherever they stand.`,
+      { t: 'disc', x: 0, z: 0, r: c.reach, tone: 'linger', dashed: true },
+      measure(0, 0, c.reach, 0),
+      ...[
+        [-2.4, 2.6],
+        [1.8, 4.2],
+        [3.4, -2],
+      ].flatMap(([x, z]) => [disc(x!, z!, c.size, 'strike'), foe(x!, z!)])
+    ),
+  }),
+  rippleDrake: (c) => ({
+    facts: [
+      fact('Reach', c.reach, 'm'),
+      fact('Radius', c.size, 'm'),
+      fact('Rises after', S.rippleDrake.rise, 's'),
+      fact('Dazes', S.rippleDrake.stun, 's'),
+    ],
+    diagram: landsAt(
+      c.reach,
+      c.size,
+      'strike',
+      `Comes up as far as ${say(c.reach)} m away and hits everything within ${say(c.size)} m.`
+    ),
+  }),
+  fernhop: (c) => ({
+    facts: [
+      fact('Radius', c.size, 'm'),
+      fact('Heals', S.fernhop.heal, 'health', `for each foe, for up to ${say(S.fernhop.most)} foes`),
+    ],
+    diagram: around(c.size, 'help', `The clover covers ${say(c.size)} m to all sides.`, foe(-1.5, 1.7), foe(1.6, -1.4)),
+  }),
+  zephyrPip: (c) => ({
+    facts: [
+      fact('Reach', c.reach, 'm'),
+      fact('Throws back', c.knockback, 'm', 'light enemies'),
+      fact('Carries you', S.zephyrPip.back, 'm', 'backwards, out of reach on the way'),
+    ],
+    diagram: draw(
+      `A gust ${say(c.reach)} m deep, in an arc ${degrees(c.size) * 2} degrees wide, and a hop back.`,
+      { t: 'sector', r: c.reach, half: c.size, dir: 0, tone: 'push' },
+      path([0, -0.6], [0, -S.zephyrPip.back]),
+      foe(0.4, 2.4),
+      measure(0, 0, Math.sin(c.size) * c.reach, Math.cos(c.size) * c.reach)
+    ),
+  }),
+  honeyguard: (c) => ({
+    facts: [fact('Reach', c.reach, 'm'), fact('Radius', c.size, 'm'), slows(S.honeyguard.slow, S.honeyguard.slowTime)],
+    diagram: landsAt(
+      c.reach,
+      c.size,
+      'strike',
+      `Flies up to ${say(c.reach)} m and covers everything within ${say(c.size)} m in honey.`
+    ),
+  }),
+  driftshell: (c) => ({
+    facts: [
+      fact('Reach', c.reach, 'm'),
+      fact('Radius', c.size, 'm'),
+      fact('Dazes', S.driftshell.stun, 's', 'guardians never'),
+    ],
+    diagram: landsAt(
+      c.reach,
+      c.size,
+      'strike',
+      `Drifts up to ${say(c.reach)} m and bursts over everyone within ${say(c.size)} m.`
+    ),
+  }),
+  geodig: (c) => ({
+    facts: [fact('Radius', c.size, 'm'), fact('Throws back', c.knockback, 'm', 'light enemies'), shocks],
+    diagram: around(
+      c.size,
+      'push',
+      `The crystals reach ${say(c.size)} m to all sides.`,
+      foe(-1.6, 1.6),
+      path([-2, 2], [-3.1, 3.1])
+    ),
+  }),
+  pingwing: (c) => ({
+    facts: [fact('Reach', c.reach, 'm'), fact('Dazes', S.pingwing.stun, 's', 'guardians never')],
+    diagram: line(c, `A note ${say(c.reach)} m long and ${say(c.size * 2)} m wide that goes through everyone.`),
+  }),
+  foxfire: (c) => ({
+    facts: [
+      fact('Wisps', S.foxfire.wisps, 'count', 'each burns a foe once'),
+      fact('Each wisp', c.damage / S.foxfire.wisps, 'damage'),
+      fact('They last', S.foxfire.time, 's'),
+    ],
+    diagram: draw(
+      `They circle ${say(S.foxfire.orbit)} m away from you and reach ${say(c.reach)} m.`,
+      disc(0, 0, c.reach, 'strike'),
+      ...[0, 1, 2].map((i) =>
+        disc(
+          Math.sin((i * Math.PI * 2) / 3) * S.foxfire.orbit,
+          Math.cos((i * Math.PI * 2) / 3) * S.foxfire.orbit,
+          0.4,
+          'strike'
+        )
+      ),
+      foe(-1.9, 1.1),
+      measure(0, 0, c.reach, 0)
+    ),
+  }),
+  basaltusk: (c) => ({
+    facts: [fact('Reach', c.reach, 'm'), fact('Throws back', c.knockback, 'm', 'light enemies')],
+    diagram: draw(
+      `A half circle of basalt, up to ${say(c.reach)} m away. Each foe is hit once.`,
+      ...rows(c, S.basaltusk),
+      foe(1.2, 1.8),
+      foe(-1.6, 1.9),
+      measure(0, 0, 0, c.reach)
+    ),
+  }),
+  kettletoad: (c) => ({
+    facts: [fact('Reach', c.reach, 'm'), fact('Radius', c.size, 'm')],
+    diagram: landsAt(
+      c.reach,
+      c.size,
+      'strike',
+      `Flies up to ${say(c.reach)} m, over whoever is in between, and scalds ${say(c.size)} m around where it lands.`
+    ),
+  }),
+  glinthare: (c) => ({
+    facts: [
+      fact('Reach', c.reach, 'm'),
+      fact('Splinters', S.glinthare.count, 'count'),
+      fact('Each', c.damage / S.glinthare.count, 'damage'),
+    ],
+    diagram: draw(
+      `Five splinters in a fan ${degrees(S.glinthare.spread) * 2} degrees wide.`,
+      ...[-1, -0.5, 0, 0.5, 1].map((k) => {
+        const a = k * S.glinthare.spread;
+        return path([Math.sin(a) * 0.7, Math.cos(a) * 0.7], [Math.sin(a) * c.reach, Math.cos(a) * c.reach]);
+      }),
+      foe(0, 2),
+      foe(1.2, 5.2),
+      measure(-2.6, 0, -2.6, c.reach)
+    ),
+  }),
+  hushowl: (c) => ({
+    facts: [
+      fact('Radius', c.size, 'm'),
+      fact('Throws back', c.knockback, 'm', 'light enemies'),
+      slows(S.hushowl.slow, S.hushowl.slowTime),
+    ],
+    diagram: around(
+      c.size,
+      'push',
+      `The gust covers ${say(c.size)} m to all sides.`,
+      foe(-1.6, 1.8),
+      path([-2, 2.2], [-3.3, 3.7])
+    ),
+  }),
+  mammoss: (c) => ({
+    facts: [
+      fact('Reach', c.reach, 'm'),
+      fact('Throws back', c.knockback, 'm', 'light enemies'),
+      fact('Dazes', S.mammoss.stun, 's', 'guardians never'),
+    ],
+    diagram: draw(
+      `It rolls ${say(c.reach)} m ahead, ${say(c.size * 2)} m wide. Each foe is hit once.`,
+      ...rows(c, S.mammoss),
+      foe(0.5, 3),
+      foe(-0.6, 7),
+      measure(-c.size - 0.5, 0, -c.size - 0.5, c.reach)
+    ),
+  }),
+  duskpaw: (c) => ({
+    facts: [fact('Reach', c.reach, 'm'), fact('Shades', S.duskpaw.most, 'count', 'one for each foe')],
+    diagram: draw(
+      `The shades find foes within ${say(c.reach)} m, on every side.`,
+      { t: 'disc', x: 0, z: 0, r: c.reach, tone: 'linger', dashed: true },
+      measure(0, 0, c.reach, 0),
+      ...(
+        [
+          [-2.6, 2.4],
+          [1.4, 4.4],
+          [2.8, -1.8],
+        ] as const
+      ).flatMap(([x, z]) => [path([x * 0.2, z * 0.2], [x * 0.82, z * 0.82]), foe(x, z)])
+    ),
+  }),
+  lunadust: (c) => ({
+    facts: [
+      fact('Reach', c.reach, 'm'),
+      fact('Draws in', S.lunadust.pull, 'm', `from up to ${say(S.lunadust.field)} m around it`),
+      fact('As it draws', S.lunadust.drawing, 'damage'),
+      fact('As it bursts', c.damage - S.lunadust.drawing, 'damage', `within ${say(c.size)} m`),
+    ],
+    diagram: draw(
+      `It rises up to ${say(c.reach)} m away, draws foes to its middle and bursts.`,
+      disc(0, c.reach, S.lunadust.field, 'push'),
+      disc(0, c.reach, c.size, 'strike'),
+      foe(-2.8, c.reach + 1.4),
+      path([-2.2, c.reach + 1.1], [-0.9, c.reach + 0.4]),
+      measure(-4.6, 0, -4.6, c.reach)
+    ),
+  }),
+  briarfang: (c) => ({
+    facts: [fact('Leaps', c.reach, 'm', 'at most'), fact('Holds', S.briarfang.hold, 's', 'foes that can be rooted')],
+    diagram: draw(
+      `A leap of up to ${say(c.reach)} m that bites one foe, the nearest.`,
+      path([0, 0.6], [0, c.reach - 0.6]),
+      disc(0, c.reach, c.size, 'strike'),
+      foe(0, c.reach + 0.2),
+      measure(-1.7, 0, -1.7, c.reach)
+    ),
+  }),
+  quillcoil: (c) => ({
+    facts: [
+      fact('Reach', c.reach, 'm'),
+      fact('Each way', c.damage / 2, 'damage'),
+      slows(S.quillcoil.slow, S.quillcoil.slowTime),
+    ],
+    diagram: line(c, `A line ${say(c.reach)} m long that is drawn out and back to you.`),
+  }),
+  glyphstone: (c) => ({
+    facts: [
+      fact('Reach', c.reach, 'm'),
+      fact('Radius', c.size, 'm'),
+      fact('Erupts after', S.glyphstone.wait, 's'),
+      fact('Dazes', S.glyphstone.stun, 's', 'guardians never'),
+      burns,
+    ],
+    diagram: landsAt(
+      c.reach,
+      c.size,
+      'strike',
+      `Glows up to ${say(c.reach)} m away, then hits everything within ${say(c.size)} m.`
+    ),
+  }),
+  foldwing: (c) => ({
+    facts: [
+      fact('Reach', c.reach, 'm'),
+      fact('Darts', S.foldwing.count, 'count'),
+      fact('Each', c.damage / S.foldwing.count, 'damage'),
+    ],
+    diagram: draw(
+      `Dart after dart, up to ${say(c.reach)} m. They bend a little towards the foe.`,
+      path([-0.2, 0.7], [-0.7, 4], [-0.2, c.reach - 1.2]),
+      path([0, 0.7], [0, c.reach - 1.2]),
+      path([0.2, 0.7], [0.7, 4], [0.2, c.reach - 1.2]),
+      foe(0, c.reach - 0.4),
+      measure(-1.8, 0, -1.8, c.reach)
+    ),
+  }),
+};
+
+function page(c: HeroDef['charged'], { facts, diagram }: Entry): ChargedPage {
   return {
     name: c.name,
     description: c.desc,
     facts: [
       fact('Damage', c.damage, 'damage'),
-      ...entry.facts,
+      ...facts,
       fact('Hold for', c.time, 's'),
       fact(
         'Hits it can take',
@@ -310,6 +595,12 @@ export function chargedPage(def: HeroDef): ChargedPage {
         `before the charge breaks, ${say(c.grit + TUNING.charge.guardGrit)} behind a guard`
       ),
     ],
-    diagram: entry.diagram,
+    diagram,
   };
+}
+
+/** The one it starts with, and the other it can be given later on. */
+export function chargedPages(def: HeroDef): readonly [ChargedPage, ChargedPage] {
+  const second = SECOND_CHARGED[def.id];
+  return [page(def.charged, ENTRIES[def.id](def.charged)), page(second, SECOND_ENTRIES[def.id](second))];
 }

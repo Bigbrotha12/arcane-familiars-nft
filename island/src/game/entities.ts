@@ -1,5 +1,7 @@
 import type { AnimName, BossId, Element, Islet, PlayableId, Rarity, VfxName, WildId } from '../core/contracts.ts';
 import type { TelegraphView, ProjectileView } from '../core/contracts.ts';
+import type { Game } from './sim.ts';
+import type { ChargedAttack } from './tuning.ts';
 
 export interface InputFrame {
   /** When true the sim chooses facing/targets itself; cursor and aim are ignored. */
@@ -162,6 +164,8 @@ export interface HeroState {
   guardT: number;
   castKind: 'blazeRing' | null;
   castT: number;
+  /** The one the player chose of its two charged attacks. */
+  chargedAttack: ChargedAttack;
   leapKind: 'cometDive' | 'cloverLeap' | 'burrow' | 'bigHop' | 'charged' | null;
   leapT: number;
   leapDur: number;
@@ -169,6 +173,9 @@ export interface HeroState {
   leapStartZ: number;
   leapTargetX: number;
   leapTargetZ: number;
+  /** Height and end of a charged leap. */
+  leapHeight: number;
+  leapLand: ((game: Game, hero: HeroState) => void) | null;
   // visuals/anim
   anim: AnimState;
   flashSeq: number;

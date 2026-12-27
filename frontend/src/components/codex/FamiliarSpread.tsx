@@ -40,14 +40,14 @@ function Ability({ ability }: { ability: AbilityPage }): JSX.Element {
   );
 }
 
-function Charged({ charged }: { charged: FamiliarPage['charged'] }): JSX.Element {
+function Charged({ charged, note }: { charged: FamiliarPage['charged'][number]; note: string }): JSX.Element {
   return (
     <section className="cx-leaf cx-ability">
       <header>
         <h2>{charged.name}</h2>
       </header>
       <p>{charged.description}</p>
-      <p>Its charged attack: hold the attack, and let go once it glows. Any dodge, ability or swap drops the charge.</p>
+      <p>{note}</p>
       <div className="cx-ability-work">
         <GroundPlan diagram={charged.diagram} />
         <Facts facts={charged.facts} />
@@ -172,7 +172,7 @@ function Taming({ page, ally }: { page: FamiliarPage; ally: AllyPage }): JSX.Ele
 const list = (items: readonly (string | number)[]): string => `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 
 function Bond({ page }: { page: FamiliarPage }): JSX.Element {
-  const { maxLevel, pointLevels, pointValue, titles, winXp, arenaXp, lossMaxXp } = codex.bond;
+  const { maxLevel, pointLevels, choiceLevel, pointValue, titles, winXp, arenaXp, lossMaxXp } = codex.bond;
   return (
     <section>
       <h2>Bond</h2>
@@ -183,6 +183,10 @@ function Bond({ page }: { page: FamiliarPage }): JSX.Element {
       <p>
         Levels {list(pointLevels)} each bring a point. A point makes its attack, defense, speed or arcane {pointValue}%
         better, and you can move points around between runs.
+      </p>
+      <p>
+        From level {choiceLevel} on you choose which of its two charged attacks it fights with, {page.charged[0].name}{' '}
+        or {page.charged[1].name}. You can change your mind before every run.
       </p>
       <p className="cx-aside">Titles: {list(titles.map((t) => `${t.name} at level ${t.level}`))}.</p>
     </section>
@@ -222,20 +226,25 @@ function FamiliarSpread({ page }: { page: FamiliarPage }): JSX.Element {
       </div>
       <div className="cx-opening">
         <Attack page={page} />
-        <Charged charged={page.charged} />
+        <div className="cx-leaf">
+          <Partners page={page} />
+          <Bench page={page} />
+          <Bond page={page} />
+        </div>
+      </div>
+      <div className="cx-opening">
+        <Charged
+          charged={page.charged[0]}
+          note="Its charged attack: hold the attack, and let go once it glows. Any dodge, ability or swap drops the charge."
+        />
+        <Charged
+          charged={page.charged[1]}
+          note={`Its other charged attack, from bond level ${codex.bond.choiceLevel} on. Pick one of the two on the team screen.`}
+        />
       </div>
       <div className="cx-opening">
         <Ability ability={page.abilities[0]} />
         <Ability ability={page.abilities[1]} />
-      </div>
-      <div className="cx-opening">
-        <div className="cx-leaf">
-          <Partners page={page} />
-          <Bench page={page} />
-        </div>
-        <div className="cx-leaf">
-          <Bond page={page} />
-        </div>
       </div>
       {page.wild && page.ally && (
         <div className="cx-opening">

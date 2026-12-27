@@ -110,7 +110,7 @@ export interface FamiliarPage {
   /** Seconds until a spent dodge is back. */
   dodgeBack: number;
   attack: AttackPage;
-  charged: ChargedPage;
+  charged: readonly [ChargedPage, ChargedPage];
   abilities: readonly [AbilityPage, AbilityPage];
   ally: AllyPage | null;
   wild: WildPage | null;
@@ -194,6 +194,8 @@ export interface BondPage {
   maxLevel: number;
   /** Levels that bring a stat point. */
   pointLevels: readonly number[];
+  /** Opens the choice between two charged attacks. */
+  choiceLevel: number;
   /** Percent per point. */
   pointValue: number;
   titles: readonly { level: number; name: string }[];

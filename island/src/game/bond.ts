@@ -9,6 +9,8 @@ export const BOND = {
   lossMaxXp: 45,
   /** Levels that bring a stat point. */
   pointLevels: [2, 4, 6, 8, 10],
+  /** From here on the player picks one of two charged attacks. */
+  choiceLevel: 5,
   /** Percent per point. */
   pointValue: 2,
   titles: [
@@ -71,7 +73,18 @@ export function pointsLeft(bond: Bond): number {
 /** Puts one point into a stat or takes one out; null when that is not possible. */
 export function movePoint(bond: Bond, stat: BondStat, by: 1 | -1): Bond | null {
   if (by > 0 ? pointsLeft(bond) <= 0 : bond.points[stat] <= 0) return null;
-  return { xp: bond.xp, points: { ...bond.points, [stat]: bond.points[stat] + by } };
+  return { ...bond, points: { ...bond.points, [stat]: bond.points[stat] + by } };
+}
+
+export function hasChoice(bond: Bond): boolean {
+  return bondLevel(bond.xp) >= BOND.choiceLevel;
+}
+
+/** The bond with the first or second charged attack; null before the player may choose. */
+export function chooseCharged(bond: Bond, second: boolean): Bond | null {
+  if (!hasChoice(bond)) return null;
+  const { second: _, ...rest } = bond;
+  return second ? { ...rest, second } : rest;
 }
 
 /** Factor on attack damage, speed or arcane. */
@@ -97,6 +110,10 @@ export function gainXp(bonds: Bonds, team: readonly PlayableId[], xp: number): {
     return { id, from: bond.xp, to };
   });
   return { bonds: next, gains };
+}
+
+export function gainedChoice(gain: BondGain): boolean {
+  return bondLevel(gain.from) < BOND.choiceLevel && bondLevel(gain.to) >= BOND.choiceLevel;
 }
 
 /** True when a familiar went past a level that brings a stat point. */
@@ -125,7 +142,9 @@ export function parseBonds(raw: unknown): Bonds {
     const points = noPoints();
     for (const stat of BOND_STATS) points[stat] = wholeNumber(stored[stat]);
     const bond: Bond = { xp, points };
-    out[id] = pointsLeft(bond) < 0 ? { xp, points: noPoints() } : bond;
+    if (pointsLeft(bond) < 0) bond.points = noPoints();
+    if (entry.second === true && hasChoice(bond)) bond.second = true;
+    out[id] = bond;
   }
   return out;
 }
