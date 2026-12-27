@@ -357,7 +357,7 @@ if (screen === 'gate') {
   ui.showGate().then(() => {
     w.__gateResolved = true;
     if (params.get('next') === 'title') {
-      return ui.showTitle({ tamed: [], bestSeconds: null, tutorialDone: false }).then((action) => {
+      return ui.showTitle({ tamed: [], tutorialDone: false }).then((action) => {
         w.__titleResolved = action;
       });
     }
@@ -369,7 +369,7 @@ if (screen === 'gate') {
   w.__tutorialDone = params.get('tutorialDone') === '1';
   ui.showTitle({
     tamed: [...tamed],
-    bestSeconds: params.get('best') === 'none' ? null : 521,
+    badges: { earned: Number(params.get('badges') ?? 7), fresh: Number(params.get('fresh') ?? 2) },
     tutorialDone: Boolean(w.__tutorialDone),
   }).then((action) => {
     w.__titleResolved = action;

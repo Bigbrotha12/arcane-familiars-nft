@@ -52,7 +52,10 @@ import {
 } from './save.ts';
 import type { SaveData } from './save.ts';
 import { ABILITY_DEFS, rewriteSource } from './abilities.ts';
+import { awardBadges } from './badges.ts';
+import { FeatTracker } from './feat-tracker.ts';
 import { bondLevel, bondOf, gainXp, pointsEarned, runXp } from './bond.ts';
+import { randomName } from './team-card.ts';
 import { publicBoon, rollBoonChoices } from './boons.ts';
 import { damp, mulberry32 } from './util.ts';
 import { healHero } from './combat.ts';
@@ -276,6 +279,11 @@ export class RunFlow {
   private arenasCleared = 0;
   /** Set once the run has counted for the bond with its team. */
   private bondGains: BondGain[] | null = null;
+  private feats: FeatTracker | null = null;
+  /** Something happened that may have earned a badge. */
+  private badgesDue = false;
+  /** Badges earned in this run. */
+  private runBadges: string[] = [];
   /** Seconds until the Reader shuts his book, or below 0. */
   private bookT = -1;
   private curioQueue: { choices: number; rarity?: Rarity }[] = [];
@@ -582,11 +590,17 @@ export class RunFlow {
     ui.tutorial(null);
     ui.damageVignette(0);
     const gen = this.gen;
+    if (awardBadges(save).length > 0) writeSave(save);
     const titleOptions = this.titleOptions();
     const choice = ui.showTitle(titleOptions);
     if (this.titleHint) ui.hint(this.titleHint);
     void this.guard(choice).then(async (res) => {
       if (!res.ok || this.gen !== gen || this.mode !== 'title') return;
+      if (res.value === 'book') {
+        const closed = await this.guard(this.openBook());
+        if (closed.ok && this.gen === gen && this.mode === 'title') this.enterTitle();
+        return;
+      }
       if (res.value === 'tutorial' || !save.tutorialDone) {
         this.startRun({ islet: 0, tutorial: true, stage: 'meadow' });
         return;
@@ -610,6 +624,21 @@ export class RunFlow {
         }
       }
     });
+  }
+
+  private async openBook(): Promise<void> {
+    const { ui, save } = this.deps;
+    if (!save.card) save.card = { ...randomName(), title: null, picture: 'sky' };
+    writeSave(save);
+    await ui.showBook({
+      save,
+      onCard: (choice) => {
+        save.card = { ...choice };
+        writeSave(save);
+      },
+    });
+    save.feats.fresh = [];
+    writeSave(save);
   }
 
   private stageCards(): StageCard[] {
@@ -807,6 +836,8 @@ export class RunFlow {
     this.clearedHandledFor = -1;
     this.arenasCleared = 0;
     this.bondGains = null;
+    this.feats = this.autopilot ? null : new FeatTracker(save.feats);
+    this.runBadges = [];
     this.keptFriend = null;
     this.boonOpen = false;
     this.hintShownT = { react: 0, tame: 0 };
@@ -968,8 +999,13 @@ export class RunFlow {
   }
 
   private drainEvents(game: Game): void {
+    if (this.feats?.watch(game)) this.badgesDue = true;
+    // The tutorial and the choice of a power-up have enough to say; a note waits until they are over.
+    if (this.badgesDue && this.mode === 'playing' && !this.tutorialActive) this.awardBadges(true);
     if (game.events.length === 0) return;
     const events = game.events.splice(0, game.events.length);
+    for (const ev of events) this.feats?.onEvent(ev, game);
+    this.badgesDue = true;
     for (const ev of events) {
       if (!this.game) continue;
       if (ev.type === 'arenaStarted') this.onArenaStarted(game, ev.islet ?? 1);
@@ -1029,6 +1065,21 @@ export class RunFlow {
     this.pumpCurioBoons();
   }
 
+  /** Later ones are told by the summary instead of a note. */
+  private awardBadges(note: boolean): void {
+    this.badgesDue = false;
+    if (this.autopilot) return;
+    const { save, ui, audio } = this.deps;
+    const won = awardBadges(save);
+    if (won.length === 0) return;
+    writeSave(save);
+    for (const badge of won) {
+      this.runBadges.push(badge.id);
+      if (note) ui.badgeEarned(badge.id);
+    }
+    if (note) audio.play('tameSuccess', { gain: 0.45, pitch: 1.35 });
+  }
+
   private onArenaStarted(game: Game, i: number): void {
     const { world, audio, ui, stage } = this.deps;
     world.setBarrier(i);
@@ -1064,6 +1115,7 @@ export class RunFlow {
     this.transitioning = true;
     this.setHint(null);
     this.arenasCleared++;
+    writeSave(this.deps.save);
     if (islet >= 1 && islet <= 3) {
       const st = this.metrics.arenaStarts[islet];
       this.metrics.arenaDurations[islet] = st >= 0 ? Math.max(0, this.runRealTime - st) : this.runRealTime;
@@ -1151,6 +1203,7 @@ export class RunFlow {
     this.growBonds(won);
     if (won) {
       recordBest(save, Math.round(this.runRealTime), this.stageId);
+      this.feats?.onWin(this.team, this.stageId);
       writeSave(save);
       world.setBarrier(null);
       for (let i = 0; i < 5; i++) world.setIsletBloom(i, 1);
@@ -1174,6 +1227,7 @@ export class RunFlow {
       ui.banner(this.stageDef.text.defeatTitle, this.stageDef.text.defeatSub, 'boss');
       audio.setMusic('defeat');
     }
+    this.awardBadges(false);
   }
 
   private growBonds(won: boolean): void {
@@ -1313,6 +1367,7 @@ export class RunFlow {
       if (this.gen !== gen) return;
       markStorySeen(this.deps.save, ENDING_SEEN);
     }
+    this.awardBadges(false);
     const summary: RunSummary = {
       stage: this.stageId,
       nextStage,
@@ -1329,6 +1384,7 @@ export class RunFlow {
       unlocked: home ? [home] : [],
       released: [...new Set(game.stats.tamed)].filter((id) => !this.deps.save.tamed.includes(id)),
       bonds: this.bondGains ?? undefined,
+      badges: this.runBadges.slice(),
     };
     const res = await this.guard(ui.showSummary(summary));
     if (!res.ok || this.gen !== gen) return;
@@ -2463,15 +2519,15 @@ export class RunFlow {
 
   private titleOptions(): {
     tamed: WildId[];
-    bestSeconds: number | null;
     tutorialDone: boolean;
     unlockedStages?: StageId[];
+    badges: { earned: number; fresh: number };
   } {
     const { save } = this.deps;
     const base = {
       tamed: save.tamed.slice(),
-      bestSeconds: save.bestSeconds,
       tutorialDone: save.tutorialDone,
+      badges: { earned: save.feats.badges.length, fresh: save.feats.fresh.length },
     };
     const unlockedStages: StageId[] = [];
     for (const def of stageOrder()) {

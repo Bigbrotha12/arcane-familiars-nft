@@ -93,5 +93,6 @@ export function releaseCharge(
   hero.attackDirZ = dirZ;
   hero.yaw = yawFromDir(dirX, dirZ);
   hero.restT = C.rest;
+  game.events.push({ type: 'charged', heroId: hero.id });
   RELEASES[hero.id](game, hero, def, target, ahead);
 }

@@ -105,6 +105,8 @@ export interface TitleSceneOptions {
   seed?: number;
   area?: TitleArea;
   reducedMotion?: boolean;
+  /** The three who live there; the starters unless a team came to visit. */
+  cast?: readonly PlayableId[];
 }
 
 export class TitleScene {
@@ -145,7 +147,7 @@ export class TitleScene {
     this.rng = mulberry32(this.seed);
     for (let i = 0; i < 3; i++) {
       this.familiars.push({
-        id: HERO_ORDER[i]!,
+        id: (opts.cast ?? HERO_ORDER)[i]!,
         role: 'wander',
         x: 0,
         z: 0,

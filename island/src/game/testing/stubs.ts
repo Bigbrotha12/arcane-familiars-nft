@@ -1,6 +1,8 @@
 import { Group, PerspectiveCamera, Scene, Vector3 } from 'three';
 import type { WebGLRenderer } from 'three';
 import type {
+  BookOptions,
+  TitleAction,
   AudioSystem,
   Boon,
   ComboEntry,
@@ -31,6 +33,7 @@ import type {
 import { ISLET_NAMES } from '../tuning.ts';
 import type { SaveData } from '../save.ts';
 import { defaultSettings } from '../save.ts';
+import { emptyFeats } from '../badges.ts';
 import { DEFAULT_ISLETS } from '../entities.ts';
 import type { Islet } from '../../core/contracts.ts';
 
@@ -509,6 +512,8 @@ export function createStubStage(): StubStage {
 }
 
 export interface StubUi extends UiSystem {
+  books: BookOptions[];
+  badgeNotes: string[];
   assistAttack(): void;
   banners: { title: string; subtitle: string; tone: string }[];
   hints: (string | null)[];
@@ -519,7 +524,7 @@ export interface StubUi extends UiSystem {
   hudVisible: boolean;
   lastHud: HudState | null;
   titleCalls: number;
-  titleOptions: { tamed: WildId[]; bestSeconds: number | null; tutorialDone: boolean }[];
+  titleOptions: Parameters<UiSystem['showTitle']>[0][];
   tutorialViews: (import('../../core/contracts.ts').TutorialView | null)[];
   lastTutorial: import('../../core/contracts.ts').TutorialView | null;
   aimMode: AimMode;
@@ -550,6 +555,8 @@ export interface StubUi extends UiSystem {
 export function createStubUi(): StubUi {
   const ui: StubUi = {
     onSettingsChanged: null,
+    books: [],
+    badgeNotes: [],
     banners: [],
     hints: [],
     summaries: [],
@@ -592,10 +599,17 @@ export function createStubUi(): StubUi {
         ui.gateResolve = resolve;
       });
     },
-    showTitle(options): Promise<'play' | 'tutorial'> {
+    showBook(options): Promise<void> {
+      ui.books.push(options);
+      return Promise.resolve();
+    },
+    badgeEarned(id: string): void {
+      ui.badgeNotes.push(id);
+    },
+    showTitle(options): Promise<TitleAction> {
       ui.titleCalls++;
       ui.titleOptions.push(options);
-      return new Promise<'play' | 'tutorial'>((resolve) => {
+      return new Promise<TitleAction>((resolve) => {
         ui.titleResolve = (r) => resolve(r ?? 'play');
       });
     },
@@ -693,6 +707,8 @@ export function createFreshSave(): SaveData {
     storySeen: [],
     lastStage: 'meadow',
     bonds: {},
+    feats: emptyFeats(),
+    card: null,
   };
 }
 
