@@ -21,6 +21,14 @@ const THIRD_PARTY: Credit[] = [
     usedFor: '3D rendering in Skybound Meadow',
   },
   {
+    work: 'qr',
+    author: 'Paul Miller',
+    source: 'https://github.com/paulmillr/qr',
+    license: 'MIT',
+    licenseUrl: MIT,
+    usedFor: 'QR codes in save pictures',
+  },
+  {
     work: 'FluidR3 GM soundfont',
     author: 'Frank Wen',
     source: 'https://github.com/pianobooster/fluid-soundfont',

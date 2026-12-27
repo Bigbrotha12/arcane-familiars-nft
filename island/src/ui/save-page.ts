@@ -1,13 +1,15 @@
 import type { SaveData } from '../game/save.ts';
-import { STAGE_IDS, hasProgress, loadBefore } from '../game/save.ts';
-import { BADGES } from '../game/badges.ts';
-import { bondLevel } from '../game/bond.ts';
+import { hasProgress, loadBefore } from '../game/save.ts';
 import { SAVE_HASH, readSaveCode, saveCode } from '../game/save-code.ts';
-import { WILD_PLAYABLE_ORDER } from '../game/tuning.ts';
-import { icon } from './icons.ts';
+import type { CardChoice } from '../game/team-card.ts';
+import { cardBlob } from './card-art.ts';
+import { icon, type IconName } from './icons.ts';
+import { paintSave } from './save-art.ts';
+import { saveFacts } from './save-facts.ts';
 
-const FILE_NAME = 'arcane-familiars-save.txt';
+const PICTURE_TYPE = 'image/jpeg';
 const MAX_FILE = 100_000;
+const MAX_PICTURE = 60_000_000;
 /** Shorter text in the field is still being typed. */
 const MIN_TYPED = 12;
 
@@ -15,53 +17,38 @@ export interface SavePageOptions {
   save: SaveData;
   /** Puts this save in place of the one here. False when the browser could not store it. */
   onRestore: (next: SaveData) => boolean;
+  /** Where the game is, as a full link. */
   address: string;
+  choice: () => CardChoice;
 }
 
-export interface SaveFacts {
-  guardians: string;
-  familiars: string;
-  badges: string;
-  bond: string;
-  night: string | null;
-}
-
-export function saveFacts(save: SaveData): SaveFacts {
-  const freed = STAGE_IDS.filter((id) => save.stages[id]?.cleared || (id === 'meadow' && save.bestSeconds !== null));
-  const nights = STAGE_IDS.filter((id) => save.second[id]?.cleared).length;
-  const best = Math.max(1, ...Object.values(save.bonds).map((b) => bondLevel(b.xp)));
-  return {
-    guardians: `${freed.length} of ${STAGE_IDS.length} guardians freed`,
-    familiars: `${save.tamed.length} of ${WILD_PLAYABLE_ORDER.length} wild familiars`,
-    badges: `${save.feats.badges.length} of ${BADGES.length} badges`,
-    bond: `Highest bond level: ${best}`,
-    night: nights > 0 ? `Second Journey: ${nights} of ${STAGE_IDS.length}` : null,
-  };
-}
-
-function factsMarkup(save: SaveData): string {
-  const f = saveFacts(save);
-  return [
-    ['star', f.guardians],
-    ['leaf', f.familiars],
-    ['trophy', f.badges],
-    ['heart', f.bond],
-    ['sparkle', f.night],
-  ]
-    .filter(([, text]) => text)
-    .map(([ico, text]) => `<li>${icon(ico as 'star')}<span>${text}</span></li>`)
+const factsMarkup = (save: SaveData): string =>
+  saveFacts(save)
+    .map((f) => `<li>${icon(f.icon)}<span>${f.text}</span></li>`)
     .join('');
-}
 
-const button = (
-  act: string,
-  ico: 'star' | 'heart' | 'home' | 'book' | 'restart' | 'check' | 'x',
-  text: string,
-  main = false
-) =>
+const button = (act: string, ico: IconName, text: string, main = false) =>
   `<button type="button" class="btn ${main ? 'btn-primary' : 'btn-soft'}" data-act="${act}" data-testid="save-${act}">
     <span class="btn-ico">${icon(ico)}</span><span>${text}</span>
   </button>`;
+
+function download(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+export function canShareFiles(type: string): boolean {
+  try {
+    const probe = new File([new Uint8Array(1)], 'probe', { type });
+    return typeof navigator.share === 'function' && navigator.canShare?.({ files: [probe] }) === true;
+  } catch {
+    return false;
+  }
+}
 
 /** The page to carry the progress somewhere else, or to bring it here. */
 export class SavePage {
@@ -69,8 +56,9 @@ export class SavePage {
   private field: HTMLInputElement;
   private file: HTMLInputElement;
   private note: HTMLElement;
+  private canvas: HTMLCanvasElement;
+  private painted: Promise<boolean> = Promise.resolve(false);
   private options: SavePageOptions | null = null;
-  /** Made ahead of time: browsers allow copying only straight after the click. */
   private code = '';
   private incoming: SaveData | null = null;
   private token = 0;
@@ -82,26 +70,26 @@ export class SavePage {
     this.el.setAttribute('aria-label', 'Your save');
     this.el.dataset.testid = 'save-page';
     this.el.innerHTML = `
-      <div class="card keep-side">
+      <div class="card keep-side keep-out">
         <h2>Take your progress with you</h2>
         <p>It is kept in this browser only. Send it to your other device, or keep a copy somewhere safe.</p>
         <ul class="keep-facts" data-facts="here"></ul>
         <div class="keep-actions">
-          ${button('send', 'heart', 'Send link', true)}
-          ${button('copy-link', 'home', 'Copy link', true)}
+          ${button('show', 'sparkle', 'Show QR code', true)}
+          ${button('send', 'heart', 'Send link')}
+          ${button('copy-link', 'home', 'Copy link')}
           ${button('copy-code', 'star', 'Copy code')}
-          ${button('save-file', 'book', 'Save as file')}
         </div>
       </div>
-      <div class="card keep-side">
+      <div class="card keep-side keep-in">
         <div class="keep-ask">
           <h2>Bring your progress here</h2>
-          <p>Paste the link or code from your other device, or open the file.</p>
+          <p>Open the picture of your save, or paste its link or code.</p>
           <input class="keep-field" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"
             placeholder="Paste here" aria-label="Link or code of a save" data-testid="save-field" />
           <div class="keep-actions">
             ${button('paste', 'check', 'Paste')}
-            ${button('open-file', 'book', 'Open file')}
+            ${button('open-file', 'book', 'Open picture')}
             ${button('undo', 'restart', 'Put the old save back')}
           </div>
         </div>
@@ -114,16 +102,39 @@ export class SavePage {
             ${button('drop', 'x', 'No, keep mine')}
           </div>
         </div>
-        <input type="file" accept=".txt,text/plain" hidden />
+        <input type="file" accept="image/*,.txt,text/plain" hidden />
+      </div>
+      <div class="keep-show" hidden>
+        <div class="keep-preview"><canvas role="img" aria-label="Your save as a picture with a QR code" data-testid="save-canvas"></canvas></div>
+        <div class="card keep-side">
+          <h2>Your save as a picture</h2>
+          <p>Scan it with your phone's camera to move your save there.</p>
+          <p>Or keep it as a backup. A screenshot works too.</p>
+          <div class="keep-actions">
+            ${button('save-picture', 'star', 'Save picture', true)}
+            ${button('share-picture', 'heart', 'Share')}
+            ${button('hide', 'check', 'Done')}
+          </div>
+        </div>
       </div>
       <p class="keep-note" data-testid="save-note" aria-live="polite"></p>`;
     this.field = this.el.querySelector('.keep-field')!;
     this.file = this.el.querySelector('input[type="file"]')!;
+    this.canvas = this.el.querySelector('canvas')!;
     this.note = this.el.querySelector('.keep-note')!;
     this.field.addEventListener('input', () => void this.read(this.field.value, true));
     // The game blocks the menu that holds "Paste".
     this.field.addEventListener('contextmenu', (e) => e.stopPropagation());
-    this.file.addEventListener('change', () => void this.readFile());
+    this.field.addEventListener('paste', (e) => {
+      const picture = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith('image/'));
+      if (!picture) return;
+      e.preventDefault();
+      void this.readFile(picture);
+    });
+    this.file.addEventListener('change', () => {
+      const file = this.file.files?.[0];
+      if (file) void this.readFile(file);
+    });
   }
 
   render(options: SavePageOptions): void {
@@ -146,8 +157,8 @@ export class SavePage {
     const share = typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches;
     this.button('send').hidden = !share;
     this.button('copy-link').hidden = share;
-    this.code = '';
-    void saveCode(save).then((code) => (this.code = code));
+    this.button('share-picture').hidden = !canShareFiles(PICTURE_TYPE);
+    this.code = saveCode(save);
   }
 
   private button(act: string): HTMLButtonElement {
@@ -165,6 +176,16 @@ export class SavePage {
   /** True when the button belongs to this page. */
   act(act: string): boolean {
     switch (act) {
+      case 'show':
+        void this.showPicture();
+        break;
+      case 'hide':
+        this.back();
+        break;
+      case 'save-picture':
+      case 'share-picture':
+        void this.givePicture(act === 'share-picture');
+        break;
       case 'send':
         void this.send();
         break;
@@ -173,9 +194,6 @@ export class SavePage {
         break;
       case 'copy-code':
         void this.copy(this.code, 'Code copied. Keep it somewhere safe.');
-        break;
-      case 'save-file':
-        this.giveFile();
         break;
       case 'paste':
         void this.paste();
@@ -205,7 +223,6 @@ export class SavePage {
   // --- going out ---
 
   private async send(): Promise<void> {
-    if (!this.code) return;
     try {
       await navigator.share({ text: `My progress in Arcane Familiars: ${this.link}` });
     } catch (err) {
@@ -214,24 +231,58 @@ export class SavePage {
   }
 
   private async copy(text: string, done: string): Promise<void> {
-    if (!this.code) return;
     try {
       await navigator.clipboard.writeText(text);
       this.say(done);
     } catch {
-      this.say('This browser did not allow copying. Try "Save as file".');
+      this.say('This browser did not allow copying. Try "Show QR code".');
     }
   }
 
-  private giveFile(): void {
-    if (!this.code) return;
-    const url = URL.createObjectURL(new Blob([this.code], { type: 'text/plain' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = FILE_NAME;
-    a.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    this.say('File saved.');
+  private fileName(): string {
+    const now = new Date();
+    const two = (n: number): string => String(n).padStart(2, '0');
+    return `arcane-familiars-save-${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+  }
+
+  private async showPicture(): Promise<void> {
+    const { save, choice } = this.options!;
+    this.say('');
+    this.view('show');
+    this.button('save-picture').focus({ preventScroll: true });
+    const address = location.hostname === 'localhost' ? '' : location.host;
+    this.painted = paintSave(this.canvas, save, choice(), this.link, address, new Date()).then(
+      () => true,
+      (err: unknown) => {
+        console.warn('save picture not painted', err);
+        return false;
+      }
+    );
+    if (!(await this.painted)) this.say('The picture did not work here. Try "Copy link".');
+  }
+
+  /** From the picture back to the page; false when it was not open. */
+  back(): boolean {
+    if ((this.el.querySelector('.keep-show') as HTMLElement).hidden) return false;
+    this.say('');
+    this.view(this.incoming ? 'found' : 'ask');
+    this.button('show').focus({ preventScroll: true });
+    return true;
+  }
+
+  private async givePicture(share: boolean): Promise<void> {
+    const blob = (await this.painted) ? await cardBlob(this.canvas, PICTURE_TYPE) : null;
+    if (!blob) return this.say('The picture did not work. Please try again.');
+    const name = `${this.fileName()}.jpg`;
+    if (!share) {
+      download(blob, name);
+      return this.say('Picture saved.');
+    }
+    try {
+      await navigator.share({ files: [new File([blob], name, { type: PICTURE_TYPE })] });
+    } catch (err) {
+      if ((err as { name?: string }).name !== 'AbortError') this.say('Sharing did not work here. Try "Save picture".');
+    }
   }
 
   // --- coming in ---
@@ -245,20 +296,32 @@ export class SavePage {
     }
   }
 
-  private async readFile(): Promise<void> {
-    const file = this.file.files?.[0];
-    if (!file) return;
-    await this.read(file.size > MAX_FILE ? '' : await file.text(), false);
+  private async readFile(file: File): Promise<void> {
+    if (!file.type.startsWith('image/')) return this.read(file.size > MAX_FILE ? '' : await file.text(), false);
+    const token = ++this.token;
+    this.say('Looking for your save...');
+    // The reader is only fetched by those who need it.
+    const text =
+      file.size > MAX_PICTURE
+        ? null
+        : await import('./read-picture.ts').then((m) => m.readPicture(file)).catch(() => null);
+    if (token !== this.token) return;
+    if (text) await this.read(text, false, 'This code holds no whole save. Is it from this game?');
+    else this.say('No QR code found. Is the whole code in the picture, and is it sharp?');
   }
 
-  private async read(text: string, typed: boolean): Promise<void> {
+  private async read(
+    text: string,
+    typed: boolean,
+    broken = 'This is not a whole save. Copy it again from start to end.'
+  ): Promise<void> {
     const token = ++this.token;
     if (typed && text.trim().length < MIN_TYPED) return this.say('');
     const { save } = this.options!;
     const found = await readSaveCode(text, save.settings);
     if (token !== this.token || !this.options) return;
     if (found) this.offer(found);
-    else this.say('This is not a whole save. Copy it again from start to end.');
+    else this.say(broken);
   }
 
   private offer(found: SaveData): void {
@@ -268,7 +331,7 @@ export class SavePage {
     this.el.querySelector('.keep-warn')!.textContent = hasProgress(this.options!.save)
       ? 'It takes the place of the progress on this device. You can put that back later.'
       : '';
-    this.show(true);
+    this.view('found');
     this.button('use').focus({ preventScroll: true });
   }
 
@@ -286,12 +349,19 @@ export class SavePage {
     this.token++;
     this.incoming = null;
     this.field.value = '';
-    this.show(false);
+    this.view('ask');
   }
 
-  private show(found: boolean): void {
-    (this.el.querySelector('.keep-ask') as HTMLElement).hidden = found;
-    (this.el.querySelector('.keep-found') as HTMLElement).hidden = !found;
+  private view(view: 'ask' | 'found' | 'show'): void {
+    const set = (part: string, on: boolean): void => {
+      (this.el.querySelector(part) as HTMLElement).hidden = !on;
+    };
+    set('.keep-out', view !== 'show');
+    set('.keep-in', view !== 'show');
+    set('.keep-show', view === 'show');
+    if (view === 'show') return;
+    set('.keep-ask', view === 'ask');
+    set('.keep-found', view === 'found');
   }
 
   private say(text: string): void {
@@ -309,8 +379,12 @@ export class SavePage {
         lines.push([this.field]);
         continue;
       }
-      const all = [...group.querySelectorAll<HTMLElement>('.btn:not([hidden])')];
-      for (let i = 0; i < all.length; i += 2) lines.push(all.slice(i, i + 2));
+      let top = NaN;
+      for (const btn of group.querySelectorAll<HTMLElement>('.btn:not([hidden])')) {
+        if (btn.offsetTop !== top) lines.push([]);
+        top = btn.offsetTop;
+        lines.at(-1)!.push(btn);
+      }
     }
     return lines;
   }
