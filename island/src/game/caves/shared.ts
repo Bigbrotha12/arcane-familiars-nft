@@ -5,6 +5,7 @@ export interface CaveCrystalPoint {
 
 /** The parts of the Caves rule the Warden and the bot ask about. Missing methods mean "no". */
 export interface CaveRule {
+  readonly crystals: readonly { x: number; z: number; lit: number }[];
   litCrystalAt(x: number, z: number, r: number): boolean;
   snuffAll(): void;
   rain(count: number, seconds: number): void;

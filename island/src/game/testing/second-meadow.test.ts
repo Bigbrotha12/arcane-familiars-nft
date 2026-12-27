@@ -327,6 +327,28 @@ describe('the way into the second journey', () => {
     expect(h.nights.at(-1)).toBe(0);
   });
 
+  it('the dark caves wait for the meadow, and follow it from the summary', async () => {
+    const h = makeFlow({ bonds: bonded(...HERO_ORDER) });
+    await h.play();
+    expect(h.ui.mapCalls[0]!.second!.stages[1]).toMatchObject({
+      id: 'caves',
+      unlocked: false,
+      lockText: 'Finish Meadow at Midnight first',
+    });
+    h.ui.teamSelectResolve?.([...HERO_ORDER]);
+    await flush();
+    expect((await h.win()).nextStage).toBe('caves');
+    h.ui.summaryResolve?.('next');
+    await flush();
+    expect(h.ui.teamSelectOptions.at(-1)).toMatchObject({ minLevel: 5, stage: 'caves' });
+    h.ui.teamSelectResolve?.([...HERO_ORDER]);
+    await flush();
+    expect(h.run.game!.stageDef.name).toBe('Lights Out');
+    expect(h.nights.at(-1)).toBe(1);
+    expect((await h.win()).nextStage).toBeNull();
+    expect(h.save.feats.badges).toContain('second-caves');
+  });
+
   it('the first journey stays as it was', async () => {
     const h = makeFlow({ bonds: bonded(...HERO_ORDER), pick: 'meadow' });
     await h.play();

@@ -98,6 +98,8 @@ export const CAVES_UNIFORMS = {
   uIsletRadius: { value: CAVE_ISLET_DEFS.map((d) => d.radius) as number[] },
   uBloom: { value: CAVE_ISLET_DEFS.map((_, i) => (i === 0 ? 1 : 0)) as number[] },
   uFocus: { value: new THREE.Vector3(0, 0, 0) },
+  /** 1 = the second journey: nothing shines but the pools of light. */
+  uDark: { value: 0 },
   uLightPos: { value: Array.from({ length: MAX_CAVE_LIGHTS }, () => new THREE.Vector4(0, 0, 0, 0)) },
   uLightCount: { value: 1 },
   uFirePos: { value: Array.from({ length: MAX_FIRE_LIGHTS }, () => new THREE.Vector3(0, 0, 0)) },
@@ -125,6 +127,7 @@ uniform int uLightCount;
 uniform vec3 uFirePos[6];
 uniform int uFireCount;
 uniform vec3 uFocus;
+uniform float uDark;
 `;
 
 export const caveFunctions = /* glsl */ `
@@ -153,7 +156,12 @@ float cavePoolWeight(vec2 p) {
 float caveDimAt(vec2 p, int islet, float localBloom) {
   float floorDim = 0.45;
   if (islet == 3) floorDim = mix(0.22, 0.45, localBloom);
-  return mix(floorDim, 1.0, cavePoolWeight(p));
+  return mix(mix(floorDim, 0.1, uDark), 1.0, cavePoolWeight(p));
+}
+
+/** What is left here of light that things give off by themselves. */
+float caveGlowAt(vec2 p) {
+  return uDark < 0.001 ? 1.0 : mix(1.0, 0.07 + 0.93 * cavePoolWeight(p), uDark);
 }
 
 float caveFireAt(vec2 p) {

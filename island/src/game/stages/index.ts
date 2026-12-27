@@ -6,6 +6,7 @@ import { EMBER } from './ember.ts';
 import { FROST } from './frost.ts';
 import { FOREST } from './forest.ts';
 import { ARCHIVE } from './archive.ts';
+import { SECOND_CAVES } from './second-caves.ts';
 import { SECOND_MEADOW } from './second-meadow.ts';
 
 const STAGES: Partial<Record<StageId, StageDef>> = {};
@@ -33,7 +34,7 @@ export function stageOrder(): StageDef[] {
 }
 
 /** The stages of the second journey that are built. They are not part of the first one's order. */
-const SECOND_STAGES: Partial<Record<StageId, StageDef>> = { meadow: SECOND_MEADOW };
+const SECOND_STAGES: Partial<Record<StageId, StageDef>> = { meadow: SECOND_MEADOW, caves: SECOND_CAVES };
 
 export function secondStage(id: StageId): StageDef | null {
   return SECOND_STAGES[id] ?? null;

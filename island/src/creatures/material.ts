@@ -55,6 +55,8 @@ export interface CreatureRenderState {
   dissolve: number;
   /** 1 = whole, less = a screen door that shows what stands behind. */
   seen: number;
+  /** 1 = stands in the dark: only eyes and a faint edge are left. */
+  gloom: number;
   flash: number;
   flashColor: THREE.Color;
   outlineColor: THREE.Color;
@@ -97,6 +99,7 @@ export function makeRenderState(): CreatureRenderState {
     blight: 0,
     dissolve: 0,
     seen: 1,
+    gloom: 0,
     flash: 0,
     flashColor: new THREE.Color(0xffffff),
     outlineColor: new THREE.Color(0x1e1b4b),
@@ -246,15 +249,25 @@ export const FOG_UNIFORMS = (): Record<string, THREE.IUniform> => ({
   fogFar: { value: 1000 },
 });
 
+const gloomGLSL = (keep: number): string =>
+  `gl_FragColor.rgb *= mix(vec3(1.0), vec3(${keep.toFixed(3)}, ${(keep * 1.05).toFixed(3)}, ${(keep * 1.5).toFixed(3)}), uGloom);`;
+
 export function bindState(
   material: THREE.ShaderMaterial,
-  apply: (u: Record<string, THREE.IUniform>, st: CreatureRenderState) => void
+  apply: (u: Record<string, THREE.IUniform>, st: CreatureRenderState) => void,
+  /** Share of its light that is left in the dark. */
+  keep = 0.07
 ): void {
+  material.uniforms.uGloom = { value: 0 };
+  material.fragmentShader = material.fragmentShader
+    .replace('void main() {', 'uniform float uGloom;\nvoid main() {')
+    .replaceAll('#include <tonemapping_fragment>', `${gloomGLSL(keep)}\n#include <tonemapping_fragment>`);
   material.onBeforeRender = (_renderer, _scene, _camera, _geometry, object) => {
     const st = (object.userData as { creatureState?: CreatureRenderState }).creatureState;
     if (st) {
       apply(material.uniforms as Record<string, THREE.IUniform>, st);
       if (material.uniforms.uSeen) material.uniforms.uSeen.value = st.seen;
+      material.uniforms.uGloom.value = st.gloom;
     }
     material.uniformsNeedUpdate = true;
   };
@@ -976,19 +989,23 @@ export function createFaceMaterial(opts: FaceMaterialOpts): {
     fragmentShader: FACE_FRAGMENT,
     fog: true,
   });
-  bindState(mat, (u, st) => {
-    u.uBlight.value = st.blight;
-    u.uFlash.value = st.flash;
-    (u.uFlashColor.value as THREE.Color).copy(st.flashColor);
-    u.uDissolve.value = st.dissolve;
-    u.uRoll.value = st.roll;
-    u.uTime.value = st.time;
-    u.uEyeOpen.value = st.eyeOpen;
-    u.uHeat.value = st.heat;
-    u.uCrossEye.value = opts.drawn ? 0 : st.crossEye;
-    u.uDouble.value = st.double;
-    if (opts.gaze) u.uGlow.value = (opts.glow ?? 0) + st.gaze * 1.1;
-  });
+  bindState(
+    mat,
+    (u, st) => {
+      u.uBlight.value = st.blight;
+      u.uFlash.value = st.flash;
+      (u.uFlashColor.value as THREE.Color).copy(st.flashColor);
+      u.uDissolve.value = st.dissolve;
+      u.uRoll.value = st.roll;
+      u.uTime.value = st.time;
+      u.uEyeOpen.value = st.eyeOpen;
+      u.uHeat.value = st.heat;
+      u.uCrossEye.value = opts.drawn ? 0 : st.crossEye;
+      u.uDouble.value = st.double;
+      if (opts.gaze) u.uGlow.value = (opts.glow ?? 0) + st.gaze * 1.1;
+    },
+    0.6
+  );
   return { material: mat, texture };
 }
 

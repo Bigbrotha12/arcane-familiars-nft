@@ -107,7 +107,7 @@ export const SECOND_MEADOW: StageDef = {
     freed: [
       'You came. Even in the dark, you came.',
       'I dreamed the green had left me again. Then I smelled smoke, and it smelled like you.',
-      'There are more pages stuck together back there. They are still drying. Rest a little, brave ones.',
+      'There are more pages stuck together back there. The next one is all black. Take a light with you, brave ones.',
     ],
     echo: null,
   },

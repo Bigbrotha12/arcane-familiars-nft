@@ -20,6 +20,8 @@ export interface CrystalView {
   islet: number;
   lit: number;
   flashSeq: number;
+  /** Burnt out: it cannot be woken yet. */
+  asleep?: boolean;
 }
 
 interface PendingEcho {
@@ -53,7 +55,7 @@ export interface CavesRule extends StageRule {
   dispose(game: Game): void;
 }
 
-class CavesRuleImpl implements CavesRule {
+export class CavesRuleImpl implements CavesRule {
   readonly crystals: CrystalView[] = [];
   readonly hazards = new Stalactites();
   readonly stalactites: StalactiteView[] = this.hazards.list;
@@ -61,8 +63,8 @@ class CavesRuleImpl implements CavesRule {
   readonly curios = new Curios();
   readonly curio: CurioView = this.curios.state;
   readonly hints = { touched: false, echoed: false, resonated: false };
-  private litT: number[] = [];
-  private litMax: number[] = [];
+  protected litT: number[] = [];
+  protected litMax: number[] = [];
   private echoCd: number[] = [];
   private dropped: boolean[] = [];
   private slot: number[] = [];
@@ -145,12 +147,20 @@ class CavesRuleImpl implements CavesRule {
     this.gameRef = null;
   }
 
+  protected readonly burnTime: number = RULE_TUNING.crystal.lightDuration;
+  protected readonly lightRadius: number = RULE_TUNING.crystal.lightRadius;
+
+  /** Whether a hero's touch or blow does anything to this crystal now. */
+  protected canWake(_index: number): boolean {
+    return true;
+  }
+
   private lightDuration(game: Game): number {
-    const c = RULE_TUNING.crystal;
-    return game.boons.has('longEcho') ? c.lightDuration * c.longEchoMul : c.lightDuration;
+    return game.boons.has('longEcho') ? this.burnTime * RULE_TUNING.crystal.longEchoMul : this.burnTime;
   }
 
   private lightCrystal(game: Game, i: number, flash: boolean): void {
+    if (!this.canWake(i)) return;
     const c = this.crystals[i]!;
     const wasLit = this.litT[i]! > 0;
     const dur = this.lightDuration(game);
@@ -220,7 +230,7 @@ class CavesRuleImpl implements CavesRule {
     let best: CrystalView | null = null;
     let bestD = maxDist;
     for (let i = 0; i < this.crystals.length; i++) {
-      if (this.litT[i]! > 0) continue;
+      if (this.litT[i]! > 0 || !this.canWake(i)) continue;
       const c = this.crystals[i]!;
       const d = dist(c.x, c.z, x, z);
       if (d <= bestD) {
@@ -404,7 +414,7 @@ class CavesRuleImpl implements CavesRule {
     if (count === 4 && lit === 4 && this.hasResonanceTarget(game, islet)) this.triggerResonance(game, islet);
   }
 
-  private updateLights(game: Game): void {
+  protected updateLights(game: Game): void {
     const c = RULE_TUNING.crystal;
     const hero = game.activeHero();
     const max = c.maxLights;
@@ -435,7 +445,7 @@ class CavesRuleImpl implements CavesRule {
       const slot = this.lightPool[i]!;
       slot.x = cr.x;
       slot.z = cr.z;
-      slot.radius = c.lightRadius;
+      slot.radius = this.lightRadius;
       slot.intensity = 1;
       lights[i] = slot;
     }

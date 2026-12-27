@@ -1,3 +1,5 @@
+import { DARK_HERO_LIGHT } from '../../world/caves/layout.ts';
+
 /** Metres and seconds. */
 export const BLIGHT = {
   /** Before the blight starts to move in a new fight. */
@@ -36,5 +38,48 @@ export const SECOND_GUARDIAN = {
     damage: 20,
     patchRadius: 2.9,
     patchTime: 10,
+  },
+} as const;
+
+/** The second Caves. Metres and seconds. */
+export const DARK = {
+  /** How far a lit crystal, the active hero and a combo's spark light the ground. */
+  crystalRadius: 7.6,
+  heroRadius: DARK_HERO_LIGHT,
+  sparkRadius: 5,
+  /** Light fades out over the outer part of its circle. Below this much of it, a place counts as dark. */
+  darkBelow: 0.3,
+  /** A crystal burns down however close the hero stays, then sleeps before it can be woken again. */
+  burn: 13,
+  rest: 7,
+  /** After the Warden puts it out it may be woken sooner. */
+  snuffedRest: 3,
+  sparkTime: 5,
+  maxSparks: 4,
+  /** Damage on a foe that stands in the dark. */
+  foeFactor: 0.6,
+  bossFactor: 0.8,
+  /** Damage of a blow that comes out of the dark. */
+  strikeFactor: 1.35,
+  /** Added to a foe's auto-aim distance when it is in the dark. */
+  aimPenalty: 3,
+} as const;
+
+export const SECOND_WARDEN = {
+  hpMul: 1.25,
+  damageMul: 1.3,
+  snuff: {
+    telegraph: 1.5,
+    radius: 3.4,
+    damage: 24,
+    knockback: 3,
+    recovery: 1,
+    /** Attacks between two of these, at least. */
+    every: 2,
+    /** Rocks that come loose in the dark, and over how many seconds. */
+    rocks: 5,
+    rockTime: 3,
+    /** How long he is off balance when a combo breaks it. */
+    brokenStun: 1.6,
   },
 } as const;

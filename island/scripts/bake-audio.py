@@ -5073,6 +5073,22 @@ def sfx_blightBurn(rng, v):
     return finish_sfx(reverb_mono(y, 0.24, 0.32, 0.8, seed=930 + v), peak_db=-3.2, fade_out=0.05)
 
 
+def sfx_lightsOut(rng, v):
+    """Glass notes fall and choke, and the room breathes in."""
+    dur = 1.3
+    n = int(dur * SR)
+    t = tt(n)
+    u = t / dur
+    y = 0.4 * svf_bp(white(n, rng), 1500 - 1250 * u, q=0.6) * np.sin(np.pi * u) ** 1.4
+    y += 0.35 * np.sin(2 * np.pi * (95 * t - 22 * t * t)) * np.sin(np.pi * u) ** 1.2
+    for i, pitch in enumerate([83, 78, 74, 66]):
+        b = bell_tone(freq_of(pitch), 0.5, decay=0.15, bright=0.6, rng=rng)
+        st = int((0.04 + i * 0.13) * SR)
+        b = b[: n - st]
+        y[st:st + len(b)] += b * (0.4 - i * 0.05)
+    return finish_sfx(reverb_mono(y, 0.3, 0.45, 0.6, seed=940 + v), peak_db=-3.2, fade_out=0.08)
+
+
 def sfx_crystalChime(rng, v):
     dur = 0.62
     n = int(dur * SR)
@@ -5934,6 +5950,7 @@ SFX_FUNCS = {
     "chargeUp": sfx_chargeUp, "chargeReady": sfx_chargeReady,
     "firestorm": sfx_firestorm, "maelstrom": sfx_maelstrom, "aurora": sfx_aurora,
     "magmaBurst": sfx_magmaBurst, "crystalBloom": sfx_crystalBloom, "blightBurn": sfx_blightBurn,
+    "lightsOut": sfx_lightsOut,
 }
 
 SFX_VARIANTS = {
@@ -5958,6 +5975,7 @@ SFX_VARIANTS = {
     "tideRise": 2, "paperFold": 2, "tabletStamp": 2, "guardianAnswer": 1,
     "chargeUp": 1, "chargeReady": 2,
     "firestorm": 2, "maelstrom": 2, "aurora": 2, "magmaBurst": 2, "crystalBloom": 2, "blightBurn": 2,
+    "lightsOut": 1,
 }
 
 SFX_DURATIONS = {
@@ -5969,7 +5987,7 @@ SFX_DURATIONS = {
     "tideBell": 1.6, "tideRise": 1.4, "paperFold": 0.4, "tabletStamp": 0.5, "guardianAnswer": 1.4,
     "chargeUp": 0.8, "chargeReady": 0.45,
     "firestorm": 1.75, "maelstrom": 1.86, "aurora": 2.48, "magmaBurst": 1.65, "crystalBloom": 1.93,
-    "blightBurn": 1.53,
+    "blightBurn": 1.53, "lightsOut": 1.86,
 }
 
 

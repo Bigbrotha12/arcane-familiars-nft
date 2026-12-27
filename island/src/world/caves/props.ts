@@ -1426,6 +1426,7 @@ function createPoolsMesh(
       uBloom: CAVES_UNIFORMS.uBloom,
       uFocus: CAVES_UNIFORMS.uFocus,
       uLightPos: CAVES_UNIFORMS.uLightPos,
+      uDark: CAVES_UNIFORMS.uDark,
       uLightCount: CAVES_UNIFORMS.uLightCount,
       uFirePos: CAVES_UNIFORMS.uFirePos,
       uFireCount: CAVES_UNIFORMS.uFireCount,
@@ -1473,7 +1474,7 @@ function createPoolsMesh(
         live += uColB * caustic * 0.24;
         live += uColB * edge * 0.5;
         vec3 dead = mix(vec3(0.09, 0.11, 0.2), vec3(0.24, 0.29, 0.44), n);
-        vec3 col = mix(dead * dim, live, lb);
+        vec3 col = mix(dead * dim, live * caveGlowAt(vWPos.xz), lb);
         float fogF = smoothstep(fogNear, fogFar, vFogDepth);
         float a = edge * 0.9 * (1.0 - fogF * 0.7);
         if (a < 0.01) discard;

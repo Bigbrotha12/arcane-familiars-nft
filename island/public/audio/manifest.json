@@ -651,6 +651,12 @@
         "sfx/blightBurn_2.ogg"
       ],
       "loop": false
+    },
+    "lightsOut": {
+      "files": [
+        "sfx/lightsOut_1.ogg"
+      ],
+      "loop": false
     }
   },
   "ambient": {

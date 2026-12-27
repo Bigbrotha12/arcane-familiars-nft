@@ -480,7 +480,7 @@ function gemBodyFragment(): string {
       deadCol *= 0.58;
       float dim = caveDimAt(vWPos.xz, uIsletIndex, lb);
       float dimMul = mix(1.0, dim, 1.0 - uDimExempt);
-      vec3 col = mix(deadCol * dimMul, litCol, lb);
+      vec3 col = mix(deadCol * dimMul, litCol * caveGlowAt(vWPos.xz), lb);
       col += col * vec3(1.0, 0.5, 0.2) * caveFireAt(vWPos.xz) * 0.35;
       gl_FragColor = vec4(col, uOpacity);
       #include <tonemapping_fragment>
@@ -505,6 +505,7 @@ export function createGemBodyMaterial(opts: GemMaterialOptions): THREE.ShaderMat
       uBloom: CAVES_UNIFORMS.uBloom,
       uFocus: CAVES_UNIFORMS.uFocus,
       uLightPos: CAVES_UNIFORMS.uLightPos,
+      uDark: CAVES_UNIFORMS.uDark,
       uLightCount: CAVES_UNIFORMS.uLightCount,
       uFirePos: CAVES_UNIFORMS.uFirePos,
       uFireCount: CAVES_UNIFORMS.uFireCount,
@@ -556,6 +557,7 @@ export function createGemEdgeMaterial(opts: GemMaterialOptions): THREE.ShaderMat
       uBloom: CAVES_UNIFORMS.uBloom,
       uFocus: CAVES_UNIFORMS.uFocus,
       uLightPos: CAVES_UNIFORMS.uLightPos,
+      uDark: CAVES_UNIFORMS.uDark,
       uLightCount: CAVES_UNIFORMS.uLightCount,
       uFirePos: CAVES_UNIFORMS.uFirePos,
       uFireCount: CAVES_UNIFORMS.uFireCount,
@@ -606,7 +608,7 @@ export function createGemEdgeMaterial(opts: GemMaterialOptions): THREE.ShaderMat
         vec3 dead = vec3(0.5, 0.58, 0.76) * (0.26 + 0.26 * vH);
         float dim = caveDimAt(vWPos.xz, uIsletIndex, lb);
         float dimMul = mix(1.0, dim, 1.0 - uDimExempt);
-        vec3 col = mix(dead * dimMul, live, lb);
+        vec3 col = mix(dead * dimMul, live * caveGlowAt(vWPos.xz), lb);
         float fogF = smoothstep(fogNear, fogFar, vFogDepth);
         col *= 1.0 - fogF * 0.85;
         gl_FragColor = vec4(col, uOpacity * (1.0 - fogF * 0.5));

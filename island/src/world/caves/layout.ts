@@ -337,6 +337,9 @@ export function isMossAt(i: number, x: number, z: number): boolean {
   return mossValue(i, x, z) > mossThreshold(CAVE_ISLET_DEFS[i]!, x, z);
 }
 
+/** Radius of the light round the active hero while the caves are dark. */
+export const DARK_HERO_LIGHT = 4.8;
+
 export interface CrystalSpot {
   readonly x: number;
   readonly z: number;

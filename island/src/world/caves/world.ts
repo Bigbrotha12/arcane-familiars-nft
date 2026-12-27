@@ -10,6 +10,7 @@ import {
   heightAtIslet,
   insideIslet,
   isMossAt,
+  DARK_HERO_LIGHT,
 } from './layout.ts';
 import type { SurfaceField } from '../surfaces.ts';
 import { SURFACE_TICK, createSurfaceField } from '../surfaces.ts';
@@ -149,6 +150,8 @@ export function createCavesWorld(quality: 'high' | 'low'): WorldView {
 
   let time = 0;
   let simAccumulator = 0;
+  let darkTarget = 0;
+  CAVES_UNIFORMS.uDark.value = 0;
   const wasActive = fields.map(() => false);
   let standaloneScene: THREE.Scene | null = null;
   let disposed = false;
@@ -161,7 +164,7 @@ export function createCavesWorld(quality: 'high' | 'low'): WorldView {
 
   const syncLights = (focus: THREE.Vector3): void => {
     const arr = CAVES_UNIFORMS.uLightPos.value;
-    arr[0]!.set(focus.x, focus.z, 7.0, 1.0);
+    arr[0]!.set(focus.x, focus.z, 7.0 + (DARK_HERO_LIGHT - 7.0) * CAVES_UNIFORMS.uDark.value, 1.0);
     for (let i = 0; i < poolCount; i++) {
       arr[i + 1]!.set(poolX[i]!, poolZ[i]!, poolR[i]!, poolI[i]!);
     }
@@ -535,6 +538,9 @@ export function createCavesWorld(quality: 'high' | 'low'): WorldView {
         poolI[i] = clamp(l.intensity, 0, 1);
       }
     },
+    setNight(amount: number): void {
+      darkTarget = clamp(amount, 0, 1);
+    },
     update(dt: number, focus: THREE.Vector3): void {
       if (disposed) return;
       applyStandaloneAtmosphere();
@@ -553,6 +559,8 @@ export function createCavesWorld(quality: 'high' | 'low'): WorldView {
         }
       }
       syncBloomUniform();
+      const dark = CAVES_UNIFORMS.uDark;
+      dark.value += clamp(darkTarget - dark.value, -d * 1.2, d * 1.2);
       syncLights(focus);
 
       simAccumulator += d;
