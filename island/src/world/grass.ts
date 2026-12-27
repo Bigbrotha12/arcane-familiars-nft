@@ -8,6 +8,7 @@ import {
   BLIGHT_GROUND,
   BLIGHT_TIP,
   WORLD_PUSHERS,
+  BLIGHT_UNIFORMS,
   WORLD_UNIFORMS,
   bloomFunctions,
   bloomUniformDecl,
@@ -159,6 +160,7 @@ function createGrassMaterial(def: IsletDef, field: SurfaceField, texture: THREE.
   mat.uniforms.uCenter = WORLD_UNIFORMS.uCenter;
   mat.uniforms.uIsletRadius = WORLD_UNIFORMS.uIsletRadius;
   mat.uniforms.uBloom = WORLD_UNIFORMS.uBloom;
+  Object.assign(mat.uniforms, BLIGHT_UNIFORMS);
   mat.uniforms.uIsletIndex = { value: def.index };
   mat.uniforms.uPusherCount = WORLD_PUSHERS.countUniform;
   mat.uniforms.uPushers = { value: WORLD_PUSHERS.array };

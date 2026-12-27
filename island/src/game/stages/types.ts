@@ -156,6 +156,8 @@ export interface StageStory {
 
 export interface StageDef {
   id: StageId;
+  /** The version of the second journey: the same place under other rules, for strong teams. */
+  second?: true;
   name: string;
   next: StageId | null;
   isletNames: readonly [string, string, string, string, string];

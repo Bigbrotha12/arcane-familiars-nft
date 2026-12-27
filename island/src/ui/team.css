@@ -1610,3 +1610,43 @@
     flex: 1 1 100%;
   }
 }
+
+/* Friends that are not close enough yet for the second journey */
+.crew-card.is-early {
+  filter: grayscale(0.75) brightness(0.9);
+}
+.crew-card.is-early .crew-el {
+  visibility: hidden;
+}
+.crew-needs:not([hidden]) {
+  position: absolute;
+  left: 50%;
+  bottom: 7px;
+  transform: translateX(-50%);
+  padding: 1px 8px 2px;
+  border-radius: 99px;
+  background: var(--ink);
+  color: #fff8f0;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.crew-sub b.crew-gate {
+  background: #ffb3d1;
+}
+.crew-needs .short {
+  display: none;
+}
+@media (max-width: 1000px) and (max-height: 520px) {
+  .crew-needs .long {
+    display: none;
+  }
+  .crew-needs .short {
+    display: inline;
+  }
+  .crew-needs:not([hidden]) {
+    bottom: 4px;
+    padding: 0 6px 1px;
+    font-size: 10px;
+  }
+}

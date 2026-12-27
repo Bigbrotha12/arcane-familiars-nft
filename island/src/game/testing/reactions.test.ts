@@ -128,8 +128,8 @@ describe('element marks and reactions', () => {
     hitEnemy(h, target, 'fire', 5);
     expect(h.game.stats.reactions).toBe(1);
     expect(h.game.stats.reactions).toBe(1);
-    expect(h.audio.played.some((p) => p.name === 'gale')).toBe(true);
-    expect(h.vfx.stats.burstNames.get('windBurst') ?? 0).toBeGreaterThan(0);
+    expect(h.audio.played.some((p) => p.name === 'firestorm')).toBe(true);
+    expect(h.vfx.stats.burstNames.get('firestorm')).toBe(1);
     expect(h.game.reactionFx.some((fx) => fx.kind === 'gale')).toBe(true);
     expect(target.hp).toBeLessThan(hpTarget - 5);
     expect(near.hp).toBeLessThan(200);
@@ -190,7 +190,8 @@ describe('element marks and reactions', () => {
       hitEnemy(h, target, 'earth', 5);
       hitEnemy(h, target, other, 5);
       expect(h.game.stats.reactions).toBe(1);
-      expect(h.audio.played.some((p) => p.name === 'bloom')).toBe(true);
+      const sound = { fire: 'magmaBurst', water: 'bloom', light: 'crystalBloom' }[other];
+      expect(h.audio.played.some((p) => p.name === sound)).toBe(true);
       expect(h.game.reactionFx.some((fx) => fx.kind === 'bloom')).toBe(true);
       expect(near.hp).toBeLessThan(hpNear);
       expect(target.hp).toBeLessThan(hpTarget - 5);
@@ -198,7 +199,8 @@ describe('element marks and reactions', () => {
       expect(near.stunT).toBeGreaterThan(0.8);
       expect(hero.hp).toBe(50 + TUNING.react.bloom.heal);
       step(h.game, 0.6);
-      expect(h.vfx.stats.burstNames.get('bloomPetals')).toBe(1);
+      const look = { fire: 'magmaBurst', water: 'bloomPetals', light: 'crystalBloom' }[other];
+      expect(h.vfx.stats.burstNames.get(look)).toBe(1);
     }
   });
 
@@ -485,6 +487,29 @@ describe('combo ids, names and extras', () => {
       ).toBe(true);
       expect(h.game.stats.reactions).toBe(1);
     }
+  });
+
+  it('no two combos look or sound the same', () => {
+    const elements = ['fire', 'water', 'light', 'wind', 'earth'] as const;
+    const looks = new Set<string>();
+    const sounds = new Set<string>();
+    for (const [i, a] of elements.entries())
+      for (const b of elements.slice(i + 1)) {
+        const h = makeGame();
+        const e = sturdyEnemy(h);
+        hitEnemy(h, e, a, 5);
+        const [bursts, played] = [new Map(h.vfx.stats.burstNames), h.audio.played.length];
+        hitEnemy(h, e, b, 5);
+        looks.add([...h.vfx.stats.burstNames].flatMap(([n, c]) => (c > (bursts.get(n) ?? 0) ? n : [])).join());
+        sounds.add(
+          h.audio.played
+            .slice(played)
+            .map((p) => p.name)
+            .join()
+        );
+      }
+    expect(looks.size).toBe(10);
+    expect(sounds.size).toBe(10);
   });
 
   it('fire + wind is Gale plus Firestorm: burns enemies, never the ground the player stands on', () => {

@@ -17,6 +17,7 @@ import {
   PALETTE,
   BLIGHT_GROUND,
   BLIGHT_TIP,
+  BLIGHT_UNIFORMS,
   WORLD_UNIFORMS,
   bloomFunctions,
   bloomUniformDecl,
@@ -630,6 +631,7 @@ function createLeafMaterial(islet: number, leafTexture: THREE.Texture): THREE.Sh
   mat.uniforms.uCenter = WORLD_UNIFORMS.uCenter;
   mat.uniforms.uIsletRadius = WORLD_UNIFORMS.uIsletRadius;
   mat.uniforms.uBloom = WORLD_UNIFORMS.uBloom;
+  Object.assign(mat.uniforms, BLIGHT_UNIFORMS);
   mat.uniforms.uFocus = WORLD_UNIFORMS.uFocus;
   mat.uniforms.uSunDir = WORLD_UNIFORMS.uSunDir;
   mat.uniforms.uIsletIndex = { value: islet };

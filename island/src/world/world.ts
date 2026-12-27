@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { SurfaceSample, WorldLight, WorldView } from '../core/contracts.ts';
+import type { BlightView, SurfaceSample, WorldLight, WorldView } from '../core/contracts.ts';
 import {
   BRIDGES,
   BRIDGE_WIDTH,
@@ -11,7 +11,7 @@ import {
   isGrassAt,
 } from './layout.ts';
 import { SurfaceField, SURFACE_TICK, createSurfaceField } from './surfaces.ts';
-import { PALETTE, WORLD_PUSHERS, WORLD_UNIFORMS, getGradientMap } from './toon.ts';
+import { BLIGHT_UNIFORMS, PALETTE, WORLD_PUSHERS, WORLD_UNIFORMS, getGradientMap } from './toon.ts';
 import { setWorldAtmosphere } from './atmosphere.ts';
 export { worldAtmosphere } from './atmosphere.ts';
 import { createSky } from './sky.ts';
@@ -52,6 +52,9 @@ function resetWorldState(): void {
   WORLD_UNIFORMS.uBloom.value = ISLET_DEFS.map((_, i) => (i === 0 ? 1 : 0));
   WORLD_UNIFORMS.uSunDir.value = new THREE.Vector3(-0.52, 0.55, -0.65).normalize();
   WORLD_UNIFORMS.uFocus.value = new THREE.Vector3(0, 0, 0);
+  WORLD_UNIFORMS.uNight.value = 0;
+  BLIGHT_UNIFORMS.uBlightIslet.value = -1;
+  BLIGHT_UNIFORMS.uBlightRect.value.w = 0;
   WORLD_PUSHERS.array = Array.from({ length: 12 }, () => new THREE.Vector4(0, 0, 0, 0));
   WORLD_PUSHERS.countUniform.value = 0;
 }
@@ -190,6 +193,42 @@ export function createWorld(quality: 'high' | 'low'): WorldView {
   // --- bloom state ---
   const bloomCurrent: number[] = ISLET_DEFS.map((_, i) => (i === 0 ? 1 : 0));
   const bloomTarget: number[] = ISLET_DEFS.map((_, i) => (i === 0 ? 1 : 0));
+
+  // --- blight on the move, and the night ---
+  let blightTex: THREE.DataTexture | null = null;
+  let blightShown = false;
+  let nightTarget = 0;
+  let night = 0;
+  const day = {
+    sun: sun.color.clone(),
+    hemi: hemi.color.clone(),
+    ground: hemi.groundColor.clone(),
+    fog: fog.color.clone(),
+  };
+  const dark = {
+    sun: new THREE.Color(0xbfd0ff),
+    hemi: new THREE.Color(0x8ba0ff),
+    ground: new THREE.Color(0x6a78c8),
+    fog: new THREE.Color(0x232a63),
+  };
+
+  const showNight = (amount: number): void => {
+    night = amount;
+    WORLD_UNIFORMS.uNight.value = amount;
+    sun.color.lerpColors(day.sun, dark.sun, amount);
+    sun.intensity = 2.15 - 0.75 * amount;
+    hemi.color.lerpColors(day.hemi, dark.hemi, amount);
+    hemi.groundColor.lerpColors(day.ground, dark.ground, amount);
+    hemi.intensity = 1.5 - 0.5 * amount;
+    fog.color.lerpColors(day.fog, dark.fog, amount);
+    bgColor.copy(fog.color);
+  };
+
+  const fadeBlight = (d: number): void => {
+    const rect = BLIGHT_UNIFORMS.uBlightRect.value;
+    rect.w = blightShown ? 1 : Math.max(0, rect.w - d * 1.4);
+    if (rect.w === 0) BLIGHT_UNIFORMS.uBlightIslet.value = -1;
+  };
 
   let time = 0;
   let simAccumulator = 0;
@@ -415,6 +454,7 @@ export function createWorld(quality: 'high' | 'low'): WorldView {
       if (standaloneScene.background === bgColor) standaloneScene.background = null;
       standaloneScene = null;
     }
+    blightTex?.dispose();
     disposeResources(root, sun);
     root.removeFromParent();
     DEV_HOOKS.delete(api);
@@ -476,6 +516,8 @@ export function createWorld(quality: 'high' | 'low'): WorldView {
       barriers.setBarrier(islet);
     },
     reset(): void {
+      blightShown = false;
+      fadeBlight(1);
       for (const f of fields) f.reset();
       for (let i = 0; i < fields.length; i++) {
         packField(i, true);
@@ -538,6 +580,24 @@ export function createWorld(quality: 'high' | 'low'): WorldView {
       if (islet < 0 || islet >= bloomTarget.length) return;
       bloomTarget[islet] = clamp(amount, 0, 1);
     },
+    setBlight(field: BlightView | null): void {
+      blightShown = field !== null;
+      if (!field) return;
+      const size = Math.sqrt(field.data.length);
+      if (!blightTex) {
+        blightTex = new THREE.DataTexture(new Uint8Array(field.data.length), size, size, THREE.RedFormat);
+        blightTex.minFilter = THREE.LinearFilter;
+        blightTex.magFilter = THREE.LinearFilter;
+        BLIGHT_UNIFORMS.uBlightMap.value = blightTex;
+      }
+      (blightTex.image.data as Uint8Array).set(field.data);
+      blightTex.needsUpdate = true;
+      BLIGHT_UNIFORMS.uBlightRect.value.set(field.x, field.z, 1 / field.span, 1);
+      BLIGHT_UNIFORMS.uBlightIslet.value = ISLET_DEFS.findIndex((d) => Math.hypot(d.x - field.x, d.z - field.z) < 1);
+    },
+    setNight(amount: number): void {
+      nightTarget = clamp(amount, 0, 1);
+    },
     update(dt: number, focus: THREE.Vector3): void {
       if (disposed) return;
       applyStandaloneAtmosphere();
@@ -556,6 +616,11 @@ export function createWorld(quality: 'high' | 'low'): WorldView {
         }
       }
       syncBloomUniform();
+      fadeBlight(d);
+      if (night !== nightTarget) {
+        const left = nightTarget - night;
+        showNight(night + Math.sign(left) * Math.min(Math.abs(left), d * 1.2));
+      }
 
       simAccumulator += d;
       let guard = 0;

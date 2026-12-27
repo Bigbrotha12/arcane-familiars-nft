@@ -1,6 +1,8 @@
 export type Mood =
   | 'title'
   | 'meadow'
+  | 'meadowNight'
+  | 'meadowNightBoss'
   | 'boss'
   | 'victory'
   | 'caves'
@@ -50,6 +52,28 @@ export const MOODS: Record<Mood, MoodParams> = {
     bloomTint: [1.0, 0.98, 0.93],
     vignette: 0.24,
     grain: 0.016,
+  },
+  meadowNight: {
+    exposure: 0.88,
+    contrast: 1.08,
+    saturation: 1.08,
+    shadowTint: [0.74, 0.86, 1.2],
+    highlightTint: [0.88, 0.98, 1.14],
+    bloom: 0.75,
+    bloomTint: [0.88, 0.96, 1.12],
+    vignette: 0.38,
+    grain: 0.02,
+  },
+  meadowNightBoss: {
+    exposure: 0.88,
+    contrast: 1.13,
+    saturation: 1.12,
+    shadowTint: [0.76, 0.82, 1.24],
+    highlightTint: [1.0, 0.9, 1.16],
+    bloom: 0.85,
+    bloomTint: [1.0, 0.86, 1.12],
+    vignette: 0.46,
+    grain: 0.024,
   },
   boss: {
     exposure: 0.9,

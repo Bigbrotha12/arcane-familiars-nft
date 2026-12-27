@@ -1,5 +1,5 @@
 import type { PlayableId, StageId } from '../core/contracts.ts';
-import { BADGES, badgeDef } from './badges.ts';
+import { BADGES, badgeDef, type BadgeDef } from './badges.ts';
 import { MAX_BOND_LEVEL, bondLevel } from './bond.ts';
 import type { SaveData } from './save.ts';
 import { PLAYABLE_ORDER } from './tuning.ts';
@@ -85,10 +85,12 @@ export const NAME_SECOND = [
   'Quill',
 ] as const;
 
-export type CardPicture = 'sky' | StageId;
+export type CardPicture = 'sky' | StageId | `second-${StageId}`;
 /** The stages in journey order; each picture comes with the badge for its guardian. */
 const STAGES: readonly StageId[] = BADGES.flatMap((b) => b.picture ?? []);
-export const CARD_PICTURES: readonly CardPicture[] = ['sky', ...STAGES];
+const pictureOf = (b: BadgeDef): CardPicture[] =>
+  b.picture ? [b.picture] : b.secondPicture ? [`second-${b.secondPicture}`] : [];
+export const CARD_PICTURES: readonly CardPicture[] = ['sky', ...BADGES.flatMap(pictureOf)];
 
 /** What the player picks for the card. */
 export interface CardChoice {
@@ -137,8 +139,8 @@ export function earnedTitles(badges: readonly string[]): string[] {
 }
 
 export function earnedPictures(badges: readonly string[]): CardPicture[] {
-  const stages = BADGES.filter((b) => b.picture && badges.includes(b.id)).map((b) => b.picture!);
-  return CARD_PICTURES.filter((p) => p === 'sky' || stages.includes(p));
+  const own = BADGES.filter((b) => badges.includes(b.id)).flatMap(pictureOf);
+  return CARD_PICTURES.filter((p) => p === 'sky' || own.includes(p));
 }
 
 function index(value: unknown, length: number): number | null {

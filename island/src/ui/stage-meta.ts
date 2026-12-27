@@ -119,6 +119,16 @@ const STAGE_SUMMARY: Record<string, StageSummaryCopy> = {
     emblem: 'water',
     moreSoon: null,
   },
+  'second-meadow': {
+    kickerWon: 'The night is over',
+    kickerLost: 'The night goes on',
+    storyWon:
+      'The last of the blight goes up in sparks. The Guardian sleeps on under the stars, and this time his dreams are green.',
+    storyLost:
+      'The familiars rest by the light of the runes, where the blight never comes. The meadow will wait for you.',
+    emblem: 'earth',
+    moreSoon: 'The next page of the Second Journey is still drying. More soon.',
+  },
 };
 
 export function stageSummaryCopy(id: string): StageSummaryCopy {

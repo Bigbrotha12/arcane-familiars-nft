@@ -51,6 +51,7 @@ import {
   readerThreatAt,
 } from './archive/bot-archive.ts';
 import type { ReaderBoss } from './archive/reader.ts';
+import { blightSteer, blightSteeredX, blightSteeredZ } from './second/bot-blight.ts';
 import { nextHitHeavy } from './frost/blocks.ts';
 import {
   emberBlocksRegularAbility,
@@ -317,7 +318,7 @@ function evaluateThreats(game: Game, hero: HeroState, bot: BotState): void {
             const away = norm(dx, dz);
             addThreat(bot, left, away.x, away.z, keyBase);
           }
-        } else if (e.attackKind === 'roots') {
+        } else if (e.attackKind === 'roots' || e.attackKind === 'seeds') {
           for (const r of b.roots) {
             const dx = hero.x - r.x;
             const dz = hero.z - r.z;
@@ -1021,6 +1022,10 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
       moveX = archiveSteeredX();
       moveZ = archiveSteeredZ();
     }
+  }
+  if (game.stageDef.second && !dodgingNow && blightSteer(game, hero, moveX, moveZ)) {
+    moveX = blightSteeredX();
+    moveZ = blightSteeredZ();
   }
   frame.moveX = moveX;
   frame.moveZ = moveZ;

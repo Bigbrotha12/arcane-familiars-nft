@@ -8,8 +8,8 @@ import type {
   PlayableId,
   RunSummary,
   Settings,
-  StageCard,
   StageId,
+  StagePick,
   StoryCard,
   TutorialView,
   UiSystem,
@@ -293,9 +293,9 @@ export function createUi(root: HTMLElement): UiWithControls {
       stageMap.cancel();
       return story.show(card);
     },
-    showStageMap(stages: StageCard[], current: StageId): Promise<StageId | null> {
+    showStageMap(...args: Parameters<UiSystem['showStageMap']>): Promise<StagePick | null> {
       story.cancel();
-      return stageMap.show(stages, current);
+      return stageMap.show(...args);
     },
     showTeamSelect(options: Parameters<UiSystem['showTeamSelect']>[0]): Promise<PlayableId[] | null> {
       boon.clear();

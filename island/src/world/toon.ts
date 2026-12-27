@@ -46,7 +46,22 @@ export const WORLD_UNIFORMS = {
   uBloom: { value: ISLET_DEFS.map((_, i): number => (i === 0 ? 1 : 0)) },
   uSunDir: { value: new THREE.Vector3(-0.52, 0.55, -0.65).normalize() },
   uFocus: { value: new THREE.Vector3(0, 0, 0) },
+  /** 0 = day, 1 = moonlit night. */
+  uNight: { value: 0 },
 };
+
+/** Blight on the move over one islet; `uBlightRect` is its middle, 1 / its side length and how strongly it shows. */
+export const BLIGHT_UNIFORMS = {
+  uBlightMap: { value: emptyBlight() },
+  uBlightRect: { value: new THREE.Vector4(0, 0, 1, 0) },
+  uBlightIslet: { value: -1 },
+};
+
+function emptyBlight(): THREE.DataTexture {
+  const tex = new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat);
+  tex.needsUpdate = true;
+  return tex;
+}
 
 export const WORLD_PUSHERS = {
   array: Array.from({ length: 12 }, () => new THREE.Vector4(0, 0, 0, 0)),
@@ -66,9 +81,18 @@ uniform float uTime;
 uniform vec2 uCenter[5];
 uniform float uIsletRadius[5];
 uniform float uBloom[5];
+uniform sampler2D uBlightMap;
+uniform vec4 uBlightRect;
+uniform int uBlightIslet;
 `;
 
 export const bloomFunctions = /* glsl */ `
+float movingBlight(vec2 p, int idx) {
+  if (idx != uBlightIslet) return 0.0;
+  p += 0.22 * vec2(sin(p.y * 3.1 + uTime * 0.6), sin(p.x * 2.7 - uTime * 0.5));
+  return texture2D(uBlightMap, (p - uBlightRect.xy) * uBlightRect.z + 0.5).r * uBlightRect.w;
+}
+
 float localBloomAt(vec2 p, int idx) {
   if (idx < 0) return 1.0;
   float d = distance(p, uCenter[idx]);
@@ -76,7 +100,7 @@ float localBloomAt(vec2 p, int idx) {
   float waveR = b * (uIsletRadius[idx] * 1.2 + 4.0);
   float lb = 1.0 - smoothstep(waveR - 1.8, waveR + 1.8, d);
   lb *= smoothstep(0.0, 0.08, b);
-  return lb;
+  return lb * (1.0 - smoothstep(0.3, 0.7, movingBlight(p, idx)));
 }
 
 vec3 blightHue(vec2 p) {
@@ -187,6 +211,7 @@ export function createToonMaterial(opts: ToonOptions = {}): THREE.MeshToonMateri
     shader.uniforms.uCenter = WORLD_UNIFORMS.uCenter;
     shader.uniforms.uIsletRadius = WORLD_UNIFORMS.uIsletRadius;
     shader.uniforms.uBloom = WORLD_UNIFORMS.uBloom;
+    Object.assign(shader.uniforms, BLIGHT_UNIFORMS);
     shader.uniforms.uFocus = WORLD_UNIFORMS.uFocus;
     shader.uniforms.uIsletIndex = { value: islet };
     shader.uniforms.uWindAmp = { value: windAmp };
@@ -311,6 +336,7 @@ export function createRevealMaterial(islet: number, mode: 'bloom' | 'blight'): T
     shader.uniforms.uCenter = WORLD_UNIFORMS.uCenter;
     shader.uniforms.uIsletRadius = WORLD_UNIFORMS.uIsletRadius;
     shader.uniforms.uBloom = WORLD_UNIFORMS.uBloom;
+    Object.assign(shader.uniforms, BLIGHT_UNIFORMS);
     shader.uniforms.uIsletIndex = { value: islet };
     shader.uniforms.uRimStrength = { value: 0.12 };
     shader.vertexShader = shader.vertexShader

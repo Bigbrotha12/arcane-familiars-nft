@@ -18,6 +18,7 @@ import type {
   Stage,
   AimMode,
   StageCard,
+  StagePick,
   StageId,
   StoryCard,
   SurfaceSample,
@@ -547,8 +548,8 @@ export interface StubUi extends UiSystem {
   boonPick: ((choices: Boon[]) => string) | null;
   storyCards: StoryCard[];
   fadeCalls: boolean[];
-  mapCalls: { stages: StageCard[]; current: StageId }[];
-  mapResult: StageId | null | undefined;
+  mapCalls: { stages: StageCard[]; current: StageId; second?: { stages: StageCard[]; shown: boolean } }[];
+  mapResult: StagePick | null | undefined;
   pauseCombos: (ComboEntry[] | undefined)[];
 }
 
@@ -666,10 +667,11 @@ export function createStubUi(): StubUi {
       ui.storyCards.push(card);
       return Promise.resolve();
     },
-    showStageMap(stages: StageCard[], current: StageId): Promise<StageId | null> {
+    showStageMap(stages, current, second): Promise<StagePick | null> {
       ui.mapCalls.push({
         stages: stages.map((c) => ({ ...c, found: c.found.slice(), wilds: c.wilds.slice() })),
         current,
+        second,
       });
       return Promise.resolve(ui.mapResult === undefined ? current : ui.mapResult);
     },
@@ -703,6 +705,7 @@ export function createFreshSave(): SaveData {
     tutorialDone: false,
     settings: defaultSettings(),
     stages: {},
+    second: {},
     combos: [],
     storySeen: [],
     lastStage: 'meadow',

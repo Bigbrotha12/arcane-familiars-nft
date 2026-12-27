@@ -1,11 +1,18 @@
 import { isKeyMode } from './keys.ts';
-import type { StageCard, StageId } from '../core/contracts.ts';
+import type { StageCard, StageId, StagePick } from '../core/contracts.ts';
 import type { KeyMode } from './keys.ts';
 import { WILDS } from './data.ts';
 import { formatTime } from './format.ts';
 import { createPadListener } from './gamepad.ts';
 import { icon } from './icons.ts';
-import { buildMapSlots, initialMapFocus, mapTravelStop, moveMapFocus, type MapSlot } from './map-logic.ts';
+import {
+  buildMapSlots,
+  buildSecondSlots,
+  initialMapFocus,
+  mapTravelStop,
+  moveMapFocus,
+  type MapSlot,
+} from './map-logic.ts';
 
 const SCENE_ART: readonly string[] = [
   `<svg class="map-art-svg" viewBox="0 0 240 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -319,6 +326,15 @@ export class StageMapScreen {
   private headOrn: HTMLElement;
   private playEnding: (() => Promise<void>) | null = null;
   private endingPlays = false;
+  private sideBtn: HTMLButtonElement;
+  private headingEl: HTMLElement;
+  private stages: StageCard[] = [];
+  private current: StageId = 'meadow';
+  /** The other side of the map; null until the second journey is open. */
+  private secondStages: StageCard[] | null = null;
+  private onSecond = false;
+  /** The side of the stage travelled last. */
+  private travelledSecond = false;
   private nodes: HTMLButtonElement[] = [];
   private slots: MapSlot[] = [];
   private focusIndex = 0;
@@ -326,7 +342,7 @@ export class StageMapScreen {
   private stopPad: (() => void) | null = null;
   private resizeHandler: (() => void) | null = null;
   private resizeObserver: ResizeObserver | null = null;
-  private resolve: ((stage: StageId | null) => void) | null = null;
+  private resolve: ((stage: StagePick | null) => void) | null = null;
   private mode: KeyMode = 'auto';
 
   constructor() {
@@ -416,6 +432,9 @@ export class StageMapScreen {
           <button type="button" class="btn btn-soft map-ending" data-testid="map-ending" tabindex="-1" hidden>
             <span class="btn-ico">${icon('book')}</span><span>The ending</span>
           </button>
+          <button type="button" class="btn map-ending map-side" data-testid="map-side" tabindex="-1" hidden>
+            <span class="btn-ico"></span><span class="map-side-text"></span>
+          </button>
         </header>
         <div class="map-board">
           <svg class="map-trail" aria-hidden="true"></svg>
@@ -436,11 +455,21 @@ export class StageMapScreen {
     this.headOrn = this.layer.querySelector('.map-head-orn') as HTMLElement;
     this.endingBtn = this.layer.querySelector('.map-ending') as HTMLButtonElement;
     this.endingBtn.addEventListener('click', () => void this.replayEnding());
-    this.endingBtn.addEventListener('focus', () => {
-      if (this.focusIndex === this.slots.length) return;
-      this.focusIndex = this.slots.length;
-      this.updateFocus(false);
+    this.headingEl = this.layer.querySelector('.map-heading') as HTMLElement;
+    this.sideBtn = this.layer.querySelector('.map-side') as HTMLButtonElement;
+    this.sideBtn.addEventListener('click', () => {
+      this.turnMap(!this.onSecond);
+      this.updateFocus(true);
+      this.scheduleLayout();
     });
+    for (const btn of [this.endingBtn, this.sideBtn]) {
+      btn.addEventListener('focus', () => {
+        const at = this.slots.length + this.extras().indexOf(btn);
+        if (this.focusIndex === at) return;
+        this.focusIndex = at;
+        this.updateFocus(false);
+      });
+    }
     this.applyMode();
   }
 
@@ -474,11 +503,39 @@ export class StageMapScreen {
     if (this.resolve) this.updateFocus(true);
   }
 
-  show(stages: StageCard[], current: StageId): Promise<StageId | null> {
-    if (this.resolve) this.finish(null);
-    this.slots = buildMapSlots(Array.isArray(stages) ? stages : [], current);
-    this.focusIndex = initialMapFocus(this.slots, current);
+  /** Buttons in the head that the arrows reach after the last stage. */
+  private extras(): HTMLButtonElement[] {
+    return [this.sideBtn, this.endingBtn].filter((btn) => !btn.hidden);
+  }
+
+  private turnMap(second: boolean): void {
+    this.onSecond = second && this.secondStages !== null;
+    this.layer.classList.toggle('is-second', this.onSecond);
+    this.headingEl.textContent = this.onSecond ? 'The Second Journey' : 'The Journey Down';
+    (this.sideBtn.querySelector('.btn-ico') as HTMLElement).innerHTML = icon(this.onSecond ? 'star' : 'boonLongDusk');
+    (this.sideBtn.querySelector('.map-side-text') as HTMLElement).textContent = this.onSecond
+      ? 'First journey'
+      : 'Second journey';
+    this.sideBtn.hidden = this.secondStages === null;
+    this.slots = this.onSecond
+      ? buildSecondSlots(this.secondStages!, this.current)
+      : buildMapSlots(this.stages, this.current);
+    if (this.onSecond !== this.travelledSecond) this.slots = this.slots.map((slot) => ({ ...slot, current: false }));
+    this.focusIndex = initialMapFocus(this.slots, this.current);
     this.renderNodes();
+  }
+
+  show(
+    stages: StageCard[],
+    current: StageId,
+    second?: { stages: StageCard[]; shown: boolean }
+  ): Promise<StagePick | null> {
+    if (this.resolve) this.finish(null);
+    this.stages = Array.isArray(stages) ? stages : [];
+    this.current = current;
+    this.secondStages = second?.stages ?? null;
+    this.travelledSecond = second?.shown ?? false;
+    this.turnMap(this.travelledSecond);
     this.layer.hidden = false;
     this.layer.classList.remove('is-open');
     void this.layer.offsetWidth;
@@ -527,7 +584,7 @@ export class StageMapScreen {
       else if (action === 'select' || action === 'start') this.chooseFocused();
     });
 
-    return new Promise<StageId | null>((resolve) => {
+    return new Promise<StagePick | null>((resolve) => {
       this.resolve = resolve;
     });
   }
@@ -617,7 +674,7 @@ export class StageMapScreen {
       btn.addEventListener('click', () => {
         this.focusIndex = index;
         this.updateFocus(true);
-        if (slot.canChoose && slot.id) this.finish(slot.id);
+        if (slot.canChoose && slot.id) this.finish(this.onSecond ? `second:${slot.id}` : slot.id);
         else this.shakeNode(index);
       });
       btn.addEventListener('focus', () => {
@@ -703,10 +760,10 @@ export class StageMapScreen {
       node.classList.toggle('is-focused', active);
       node.tabIndex = active ? 0 : -1;
     });
-    const onEnding = this.focusIndex === this.slots.length && this.playEnding !== null;
-    this.endingBtn.classList.toggle('is-focused', onEnding);
+    const extra = this.extras()[this.focusIndex - this.slots.length];
+    for (const btn of [this.endingBtn, this.sideBtn]) btn.classList.toggle('is-focused', btn === extra);
     if (focusNode) {
-      const node = onEnding ? this.endingBtn : this.nodes[this.focusIndex];
+      const node = extra ?? this.nodes[this.focusIndex];
       if (node) {
         try {
           node.focus({ preventScroll: true });
@@ -723,20 +780,20 @@ export class StageMapScreen {
     this.focusIndex = moveMapFocus(
       this.focusIndex,
       delta > 0 ? 'next' : 'prev',
-      // "The ending" comes after the last stage.
-      this.slots.length + (this.playEnding ? 1 : 0)
+      this.slots.length + this.extras().length
     );
     this.updateFocus(true);
   }
 
   private chooseFocused(): void {
-    if (this.playEnding && this.focusIndex === this.slots.length) {
-      void this.replayEnding();
+    const extra = this.extras()[this.focusIndex - this.slots.length];
+    if (extra) {
+      extra.click();
       return;
     }
     const slot = this.slots[this.focusIndex];
     if (!slot) return;
-    if (slot.canChoose && slot.id) this.finish(slot.id);
+    if (slot.canChoose && slot.id) this.finish(this.onSecond ? `second:${slot.id}` : slot.id);
     else this.shakeNode(this.focusIndex);
   }
 
@@ -749,7 +806,7 @@ export class StageMapScreen {
     window.setTimeout(() => node.classList.remove('is-denied'), 380);
   }
 
-  private finish(stage: StageId | null): void {
+  private finish(stage: StagePick | null): void {
     const resolve = this.resolve;
     if (!resolve) return;
     this.resolve = null;

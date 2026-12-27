@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { StageCard, StageId } from '../core/contracts.ts';
-import { MAP_SLOT_COUNT, buildMapSlots, initialMapFocus, mapTravelStop, moveMapFocus } from './map-logic.ts';
+import {
+  MAP_SLOT_COUNT,
+  buildMapSlots,
+  buildSecondSlots,
+  initialMapFocus,
+  mapTravelStop,
+  moveMapFocus,
+} from './map-logic.ts';
 import { pauseSubtitle } from './stage-meta.ts';
 
 const meadow: StageCard = {
@@ -95,5 +102,20 @@ describe('stage map slots', () => {
     const slots = buildMapSlots([meadow, { ...caves, unlocked: false }], 'meadow' as StageId);
     expect(slots.map((s) => s.canChoose)).toEqual([true, false, false, false, false, false]);
     expect(slots.map((s) => s.id)).toEqual(['meadow', 'caves', null, null, null, null]);
+  });
+});
+
+describe('the second side of the map', () => {
+  it('keeps every place at its spot and shows those not built yet asleep', () => {
+    const slots = buildSecondSlots([{ ...caves, name: 'Lights Out' }], 'caves');
+    expect(slots.map((s) => s.index)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(slots[1]).toMatchObject({ kind: 'stage', name: 'Lights Out', canChoose: true });
+    expect(slots.filter((s) => s.canChoose)).toHaveLength(1);
+    expect(slots[0]!.lockText).toBe('Still asleep. More soon.');
+  });
+
+  it('says what a locked place needs', () => {
+    const slots = buildSecondSlots([{ ...meadow, unlocked: false, lockText: 'Needs 3' }], 'meadow');
+    expect(slots[0]).toMatchObject({ canChoose: false, lockText: 'Needs 3' });
   });
 });

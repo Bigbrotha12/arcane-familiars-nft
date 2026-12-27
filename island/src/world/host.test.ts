@@ -114,6 +114,8 @@ describe('createWorldHost', () => {
     rich.setMoon = vi.fn();
     rich.setTide = vi.fn();
     rich.setDawn = vi.fn();
+    rich.setNight = vi.fn();
+    rich.setBlight = vi.fn();
     const host = createWorldHost(new THREE.Scene(), plain);
     expect(() => host.setWind?.(1, 0, 1)).not.toThrow();
     host.swap(rich);
@@ -121,6 +123,10 @@ describe('createWorldHost', () => {
     host.setMoon?.(1);
     host.setTide?.(2, 0.25);
     host.setDawn?.(0.75);
+    host.setNight?.(1);
+    host.setBlight?.(null);
+    expect(rich.setNight).toHaveBeenCalledWith(1);
+    expect(rich.setBlight).toHaveBeenCalledWith(null);
     expect(rich.setWind).toHaveBeenCalledWith(0, 1, 0.5);
     expect(rich.setMoon).toHaveBeenCalledWith(1);
     expect(rich.setTide).toHaveBeenCalledWith(2, 0.25);

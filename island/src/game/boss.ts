@@ -5,6 +5,8 @@ import { TUNING } from './tuning.ts';
 import type { BossDef } from './stages/types.ts';
 import { approachAngle, clamp, dist, randRange, wrapAngle, yawFromDir } from './util.ts';
 import { cancelEnemyAttack, damageHero, releaseToken, sfx } from './combat.ts';
+import { getBlightRule } from './second/blight-rule.ts';
+import { SECOND_GUARDIAN } from './second/tuning.ts';
 
 export function createBossState(game: Game, x: number, z: number): BossState {
   const cfg = TUNING.boss;
@@ -140,7 +142,8 @@ export function startBossPhase(game: Game, b: BossState, nextPhase: 2 | 3): void
   game.vfx.burst('windBurst', { x: b.x, y: game.world.heightAt(b.x, b.z) + 1.5, z: b.z } as never, { radius: 6 });
   game.vfx.burst('solarFlare', { x: b.x, y: game.world.heightAt(b.x, b.z) + 2.2, z: b.z } as never, { radius: 5 });
   if (nextPhase === 2) {
-    if (!game.vineTelegraph) {
+    // At midnight the blight is what closes in, so there is no ring of vines.
+    if (!game.vineTelegraph && !game.stageDef.second) {
       const r = TUNING.boss.vineTargetRadius;
       game.vineTelegraph = game.vfx.telegraph(
         { kind: 'ring', x: game.arenaCenterX, z: game.arenaCenterZ, inner: r - 0.4, outer: r + 0.4 },
@@ -170,6 +173,7 @@ export function startBossPhase(game: Game, b: BossState, nextPhase: 2 | 3): void
 }
 
 function updateBossVine(game: Game, b: BossState, dt: number): void {
+  if (game.stageDef.second) return;
   if (b.phase >= 2 && b.vineRadius > b.vineTarget) {
     const rate = Math.max(0.5, (game.arenaBaseRadius - TUNING.boss.vineTargetRadius) / TUNING.boss.vineShrinkTime);
     b.vineRadius = Math.max(b.vineTarget, b.vineRadius - rate * dt);
@@ -291,6 +295,7 @@ export function updateBoss(game: Game, b: BossState, dt: number): void {
     const prog = Math.min(1, b.attackT / b.attackDur);
     b.telegraph?.setProgress(prog);
     if (b.attackKind === 'roots') updateRootsChase(game, b, dt, prog);
+    else if (b.attackKind === 'seeds') for (const s of b.roots) s.telegraph?.setProgress(prog);
     moveEnemyNoop(game, b, dt);
     if (b.attackT >= b.attackDur) {
       resolveBossAttack(game, b);
@@ -353,6 +358,7 @@ function chooseBossAttack(game: Game, b: BossState, d: number): string {
   } else {
     opts.push('storm', 'doubleCharge', 'charge', 'stomp', 'roots');
   }
+  if (game.stageDef.second) opts.push('seeds', 'seeds');
   if (d > 12) {
     // favour gap-closers at range
     opts.push('charge', 'charge', 'doubleCharge');
@@ -431,6 +437,25 @@ function startBossAttack(game: Game, b: BossState, kind: string, secondCharge: b
     }
     setAnim(b.anim, 'cast', b.attackDur);
     sfx(game, 'bossRoar', b.x, b.z, 0.5, 1.2);
+  } else if (kind === 'seeds') {
+    const S = SECOND_GUARDIAN.seeds;
+    b.attackDur = Math.max(0.6, S.telegraph * t);
+    b.state = 'telegraph';
+    b.roots.length = 0;
+    const turn = game.rng() * Math.PI * 2;
+    for (let i = 0; i < S.count; i++) {
+      // The first one lands on the hero, the others around it.
+      const ang = turn + (i / (S.count - 1)) * Math.PI * 2;
+      const far = i === 0 ? 0 : S.spread * randRange(game.rng, 0.65, 1);
+      game.moveEntity(h.x, h.z, Math.sin(ang) * far, Math.cos(ang) * far, 0.6);
+      const x = game.moveResX;
+      const z = game.moveResZ;
+      const telegraph = game.vfx.telegraph({ kind: 'circle', x, z, radius: S.radius }, true, 0x9a62d8);
+      telegraph.setProgress(0);
+      b.roots.push({ x, z, radius: S.radius, offsetX: 0, offsetZ: 0, telegraph, recreateT: 0, struck: false });
+    }
+    setAnim(b.anim, 'cast', b.attackDur);
+    sfx(game, 'bossRoar', b.x, b.z, 0.6, 0.8);
   } else if (kind === 'storm') {
     b.attackDur = Math.max(0.45, cfg.stormTelegraph * t);
     b.state = 'telegraph';
@@ -554,6 +579,41 @@ function resolveBossAttack(game: Game, b: BossState): void {
     game.shake(0.35);
     b.state = 'recovery';
     b.stateT = cfg.rootsRecovery * tf(b) * (b.phase === 3 ? cfg.recoveryPhase3 : 1);
+    b.attackKind = null;
+    if (b.anim.name) {
+      b.anim.name = null;
+      b.anim.seq++;
+    }
+    return;
+  }
+  if (kind === 'seeds') {
+    const S = SECOND_GUARDIAN.seeds;
+    const h = game.activeHero();
+    const blight = getBlightRule(game);
+    let hit = false;
+    for (const s of b.roots) {
+      s.telegraph?.destroy();
+      s.telegraph = null;
+      blight?.plant(s.x, s.z, S.patchRadius, S.patchTime);
+      const py = game.world.heightAt(s.x, s.z);
+      game.vfx.burst('dust', { x: s.x, y: py + 0.2, z: s.z } as never, { radius: s.radius, color: 0x9a62d8 });
+      const dx = h.x - s.x;
+      const dz = h.z - s.z;
+      const d = Math.hypot(dx, dz);
+      if (hit || d > s.radius + h.radius * 0.5) continue;
+      hit = true;
+      damageHero(game, h, S.damage, 'seeds', {
+        dirX: dx / (d || 1),
+        dirZ: dz / (d || 1),
+        knockback: 1.8,
+        attackerId: b.id,
+      });
+    }
+    b.roots.length = 0;
+    sfx(game, 'earthSlam', b.x, b.z, 0.6, 1.2);
+    game.shake(0.25);
+    b.state = 'recovery';
+    b.stateT = S.recovery * tf(b);
     b.attackKind = null;
     if (b.anim.name) {
       b.anim.name = null;
@@ -705,4 +765,14 @@ export const MEADOW_GUARDIAN: BossDef = {
   create: createBossState,
   update: updateBoss,
   startPhase: startBossPhase,
+};
+
+export const SECOND_MEADOW_GUARDIAN: BossDef = {
+  ...MEADOW_GUARDIAN,
+  subtitle: 'He dreams of the blight',
+  create(game, x, z) {
+    const b = createBossState(game, x, z);
+    b.maxHp = b.hp = Math.round(b.maxHp * SECOND_GUARDIAN.hpMul);
+    return b;
+  },
 };

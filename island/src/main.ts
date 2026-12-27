@@ -70,6 +70,8 @@ const skipTo =
 const stageParam = params.get('stage');
 const bootStage: StageId =
   isStageId(stageParam) && (import.meta.env.DEV || isStageReleased(stageParam)) ? stageParam : 'meadow';
+/** `?second=1`: the stage as it is in the second journey. */
+const bootSecond = params.get('second') === '1' && import.meta.env.DEV;
 const forceStory = params.get('story') === '1';
 const teamParam = params.get('team');
 const urlTeamRaw = teamParam
@@ -2053,6 +2055,7 @@ async function boot(): Promise<void> {
                 maxHp: g.boss.maxHp,
                 phase: g.boss.phase,
                 state: g.boss.state,
+                attack: g.boss.attackKind,
                 x: Number(g.boss.x.toFixed(1)),
                 z: Number(g.boss.z.toFixed(1)),
               }
@@ -2333,7 +2336,7 @@ async function boot(): Promise<void> {
     cancelAnimationFrame(gatePadRaf);
   }
   // Not awaited: the meadow must already be moving behind the "press any key" screen.
-  void run.boot({ skipGate, autoplay, skipTo, team: urlTeam, stage: bootStage }).then(() => {
+  void run.boot({ skipGate, autoplay, skipTo, team: urlTeam, stage: bootStage, second: bootSecond }).then(() => {
     input.reset();
     void audio.unlock();
   });
@@ -2438,7 +2441,8 @@ async function boot(): Promise<void> {
         kitViews?.clear();
       }
       if (stair) {
-        const showStair = !!run.game && run.stageId === 'meadow' && run.game.mode === 'victory';
+        const showStair =
+          !!run.game && run.stageId === 'meadow' && !run.game.stageDef.second && run.game.mode === 'victory';
         if (showStair) {
           if (!stairShown && run.game) {
             const at = run.stairPoint(run.game);

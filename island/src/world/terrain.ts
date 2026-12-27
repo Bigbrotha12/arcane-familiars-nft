@@ -14,6 +14,7 @@ import type { SurfaceField } from './surfaces.ts';
 import {
   PALETTE,
   WORLD_PUSHERS,
+  BLIGHT_UNIFORMS,
   WORLD_UNIFORMS,
   bloomFunctions,
   bloomUniformDecl,
@@ -444,6 +445,7 @@ function createGroundMaterial(
     uCenter: WORLD_UNIFORMS.uCenter,
     uIsletRadius: WORLD_UNIFORMS.uIsletRadius,
     uBloom: WORLD_UNIFORMS.uBloom,
+    ...BLIGHT_UNIFORMS,
     uIsletIndex: { value: def.index },
     uSurface: { value: texture },
     uSurfaceLive: surfaceLive,
@@ -796,6 +798,14 @@ vec3 groundColor(vec2 p) {
   float cs = fbm(p * 0.03 + vec2(uTime * 0.03, uTime * 0.016));
   float shadow = smoothstep(0.44, 0.7, cs);
   c = mix(c, c * vec3(0.86, 0.86, 1.0), shadow * 0.34);
+
+  // the front of moving blight glows, so its edge is never in doubt
+  float mb = movingBlight(p, ii);
+  if (mb > 0.05) {
+    float rim = smoothstep(0.12, 0.45, mb) * (1.0 - smoothstep(0.5, 0.92, mb));
+    float beat = 0.8 + 0.2 * sin(uTime * 3.0 + p.x * 0.8 + p.y * 0.6);
+    c = mix(c, vec3(1.0, 0.36, 0.86) * beat, rim * 0.85);
+  }
   return c;
 }
 `
@@ -813,7 +823,7 @@ diffuseColor.rgb = groundColor(vWPos.xz);`
 }`
       );
   };
-  mat.customProgramCacheKey = () => `ground2_${def.index}`;
+  mat.customProgramCacheKey = () => `ground3_${def.index}`;
   return { mat, texture, data, surfaceLive };
 }
 

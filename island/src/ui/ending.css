@@ -272,3 +272,30 @@
     border-width: 2px;
   }
 }
+.af-ui .map-side {
+  background: linear-gradient(180deg, #7c6cf0 0%, #4a3bb8 100%);
+  color: #fff8f0;
+}
+.is-second .map-side {
+  background: linear-gradient(180deg, #ffe9a8 0%, #fbbf24 100%);
+  color: var(--ink);
+}
+.map-head:has(.map-side:not([hidden])) {
+  grid-template-columns: auto 1fr auto auto;
+}
+.af-ui .stage-map-layer.is-second {
+  background: linear-gradient(180deg, #070b2c 0%, #131a55 34%, #2a2470 62%, #0b0924 100%);
+}
+.stage-map-layer.is-second .map-bg-clouds-far,
+.stage-map-layer.is-second .map-bg-clouds-near {
+  filter: brightness(0.3) sepia(1) hue-rotate(195deg) saturate(2.4);
+  opacity: 0.6;
+}
+.stage-map-layer.is-second .map-sky-sun {
+  filter: grayscale(1) brightness(1.15);
+  transform: scale(0.6);
+  opacity: 0.85;
+}
+.stage-map-layer.is-second .map-node:not(.is-silhouette) .map-art-svg {
+  filter: brightness(0.62) saturate(1.05) hue-rotate(22deg);
+}
