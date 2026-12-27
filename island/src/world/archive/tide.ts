@@ -83,6 +83,7 @@ function createSheet(def: ArchiveIsletDef, quality: 'high' | 'low'): THREE.Mesh 
         a = mix(a, 0.85, white);
         c = mix(c, c * vec3(1.15, 1.02, 0.85), uDawn * 0.6);
         c *= mix(0.86, 1.0, heal);
+        c *= mix(vec3(1.0), vec3(0.45, 0.55, 0.75), uNight);
         gl_FragColor = vec4(c, a * cover * smoothstep(0.0, 0.2, level));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

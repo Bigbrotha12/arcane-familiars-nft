@@ -511,7 +511,7 @@ vec3 archiveGround(vec2 p) {
   float sun = caustics(p * 0.82, uTime);
   float pools = smoothstep(0.34, 0.7, forestFbm(p * 0.13 + vec2(uTime * 0.012, 2.0)));
   vec3 healed = col * mix(vec3(0.88, 0.96, 1.0), vec3(1.09, 1.07, 1.02), pools);
-  healed *= 1.0 + sun * (0.1 + 0.2 * pools) * (0.6 + 0.4 * wild);
+  healed *= 1.0 + sun * (0.1 + 0.2 * pools) * (0.6 + 0.4 * wild) * (1.0 - 0.5 * uNight);
   healed = mix(healed, healed * vec3(0.78, 0.95, 1.02), (1.0 - smoothstep(0.5, 5.0, rim)) * 0.7);
   #if HALL == 4
   {
@@ -526,10 +526,21 @@ vec3 archiveGround(vec2 p) {
   }
   #endif
   healed = mix(healed, healed * vec3(1.17, 1.05, 0.87), uDawn * 0.85);
+  if (uNight > 0.01) {
+    // corrections in red, all over the floor
+    vec2 flow = vec2(p.x * 0.99 + p.y * 0.12, p.y * 0.99 - p.x * 0.12) * 0.92;
+    flow.y += 0.4 * sin(flow.x * 0.2 + 1.0);
+    float ink = handwriting(flow, 0.0, aa * 1.2) * smoothstep(0.56, 0.66, forestFbm(p * 0.2 + 3.0));
+    // here and there a whole line is struck through
+    float row = floor(flow.y);
+    float cut = lineAt(flow.y - row - 0.46 + 0.03 * sin(flow.x * 2.0), 0.03, aa) * step(0.8, forestNoise(vec2(flow.x * 0.16, row * 5.0)));
+    healed = mix(healed, ${glslHex(0xb01a38)}, max(ink * 0.5, cut * 0.6) * uNight);
+    groundGlow += ${glslHex(0xc01830)} * max(ink * 0.04, cut * 0.08) * uNight;
+  }
   for (int k = 0; k < LAMP_COUNT; k++) {
     float reach = 1.0 - smoothstep(0.0, uLamp[k].z, distance(p, uLamp[k].xy));
     float lit = reach * reach * uLamp[k].w;
-    healed += col * vec3(0.62, 0.4, 0.1) * lit;
+    healed += col * vec3(0.62, 0.4, 0.1) * lit * (1.0 + 3.2 * uNight);
     sick += col * vec3(0.26, 0.2, 0.1) * lit;
   }
   // the healing wave runs outwards with a bright edge

@@ -5148,6 +5148,28 @@ def sfx_shadowHunt(rng, v):
     return finish_sfx(reverb_mono(np.tanh(y), 0.24, 0.35, 0.5, seed=970 + v), peak_db=-3.0, fade_out=0.1)
 
 
+def sfx_redPen(rng, v):
+    """A nib that tears a long wet line across paper, and the flick at its end."""
+    dur = 0.85
+    n = int(dur * SR)
+    t = tt(n)
+    air = white(n, rng)
+    run = np.clip(t / 0.03, 0, 1) * np.clip((0.34 - t) / 0.05, 0, 1)
+    grain = 0.55 + 0.45 * np.sin(2 * np.pi * (58 + 9 * v) * t + 2.2 * np.sin(2 * np.pi * 13 * t))
+    scratch = highpass(lowpass(air, 5200 - 500 * v), 1300) * run * grain
+    f = 300 + 520 * np.clip(t / 0.34, 0, 1)
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    y = 0.75 * scratch + 0.16 * np.sin(ph) * run
+    w = np.clip(t - 0.33, 0, None)
+    y += 0.7 * np.sin(2 * np.pi * (120 * w - 70 * w ** 2)) * np.exp(-w * 17) * (t >= 0.33)
+    y += 0.4 * highpass(lowpass(air, 3200), 600) * np.exp(-w * 26) * (t >= 0.33)
+    for k in range(4):
+        d = 0.42 + 0.07 * k + 0.02 * v
+        s = np.clip(t - d, 0, None)
+        y += 0.09 * np.sin(2 * np.pi * (620 + 130 * k) * s * (1 + 1.4 * s)) * np.exp(-s * 48) * (t >= d)
+    return finish_sfx(reverb_mono(np.tanh(y * 1.1), 0.2, 0.3, 0.45, seed=980 + v), peak_db=-3.0, fade_out=0.08)
+
+
 def sfx_crystalChime(rng, v):
     dur = 0.62
     n = int(dur * SR)
@@ -6010,7 +6032,7 @@ SFX_FUNCS = {
     "firestorm": sfx_firestorm, "maelstrom": sfx_maelstrom, "aurora": sfx_aurora,
     "magmaBurst": sfx_magmaBurst, "crystalBloom": sfx_crystalBloom, "blightBurn": sfx_blightBurn,
     "lightsOut": sfx_lightsOut, "lavaTide": sfx_lavaTide, "whiteout": sfx_whiteout,
-    "shadowHunt": sfx_shadowHunt,
+    "shadowHunt": sfx_shadowHunt, "redPen": sfx_redPen,
 }
 
 SFX_VARIANTS = {
@@ -6035,7 +6057,7 @@ SFX_VARIANTS = {
     "tideRise": 2, "paperFold": 2, "tabletStamp": 2, "guardianAnswer": 1,
     "chargeUp": 1, "chargeReady": 2,
     "firestorm": 2, "maelstrom": 2, "aurora": 2, "magmaBurst": 2, "crystalBloom": 2, "blightBurn": 2,
-    "lightsOut": 1, "lavaTide": 1, "whiteout": 1, "shadowHunt": 2,
+    "lightsOut": 1, "lavaTide": 1, "whiteout": 1, "shadowHunt": 2, "redPen": 2,
 }
 
 SFX_DURATIONS = {
@@ -6047,7 +6069,7 @@ SFX_DURATIONS = {
     "tideBell": 1.6, "tideRise": 1.4, "paperFold": 0.4, "tabletStamp": 0.5, "guardianAnswer": 1.4,
     "chargeUp": 0.8, "chargeReady": 0.45,
     "firestorm": 1.75, "maelstrom": 1.86, "aurora": 2.48, "magmaBurst": 1.65, "crystalBloom": 1.93,
-    "blightBurn": 1.53, "lightsOut": 1.86, "lavaTide": 2.8, "whiteout": 2.9, "shadowHunt": 1.7,
+    "blightBurn": 1.53, "lightsOut": 1.86, "lavaTide": 2.8, "whiteout": 2.9, "shadowHunt": 1.7, "redPen": 1.2,
 }
 
 

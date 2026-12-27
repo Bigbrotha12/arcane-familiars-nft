@@ -178,6 +178,7 @@ export function createArchiveWorld(quality: 'high' | 'low'): ArchiveWorldView {
   let skyBlend = 1;
   let dawn = 0;
   let dawnTarget = 0;
+  let night = 0;
   const tide: number[] = ARCHIVE_ISLET_DEFS.map(() => 0);
   const tideTarget: number[] = ARCHIVE_ISLET_DEFS.map(() => 0);
   let simAccumulator = 0;
@@ -193,6 +194,11 @@ export function createArchiveWorld(quality: 'high' | 'low'): ArchiveWorldView {
   const fogHealed = new THREE.Color(ARCHIVE_COLORS.fogHealed);
   const fogDawn = new THREE.Color(ARCHIVE_COLORS.fogDawn);
   const lightDawn = new THREE.Color(0xffecce);
+  const lightNight = new THREE.Color(0x9cb4f4);
+  const skyNight = new THREE.Color(0x6e8cd2);
+  const groundNight = new THREE.Color(0x4a3a70);
+  const groundDay = hemi.groundColor.clone();
+  const fogNight = new THREE.Color(0x1d2b4c);
 
   const syncBloomUniform = (): void => {
     const arr = ARCHIVE_UNIFORMS.uBloom.value;
@@ -397,6 +403,9 @@ export function createArchiveWorld(quality: 'high' | 'low'): ArchiveWorldView {
     setDawn(amount: number): void {
       dawnTarget = clamp(amount, 0, 1);
     },
+    setNight(amount: number): void {
+      night = clamp(amount, 0, 1);
+    },
     setLights(_lights: readonly WorldLight[]): void {
       // The archive has its own light.
     },
@@ -464,6 +473,15 @@ export function createArchiveWorld(quality: 'high' | 'low'): ArchiveWorldView {
       hemi.color.lerpColors(skySick, skyHealed, skyBlend);
       sun.color.lerp(lightDawn, ARCHIVE_UNIFORMS.uDawn.value);
       fog.color.lerpColors(fogSick, fogHealed, skyBlend).lerp(fogDawn, ARCHIVE_UNIFORMS.uDawn.value * 0.8);
+      // The morning after the last line ends the night.
+      const dark = night * (1 - 0.7 * ARCHIVE_UNIFORMS.uDawn.value);
+      ARCHIVE_UNIFORMS.uNight.value = dark;
+      sun.color.lerp(lightNight, dark);
+      sun.intensity = 1.7 * (1 - 0.58 * dark);
+      hemi.color.lerp(skyNight, dark);
+      hemi.groundColor.lerpColors(groundDay, groundNight, dark);
+      hemi.intensity = 1.45 * (1 - 0.34 * dark);
+      fog.color.lerp(fogNight, dark);
       bgColor.copy(fog.color);
 
       simAccumulator += d;

@@ -30,6 +30,8 @@ import { PAPER_CHAPTERS } from './chapters.ts';
 import type { PaperBeat, PaperChapter } from './chapters.ts';
 import { setBladeDamage } from './enemies.ts';
 import { endTide, onSpell, onWord, startTide, wipeWord } from './shared.ts';
+import type { PenRule } from '../second/pen-rule.ts';
+import { SECOND_READER_TUNING } from '../second/tuning.ts';
 import { READER_TUNING as R } from './tuning-enemies.ts';
 import { RULE_TUNING } from './tuning-rule.ts';
 
@@ -139,6 +141,8 @@ interface ReaderState {
   lastAttack: AttackKind | null;
   /** Blows since his last long breath. */
   blows: number;
+  /** Blows since he last crossed out a whole page. */
+  sincePage: number;
   attackShape: TelegraphShape | null;
   bonusT: number;
   drift: number;
@@ -263,6 +267,7 @@ function create(game: Game, x: number, z: number): BossState {
     quietT: R.attackCooldown,
     lastAttack: null,
     blows: 0,
+    sincePage: 0,
     attackShape: null,
     bonusT: 0,
     drift: rng() < 0.5 ? 1 : -1,
@@ -893,6 +898,47 @@ function startAttack(game: Game, b: ReaderBoss, st: ReaderState): void {
   say(game, b, 'warn', 0.6, 0.9);
 }
 
+/** Takes the red pen and crosses out the whole hall but for one line. */
+function startPage(game: Game, b: ReaderBoss, st: ReaderState, pen: PenRule): void {
+  clearAttack(game, b, st);
+  st.sincePage = 0;
+  b.state = 'telegraph';
+  b.attackKind = 'redPage';
+  b.attackT = 0;
+  b.attackSeq++;
+  b.attackCount++;
+  b.attackDur = SECOND_READER_TUNING.page.time;
+  setAnim(b.anim, 'cast', b.attackDur);
+  burstAt(game, 'pageBurst', b.x, b.z, 2.4, 3);
+  say(game, b, 'wordRead', 0.9, 0.7);
+  pen.openPage(game, b);
+}
+
+function updatePage(game: Game, b: ReaderBoss, st: ReaderState, dt: number): void {
+  const result = penOf(game)?.runPage(game, b, dt);
+  if (result === null) return;
+  b.attackKind = null;
+  restAnim(b);
+  if (result !== 'turned' || !awake(game, b)) {
+    b.state = 'recovery';
+    b.stateT = R.slam.recovery;
+    return;
+  }
+  const { stun, bonus } = SECOND_READER_TUNING.page;
+  b.lost = true;
+  b.eyes01 = 0.35;
+  st.bonusT = Math.max(st.bonusT, bonus);
+  b.state = 'stunned';
+  b.stunT = stun;
+  b.stateT = 0;
+  setAnim(b.anim, 'stun', stun);
+  burstAt(game, 'lightBurst', b.x, b.z, 2.6, 4, 0xfff3c4);
+  say(game, b, 'bossRoar', 0.4, 1.5);
+  game.stage?.punchZoom(0.12);
+  game.tmpVec.set(b.x, game.world.heightAt(b.x, b.z) + b.height * 0.85, b.z);
+  showDamageNumber(game, game.tmpVec, 'WELL READ', 'crit');
+}
+
 function blowDamage(b: BossState, kind: AttackKind): number {
   return b.phase === 3 ? R[kind].phase3Damage : R[kind].damage;
 }
@@ -929,6 +975,7 @@ function resolveAttack(game: Game, b: ReaderBoss, st: ReaderState): void {
   }
   b.state = 'recovery';
   b.stateT = R[kind].recovery;
+  st.sincePage++;
   if (++st.blows >= R.breath.every) {
     st.blows = 0;
     st.quietT = b.stateT + R.breath.time;
@@ -939,7 +986,13 @@ function resolveAttack(game: Game, b: ReaderBoss, st: ReaderState): void {
 
 const READER_SOURCES: Record<AttackKind, string> = { slam: 'bookSlam', fan: 'pageFan', inkLine: 'inkLine' };
 
+/** The rule with the red pen, which only the second journey has. */
+function penOf(game: Game): PenRule | null {
+  return game.rule && 'redPage' in game.rule ? (game.rule as PenRule) : null;
+}
+
 function clearAttack(game: Game, b: ReaderBoss, st: ReaderState): void {
+  penOf(game)?.dropPage();
   cancelEnemyAttack(game, b);
   st.attackShape = null;
 }
@@ -1201,6 +1254,10 @@ function update(game: Game, boss: BossState, dt: number): void {
       }
       return;
     case 'telegraph':
+      if (b.attackKind === 'redPage') {
+        updatePage(game, b, st, dt);
+        return;
+      }
       b.attackT += dt;
       b.telegraph?.setProgress(Math.min(1, b.attackT / b.attackDur));
       if (b.attackT + 1e-6 >= b.attackDur) resolveAttack(game, b, st);
@@ -1230,6 +1287,15 @@ function begin(game: Game, b: ReaderBoss, st: ReaderState): void {
   while (st.clock >= nextChapter(b, st)) if (openChapter(game, b, st)) return;
   // Only what is over before the next thing begins.
   const free = Math.min(nextChapter(b, st), round) - st.clock;
+  const pen = penOf(game);
+  if (
+    pen &&
+    st.sincePage >= SECOND_READER_TUNING.page.every &&
+    free >= SECOND_READER_TUNING.page.time + R.slam.recovery + gapOf(b)
+  ) {
+    startPage(game, b, st, pen);
+    return;
+  }
   if (free >= R.slam.telegraph + R.slam.recovery + gapOf(b)) startAttack(game, b, st);
 }
 
@@ -1276,5 +1342,15 @@ export const READER: BossDef = {
   dispose(game: Game): void {
     const b = readerOf(game);
     if (b) clearAll(game, b);
+  },
+};
+
+export const SECOND_READER: BossDef = {
+  ...READER,
+  subtitle: 'He has found the red pen',
+  create(game, x, z) {
+    const b = create(game, x, z);
+    b.maxHp = b.hp = Math.round(b.maxHp * SECOND_READER_TUNING.hpMul);
+    return b;
   },
 };

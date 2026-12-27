@@ -8,6 +8,7 @@ import { getBlightRule } from '../second/blight-rule.ts';
 import { getDarkRule } from '../second/dark-rule.ts';
 import { getBlizzardRule } from '../second/blizzard-rule.ts';
 import { getHuntRule } from '../second/hunt-rule.ts';
+import { getPenRule } from '../second/pen-rule.ts';
 import { getTideRule } from '../second/tide-rule.ts';
 import { secondStage } from '../stages/index.ts';
 import { HERO_ORDER } from '../tuning.ts';
@@ -47,6 +48,13 @@ interface Shares {
   bites: number;
   scattered: number;
   found: number;
+  lines: number;
+  cuts: number;
+  foesCut: number;
+  dried: number;
+  pages: number;
+  pagesTurned: number;
+  crossedLead: number;
 }
 
 async function runOne(stage: StageId, seed: number, team: PlayableId[], bonds: Bonds, shares: Shares) {
@@ -98,6 +106,11 @@ async function runOne(stage: StageId, seed: number, team: PlayableId[], bonds: B
       if (tide.tide.level > 0) shares.tideUp++;
       if (tide.floodedAt(hero.x, hero.z)) shares.inTide++;
     }
+    const pen = i % 30 === 0 && run.game && run.game.islet > 0 ? getPenRule(run.game) : null;
+    if (pen && run.game!.enemies.length > 0) {
+      shares.ticks++;
+      if (pen.heroMark(run.game!, run.game!.activeHero()) === 'crossed') shares.crossedLead++;
+    }
     const flow = run.mode === 'transition' || run.mode === 'ending' || run.mode === 'summary';
     if (flow || i % 30 === 0) for (let k = 0; k < (flow ? 24 : 1); k++) await Promise.resolve();
   }
@@ -107,6 +120,8 @@ async function runOne(stage: StageId, seed: number, team: PlayableId[], bonds: B
   shares.freezes += cold?.freezes ?? 0;
   const hunt = run.game && getHuntRule(run.game);
   for (const k of ['risen', 'bites', 'scattered', 'found'] as const) shares[k] += hunt?.[k] ?? 0;
+  const red = run.game && getPenRule(run.game);
+  for (const k of ['lines', 'cuts', 'foesCut', 'dried', 'pages', 'pagesTurned'] as const) shares[k] += red?.[k] ?? 0;
   const { metrics } = run;
   const g = run.game!;
   const at = `${run.mode} on island ${g.islet}, ${g.director.state}, hero at ${g.activeHero().x.toFixed(1)}, ${g.activeHero().z.toFixed(1)}, foes ${g.enemies.map((e) => `${e.wild} ${e.state} ${e.x.toFixed(1)}, ${e.z.toFixed(1)}`).join('; ')}`;
@@ -123,7 +138,7 @@ async function runOne(stage: StageId, seed: number, team: PlayableId[], bonds: B
   return out;
 }
 
-test.each(['meadow', 'caves', 'ember', 'frost', 'forest'] as const)(
+test.each(['meadow', 'caves', 'ember', 'frost', 'forest', 'archive'] as const)(
   'a level 5 team can win the second %s, but not every time',
   async (stage) => {
     const shares: Shares = {
@@ -142,6 +157,13 @@ test.each(['meadow', 'caves', 'ember', 'frost', 'forest'] as const)(
       bites: 0,
       scattered: 0,
       found: 0,
+      lines: 0,
+      cuts: 0,
+      foesCut: 0,
+      dried: 0,
+      pages: 0,
+      pagesTurned: 0,
+      crossedLead: 0,
     };
     const taken: Record<string, number> = {};
     const lost: Record<number, number> = {};
@@ -167,7 +189,9 @@ test.each(['meadow', 'caves', 'ember', 'frost', 'forest'] as const)(
             ? `${(shares.storms / SEEDS).toFixed(1)} blizzards a run, frozen ${(shares.freezes / SEEDS).toFixed(1)} times`
             : stage === 'forest'
               ? `${(shares.risen / SEEDS).toFixed(1)} shadows a run, ${(shares.bites / SEEDS).toFixed(1)} bites, ${(shares.scattered / SEEDS).toFixed(1)} burst, the moon found ${(shares.found / SEEDS).toFixed(1)} times`
-              : `${(shares.lit / shares.ticks).toFixed(1)} crystals lit, ${pct(shares.darkFoes, shares.foes)} of the foes in the dark`;
+              : stage === 'archive'
+                ? `${(shares.lines / SEEDS).toFixed(1)} red lines a run, ${(shares.cuts / SEEDS).toFixed(1)} hit the hero and ${(shares.foesCut / SEEDS).toFixed(1)} foes, dried ${(shares.dried / SEEDS).toFixed(1)} times, ${(shares.pages / SEEDS).toFixed(1)} pages, ${(shares.pagesTurned / SEEDS).toFixed(1)} turned, crossed one leads ${pct(shares.crossedLead, shares.ticks)}`
+                : `${(shares.lit / shares.ticks).toFixed(1)} crystals lit, ${pct(shares.darkFoes, shares.foes)} of the foes in the dark`;
     writeSync(
       1,
       `${secondStage(stage)!.name} ${TEAM.join('+')}: ${wins.length}/${SEEDS} won in ${mid(wins.map((r) => r.summary!.seconds))}s, boss ${mid(wins.map((r) => r.boss)).toFixed(0)}s,` +

@@ -110,6 +110,12 @@ export interface StageRule {
   aimBias?(game: Game, e: EnemyState, ability: boolean): number;
   /** Multiplies every hit on an enemy standing here; 1 when absent. */
   damageFactor?(game: Game, x: number, z: number): number;
+  /** Multiplies the strikes of familiars of one element. With it the place's own likes and dislikes do not count. */
+  elementFactor?(game: Game, element: Element | null): number;
+  /** How the rule has marked a familiar, for its portrait. */
+  heroMark?(game: Game, hero: HeroState): 'crossed' | 'underlined' | null;
+  /** Something to announce in big letters, handed out once. */
+  takeNews?(): { title: string; sub: string } | null;
   /** Multiplies what an enemy's blow does to a hero; 1 when absent. */
   strikeFactor?(game: Game, attackerId: number): number;
   /** How deep in darkness a place is: 0 = lit, 1 = pitch black. Only a stage without light has it. */

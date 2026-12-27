@@ -23,6 +23,8 @@ export const ARCHIVE_UNIFORMS = {
   uSkyBloom: { value: 1 },
   uSkyTime: { value: 0 },
   uDawn: { value: 0 },
+  /** 1 on the night of the red pen. */
+  uNight: { value: 0 },
   uPushers: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) },
   uPusherCount: { value: 0 },
 };
@@ -112,6 +114,12 @@ uniform float uTide[5];
 uniform float uSkyBloom;
 uniform float uSkyTime;
 uniform float uDawn;
+uniform float uNight;
+
+/** What has no lamp of its own, at night. */
+vec3 archiveNight(vec3 c) {
+  return c * mix(vec3(1.0), vec3(0.25, 0.34, 0.56), uNight);
+}
 
 float archiveBloom(vec2 p, int idx) {
   float b = uBloom[idx];
@@ -142,7 +150,7 @@ vec3 archiveTint(vec3 c, float heal) {
 /** The colour of the open sea far down. */
 vec3 deepWater() {
   vec3 c = mix(${glslHex(0x4a6673)}, ${glslHex(0x1f8496)}, uSkyBloom);
-  return mix(c, ${glslHex(0x5fa39a)}, uDawn * 0.6);
+  return archiveNight(mix(c, ${glslHex(0x5fa39a)}, uDawn * 0.6));
 }
 /** What sinks takes on the colour of the water. */
 vec3 sinkInto(vec3 c, float y) {

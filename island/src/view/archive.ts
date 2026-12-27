@@ -31,6 +31,7 @@ import {
 } from '../vfx/archive.ts';
 import { EmberPuffField } from '../vfx/ember.ts';
 import { BriarField, GLOW, GlowField, ShaftField, easeOutBack, flatQuad } from '../vfx/forest.ts';
+import type { FramePool } from '../vfx/forest.ts';
 import { ARCHIVE_DOOR, ARCHIVE_ECHO, ARCHIVE_ISLET_DEFS, HALL_SHAPES } from '../world/archive/layout.ts';
 import {
   LECTERN_TIP,
@@ -48,6 +49,7 @@ import {
   readingNookGeometry,
   tileGeometry,
 } from './archive-shapes.ts';
+import { createPenView } from './archive-pen.ts';
 import type { StageViews, ViewDeps } from './common.ts';
 import { TAU, clamp, createPropMaterial, disposeRoot, hash01, smoothstep } from './common.ts';
 import { MoteField } from './particles.ts';
@@ -240,7 +242,20 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
   const stems = new BriarField(high ? 90 : 50);
   const glows = new GlowField(high ? 80 : 48, uTime);
   const shafts = new ShaftField(16, uTime);
-  const pools = [floor, over, letters, sheets, slabs, blades, quills, stands, leaves, stems, glows, shafts];
+  const pools: FramePool[] = [
+    floor,
+    over,
+    letters,
+    sheets,
+    slabs,
+    blades,
+    quills,
+    stands,
+    leaves,
+    stems,
+    glows,
+    shafts,
+  ];
   for (const p of pools) root.add(p.mesh);
   const motes = new MoteField(high ? 260 : 120, 0xa2c418);
   const puffs = new EmberPuffField(high ? 90 : 48, 0xa2c419);
@@ -251,6 +266,10 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
   const wave = new Wave(high ? 132 : 88, uTime, floor.hall, 0x123a86, 0x2f86c9, 0xf2fbff);
   const hisWave = new Wave(high ? 120 : 80, uTime, floor.hall, 0x03152a, 0x0b4a72, 0x9ad2ea);
   root.add(wave.mesh, hisWave.mesh);
+  const redPen = createPenView(uTime, createPropMaterial(), glows, motes);
+  pools.push(...redPen.pools);
+  for (const p of redPen.pools) root.add(p.mesh);
+  root.add(redPen.root);
   const quad = flatQuad();
   const curves = Array.from({ length: 3 }, () => new BrushStroke(quad, uTime, 1.15));
   for (const c of curves) root.add(c.mesh);
@@ -2200,6 +2219,7 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
     hisWave.hide();
     for (const c of curves) c.hide();
     for (const f of figures) f.hide();
+    redPen.hide();
     book.visible = false;
     nook.visible = false;
     lecternT.fill(0);
@@ -2258,6 +2278,7 @@ export function createArchiveViews({ scene, world, quality }: ViewDeps): StageVi
       syncTide(game, rule, hero, dt);
       syncWild(game);
       syncBoss(game, dt);
+      redPen.sync(game, hero, dt, time, heightAt);
       syncSpells(game, rule, dt);
       syncPage(rule, hero, dt);
       syncCast(dt);

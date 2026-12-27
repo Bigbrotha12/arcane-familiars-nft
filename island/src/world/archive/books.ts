@@ -239,7 +239,7 @@ function createBookMaterial(islet: number): THREE.ShaderMaterial {
         c *= light;
         c += ${glslHex(0xffe2a0)} * gilt * heal * 0.12;
         c += c * caustics(vWPos.xz * 0.9 + vWPos.y * 0.5, uTime) * heal * 0.4 * smoothstep(-0.4, 0.8, n.y);
-        gl_FragColor = vec4(sinkInto(c, vWPos.y), 1.0);
+        gl_FragColor = vec4(sinkInto(archiveNight(c), vWPos.y), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }

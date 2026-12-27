@@ -215,3 +215,55 @@ export const SECOND_THIEF = {
     brokenStun: 2.4,
   },
 } as const;
+
+/** The second Sunken Archive. Metres and seconds. */
+export const PEN = {
+  /** Factor on the strikes of a familiar whose word is crossed out, and of one whose word is underlined. */
+  crossed: 0.5,
+  underlined: 1.35,
+  /** Quiet time before the first line of a fight, and before the next one on islands 1 to 3 and with the Reader. */
+  firstAfter: 5,
+  again: [8, 7, 6, 11],
+  /** How much sooner the next line comes while the crossed out one is in front. */
+  impatience: 1.8,
+  /** It hangs this far from the hero, and circles this fast. */
+  hover: 6.2,
+  circling: 0.35,
+  /** The marked line starts at the pen and runs through the hero. */
+  length: 17,
+  width: 1.7,
+  aimTime: 1.15,
+  writeTime: 0.3,
+  dryTime: 1,
+  damage: 26,
+  knockback: 1.4,
+  /** What a line does to a foe it runs through, and to the Reader. */
+  foeDamage: 75,
+  bossFrac: 0.008,
+  stagger: 0.8,
+  /** A spell that ends in the underlined word leaves the pen dry for so long: nobody is crossed out. */
+  dry: 10,
+  /** The names of the marks come this long after a fight begins. */
+  tellAfter: 1.4,
+  /** Factor on the damage of a foe's blow, and of the Reader's. */
+  strike: 1.3,
+  bossStrike: 1.15,
+} as const;
+
+export const SECOND_READER_TUNING = {
+  hpMul: 1,
+  page: {
+    /** Blows between two crossed out pages, at least. */
+    every: 5,
+    time: 2.5,
+    /** The golden line that stays, and how far from the hero its middle lies. */
+    lane: 4.4,
+    near: 4.5,
+    far: 7.5,
+    damage: 34,
+    knockback: 1.5,
+    /** With the underlined one on the golden line he stumbles over his own page. */
+    stun: 2.4,
+    bonus: 5,
+  },
+} as const;

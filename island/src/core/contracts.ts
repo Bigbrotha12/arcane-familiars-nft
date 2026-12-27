@@ -154,7 +154,7 @@ export interface WorldView {
   /** Blight on the move over one islet, called again whenever it changed; null lets it fade away. Only the meadow has it. */
   setBlight?(field: BlightView | null): void;
   /** 0 = day, 1 = moonlit night in the meadow, no light of its own in the caves, raised stones in the hollow,
-   * camp fires on the peak, no moon over the forest. */
+   * camp fires on the peak, no moon over the forest, red ink in the sea around the archive. */
   setNight?(amount: number): void;
   update(dt: number, focus: Vector3): void;
 }
@@ -268,7 +268,9 @@ export type Mood =
   | 'forestNight'
   | 'forestNightBoss'
   | 'archive'
-  | 'archiveBoss';
+  | 'archiveBoss'
+  | 'archiveNight'
+  | 'archiveNightBoss';
 
 export interface Stage {
   readonly renderer: WebGLRenderer;
@@ -379,7 +381,8 @@ export type SfxName =
   | 'lightsOut' // the Warden puts the crystals out
   | 'lavaTide' // the lava is about to rise
   | 'whiteout' // a blizzard is about to break
-  | 'shadowHunt'; // a shadow rises to hunt the hero
+  | 'shadowHunt' // a shadow rises to hunt the hero
+  | 'redPen'; // the red pen strikes a line through the hall
 export type MusicState = 'title' | 'explore' | 'battle' | 'boss' | 'victory' | 'defeat' | 'ending' | 'none';
 
 /** Explore, battle and boss tracks plus ambience of one stage. */
@@ -415,6 +418,8 @@ export interface HeroHud {
   cooldownSeconds: { q: number; e: number; swap: number };
   /** The ability this familiar's Rewrite would repeat now; null or missing for everyone else. */
   rewrite?: { icon: string; name: string } | null;
+  /** What the red pen has done to its word in the second archive. */
+  mark?: 'crossed' | 'underlined' | null;
 }
 /** Counters that go up by one each time the player presses something that is not ready. */
 export interface DeniedCounts {

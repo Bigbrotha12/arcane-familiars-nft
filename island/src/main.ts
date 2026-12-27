@@ -2043,6 +2043,10 @@ async function boot(): Promise<void> {
           chill?: readonly number[];
           frozenT?: number;
           hunters?: readonly { state: string; x: number; z: number }[];
+          pen?: { state: string };
+          redPage?: { active: boolean };
+          crossed?: string | null;
+          underlined?: string | null;
         } | null;
         const plates = g.boss ? (g.stageDef.boss.plates?.(g.boss) ?? null) : null;
         return {
@@ -2056,6 +2060,8 @@ async function boot(): Promise<void> {
           frozen: rule?.frozenT,
           trick: (g.boss as { trick?: { state: string } } | null)?.trick?.state,
           hunters: rule?.hunters?.map((h) => ({ state: h.state, x: h.x, z: h.z })),
+          pen: rule?.redPage?.active ? 'page' : rule?.pen?.state,
+          marks: rule?.pen && [rule.crossed, rule.underlined],
           team: g.team.slice(),
           time: Number(g.time.toFixed(2)),
           director: g.director.state,

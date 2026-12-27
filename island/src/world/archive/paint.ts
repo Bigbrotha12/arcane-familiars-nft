@@ -112,7 +112,7 @@ diffuseColor.rgb = archiveTint(paintSurface(diffuseColor.rgb), heal);`
   vec3 n = normalize(vWNrm);
   vec3 toCam = normalize(cameraPosition - vWPos);
   float edge = pow(1.0 - clamp(dot(n, toCam), 0.0, 1.0), 3.0);
-  outgoingLight += mix(${glslHex(0x9fe0e0)}, ${glslHex(0xffdf9c)}, uDawn) * edge * (0.08 + 0.2 * heal) * (0.3 + diffuseColor.rgb);
+  outgoingLight += mix(${glslHex(0x9fe0e0)}, ${glslHex(0xffdf9c)}, uDawn) * edge * (0.08 + 0.2 * heal) * (1.0 - 0.7 * uNight) * (0.3 + diffuseColor.rgb);
   if (int(vSurf.x + 0.5) == 3) {
     // polished brass: a band of sky and a warm spark that wander with the eye
     vec3 r = reflect(-toCam, n);
@@ -121,9 +121,9 @@ diffuseColor.rgb = archiveTint(paintSurface(diffuseColor.rgb), heal);`
   }
   // sunlight that came through the waves plays over everything that faces up
   float play = caustics(vWPos.xz * 0.9 + vWPos.y * 0.35, uTime) * heal * smoothstep(-0.1, 0.7, n.y);
-  outgoingLight += outgoingLight * play * 0.42;
+  outgoingLight += outgoingLight * play * 0.42 * (1.0 - 0.6 * uNight);
   float flicker = 0.93 + 0.07 * sin(uTime * 1.3 + vWPos.x * 1.3 + vWPos.z * 1.9);
-  outgoingLight += vColor.rgb * vPaint.y * (0.22 + 0.78 * heal) * flicker;
+  outgoingLight += vColor.rgb * vPaint.y * (0.22 + 0.78 * heal) * (1.0 + 0.6 * uNight) * flicker;
   outgoingLight = mix(outgoingLight, outgoingLight * vec3(1.22, 1.04, 0.8), uDawn * 0.7);
   outgoingLight = sinkInto(outgoingLight, vWPos.y);
 }`

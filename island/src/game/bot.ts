@@ -53,6 +53,7 @@ import {
 import type { ReaderBoss } from './archive/reader.ts';
 import { lanternSteer, lanternX, lanternZ } from './second/bot-dark.ts';
 import { tideSteer, tideX, tideZ } from './second/bot-tide.ts';
+import { penSteer, penSwap, penThreat, penX, penZ } from './second/bot-pen.ts';
 import { huntThreat, looksForMoon } from './second/bot-hunt.ts';
 import { blizzardSteer, blizzardX, blizzardZ, shakeOffIce } from './second/bot-blizzard.ts';
 import { blightSteer, blightSteeredX, blightSteeredZ } from './second/bot-blight.ts';
@@ -377,6 +378,10 @@ function evaluateThreats(game: Game, hero: HeroState, bot: BotState): void {
     const f = forestThreatScratch;
     addThreat(bot, f.time, f.dirX, f.dirZ, `hunter:${f.sub}`);
   }
+  if (game.stageDef.second && penThreat(game, hero, forestThreatScratch)) {
+    const a = forestThreatScratch;
+    addThreat(bot, a.time, a.dirX, a.dirZ, `pen:${a.sub}`);
+  }
   // incoming enemy projectiles
   for (const p of game.projectiles) {
     if (p.owner !== 'enemy' || p.dead) continue;
@@ -598,7 +603,10 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
     if (forestPlan.prey && !taming) target = forestPlan.prey;
   }
 
-  if (archive) archiveUpdatePlan(game, hero, bot, dt, taming);
+  if (archive) {
+    archiveUpdatePlan(game, hero, bot, dt, taming);
+    if (game.stageDef.second) archivePlan.swapHero = penSwap(game, hero, archivePlan.swapHero);
+  }
 
   // swap logic
   let desiredSwap = -1;
@@ -1046,6 +1054,10 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
   if (game.stageDef.second && !dodgingNow && !taming && blizzardSteer(game, hero, moveX, moveZ, bot.strafeDir)) {
     moveX = blizzardX();
     moveZ = blizzardZ();
+  }
+  if (game.stageDef.second && !dodgingNow && penSteer(game, hero)) {
+    moveX = penX();
+    moveZ = penZ();
   }
   if (game.stageDef.second) shakeOffIce(game, frame);
   if (game.stageDef.second && !dodgingNow && looksForMoon(game)) {

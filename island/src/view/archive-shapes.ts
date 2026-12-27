@@ -421,6 +421,64 @@ export function quillGeometry(): THREE.BufferGeometry {
   return w.geometry();
 }
 
+/** The red pen: a long bent plume over a golden nib. It writes with its tip at the origin and leans away along +y. */
+export function redPenGeometry(): THREE.BufferGeometry {
+  const w = new ColorWriter();
+  const spine = (t: number): V3 => [0.34 * t * t - 0.05 * t, 0.2 + 1.24 * t, 0.1 * Math.sin(t * 2.4)];
+  const shaft = Array.from({ length: 9 }, (_, i) => spine(i / 8));
+  lathe(
+    w,
+    [0, 0, 0],
+    [
+      [0.002, 0],
+      [0.028, 0.1],
+      [0.034, 0.16],
+      [0.022, 0.22],
+    ],
+    BRASS,
+    7,
+    0.35
+  );
+  tube(w, shaft, 0.017, PAPER, 5);
+  const deep = new THREE.Color(0x7d0a22);
+  const bright = new THREE.Color(0xe0263a);
+  const col = new THREE.Color();
+  const n = 20;
+  const wide = (t: number): number => 0.03 + 0.21 * Math.sin(Math.min(1, t * 0.82 + 0.13) * Math.PI) ** 0.75;
+  /** A point of the vane, `out` from 0 at the shaft to 1 at its edge, which trails behind and sweeps up. */
+  const vane = (t: number, s: number, out: number, cut: number): V3 => {
+    const c = spine(t);
+    const x = s * wide(t) * out * (s > 0 ? 1 : 0.8);
+    return [c[0] + x, c[1] + 0.17 * out * (1 - 0.5 * t) - cut, c[2] - 0.12 * out * out];
+  };
+  for (let k = 0; k < n; k++) {
+    const t0 = 0.14 + (0.86 * k) / n;
+    const t1 = 0.14 + (0.86 * (k + 1)) / n;
+    for (const s of [-1, 1]) {
+      // The vane has split in three places, as on every feather that is used a lot.
+      const split = (s > 0 ? k === 6 || k === 13 : k === 10) ? 0.06 : 0;
+      const c = spine(t0);
+      const ref: V3 = [c[0], c[1], c[2] - 1];
+      const light = 0.45 + 0.55 * t0 + (hash01(k, s) - 0.5) * 0.07;
+      col.lerpColors(deep, bright, light * 0.4);
+      quad(w, spine(t0), spine(t1), vane(t1, s, 0.5, split * 0.4), vane(t0, s, 0.5, 0), col, 1, 0.1, ref);
+      col.lerpColors(deep, bright, light);
+      quad(
+        w,
+        vane(t0, s, 0.5, 0),
+        vane(t1, s, 0.5, split * 0.4),
+        vane(t1, s, 1, split),
+        vane(t0, s, 1, 0),
+        col,
+        s > 0 ? 1.08 : 0.9,
+        0.2,
+        ref
+      );
+    }
+  }
+  return w.geometry();
+}
+
 /** Fat overdue book on a chain, with a wax seal and a red ribbon. */
 export function overdueBookGeometry(): THREE.BufferGeometry {
   const w = new ColorWriter();

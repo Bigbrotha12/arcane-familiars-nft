@@ -317,13 +317,18 @@ export class TeamSelectScreen {
   }
 
   private showAffinity(stage: StageId | null): void {
+    // In the second archive the red pen decides, and it changes its mind on every island.
+    const redPen = stage === 'archive' && this.minLevel > 1;
+    if (redPen) stage = null;
     this.stage = stage;
     const rule = stage ? STAGE_AFFINITY[stage] : null;
     const sub = this.layer.querySelector('.crew-sub') as HTMLElement;
     sub.innerHTML =
       stage && rule
         ? `<span class="crew-where">In ${stageDisplayName(stage)}:</span> <b class="is-strong">${elementInfo(rule.strong).label}<span> hits harder</span> ▲</b> <b class="is-soft">${elementInfo(rule.soft).label}<span> hits softer</span> ▼</b>`
-        : 'Pick three different familiars for this run';
+        : redPen
+          ? 'A red pen crosses out one element per island: mix your team'
+          : 'Pick three different familiars for this run';
     if (this.minLevel > 1)
       sub.insertAdjacentHTML('afterbegin', `<b class="crew-gate">Bond level ${this.minLevel} and up</b> `);
     sub.classList.toggle('has-rule', rule !== null);
