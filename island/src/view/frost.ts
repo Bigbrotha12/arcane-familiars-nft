@@ -3,6 +3,7 @@ import type { Game } from '../game/sim.ts';
 import type { BossState, EnemyState, HeroState } from '../game/entities.ts';
 import type { BlockKind, BlockState, BlockView, SighView } from '../game/frost/shared.ts';
 import { RULE_TUNING } from '../game/frost/tuning-rule.ts';
+import { BLIZZARD } from '../game/second/tuning.ts';
 import { QUEEN_TUNING } from '../game/frost/tuning-enemies.ts';
 import { manualAimFrame, nextHitHeavy } from '../game/frost/blocks.ts';
 import { FROST_BRIDGES, FROST_ECHO, FROST_ISLET_DEFS, FROST_SNOWMAN, FROST_WALL } from '../world/frost/layout.ts';
@@ -21,6 +22,8 @@ import {
   type StageViews,
   type ViewDeps,
 } from './common.ts';
+import { createFrostBlizzard } from './frost-blizzard.ts';
+import type { BlizzardRuleLike } from './frost-blizzard.ts';
 import { MoteField } from './particles.ts';
 
 export type { StageViews } from './common.ts';
@@ -3017,6 +3020,9 @@ export function createFrostViews(deps: ViewDeps): StageViews {
   sunriseMesh.visible = false;
   root.add(sunriseMesh);
 
+  const blizzard = createFrostBlizzard(quality);
+  root.add(blizzard.root);
+
   // --- props ---
   const propMat = createPropMaterial();
   const propMat2 = createPropMaterial();
@@ -4720,6 +4726,7 @@ export function createFrostViews(deps: ViewDeps): StageViews {
     glintMesh.visible = false;
     winterMesh.visible = false;
     iceMesh.visible = false;
+    blizzard.hide();
     iceEase = 0;
     sunriseMesh.visible = false;
     snowmanRoot.visible = false;
@@ -4785,11 +4792,15 @@ export function createFrostViews(deps: ViewDeps): StageViews {
           ? (ruleRaw as FrostRuleLike)
           : null;
       const ac = fillArena(g);
-      syncBlocks(g, rule?.blocks ?? [], dt);
+      const cold = rule as (FrostRuleLike & BlizzardRuleLike) | null;
+      const hero = game.heroes.length > 0 ? game.activeHero() : null;
+      const heroIce = blizzard.heroBlock(cold, hero, BLIZZARD.frozenTime);
+      syncBlocks(g, heroIce ? [...(rule?.blocks ?? []), heroIce] : (rule?.blocks ?? []), dt);
       syncMarks(g);
       syncSigh(g, rule?.sigh);
       syncQueen(g, dt, ac);
       syncIce(rule?.sigh, dt, ac);
+      blizzard.sync(cold, hero, dt, time, addGlow);
       syncStageProps(g, rule, dt);
       syncCurios(g, rule, dt, ac);
       syncEcho(g, dt);

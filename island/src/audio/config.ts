@@ -124,6 +124,7 @@ export const SFX_NAMES: SfxName[] = [
   'blightBurn',
   'lightsOut',
   'lavaTide',
+  'whiteout',
 ];
 
 export const SFX_VARIANTS: Record<SfxName, number> = {
@@ -213,6 +214,7 @@ export const SFX_VARIANTS: Record<SfxName, number> = {
   blightBurn: 2,
   lightsOut: 1,
   lavaTide: 1,
+  whiteout: 1,
 };
 
 export const SFX_GAIN: Record<SfxName, number> = {
@@ -302,6 +304,7 @@ export const SFX_GAIN: Record<SfxName, number> = {
   blightBurn: 0.6,
   lightsOut: 0.8,
   lavaTide: 0.85,
+  whiteout: 0.8,
 };
 
 export interface DuckSpec {

@@ -1600,6 +1600,7 @@ export class RunFlow {
     }
     // What the boss is doing right now cannot wait for older notices; they go on afterwards.
     const bossHint =
+      game.rule?.urgentHint?.(game) ??
       this.bossWalkHint(game) ??
       this.bossMoonHint(game) ??
       this.bossWordsHint(game) ??

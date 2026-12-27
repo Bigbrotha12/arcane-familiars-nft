@@ -15,6 +15,8 @@ export type Mood =
   | 'emberTideBoss'
   | 'frost'
   | 'frostBoss'
+  | 'frostNight'
+  | 'frostNightBoss'
   | 'forest'
   | 'forestBoss'
   | 'archive'
@@ -210,6 +212,28 @@ export const MOODS: Record<Mood, MoodParams> = {
     bloomTint: [1.0, 0.98, 1.04],
     vignette: 0.34,
     grain: 0.012,
+  },
+  frostNight: {
+    exposure: 0.96,
+    contrast: 1.08,
+    saturation: 1.08,
+    shadowTint: [0.84, 0.94, 1.22],
+    highlightTint: [1.14, 1.0, 0.88],
+    bloom: 0.66,
+    bloomTint: [1.1, 0.95, 0.84],
+    vignette: 0.34,
+    grain: 0.014,
+  },
+  frostNightBoss: {
+    exposure: 0.96,
+    contrast: 1.1,
+    saturation: 1.08,
+    shadowTint: [0.84, 0.94, 1.22],
+    highlightTint: [1.14, 1.0, 0.88],
+    bloom: 0.66,
+    bloomTint: [1.1, 0.95, 0.84],
+    vignette: 0.4,
+    grain: 0.014,
   },
   forest: {
     exposure: 1.0,

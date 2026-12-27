@@ -351,6 +351,12 @@ describe('the way into the second journey', () => {
     h.ui.teamSelectResolve?.([...HERO_ORDER]);
     await flush();
     expect(h.run.game!.stageDef.name).toBe('High Tide');
+    expect((await h.win()).nextStage).toBe('frost');
+    h.ui.summaryResolve?.('next');
+    await flush();
+    h.ui.teamSelectResolve?.([...HERO_ORDER]);
+    await flush();
+    expect(h.run.game!.stageDef.name).toBe('Whiteout');
     expect((await h.win()).nextStage).toBeNull();
     expect(h.save.feats.badges).toContain('second-caves');
   });

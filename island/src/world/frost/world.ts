@@ -20,6 +20,7 @@ import type { FrostTerrainView } from './terrain.ts';
 import { createFrostProps } from './props.ts';
 import { createFrostPlants } from './plants.ts';
 import { createFrostFire } from './fire.ts';
+import { createCampFires } from './camp-fires.ts';
 import { createFrostBridges } from './bridge.ts';
 import { createFrostBarriers } from './barrier.ts';
 import { createFrostEnvironment, updateBackdropPosition } from './environment.ts';
@@ -137,6 +138,8 @@ export function createFrostWorld(quality: 'high' | 'low'): WorldView {
   root.add(plants.root);
   const fire = createFrostFire(fields, quality);
   root.add(fire.mesh);
+  const campFires = createCampFires();
+  root.add(campFires);
   const bridges = createFrostBridges(FROST_BRIDGES);
   root.add(bridges.root);
   const barriers = createFrostBarriers(FROST_ISLET_DEFS);
@@ -152,6 +155,7 @@ export function createFrostWorld(quality: 'high' | 'low'): WorldView {
   let time = 0;
   let skyClock = 0;
   let skyBlend = 1;
+  let night = 0;
   let windCur = 0;
   let windTarget = 0;
   let windDirX = 1;
@@ -168,6 +172,10 @@ export function createFrostWorld(quality: 'high' | 'low'): WorldView {
   const hemiGroundDusk = new THREE.Color(0x7a7fa0);
   const hemiGroundDawn = new THREE.Color(0x8e8fb0);
   const fogDusk = new THREE.Color(FROST_COLORS.fogDusk);
+  const sunMoon = new THREE.Color(0xa9c2ff);
+  const hemiSkyNight = new THREE.Color(0x7d96e0);
+  const hemiGroundNight = new THREE.Color(0x4c5488);
+  const fogNight = new THREE.Color(0x3a4678);
   const fogDawn = new THREE.Color(FROST_COLORS.fogDawn);
 
   const syncBloomUniform = (): void => {
@@ -560,6 +568,10 @@ export function createFrostWorld(quality: 'high' | 'low'): WorldView {
       }
       windTarget = clamp(strength, 0, 1);
     },
+    setNight(amount: number): void {
+      night = clamp(amount, 0, 1);
+      campFires.visible = night > 0;
+    },
     setLights(_lights: readonly WorldLight[]): void {
       // Frostpeak is lit by its own dawn.
     },
@@ -625,6 +637,16 @@ export function createFrostWorld(quality: 'high' | 'low'): WorldView {
       hemi.intensity = 0.95 + 0.15 * skyBlend;
       dawnFill.intensity = 0.1 + 0.14 * skyBlend;
       fog.color.lerpColors(fogDusk, fogDawn, skyBlend);
+      if (night > 0) {
+        sun.color.lerp(sunMoon, night * 0.85);
+        sun.intensity *= 1 - 0.38 * night;
+        hemi.color.lerp(hemiSkyNight, night);
+        hemi.groundColor.lerp(hemiGroundNight, night);
+        hemi.intensity *= 1 - 0.3 * night;
+        dawnFill.intensity *= 1 - 0.7 * night;
+        fog.color.lerp(fogNight, night);
+      }
+      FROST_UNIFORMS.uNight.value = night;
       bgColor.copy(fog.color);
 
       simAccumulator += d;

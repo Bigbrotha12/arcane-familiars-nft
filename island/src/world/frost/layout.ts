@@ -498,6 +498,29 @@ export function pathSegmentsFor(isletIndex: number): PathSeg[] {
 
 export const FROST_ROCKS: readonly RockSpot[] = buildRocks();
 
+/** Camp fires of the second journey, per islet. Their light warms a circle of this size. */
+export const FIRE_WARMTH = 3;
+export const FROST_FIRES: readonly (readonly { readonly x: number; readonly z: number }[])[] = [
+  [],
+  [
+    [-6.4, 3.2],
+    [3.2, -6.4],
+  ],
+  [
+    [-6.8, -3.4],
+    [6.8, 1.7],
+  ],
+  [
+    [-7.6, 1.9],
+    [7.6, -1.9],
+  ],
+  [
+    [-9.2, 2.3],
+    [6.9, -6.9],
+    [4.6, 9.2],
+  ],
+].map((list, i) => list.map(([x, z]) => ({ x: FROST_ISLET_DEFS[i]!.x + x!, z: FROST_ISLET_DEFS[i]!.z + z! })));
+
 export function clampToRange(x: number, lo: number, hi: number): number {
   return clamp(x, lo, hi);
 }

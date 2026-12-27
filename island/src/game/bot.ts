@@ -53,6 +53,7 @@ import {
 import type { ReaderBoss } from './archive/reader.ts';
 import { lanternSteer, lanternX, lanternZ } from './second/bot-dark.ts';
 import { tideSteer, tideX, tideZ } from './second/bot-tide.ts';
+import { blizzardSteer, blizzardX, blizzardZ, shakeOffIce } from './second/bot-blizzard.ts';
 import { blightSteer, blightSteeredX, blightSteeredZ } from './second/bot-blight.ts';
 import { nextHitHeavy } from './frost/blocks.ts';
 import {
@@ -1037,6 +1038,11 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
     moveX = tideX();
     moveZ = tideZ();
   }
+  if (game.stageDef.second && !dodgingNow && !taming && blizzardSteer(game, hero, moveX, moveZ, bot.strafeDir)) {
+    moveX = blizzardX();
+    moveZ = blizzardZ();
+  }
+  if (game.stageDef.second) shakeOffIce(game, frame);
   frame.moveX = moveX;
   frame.moveZ = moveZ;
   let archiveCast = false;

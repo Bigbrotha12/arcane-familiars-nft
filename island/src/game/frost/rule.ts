@@ -62,9 +62,9 @@ export interface FrostRule extends StageRule, FrostRuleLike {
   ): { readonly vx: number; readonly vz: number; readonly speedMul: number; readonly slip: number } | null;
 }
 
-class FrostRuleImpl implements FrostRule, SighHost {
-  private readonly blockSys = new BlockSystem();
-  private readonly sighSys = new SighSystem();
+export class FrostRuleImpl implements FrostRule, SighHost {
+  protected readonly blockSys = new BlockSystem();
+  protected readonly sighSys = new SighSystem();
   readonly blocks: BlockView[] = this.blockSys.blocks;
   readonly sigh: SighView = this.sighSys.view;
   readonly wall: WallView = this.blockSys.wall;

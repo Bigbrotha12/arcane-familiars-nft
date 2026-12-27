@@ -5110,6 +5110,23 @@ def sfx_lavaTide(rng, v):
     return finish_sfx(reverb_mono(np.tanh(y * 1.1), 0.24, 0.4, 0.7, seed=950 + v), peak_db=-2.6, fade_out=0.08)
 
 
+def sfx_whiteout(rng, v):
+    """Wind that climbs from a moan to a howl, with ice ticking in it."""
+    dur = 2.3
+    n = int(dur * SR)
+    t = tt(n)
+    u = t / dur
+    air = white(n, rng)
+    swell = u ** 1.4 * (1 - u ** 12)
+    y = 0.55 * lowpass(air, 520) * swell + 0.2 * highpass(lowpass(air, 5200), 1900) * swell ** 2
+    for base, gain, wob in [(311, 0.2, 1.9), (466, 0.13, 2.7), (698, 0.07, 3.3)]:
+        f = base * (0.72 + 0.5 * u ** 1.5) * (1 + 0.035 * np.sin(2 * np.pi * wob * t + base))
+        ph = 2 * np.pi * np.cumsum(f) / SR
+        y += gain * np.sin(ph) * swell * (0.65 + 0.35 * np.sin(2 * np.pi * wob * 0.8 * t))
+    add_crackles(y, rng, 22, 2600, 6800, dur_range=(0.002, 0.007), gain=0.12, span=(0.3, 0.95))
+    return finish_sfx(reverb_mono(np.tanh(y * 1.1), 0.26, 0.45, 0.6, seed=960 + v), peak_db=-3.0, fade_out=0.1)
+
+
 def sfx_crystalChime(rng, v):
     dur = 0.62
     n = int(dur * SR)
@@ -5971,7 +5988,7 @@ SFX_FUNCS = {
     "chargeUp": sfx_chargeUp, "chargeReady": sfx_chargeReady,
     "firestorm": sfx_firestorm, "maelstrom": sfx_maelstrom, "aurora": sfx_aurora,
     "magmaBurst": sfx_magmaBurst, "crystalBloom": sfx_crystalBloom, "blightBurn": sfx_blightBurn,
-    "lightsOut": sfx_lightsOut, "lavaTide": sfx_lavaTide,
+    "lightsOut": sfx_lightsOut, "lavaTide": sfx_lavaTide, "whiteout": sfx_whiteout,
 }
 
 SFX_VARIANTS = {
@@ -5996,7 +6013,7 @@ SFX_VARIANTS = {
     "tideRise": 2, "paperFold": 2, "tabletStamp": 2, "guardianAnswer": 1,
     "chargeUp": 1, "chargeReady": 2,
     "firestorm": 2, "maelstrom": 2, "aurora": 2, "magmaBurst": 2, "crystalBloom": 2, "blightBurn": 2,
-    "lightsOut": 1, "lavaTide": 1,
+    "lightsOut": 1, "lavaTide": 1, "whiteout": 1,
 }
 
 SFX_DURATIONS = {
@@ -6008,7 +6025,7 @@ SFX_DURATIONS = {
     "tideBell": 1.6, "tideRise": 1.4, "paperFold": 0.4, "tabletStamp": 0.5, "guardianAnswer": 1.4,
     "chargeUp": 0.8, "chargeReady": 0.45,
     "firestorm": 1.75, "maelstrom": 1.86, "aurora": 2.48, "magmaBurst": 1.65, "crystalBloom": 1.93,
-    "blightBurn": 1.53, "lightsOut": 1.86, "lavaTide": 2.8,
+    "blightBurn": 1.53, "lightsOut": 1.86, "lavaTide": 2.8, "whiteout": 2.9,
 }
 
 

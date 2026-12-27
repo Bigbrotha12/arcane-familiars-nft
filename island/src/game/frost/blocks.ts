@@ -75,6 +75,8 @@ function validGround(game: Game, x: number, z: number, radius: number): boolean 
 
 export class BlockSystem {
   readonly blocks: BlockView[] = [];
+  /** Frozen foes stay frozen while this is true. */
+  holdFrozen = false;
   readonly wall: WallView = { state: 'whole', t: 0 };
   readonly snowman: SnowmanView = {
     present: true,
@@ -1039,7 +1041,7 @@ export class BlockSystem {
           if (e && e.wavering) e.frost = 0;
           continue;
         }
-        if (block.state !== 'slide') meta.thawLeft -= dt;
+        if (block.state !== 'slide' && !this.holdFrozen) meta.thawLeft -= dt;
         if (meta.thawLeft <= 1e-9) {
           this.thawEnemy(game, meta);
           continue;

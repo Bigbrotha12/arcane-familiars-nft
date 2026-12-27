@@ -430,6 +430,18 @@ export const BADGES: readonly BadgeDef[] = [
     title: 'Tide Walker',
     secondPicture: 'ember',
   },
+  {
+    id: 'second-frost',
+    name: 'The Fire Keeper',
+    text: 'Second Journey: free the Queen of Frostpeak in the blizzard',
+    icon: 'boonColdSnap',
+    group: 'journey',
+    rank: 3,
+    goal: 1,
+    have: (s) => (s.second.frost?.cleared ? 1 : 0),
+    title: 'Fire Keeper',
+    secondPicture: 'frost',
+  },
 ];
 
 const BY_ID = new Map(BADGES.map((b) => [b.id, b]));

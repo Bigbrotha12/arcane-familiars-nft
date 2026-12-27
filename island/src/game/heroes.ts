@@ -353,6 +353,22 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
   const holdRepeats = frame.hold !== 'charge';
   const wantAttack = buf.attack > 0 || (frame.attackHeld && holdRepeats && !game.rule?.holdAttack?.(game, hero));
 
+  if (game.rule?.holdHero?.(game, hero, pAttack || pDodge || pQ || pE)) {
+    leaveAttack(hero);
+    buf.attack = buf.dodge = buf.q = buf.e = 0;
+    game.denyPending.dodge = game.denyPending.q = game.denyPending.e = false;
+    game.attackHoldT = 0;
+    hero.vx = hero.vz = 0;
+    if ((buf.swap > 0 || buf.pick >= 0) && trySwap(game, hero, buf.pick, buf.swap > 0)) {
+      buf.swap = 0;
+      buf.pick = -1;
+      buf.pickT = 0;
+      game.denyPending.swap = false;
+    }
+    updateTame(game, game.activeHero(), { ...frame, tameHeld: false }, dt);
+    return;
+  }
+
   // 1. ongoing locked states
   if (hero.leapDur > 0) {
     const id = hero.leapKind ?? PLAYABLES[hero.id].qId;

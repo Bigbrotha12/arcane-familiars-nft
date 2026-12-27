@@ -9,7 +9,7 @@ export interface FrostFireView {
   count(): number;
 }
 
-function makeFlameGeometry(): THREE.BufferGeometry {
+export function makeFlameGeometry(): THREE.BufferGeometry {
   const geo = new THREE.BufferGeometry();
   const pos = new Float32Array([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0]);
   const uv = new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]);
@@ -19,9 +19,7 @@ function makeFlameGeometry(): THREE.BufferGeometry {
   return geo;
 }
 
-export function createFrostFire(fields: readonly SurfaceField[], quality: 'high' | 'low'): FrostFireView {
-  const maxFlames = quality === 'high' ? 720 : 340;
-  const geo = makeFlameGeometry();
+export function createFlameMaterial(): THREE.ShaderMaterial {
   const mat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -33,7 +31,12 @@ export function createFrostFire(fields: readonly SurfaceField[], quality: 'high'
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
-      varying vec3 vOrigin;
+      varying float vPhase;
+      float fireHash(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
       void main() {
         vec3 origin = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
         float width = length(instanceMatrix[0].xyz);
@@ -42,7 +45,7 @@ export function createFrostFire(fields: readonly SurfaceField[], quality: 'high'
         vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), toCam));
         vec3 wp = origin + right * (position.x * width) + vec3(0.0, 1.0, 0.0) * (position.y * height);
         vUv = uv;
-        vOrigin = origin;
+        vPhase = fireHash(origin.xz * 2.71) * 6.2831;
         gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
       }
     `,
@@ -51,14 +54,9 @@ export function createFrostFire(fields: readonly SurfaceField[], quality: 'high'
       uniform vec3 uOuter;
       uniform vec3 uInner;
       varying vec2 vUv;
-      varying vec3 vOrigin;
-      float fireHash(vec2 p) {
-        p = fract(p * vec2(123.34, 456.21));
-        p += dot(p, p + 45.32);
-        return fract(p.x * p.y);
-      }
+      varying float vPhase;
       void main() {
-        float phase = fireHash(vOrigin.xz * 2.71) * 6.2831;
+        float phase = vPhase;
         float y = vUv.y;
         float p = vUv.x * 2.0 - 1.0;
         float t = uTime * 4.2 + phase;
@@ -82,6 +80,13 @@ export function createFrostFire(fields: readonly SurfaceField[], quality: 'high'
     `,
   });
   mat.customProgramCacheKey = () => 'frost_flames';
+  return mat;
+}
+
+export function createFrostFire(fields: readonly SurfaceField[], quality: 'high' | 'low'): FrostFireView {
+  const maxFlames = quality === 'high' ? 720 : 340;
+  const geo = makeFlameGeometry();
+  const mat = createFlameMaterial();
   const mesh = new THREE.InstancedMesh(geo, mat, maxFlames);
   mesh.count = 0;
   mesh.frustumCulled = false;
