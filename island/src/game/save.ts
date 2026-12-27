@@ -2,6 +2,8 @@ import type { Bonds, PlayableId, Settings, StageId, WildId } from '../core/contr
 import { HERO_ORDER, PLAYABLE_ORDER, WILD_PLAYABLE_ORDER } from './tuning.ts';
 import { stageOrder } from './stages/index.ts';
 import { parseBonds } from './bond.ts';
+import { emptyFeats, parseFeats, type Feats } from './badges.ts';
+import { parseCardChoice, type CardChoice } from './team-card.ts';
 
 export interface StageProgress {
   cleared: boolean;
@@ -19,6 +21,9 @@ export interface SaveData {
   storySeen: string[];
   lastStage: StageId;
   bonds: Bonds;
+  feats: Feats;
+  /** Null until the player opens the team card for the first time. */
+  card: CardChoice | null;
 }
 
 interface LegacySave {
@@ -36,6 +41,8 @@ interface StagesSave {
   storySeen: string[];
   lastStage: StageId;
   bonds: Bonds;
+  feats: Feats;
+  card: CardChoice | null;
   team?: PlayableId[];
 }
 
@@ -143,6 +150,8 @@ export function defaultSave(): SaveData {
     storySeen: [],
     lastStage: 'meadow',
     bonds: {},
+    feats: emptyFeats(),
+    card: null,
   };
 }
 
@@ -235,6 +244,8 @@ function loadStages(st: Storage): { save: StagesSave; teamRaw: unknown } {
     storySeen: [],
     lastStage: 'meadow',
     bonds: {},
+    feats: emptyFeats(),
+    card: null,
   };
   try {
     const raw = st.getItem(STAGES_KEY);
@@ -252,6 +263,8 @@ function loadStages(st: Storage): { save: StagesSave; teamRaw: unknown } {
         storySeen: uniqueStrings(parsed.storySeen),
         lastStage: parseStageId(parsed.lastStage),
         bonds: parseBonds(parsed.bonds),
+        feats: parseFeats(parsed.feats),
+        card: parseCardChoice(parsed.card),
       },
       teamRaw: parsed.team,
     };
@@ -283,6 +296,8 @@ export function loadSave(): SaveData {
     storySeen: stages.save.storySeen,
     lastStage: stages.save.lastStage,
     bonds: stages.save.bonds,
+    feats: stages.save.feats,
+    card: stages.save.card,
   };
 }
 
@@ -324,6 +339,8 @@ function writeStages(st: Storage, data: SaveData): void {
     storySeen: uniqueStrings(data.storySeen),
     lastStage: parseStageId(data.lastStage),
     bonds: parseBonds(data.bonds),
+    feats: parseFeats(data.feats),
+    card: parseCardChoice(data.card),
   };
   if (data.team.some((id) => isSecondKeyPlayable(id))) payload.team = [...data.team];
   st.setItem(STAGES_KEY, JSON.stringify(payload));

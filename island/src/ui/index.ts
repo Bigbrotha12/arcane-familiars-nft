@@ -1,5 +1,7 @@
 import type {
   AimMode,
+  BookOptions,
+  TitleAction,
   Boon,
   ComboEntry,
   HudState,
@@ -24,8 +26,12 @@ import './touch.css';
 import './c10.css';
 import './page.css';
 import './ending.css';
+import './book.css';
 import { BannerView } from './banner.ts';
+import { BadgeNote } from './badge-note.ts';
+import { BookScreen } from './book.ts';
 import { BoonScreen } from './boon.ts';
+import type { Visitor } from '../game/team-card.ts';
 import { GateScreen } from './gate.ts';
 import { FadeScreen } from './fade.ts';
 import { StoryScreen } from './story.ts';
@@ -52,6 +58,8 @@ export type UiWithControls = Omit<UiSystem, 'showPause'> & {
   showEnding(canSkip?: boolean): Promise<void>;
   /** Puts "The ending" on the stage map; null takes it away. The map waits while it plays. */
   setEndingReplay(play: (() => Promise<void>) | null): void;
+  /** Names the team that came in through a visit link on the title screen. */
+  setVisitor(visitor: Visitor | null): void;
   controls: UiControls;
   showPause(
     settings: Settings,
@@ -81,6 +89,8 @@ export function createUi(root: HTMLElement): UiWithControls {
   const story = new StoryScreen();
   const stageMap = new StageMapScreen();
   const ending = new EndingScreen();
+  const book = new BookScreen();
+  const badgeNote = new BadgeNote();
 
   const portraitCover = document.createElement('section');
   portraitCover.className = 'portrait-cover';
@@ -96,8 +106,10 @@ export function createUi(root: HTMLElement): UiWithControls {
     hint.layer,
     banner.layer,
     banner.comboLayer,
+    badgeNote.layer,
     fade.layer,
     title.layer,
+    book.layer,
     boon.layer,
     teamSelect.layer,
     story.layer,
@@ -130,6 +142,7 @@ export function createUi(root: HTMLElement): UiWithControls {
     story.setAimMode(mode);
     stageMap.setAimMode(mode);
     ending.setAimMode(mode);
+    book.setAimMode(mode);
     title.setTouchMode(touch.isTouch());
     hud.setTouchMode(touch.isTouch());
     hint.setTouchMode(touch.isTouch());
@@ -191,11 +204,9 @@ export function createUi(root: HTMLElement): UiWithControls {
       stageMap.cancel();
       return gate.show();
     },
-    showTitle(options: {
-      tamed: WildId[];
-      bestSeconds: number | null;
-      tutorialDone: boolean;
-    }): Promise<'play' | 'tutorial'> {
+    showTitle(options: Parameters<UiSystem['showTitle']>[0]): Promise<TitleAction> {
+      book.cancel();
+      badgeNote.clear();
       boon.clear();
       hud.show(false);
       hint.show(null);
@@ -205,6 +216,15 @@ export function createUi(root: HTMLElement): UiWithControls {
       ending.cancel();
       applyMode();
       return title.show(options);
+    },
+    showBook(options: BookOptions): Promise<void> {
+      return book.show(options);
+    },
+    badgeEarned(id: string): void {
+      badgeNote.show(id);
+    },
+    setVisitor(visitor: Visitor | null): void {
+      title.setVisitor(visitor);
     },
     tutorial(view: TutorialView | null): void {
       tutorial.update(view);
@@ -260,6 +280,7 @@ export function createUi(root: HTMLElement): UiWithControls {
       hint.show(text);
     },
     showSummary(runSummary: RunSummary): Promise<'retry' | 'title' | 'next'> {
+      badgeNote.clear();
       boon.clear();
       story.cancel();
       stageMap.cancel();

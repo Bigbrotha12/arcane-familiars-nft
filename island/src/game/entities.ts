@@ -616,7 +616,9 @@ export interface GameEvent {
     | 'word'
     | 'spell'
     | 'wordWipe'
-    | 'tide';
+    | 'tide'
+    | 'resonance'
+    | 'charged';
   /** Combo id for 'combo'. */
   id?: string;
   /** How many power-ups to choose from, for 'curioBoon'. */

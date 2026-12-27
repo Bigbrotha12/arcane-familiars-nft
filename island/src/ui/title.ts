@@ -1,7 +1,8 @@
-import type { StageId, WildId } from '../core/contracts.ts';
+import type { StageId, TitleAction, WildId } from '../core/contracts.ts';
+import { BADGES } from '../game/badges.ts';
+import type { Visitor } from '../game/team-card.ts';
 import { CREDITS_LINE } from './credits.ts';
-import { MEADOW_WILD_ORDER, WILDS, WILD_ORDER, wildVisible } from './data.ts';
-import { formatTime } from './format.ts';
+import { MEADOW_WILD_ORDER, PLAYABLES, WILDS, WILD_ORDER, elementInfo, wildVisible } from './data.ts';
 import { createPadListener } from './gamepad.ts';
 import { isGateKeyEvent } from './gate.ts';
 import { icon, gemMarkup } from './icons.ts';
@@ -53,7 +54,8 @@ export class TitleScreen {
   private playBtn: HTMLButtonElement;
   private tutorialBtn: HTMLButtonElement;
   private tutorialNote: HTMLElement;
-  private bestEl: HTMLElement;
+  private bookBtn: HTMLButtonElement;
+  private visitorEl: HTMLElement;
   private countEl: HTMLElement;
   private controlsGrid: HTMLElement;
   private controlsNoteEl: HTMLElement;
@@ -61,7 +63,7 @@ export class TitleScreen {
     WildId,
     { li: HTMLElement; img: HTMLImageElement; name: HTMLElement; badge: HTMLElement; status: HTMLElement }
   >();
-  private resolve: ((action: 'play' | 'tutorial') => void) | null = null;
+  private resolve: ((action: TitleAction) => void) | null = null;
   private stopPad: (() => void) | null = null;
   private keyHandler: ((e: KeyboardEvent) => void) | null = null;
   private logo: HTMLElement;
@@ -109,13 +111,17 @@ export class TitleScreen {
               <button type="button" class="btn btn-soft title-tutorial" data-testid="title-tutorial">
                 <span class="btn-ico">${icon('book')}</span><span>Tutorial</span>
               </button>
+              <button type="button" class="btn btn-soft title-book" data-testid="title-book">
+                <span class="btn-ico">${icon('trophy')}</span><span>Badges</span><b></b>
+                <span class="title-book-new" data-testid="title-book-new" hidden></span>
+              </button>
             </div>
             <span class="title-tutorial-note" data-testid="title-tutorial-note" hidden>${icon('leaf')} Starts with a short tutorial</span>
           </div>
-          <div class="title-best" data-testid="title-best-time">
-            <span class="best-icon">${icon('clock')}</span>
-            <span class="best-text"><small>Best run</small><strong>--:--</strong></span>
-          </div>
+        </div>
+        <div class="title-visitor" data-testid="title-visitor" hidden>
+          <span class="title-visitor-faces" aria-hidden="true"></span>
+          <span class="title-visitor-text"><strong></strong><span></span></span>
         </div>
       </div>
       <section class="card controls-card" data-testid="title-controls" aria-label="Controls">
@@ -144,7 +150,8 @@ export class TitleScreen {
     this.playBtn = this.layer.querySelector('[data-testid="title-play"]') as HTMLButtonElement;
     this.tutorialBtn = this.layer.querySelector('[data-testid="title-tutorial"]') as HTMLButtonElement;
     this.tutorialNote = this.layer.querySelector('[data-testid="title-tutorial-note"]') as HTMLElement;
-    this.bestEl = this.layer.querySelector('[data-testid="title-best-time"]') as HTMLElement;
+    this.bookBtn = this.layer.querySelector('[data-testid="title-book"]') as HTMLButtonElement;
+    this.visitorEl = this.layer.querySelector('[data-testid="title-visitor"]') as HTMLElement;
     this.countEl = this.layer.querySelector('.collection-count') as HTMLElement;
     this.controlsGrid = this.layer.querySelector('.controls-grid') as HTMLElement;
     this.controlsNoteEl = this.layer.querySelector('.controls-note') as HTMLElement;
@@ -168,6 +175,10 @@ export class TitleScreen {
     this.tutorialBtn.addEventListener('click', (e) => {
       if (e.detail > 0 && performance.now() < this.mouseClickGuardUntil) return;
       this.finish('tutorial');
+    });
+    this.bookBtn.addEventListener('click', (e) => {
+      if (e.detail > 0 && performance.now() < this.mouseClickGuardUntil) return;
+      this.finish('book');
     });
     const warmGems = () => placeLogoGems(this.logo);
     if (document.fonts && document.fonts.ready) {
@@ -195,10 +206,10 @@ export class TitleScreen {
 
   show(options: {
     tamed: WildId[];
-    bestSeconds: number | null;
     tutorialDone: boolean;
     unlockedStages?: readonly StageId[];
-  }): Promise<'play' | 'tutorial'> {
+    badges?: { earned: number; fresh: number };
+  }): Promise<TitleAction> {
     if (this.resolve) this.finish('play');
     const tamed = new Set(options.tamed);
     const tamedList = Array.from(tamed);
@@ -226,14 +237,11 @@ export class TitleScreen {
     const list = this.layer.querySelector('.wild-list') as HTMLElement | null;
     list?.classList.toggle('is-many', visible > 4);
     list?.classList.toggle('is-crowded', visible > 12);
-    const strong = this.bestEl.querySelector('strong') as HTMLElement;
-    if (options.bestSeconds != null) {
-      strong.textContent = formatTime(options.bestSeconds);
-      strong.classList.remove('is-empty');
-    } else {
-      strong.textContent = 'No run yet';
-      strong.classList.add('is-empty');
-    }
+    const { earned, fresh } = options.badges ?? { earned: 0, fresh: 0 };
+    (this.bookBtn.querySelector('b') as HTMLElement).textContent = `${earned}/${BADGES.length}`;
+    const freshEl = this.bookBtn.querySelector('.title-book-new') as HTMLElement;
+    freshEl.hidden = fresh === 0;
+    freshEl.textContent = `${fresh} new`;
     this.tutorialNote.hidden = !!options.tutorialDone;
     this.layer.hidden = false;
     this.layer.classList.remove('is-leaving');
@@ -249,8 +257,7 @@ export class TitleScreen {
         e.preventDefault();
         e.stopPropagation();
         if (!e.repeat) {
-          const next = document.activeElement === this.playBtn ? this.tutorialBtn : this.playBtn;
-          next.focus({ preventScroll: true });
+          this.moveFocus(e.shiftKey ? -1 : 1, true);
         }
         return;
       }
@@ -269,9 +276,9 @@ export class TitleScreen {
         e.preventDefault();
         e.stopPropagation();
         if (lower === 'arrowleft' || lower === 'arrowup' || lower === 'a' || lower === 'w') {
-          this.playBtn.focus({ preventScroll: true });
+          this.moveFocus(-1);
         } else {
-          this.tutorialBtn.focus({ preventScroll: true });
+          this.moveFocus(1);
         }
         return;
       }
@@ -284,26 +291,53 @@ export class TitleScreen {
     document.addEventListener('keydown', this.keyHandler, true);
     this.stopPad = createPadListener((a) => {
       if (a === 'select' || a === 'start') {
-        if (a === 'select' && document.activeElement === this.tutorialBtn) this.finish('tutorial');
+        if (a === 'select') this.activateFocused();
         else this.finish('play');
       } else if (a === 'left' || a === 'up' || a === 'lb') {
-        this.playBtn.focus({ preventScroll: true });
+        this.moveFocus(-1);
       } else if (a === 'right' || a === 'down' || a === 'rb') {
-        this.tutorialBtn.focus({ preventScroll: true });
+        this.moveFocus(1);
       }
     });
 
-    return new Promise<'play' | 'tutorial'>((resolve) => {
+    return new Promise<TitleAction>((resolve) => {
       this.resolve = resolve;
     });
   }
 
+  /** Someone's team that came in through a visit link. */
+  setVisitor(visitor: Visitor | null): void {
+    this.visitorEl.hidden = !visitor;
+    if (!visitor) return;
+    (this.visitorEl.querySelector('.title-visitor-faces') as HTMLElement).innerHTML = visitor.team
+      .map((id) => {
+        const p = PLAYABLES[id];
+        return `<span style="--el-pale:${elementInfo(p.element).pale}"><img src="${p.portrait}" alt="" draggable="false"></span>`;
+      })
+      .join('');
+    (this.visitorEl.querySelector('strong') as HTMLElement).textContent = `${visitor.name}'s team is visiting`;
+    const badges = `${visitor.badges} ${visitor.badges === 1 ? 'badge' : 'badges'}`;
+    (this.visitorEl.querySelector('.title-visitor-text span') as HTMLElement).textContent = visitor.title
+      ? `${visitor.title} · ${badges}`
+      : visitor.badges > 0
+        ? badges
+        : 'They have just set out';
+  }
+
+  private moveFocus(by: number, around = false): void {
+    const all = [this.playBtn, this.tutorialBtn, this.bookBtn];
+    const at = Math.max(0, all.indexOf(document.activeElement as HTMLButtonElement)) + by;
+    const to = around ? (at + all.length) % all.length : Math.min(all.length - 1, Math.max(0, at));
+    all[to]!.focus({ preventScroll: true });
+  }
+
   private activateFocused(): void {
     if (document.activeElement === this.tutorialBtn) this.finish('tutorial');
+    else if (document.activeElement === this.bookBtn) this.finish('book');
     else this.finish('play');
   }
 
-  private finish(action: 'play' | 'tutorial'): void {
+  private finish(action: TitleAction): void {
     const resolve = this.resolve;
     if (!resolve) return;
     this.resolve = null;
@@ -311,7 +345,7 @@ export class TitleScreen {
     this.keyHandler = null;
     if (this.stopPad) this.stopPad();
     this.stopPad = null;
-    const pressed = action === 'tutorial' ? this.tutorialBtn : this.playBtn;
+    const pressed = { play: this.playBtn, tutorial: this.tutorialBtn, book: this.bookBtn }[action];
     pressed.classList.add('is-pressed');
     this.layer.classList.remove('is-open');
     this.layer.classList.add('is-leaving');

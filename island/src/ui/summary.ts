@@ -1,4 +1,5 @@
 import type { BondGain, Boon, PlayableId, RunSummary, StageId, WildId } from '../core/contracts.ts';
+import { badgeDef, type BadgeDef } from '../game/badges.ts';
 import { bondLevel, bondProgress, bondTitle, gainedPoint } from '../game/bond.ts';
 import { PLAYABLES, STARTER_ORDER, WILDS, elementInfo } from './data.ts';
 import { stageDisplayName, stageSummaryCopy } from './stage-meta.ts';
@@ -7,6 +8,10 @@ import { createPadListener } from './gamepad.ts';
 import { formatTime, prefersReducedMotion } from './format.ts';
 import { emblemMarkup, icon } from './icons.ts';
 import { boonIconName } from './boonMeta.ts';
+import { medalMarkup } from './medal.ts';
+
+/** More than this would push the buttons off a phone. */
+const MAX_BADGES = 4;
 
 export class SummaryScreen {
   readonly layer: HTMLElement;
@@ -23,6 +28,7 @@ export class SummaryScreen {
   private unlockedEl: HTMLElement;
   private unlockedTextEl: HTMLElement;
   private boonsList: HTMLElement;
+  private badgesEl: HTMLElement;
   private timeEl: HTMLElement;
   private defeatedEl: HTMLElement;
   private comboEl: HTMLElement;
@@ -85,6 +91,10 @@ export class SummaryScreen {
               <li class="stat-row"><span class="stat-ico combo">${icon('sparkle')}</span><span class="stat-label">Best combo</span><strong class="stat-val" data-stat="combo">0</strong></li>
               <li class="stat-row"><span class="stat-ico react">${icon('flame')}</span><span class="stat-label">Reactions</span><strong class="stat-val" data-stat="reactions">0</strong></li>
             </ul>
+            <div class="summary-badges" data-testid="summary-badges" hidden>
+              <h3 class="section-label">New badges</h3>
+              <div class="summary-badge-list"></div>
+            </div>
             <div class="summary-boons">
               <h3 class="section-label">Power-ups gathered</h3>
               <div class="boon-list"></div>
@@ -115,6 +125,7 @@ export class SummaryScreen {
     this.bondXpEl = this.layer.querySelector('.summary-bond-xp') as HTMLElement;
     this.unlockedEl = this.layer.querySelector('[data-testid="summary-unlocked"]') as HTMLElement;
     this.unlockedTextEl = this.layer.querySelector('.unlocked-text') as HTMLElement;
+    this.badgesEl = this.layer.querySelector('.summary-badges') as HTMLElement;
     this.boonsList = this.layer.querySelector('.boon-list') as HTMLElement;
     this.timeEl = this.layer.querySelector('[data-stat="time"]') as HTMLElement;
     this.defeatedEl = this.layer.querySelector('[data-stat="defeated"]') as HTMLElement;
@@ -162,6 +173,7 @@ export class SummaryScreen {
     this.renderHomecoming(summary.unlocked ?? [], summary.released ?? []);
     this.renderTamed(summary.tamed, summary.unlocked ?? []);
     this.renderBoons(summary.boons);
+    this.renderBadges(summary.badges ?? []);
 
     const seconds = Math.max(0, summary.seconds);
     const totals = {
@@ -366,6 +378,22 @@ export class SummaryScreen {
       chip.setAttribute('title', `${boon.name}: ${boon.description}`);
       this.boonsList.appendChild(chip);
     }
+  }
+
+  private renderBadges(ids: readonly string[]): void {
+    const badges = ids
+      .map(badgeDef)
+      .filter((b): b is BadgeDef => !!b)
+      .sort((a, b) => b.rank - a.rank);
+    this.badgesEl.hidden = badges.length === 0;
+    const more = badges.length - MAX_BADGES;
+    (this.badgesEl.querySelector('.summary-badge-list') as HTMLElement).innerHTML =
+      badges
+        .slice(0, MAX_BADGES)
+        .map(
+          (b) => `<span class="summary-badge">${medalMarkup(b)}<span class="summary-badge-name">${b.name}</span></span>`
+        )
+        .join('') + (more > 0 ? `<span class="summary-badge">and ${more} more</span>` : '');
   }
 
   private actions(): HTMLButtonElement[] {

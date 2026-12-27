@@ -715,9 +715,6 @@
     font-size: 12px;
     margin-top: 3px;
   }
-  .af-ui.is-touch .title-best {
-    display: none;
-  }
   .af-ui.is-touch .controls-card {
     display: none;
   }

@@ -1,4 +1,6 @@
 import type { Color, Group, Object3D, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
+import type { SaveData } from '../game/save.ts';
+import type { CardChoice } from '../game/team-card.ts';
 
 export type Element = 'fire' | 'water' | 'light' | 'wind' | 'earth';
 export const ELEMENT_COLOR: Record<Element, number> = {
@@ -520,6 +522,8 @@ export interface RunSummary {
   released?: WildId[];
   /** What the run did for the bond with each familiar of the team. */
   bonds?: BondGain[];
+  /** Ids of the badges earned in this run. */
+  badges?: string[];
 }
 /**
  * auto: attacks lock onto the best nearby foe. manual: attacks go where the familiar faces, on any device.
@@ -578,15 +582,27 @@ export interface ComboEntry {
   found: boolean;
 }
 
+export type TitleAction = 'play' | 'tutorial' | 'book';
+
+export interface BookOptions {
+  save: SaveData;
+  /** Fires with every change to the card. */
+  onCard: (choice: CardChoice) => void;
+}
+
 export interface UiSystem {
   /** "Press any key" screen, so the browser lets sound start before the title. Resolves on the first key, click or pad button. */
   showGate(): Promise<void>;
   /** tutorialDone = false makes Play lead into the tutorial and says so. */
   showTitle(options: {
     tamed: WildId[];
-    bestSeconds: number | null;
     tutorialDone: boolean;
-  }): Promise<'play' | 'tutorial'>;
+    badges?: { earned: number; fresh: number };
+  }): Promise<TitleAction>;
+  /** The badge book and the team card. Resolves when the player goes back. */
+  showBook(options: BookOptions): Promise<void>;
+  /** A small note at the side of the screen; several wait for each other. */
+  badgeEarned(id: string): void;
   /**
    * Pick three different familiars. Shown only when something is unlocked or a stat point has been earned.
    * onBond fires with every stat point that moves. Resolves null when the player goes back to the title.

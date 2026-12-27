@@ -39,6 +39,7 @@ import { InputManager } from './game/input.ts';
 import { createInputFrame } from './game/entities.ts';
 import type { InputFrame } from './game/entities.ts';
 import { FIXED_DT, HERO_ORDER, PLAYABLE_ORDER, PLAYABLES, TITLE_ORBIT_SPEED, TUNING } from './game/tuning.ts';
+import { parseVisit } from './game/team-card.ts';
 import { isPlayableTeam, isStageId, loadSave } from './game/save.ts';
 import { isStageReleased, releasedNextStage, stageById } from './game/stages/index.ts';
 import { mulberry32, wrapAngle } from './game/util.ts';
@@ -77,6 +78,9 @@ const urlTeamRaw = teamParam
       .map((v) => v.trim())
       .filter(Boolean)
   : null;
+/** A friend's team that came along in a visit link. */
+const visitor = parseVisit(params.get('visit'));
+const titleCast: readonly PlayableId[] = visitor?.team ?? HERO_ORDER;
 const urlTeam: PlayableId[] | undefined = urlTeamRaw && isPlayableTeam(urlTeamRaw) ? urlTeamRaw : undefined;
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -91,6 +95,7 @@ const vfx = createVfx();
 const audio = createAudio();
 const audioEngine = audio as unknown as AudioSystem & { isRunning(): boolean; setTouchMode(on: boolean): void };
 const ui: UiWithControls = createUi(uiRoot);
+ui.setVisitor(visitor);
 vfx.setGround((x, z) => world.heightAt(x, z));
 stage.scene.add(vfx.root);
 
@@ -433,7 +438,7 @@ function leaveTitleScene(): void {
   if (titleProps) titleProps.setVisible(false);
   titleFriends?.hide();
   for (let i = 0; i < 3; i++) {
-    const id = HERO_ORDER[i]!;
+    const id = titleCast[i]!;
     const view = heroViews.get(id);
     if (!view) continue;
     view.stopAnim();
@@ -450,7 +455,7 @@ function updateTitleHeroes(realDt: number): void {
   if (heroRing) heroRing.visible = false;
   for (const [id, view] of heroViews) {
     let keep = false;
-    for (let i = 0; i < 3; i++) if (HERO_ORDER[i] === id) keep = true;
+    for (let i = 0; i < 3; i++) if (titleCast[i] === id) keep = true;
     if (!keep) view.root.visible = false;
   }
   if (!titleProps) {
@@ -466,6 +471,7 @@ function updateTitleHeroes(realDt: number): void {
       seed: seed ^ 0x9e3779b9,
       area: selectTitleArea(w, h),
       reducedMotion: reduced,
+      cast: titleCast,
     });
   }
   if (!titleHeroReady) {
@@ -499,7 +505,7 @@ function updateTitleHeroes(realDt: number): void {
   let sleeperZ = 0;
   let sleeperYaw = 0;
   for (let i = 0; i < 3; i++) {
-    const id = HERO_ORDER[i]!;
+    const id = titleCast[i]!;
     const view = heroView(id);
     const s = titleScene.familiars[i]!;
     const y = world.heightAt(s.x, s.z);
@@ -1911,7 +1917,10 @@ async function prepareStage(def: StageDef, signal?: AbortSignal): Promise<void> 
 // loading
 async function boot(): Promise<void> {
   try {
-    await Promise.all([loadCreatures(), ensureCreatures([...save.tamed, ...save.team, ...(urlTeam ?? [])])]);
+    await Promise.all([
+      loadCreatures(),
+      ensureCreatures([...save.tamed, ...save.team, ...titleCast, ...(urlTeam ?? [])]),
+    ]);
   } catch (err) {
     console.error('creature load failed', err);
   }

@@ -362,6 +362,7 @@ class CavesRuleImpl implements CavesRule {
       radius: isl.radius,
     });
     sfx(game, 'resonance', isl.x, isl.z, 1, 1);
+    game.events.push({ type: 'resonance', x: isl.x, z: isl.z });
     game.shake(0.5);
     breakPlates(game, 'all');
     for (let i = game.enemies.length - 1; i >= 0; i--) {
