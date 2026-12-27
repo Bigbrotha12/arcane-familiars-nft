@@ -3,10 +3,12 @@ import type { Game } from '../game/sim.ts';
 import type { BossState, HeroState } from '../game/entities.ts';
 import type { PoolView, SurgeView } from '../game/ember/shared.ts';
 import { RULE_TUNING } from '../game/ember/tuning-rule.ts';
-import { EMBER_ECHO } from '../world/ember/layout.ts';
+import { EMBER_ECHO, EMBER_STONES } from '../world/ember/layout.ts';
 import { mulberry32 } from '../game/util.ts';
 import { EmberPuffField, EmberRingPool } from '../vfx/ember.ts';
 import { TAU, clamp, disposeRoot, makeInstanced, smoothstep, type StageViews, type ViewDeps } from './common.ts';
+import { createEmberTide } from './ember-tide.ts';
+import type { TideRuleLike } from './ember-tide.ts';
 import { MoteField } from './particles.ts';
 
 export type { StageViews } from './common.ts';
@@ -26,7 +28,7 @@ interface CurioLike {
   used?: boolean;
 }
 
-interface RuleLike {
+interface RuleLike extends TideRuleLike {
   pools?: readonly PoolView[];
   surges?: readonly SurgeView[];
   curio?: CurioLike;
@@ -772,6 +774,9 @@ export function createEmberViews(deps: ViewDeps): StageViews {
   const poolTracks: PoolTrack[] = [];
   for (let i = 0; i < MAX_POOLS; i++) poolTracks.push(newPoolTrack());
 
+  const tide = createEmberTide();
+  root.add(tide.mesh);
+
   // --- surges ---
   const surgeMat = new THREE.ShaderMaterial({
     uniforms: { uTime },
@@ -1117,6 +1122,7 @@ export function createEmberViews(deps: ViewDeps): StageViews {
     pools.mesh.visible = false;
     surges.geo.instanceCount = 0;
     surges.mesh.visible = false;
+    tide.hide();
     rings.clear();
     shards.geo.instanceCount = 0;
     shards.mesh.visible = false;
@@ -1916,6 +1922,16 @@ export function createEmberViews(deps: ViewDeps): StageViews {
     }
   };
 
+  /** Cool light on everything that stays dry, from the warning until the lava is gone. */
+  const syncRefuges = (rule: RuleLike | null): void => {
+    const t = rule?.tide;
+    if (!t || t.state === 'low' || t.state === 'ebb') return;
+    const a = 0.3 + 0.12 * Math.sin(time * 5);
+    const spots = [...(EMBER_STONES[t.islet] ?? [])];
+    for (const p of rule?.pools ?? []) if (p.islet === t.islet && p.state === 'glass') spots.push(p);
+    for (const s of spots) addGlow(s.x, s.z, s.r * 1.25, 0.45, 0.95, 1, a, s.x);
+  };
+
   const flushGlows = (): void => {
     glows.geo.instanceCount = glowCursor;
     glows.mesh.visible = glowCursor > 0;
@@ -1940,10 +1956,12 @@ export function createEmberViews(deps: ViewDeps): StageViews {
           : null;
       glowCursor = 0;
       syncPools(game, rule, dt);
+      tide.sync(game, rule, time);
       syncSurges(rule);
       syncShards(dt);
       syncTitan(game, rule, dt);
       syncCuriosAndEcho(game, rule, dt);
+      syncRefuges(rule);
       flushGlows();
       rings.update(dt, time);
       puffs.update(dt, time);

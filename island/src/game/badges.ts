@@ -418,6 +418,18 @@ export const BADGES: readonly BadgeDef[] = [
     title: 'Lamplighter',
     secondPicture: 'caves',
   },
+  {
+    id: 'second-ember',
+    name: 'The Tide Walker',
+    text: 'Second Journey: free the Ember Titan while the lava rises',
+    icon: 'boonSlowGlass',
+    group: 'journey',
+    rank: 3,
+    goal: 1,
+    have: (s) => (s.second.ember?.cleared ? 1 : 0),
+    title: 'Tide Walker',
+    secondPicture: 'ember',
+  },
 ];
 
 const BY_ID = new Map(BADGES.map((b) => [b.id, b]));

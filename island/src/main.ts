@@ -2038,6 +2038,7 @@ async function boot(): Promise<void> {
           crystals?: readonly { x: number; z: number; islet: number; lit: number }[];
           curio?: unknown;
           stalactites?: readonly unknown[];
+          tide?: { state: string };
         } | null;
         const plates = g.boss ? (g.stageDef.boss.plates?.(g.boss) ?? null) : null;
         return {
@@ -2045,6 +2046,7 @@ async function boot(): Promise<void> {
           stage: g.stageDef.id,
           gameMode: g.mode,
           islet: g.islet,
+          tide: rule?.tide?.state,
           team: g.team.slice(),
           time: Number(g.time.toFixed(2)),
           director: g.director.state,

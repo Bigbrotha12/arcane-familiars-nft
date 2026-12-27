@@ -52,6 +52,7 @@ import {
 } from './archive/bot-archive.ts';
 import type { ReaderBoss } from './archive/reader.ts';
 import { lanternSteer, lanternX, lanternZ } from './second/bot-dark.ts';
+import { tideSteer, tideX, tideZ } from './second/bot-tide.ts';
 import { blightSteer, blightSteeredX, blightSteeredZ } from './second/bot-blight.ts';
 import { nextHitHeavy } from './frost/blocks.ts';
 import {
@@ -1031,6 +1032,10 @@ export function botThink(game: Game, bot: BotState, frame: InputFrame, dt = 1 / 
   if (game.stageDef.second && !dodgingNow && !taming && lanternSteer(game, hero)) {
     moveX = lanternX();
     moveZ = lanternZ();
+  }
+  if (game.stageDef.second && !dodgingNow && tideSteer(game, hero, moveX, moveZ)) {
+    moveX = tideX();
+    moveZ = tideZ();
   }
   frame.moveX = moveX;
   frame.moveZ = moveZ;

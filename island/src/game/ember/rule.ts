@@ -47,7 +47,7 @@ export interface EmberRule extends StageRule {
   update(game: Game, dt: number): void;
 }
 
-class EmberRuleImpl implements EmberRule, SurgeHost {
+export class EmberRuleImpl implements EmberRule, SurgeHost {
   readonly pools: PoolView[] = [];
   arenaGlassed = 0;
   arenaShattered = 0;
@@ -257,7 +257,7 @@ class EmberRuleImpl implements EmberRule, SurgeHost {
 
   burstPool(game: Game, index: number): boolean {
     const p = this.pools[index];
-    if (!p || p.state !== 'glass') return false;
+    if (!p || p.state !== 'glass' || this.glassHolds()) return false;
     p.state = 'empty';
     p.cool = 0;
     p.left = 0;
@@ -455,7 +455,7 @@ class EmberRuleImpl implements EmberRule, SurgeHost {
     return this.surgeSys.pointOnFlow(x, z);
   }
 
-  private pointOnLava(x: number, z: number): boolean {
+  protected pointOnLava(x: number, z: number): boolean {
     for (let i = 0; i < this.pools.length; i++) {
       const p = this.pools[i]!;
       if (p.state === 'lava' && dist(x, z, p.x, p.z) <= p.r) return true;
@@ -463,12 +463,20 @@ class EmberRuleImpl implements EmberRule, SurgeHost {
     return this.pointOnFlow(x, z);
   }
 
+  /** Lava takes no hero below this part of its health. */
+  protected readonly heroFloor: number = TUNING.enemies.tameThreshold;
+
+  /** Glass neither melts nor shatters while this is true. */
+  protected glassHolds(): boolean {
+    return false;
+  }
+
   private applyHeroLavaTick(game: Game, hero: HeroState): void {
     if (hero.down || game.god || game.noHeroDown) return;
     const dmg = RULE_TUNING.pool.heroTickDamage * hero.takenMul;
     const absorbed = absorbHeroDamage(game, hero, dmg);
     const taken = dmg - absorbed;
-    const floor = hero.maxHp * TUNING.enemies.tameThreshold;
+    const floor = hero.maxHp * this.heroFloor;
     const allowed = Math.min(taken, Math.max(0, hero.hp - floor));
     if (allowed <= 0) return;
     hero.hp -= allowed;
@@ -509,9 +517,11 @@ class EmberRuleImpl implements EmberRule, SurgeHost {
   }
 
   private updatePools(game: Game, dt: number): void {
+    const holds = this.glassHolds();
     for (let i = 0; i < this.pools.length; i++) {
       const p = this.pools[i]!;
       if (p.state === 'glass') {
+        if (holds) continue;
         this.glassAge[i] = this.glassAge[i]! + dt;
         const dur = this.glassDur[i]!;
         const remaining = dur - this.glassAge[i]!;
@@ -552,7 +562,7 @@ class EmberRuleImpl implements EmberRule, SurgeHost {
     }
   }
 
-  private isImmune(e: EnemyState): boolean {
+  protected isImmune(e: EnemyState): boolean {
     return RULE_TUNING.pool.immune.includes(e.wild as string);
   }
 

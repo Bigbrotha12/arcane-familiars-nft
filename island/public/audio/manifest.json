@@ -657,6 +657,12 @@
         "sfx/lightsOut_1.ogg"
       ],
       "loop": false
+    },
+    "lavaTide": {
+      "files": [
+        "sfx/lavaTide_1.ogg"
+      ],
+      "loop": false
     }
   },
   "ambient": {

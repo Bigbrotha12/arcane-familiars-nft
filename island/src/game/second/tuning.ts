@@ -83,3 +83,34 @@ export const SECOND_WARDEN = {
     brokenStun: 1.6,
   },
 } as const;
+
+/** The second Ember Hollow. Metres and seconds. */
+export const LAVA_TIDE = {
+  /** Quiet time before the first tide of a fight, and between two, on islands 1 to 3. */
+  firstAfter: 6,
+  every: [14, 13, 12],
+  warn: 2.5,
+  rise: 2.4,
+  high: 5,
+  ebb: 2,
+  /** How fast a pool stops feeding the flood once it is glass, per second. */
+  settle: 1.4,
+  /** It takes no hero below this part of its health. */
+  floor: 0.2,
+  /** Damage on a foe that stands in the flood; it never beats one by itself. */
+  foeTick: 0.5,
+  foeDamage: 5,
+} as const;
+
+export const SECOND_TITAN = {
+  hpMul: 1.05,
+  damageMul: 1,
+  call: {
+    telegraph: 2.6,
+    recovery: 0.8,
+    /** Attacks between two of these, at least. */
+    every: 3,
+    /** How long he is off balance when a pool turns to glass while he calls. */
+    brokenStun: 2.4,
+  },
+} as const;
