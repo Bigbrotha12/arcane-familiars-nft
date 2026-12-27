@@ -61,10 +61,32 @@ export function buildMapSlots(cards: readonly StageCard[], current: StageId): Ma
       bestSeconds: card.bestSeconds,
       wilds,
       found,
-      lockText: unlocked ? null : `Free the ${guardianBefore(i)} first`,
+      lockText: unlocked ? null : (card.lockText ?? `Free the ${guardianBefore(i)} first`),
     });
   }
   return slots;
+}
+
+/** The second journey: the same six places, those that are not built yet still asleep. */
+export function buildSecondSlots(cards: readonly StageCard[], current: StageId): MapSlot[] {
+  return STAGE_SEQUENCE.map(({ id, name }, index) => {
+    const card = cards.find((c) => c.id === id);
+    if (card) return { ...buildMapSlots([card], current)[0]!, index };
+    return {
+      index,
+      kind: 'silhouette',
+      id: null,
+      card: null,
+      name,
+      unlocked: false,
+      canChoose: false,
+      current: false,
+      bestSeconds: null,
+      wilds: [],
+      found: [],
+      lockText: 'Still asleep. More soon.',
+    };
+  });
 }
 
 /** Last slot the player has travelled to: the current stage or the furthest unlocked one. */

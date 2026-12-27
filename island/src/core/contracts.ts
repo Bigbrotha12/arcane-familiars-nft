@@ -98,6 +98,16 @@ export interface WorldLight {
   intensity: number;
 }
 
+/** A square picture of the ground, `data` row by row from the lowest x and z: 0 = green, 255 = blighted. */
+export interface BlightView {
+  /** The middle of the square. */
+  readonly x: number;
+  readonly z: number;
+  /** Its side length in metres. */
+  readonly span: number;
+  readonly data: Uint8Array;
+}
+
 export interface WorldView {
   readonly stage: StageId;
   readonly root: Object3D;
@@ -139,6 +149,10 @@ export interface WorldView {
   setTide?(islet: number, level: number): void;
   /** The sun reaches the bottom of the sea, at the end of the journey. Only the archive has it. */
   setDawn?(amount: number): void;
+  /** Blight on the move over one islet, called again whenever it changed; null lets it fade away. Only the meadow has it. */
+  setBlight?(field: BlightView | null): void;
+  /** 0 = day, 1 = moonlit night. Only the meadow has it. */
+  setNight?(amount: number): void;
   update(dt: number, focus: Vector3): void;
 }
 
@@ -163,6 +177,12 @@ export type VfxName =
   | 'purify'
   | 'swapIn'
   | 'petals'
+  | 'firestorm' // a turning column of flame
+  | 'maelstrom' // a whirlpool with spray at its rim
+  | 'aurora' // curtains of light rise and wave
+  | 'magmaBurst' // the ground cracks open and throws embers
+  | 'crystalBloom' // a flower of crystals snaps open
+  | 'blightBurn' // blight goes up in light and petals
   | 'bloomPetals' // a low, open ring of petals that leaves the fight in view
   | 'levelUp'
   | 'summon'
@@ -224,6 +244,8 @@ export interface VfxSystem {
 export type Mood =
   | 'title'
   | 'meadow'
+  | 'meadowNight'
+  | 'meadowNightBoss'
   | 'boss'
   | 'victory'
   | 'caves'
@@ -336,7 +358,13 @@ export type SfxName =
   | 'tabletStamp'
   | 'guardianAnswer'
   | 'chargeUp' // rises while an attack charges
-  | 'chargeReady';
+  | 'chargeReady'
+  | 'firestorm' // the five named wind and earth combos
+  | 'maelstrom'
+  | 'aurora'
+  | 'magmaBurst'
+  | 'crystalBloom'
+  | 'blightBurn'; // a combo clears blighted ground
 export type MusicState = 'title' | 'explore' | 'battle' | 'boss' | 'victory' | 'defeat' | 'ending' | 'none';
 
 /** Explore, battle and boss tracks plus ambience of one stage. */
@@ -508,6 +536,8 @@ export interface BondGain {
 }
 export interface RunSummary {
   stage: StageId;
+  /** A stage of the second journey. */
+  second?: boolean;
   /** The stage that opens after this one, when won and built. */
   nextStage: StageId | null;
   won: boolean;
@@ -573,7 +603,12 @@ export interface StageCard {
   bestSeconds: number | null;
   found: WildId[];
   wilds: readonly WildId[];
+  /** Why it cannot be chosen, when that is not the guardian before it. */
+  lockText?: string;
 }
+
+/** What the stage map can return: a stage, or one of the second journey. */
+export type StagePick = StageId | `second:${StageId}`;
 
 /** One slot of the combo book. Name and description are shown only once found. */
 export interface ComboEntry {
@@ -615,6 +650,8 @@ export interface UiSystem {
     stage?: StageId;
     bonds?: Bonds;
     onBond?: (id: PlayableId, bond: Bond) => void;
+    /** Only familiars at this bond level or above can be picked. */
+    minLevel?: number;
   }): Promise<PlayableId[] | null>;
   /** Tutorial panel for the current step, or null to hide it. onTutorialSkip fires from its skip button. */
   tutorial(view: TutorialView | null): void;
@@ -634,7 +671,12 @@ export interface UiSystem {
   /** Lines that advance by themselves; any key or tap moves on. Resolves when finished or skipped. */
   showStory(card: StoryCard): Promise<void>;
   /** Resolves null when the player goes back. */
-  showStageMap(stages: StageCard[], current: StageId): Promise<StageId | null>;
+  showStageMap(
+    stages: StageCard[],
+    current: StageId,
+    /** The second journey, once it is open; `shown` starts on that side of the map. */
+    second?: { stages: StageCard[]; shown: boolean }
+  ): Promise<StagePick | null>;
   /** Covers the whole view in indigo, or uncovers it. Resolves when the fade is over. */
   fade(covered: boolean): Promise<void>;
   /** Toggles the pause and settings menu; resolves when it closes. */

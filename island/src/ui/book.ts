@@ -198,7 +198,9 @@ export class BookScreen {
     const cell = (b: BadgeDef): string => {
       const got = badges.includes(b.id);
       const have = Math.min(b.goal, b.have(save));
-      const gifts = [b.title && `Title: ${b.title}`, b.picture && 'Card picture'].filter(Boolean).join(' · ');
+      const gifts = [b.title && `Title: ${b.title}`, (b.picture ?? b.secondPicture) && 'Card picture']
+        .filter(Boolean)
+        .join(' · ');
       const bar =
         !got && b.goal > 1
           ? `<span class="keep-bar"><i style="width:${(have / b.goal) * 100}%"></i></span><span class="keep-num">${have} / ${b.goal}</span>`

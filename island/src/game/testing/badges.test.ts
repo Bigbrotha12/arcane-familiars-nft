@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { PlayableId, StageId } from '../../core/contracts.ts';
 import { stageGuardian } from '../../ui/stage-meta.ts';
@@ -15,6 +16,7 @@ import {
 import { MAX_BOND_XP } from '../bond.ts';
 import { COMBO_BOOK } from '../combo-book.ts';
 import { FeatTracker, type FeatGame } from '../feat-tracker.ts';
+import { secondStage } from '../stages/index.ts';
 import { STAGES_KEY, STAGE_IDS, defaultSave, loadSave, writeSave, type SaveData } from '../save.ts';
 import {
   CARD_PICTURES,
@@ -39,6 +41,7 @@ function fullSave(): SaveData {
   save.combos = COMBO_BOOK.map((c) => c.id);
   save.bestSeconds = 300;
   for (const id of STAGE_IDS) save.stages[id] = { cleared: true, bestSeconds: 300 };
+  save.second.meadow = { cleared: true, bestSeconds: 300 };
   for (const id of PLAYABLE_ORDER)
     save.bonds[id] = { xp: MAX_BOND_XP, points: { attack: 0, defense: 0, speed: 0, arcane: 0 } };
   save.feats = {
@@ -76,7 +79,9 @@ describe('the list of badges', () => {
       expect(badge.text).toContain(stageGuardian(id));
       expect(badge.picture).toBe(id);
     }
-    expect(CARD_PICTURES).toEqual(['sky', ...STAGE_IDS]);
+    const second = STAGE_IDS.filter(secondStage).map((id) => `second-${id}`);
+    expect(CARD_PICTURES).toEqual(['sky', ...STAGE_IDS, ...second]);
+    for (const p of CARD_PICTURES.slice(1)) expect(existsSync(`public/ui/ending/${p}.webp`), p).toBe(true);
   });
 
   it('a new player has none, and every one can be earned', () => {

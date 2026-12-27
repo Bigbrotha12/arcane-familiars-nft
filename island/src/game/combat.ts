@@ -66,6 +66,15 @@ export function enemyHitPos(game: Game, e: EnemyState, out?: Vector3): Vector3 {
   return v.set(e.x, e.y + e.height * 0.65, e.z);
 }
 
+/** The combos that look and sound like themselves instead of the Gale or Bloom they grow from. */
+const COMBO_LOOKS: Partial<Record<ComboId, 'firestorm' | 'maelstrom' | 'aurora' | 'magmaBurst' | 'crystalBloom'>> = {
+  firestorm: 'firestorm',
+  maelstrom: 'maelstrom',
+  aurora: 'aurora',
+  magma: 'magmaBurst',
+  crystalBloom: 'crystalBloom',
+};
+
 const comboLabelT = new WeakMap<Game, Partial<Record<ComboId, number>>>();
 
 function comboLabel(game: Game, combo: ComboId, kind: ReactionKind, position: Vector3): void {
@@ -575,8 +584,10 @@ export function triggerReaction(
           ? nextElement
           : 'wind';
     const color = game.elementColor(spread);
-    game.vfx.burst('windBurst', center, { radius: g.radius * 0.65, color });
-    sfx(game, 'gale', target.x, target.z, 0.95);
+    const look = COMBO_LOOKS[combo];
+    if (look) game.vfx.burst(look, center, { radius: g.radius * 0.72 });
+    else game.vfx.burst('windBurst', center, { radius: g.radius * 0.65, color });
+    sfx(game, look ?? 'gale', target.x, target.z, 0.95);
     comboLabel(game, combo, kind, center);
     const view = game.vfx.telegraph(
       { kind: 'ring', x: target.x, z: target.z, inner: g.radius * 0.25, outer: g.radius },
@@ -594,7 +605,7 @@ export function triggerReaction(
       element: spread,
       color,
       view,
-      burstDone: false,
+      burstDone: look !== undefined,
     });
     const nearby = game.enemies.slice();
     for (const other of nearby) {
@@ -642,19 +653,18 @@ export function triggerReaction(
         if (other.state === 'dead' || other.state === 'purified' || other.graceT > 0) continue;
         if (dist(other.x, other.z, target.x, target.z) <= COMBO_EXTRAS.firestormRadius + other.radius) burnEnemy(other);
       }
-      game.vfx.burst('fireBurst', center, { radius: 2.5 });
     } else if (combo === 'maelstrom') {
       game.addPuddle(target.x, target.z, 3);
-      game.vfx.burst('waterBurst', center, { radius: 3 });
     } else if (combo === 'aurora') {
       game.auroraT = Math.max(game.auroraT, COMBO_EXTRAS.auroraSeconds);
-      game.vfx.burst('lightBurst', center, { radius: 4, color: 0x22d3ee });
     }
   } else if (kind === 'bloom') {
     const b = r.bloom;
     const color = 0x10b981;
-    game.vfx.burst('earthBurst', center, { radius: b.radius * 0.65, color });
-    sfx(game, 'bloom', target.x, target.z, 0.95);
+    const look = COMBO_LOOKS[combo];
+    if (look) game.vfx.burst(look, center, { radius: b.radius });
+    else game.vfx.burst('earthBurst', center, { radius: b.radius * 0.65, color });
+    sfx(game, look ?? 'bloom', target.x, target.z, 0.95);
     comboLabel(game, combo, kind, center);
     const view = game.vfx.telegraph(
       { kind: 'ring', x: target.x, z: target.z, inner: b.radius * 0.28, outer: b.radius },
@@ -672,7 +682,7 @@ export function triggerReaction(
       element: 'earth',
       color,
       view,
-      burstDone: false,
+      burstDone: look !== undefined,
     });
     const nearby = game.enemies.slice();
     const rooted: EnemyState[] = [];
@@ -697,7 +707,6 @@ export function triggerReaction(
     }
     if (combo === 'magma') {
       for (const other of rooted) burnEnemy(other);
-      game.vfx.burst('fireBurst', center, { radius: b.radius * 0.7 });
     } else if (combo === 'crystalBloom') {
       spawnCrystalBloomShards(game, target);
     }

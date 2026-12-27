@@ -63,16 +63,16 @@ added 6.56 MB across the pre-existing 21.72 MB).
 One 8-bar theme in D major with lydian colour (G♯) and a 3/4 lilt is used in
 every cue:
 
-| Bar | Melody | Chord |
-| --- | --- | --- |
-| 1 | D5 half, F♯5 quarter | D |
-| 2 | A5 dotted half | D |
-| 3 | G♯5, A5, B5 quarters | E/D |
-| 4 | F♯5 dotted half | Bm |
-| 5 | E5 half, G5 quarter | G |
-| 6 | F♯5, E5, D5 quarters | D/F♯ |
-| 7 | B4 half, E5 quarter | Em7 |
-| 8 | A4 dotted half | Asus4 → A |
+| Bar | Melody               | Chord     |
+| --- | -------------------- | --------- |
+| 1   | D5 half, F♯5 quarter | D         |
+| 2   | A5 dotted half       | D         |
+| 3   | G♯5, A5, B5 quarters | E/D       |
+| 4   | F♯5 dotted half      | Bm        |
+| 5   | E5 half, G5 quarter  | G         |
+| 6   | F♯5, E5, D5 quarters | D/F♯      |
+| 7   | B4 half, E5 quarter  | Em7       |
+| 8   | A4 dotted half       | Asus4 → A |
 
 For battle and boss the theme is recast in B minor (natural minor with the
 same raised-fourth colour, E♯/F) and compressed into an 8-bar 4/4 rhythmic
@@ -119,23 +119,23 @@ The boss hides this phrase in the celesta (`FOREST_LULLABY`, 4 bars of 4/4 at
 80 bpm, over `Dm Bb C Dm`). **The last stage is meant to quote these notes.**
 It sounds at bars 4-7, 12-15 and 20-23 of the boss loop.
 
-| Bar | Notes (beats) | Chord |
-| --- | --- | --- |
-| 1 | A5 (2), F5 (1), G5 (1) | Dm |
-| 2 | A5 (1), D6 (1), A5 (2) | Bb |
-| 3 | G5 (1.5), F5 (0.5), E5 (1), G5 (1) | C |
-| 4 | F5 (1), E5 (1), D5 (2) | Dm |
+| Bar | Notes (beats)                      | Chord |
+| --- | ---------------------------------- | ----- |
+| 1   | A5 (2), F5 (1), G5 (1)             | Dm    |
+| 2   | A5 (1), D6 (1), A5 (2)             | Bb    |
+| 3   | G5 (1.5), F5 (0.5), E5 (1), G5 (1) | C     |
+| 4   | F5 (1), E5 (1), D5 (2)             | Dm    |
 
 ### Music files
 
-| Cue | File(s) | Tempo / meter | Length | Arrangement |
-| --- | --- | --- | --- | --- |
-| Title | `music/title.ogg` | 72 bpm, 3/4, 16 bars | 40.0 s loop | harp arpeggios, celesta theme with ornaments, voice-led warm strings, cello roots, a breath of choir oohs on bars 5–8 and 13–16 |
-| Explore | `music/explore.ogg` | 96 bpm, 3/4, 32 bars | 60.0 s loop | pizzicato strings + marimba groove, acoustic bass, light shaker, flute and clarinet trade the theme; bars 17–24 are a contrasting B section in B minor |
-| Battle | `music/battle_base.ogg`, `music/battle_intensity.ogg` | 138 bpm, 4/4, 32 bars | 55.65 s loop | A (theme, fast 4/4), B (D major, 8 bars), breakdown (half-time B minor pedal, rising scale), A″; base stem: contrabass/cello ostinato, timpani, low brass stabs, horns, taiko/toms; intensity stem: fast violins, brass/trumpet stabs, choir, cymbals/toms |
-| Boss | `music/boss_base.ogg`, `music/boss_intensity.ogg` | 150 bpm, 4/4, 48 bars | 76.8 s loop | 48 bars in six 8-bar sections: B minor theme (choir, then full brass), B minor B section, transition/modulation, D major theme, D major climax; base stem: low strings ostinato, timpani, trombone/tuba, horns, taiko/toms; intensity stem: choir, full brass/trumpet, tubular bells, violins/viola, cymbals/toms |
-| Victory | `music/victory_fanfare.ogg` (8.0 s) → `music/victory_loop.ogg` (20.0 s loop) | 120 bpm fanfare; 72 bpm, 3/4 loop | 8.0 s + 20.0 s | bright D major brass fanfare resolving onto the theme, then a calm harp/celesta/strings/choir loop |
-| Defeat | `music/defeat.ogg` | 60 bpm, 3/4, 2 bars | 6.0 s one-shot | solo oboe descending phrase in B minor |
+| Cue     | File(s)                                                                      | Tempo / meter                     | Length         | Arrangement                                                                                                                                                                                                                                                                                                       |
+| ------- | ---------------------------------------------------------------------------- | --------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Title   | `music/title.ogg`                                                            | 72 bpm, 3/4, 16 bars              | 40.0 s loop    | harp arpeggios, celesta theme with ornaments, voice-led warm strings, cello roots, a breath of choir oohs on bars 5–8 and 13–16                                                                                                                                                                                   |
+| Explore | `music/explore.ogg`                                                          | 96 bpm, 3/4, 32 bars              | 60.0 s loop    | pizzicato strings + marimba groove, acoustic bass, light shaker, flute and clarinet trade the theme; bars 17–24 are a contrasting B section in B minor                                                                                                                                                            |
+| Battle  | `music/battle_base.ogg`, `music/battle_intensity.ogg`                        | 138 bpm, 4/4, 32 bars             | 55.65 s loop   | A (theme, fast 4/4), B (D major, 8 bars), breakdown (half-time B minor pedal, rising scale), A″; base stem: contrabass/cello ostinato, timpani, low brass stabs, horns, taiko/toms; intensity stem: fast violins, brass/trumpet stabs, choir, cymbals/toms                                                        |
+| Boss    | `music/boss_base.ogg`, `music/boss_intensity.ogg`                            | 150 bpm, 4/4, 48 bars             | 76.8 s loop    | 48 bars in six 8-bar sections: B minor theme (choir, then full brass), B minor B section, transition/modulation, D major theme, D major climax; base stem: low strings ostinato, timpani, trombone/tuba, horns, taiko/toms; intensity stem: choir, full brass/trumpet, tubular bells, violins/viola, cymbals/toms |
+| Victory | `music/victory_fanfare.ogg` (8.0 s) → `music/victory_loop.ogg` (20.0 s loop) | 120 bpm fanfare; 72 bpm, 3/4 loop | 8.0 s + 20.0 s | bright D major brass fanfare resolving onto the theme, then a calm harp/celesta/strings/choir loop                                                                                                                                                                                                                |
+| Defeat  | `music/defeat.ogg`                                                           | 60 bpm, 3/4, 2 bars               | 6.0 s one-shot | solo oboe descending phrase in B minor                                                                                                                                                                                                                                                                            |
 
 Humanisation is deterministic per track: note-on/off timing is jittered
 (roughly ±3.5–14 ms depending on the instrument), velocity is jittered, and
@@ -182,11 +182,11 @@ unchanged: it only appended the four new Ember SFX names to `sfx` and added
 `sets.caves` and `sets.ember`) unchanged: it only appended the eight Frost
 SFX names to `sfx` and added `sets.frost`.
 
-| Cue | File(s) | Tempo / meter | Length | Arrangement |
-| --- | --- | --- | --- | --- |
-| Caves explore | `music/caves_explore.ogg` | 60 bpm, 3/4, 20 bars | 60.0 s loop | two-bar glass/harp/stone intro, celesta plays the B minor theme on bars 3–10 with glass shimmer on sustained notes, two-bar G→A bridge with glass/celesta, reprise bars 12–19 with celesta plus glass an octave above and soft choir on bars 7–10 and 17–20; broken harp arpeggios, low-string pad, cello roots, sparse woodblock and soft low-tom percussion |
-| Caves battle | `music/caves_battle_base.ogg`, `music/caves_battle_intensity.ogg` | 126 bpm, 4/4, 32 bars | 60.9523 s loop | A (B minor `FAST_BM`), B (D major `BATTLE_B_MELODY`), sparse heavy breakdown in B minor, A″; base: contrabass/cello ostinato, timpani, low brass, horns, low harp, taiko/toms/woodblocks; intensity: cello lead an octave below the melody, celesta doubling B and A″, glass arpeggios, soft choir pads, low strings, brass stabs, harp, stone/metal toms and cymbal fills |
-| Caves boss | `music/caves_boss_base.ogg`, `music/caves_boss_intensity.ogg` | 132 bpm, 4/4, 40 bars | 72.7272 s loop | five 8-bar sections: B minor theme, heavier B minor theme, D major lift, B minor stone-ritual breakdown, B minor climax; base: contrabass, cello, timpani, trombone, tuba, horns, taiko, stone toms, woodblocks; intensity: cello lead, celesta and choir doubling the themes, choir pad, glass/harp shimmer, low strings, brass, tubular bells, toms/cymbals |
+| Cue           | File(s)                                                           | Tempo / meter         | Length         | Arrangement                                                                                                                                                                                                                                                                                                                                                                |
+| ------------- | ----------------------------------------------------------------- | --------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Caves explore | `music/caves_explore.ogg`                                         | 60 bpm, 3/4, 20 bars  | 60.0 s loop    | two-bar glass/harp/stone intro, celesta plays the B minor theme on bars 3–10 with glass shimmer on sustained notes, two-bar G→A bridge with glass/celesta, reprise bars 12–19 with celesta plus glass an octave above and soft choir on bars 7–10 and 17–20; broken harp arpeggios, low-string pad, cello roots, sparse woodblock and soft low-tom percussion              |
+| Caves battle  | `music/caves_battle_base.ogg`, `music/caves_battle_intensity.ogg` | 126 bpm, 4/4, 32 bars | 60.9523 s loop | A (B minor `FAST_BM`), B (D major `BATTLE_B_MELODY`), sparse heavy breakdown in B minor, A″; base: contrabass/cello ostinato, timpani, low brass, horns, low harp, taiko/toms/woodblocks; intensity: cello lead an octave below the melody, celesta doubling B and A″, glass arpeggios, soft choir pads, low strings, brass stabs, harp, stone/metal toms and cymbal fills |
+| Caves boss    | `music/caves_boss_base.ogg`, `music/caves_boss_intensity.ogg`     | 132 bpm, 4/4, 40 bars | 72.7272 s loop | five 8-bar sections: B minor theme, heavier B minor theme, D major lift, B minor stone-ritual breakdown, B minor climax; base: contrabass, cello, timpani, trombone, tuba, horns, taiko, stone toms, woodblocks; intensity: cello lead, celesta and choir doubling the themes, choir pad, glass/harp shimmer, low strings, brass, tubular bells, toms/cymbals              |
 
 All caves tracks use a longer, darker convolution reverb (2.8 s synthetic
 IR, decay 0.72 s, wet 0.50 explore / 0.34 battle / 0.36 boss) than the
@@ -204,11 +204,11 @@ circularly so the wrap is continuous.
 
 ### Shadow Forest music
 
-| Cue | File(s) | Tempo / meter | Length | Arrangement |
-| --- | --- | --- | --- | --- |
-| Forest explore | `music/forest_explore.ogg` | 72 bpm, 3/4, 24 bars | 60.0 s loop | 2-bar tiptoe intro; bass clarinet theme over pizzicato and marimba (bars 2-9); 4-bar harp and celesta bridge through `F C Bb A` ending on a near-empty bar; flute reprise with bassoon, harp and celesta (14-21); a D major bar and a bar of rests |
-| Forest battle | `music/forest_battle_base.ogg`, `music/forest_battle_intensity.ogg` | 132 bpm, 4/4, 32 bars | 58.1818 s loop | sneak (0-7), run (8-15), sneak (16-23), run (24-31). Base: pizzicato, contrabass, bassoon, cello, brushes, soft taiko. Intensity: bass clarinet and flute leads, celesta, marimba, harp, strings, taiko and brush accents |
-| Forest boss | `music/forest_boss_base.ogg`, `music/forest_boss_intensity.ogg` | 80 bpm, 4/4, 24 bars | 72.0 s loop | six 4-bar phrases alternating a low horn form of the theme with the celesta lullaby. Base: heartbeat taiko, contrabass, cello, tuba, trombone, timpani, bassoon. Intensity: horns, low brass, tremolo strings, celesta, harp, hushed choir |
+| Cue            | File(s)                                                             | Tempo / meter         | Length         | Arrangement                                                                                                                                                                                                                                        |
+| -------------- | ------------------------------------------------------------------- | --------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Forest explore | `music/forest_explore.ogg`                                          | 72 bpm, 3/4, 24 bars  | 60.0 s loop    | 2-bar tiptoe intro; bass clarinet theme over pizzicato and marimba (bars 2-9); 4-bar harp and celesta bridge through `F C Bb A` ending on a near-empty bar; flute reprise with bassoon, harp and celesta (14-21); a D major bar and a bar of rests |
+| Forest battle  | `music/forest_battle_base.ogg`, `music/forest_battle_intensity.ogg` | 132 bpm, 4/4, 32 bars | 58.1818 s loop | sneak (0-7), run (8-15), sneak (16-23), run (24-31). Base: pizzicato, contrabass, bassoon, cello, brushes, soft taiko. Intensity: bass clarinet and flute leads, celesta, marimba, harp, strings, taiko and brush accents                          |
+| Forest boss    | `music/forest_boss_base.ogg`, `music/forest_boss_intensity.ogg`     | 80 bpm, 4/4, 24 bars  | 72.0 s loop    | six 4-bar phrases alternating a low horn form of the theme with the celesta lullaby. Base: heartbeat taiko, contrabass, cello, tuba, trombone, timpani, bassoon. Intensity: horns, low brass, tremolo strings, celesta, harp, hushed choir         |
 
 `ambient/forest.ogg` is a 24.0 s circular stereo loop: low breathing night
 air, three short stirs of leaves, one far owl (7.2-8.8 s), a few cricket
@@ -223,18 +223,19 @@ Synthesis uses layered white/pink noise with FFT filters, state-variable
 swept bandpasses, FM tones, inharmonic bell partials, sine pitch envelopes,
 resonators, short synthetic convolution reverb, and soft saturation.
 
-| Group | Names | Notes |
-| --- | --- | --- |
-| UI & movement | `uiHover` ×2, `uiClick` ×2, `uiPick` ×2, `footstep` ×3, `dodge` ×2, `swap` ×2 | soft blips, clicks, D-pentatonic bell pick, low thud footsteps |
-| Combat | `swing1` ×2, `swing2` ×2, `swing3` ×2, `hit` ×3, `critHit` ×2, `hitHeavy` ×2, `hurt` ×2, `enemyFaint` ×2, `heroFaint` ×1, `warn` ×1 | swings are swept noise; `hit`/`critHit` layer a deep pitch-dropping thump, boosted low-mid body (140–560 Hz and 240–900 Hz), mid crack, sharp 1.5–4.2 kHz snap and a gentle D-pentatonic sparkle tail, low-passed around 5.2 kHz to keep highs smooth; `critHit` adds a softer FM ring and chime; `hitHeavy` is a deeper, longer chest thump (thump 118→38 Hz, extra 110–420 Hz body and 52 Hz chest layer) with body and snap |
-| Feedback | `abilityReady` ×2, `denied` ×2, `tutorialStep` ×2 | `abilityReady` is a soft two-note D-pentatonic chime (A5→D6 or F♯5→A5, gentle 6 ms attack, low-passed, 0.76 s); `denied` is a muted low-passed double tick (two ~45 ms wooden knocks, 0.17 s); `tutorialStep` is a bright little D-pentatonic arpeggio (D5–F♯5–A5–D6 or E5–F♯5–A5–D6) |
-| Elements | `fireCast` ×2, `fireBurst` ×2, `waterCast` ×2, `waterBurst` ×2, `lightCast` ×2, `lightBurst` ×2, `windCast` ×2, `earthSlam` ×2 | fire whooshes + crackle impulses; water splash + rising-pitch bubble resonances; light is bell-like shimmer strictly in D major pentatonic (D E F♯ A B); wind is resonant swept noise; earth is sub thump + crunch + rubble |
-| Reactions & magic | `steam` ×2, `prism` ×2, `solarFlare` ×1, `gale` ×2, `bloom` ×2, `heal` ×2, `tameLoop` ×1, `tameSuccess` ×1, `bridge` ×1, `barrier` ×1, `arenaClear` ×1 | steam hiss/whistle, prism bell cascade, solar flare rising roar + boom + bright chord, `gale` is an airy rising band-pass suction into a soft low/mid burst with a gentle D-pentatonic shimmer and airy tail, `bloom` layers a warm low D note, a woody stick-slip creak, a leafy pop with rustle crackles; warm heal bells, `tameLoop` is a seamless 1.8 s circular rising purr (60→80 Hz) with D-pentatonic bells, `bridge`/`arenaClear` use D major chimes |
-| Boss & stings | `bossRoar` ×1, `bossCharge` ×1, `bossPhase` ×1, `victory` ×1, `defeat` ×1 | `bossRoar` is a layered saw/noise source through three swept formants with growl AM and sub; bossPhase adds boom, crash, dark choir cluster and bells; victory is a synthesised brass fanfare |
-| Crystal Caves | `crystalChime` ×2, `resonance` ×1, `rockfall` ×2 | `crystalChime` is a warm bell in D major / B minor pentatonic (B4–F♯5–B5 or D5–A5–D6, soft sine warmth and glass octave, 0.78 s); `resonance` answers with four staggered B-minor-7 bells (B4, D5, F♯5, A5) over octave shimmer and a deep B1/B2/D3/F♯3 body with sub thump, 1.42 s; `rockfall` layers a sharp crack, a falling band-passed whoosh, a stone crash with low thump and rubble crackles, 0.92–0.94 s |
-| Ember Hollow | `lavaHarden` ×2, `glassShatter` ×2, `lavaSurge` ×2, `kettleWhistle` ×2 | `lavaHarden` is a stuttering band-swept sizzle decaying into a clear glassy bell ring, 0.70 s; `glassShatter` is a low thump plus a smoothed bright burst and scattered glass-shard partials, 0.80 s; `lavaSurge` is a rising band-swept rush with sub rumble and rising bubbles, 1.40 s; `kettleWhistle` is a cute rising gliding whistle with soft second harmonic, vibrato and breath, strictly below 3 kHz, 1.20 s |
-| Frostpeak Summit | `freeze` ×2, `iceCrack` ×2, `iceLaunch` ×2, `iceShatter` ×2, `sweep` ×2, `windSigh` ×2, `owlDive` ×2, `snowRoll` ×2 | `freeze` is quick crystalline crackle and pings closing with a clear glassy tick, 0.40 s; `iceCrack` is a small sharp crack with a tiny glassy tail, 0.20 s; `iceLaunch` is a low push into a gliding fluttering hum, 0.80 s; `iceShatter` is a low thump and chunky ice-block knocks with a smooth glassy burst and shards, 0.70 s; `sweep` is a bright rising three-note bell reward over tumbling icy pins, 0.80 s; `windSigh` is a long soft breath-noise sigh with gliding formants, 2.20 s; `owlDive` is an almost silent swooping whoosh into a soft snow thud, 0.60 s; `snowRoll` is a rolling body of crunching snow granules, 0.90 s |
-| Shadow Forest | `shadeOpen` ×2, `hide` ×2, `eyesOpen` ×3, `ambush` ×2, `gaze` ×2, `briar` ×2, `howl` ×2, `moonFall` ×1 | `shadeOpen` is a falling hush with leaf grains, 0.5 s; `hide` a rising inhale that closes muffled, 0.35 s; `eyesOpen` two small glassy plinks, peak -7 dBFS because it repeats often, 0.25 s; `ambush` a muffled snap, low thump and receding wingbeats, 0.7 s; `gaze` a rising glassy hum that stops short, 0.9 s; `briar` a quickening creak then a rustle burst, 0.6 s; `howl` a soft young-wolf call, 1.1 s; `moonFall` a knocked bell with falling pitch and shimmer, 1.6 s |
+| Group             | Names                                                                                                                                                  | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| UI & movement     | `uiHover` ×2, `uiClick` ×2, `uiPick` ×2, `footstep` ×3, `dodge` ×2, `swap` ×2                                                                          | soft blips, clicks, D-pentatonic bell pick, low thud footsteps                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Combat            | `swing1` ×2, `swing2` ×2, `swing3` ×2, `hit` ×3, `critHit` ×2, `hitHeavy` ×2, `hurt` ×2, `enemyFaint` ×2, `heroFaint` ×1, `warn` ×1                    | swings are swept noise; `hit`/`critHit` layer a deep pitch-dropping thump, boosted low-mid body (140–560 Hz and 240–900 Hz), mid crack, sharp 1.5–4.2 kHz snap and a gentle D-pentatonic sparkle tail, low-passed around 5.2 kHz to keep highs smooth; `critHit` adds a softer FM ring and chime; `hitHeavy` is a deeper, longer chest thump (thump 118→38 Hz, extra 110–420 Hz body and 52 Hz chest layer) with body and snap                                                                                                                                                                                                                 |
+| Feedback          | `abilityReady` ×2, `denied` ×2, `tutorialStep` ×2                                                                                                      | `abilityReady` is a soft two-note D-pentatonic chime (A5→D6 or F♯5→A5, gentle 6 ms attack, low-passed, 0.76 s); `denied` is a muted low-passed double tick (two ~45 ms wooden knocks, 0.17 s); `tutorialStep` is a bright little D-pentatonic arpeggio (D5–F♯5–A5–D6 or E5–F♯5–A5–D6)                                                                                                                                                                                                                                                                                                                                                          |
+| Elements          | `fireCast` ×2, `fireBurst` ×2, `waterCast` ×2, `waterBurst` ×2, `lightCast` ×2, `lightBurst` ×2, `windCast` ×2, `earthSlam` ×2                         | fire whooshes + crackle impulses; water splash + rising-pitch bubble resonances; light is bell-like shimmer strictly in D major pentatonic (D E F♯ A B); wind is resonant swept noise; earth is sub thump + crunch + rubble                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Reactions & magic | `steam` ×2, `prism` ×2, `solarFlare` ×1, `gale` ×2, `bloom` ×2, `heal` ×2, `tameLoop` ×1, `tameSuccess` ×1, `bridge` ×1, `barrier` ×1, `arenaClear` ×1 | steam hiss/whistle, prism bell cascade, solar flare rising roar + boom + bright chord, `gale` is an airy rising band-pass suction into a soft low/mid burst with a gentle D-pentatonic shimmer and airy tail, `bloom` layers a warm low D note, a woody stick-slip creak, a leafy pop with rustle crackles; warm heal bells, `tameLoop` is a seamless 1.8 s circular rising purr (60→80 Hz) with D-pentatonic bells, `bridge`/`arenaClear` use D major chimes                                                                                                                                                                                  |
+| Combos            | `firestorm`, `maelstrom`, `aurora`, `magmaBurst`, `crystalBloom`, `blightBurn` ×2 each                                                                 | one voice for each combo that used to borrow `gale` or `bloom`, and the hiss of blight burning away; bake them with `--only sfx:firestorm,maelstrom,aurora,magmaBurst,crystalBloom,blightBurn`                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Boss & stings     | `bossRoar` ×1, `bossCharge` ×1, `bossPhase` ×1, `victory` ×1, `defeat` ×1                                                                              | `bossRoar` is a layered saw/noise source through three swept formants with growl AM and sub; bossPhase adds boom, crash, dark choir cluster and bells; victory is a synthesised brass fanfare                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Crystal Caves     | `crystalChime` ×2, `resonance` ×1, `rockfall` ×2                                                                                                       | `crystalChime` is a warm bell in D major / B minor pentatonic (B4–F♯5–B5 or D5–A5–D6, soft sine warmth and glass octave, 0.78 s); `resonance` answers with four staggered B-minor-7 bells (B4, D5, F♯5, A5) over octave shimmer and a deep B1/B2/D3/F♯3 body with sub thump, 1.42 s; `rockfall` layers a sharp crack, a falling band-passed whoosh, a stone crash with low thump and rubble crackles, 0.92–0.94 s                                                                                                                                                                                                                              |
+| Ember Hollow      | `lavaHarden` ×2, `glassShatter` ×2, `lavaSurge` ×2, `kettleWhistle` ×2                                                                                 | `lavaHarden` is a stuttering band-swept sizzle decaying into a clear glassy bell ring, 0.70 s; `glassShatter` is a low thump plus a smoothed bright burst and scattered glass-shard partials, 0.80 s; `lavaSurge` is a rising band-swept rush with sub rumble and rising bubbles, 1.40 s; `kettleWhistle` is a cute rising gliding whistle with soft second harmonic, vibrato and breath, strictly below 3 kHz, 1.20 s                                                                                                                                                                                                                         |
+| Frostpeak Summit  | `freeze` ×2, `iceCrack` ×2, `iceLaunch` ×2, `iceShatter` ×2, `sweep` ×2, `windSigh` ×2, `owlDive` ×2, `snowRoll` ×2                                    | `freeze` is quick crystalline crackle and pings closing with a clear glassy tick, 0.40 s; `iceCrack` is a small sharp crack with a tiny glassy tail, 0.20 s; `iceLaunch` is a low push into a gliding fluttering hum, 0.80 s; `iceShatter` is a low thump and chunky ice-block knocks with a smooth glassy burst and shards, 0.70 s; `sweep` is a bright rising three-note bell reward over tumbling icy pins, 0.80 s; `windSigh` is a long soft breath-noise sigh with gliding formants, 2.20 s; `owlDive` is an almost silent swooping whoosh into a soft snow thud, 0.60 s; `snowRoll` is a rolling body of crunching snow granules, 0.90 s |
+| Shadow Forest     | `shadeOpen` ×2, `hide` ×2, `eyesOpen` ×3, `ambush` ×2, `gaze` ×2, `briar` ×2, `howl` ×2, `moonFall` ×1                                                 | `shadeOpen` is a falling hush with leaf grains, 0.5 s; `hide` a rising inhale that closes muffled, 0.35 s; `eyesOpen` two small glassy plinks, peak -7 dBFS because it repeats often, 0.25 s; `ambush` a muffled snap, low thump and receding wingbeats, 0.7 s; `gaze` a rising glassy hum that stops short, 0.9 s; `briar` a quickening creak then a rustle burst, 0.6 s; `howl` a soft young-wolf call, 1.1 s; `moonFall` a knocked bell with falling pitch and shimmer, 1.6 s                                                                                                                                                               |
 
 Ambient bed: `ambient/meadow.ogg` — 24.0 s seamless stereo loop of rolling
 filtered-noise wind with gust LFOs and 14 panned multi-note birdsong chirps
@@ -274,7 +275,7 @@ accepts an optional `base` URL for tests).
 - **Ambience decision:** the ambience bed follows the **music** slider curve
   and trim (not the SFX slider), multiplied by a per-state base and
   `setAmbience` level: `ambienceBus = AMBIENT_BASE[state] · ambienceLevel ·
-  musicSliderGain(music)`. Base values: title 0.7, explore 0.75, battle 0.28,
+musicSliderGain(music)`. Base values: title 0.7, explore 0.75, battle 0.28,
   boss 0.25, victory 0.55, defeat 0.4, none 0.55. At the default 70% music
   slider the title ambience sits about 8 dB below title music (measured
   −34.99 dBFS vs −27.27 dBFS on the buses), so it is audible but under the
@@ -349,19 +350,19 @@ for automated checks.
 summary if clipping, DC offset, duration, loop-seam, stem loudness or melody
 checks fail. Results from the last full bake (`.cache/audio/verify.json`):
 
-| File | Duration (s) | Peak dBFS | True peak dBTP | LUFS | Loop seam (jump / p99.9) | DC offset |
-| --- | --- | --- | --- | --- | --- | --- |
-| `music/title.ogg` | 40.000 | −1.78 | −1.76 | −15.98 | 0.007 | 0.000006 |
-| `music/explore.ogg` | 60.000 | −5.44 | −5.44 | −15.98 | 0.114 | 0.000016 |
-| `music/battle_base.ogg` | 55.652 | −2.53 | −2.46 | −19.14 | 0.011 | 0.000052 |
-| `music/battle_intensity.ogg` | 55.652 | −2.74 | −2.73 | −18.63 | 0.015 | 0.000002 |
-| `music/boss_base.ogg` | 76.800 | −2.76 | −2.75 | −19.75 | 0.046 | 0.000009 |
-| `music/boss_intensity.ogg` | 76.800 | −4.36 | −4.35 | −18.41 | 0.096 | 0.000002 |
-| `music/victory_fanfare.ogg` | 8.000 | −3.17 | −3.10 | −16.01 | — | 0.000002 |
-| `music/victory_loop.ogg` | 20.000 | −2.05 | −2.04 | −15.98 | 0.026 | 0.000006 |
-| `music/defeat.ogg` | 6.000 | −10.57 | −10.56 | −15.96 | — | 0.000000 |
-| `ambient/meadow.ogg` | 24.000 | −6.28 | −6.26 | −21.05 | 0.353 | 0.000014 |
-| `sfx/tameLoop_1.ogg` | 1.800 | −3.10 | −3.10 | −16.76 | 0.008 | 0.000650 |
+| File                         | Duration (s) | Peak dBFS | True peak dBTP | LUFS   | Loop seam (jump / p99.9) | DC offset |
+| ---------------------------- | ------------ | --------- | -------------- | ------ | ------------------------ | --------- |
+| `music/title.ogg`            | 40.000       | −1.78     | −1.76          | −15.98 | 0.007                    | 0.000006  |
+| `music/explore.ogg`          | 60.000       | −5.44     | −5.44          | −15.98 | 0.114                    | 0.000016  |
+| `music/battle_base.ogg`      | 55.652       | −2.53     | −2.46          | −19.14 | 0.011                    | 0.000052  |
+| `music/battle_intensity.ogg` | 55.652       | −2.74     | −2.73          | −18.63 | 0.015                    | 0.000002  |
+| `music/boss_base.ogg`        | 76.800       | −2.76     | −2.75          | −19.75 | 0.046                    | 0.000009  |
+| `music/boss_intensity.ogg`   | 76.800       | −4.36     | −4.35          | −18.41 | 0.096                    | 0.000002  |
+| `music/victory_fanfare.ogg`  | 8.000        | −3.17     | −3.10          | −16.01 | —                        | 0.000002  |
+| `music/victory_loop.ogg`     | 20.000       | −2.05     | −2.04          | −15.98 | 0.026                    | 0.000006  |
+| `music/defeat.ogg`           | 6.000        | −10.57    | −10.56         | −15.96 | —                        | 0.000000  |
+| `ambient/meadow.ogg`         | 24.000       | −6.28     | −6.26          | −21.05 | 0.353                    | 0.000014  |
+| `sfx/tameLoop_1.ogg`         | 1.800        | −3.10     | −3.10          | −16.76 | 0.008                    | 0.000650  |
 
 - **Stem pairs (sum of base + intensity):** battle −16.06 LUFS / −1.40 dBTP;
   boss −16.05 LUFS / −1.56 dBTP. No clipping (all peaks below 0 dBFS and all
@@ -398,26 +399,26 @@ on the master, music and ambience buses. Results are saved in
 
 **Title start and unlock**
 
-| Check | Result |
-| --- | --- |
-| `unlock()` promise resolved | 169 ms |
-| title state active | 169 ms |
-| first audible title sample (> −50 dBFS) | 230 ms (first sampled level −40.8 dBFS) |
-| decoded/started first | `music/title.ogg` first, before background prefetch |
-| double `unlock()` (including concurrent) | one AudioContext, one title source, no errors |
-| background prefetch | 81 buffers, 0 failed, 2.73 s |
-| `setMusic('explore')` before `unlock()` | after unlock state `explore`, files `music/explore.ogg`, no errors |
-| title ambience | started; ambience bus −34.99 dBFS vs music bus −27.27 dBFS (7.72 dB below music; bus target 0.312 at music 0.7) |
+| Check                                    | Result                                                                                                          |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `unlock()` promise resolved              | 169 ms                                                                                                          |
+| title state active                       | 169 ms                                                                                                          |
+| first audible title sample (> −50 dBFS)  | 230 ms (first sampled level −40.8 dBFS)                                                                         |
+| decoded/started first                    | `music/title.ogg` first, before background prefetch                                                             |
+| double `unlock()` (including concurrent) | one AudioContext, one title source, no errors                                                                   |
+| background prefetch                      | 81 buffers, 0 failed, 2.73 s                                                                                    |
+| `setMusic('explore')` before `unlock()`  | after unlock state `explore`, files `music/explore.ogg`, no errors                                              |
+| title ambience                           | started; ambience bus −34.99 dBFS vs music bus −27.27 dBFS (7.72 dB below music; bus target 0.312 at music 0.7) |
 
 **Music RMS at slider values** (title loop, same 2.5 s bar segment after the
 fade-in, ambience off, master post-compressor):
 
-| Music slider | Measured RMS | RMS dBFS | vs 100% | vs old effective gain 1.0 | Expected vs old |
-| --- | --- | --- | --- | --- | --- |
-| 0 | 0 | silent | — | — | −∞ dB |
-| 0.35 | 0.02577 | −31.78 dBFS | −10.81 dB | −14.11 dB | −14.24 dB |
-| 0.70 | 0.05879 | −24.61 dBFS | −3.64 dB | −6.94 dB | −7.02 dB |
-| 1.00 | 0.08945 | −20.97 dBFS | 0 dB | −3.30 dB | −3.30 dB |
+| Music slider | Measured RMS | RMS dBFS    | vs 100%   | vs old effective gain 1.0 | Expected vs old |
+| ------------ | ------------ | ----------- | --------- | ------------------------- | --------------- |
+| 0            | 0            | silent      | —         | —                         | −∞ dB           |
+| 0.35         | 0.02577      | −31.78 dBFS | −10.81 dB | −14.11 dB                 | −14.24 dB       |
+| 0.70         | 0.05879      | −24.61 dBFS | −3.64 dB  | −6.94 dB                  | −7.02 dB        |
+| 1.00         | 0.08945      | −20.97 dBFS | 0 dB      | −3.30 dB                  | −3.30 dB        |
 
 The small deviations from the theoretical curve are musical dynamics between
 the measurement windows (≤ 0.3 dB); slider 0 measured exactly zero. The
@@ -427,14 +428,14 @@ below it.
 **New / improved sounds playing in the browser** (SFX slider 0.85, music
 silent; 700 ms analyser window, 50 ms max RMS window):
 
-| Sound | Voices | RMS dBFS | Max 50 ms RMS dBFS | Peak dBFS |
-| --- | --- | --- | --- | --- |
-| `hitHeavy` | 1 | −18.70 | −10.72 | −4.83 |
-| `abilityReady` | 1 | −27.48 | −20.15 | −13.71 |
-| `denied` | 1 | −32.76 | −22.68 | −12.05 |
-| `tutorialStep` | 1 | −23.61 | −18.38 | −10.91 |
-| `hit` | 1 | −22.06 | −12.23 | −6.68 |
-| `critHit` | 1 | −19.62 | −11.02 | −5.61 |
+| Sound          | Voices | RMS dBFS | Max 50 ms RMS dBFS | Peak dBFS |
+| -------------- | ------ | -------- | ------------------ | --------- |
+| `hitHeavy`     | 1      | −18.70   | −10.72             | −4.83     |
+| `abilityReady` | 1      | −27.48   | −20.15             | −13.71    |
+| `denied`       | 1      | −32.76   | −22.68             | −12.05    |
+| `tutorialStep` | 1      | −23.61   | −18.38             | −10.91    |
+| `hit`          | 1      | −22.06   | −12.23             | −6.68     |
+| `critHit`      | 1      | −19.62   | −11.02             | −5.61     |
 
 All six played with `voiceCount = 1`, the expected `lastPlay` record and no
 runtime errors. At the default 70% music slider (title RMS −24.61 dBFS),
@@ -455,14 +456,14 @@ analyser tap.
 
 **Updated SFX files** (baked with `--only sfx`; music hashes unchanged):
 
-| File | Duration (s) | Peak dBFS | True peak dBTP | LUFS | DC offset |
-| --- | --- | --- | --- | --- | --- |
-| `sfx/hit_1.ogg` | 0.717 | −1.41 | −1.41 | −19.04 | 0.000268 |
-| `sfx/critHit_1.ogg` | 0.948 | −1.79 | −1.78 | −18.24 | 0.000288 |
-| `sfx/hitHeavy_1.ogg` | 0.867 | −1.44 | −1.44 | −17.25 | 0.000055 |
-| `sfx/abilityReady_1.ogg` | 0.764 | −3.46 | −3.46 | −17.37 | 0.000007 |
-| `sfx/denied_1.ogg` | 0.167 | −3.55 | −3.55 | −inf | 0.000148 |
-| `sfx/tutorialStep_1.ogg` | 1.038 | −3.02 | −3.02 | −16.33 | 0.000005 |
+| File                     | Duration (s) | Peak dBFS | True peak dBTP | LUFS   | DC offset |
+| ------------------------ | ------------ | --------- | -------------- | ------ | --------- |
+| `sfx/hit_1.ogg`          | 0.717        | −1.41     | −1.41          | −19.04 | 0.000268  |
+| `sfx/critHit_1.ogg`      | 0.948        | −1.79     | −1.78          | −18.24 | 0.000288  |
+| `sfx/hitHeavy_1.ogg`     | 0.867        | −1.44     | −1.44          | −17.25 | 0.000055  |
+| `sfx/abilityReady_1.ogg` | 0.764        | −3.46     | −3.46          | −17.37 | 0.000007  |
+| `sfx/denied_1.ogg`       | 0.167        | −3.55     | −3.55          | −inf   | 0.000148  |
+| `sfx/tutorialStep_1.ogg` | 1.038        | −3.02     | −3.02          | −16.33 | 0.000005  |
 
 Band energy (dBFS, 20–120 / 120–500 / 500–2000 / 2000–5000 / 5000–12000 Hz):
 `hit` −18.2 / −23.8 / −30.3 / −38.3 / −49.8; `critHit` −19.7 / −24.9 / −23.6 /
@@ -483,15 +484,15 @@ with the four new entries and the rest preserved. Both sounds were matched to
 the existing reaction sounds (`prism`, `steam`, `solarFlare`), which sit
 around −16 to −19 LUFS (with the big one-shot `solarFlare` at −12 LUFS):
 
-| File | Duration (s) | Peak dBFS | True peak dBTP | RMS dBFS | LUFS | DC offset | Size |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `sfx/gale_1.ogg` | 1.710 | −1.89 | −1.89 | −20.40 | −15.73 | 0.000071 | 19.0 KB |
-| `sfx/gale_2.ogg` | 1.703 | −3.31 | −3.28 | −20.69 | −16.40 | 0.000120 | 19.2 KB |
-| `sfx/bloom_1.ogg` | 1.784 | −2.58 | −2.49 | −17.07 | −16.29 | 0.000011 | 19.2 KB |
-| `sfx/bloom_2.ogg` | 1.840 | −2.02 | −2.01 | −17.79 | −17.36 | 0.000002 | 19.3 KB |
-| `sfx/prism_1.ogg` (reference) | 1.973 | −1.70 | −1.66 | −19.29 | −15.76 | 0.000001 | 23.4 KB |
-| `sfx/steam_1.ogg` (reference) | 1.248 | −3.83 | −3.13 | −22.75 | −19.17 | 0.000000 | 16.6 KB |
-| `sfx/solarFlare_1.ogg` (reference) | 2.350 | −0.95 | −0.92 | −17.03 | −12.26 | 0.000002 | 27.4 KB |
+| File                               | Duration (s) | Peak dBFS | True peak dBTP | RMS dBFS | LUFS   | DC offset | Size    |
+| ---------------------------------- | ------------ | --------- | -------------- | -------- | ------ | --------- | ------- |
+| `sfx/gale_1.ogg`                   | 1.710        | −1.89     | −1.89          | −20.40   | −15.73 | 0.000071  | 19.0 KB |
+| `sfx/gale_2.ogg`                   | 1.703        | −3.31     | −3.28          | −20.69   | −16.40 | 0.000120  | 19.2 KB |
+| `sfx/bloom_1.ogg`                  | 1.784        | −2.58     | −2.49          | −17.07   | −16.29 | 0.000011  | 19.2 KB |
+| `sfx/bloom_2.ogg`                  | 1.840        | −2.02     | −2.01          | −17.79   | −17.36 | 0.000002  | 19.3 KB |
+| `sfx/prism_1.ogg` (reference)      | 1.973        | −1.70     | −1.66          | −19.29   | −15.76 | 0.000001  | 23.4 KB |
+| `sfx/steam_1.ogg` (reference)      | 1.248        | −3.83     | −3.13          | −22.75   | −19.17 | 0.000000  | 16.6 KB |
+| `sfx/solarFlare_1.ogg` (reference) | 2.350        | −0.95     | −0.92          | −17.03   | −12.26 | 0.000002  | 27.4 KB |
 
 (`.cache/audio/verify.json` stores variant 1 as the representative entry;
 variant 2 values above were measured directly with the same tools.) Both pass
@@ -516,14 +517,14 @@ new top-level `sets.caves` holds `explore`, `battle`, `boss` and `ambient`.
 
 Music and ambience (`.cache/audio/verify.json`):
 
-| File | Duration (s) | Peak dBFS | True peak dBTP | LUFS | Meadow counterpart LUFS | Δ LU | Seam jump | Seam / p99.9 | Head / tail RMS dBFS | DC offset |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `music/caves_explore.ogg` | 60.000 | −1.12 | −1.12 | −16.00 | −15.98 | −0.02 | 0.00633 | 0.063 | −19.46 / −24.78 | 0.000011 |
-| `music/caves_battle_base.ogg` | 60.952 | −3.54 | −3.54 | −18.64 | −19.14 | +0.50 | 0.00241 | 0.054 | −16.99 / −24.22 | 0.000022 |
-| `music/caves_battle_intensity.ogg` | 60.952 | −6.63 | −6.60 | −19.05 | −18.63 | −0.42 | 0.01941 | 0.367 | −19.46 / −19.34 | 0.000002 |
-| `music/caves_boss_base.ogg` | 72.727 | −4.03 | −4.02 | −19.07 | −19.75 | +0.68 | 0.00513 | 0.129 | −16.52 / −21.22 | 0.000035 |
-| `music/caves_boss_intensity.ogg` | 72.727 | −5.99 | −5.99 | −18.12 | −18.41 | +0.29 | 0.01137 | 0.190 | −20.51 / −18.69 | 0.000001 |
-| `ambient/caves.ogg` | 24.000 | −6.35 | −6.35 | −21.14 | −21.05 | −0.09 | 0.01055 | 0.396 | −21.48 / −23.24 | 0.000007 |
+| File                               | Duration (s) | Peak dBFS | True peak dBTP | LUFS   | Meadow counterpart LUFS | Δ LU  | Seam jump | Seam / p99.9 | Head / tail RMS dBFS | DC offset |
+| ---------------------------------- | ------------ | --------- | -------------- | ------ | ----------------------- | ----- | --------- | ------------ | -------------------- | --------- |
+| `music/caves_explore.ogg`          | 60.000       | −1.12     | −1.12          | −16.00 | −15.98                  | −0.02 | 0.00633   | 0.063        | −19.46 / −24.78      | 0.000011  |
+| `music/caves_battle_base.ogg`      | 60.952       | −3.54     | −3.54          | −18.64 | −19.14                  | +0.50 | 0.00241   | 0.054        | −16.99 / −24.22      | 0.000022  |
+| `music/caves_battle_intensity.ogg` | 60.952       | −6.63     | −6.60          | −19.05 | −18.63                  | −0.42 | 0.01941   | 0.367        | −19.46 / −19.34      | 0.000002  |
+| `music/caves_boss_base.ogg`        | 72.727       | −4.03     | −4.02          | −19.07 | −19.75                  | +0.68 | 0.00513   | 0.129        | −16.52 / −21.22      | 0.000035  |
+| `music/caves_boss_intensity.ogg`   | 72.727       | −5.99     | −5.99          | −18.12 | −18.41                  | +0.29 | 0.01137   | 0.190        | −20.51 / −18.69      | 0.000001  |
+| `ambient/caves.ogg`                | 24.000       | −6.35     | −6.35          | −21.14 | −21.05                  | −0.09 | 0.01055   | 0.396        | −21.48 / −23.24      | 0.000007  |
 
 - **Stem pairs (base + intensity sum):** `caves_battle` −16.02 LUFS /
   −2.10 dBTP (meadow battle −16.06 / −1.40, Δ +0.04 LU); `caves_boss` −16.03
@@ -554,13 +555,13 @@ Music and ambience (`.cache/audio/verify.json`):
 New SFX (variant 1 stored in `verify.json`; variant 2 measured with the same
 tool):
 
-| File | Duration (s) | Peak dBFS | True peak dBTP | LUFS | DC offset | Size |
-| --- | --- | --- | --- | --- | --- | --- |
-| `sfx/crystalChime_1.ogg` | 0.7771 | −2.37 | −2.37 | −13.82 | 0.000020 | 9.7 KB |
-| `sfx/crystalChime_2.ogg` | 0.7771 | −2.52 | −2.51 | −17.32 | 0.000005 | 10.2 KB |
-| `sfx/resonance_1.ogg` | 1.4200 | −1.67 | −1.67 | −14.79 | 0.000097 | 17.0 KB |
-| `sfx/rockfall_1.ogg` | 0.9171 | −1.81 | −1.81 | −15.21 | 0.000108 | 13.7 KB |
-| `sfx/rockfall_2.ogg` | 0.9419 | −1.59 | −1.56 | −15.23 | 0.000173 | 13.5 KB |
+| File                     | Duration (s) | Peak dBFS | True peak dBTP | LUFS   | DC offset | Size    |
+| ------------------------ | ------------ | --------- | -------------- | ------ | --------- | ------- |
+| `sfx/crystalChime_1.ogg` | 0.7771       | −2.37     | −2.37          | −13.82 | 0.000020  | 9.7 KB  |
+| `sfx/crystalChime_2.ogg` | 0.7771       | −2.52     | −2.51          | −17.32 | 0.000005  | 10.2 KB |
+| `sfx/resonance_1.ogg`    | 1.4200       | −1.67     | −1.67          | −14.79 | 0.000097  | 17.0 KB |
+| `sfx/rockfall_1.ogg`     | 0.9171       | −1.81     | −1.81          | −15.21 | 0.000108  | 13.7 KB |
+| `sfx/rockfall_2.ogg`     | 0.9419       | −1.59     | −1.56          | −15.23 | 0.000173  | 13.5 KB |
 
 - **Size:** added 11 audio files (6,573,216 bytes) plus 1,310 manifest bytes =
   **6,574,526 bytes (6.57 MB)**, under the 7 MB budget. `public/audio/` now
@@ -581,11 +582,11 @@ appended the four Ember SFX names to `sfx` and added `sets.ember` with
 
 #### Music cue plan
 
-| Cue | File(s) | Tempo / meter | Length | Arrangement |
-| --- | --- | --- | --- | --- |
-| Ember explore | `music/ember_explore.ogg` | 60 bpm, 3/4, 20 bars | 60.0 s loop | bars 0–1 dulcimer motif over soft horn/brass/cello pad and one hand drum; bars 2–9 dulcimer + santur plucks play `EMBER_THEME` over arpeggios, horn/brass pads, cello roots, sparse low congas/floor tom and off-beat anvil/metal bowl; bars 10–11 `C → Am` bridge; bars 12–19 reprise with cello lead an octave below the plucks and fuller off-beat metal/hand drums |
-| Ember battle | `music/ember_battle_base.ogg`, `music/ember_battle_intensity.ogg` | 128 bpm, 4/4, 32 bars | 60.0 s loop | A (`EMBER_FAST`), B (`EMBER_B_MELODY` over `G D/F# Em C G D C Am`), half-time hammer breakdown (`D D C D D C G Am`), A″. Base: contrabass 8th ostinato, cello ostinato (sustained in B), trombone/tuba/horn/warm-brass swells and stabs, dulcimer 8th arpeggios, low hand-drum groove, off-beat ride-bell/triangle/cowbell; intensity: cello lead + horn lead on the theme, dulcimer doubling B/A″, warm brass chords/stabs, warm strings, horn pad, extra hand drums and metal accents |
-| Ember boss | `music/ember_boss_base.ogg`, `music/ember_boss_intensity.ogg` | 132 bpm, 4/4, 40 bars | 72.7272 s loop | five 8-bar sections: A theme, heavier A theme, B lift, hammer-ritual breakdown (sparse giant timpani/floor-tom/anvil hits, low brass, dulcimer motif), A climax. Base: contrabass, cello, timpani, trombone, tuba, horns, hammered dulcimer plucks, low hand drums and off-beat anvil/metal bowl; intensity: cello lead + horn lead melodies, dulcimer doubling/arpeggios, warm brass, warm strings, horn pad, extra hand drums and metal accents |
+| Cue           | File(s)                                                           | Tempo / meter         | Length         | Arrangement                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------- | ----------------------------------------------------------------- | --------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ember explore | `music/ember_explore.ogg`                                         | 60 bpm, 3/4, 20 bars  | 60.0 s loop    | bars 0–1 dulcimer motif over soft horn/brass/cello pad and one hand drum; bars 2–9 dulcimer + santur plucks play `EMBER_THEME` over arpeggios, horn/brass pads, cello roots, sparse low congas/floor tom and off-beat anvil/metal bowl; bars 10–11 `C → Am` bridge; bars 12–19 reprise with cello lead an octave below the plucks and fuller off-beat metal/hand drums                                                                                                                  |
+| Ember battle  | `music/ember_battle_base.ogg`, `music/ember_battle_intensity.ogg` | 128 bpm, 4/4, 32 bars | 60.0 s loop    | A (`EMBER_FAST`), B (`EMBER_B_MELODY` over `G D/F# Em C G D C Am`), half-time hammer breakdown (`D D C D D C G Am`), A″. Base: contrabass 8th ostinato, cello ostinato (sustained in B), trombone/tuba/horn/warm-brass swells and stabs, dulcimer 8th arpeggios, low hand-drum groove, off-beat ride-bell/triangle/cowbell; intensity: cello lead + horn lead on the theme, dulcimer doubling B/A″, warm brass chords/stabs, warm strings, horn pad, extra hand drums and metal accents |
+| Ember boss    | `music/ember_boss_base.ogg`, `music/ember_boss_intensity.ogg`     | 132 bpm, 4/4, 40 bars | 72.7272 s loop | five 8-bar sections: A theme, heavier A theme, B lift, hammer-ritual breakdown (sparse giant timpani/floor-tom/anvil hits, low brass, dulcimer motif), A climax. Base: contrabass, cello, timpani, trombone, tuba, horns, hammered dulcimer plucks, low hand drums and off-beat anvil/metal bowl; intensity: cello lead + horn lead melodies, dulcimer doubling/arpeggios, warm brass, warm strings, horn pad, extra hand drums and metal accents                                       |
 
 All tracks use the meadow 1.5 s short reverb (`EMBER_WET` explore 0.34,
 battle 0.24, boss 0.26) and warmth-tilted EQ (`EMBER_EQ`, treble shelves
@@ -593,14 +594,14 @@ battle 0.24, boss 0.26) and warmth-tilted EQ (`EMBER_EQ`, treble shelves
 low-mids). Explore uses the circular limiter master; battle and boss use
 the linked-limiter stem-pair master so base + intensity sit at −16 LUFS.
 
-| File | Duration (s) | Peak dBFS | True peak dBTP | LUFS | Caves counterpart LUFS | Δ LU | Seam jump | Seam / p99.9 | Head / tail RMS dBFS | DC offset |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `music/ember_explore.ogg` | 60.000 | −0.99 | −0.98 | −16.00 | −16.00 | 0.00 | 0.00389 | 0.041 | −13.07 / −30.23 | 0.000011 |
-| `music/ember_battle_base.ogg` | 60.000 | −0.95 | −0.84 | −18.29 | −18.64 | +0.35 | 0.00099 | 0.019 | −17.87 / −28.83 | 0.000063 |
-| `music/ember_battle_intensity.ogg` | 60.000 | −6.50 | −6.49 | −19.84 | −19.05 | −0.79 | 0.00499 | 0.097 | −28.71 / −25.13 | 0.000002 |
-| `music/ember_boss_base.ogg` | 72.727 | −2.09 | −2.09 | −19.50 | −19.07 | −0.43 | 0.00191 | 0.040 | −14.21 / −25.16 | 0.000068 |
-| `music/ember_boss_intensity.ogg` | 72.727 | −5.51 | −5.51 | −18.68 | −18.12 | −0.56 | 0.00338 | 0.056 | −29.42 / −24.68 | 0.000002 |
-| `ambient/ember.ogg` | 24.000 | −4.58 | −4.58 | −21.00 | caves ambient −21.14 (meadow −21.05) | +0.14 (+0.05) | 0.00453 | 0.641 | −19.41 / −20.91 | 0.000027 |
+| File                               | Duration (s) | Peak dBFS | True peak dBTP | LUFS   | Caves counterpart LUFS               | Δ LU          | Seam jump | Seam / p99.9 | Head / tail RMS dBFS | DC offset |
+| ---------------------------------- | ------------ | --------- | -------------- | ------ | ------------------------------------ | ------------- | --------- | ------------ | -------------------- | --------- |
+| `music/ember_explore.ogg`          | 60.000       | −0.99     | −0.98          | −16.00 | −16.00                               | 0.00          | 0.00389   | 0.041        | −13.07 / −30.23      | 0.000011  |
+| `music/ember_battle_base.ogg`      | 60.000       | −0.95     | −0.84          | −18.29 | −18.64                               | +0.35         | 0.00099   | 0.019        | −17.87 / −28.83      | 0.000063  |
+| `music/ember_battle_intensity.ogg` | 60.000       | −6.50     | −6.49          | −19.84 | −19.05                               | −0.79         | 0.00499   | 0.097        | −28.71 / −25.13      | 0.000002  |
+| `music/ember_boss_base.ogg`        | 72.727       | −2.09     | −2.09          | −19.50 | −19.07                               | −0.43         | 0.00191   | 0.040        | −14.21 / −25.16      | 0.000068  |
+| `music/ember_boss_intensity.ogg`   | 72.727       | −5.51     | −5.51          | −18.68 | −18.12                               | −0.56         | 0.00338   | 0.056        | −29.42 / −24.68      | 0.000002  |
+| `ambient/ember.ogg`                | 24.000       | −4.58     | −4.58          | −21.00 | caves ambient −21.14 (meadow −21.05) | +0.14 (+0.05) | 0.00453   | 0.641        | −19.41 / −20.91      | 0.000027  |
 
 - **Loudness within 1 LU of every caves counterpart:** every music track is
   within 0.79 LU (explore 0.00, battle base +0.35, battle intensity −0.79,
@@ -650,16 +651,16 @@ crackles/pops (large window-to-window spread), not a steady noise floor.
 
 #### New SFX (both variants measured)
 
-| File | Duration (s) | Peak dBFS | True peak dBTP | LUFS | RMS dBFS | DC offset | Size |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `sfx/lavaHarden_1.ogg` | 0.6971 | −2.13 | −1.75 | −14.10 | −16.06 | 0.000026 | 10.9 KB |
-| `sfx/lavaHarden_2.ogg` | 0.6971 | −2.53 | −2.43 | −12.61 | −15.04 | 0.000023 | 10.9 KB |
-| `sfx/glassShatter_1.ogg` | 0.7971 | −2.13 | −2.14 | −18.20 | −16.42 | 0.000062 | 11.2 KB |
-| `sfx/glassShatter_2.ogg` | 0.7971 | −1.71 | −1.66 | −18.37 | −16.17 | 0.000342 | 11.5 KB |
-| `sfx/lavaSurge_1.ogg` | 1.4000 | −1.49 | −1.46 | −15.57 | −14.80 | 0.000119 | 16.9 KB |
-| `sfx/lavaSurge_2.ogg` | 1.4000 | −2.05 | −2.04 | −15.72 | −15.04 | 0.000033 | 16.7 KB |
-| `sfx/kettleWhistle_1.ogg` | 1.2000 | −2.50 | −2.50 | −10.67 | −10.90 | 0.000105 | 8.1 KB |
-| `sfx/kettleWhistle_2.ogg` | 1.2000 | −2.47 | −2.47 | −10.56 | −10.81 | 0.000147 | 8.2 KB |
+| File                      | Duration (s) | Peak dBFS | True peak dBTP | LUFS   | RMS dBFS | DC offset | Size    |
+| ------------------------- | ------------ | --------- | -------------- | ------ | -------- | --------- | ------- |
+| `sfx/lavaHarden_1.ogg`    | 0.6971       | −2.13     | −1.75          | −14.10 | −16.06   | 0.000026  | 10.9 KB |
+| `sfx/lavaHarden_2.ogg`    | 0.6971       | −2.53     | −2.43          | −12.61 | −15.04   | 0.000023  | 10.9 KB |
+| `sfx/glassShatter_1.ogg`  | 0.7971       | −2.13     | −2.14          | −18.20 | −16.42   | 0.000062  | 11.2 KB |
+| `sfx/glassShatter_2.ogg`  | 0.7971       | −1.71     | −1.66          | −18.37 | −16.17   | 0.000342  | 11.5 KB |
+| `sfx/lavaSurge_1.ogg`     | 1.4000       | −1.49     | −1.46          | −15.57 | −14.80   | 0.000119  | 16.9 KB |
+| `sfx/lavaSurge_2.ogg`     | 1.4000       | −2.05     | −2.04          | −15.72 | −15.04   | 0.000033  | 16.7 KB |
+| `sfx/kettleWhistle_1.ogg` | 1.2000       | −2.50     | −2.50          | −10.67 | −10.90   | 0.000105  | 8.1 KB  |
+| `sfx/kettleWhistle_2.ogg` | 1.2000       | −2.47     | −2.47          | −10.56 | −10.81   | 0.000147  | 8.2 KB  |
 
 - `lavaHarden` (0.70 s): band-swept stuttering sizzle noise with granular
   crackles for the first ~0.25 s, handing over to a clear glassy bell ring
@@ -708,11 +709,11 @@ only appended the eight Frost SFX names to `sfx` and added `sets.frost` with
 
 #### Music cue plan
 
-| Cue | File(s) | Tempo / meter | Length | Arrangement |
-| --- | --- | --- | --- | --- |
-| Frost explore | `music/frost_explore.ogg` | 60 bpm, 3/4, 20 bars | 60.0 s loop | bars 0–1 sparse intro (bar 0 bell only, bar 1 celesta two-note motif); bars 2–9 `FROST_THEME` on celesta over glass-pad chords (pad drops out on bar 6), sparse glass shimmer, low-flute roots, very sparse frame drum and far copper bell on bars 4 and 8; bars 10–11 bridge with celesta/flute/pad on bar 10 and a full bar of silence on bar 11; bars 12–19 reprise with celesta at pitch plus low wooden flute an octave below, bowed high strings entering bars 14–19, glass pad returning (dropping on bar 18), sparse frame drum and far bell on bars 12 and 16 |
-| Frost battle | `music/frost_battle_base.ogg`, `music/frost_battle_intensity.ogg` | 128 bpm, 4/4, 32 bars | 60.0 s loop | A (`FROST_FAST`, D lydian), B (`FROST_B_MELODY` over `D A Bm E D/F# G E A`), half-time lightweight breakdown (`D D E E Bm D/F# Em7 A`), A″. Base: contrabass 8th ostinato, cello quarters/pad, low wooden flute 8th figuration, celesta 8th arpeggios, glass pad, soft bowed-string pad and frame-drum groove. Intensity: celesta lead + bowed high-string melody, glass shimmer 8th arpeggios, glass/choir pad, frame-drum accents/fills and far copper bell on A/B/A″ bars |
-| Frost boss | `music/frost_boss_base.ogg`, `music/frost_boss_intensity.ogg` | 120 bpm, 3/4, 48 bars | 72.0 s loop | stately waltz in six 8-bar sections that grows icy and grand: S1 theme (celesta, sparse base), S2 theme with bowed strings + choir opening, S3/S4 B melody (`FROST_BOSS_B_MELODY` over `Bm Bm E E D D/F# E A`), S5 theme full and S6 `FROST_BOSS_CLIMAX`. Base: waltz contrabass, cello chords, low wooden flute figuration, glass pad, bowed high strings, soft frame drum waltz and far copper bell on selected bars; intensity: celesta lead, bowed high-string doubling, glass shimmer, choir pad (+ choir aahs from S3), bowed high-string pad, frame-drum accents and far bell |
+| Cue           | File(s)                                                           | Tempo / meter         | Length      | Arrangement                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------- | ----------------------------------------------------------------- | --------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Frost explore | `music/frost_explore.ogg`                                         | 60 bpm, 3/4, 20 bars  | 60.0 s loop | bars 0–1 sparse intro (bar 0 bell only, bar 1 celesta two-note motif); bars 2–9 `FROST_THEME` on celesta over glass-pad chords (pad drops out on bar 6), sparse glass shimmer, low-flute roots, very sparse frame drum and far copper bell on bars 4 and 8; bars 10–11 bridge with celesta/flute/pad on bar 10 and a full bar of silence on bar 11; bars 12–19 reprise with celesta at pitch plus low wooden flute an octave below, bowed high strings entering bars 14–19, glass pad returning (dropping on bar 18), sparse frame drum and far bell on bars 12 and 16               |
+| Frost battle  | `music/frost_battle_base.ogg`, `music/frost_battle_intensity.ogg` | 128 bpm, 4/4, 32 bars | 60.0 s loop | A (`FROST_FAST`, D lydian), B (`FROST_B_MELODY` over `D A Bm E D/F# G E A`), half-time lightweight breakdown (`D D E E Bm D/F# Em7 A`), A″. Base: contrabass 8th ostinato, cello quarters/pad, low wooden flute 8th figuration, celesta 8th arpeggios, glass pad, soft bowed-string pad and frame-drum groove. Intensity: celesta lead + bowed high-string melody, glass shimmer 8th arpeggios, glass/choir pad, frame-drum accents/fills and far copper bell on A/B/A″ bars                                                                                                         |
+| Frost boss    | `music/frost_boss_base.ogg`, `music/frost_boss_intensity.ogg`     | 120 bpm, 3/4, 48 bars | 72.0 s loop | stately waltz in six 8-bar sections that grows icy and grand: S1 theme (celesta, sparse base), S2 theme with bowed strings + choir opening, S3/S4 B melody (`FROST_BOSS_B_MELODY` over `Bm Bm E E D D/F# E A`), S5 theme full and S6 `FROST_BOSS_CLIMAX`. Base: waltz contrabass, cello chords, low wooden flute figuration, glass pad, bowed high strings, soft frame drum waltz and far copper bell on selected bars; intensity: celesta lead, bowed high-string doubling, glass shimmer, choir pad (+ choir aahs from S3), bowed high-string pad, frame-drum accents and far bell |
 
 All tracks use the cold 2.2 s open-air reverb (`FROST_WET` explore 0.42,
 battle 0.28, boss 0.34) and clear/wide EQ (`FROST_EQ`) with a gentle high
@@ -721,14 +722,14 @@ battle and boss use the linked-limiter stem-pair master so base + intensity
 sit at −16 LUFS, with stem gain trims (battle base +3.1 dB, boss base +4.7 dB
 before mastering) to match the ember base/intensity balance.
 
-| File | Duration (s) | Peak dBFS | True peak dBTP | LUFS | Ember counterpart LUFS | Δ LU | Seam jump | Seam / p99.9 | Head / tail RMS dBFS | DC offset |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `music/frost_explore.ogg` | 60.000 | −3.83 | −3.81 | −15.99 | −16.00 | +0.01 | 0.00026 | 0.003 | −46.40 / −36.54 | 0.000001 |
-| `music/frost_battle_base.ogg` | 60.000 | −1.36 | −1.35 | −18.27 | −18.29 | +0.02 | 0.00135 | 0.021 | −25.26 / −26.77 | 0.000119 |
-| `music/frost_battle_intensity.ogg` | 60.000 | −7.37 | −7.32 | −19.78 | −19.84 | +0.06 | 0.00034 | 0.005 | −33.82 / −31.22 | 0.000006 |
-| `music/frost_boss_base.ogg` | 72.000 | −5.29 | −5.17 | −19.22 | −19.50 | +0.28 | 0.00634 | 0.164 | −24.82 / −28.64 | 0.000020 |
-| `music/frost_boss_intensity.ogg` | 72.000 | −5.14 | −5.11 | −18.38 | −18.68 | +0.30 | 0.00199 | 0.028 | −22.61 / −26.10 | 0.000001 |
-| `ambient/frost.ogg` | 24.000 | −9.14 | −9.04 | −21.32 | −21.00 | −0.32 | 0.00271 | 0.041 | −45.00 / −45.73 | 0.000000 |
+| File                               | Duration (s) | Peak dBFS | True peak dBTP | LUFS   | Ember counterpart LUFS | Δ LU  | Seam jump | Seam / p99.9 | Head / tail RMS dBFS | DC offset |
+| ---------------------------------- | ------------ | --------- | -------------- | ------ | ---------------------- | ----- | --------- | ------------ | -------------------- | --------- |
+| `music/frost_explore.ogg`          | 60.000       | −3.83     | −3.81          | −15.99 | −16.00                 | +0.01 | 0.00026   | 0.003        | −46.40 / −36.54      | 0.000001  |
+| `music/frost_battle_base.ogg`      | 60.000       | −1.36     | −1.35          | −18.27 | −18.29                 | +0.02 | 0.00135   | 0.021        | −25.26 / −26.77      | 0.000119  |
+| `music/frost_battle_intensity.ogg` | 60.000       | −7.37     | −7.32          | −19.78 | −19.84                 | +0.06 | 0.00034   | 0.005        | −33.82 / −31.22      | 0.000006  |
+| `music/frost_boss_base.ogg`        | 72.000       | −5.29     | −5.17          | −19.22 | −19.50                 | +0.28 | 0.00634   | 0.164        | −24.82 / −28.64      | 0.000020  |
+| `music/frost_boss_intensity.ogg`   | 72.000       | −5.14     | −5.11          | −18.38 | −18.68                 | +0.30 | 0.00199   | 0.028        | −22.61 / −26.10      | 0.000001  |
+| `ambient/frost.ogg`                | 24.000       | −9.14     | −9.04          | −21.32 | −21.00                 | −0.32 | 0.00271   | 0.041        | −45.00 / −45.73      | 0.000000  |
 
 - **Loudness within 1 LU of every ember counterpart:** explore +0.01, battle
   base +0.02, battle intensity +0.06, boss base +0.28, boss intensity +0.30,
@@ -770,24 +771,24 @@ between them.
 
 #### New SFX (all 16 files, both variants measured)
 
-| File | Duration (s) | Peak dBFS | True peak dBTP | RMS dBFS | LUFS | DC offset | Size |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `sfx/freeze_1.ogg` | 0.3971 | −2.54 | −2.45 | −19.51 | −inf | 0.000004 | 8.5 KB |
-| `sfx/freeze_2.ogg` | 0.3971 | −2.45 | −2.41 | −19.64 | −inf | 0.000026 | 8.2 KB |
-| `sfx/iceCrack_1.ogg` | 0.1971 | −1.63 | −1.56 | −20.65 | −inf | 0.000139 | 6.0 KB |
-| `sfx/iceCrack_2.ogg` | 0.1971 | −1.90 | −1.86 | −20.34 | −inf | 0.000031 | 6.0 KB |
-| `sfx/iceLaunch_1.ogg` | 0.7971 | −1.88 | −1.87 | −9.58 | −9.82 | 0.000034 | 10.7 KB |
-| `sfx/iceLaunch_2.ogg` | 0.7971 | −1.87 | −1.86 | −10.30 | −10.39 | 0.000483 | 10.7 KB |
-| `sfx/iceShatter_1.ogg` | 0.6971 | −1.69 | −1.69 | −16.31 | −19.54 | 0.000197 | 10.1 KB |
-| `sfx/iceShatter_2.ogg` | 0.6971 | −1.63 | −1.63 | −15.53 | −18.12 | 0.000121 | 10.2 KB |
-| `sfx/sweep_1.ogg` | 0.7971 | −2.10 | −2.05 | −16.61 | −14.08 | 0.000022 | 13.1 KB |
-| `sfx/sweep_2.ogg` | 0.7971 | −1.68 | −1.63 | −14.74 | −13.28 | 0.000014 | 12.7 KB |
-| `sfx/windSigh_1.ogg` | 2.2000 | −3.47 | −3.30 | −20.19 | −18.02 | 0.000000 | 24.6 KB |
-| `sfx/windSigh_2.ogg` | 2.2000 | −2.95 | −2.93 | −20.34 | −18.18 | 0.000001 | 24.5 KB |
-| `sfx/owlDive_1.ogg` | 0.5971 | −2.50 | −2.50 | −14.76 | −18.71 | 0.000240 | 8.9 KB |
-| `sfx/owlDive_2.ogg` | 0.5971 | −2.34 | −2.34 | −14.97 | −17.05 | 0.000472 | 8.9 KB |
-| `sfx/snowRoll_1.ogg` | 0.8971 | −2.45 | −2.35 | −16.60 | −15.35 | 0.000076 | 12.2 KB |
-| `sfx/snowRoll_2.ogg` | 0.8971 | −1.80 | −1.80 | −16.43 | −15.14 | 0.000022 | 12.3 KB |
+| File                   | Duration (s) | Peak dBFS | True peak dBTP | RMS dBFS | LUFS   | DC offset | Size    |
+| ---------------------- | ------------ | --------- | -------------- | -------- | ------ | --------- | ------- |
+| `sfx/freeze_1.ogg`     | 0.3971       | −2.54     | −2.45          | −19.51   | −inf   | 0.000004  | 8.5 KB  |
+| `sfx/freeze_2.ogg`     | 0.3971       | −2.45     | −2.41          | −19.64   | −inf   | 0.000026  | 8.2 KB  |
+| `sfx/iceCrack_1.ogg`   | 0.1971       | −1.63     | −1.56          | −20.65   | −inf   | 0.000139  | 6.0 KB  |
+| `sfx/iceCrack_2.ogg`   | 0.1971       | −1.90     | −1.86          | −20.34   | −inf   | 0.000031  | 6.0 KB  |
+| `sfx/iceLaunch_1.ogg`  | 0.7971       | −1.88     | −1.87          | −9.58    | −9.82  | 0.000034  | 10.7 KB |
+| `sfx/iceLaunch_2.ogg`  | 0.7971       | −1.87     | −1.86          | −10.30   | −10.39 | 0.000483  | 10.7 KB |
+| `sfx/iceShatter_1.ogg` | 0.6971       | −1.69     | −1.69          | −16.31   | −19.54 | 0.000197  | 10.1 KB |
+| `sfx/iceShatter_2.ogg` | 0.6971       | −1.63     | −1.63          | −15.53   | −18.12 | 0.000121  | 10.2 KB |
+| `sfx/sweep_1.ogg`      | 0.7971       | −2.10     | −2.05          | −16.61   | −14.08 | 0.000022  | 13.1 KB |
+| `sfx/sweep_2.ogg`      | 0.7971       | −1.68     | −1.63          | −14.74   | −13.28 | 0.000014  | 12.7 KB |
+| `sfx/windSigh_1.ogg`   | 2.2000       | −3.47     | −3.30          | −20.19   | −18.02 | 0.000000  | 24.6 KB |
+| `sfx/windSigh_2.ogg`   | 2.2000       | −2.95     | −2.93          | −20.34   | −18.18 | 0.000001  | 24.5 KB |
+| `sfx/owlDive_1.ogg`    | 0.5971       | −2.50     | −2.50          | −14.76   | −18.71 | 0.000240  | 8.9 KB  |
+| `sfx/owlDive_2.ogg`    | 0.5971       | −2.34     | −2.34          | −14.97   | −17.05 | 0.000472  | 8.9 KB  |
+| `sfx/snowRoll_1.ogg`   | 0.8971       | −2.45     | −2.35          | −16.60   | −15.35 | 0.000076  | 12.2 KB |
+| `sfx/snowRoll_2.ogg`   | 0.8971       | −1.80     | −1.80          | −16.43   | −15.14 | 0.000022  | 12.3 KB |
 
 (Durations are decoded lengths; Vorbis trims 0.0029 s from each end, so the
 nominal 0.4/0.2/0.8/0.7/0.8/2.2/0.6/0.9 s sounds decode at 0.397/0.197/0.797/
@@ -841,14 +842,14 @@ matches the frost pairs. `write_midi` now sends a program change on the drum
 channel only when the program is not 0, which selects the brush kit and leaves
 the earlier scores' MIDI unchanged.
 
-| File | Duration (s) | Peak dBFS | True peak dBTP | LUFS | Frost LUFS | Δ LU | Seam jump | Seam / p99.9 | DC offset |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `music/forest_explore.ogg` | 60.000 | -4.74 | -4.73 | -15.98 | -15.99 | +0.01 | 0.00001 | 0.0 | 0.000000 |
-| `music/forest_battle_base.ogg` | 58.182 | -2.69 | -2.69 | -17.9 | -18.27 | +0.37 | 0.00394 | 0.178 | 0.000050 |
-| `music/forest_battle_intensity.ogg` | 58.182 | -10.45 | -10.44 | -19.52 | -19.78 | +0.26 | 0.00029 | 0.004 | 0.000005 |
-| `music/forest_boss_base.ogg` | 72.000 | -3.22 | -3.22 | -18.88 | -19.22 | +0.34 | 0.00272 | 0.109 | 0.000012 |
-| `music/forest_boss_intensity.ogg` | 72.000 | -6.79 | -6.77 | -18.54 | -18.38 | -0.16 | 0.00070 | 0.01 | 0.000002 |
-| `ambient/forest.ogg` | 24.000 | -7.75 | -7.71 | -21.04 | -21.32 | +0.28 | 0.00067 | 0.02 | 0.000036 |
+| File                                | Duration (s) | Peak dBFS | True peak dBTP | LUFS   | Frost LUFS | Δ LU  | Seam jump | Seam / p99.9 | DC offset |
+| ----------------------------------- | ------------ | --------- | -------------- | ------ | ---------- | ----- | --------- | ------------ | --------- |
+| `music/forest_explore.ogg`          | 60.000       | -4.74     | -4.73          | -15.98 | -15.99     | +0.01 | 0.00001   | 0.0          | 0.000000  |
+| `music/forest_battle_base.ogg`      | 58.182       | -2.69     | -2.69          | -17.9  | -18.27     | +0.37 | 0.00394   | 0.178        | 0.000050  |
+| `music/forest_battle_intensity.ogg` | 58.182       | -10.45    | -10.44         | -19.52 | -19.78     | +0.26 | 0.00029   | 0.004        | 0.000005  |
+| `music/forest_boss_base.ogg`        | 72.000       | -3.22     | -3.22          | -18.88 | -19.22     | +0.34 | 0.00272   | 0.109        | 0.000012  |
+| `music/forest_boss_intensity.ogg`   | 72.000       | -6.79     | -6.77          | -18.54 | -18.38     | -0.16 | 0.00070   | 0.01         | 0.000002  |
+| `ambient/forest.ogg`                | 24.000       | -7.75     | -7.71          | -21.04 | -21.32     | +0.28 | 0.00067   | 0.02         | 0.000036  |
 
 - Stem pairs: `forest_battle` -15.96 LUFS / -1.45 dBTP,
   `forest_boss` -15.98 LUFS / -1.82 dBTP.
@@ -869,22 +870,22 @@ The theme returns in D lydian / major (`THEME_D`, `FAST_D`): celesta, music
 box, harp, warm strings, clarinet, bowed pad (GM 92, standing in for bowed
 vibraphone) and soft choir, with a 2.0 s reverb.
 
-| Cue | File(s) | Tempo / meter | Length | Arrangement |
-| --- | --- | --- | --- | --- |
-| Archive explore | `music/archive_explore.ogg` | 72 bpm, 3/4, 24 bars | 60.0 s loop | 2 bars of harp and pad; celesta theme (bars 2-9); clarinet and bowed pad bridge (10-13); clarinet reprise with choir and celesta answers (14-21); lydian coda with music box |
-| Archive battle | `music/archive_battle_base.ogg`, `_intensity.ogg` | 128 bpm, 4/4, 32 bars | 60.0 s loop | theme, B section, held breath on the slow theme, theme. Base: pizzicato, marimba, wood-block ticking, brush page turns. Intensity: clarinet, celesta, harp, strings, horns |
-| Archive boss | `music/archive_boss_base.ogg`, `_intensity.ogg` | 80 bpm, 4/4, 24 bars | 72.0 s loop | `FOREST_LULLABY` as the main tune (bars 0-7, 12-15, 20-23): base music box and clarinet; intensity violins, horns, brass, choir. Bars 8-11 quote the Meadow Guardian and the Warden, 16-19 the Titan and the Queen; the Moonthief's low phrase sits under bars 12-13 |
-| Ending | `music/ending.ogg` (`music.ending`) | 72 bpm, 4/4, 22 bars | 76.0 s, no loop | the lullaby in major on music box (bars 2-5), a drowsy pause, clarinet (8-11), the last line for the first time (12-15), the meadow theme's opening, a held D chord |
+| Cue             | File(s)                                           | Tempo / meter         | Length          | Arrangement                                                                                                                                                                                                                                                          |
+| --------------- | ------------------------------------------------- | --------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Archive explore | `music/archive_explore.ogg`                       | 72 bpm, 3/4, 24 bars  | 60.0 s loop     | 2 bars of harp and pad; celesta theme (bars 2-9); clarinet and bowed pad bridge (10-13); clarinet reprise with choir and celesta answers (14-21); lydian coda with music box                                                                                         |
+| Archive battle  | `music/archive_battle_base.ogg`, `_intensity.ogg` | 128 bpm, 4/4, 32 bars | 60.0 s loop     | theme, B section, held breath on the slow theme, theme. Base: pizzicato, marimba, wood-block ticking, brush page turns. Intensity: clarinet, celesta, harp, strings, horns                                                                                           |
+| Archive boss    | `music/archive_boss_base.ogg`, `_intensity.ogg`   | 80 bpm, 4/4, 24 bars  | 72.0 s loop     | `FOREST_LULLABY` as the main tune (bars 0-7, 12-15, 20-23): base music box and clarinet; intensity violins, horns, brass, choir. Bars 8-11 quote the Meadow Guardian and the Warden, 16-19 the Titan and the Queen; the Moonthief's low phrase sits under bars 12-13 |
+| Ending          | `music/ending.ogg` (`music.ending`)               | 72 bpm, 4/4, 22 bars  | 76.0 s, no loop | the lullaby in major on music box (bars 2-5), a drowsy pause, clarinet (8-11), the last line for the first time (12-15), the meadow theme's opening, a held D chord                                                                                                  |
 
 The lullaby's last line (`LULLABY_LAST_LINE`, after the major form
 `LULLABY_MAJOR` over `D G A D`), chords `Gmaj7 E/D A D`:
 
-| Bar | Notes (beats) |
-| --- | --- |
-| 1 | B5 (2), C#6 (1), D6 (1) |
-| 2 | A5 (1.5), G#5 (0.5), B5 (2) |
-| 3 | G5 (1), F#5 (1), E5 (2) |
-| 4 | D5 (4) |
+| Bar | Notes (beats)               |
+| --- | --------------------------- |
+| 1   | B5 (2), C#6 (1), D6 (1)     |
+| 2   | A5 (1.5), G#5 (0.5), B5 (2) |
+| 3   | G5 (1), F#5 (1), E5 (2)     |
+| 4   | D5 (4)                      |
 
 `ambient/archive.ogg`: 24.0 s circular loop of low water against the glass,
 four strings of bubbles, three page turns and one far whale-like call.
@@ -894,15 +895,15 @@ them by index, not at random), `spellCast`, `wordWipe`, `strikeOut`,
 `wordRead`, `tideRise`, `paperFold`, `tabletStamp` x2, `tideBell`,
 `guardianAnswer` x1.
 
-| File | Duration (s) | Peak dBFS | True peak dBTP | LUFS | Forest LUFS | Delta LU | Seam jump | Seam / p99.9 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `music/archive_explore.ogg` | 60.000 | -2.42 | -2.41 | -16.0 | -15.98 | -0.02 | 0.00257 | 0.028 |
-| `music/archive_battle_base.ogg` | 60.000 | -4.28 | -4.28 | -18.09 | -17.9 | -0.19 | 0.00662 | 0.113 |
-| `music/archive_battle_intensity.ogg` | 60.000 | -9.88 | -9.88 | -19.06 | -19.52 | +0.46 | 0.00517 | 0.088 |
-| `music/archive_boss_base.ogg` | 72.000 | -6.34 | -6.34 | -18.95 | -18.88 | -0.07 | 0.00042 | 0.006 |
-| `music/archive_boss_intensity.ogg` | 72.000 | -7.01 | -6.95 | -18.97 | -18.54 | -0.43 | 0.01832 | 0.305 |
-| `music/ending.ogg` | 76.000 | -2.55 | -2.49 | -17.98 | -16 (forest set) | -1.98 | does not loop | - |
-| `ambient/archive.ogg` | 24.000 | -8.15 | -8.15 | -21.01 | -21.04 | +0.03 | 0.00411 | 0.465 |
+| File                                 | Duration (s) | Peak dBFS | True peak dBTP | LUFS   | Forest LUFS      | Delta LU | Seam jump     | Seam / p99.9 |
+| ------------------------------------ | ------------ | --------- | -------------- | ------ | ---------------- | -------- | ------------- | ------------ |
+| `music/archive_explore.ogg`          | 60.000       | -2.42     | -2.41          | -16.0  | -15.98           | -0.02    | 0.00257       | 0.028        |
+| `music/archive_battle_base.ogg`      | 60.000       | -4.28     | -4.28          | -18.09 | -17.9            | -0.19    | 0.00662       | 0.113        |
+| `music/archive_battle_intensity.ogg` | 60.000       | -9.88     | -9.88          | -19.06 | -19.52           | +0.46    | 0.00517       | 0.088        |
+| `music/archive_boss_base.ogg`        | 72.000       | -6.34     | -6.34          | -18.95 | -18.88           | -0.07    | 0.00042       | 0.006        |
+| `music/archive_boss_intensity.ogg`   | 72.000       | -7.01     | -6.95          | -18.97 | -18.54           | -0.43    | 0.01832       | 0.305        |
+| `music/ending.ogg`                   | 76.000       | -2.55     | -2.49          | -17.98 | -16 (forest set) | -1.98    | does not loop | -            |
+| `ambient/archive.ogg`                | 24.000       | -8.15     | -8.15          | -21.01 | -21.04           | +0.03    | 0.00411       | 0.465        |
 
 - Stem pairs: `archive_battle` -15.95 LUFS / -2.78 dBTP,
   `archive_boss` -15.96 LUFS / -3.04 dBTP.

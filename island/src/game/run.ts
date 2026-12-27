@@ -24,6 +24,7 @@ import type {
 import { selectTitleView } from './title-scene.ts';
 import {
   BOON_BY_ID,
+  HERO_ORDER,
   PLAYABLES,
   PLAYABLE_ORDER,
   TITLE_ORBIT_SPEED,
@@ -41,10 +42,12 @@ import {
   addTamed,
   discoverCombo,
   isPlayableTeam,
+  isStageId,
   isStageUnlocked,
   markStorySeen,
   parseStageId,
   recordBest,
+  recordSecond,
   starterTeam,
   unlockedWilds,
   validTeamForUnlocked,
@@ -54,7 +57,7 @@ import type { SaveData } from './save.ts';
 import { ABILITY_DEFS, rewriteSource } from './abilities.ts';
 import { awardBadges } from './badges.ts';
 import { FeatTracker } from './feat-tracker.ts';
-import { bondLevel, bondOf, gainXp, pointsEarned, runXp } from './bond.ts';
+import { BOND, bondLevel, bondOf, gainXp, pointsEarned, runXp } from './bond.ts';
 import { randomName } from './team-card.ts';
 import { publicBoon, rollBoonChoices } from './boons.ts';
 import { damp, mulberry32 } from './util.ts';
@@ -63,7 +66,7 @@ import { BOON_PREFS } from './tuning.ts';
 import { Tutorial } from './tutorial.ts';
 import { allyReplacedBy, allyRole } from './assist.ts';
 import { MEADOW } from './stages/meadow.ts';
-import { isStageReleased, releasedNextStage, stageById, stageOrder } from './stages/index.ts';
+import { isStageReleased, releasedNextStage, secondStage, stageById, stageOrder } from './stages/index.ts';
 import type { StageDef, StageRule } from './stages/types.ts';
 import type { CavesRule } from './caves/rule.ts';
 import { RULE_TUNING } from './caves/tuning-rule.ts';
@@ -177,6 +180,22 @@ const REPLACE_TIP = 'tip:friend-replaced';
 /** Kept there too, once the pictures at the end of the journey have been watched. */
 export const ENDING_SEEN = 'ending';
 
+interface RunOptions {
+  islet?: number;
+  autopilot?: boolean;
+  tutorial?: boolean;
+  team?: PlayableId[];
+  /** The stage of this run when absent. */
+  stage?: StageId;
+  /** The stage as it is in the second journey. */
+  second?: boolean;
+}
+
+interface Destination {
+  stage: StageId;
+  second: boolean;
+}
+
 /** What the UI offers beyond the shared contract. */
 type EndingUi = UiSystem & {
   showEnding?: (canSkip?: boolean) => Promise<void>;
@@ -266,6 +285,8 @@ export class RunFlow {
   /** The start islet of a dark stage stays dim until its crystal is woken. */
   private startAwake = true;
   private echoShown = false;
+  /** The side of the map that was travelled last. */
+  private lastSecond = false;
   private loadId = 0;
   private loading = false;
   private postFade: (() => void) | null = null;
@@ -355,9 +376,7 @@ export class RunFlow {
     this.enterTitle();
   }
 
-  initForRun(
-    opts: { islet?: number; autopilot?: boolean; tutorial?: boolean; team?: PlayableId[]; stage?: StageId } = {}
-  ): void {
+  initForRun(opts: RunOptions = {}): void {
     this.wireSettings();
     this.startRun(opts);
   }
@@ -374,6 +393,7 @@ export class RunFlow {
       skipTo?: number | null;
       team?: PlayableId[];
       stage?: StageId;
+      second?: boolean;
     } = {}
   ): Promise<void> {
     this.cancelToken();
@@ -388,6 +408,7 @@ export class RunFlow {
         autopilot: !!opts.autoplay,
         team: opts.team,
         stage: opts.stage,
+        second: opts.second,
       });
     } else {
       this.enterTitle();
@@ -582,6 +603,7 @@ export class RunFlow {
     this.postFade = null;
     world.reset();
     world.setBarrier(null);
+    world.setNight?.(0);
     for (let i = 0; i < 5; i++) world.setIsletBloom(i, i === 0 ? 1 : 0);
     audio.setMusic('title');
     stage.setMood('title');
@@ -615,7 +637,7 @@ export class RunFlow {
         const team = await this.chooseTeam(picked);
         if (team === undefined || this.gen !== gen || this.mode !== 'title') return;
         if (team) {
-          this.startRun({ islet: 0, team, stage: picked });
+          this.startRun({ islet: 0, team, ...picked });
           return;
         }
         if (!this.hasStageChoice()) {
@@ -661,35 +683,65 @@ export class RunFlow {
     return cards;
   }
 
+  /** The second journey opens once every guardian of the first is free. */
+  private secondCards(): StageCard[] {
+    const { save } = this.deps;
+    const ready = PLAYABLE_ORDER.filter((id) => this.mayJoinSecond(id)).length;
+    return STAGE_IDS.flatMap((id) => {
+      const def = secondStage(id);
+      if (!def) return [];
+      return {
+        id,
+        name: def.name,
+        unlocked: ready >= 3,
+        bestSeconds: save.second[id]?.bestSeconds ?? null,
+        found: [],
+        wilds: [],
+        lockText: ready >= 3 ? undefined : `Needs 3 familiars at bond level ${BOND.choiceLevel}. You have ${ready}`,
+      };
+    });
+  }
+
+  private mayJoinSecond(id: PlayableId): boolean {
+    const { save } = this.deps;
+    if (!(HERO_ORDER as readonly PlayableId[]).includes(id) && !(save.tamed as PlayableId[]).includes(id)) return false;
+    return bondLevel(bondOf(save.bonds, id).xp) >= BOND.choiceLevel;
+  }
+
   /** The map's pick, null for back to title, undefined when the flow moved on meanwhile. */
-  private async chooseTitleStage(gen: number): Promise<StageId | null | undefined> {
+  private async chooseTitleStage(gen: number): Promise<Destination | null | undefined> {
     const { ui, save } = this.deps;
     let current: StageId = parseStageId(save.lastStage);
     if (!isStageReleased(current) || !isStageUnlocked(save, current)) current = 'meadow';
-    if (!this.hasStageChoice()) return current;
+    const first = { stage: current, second: false };
+    if (!this.hasStageChoice()) return first;
     const allFree = STAGE_IDS.every((id) => save.stages[id]?.cleared);
     (ui as EndingUi).setEndingReplay?.(allFree ? () => this.replayEnding() : null);
-    const res = await this.guard(ui.showStageMap(this.stageCards(), current));
+    const second = allFree ? { stages: this.secondCards(), shown: this.lastSecond } : undefined;
+    const res = await this.guard(ui.showStageMap(this.stageCards(), current, second));
     if (!res.ok || this.gen !== gen) return undefined;
     const value = res.value;
     if (value === null) return null;
+    const card = second?.stages.find((c) => `second:${c.id}` === value);
+    if (card) return card.unlocked ? { stage: card.id, second: true } : first;
+    if (!isStageId(value)) return first;
     try {
       stageById(value);
     } catch {
-      return current;
+      return first;
     }
-    if (!isStageReleased(value) || !isStageUnlocked(save, value)) return current;
-    return value;
+    if (!isStageReleased(value) || !isStageUnlocked(save, value)) return first;
+    return { stage: value, second: false };
   }
 
   /** The picked team, null for "back to title", undefined when the flow moved on meanwhile. */
-  private async chooseTeam(stage: StageId): Promise<PlayableId[] | null | undefined> {
+  private async chooseTeam({ stage, second }: Destination): Promise<PlayableId[] | null | undefined> {
     const { ui, save } = this.deps;
     const gen = this.gen;
     const remembered = validTeamForUnlocked(save.team, save.tamed);
     const unlocked = unlockedWilds(save);
     const earned = PLAYABLE_ORDER.some((id) => pointsEarned(bondLevel(bondOf(save.bonds, id).xp)) > 0);
-    if (unlocked.length === 0 && !earned) return remembered;
+    if (unlocked.length === 0 && !earned && !second) return remembered;
     const unlockedStages: StageId[] = [];
     for (const def of stageOrder()) {
       if (def.id === 'meadow' || !isStageReleased(def.id)) continue;
@@ -699,7 +751,8 @@ export class RunFlow {
       save.bonds = { ...save.bonds, [id]: bond };
       writeSave(save);
     };
-    const base = { unlocked, team: remembered, stage, bonds: save.bonds, onBond };
+    const minLevel = second ? BOND.choiceLevel : undefined;
+    const base = { unlocked, team: remembered, stage, bonds: save.bonds, onBond, minLevel };
     const options = unlockedStages.length > 0 ? { ...base, unlockedStages } : base;
     const pick = await this.guard(ui.showTeamSelect(options));
     if (!pick.ok || this.gen !== gen) return undefined;
@@ -711,11 +764,8 @@ export class RunFlow {
 
   /*** start / restart ***/
   /** Entry point for starting a run. A stage that needs another world loads it before the run starts. */
-  startRun(
-    opts: { islet?: number; autopilot?: boolean; tutorial?: boolean; team?: PlayableId[]; stage?: StageId } = {}
-  ): void {
-    const targetId: StageId = opts.stage ?? this.stageId;
-    const def = stageById(targetId);
+  startRun(opts: RunOptions = {}): void {
+    const def = !opts.stage ? this.stageDef : ((opts.second ? secondStage(opts.stage) : null) ?? stageById(opts.stage));
     const loadId = ++this.loadId;
     this.postFade = null;
     this.titleHint = null;
@@ -750,11 +800,7 @@ export class RunFlow {
     }
   }
 
-  private async loadAndStart(
-    def: StageDef,
-    opts: { islet?: number; autopilot?: boolean; tutorial?: boolean; team?: PlayableId[]; stage?: StageId },
-    loadId: number
-  ): Promise<void> {
+  private async loadAndStart(def: StageDef, opts: RunOptions, loadId: number): Promise<void> {
     const { ui } = this.deps;
     this.loading = true;
     this.disposeTutorial();
@@ -795,10 +841,7 @@ export class RunFlow {
     }
   }
 
-  private startRunNow(
-    opts: { islet?: number; autopilot?: boolean; tutorial?: boolean; team?: PlayableId[]; stage?: StageId },
-    def: StageDef
-  ): void {
+  private startRunNow(opts: RunOptions, def: StageDef): void {
     const islet = Math.max(0, Math.min(4, Math.floor(opts.islet ?? 0)));
     const wantTutorial = !!opts.tutorial && islet === 0;
     if (opts.autopilot !== undefined) this.autopilot = opts.autopilot;
@@ -874,6 +917,7 @@ export class RunFlow {
     this.postFade = null;
     this.runSkipped = islet > 0;
     this.runTutorial = wantTutorial;
+    this.lastSecond = !!def.second;
     if (save.lastStage !== def.id) {
       save.lastStage = def.id;
       writeSave(save);
@@ -894,8 +938,10 @@ export class RunFlow {
     ui.damageVignette(0);
     world.reset();
     world.setBarrier(null);
+    world.setNight?.(def.second ? 1 : 0);
     for (let i = 0; i < 5; i++) {
-      world.setIsletBloom(i, i < islet || (islet === 0 && i === 0 && def.startLit) ? 1 : 0);
+      // In the second journey every place is healed already.
+      world.setIsletBloom(i, def.second || i < islet || (islet === 0 && i === 0 && def.startLit) ? 1 : 0);
     }
     this.startAwake = def.startLit || islet > 0;
     this.startGateWait = islet === 0 && game.rule?.startGateOpen !== undefined && !game.rule.startGateOpen(game);
@@ -921,7 +967,7 @@ export class RunFlow {
 
     const wantsOpening =
       def.story.opening.length > 0 &&
-      !save.storySeen.includes(`${def.id}:opening`) &&
+      !save.storySeen.includes(storyKey(def, 'opening')) &&
       (this.deps.forceStory || (!this.autopilot && !wantTutorial && islet === 0));
 
     if (islet === 0) {
@@ -967,7 +1013,7 @@ export class RunFlow {
     const card: StoryCard = { speaker: '', portrait: null, lines: def.story.opening };
     const done = (): void => {
       if (this.gen !== gen || this.game !== game) return;
-      markStorySeen(this.deps.save, `${def.id}:opening`);
+      markStorySeen(this.deps.save, storyKey(def, 'opening'));
       ui.showHud(true);
       after();
     };
@@ -1202,7 +1248,8 @@ export class RunFlow {
     this.endingStoryDone = true;
     this.growBonds(won);
     if (won) {
-      recordBest(save, Math.round(this.runRealTime), this.stageId);
+      if (this.stageDef.second) recordSecond(save, Math.round(this.runRealTime), this.stageId);
+      else recordBest(save, Math.round(this.runRealTime), this.stageId);
       this.feats?.onWin(this.team, this.stageId);
       writeSave(save);
       world.setBarrier(null);
@@ -1210,7 +1257,7 @@ export class RunFlow {
       audio.play('arenaClear', { gain: 0.7 });
       this.keepFriend(game);
       ui.banner(this.stageDef.text.victoryTitle, this.stageDef.text.victorySub, 'victory');
-      const key = `${this.stageDef.id}:freed`;
+      const key = storyKey(this.stageDef, 'freed');
       const showStory =
         this.stageDef.story.freed.length > 0 &&
         !save.storySeen.includes(key) &&
@@ -1264,7 +1311,7 @@ export class RunFlow {
       /* a story card must never block the summary */
     }
     if (this.gen !== gen || this.game !== game) return;
-    markStorySeen(this.deps.save, `${def.id}:freed`);
+    markStorySeen(this.deps.save, storyKey(def, 'freed'));
     this.endingStoryDone = true;
     if (def.id === 'archive' && (game.boss as ReaderBoss).book01 < 1) this.shutBook(game);
   }
@@ -1370,6 +1417,7 @@ export class RunFlow {
     this.awardBadges(false);
     const summary: RunSummary = {
       stage: this.stageId,
+      second: this.stageDef.second,
       nextStage,
       won,
       seconds,
@@ -1392,7 +1440,7 @@ export class RunFlow {
       let team = this.team.slice();
       // Each place favours another element, so the team is asked for again.
       if (!this.autopilot) {
-        const picked = await this.chooseTeam(nextStage);
+        const picked = await this.chooseTeam({ stage: nextStage, second: false });
         if (picked === undefined || this.gen !== gen) return;
         if (!picked) {
           this.enterTitle();
@@ -1408,7 +1456,10 @@ export class RunFlow {
       return;
     }
     // A new unlock is offered right away instead of hiding behind the title screen.
-    const team = home && !this.autopilot ? await this.chooseTeam(this.stageId) : this.team.slice();
+    const team =
+      home && !this.autopilot
+        ? await this.chooseTeam({ stage: this.stageId, second: !!this.stageDef.second })
+        : this.team.slice();
     if (team === undefined || this.gen !== gen) return;
     if (team) this.startRun({ islet: 0, team });
     else this.enterTitle();
@@ -1787,6 +1838,7 @@ export class RunFlow {
 
   /** Raises the islet bloom as enemies are beaten or tamed; the clear sends the full wave. */
   private updateBloomProgress(game: Game): void {
+    if (this.stageDef.second) return;
     if (this.startGateWait && game.rule?.startGateOpen?.(game)) {
       this.startGateWait = false;
       if (!this.startAwake) {
@@ -2471,7 +2523,9 @@ export class RunFlow {
       } else if (this.outcomeWon && game.boss) {
         const b = game.boss;
         const s =
-          this.stageDef.id === 'meadow' || releasedNextStage(this.stageDef) !== null ? this.stairPoint(game) : b;
+          (this.stageDef.id === 'meadow' && !this.stageDef.second) || releasedNextStage(this.stageDef) !== null
+            ? this.stairPoint(game)
+            : b;
         const cx = b.x + (s.x - b.x) * 0.45;
         const cz = b.z + (s.z - b.z) * 0.45;
         this.camTarget.set(cx, this.deps.world.heightAt(b.x, b.z) + 2.4, cz);
@@ -2538,11 +2592,16 @@ export class RunFlow {
   }
 }
 
+/** The stories of the second journey are told once of their own. */
+function storyKey(def: StageDef, part: 'opening' | 'freed'): string {
+  return `${def.second ? 'second-' : ''}${def.id}:${part}`;
+}
+
 function ruleHintSteps(rule: StageRule | null): readonly { text: string; done: boolean }[] | null {
   if (!rule || !('hintSteps' in rule)) return null;
   const fn = rule.hintSteps;
   if (typeof fn !== 'function') return null;
-  return (fn as () => readonly { text: string; done: boolean }[])();
+  return (fn as () => readonly { text: string; done: boolean }[]).call(rule);
 }
 
 function echoSpotOf(def: StageDef): { x: number; z: number } | null {

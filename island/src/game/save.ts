@@ -17,6 +17,8 @@ export interface SaveData {
   tutorialDone: boolean;
   settings: Settings;
   stages: Partial<Record<StageId, StageProgress>>;
+  /** The same for the second journey. */
+  second: Partial<Record<StageId, StageProgress>>;
   combos: string[];
   storySeen: string[];
   lastStage: StageId;
@@ -36,6 +38,7 @@ interface LegacySave {
 
 interface StagesSave {
   stages: Partial<Record<StageId, StageProgress>>;
+  second: Partial<Record<StageId, StageProgress>>;
   tamed: WildId[];
   combos: string[];
   storySeen: string[];
@@ -146,6 +149,7 @@ export function defaultSave(): SaveData {
     tutorialDone: false,
     settings: defaultSettings(),
     stages: {},
+    second: {},
     combos: [],
     storySeen: [],
     lastStage: 'meadow',
@@ -239,6 +243,7 @@ function loadLegacy(st: Storage, fallback: SaveData): { save: LegacySave; valid:
 function loadStages(st: Storage): { save: StagesSave; teamRaw: unknown } {
   const defaults: StagesSave = {
     stages: {},
+    second: {},
     tamed: [],
     combos: [],
     storySeen: [],
@@ -258,6 +263,7 @@ function loadStages(st: Storage): { save: StagesSave; teamRaw: unknown } {
     return {
       save: {
         stages: parseStages(parsed.stages),
+        second: parseStages(parsed.second),
         tamed,
         combos: uniqueStrings(parsed.combos),
         storySeen: uniqueStrings(parsed.storySeen),
@@ -292,6 +298,7 @@ export function loadSave(): SaveData {
     tutorialDone: legacy.save.tutorialDone,
     settings: legacy.save.settings,
     stages: stages.save.stages,
+    second: stages.save.second,
     combos: stages.save.combos,
     storySeen: stages.save.storySeen,
     lastStage: stages.save.lastStage,
@@ -334,6 +341,7 @@ function writeLegacy(st: Storage, data: SaveData): void {
 function writeStages(st: Storage, data: SaveData): void {
   const payload: StagesSave = {
     stages: parseStages(data.stages),
+    second: parseStages(data.second),
     tamed: Array.from(new Set(data.tamed.filter((id) => isSecondKeyWildId(id)))),
     combos: uniqueStrings(data.combos),
     storySeen: uniqueStrings(data.storySeen),
@@ -384,6 +392,14 @@ export function recordBest(data: SaveData, seconds: number, stage: StageId = 'me
   if (stage === 'meadow' && (improved || data.bestSeconds === null)) {
     data.bestSeconds = bestSeconds;
   }
+  writeSave(data);
+  return improved;
+}
+
+export function recordSecond(data: SaveData, seconds: number, stage: StageId): boolean {
+  const best = data.second[stage]?.bestSeconds ?? null;
+  const improved = Number.isFinite(seconds) && seconds > 0 && (best === null || seconds < best);
+  data.second = { ...data.second, [stage]: { cleared: true, bestSeconds: improved ? seconds : best } };
   writeSave(data);
   return improved;
 }

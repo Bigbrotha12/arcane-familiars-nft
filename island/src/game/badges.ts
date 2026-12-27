@@ -37,6 +37,7 @@ export interface BadgeSource {
   tamed: readonly string[];
   combos: readonly string[];
   stages: Partial<Record<StageId, { cleared: boolean; bestSeconds: number | null }>>;
+  second: Partial<Record<StageId, { cleared: boolean }>>;
   bestSeconds: number | null;
   bonds: Partial<Record<PlayableId, { xp: number }>>;
   feats: Feats;
@@ -55,6 +56,8 @@ export interface BadgeDef {
   title?: string;
   /** A picture for the team card. */
   picture?: StageId;
+  /** The picture of the same place as the second journey shows it. */
+  secondPicture?: StageId;
 }
 
 export const SPELL_ELEMENTS = ['fire', 'water', 'light', 'wind', 'earth'] as const;
@@ -389,6 +392,19 @@ export const BADGES: readonly BadgeDef[] = [
     goal: SPELL_ELEMENTS.length,
     have: (s) => SPELL_ELEMENTS.filter((el) => s.feats.done.includes(`spell:${el}`)).length,
     title: 'Spellbinder',
+  },
+  // Visit links store the place in this list, so new badges go to the end.
+  {
+    id: 'second-meadow',
+    name: 'The Night Gardener',
+    text: 'Second Journey: free the Meadow Guardian at midnight',
+    icon: 'boonLongDusk',
+    group: 'journey',
+    rank: 3,
+    goal: 1,
+    have: (s) => (s.second.meadow?.cleared ? 1 : 0),
+    title: 'Night Gardener',
+    secondPicture: 'meadow',
   },
 ];
 

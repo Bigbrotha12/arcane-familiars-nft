@@ -1,5 +1,7 @@
 import { BADGES, bestBadges } from '../game/badges.ts';
 import { CARD_PICTURES, cardName, titleText, type CardPicture, type TeamCard } from '../game/team-card.ts';
+import { STAGE_IDS } from '../game/save.ts';
+import { secondStage } from '../game/stages/index.ts';
 import { PLAYABLES, elementInfo } from './data.ts';
 import { formatTime } from './format.ts';
 import { icon } from './icons.ts';
@@ -15,7 +17,9 @@ const DISPLAY = "'Fredoka', 'Trebuchet MS', sans-serif";
 const BODY = "'DM Sans', 'Trebuchet MS', sans-serif";
 
 export function pictureName(id: CardPicture): string {
-  return id === 'sky' ? 'Open Sky' : stageDisplayName(id);
+  if (id === 'sky') return 'Open Sky';
+  const second = STAGE_IDS.find((stage) => id === `second-${stage}`);
+  return second ? (secondStage(second)?.name ?? stageDisplayName(second)) : stageDisplayName(id);
 }
 
 const images = new Map<string, Promise<HTMLImageElement | null>>();

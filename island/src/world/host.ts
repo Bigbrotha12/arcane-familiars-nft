@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { WorldLight, WorldView } from '../core/contracts.ts';
+import type { BlightView, WorldLight, WorldView } from '../core/contracts.ts';
 import { worldAtmosphere } from './atmosphere.ts';
 
 export interface WorldHost extends WorldView {
@@ -107,6 +107,12 @@ export function createWorldHost(scene: THREE.Scene, initial: WorldView): WorldHo
     },
     setDawn(amount: number): void {
       current.setDawn?.(amount);
+    },
+    setBlight(field: BlightView | null): void {
+      current.setBlight?.(field);
+    },
+    setNight(amount: number): void {
+      current.setNight?.(amount);
     },
     update(dt: number, focus: THREE.Vector3): void {
       current.update(dt, focus);

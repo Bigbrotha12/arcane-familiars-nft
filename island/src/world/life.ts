@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ISLET_DEFS } from './layout.ts';
-import { WORLD_UNIFORMS, bloomFunctions, bloomUniformDecl, glslNoise } from './toon.ts';
+import { BLIGHT_UNIFORMS, WORLD_UNIFORMS, bloomFunctions, bloomUniformDecl, glslNoise } from './toon.ts';
 import { mulberry32 } from './noise.ts';
 
 export interface LifeView {
@@ -56,6 +56,7 @@ export function createLife(quality: 'high' | 'low'): LifeView {
       uCenter: WORLD_UNIFORMS.uCenter,
       uIsletRadius: WORLD_UNIFORMS.uIsletRadius,
       uBloom: WORLD_UNIFORMS.uBloom,
+      ...BLIGHT_UNIFORMS,
     },
     vertexShader: /* glsl */ `
       ${bloomUniformDecl}
@@ -162,6 +163,7 @@ export function createLife(quality: 'high' | 'low'): LifeView {
       uCenter: WORLD_UNIFORMS.uCenter,
       uIsletRadius: WORLD_UNIFORMS.uIsletRadius,
       uBloom: WORLD_UNIFORMS.uBloom,
+      ...BLIGHT_UNIFORMS,
     },
     vertexShader: /* glsl */ `
       ${bloomUniformDecl}
@@ -258,6 +260,7 @@ export function createLife(quality: 'high' | 'low'): LifeView {
       uCenter: WORLD_UNIFORMS.uCenter,
       uIsletRadius: WORLD_UNIFORMS.uIsletRadius,
       uBloom: WORLD_UNIFORMS.uBloom,
+      ...BLIGHT_UNIFORMS,
       uFlyA: { value: new THREE.Color(0xfff08a) },
       uFlyB: { value: new THREE.Color(0xffb7e6) },
     },

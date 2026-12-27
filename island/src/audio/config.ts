@@ -116,6 +116,12 @@ export const SFX_NAMES: SfxName[] = [
   'guardianAnswer',
   'chargeUp',
   'chargeReady',
+  'firestorm',
+  'maelstrom',
+  'aurora',
+  'magmaBurst',
+  'crystalBloom',
+  'blightBurn',
 ];
 
 export const SFX_VARIANTS: Record<SfxName, number> = {
@@ -197,6 +203,12 @@ export const SFX_VARIANTS: Record<SfxName, number> = {
   guardianAnswer: 1,
   chargeUp: 1,
   chargeReady: 2,
+  firestorm: 2,
+  maelstrom: 2,
+  aurora: 2,
+  magmaBurst: 2,
+  crystalBloom: 2,
+  blightBurn: 2,
 };
 
 export const SFX_GAIN: Record<SfxName, number> = {
@@ -278,6 +290,12 @@ export const SFX_GAIN: Record<SfxName, number> = {
   guardianAnswer: 0.9,
   chargeUp: 0.42,
   chargeReady: 0.55,
+  firestorm: 0.82,
+  maelstrom: 0.8,
+  aurora: 0.74,
+  magmaBurst: 0.85,
+  crystalBloom: 0.78,
+  blightBurn: 0.6,
 };
 
 export interface DuckSpec {
@@ -299,6 +317,11 @@ export const BIG_HITS: Partial<Record<SfxName, DuckSpec>> = {
   solarFlare: { amount: 0.4, hold: 0.14, release: 0.45, intensity: 0.22 },
   heal: { amount: 0.08, hold: 0.04, release: 0.2, intensity: 0.02 },
   gale: { amount: 0.24, hold: 0.08, release: 0.32, intensity: 0.08 },
+  firestorm: { amount: 0.24, hold: 0.08, release: 0.32, intensity: 0.08 },
+  maelstrom: { amount: 0.24, hold: 0.08, release: 0.32, intensity: 0.08 },
+  aurora: { amount: 0.24, hold: 0.08, release: 0.32, intensity: 0.08 },
+  magmaBurst: { amount: 0.24, hold: 0.08, release: 0.32, intensity: 0.08 },
+  crystalBloom: { amount: 0.24, hold: 0.08, release: 0.32, intensity: 0.08 },
   bloom: { amount: 0.22, hold: 0.08, release: 0.3, intensity: 0.07 },
   tameSuccess: { amount: 0.2, hold: 0.08, release: 0.3, intensity: 0.06 },
   arenaClear: { amount: 0.3, hold: 0.12, release: 0.4, intensity: 0.1 },

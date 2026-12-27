@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { BACKDROP_ORDER } from './drawOrder.ts';
 import { NOISE_TEXTURE_UNIFORM } from './noiseTexture.ts';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { PALETTE, WORLD_UNIFORMS, bloomFunctions, bloomUniformDecl, glslNoise } from './toon.ts';
+import { PALETTE, BLIGHT_UNIFORMS, WORLD_UNIFORMS, bloomFunctions, bloomUniformDecl, glslNoise } from './toon.ts';
 import { mulberry32 } from './noise.ts';
 import { ISLET_DEFS } from './layout.ts';
 
@@ -39,6 +39,7 @@ export function createSky(quality: 'high' | 'low'): SkyView {
       uSunCore: { value: col(0xfff7dc) },
       uSunGlow: { value: col(0xffd9a0) },
       uTime: WORLD_UNIFORMS.uTime,
+      uNight: WORLD_UNIFORMS.uNight,
     },
     vertexShader: /* glsl */ `
       varying vec3 vDir;
@@ -57,6 +58,8 @@ export function createSky(quality: 'high' | 'low'): SkyView {
       uniform vec3 uSunDir;
       uniform vec3 uSunCore;
       uniform vec3 uSunGlow;
+      uniform float uTime;
+      uniform float uNight;
       varying vec3 vDir;
       ${glslNoise}
       void main() {
@@ -78,6 +81,19 @@ export function createSky(quality: 'high' | 'low'): SkyView {
         c = mix(c, uSunCore, disc);
         if (h < 0.0) {
           c = mix(uHorizon, uLow, smoothstep(0.0, -0.46, h));
+        }
+        if (uNight > 0.0) {
+          vec3 dark = mix(vec3(0.075, 0.095, 0.3), vec3(0.012, 0.018, 0.09), smoothstep(-0.1, 0.6, h));
+          dark = mix(dark, vec3(0.03, 0.04, 0.17), smoothstep(0.0, -0.4, h));
+          vec2 sg = vec2(az * 26.0, h * 34.0);
+          vec2 sid = floor(sg);
+          float pick = hash21(sid);
+          vec2 at = vec2(0.3) + 0.4 * vec2(hash21(sid + 3.1), hash21(sid + 7.7));
+          float star = (1.0 - smoothstep(0.02, 0.09, length(fract(sg) - at))) * step(0.8, pick);
+          dark += vec3(0.8, 0.86, 1.0) * star * (0.6 + 0.4 * sin(uTime * (1.0 + pick * 2.0) + pick * 60.0));
+          dark += vec3(0.24, 0.3, 0.52) * (pow(sd, 30.0) * 0.5 + pow(sd, 260.0) * 0.8);
+          dark = mix(dark, vec3(0.93, 0.95, 1.0), disc);
+          c = mix(c, dark, uNight);
         }
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
@@ -107,6 +123,7 @@ export function createSky(quality: 'high' | 'low'): SkyView {
       uShade: { value: col(PALETTE.cloudShade) },
       uPeach: { value: col(0xffd9c2) },
       uLow: { value: col(0xb9c4f5) },
+      uNight: WORLD_UNIFORMS.uNight,
     },
     vertexShader: /* glsl */ `
       uniform float uTime;
@@ -141,6 +158,7 @@ export function createSky(quality: 'high' | 'low'): SkyView {
       uniform vec3 uShade;
       uniform vec3 uPeach;
       uniform vec3 uLow;
+      uniform float uNight;
       varying vec2 vLocal;
       varying float vSeed;
       varying float vLayer;
@@ -169,6 +187,7 @@ export function createSky(quality: 'high' | 'low'): SkyView {
         alpha *= 0.86 * mix(1.0, 0.55, farF);
         float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
         if (lum > 0.66) c *= 0.66 / lum;
+        c = mix(c, c * vec3(0.13, 0.17, 0.4), uNight);
         gl_FragColor = vec4(c, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -317,6 +336,7 @@ export function createSky(quality: 'high' | 'low'): SkyView {
       uCenter: WORLD_UNIFORMS.uCenter,
       uIsletRadius: WORLD_UNIFORMS.uIsletRadius,
       uBloom: WORLD_UNIFORMS.uBloom,
+      ...BLIGHT_UNIFORMS,
       uSporeA: { value: col(0xff6fc4) },
       uSporeB: { value: col(0xd8b8ff) },
     },

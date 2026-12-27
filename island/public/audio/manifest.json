@@ -609,6 +609,48 @@
         "sfx/chargeReady_2.ogg"
       ],
       "loop": false
+    },
+    "firestorm": {
+      "files": [
+        "sfx/firestorm_1.ogg",
+        "sfx/firestorm_2.ogg"
+      ],
+      "loop": false
+    },
+    "maelstrom": {
+      "files": [
+        "sfx/maelstrom_1.ogg",
+        "sfx/maelstrom_2.ogg"
+      ],
+      "loop": false
+    },
+    "aurora": {
+      "files": [
+        "sfx/aurora_1.ogg",
+        "sfx/aurora_2.ogg"
+      ],
+      "loop": false
+    },
+    "magmaBurst": {
+      "files": [
+        "sfx/magmaBurst_1.ogg",
+        "sfx/magmaBurst_2.ogg"
+      ],
+      "loop": false
+    },
+    "crystalBloom": {
+      "files": [
+        "sfx/crystalBloom_1.ogg",
+        "sfx/crystalBloom_2.ogg"
+      ],
+      "loop": false
+    },
+    "blightBurn": {
+      "files": [
+        "sfx/blightBurn_1.ogg",
+        "sfx/blightBurn_2.ogg"
+      ],
+      "loop": false
     }
   },
   "ambient": {

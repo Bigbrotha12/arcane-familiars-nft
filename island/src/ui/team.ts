@@ -91,6 +91,8 @@ export class TeamSelectScreen {
   private onBond: ((id: PlayableId, bond: Bond) => void) | null = null;
   /** The panel shows the bond instead of the abilities. */
   private bondOpen = false;
+  /** Familiars below this bond level can be looked at, but not picked. */
+  private minLevel = 1;
 
   constructor() {
     let index = 0;
@@ -160,7 +162,7 @@ export class TeamSelectScreen {
         // With a finger there is no hover: the first tap only shows the card.
         const acts = this.keyMode !== 'touch' || this.shownAtPress === id;
         this.shownAtPress = id;
-        if (acts && isUnlocked(id, this.unlocked)) this.toggle(id);
+        if (acts && this.canPick(id)) this.toggle(id);
         else this.focusKeyEl(id);
       });
     }
@@ -208,6 +210,7 @@ export class TeamSelectScreen {
     unlockedStages?: readonly StageId[];
     bonds?: Bonds;
     onBond?: (id: PlayableId, bond: Bond) => void;
+    minLevel?: number;
   }): Promise<PlayableId[] | null> {
     if (this.resolve) this.cancel();
     window.clearTimeout(this.hideTimer);
@@ -222,18 +225,21 @@ export class TeamSelectScreen {
     this.gridEl.style.setProperty('--groups', String(groups));
     this.gridEl.classList.toggle('is-columns', groups > 3);
     this.gridEl.scrollTop = 0;
-    this.showAffinity(options.stage ?? null);
     this.bonds = { ...options.bonds };
     this.onBond = options.onBond ?? null;
+    this.minLevel = options.minLevel ?? 1;
+    this.showAffinity(options.stage ?? null);
     this.bondOpen = false;
     this.focusKey = FOCUS_BACK;
-    this.selection = makeSelection(options.team ?? [], this.unlocked);
+    this.selection = makeSelection(
+      (options.team ?? []).filter((id) => this.canPick(id)),
+      this.unlocked
+    );
     this.layer.hidden = false;
     this.layer.classList.remove('is-leaving');
     void this.layer.offsetWidth;
     this.layer.classList.add('is-open');
-    this.detailId =
-      teamIds(this.selection)[0] ?? this.visible.find((id) => isUnlocked(id, this.unlocked)) ?? this.visible[0]!;
+    this.detailId = teamIds(this.selection)[0] ?? this.visible.find((id) => this.canPick(id)) ?? this.visible[0]!;
     this.applySelection(false);
     const startKey = canStart(this.selection) ? FOCUS_START : this.detailId;
     this.focusKey = startKey;
@@ -299,7 +305,12 @@ export class TeamSelectScreen {
     });
   }
 
+  private canPick(id: PlayableId): boolean {
+    return isUnlocked(id, this.unlocked) && bondProgress(bondOf(this.bonds, id).xp).level >= this.minLevel;
+  }
+
   private toggle(id: PlayableId): void {
+    if (!this.canPick(id)) return;
     this.selection = toggleFamiliar(this.selection, id, this.unlocked);
     this.applySelection(true);
     this.focusKeyEl(id);
@@ -313,6 +324,8 @@ export class TeamSelectScreen {
       stage && rule
         ? `<span class="crew-where">In ${stageDisplayName(stage)}:</span> <b class="is-strong">${elementInfo(rule.strong).label}<span> hits harder</span> ▲</b> <b class="is-soft">${elementInfo(rule.soft).label}<span> hits softer</span> ▼</b>`
         : 'Pick three different familiars for this run';
+    if (this.minLevel > 1)
+      sub.insertAdjacentHTML('afterbegin', `<b class="crew-gate">Bond level ${this.minLevel} and up</b> `);
     sub.classList.toggle('has-rule', rule !== null);
     for (const [id, card] of this.cards) {
       const hit = affinityOf(stage, PLAYABLES[id].element);
@@ -472,7 +485,7 @@ export class TeamSelectScreen {
     }
     const id = this.focusKey as PlayableId;
     if (!this.cards.has(id)) return;
-    if (!isUnlocked(id, this.unlocked)) {
+    if (!this.canPick(id)) {
       const el = this.cards.get(id);
       el?.animate(
         [
@@ -489,7 +502,7 @@ export class TeamSelectScreen {
   }
 
   private assignToSlot(id: PlayableId, slot: number): void {
-    if (!this.cards.has(id) || !isUnlocked(id, this.unlocked)) return;
+    if (!this.cards.has(id) || !this.canPick(id)) return;
     this.selection = assignSlot(this.selection, id, slot, this.unlocked);
     this.applySelection(true);
     this.focusKeyEl(id);
@@ -526,6 +539,7 @@ export class TeamSelectScreen {
       <span class="crew-lock" aria-hidden="true">${icon('lock')}</span>
       <span class="crew-badge" aria-hidden="true"></span>
       <span class="crew-points" aria-hidden="true" hidden></span>
+      <span class="crew-needs" aria-hidden="true" hidden></span>
     </button>`;
   }
 
@@ -679,6 +693,10 @@ export class TeamSelectScreen {
   private actionMarkup(id: PlayableId, unlocked: boolean): string {
     const line = (html: string) => `<p class="crew-action" data-testid="team-detail-action">${html}</p>`;
     if (!unlocked) return line(`${icon('lock')}<span>Locked until you bring it home</span>`);
+    if (!this.canPick(id))
+      return line(
+        `${icon('heart')}<span data-testid="team-needs-level">Needs bond level ${this.minLevel}. Runs together raise it</span>`
+      );
     const slot = slotOf(this.selection, id);
     const next = nextSlot(this.selection);
     const leaving = slot < 0 ? this.selection.slots[next] : null;
@@ -704,19 +722,26 @@ export class TeamSelectScreen {
       this.showPoints(id);
       const bond = bondOf(this.bonds, id);
       const left = pointsLeft(bond);
+      const early = unlocked && !this.canPick(id);
+      const needs = btn.querySelector('.crew-needs') as HTMLElement;
+      needs.hidden = !early;
+      needs.innerHTML = `<span class="long">Needs level ${this.minLevel}</span><span class="short">Level ${this.minLevel}</span>`;
+      btn.classList.toggle('is-early', early);
       btn.classList.toggle('is-locked', !unlocked);
       btn.classList.toggle('is-selected', unlocked && slot >= 0);
       btn.setAttribute('aria-pressed', String(unlocked && slot >= 0));
-      btn.setAttribute('aria-disabled', String(!unlocked));
+      btn.setAttribute('aria-disabled', String(!unlocked || early));
       const badge = btn.querySelector('.crew-badge') as HTMLElement;
       badge.textContent = slot >= 0 && unlocked ? String(slot + 1) : '';
       const label = !unlocked
         ? `${h.name}, locked. ${this.unlockSteps(id)
             .map(([, text]) => text)
             .join(' ')}`
-        : slot >= 0
-          ? `${h.name}, in team slot ${slot + 1}. ${elementInfo(h.element).label} ${h.role}, ${h.hp} HP. Attack: ${attackText(h.id, bond)} Abilities: ${h.q.name}, ${h.e.name}. ${this.keyMode === 'touch' ? 'Tap to see it, tap again to remove.' : 'Press Enter to remove.'}`
-          : `${h.name}, ${elementInfo(h.element).label} ${h.role}, ${h.hp} HP, speed ${h.speed.toFixed(1)}. Attack: ${attackText(h.id, bond)} Abilities: ${h.q.name}: ${h.q.desc} ${h.e.name}: ${h.e.desc}. ${this.keyMode === 'touch' ? 'Tap to see it, tap again to add to team.' : 'Press Enter to add to team.'}`;
+        : early
+          ? `${h.name}, ${elementInfo(h.element).label} ${h.role}. Needs bond level ${this.minLevel}.`
+          : slot >= 0
+            ? `${h.name}, in team slot ${slot + 1}. ${elementInfo(h.element).label} ${h.role}, ${h.hp} HP. Attack: ${attackText(h.id, bond)} Abilities: ${h.q.name}, ${h.e.name}. ${this.keyMode === 'touch' ? 'Tap to see it, tap again to remove.' : 'Press Enter to remove.'}`
+            : `${h.name}, ${elementInfo(h.element).label} ${h.role}, ${h.hp} HP, speed ${h.speed.toFixed(1)}. Attack: ${attackText(h.id, bond)} Abilities: ${h.q.name}: ${h.q.desc} ${h.e.name}: ${h.e.desc}. ${this.keyMode === 'touch' ? 'Tap to see it, tap again to add to team.' : 'Press Enter to add to team.'}`;
       btn.setAttribute(
         'aria-label',
         label +

@@ -1,3 +1,25 @@
+import {
+  SHAPE_STAR,
+  SHAPE_DROP,
+  SHAPE_SHARD,
+  SHAPE_CRESCENT,
+  SHAPE_RING,
+  SHAPE_LEAF,
+  SHAPE_PETAL,
+  SHAPE_RAY,
+  SHAPE_HEART,
+  SHAPE_ROCK,
+  SHAPE_PLUS,
+  SHAPE_ROUND_FLAME,
+  SHAPE_SOFT_PUFF,
+  SHAPE_FLAKE,
+  SHAPE_CHUNK,
+  SHAPE_MOTH,
+  SHAPE_BRIAR,
+  SHAPE_CLAW,
+  SHAPE_PAGE,
+} from './shapes.ts';
+import { comboBurst, isComboBurst } from './combos.ts';
 import * as THREE from 'three';
 import type { Element, VfxName, VfxOptions } from '../core/contracts.ts';
 import { ELEMENT_COLOR } from '../core/contracts.ts';
@@ -25,32 +47,12 @@ function hdr(c: RGB, k: number): RGB {
   return scaleRGB(c, k * 0.56);
 }
 
-interface Ctx {
+export interface Ctx {
   particles: Particles;
   slashes: SlashPool;
   decals: GroundDecals;
   ribbons: Ribbons;
 }
-
-const SHAPE_STAR = 1;
-const SHAPE_DROP = 2;
-const SHAPE_SHARD = 3;
-const SHAPE_CRESCENT = 5;
-const SHAPE_RING = 6;
-const SHAPE_LEAF = 7;
-const SHAPE_PETAL = 8;
-const SHAPE_RAY = 9;
-const SHAPE_HEART = 10;
-const SHAPE_ROCK = 11;
-const SHAPE_PLUS = 13;
-const SHAPE_ROUND_FLAME = 14;
-const SHAPE_SOFT_PUFF = 15;
-const SHAPE_FLAKE = 16;
-const SHAPE_CHUNK = 17;
-const SHAPE_MOTH = 18;
-const SHAPE_BRIAR = 19;
-const SHAPE_CLAW = 20;
-const SHAPE_PAGE = 21;
 
 const INK_GLEAM = rgb(0x7fb2e0);
 const INK_BLUE = rgb(0x1b3560);
@@ -345,6 +347,10 @@ export class Effects {
     const scale = opt.scale ?? 1;
     const dir = opt.dir ?? 0;
 
+    if (isComboBurst(name)) {
+      comboBurst(this.c, name, x, y, z, (opt.radius ?? 4) * scale);
+      return;
+    }
     switch (name) {
       case 'slash':
         this.slash(x, y, z, dir, (opt.radius ?? 2.3) * scale, opt.color, opt.duration);

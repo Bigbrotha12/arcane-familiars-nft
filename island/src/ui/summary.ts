@@ -2,6 +2,7 @@ import type { BondGain, Boon, PlayableId, RunSummary, StageId, WildId } from '..
 import { badgeDef, type BadgeDef } from '../game/badges.ts';
 import { bondLevel, bondProgress, bondTitle, gainedChoice, gainedPoint } from '../game/bond.ts';
 import { PLAYABLES, STARTER_ORDER, WILDS, elementInfo } from './data.ts';
+import { secondStage } from '../game/stages/index.ts';
 import { stageDisplayName, stageSummaryCopy } from './stage-meta.ts';
 import { clearChildren } from './dom.ts';
 import { createPadListener } from './gamepad.ts';
@@ -150,13 +151,13 @@ export class SummaryScreen {
     this.layer.classList.toggle('is-won', summary.won);
     this.layer.classList.toggle('is-lost', !summary.won);
     const stage: StageId = summary.stage ?? 'meadow';
-    const copy = stageSummaryCopy(stage);
+    const copy = stageSummaryCopy(summary.second ? `second-${stage}` : stage);
     this.kickerEl.textContent = summary.won ? copy.kickerWon : copy.kickerLost;
     this.headingEl.textContent = summary.won ? 'Victory!' : 'Brave Try!';
     this.storyEl.textContent = summary.won ? copy.storyWon : copy.storyLost;
     if (copy.moreSoon !== null) this.moreEl.textContent = copy.moreSoon;
     this.moreEl.hidden = !(summary.won && summary.nextStage === null && copy.moreSoon !== null);
-    this.sealText.textContent = stageDisplayName(stage);
+    this.sealText.textContent = (summary.second && secondStage(stage)?.name) || stageDisplayName(stage);
     const sealEmblem = emblemMarkup(copy.emblem);
     if (this.sealRing.dataset.stage !== stage) {
       this.sealRing.dataset.stage = stage;

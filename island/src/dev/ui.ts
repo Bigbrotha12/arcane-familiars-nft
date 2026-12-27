@@ -383,6 +383,7 @@ if (screen === 'gate') {
     team: initial,
     stage: (params.get('stage') ?? undefined) as StageId | undefined,
     bonds: parseBondParam(params.get('bonds')),
+    minLevel: params.has('minLevel') ? Number(params.get('minLevel')) : undefined,
     onBond: (id, bond) => {
       w.__bonds = { ...(w.__bonds as Bonds | undefined), [id]: bond };
     },
@@ -605,7 +606,18 @@ if (screen === 'gate') {
   }
   if (params.get('ending') === '1') ui.setEndingReplay(() => ui.showEnding());
   w.__mapCards = cards;
-  ui.showStageMap(cards, cur).then((res) => {
+  const ready = Number(params.get('ready') ?? 3);
+  const night: StageCard = {
+    ...cards[0]!,
+    name: 'Meadow at Midnight',
+    unlocked: ready >= 3,
+    bestSeconds: null,
+    found: [],
+    wilds: [],
+    lockText: ready >= 3 ? undefined : `Needs 3 familiars at bond level 5. You have ${ready}`,
+  };
+  const second = params.has('second') ? { stages: [night], shown: params.get('second') === '1' } : undefined;
+  ui.showStageMap(cards, cur, second).then((res) => {
     w.__mapResult = res;
   });
 }
