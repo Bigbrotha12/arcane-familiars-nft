@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import type { Blow, BlowLook } from '../game/charged-attacks.ts';
+import type { Blow, BlowLook } from '../game/blows.ts';
 import type { Game } from '../game/sim.ts';
 import { createChargedKitFx } from '../view/charged-kits.ts';
 
@@ -16,7 +16,7 @@ describe('what charged attacks throw', () => {
         const mesh = root.getObjectByName(`charged_${look}${part}`) as THREE.Mesh;
         return mesh.visible ? (mesh.geometry as THREE.InstancedBufferGeometry).instanceCount : 0;
       });
-    for (const look of ['boulder', 'moon', 'blade'] as const) {
+    for (const look of ['boulder', 'moon', 'blade', 'drop'] as const) {
       expect(drawn(look), look).toEqual([0, 0]);
       blows.push({ look, element: 'earth', t: 0.2, dur: 0.5, x: 1, z: 2, y: 1, size: 1 } as Blow);
       fx.sync(game, 1);

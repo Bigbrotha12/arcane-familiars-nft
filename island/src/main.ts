@@ -600,7 +600,7 @@ function syncGameViews(game: RunFlow['game'], realDt: number, alpha: number): vo
       const hx = activeHero.prevX + (activeHero.x - activeHero.prevX) * alpha;
       const hz = activeHero.prevZ + (activeHero.z - activeHero.prevZ) * alpha;
       // While charging, the ring closes in on the familiar.
-      const def = PLAYABLES[activeHero.id].charged;
+      const def = activeHero.chargedAttack;
       const left = activeHero.charging ? 1 - Math.min(1, activeHero.chargeT / def.time) : 0;
       const beat = activeHero.charged ? 0.12 : 0.04;
       const scale =

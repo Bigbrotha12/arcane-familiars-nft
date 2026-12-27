@@ -1,6 +1,6 @@
 import type { BondGain, Boon, PlayableId, RunSummary, StageId, WildId } from '../core/contracts.ts';
 import { badgeDef, type BadgeDef } from '../game/badges.ts';
-import { bondLevel, bondProgress, bondTitle, gainedPoint } from '../game/bond.ts';
+import { bondLevel, bondProgress, bondTitle, gainedChoice, gainedPoint } from '../game/bond.ts';
 import { PLAYABLES, STARTER_ORDER, WILDS, elementInfo } from './data.ts';
 import { stageDisplayName, stageSummaryCopy } from './stage-meta.ts';
 import { clearChildren } from './dom.ts';
@@ -289,7 +289,13 @@ export class SummaryScreen {
     const before = bondLevel(gain.from);
     const after = bondLevel(gain.to);
     const grew = after > before;
-    const reward = !grew ? '' : gainedPoint(gain) ? '1 point to place' : `New title: ${bondTitle(after)}`;
+    const reward = !grew
+      ? ''
+      : gainedPoint(gain)
+        ? '1 point to place'
+        : gainedChoice(gain)
+          ? 'New charged attack'
+          : `New title: ${bondTitle(after)}`;
     item.classList.add('has-bond');
     item.setAttribute('role', 'group');
     item.setAttribute(

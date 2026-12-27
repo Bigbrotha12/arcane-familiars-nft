@@ -495,6 +495,8 @@ export interface Bond {
   xp: number;
   /** Stat points the player has placed. */
   points: BondPoints;
+  /** It fights with the second of its charged attacks. */
+  second?: boolean;
 }
 /** A familiar that is not in here is at the start: level 1 without XP. */
 export type Bonds = Partial<Record<PlayableId, Bond>>;
@@ -605,7 +607,7 @@ export interface UiSystem {
   badgeEarned(id: string): void;
   /**
    * Pick three different familiars. Shown only when something is unlocked or a stat point has been earned.
-   * onBond fires with every stat point that moves. Resolves null when the player goes back to the title.
+   * onBond fires with every stat point that moves and every change of the charged attack. Resolves null when the player goes back to the title.
    */
   showTeamSelect(options: {
     unlocked: WildId[];

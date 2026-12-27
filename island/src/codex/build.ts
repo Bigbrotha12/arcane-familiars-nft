@@ -14,7 +14,7 @@ import { ELEMENTS, PLAYABLES, STAGE_WILD_ORDERS, type AbilityInfo } from '../ui/
 import { gemMarkup, icon } from '../ui/icons.ts';
 import { ABILITIES } from './abilities.ts';
 import { attackDps, attackPage, attackReach } from './attack.ts';
-import { chargedPage } from './charged.ts';
+import { chargedPages } from './charged.ts';
 import { comboPages } from './combos.ts';
 import { outlineHeight } from './heights.ts';
 import { PLACE_NOTES, foesPerIslet, guardianPage } from './places.ts';
@@ -80,7 +80,7 @@ function familiarPage(id: PlayableId, home: StageId | null, stages: readonly Sta
     },
     dodgeBack: dodgeRecharge(def.speed),
     attack: attackPage(def, info.attack),
-    charged: chargedPage(def),
+    charged: chargedPages(def),
     abilities: [abilityPage('K', def.qId, info.q), abilityPage('L', def.eId, info.e)],
     ally: home ? allyPage(id as WildId, allyRole(id as WildId)) : null,
     wild: home ? wildPage(id as WildId, stages, home) : null,
@@ -145,6 +145,7 @@ export function buildCodex(released: readonly StageId[] = RELEASED_STAGES): Code
     bond: {
       maxLevel: MAX_BOND_LEVEL,
       pointLevels: BOND.pointLevels,
+      choiceLevel: BOND.choiceLevel,
       pointValue: BOND.pointValue,
       titles: BOND.titles,
       winXp: BOND.winXp,

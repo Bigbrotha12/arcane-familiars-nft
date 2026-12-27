@@ -1,5 +1,5 @@
-import { clearBlows, updateBlows } from './charged-attacks.ts';
-import type { Blow } from './charged-attacks.ts';
+import { clearBlows, updateBlows } from './blows.ts';
+import type { Blow } from './blows.ts';
 import { Vector3 } from 'three';
 import { ELEMENT_COLOR } from '../core/contracts.ts';
 import type { Bonds, DeniedCounts } from '../core/contracts.ts';

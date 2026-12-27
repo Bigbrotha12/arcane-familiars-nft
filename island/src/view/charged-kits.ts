@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { BlowLook } from '../game/charged-attacks.ts';
+import type { BlowLook } from '../game/blows.ts';
 import type { Game } from '../game/sim.ts';
 import { FLOOR, FloorField, INK_LIGHT, SolidField } from '../vfx/archive.ts';
 import { bladeGeometry } from './archive-shapes.ts';
@@ -69,6 +69,16 @@ function moonGeometry(): THREE.BufferGeometry {
   );
 }
 
+/** A glossy ball of something wet; the light it is given colours all of it. */
+function dropGeometry(): THREE.BufferGeometry {
+  const deep = new THREE.Color(0x1c1a33);
+  return ball(
+    3,
+    (_x, y) => (y > 0 ? 1 + 0.18 * y * y : 1),
+    (_x, y) => ({ color: deep, shade: 1, glow: 0.72 + 0.2 * Math.max(0, -y) })
+  );
+}
+
 /** The ink line around a thing: the same shape a little larger, of which only the far side shows. */
 class Outline extends SolidField {
   constructor(name: string, geometry: THREE.BufferGeometry, side: THREE.Side) {
@@ -100,12 +110,15 @@ export function createChargedKitFx(
     boulder: new SolidField('charged_boulder', boulderGeometry(), 3),
     moon: new SolidField('charged_moon', moonGeometry(), 3),
     blade: new SolidField('charged_blade', bladeGeometry(), 3),
+    drop: new SolidField('charged_drop', dropGeometry(), 3),
   };
   const lines: typeof things = {
     boulder: new Outline('charged_boulder_line', boulderGeometry(), THREE.BackSide),
     moon: new Outline('charged_moon_line', moonGeometry(), THREE.BackSide),
     blade: new Outline('charged_blade_line', bladeGeometry(), THREE.DoubleSide),
+    drop: new Outline('charged_drop_line', dropGeometry(), THREE.BackSide),
   };
+  const tint = new THREE.Color();
   const pools = [floor, ...Object.values(things), ...Object.values(lines)];
   for (const p of pools) root.add(p.mesh);
   return {
@@ -124,6 +137,11 @@ export function createChargedKitFx(
         } else if (b.look === 'moon') {
           things.moon.add(b.x, y, b.z, size, time, 0.3, 0, 0, 0.75, 0.8, 1);
           lines.moon.add(b.x, y, b.z, size + 0.07, time, 0.3);
+        } else if (b.look === 'drop') {
+          const wobble = 1 + Math.sin(time * 14) * 0.07;
+          const c = b.tint === undefined ? light : tint.setHex(b.tint).toArray();
+          things.drop.add(b.x, y, b.z, size, 0, 0, 0, 0, c[0]!, c[1]!, c[2]!, 1, 1 / wobble, wobble, 1 / wobble);
+          lines.drop.add(b.x, y, b.z, size + 0.07, 0, 0, 0, 0, 0, 0, 0, 1, 1 / wobble, wobble, 1 / wobble);
         } else {
           things.blade.add(b.x, y, b.z, size, time * 24, 0, 0, 0, ...light);
           // Flat, so its line lies under it.

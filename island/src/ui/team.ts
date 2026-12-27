@@ -7,10 +7,14 @@ import {
   bondOf,
   bondProgress,
   bondTitle,
+  chooseCharged,
+  hasChoice,
   movePoint,
   pointBoost,
   pointsLeft,
 } from '../game/bond.ts';
+import { SECOND_CHARGED, chosenCharged } from '../game/second-charged.ts';
+import { HEROES } from '../game/tuning.ts';
 import { PLAYABLES, PLAYABLE_ORDER, attackText, elementInfo, visiblePlayableOrder } from './data.ts';
 import { createPadListener } from './gamepad.ts';
 import { emblemMarkup, gemMarkup, icon, type IconName } from './icons.ts';
@@ -46,6 +50,8 @@ const DIR_KEYS: Record<string, FocusDir | undefined> = {
 const FOCUS_BACK = 'back';
 const FOCUS_START = 'start';
 const FOCUS_BOND = 'bond';
+const FOCUS_FIRST = 'charged:1';
+const FOCUS_SECOND = 'charged:2';
 
 const STAT_ROWS: Record<BondStat, { name: string; icon: IconName; sign: '+' | '−'; text: string }> = {
   attack: { name: 'Attack', icon: 'sword', sign: '+', text: 'Basic attacks' },
@@ -380,7 +386,9 @@ export class TeamSelectScreen {
   /** What can be focused in the detail panel, as it lies on screen. */
   private panelRows(): string[][] {
     if (!isUnlocked(this.detailId, this.unlocked)) return [];
-    return this.bondOpen ? [[FOCUS_BOND], ...BOND_STATS.map((stat) => [`${stat}:-`, `${stat}:+`])] : [[FOCUS_BOND]];
+    if (!this.bondOpen) return [[FOCUS_BOND]];
+    const ways = hasChoice(bondOf(this.bonds, this.detailId)) ? [[FOCUS_FIRST, FOCUS_SECOND]] : [];
+    return [[FOCUS_BOND], ...ways, ...BOND_STATS.map((stat) => [`${stat}:-`, `${stat}:+`])];
   }
 
   /** Back closes the bond first when the focus is in it. */
@@ -394,7 +402,7 @@ export class TeamSelectScreen {
     this.bondOpen = open;
     this.renderDetail();
     this.detailEl.scrollTop = 0;
-    this.focusKeyEl(open ? `${BOND_STATS[0]}:+` : this.detailId);
+    this.focusKeyEl(open ? this.panelRows()[1]!.at(-1)! : this.detailId);
   }
 
   private usePanel(key: string): void {
@@ -404,8 +412,17 @@ export class TeamSelectScreen {
       this.detailEl.scrollTop = 0;
       return;
     }
-    const [stat, sign] = key.split(':') as [BondStat, string];
     const id = this.detailId;
+    if (key === FOCUS_FIRST || key === FOCUS_SECOND) {
+      const chosen = chooseCharged(bondOf(this.bonds, id), key === FOCUS_SECOND);
+      if (!chosen) return;
+      this.bonds[id] = chosen;
+      this.onBond?.(id, chosen);
+      this.renderDetail();
+      this.announceEl.textContent = `Charged attack: ${chosenCharged(id, chosen).name}.`;
+      return;
+    }
+    const [stat, sign] = key.split(':') as [BondStat, string];
     const bond = movePoint(bondOf(this.bonds, id), stat, sign === '+' ? 1 : -1);
     if (!bond) return;
     this.bonds[id] = bond;
@@ -552,7 +569,7 @@ export class TeamSelectScreen {
       : '';
     const body = unlocked
       ? `<ul class="crew-does">
-          ${line(icon('sword'), 'Attack', attackText(id))}
+          ${line(icon('sword'), 'Attack', attackText(id, bond))}
           ${line(icon(h.q.icon), h.q.name, h.q.desc)}
           ${line(icon(h.e.icon), h.e.name, h.e.desc)}
         </ul>`
@@ -571,7 +588,7 @@ export class TeamSelectScreen {
           </div>
         </div>${stats}</div>
         ${unlocked ? this.bondMarkup(bond) : ''}
-        ${showBond ? this.pointsMarkup(bond) : body}
+        ${showBond ? this.pointsMarkup(bond, id) : body}
         ${this.actionMarkup(id, unlocked)}
       </div>`;
     if (changed && this.resolve) {
@@ -607,7 +624,22 @@ export class TeamSelectScreen {
       </button>`;
   }
 
-  private pointsMarkup(bond: Bond): string {
+  private chargedMarkup(bond: Bond, id: PlayableId): string {
+    const ways = [HEROES[id].charged, SECOND_CHARGED[id]];
+    if (!hasChoice(bond))
+      return `<p class="crew-bond-note" data-testid="team-charged-later">At bond level ${BOND.choiceLevel} it learns another charged attack: <b>${ways[1]!.name}</b>.</p>`;
+    const cards = ways.map((way, i) => {
+      const on = (i === 1) === !!bond.second;
+      return `<button type="button" role="radio" tabindex="-1" class="crew-charge" data-focus="${i ? FOCUS_SECOND : FOCUS_FIRST}" data-testid="team-charged-${i + 1}"
+          aria-checked="${on}"><strong>${way.name}</strong><span>${way.desc}</span></button>`;
+    });
+    return `<div class="crew-charges" role="radiogroup" aria-label="Charged attack">
+        <p class="crew-bond-note"><b>Charged attack.</b> Pick one, change it any time.</p>
+        <div class="crew-charge-pair">${cards.join('')}</div>
+      </div>`;
+  }
+
+  private pointsMarkup(bond: Bond, id: PlayableId): string {
     const { level } = bondProgress(bond.xp);
     const left = pointsLeft(bond);
     const next = BOND.pointLevels.find((l) => l > level);
@@ -617,6 +649,7 @@ export class TeamSelectScreen {
         : next
           ? `<b>0 points left.</b> The next one comes at bond level ${next}.`
           : '<b>0 points left.</b> Move them any time.';
+    const charged = this.chargedMarkup(bond, id);
     const step = (stat: BondStat, sign: '-' | '+', off: boolean): string =>
       `<button type="button" tabindex="-1" class="crew-step" data-focus="${stat}:${sign}" data-testid="team-point-${stat}-${sign === '+' ? 'add' : 'take'}"
         aria-disabled="${off}" aria-label="${sign === '+' ? 'Add a point to' : 'Take a point from'} ${STAT_ROWS[stat].name}"><span>${sign === '+' ? '+' : '−'}</span></button>`;
@@ -629,7 +662,7 @@ export class TeamSelectScreen {
           <span class="crew-steps-pair">${step(stat, '-', n === 0)}<b data-testid="team-point-${stat}">${n}</b>${step(stat, '+', left === 0)}</span>
         </li>`;
     }).join('');
-    return `<div class="crew-bond-page"><p class="crew-bond-note" data-testid="team-points-left">${note}</p><ul class="crew-does crew-stat-rows">${rows}</ul></div>`;
+    return `<div class="crew-bond-page">${hasChoice(bond) ? charged : ''}<p class="crew-bond-note" data-testid="team-points-left">${note}</p><ul class="crew-does crew-stat-rows">${rows}</ul>${hasChoice(bond) ? '' : charged}</div>`;
   }
 
   private unlockSteps(id: PlayableId): [string, string][] {
@@ -682,8 +715,8 @@ export class TeamSelectScreen {
             .map(([, text]) => text)
             .join(' ')}`
         : slot >= 0
-          ? `${h.name}, in team slot ${slot + 1}. ${elementInfo(h.element).label} ${h.role}, ${h.hp} HP. Attack: ${attackText(h.id)} Abilities: ${h.q.name}, ${h.e.name}. ${this.keyMode === 'touch' ? 'Tap to see it, tap again to remove.' : 'Press Enter to remove.'}`
-          : `${h.name}, ${elementInfo(h.element).label} ${h.role}, ${h.hp} HP, speed ${h.speed.toFixed(1)}. Attack: ${attackText(h.id)} Abilities: ${h.q.name}: ${h.q.desc} ${h.e.name}: ${h.e.desc}. ${this.keyMode === 'touch' ? 'Tap to see it, tap again to add to team.' : 'Press Enter to add to team.'}`;
+          ? `${h.name}, in team slot ${slot + 1}. ${elementInfo(h.element).label} ${h.role}, ${h.hp} HP. Attack: ${attackText(h.id, bond)} Abilities: ${h.q.name}, ${h.e.name}. ${this.keyMode === 'touch' ? 'Tap to see it, tap again to remove.' : 'Press Enter to remove.'}`
+          : `${h.name}, ${elementInfo(h.element).label} ${h.role}, ${h.hp} HP, speed ${h.speed.toFixed(1)}. Attack: ${attackText(h.id, bond)} Abilities: ${h.q.name}: ${h.q.desc} ${h.e.name}: ${h.e.desc}. ${this.keyMode === 'touch' ? 'Tap to see it, tap again to add to team.' : 'Press Enter to add to team.'}`;
       btn.setAttribute(
         'aria-label',
         label +

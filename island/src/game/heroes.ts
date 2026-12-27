@@ -1,13 +1,14 @@
-import type { Bonds, PlayableId } from '../core/contracts.ts';
-import { bondOf, noPoints, pointBoost, pointGuard } from './bond.ts';
+import type { Bond, Bonds, PlayableId } from '../core/contracts.ts';
+import { noPoints, pointBoost, pointGuard } from './bond.ts';
 import type { AbilityId } from './tuning.ts';
 import type { Game } from './sim.ts';
+import { chosenCharged } from './second-charged.ts';
 import type { EnemyState, HeroState, InputFrame } from './entities.ts';
 import { makeAnim, setAnim } from './entities.ts';
 import { PLAYABLES, TUNING, HERO_ORDER, dodgeRecharge } from './tuning.ts';
 import { leaveAttack, nextAttackStep, strikeLanded, dropCharge } from './attack-chain.ts';
 import { chargeMayStart, hushCharge, releaseCharge, startCharge, updateCharge } from './charge.ts';
-import { updateChargedLeap } from './charged-attacks.ts';
+import { updateChargedLeap } from './blows.ts';
 import { angleDiff, damp, dist, elementBurst, yawFromDir } from './util.ts';
 import { damageEnemy, healHero, healTeam, reviveLongestDown, sfx, startWaver } from './combat.ts';
 import { ABILITY_DEFS, aimRange } from './abilities.ts';
@@ -26,8 +27,9 @@ import { frostHuddleActive, frostOnHeroSwap, frostSpeedMul } from './frost/kits.
 import { forestOnHeroSwap } from './forest/kits.ts';
 import { archiveOnHeroSwap, archiveSpeedMul } from './archive/kits.ts';
 
-export function createHeroState(index: number, id: PlayableId, points = noPoints()): HeroState {
+export function createHeroState(index: number, id: PlayableId, bond?: Bond): HeroState {
   const def = PLAYABLES[id];
+  const points = bond?.points ?? noPoints();
   const arcane = pointBoost(points.arcane);
   return {
     index,
@@ -104,6 +106,7 @@ export function createHeroState(index: number, id: PlayableId, points = noPoints
     guardT: 0,
     castKind: null,
     castT: 0,
+    chargedAttack: chosenCharged(id, bond),
     leapKind: null,
     leapT: 0,
     leapDur: 0,
@@ -111,6 +114,8 @@ export function createHeroState(index: number, id: PlayableId, points = noPoints
     leapStartZ: 0,
     leapTargetX: 0,
     leapTargetZ: 0,
+    leapHeight: 0,
+    leapLand: null,
     anim: makeAnim(),
     flashSeq: 0,
     flashColor: 0xffffff,
@@ -143,7 +148,7 @@ function aimBiasOf(game: Game, ability = false): AimBias | undefined {
 }
 
 export function createHeroStates(team: readonly PlayableId[] = HERO_ORDER, bonds: Bonds = {}): HeroState[] {
-  return team.slice(0, 3).map((id, i) => createHeroState(i, id, bondOf(bonds, id).points));
+  return team.slice(0, 3).map((id, i) => createHeroState(i, id, bonds[id]));
 }
 
 export function placeHeroes(game: Game, x: number, z: number, yaw: number): void {
@@ -344,7 +349,7 @@ export function updateActiveHero(game: Game, frame: InputFrame, dt: number): voi
   const strikeTarget = facingTarget(attackUsefulRange(hero.id, nextAttackStep(hero)));
   if (strikeTarget) hero.targetId = strikeTarget.id;
   const strike = dirTowardTarget(hero.x, hero.z, strikeTarget, yawFromDir(aimX, aimZ));
-  const chargeDef = frame.hold === 'chain' ? undefined : PLAYABLES[hero.id].charged;
+  const chargeDef = frame.hold === 'chain' ? undefined : hero.chargedAttack;
   const holdRepeats = frame.hold !== 'charge';
   const wantAttack = buf.attack > 0 || (frame.attackHeld && holdRepeats && !game.rule?.holdAttack?.(game, hero));
 

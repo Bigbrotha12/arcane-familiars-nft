@@ -1,4 +1,5 @@
-import type { Element, HeroId, PlayableId, StageId, WildId } from '../core/contracts.ts';
+import type { Bond, Element, HeroId, PlayableId, StageId, WildId } from '../core/contracts.ts';
+import { chosenCharged } from '../game/second-charged.ts';
 import { PLAYABLES as STATS } from '../game/tuning.ts';
 
 export interface ElementInfo {
@@ -690,6 +691,6 @@ export function visiblePlayableOrder(
 }
 
 /** The attack in a sentence or two, with the name of the charged one. */
-export function attackText(id: PlayableId): string {
-  return `${PLAYABLES[id].attack} Charged: ${STATS[id].charged.name}.`;
+export function attackText(id: PlayableId, bond?: Bond): string {
+  return `${PLAYABLES[id].attack} Charged: ${chosenCharged(id, bond).name}.`;
 }
