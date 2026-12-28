@@ -1,6 +1,7 @@
 import type { BookOptions } from '../core/contracts.ts';
 import type { SaveData } from '../game/save.ts';
-import { BADGES, BADGE_GROUPS, type BadgeDef } from '../game/badges.ts';
+import { gameAddress, printedAddress } from '../core/edition.ts';
+import { BADGE_GROUPS, OPEN_BADGES, openCount, type BadgeDef } from '../game/badges.ts';
 import {
   NAME_FIRST,
   NAME_SECOND,
@@ -14,6 +15,7 @@ import {
   type CardChoice,
 } from '../game/team-card.ts';
 import { cardBlob, paintCard, pictureName } from './card-art.ts';
+import { copyText } from './copy-text.ts';
 import { createPadListener } from './gamepad.ts';
 import { icon } from './icons.ts';
 import { isKeyMode, type KeyMode } from './keys.ts';
@@ -32,11 +34,6 @@ const ROWS: readonly { id: RowId; label: string }[] = [
 ];
 const FILE_NAME = 'my-arcane-familiars.png';
 const NOTE_MS = 2600;
-
-/** Where the game itself is, without the page it was opened with. */
-export function gameAddress(): string {
-  return location.origin + location.pathname.replace(/index\.html$/, '');
-}
 
 const step = <T>(list: readonly T[], now: T, by: number): T =>
   list[(Math.max(0, list.indexOf(now)) + by + list.length) % list.length]!;
@@ -254,11 +251,12 @@ export class BookScreen {
       </li>`;
     };
     this.list.innerHTML = BADGE_GROUPS.map((group) => {
-      const all = BADGES.filter((b) => b.group === group.id);
+      const all = OPEN_BADGES.filter((b) => b.group === group.id);
       const got = all.filter((b) => badges.includes(b.id)).length;
       return `<section><h2>${group.name} <span>${got} of ${all.length}</span></h2><ul>${all.map(cell).join('')}</ul></section>`;
     }).join('');
-    (this.layer.querySelector('.keep-count') as HTMLElement).textContent = `${badges.length} / ${BADGES.length}`;
+    (this.layer.querySelector('.keep-count') as HTMLElement).textContent =
+      `${openCount(badges)} / ${OPEN_BADGES.length}`;
   }
 
   private values(row: RowId): readonly (string | number | null)[] {
@@ -288,7 +286,7 @@ export class BookScreen {
 
   private async paintNow(card: ReturnType<typeof buildCard>): Promise<void> {
     try {
-      await paintCard(this.canvas, card, location.hostname === 'localhost' ? '' : location.host);
+      await paintCard(this.canvas, card, printedAddress());
     } catch (err) {
       console.warn('team card not painted', err);
     }
@@ -374,7 +372,7 @@ export class BookScreen {
   private async copyLink(): Promise<void> {
     const link = this.visitLink();
     try {
-      await navigator.clipboard.writeText(link);
+      await copyText(link);
       this.say('Link copied. Your team visits whoever opens it.', 5200);
     } catch {
       this.say('This browser did not allow copying.');

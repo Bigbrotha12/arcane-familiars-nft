@@ -1,4 +1,5 @@
 import { STAGE_AFFINITY } from '../core/affinity.ts';
+import { HAS_SECOND_JOURNEY } from '../core/edition.ts';
 import { Vector3 } from 'three';
 import type {
   BossId,
@@ -56,7 +57,7 @@ import {
 } from './save.ts';
 import type { SaveData } from './save.ts';
 import { ABILITY_DEFS, rewriteSource } from './abilities.ts';
-import { awardBadges } from './badges.ts';
+import { awardBadges, openCount } from './badges.ts';
 import { FeatTracker } from './feat-tracker.ts';
 import { BOND, bondLevel, bondOf, gainXp, pointsEarned, runXp } from './bond.ts';
 import { randomName } from './team-card.ts';
@@ -745,7 +746,7 @@ export class RunFlow {
     if (!this.hasStageChoice()) return first;
     const allFree = STAGE_IDS.every((id) => save.stages[id]?.cleared);
     (ui as EndingUi).setEndingReplay?.(allFree ? () => this.replayEnding() : null);
-    const second = allFree ? { stages: this.secondCards(), shown: this.lastSecond } : undefined;
+    const second = allFree && HAS_SECOND_JOURNEY ? { stages: this.secondCards(), shown: this.lastSecond } : undefined;
     const res = await this.guard(ui.showStageMap(this.stageCards(), current, second));
     if (!res.ok || this.gen !== gen) return undefined;
     const value = res.value;
@@ -2619,7 +2620,7 @@ export class RunFlow {
     const base = {
       tamed: save.tamed.slice(),
       tutorialDone: save.tutorialDone,
-      badges: { earned: save.feats.badges.length, fresh: save.feats.fresh.length },
+      badges: { earned: openCount(save.feats.badges), fresh: save.feats.fresh.length },
     };
     const unlockedStages: StageId[] = [];
     for (const def of stageOrder()) {

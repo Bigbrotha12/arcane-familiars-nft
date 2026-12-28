@@ -4,6 +4,7 @@
 
 - `build-island.sh`: builds the 3D game into the site build; run by `npm run frontend:build`.
 - `verify-site.sh <base-url>`: checks that a deployed site serves the current build; run by the deploy workflow.
+- `build-itch.sh`: builds and zips the itch.io edition, which has only the first journey (`island/dist/arcane-familiars-itch.zip`).
 
 ## Sprite generation
 

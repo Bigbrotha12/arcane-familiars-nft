@@ -1,5 +1,5 @@
 import type { PlayableId } from '../core/contracts.ts';
-import { BADGES, bestBadges } from '../game/badges.ts';
+import { OPEN_BADGES, bestBadges, openCount } from '../game/badges.ts';
 import { CARD_PICTURES, cardName, titleText, type CardPicture, type TeamCard } from '../game/team-card.ts';
 import { STAGE_IDS } from '../game/save.ts';
 import { secondStage } from '../game/stages/index.ts';
@@ -231,7 +231,7 @@ export async function paintCard(canvas: HTMLCanvasElement, card: TeamCard, addre
   g.textAlign = 'left';
   g.fillStyle = INK;
   g.font = `600 30px ${DISPLAY}`;
-  g.fillText(`${card.badges.length} of ${BADGES.length} badges`, left, panelY + 50);
+  g.fillText(`${openCount(card.badges)} of ${OPEN_BADGES.length} badges`, left, panelY + 50);
   medalArt.forEach((art, i) => art && g.drawImage(art, left - 4 + i * 74, panelY + 64, 70, 70));
   if (medals.length === 0) {
     g.font = `700 20px ${BODY}`;

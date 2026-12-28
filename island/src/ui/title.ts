@@ -1,5 +1,5 @@
 import type { StageId, TitleAction, WildId } from '../core/contracts.ts';
-import { BADGES } from '../game/badges.ts';
+import { OPEN_BADGES } from '../game/badges.ts';
 import type { Visitor } from '../game/team-card.ts';
 import { CREDITS_LINE } from './credits.ts';
 import { MEADOW_WILD_ORDER, PLAYABLES, WILDS, WILD_ORDER, elementInfo, wildVisible } from './data.ts';
@@ -245,7 +245,7 @@ export class TitleScreen {
     list?.classList.toggle('is-many', visible > 4);
     list?.classList.toggle('is-crowded', visible > 12);
     const { earned, fresh } = options.badges ?? { earned: 0, fresh: 0 };
-    (this.bookBtn.querySelector('b') as HTMLElement).textContent = `${earned}/${BADGES.length}`;
+    (this.bookBtn.querySelector('b') as HTMLElement).textContent = `${earned}/${OPEN_BADGES.length}`;
     const freshEl = this.bookBtn.querySelector('.title-book-new') as HTMLElement;
     freshEl.hidden = fresh === 0;
     freshEl.textContent = `${fresh} new`;
