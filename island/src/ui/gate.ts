@@ -1,3 +1,4 @@
+import { GAME_TITLE } from '../core/edition.ts';
 import { icon } from './icons.ts';
 import { logoMarkup, placeLogoGems } from './logo.ts';
 import { createPadAnyPress } from './gamepad.ts';
@@ -31,7 +32,7 @@ export class GateScreen {
     this.layer.dataset.testid = 'gate-screen';
     this.layer.setAttribute('role', 'dialog');
     this.layer.setAttribute('aria-modal', 'true');
-    this.layer.setAttribute('aria-label', 'Arcane Familiars: Skybound Meadow');
+    this.layer.setAttribute('aria-label', GAME_TITLE);
     this.layer.hidden = true;
     this.layer.innerHTML = `
       <div class="gate-vignette" aria-hidden="true"></div>

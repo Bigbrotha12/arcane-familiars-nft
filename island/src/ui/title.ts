@@ -1,5 +1,6 @@
 import type { StageId, TitleAction, WildId } from '../core/contracts.ts';
 import { OPEN_BADGES } from '../game/badges.ts';
+import { EDITION_NAME, GAME_TITLE } from '../core/edition.ts';
 import type { Visitor } from '../game/team-card.ts';
 import { CREDITS_LINE } from './credits.ts';
 import { MEADOW_WILD_ORDER, PLAYABLES, WILDS, WILD_ORDER, elementInfo, wildVisible } from './data.ts';
@@ -91,7 +92,7 @@ export class TitleScreen {
     this.layer.dataset.testid = 'title-screen';
     this.layer.setAttribute('role', 'dialog');
     this.layer.setAttribute('aria-modal', 'true');
-    this.layer.setAttribute('aria-label', 'Arcane Familiars: Skybound Meadow title screen');
+    this.layer.setAttribute('aria-label', `${GAME_TITLE} title screen`);
     this.layer.tabIndex = -1;
     this.layer.hidden = true;
     this.layer.innerHTML = `
@@ -100,7 +101,7 @@ export class TitleScreen {
         <div class="title-logo-wrap">${logoMarkup('title')}</div>
         <div class="title-subtitle" aria-hidden="true">
           <span class="subtitle-tail left"></span>
-          <span class="subtitle-body">${icon('sparkle', 'sub-spark')}Skybound Meadow${icon('sparkle', 'sub-spark')}</span>
+          <span class="subtitle-body">${icon('sparkle', 'sub-spark')}${EDITION_NAME}${icon('sparkle', 'sub-spark')}</span>
           <span class="subtitle-tail right"></span>
         </div>
         <div class="title-play-row">
