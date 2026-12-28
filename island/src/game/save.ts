@@ -26,6 +26,8 @@ export interface SaveData {
   feats: Feats;
   /** Null until the player opens the team card for the first time. */
   card: CardChoice | null;
+  /** Defeats since the last victory, in stages that go easier on a player who keeps losing. */
+  losses?: Partial<Record<StageId, number>>;
 }
 
 interface LegacySave {
@@ -35,6 +37,8 @@ interface LegacySave {
   tutorialDone: boolean;
   settings: Settings;
 }
+
+type Losses = NonNullable<SaveData['losses']>;
 
 interface StagesSave {
   stages: Partial<Record<StageId, StageProgress>>;
@@ -46,6 +50,7 @@ interface StagesSave {
   bonds: Bonds;
   feats: Feats;
   card: CardChoice | null;
+  losses?: Losses;
   team?: PlayableId[];
 }
 
@@ -197,6 +202,16 @@ function parseStages(raw: unknown): Partial<Record<StageId, StageProgress>> {
   return out;
 }
 
+function parseLosses(raw: unknown): Losses {
+  const out: Losses = {};
+  if (!isObject(raw)) return out;
+  for (const id of STAGE_IDS) {
+    const n = raw[id];
+    if (typeof n === 'number' && Number.isInteger(n) && n > 0) out[id] = Math.min(n, 99);
+  }
+  return out;
+}
+
 function loadLegacy(st: Storage, fallback: SaveData): { save: LegacySave; valid: boolean } {
   const defaults: LegacySave = {
     tamed: [],
@@ -272,6 +287,7 @@ function loadStages(st: Storage): { save: StagesSave; teamRaw: unknown } {
         bonds: parseBonds(parsed.bonds),
         feats: parseFeats(parsed.feats),
         card: parseCardChoice(parsed.card),
+        losses: parseLosses(parsed.losses),
       },
       teamRaw: parsed.team,
     };
@@ -306,6 +322,7 @@ export function loadSave(): SaveData {
     bonds: stages.save.bonds,
     feats: stages.save.feats,
     card: stages.save.card,
+    losses: stages.save.losses,
   };
 }
 
@@ -350,6 +367,7 @@ function writeStages(st: Storage, data: SaveData): void {
     bonds: parseBonds(data.bonds),
     feats: parseFeats(data.feats),
     card: parseCardChoice(data.card),
+    losses: parseLosses(data.losses),
   };
   if (data.team.some((id) => isSecondKeyPlayable(id))) payload.team = [...data.team];
   st.setItem(STAGES_KEY, JSON.stringify(payload));
@@ -366,8 +384,8 @@ export function writeSave(data: SaveData): void {
   }
 }
 
-/** Everything but the settings, which belong to the device. */
-export type PortableSave = Omit<SaveData, 'settings'>;
+/** Everything but the settings and recent defeats, which belong to the device. */
+export type PortableSave = Omit<SaveData, 'settings' | 'losses'>;
 
 export function packSave(data: SaveData): PortableSave {
   return {

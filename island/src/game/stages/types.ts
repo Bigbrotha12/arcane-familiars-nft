@@ -182,6 +182,11 @@ export interface StageDef {
   tokens: readonly [number, number, number];
   wilds: readonly WildId[];
   enemyHpMul: number;
+  /**
+   * Factors on the damage the heroes take: on the first try, after one defeat, after two and so on.
+   * The last one stays until the stage is won. 1 when absent.
+   */
+  ease?: readonly number[];
   /** Factor on what resting familiars heal; 1 when absent. */
   benchRegenMul?: number;
   /** Factor on what Steam Engine heals; 1 when absent. */

@@ -216,6 +216,8 @@ export class RunFlow {
   titleTime = 0;
   runRealTime = 0;
   outcomeWon = false;
+  /** The defeat made the next try easier. */
+  private easierNext = false;
   outcomeDelay = 0;
   generation = 0;
   debugGod = false;
@@ -890,7 +892,14 @@ export class RunFlow {
         ? [...opts.team]
         : validTeamForUnlocked(save.team, save.tamed);
     this.team = chosenTeam;
-    const game = new Game({ world, vfx: this.deps.vfx, audio, stage }, runSeed, chosenTeam, def, save.bonds);
+    const game = new Game(
+      { world, vfx: this.deps.vfx, audio, stage },
+      runSeed,
+      chosenTeam,
+      def,
+      save.bonds,
+      this.easeOf(def)
+    );
     this.game = game;
     getForestRule(game)?.onAmbush((_g, target, charge) => this.onAmbush(charge, target.isBoss));
     this.bot = createBot(runSeed, save.settings.aim === 'auto');
@@ -901,6 +910,7 @@ export class RunFlow {
     this.transitioning = true;
     this.runRealTime = 0;
     this.outcomeWon = false;
+    this.easierNext = false;
     this.outcomeDelay = 0;
     this.hintText = null;
     this.lastVignette = 0;
@@ -1261,6 +1271,23 @@ export class RunFlow {
     }
   }
 
+  /** How hard foes hit, in relation to the full strength: some stages go easier on a player who keeps losing. */
+  private easeOf(def: StageDef, losses = this.deps.save.losses?.[def.id] ?? 0): number {
+    return def.ease?.[Math.min(losses, def.ease.length - 1)] ?? 1;
+  }
+
+  /** Remembers defeats where they make the next try easier; a victory starts the count over. */
+  private countLoss(won: boolean): void {
+    const { save } = this.deps;
+    const def = this.stageDef;
+    if (!def.ease || this.autopilot) return;
+    const before = this.easeOf(def);
+    const losses = won ? 0 : (save.losses?.[def.id] ?? 0) + 1;
+    save.losses = { ...save.losses, [def.id]: losses };
+    this.easierNext = !won && this.easeOf(def) < before;
+    writeSave(save);
+  }
+
   private beginEnding(game: Game, won: boolean): void {
     if (this.mode === 'ending' || this.mode === 'summary') return;
     const { world, audio, ui, save } = this.deps;
@@ -1276,6 +1303,7 @@ export class RunFlow {
     this.setHint(null);
     this.endingStoryDone = true;
     this.growBonds(won);
+    this.countLoss(won);
     if (won) {
       if (this.stageDef.second) recordSecond(save, Math.round(this.runRealTime), this.stageId);
       else recordBest(save, Math.round(this.runRealTime), this.stageId);
@@ -1460,6 +1488,7 @@ export class RunFlow {
       team: this.team.slice(),
       unlocked: home ? [home] : [],
       released: [...new Set(game.stats.tamed)].filter((id) => !this.deps.save.tamed.includes(id)),
+      easier: this.easierNext,
       bonds: this.bondGains ?? undefined,
       badges: this.runBadges.slice(),
     };

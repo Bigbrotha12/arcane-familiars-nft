@@ -27,6 +27,14 @@ export function plainStats(game: Game): void {
   }
 }
 
+/**
+ * Takes the first stage's gentler start out of a run. Bots tell teams apart best when foes hit at full strength,
+ * and the win rates the teams are held to were set there.
+ */
+export function fullStrength(game: Game): void {
+  for (const hero of game.heroes) hero.takenMul /= game.stageDef.ease?.[0] ?? 1;
+}
+
 export function makeGame(seed = 1234, placeIslet = 0, team: readonly PlayableId[] = HERO_ORDER): TestHarness {
   const world = createStubWorld();
   const vfx = createStubVfx();

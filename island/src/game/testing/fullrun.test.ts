@@ -232,8 +232,8 @@ test('headless full run: explicit-aim bot stays in its balance band', async () =
   const s = await runSuite('explicit aim', false, n);
   expect(s.stuck).toBe(0);
   expect(s.finished).toBe(n);
-  expect(s.winRate).toBeGreaterThanOrEqual(0.45);
-  expect(s.winRate).toBeLessThanOrEqual(0.7);
+  expect(s.winRate).toBeGreaterThanOrEqual(0.7);
+  expect(s.winRate).toBeLessThanOrEqual(0.9);
   expect(s.medWin).toBeGreaterThanOrEqual(300);
   expect(s.medWin).toBeLessThanOrEqual(420);
   expect(s.medBoss).toBeGreaterThanOrEqual(60);
@@ -245,13 +245,13 @@ test('headless full run: explicit-aim bot stays in its balance band', async () =
   expect(s.allyShare).toBeLessThanOrEqual(0.18);
 }, 300000);
 
-test('headless full run: auto-aim bot wins 45-70% over 120 seeds', async () => {
+test('headless full run: auto-aim bot wins 70-90% over 120 seeds', async () => {
   const n = Number(OVERRIDE ?? 120);
   const s = await runSuite('auto aim', true, n);
   expect(s.stuck).toBe(0);
   expect(s.finished).toBe(n);
-  expect(s.winRate).toBeGreaterThanOrEqual(0.45);
-  expect(s.winRate).toBeLessThanOrEqual(0.7);
+  expect(s.winRate).toBeGreaterThanOrEqual(0.7);
+  expect(s.winRate).toBeLessThanOrEqual(0.9);
   expect(s.tamesAvg).toBeGreaterThanOrEqual(3);
   expect(s.allyShare).toBeGreaterThanOrEqual(0.12);
   expect(s.allyShare).toBeLessThanOrEqual(0.18);

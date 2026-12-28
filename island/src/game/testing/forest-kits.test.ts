@@ -13,7 +13,7 @@ import { MEADOW } from '../stages/meadow.ts';
 import type { HitInfo, StageRule } from '../stages/types.ts';
 import { FIXED_DT, PLAYABLES, TUNING } from '../tuning.ts';
 import { dummy as forestDummy, makeForest, moveHero, run as runForest } from './forest-rule-harness.ts';
-import { spawnDummyAt, step } from './helpers.ts';
+import { fullStrength, spawnDummyAt, step } from './helpers.ts';
 import type { TestHarness } from './helpers.ts';
 import {
   createFreshSave,
@@ -669,6 +669,7 @@ async function winRate(team: PlayableId[], startSeed: number): Promise<number> {
     });
     const frame = createInputFrame();
     run.initForRun({ islet: 0, autopilot: true, team: [...team] });
+    fullStrength(run.game!);
     for (let i = 0; i < 60 * 60 * 20 && ui.summaries.length === 0; i++) {
       run.update(frame, FIXED_DT, FIXED_DT);
       world.update(FIXED_DT, run.game!.tmpVec.set(0, 0, 0));
