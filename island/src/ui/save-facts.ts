@@ -1,4 +1,5 @@
-import { BADGES } from '../game/badges.ts';
+import { HAS_SECOND_JOURNEY } from '../core/edition.ts';
+import { OPEN_BADGES, openCount } from '../game/badges.ts';
 import { bondLevel } from '../game/bond.ts';
 import { STAGE_IDS, type SaveData } from '../game/save.ts';
 import { WILD_PLAYABLE_ORDER } from '../game/tuning.ts';
@@ -12,9 +13,10 @@ export function saveFacts(save: SaveData): { icon: IconName; text: string }[] {
   const facts: { icon: IconName; text: string }[] = [
     { icon: 'star', text: `${freed.length} of ${STAGE_IDS.length} guardians freed` },
     { icon: 'leaf', text: `${save.tamed.length} of ${WILD_PLAYABLE_ORDER.length} wild familiars` },
-    { icon: 'trophy', text: `${save.feats.badges.length} of ${BADGES.length} badges` },
+    { icon: 'trophy', text: `${openCount(save.feats.badges)} of ${OPEN_BADGES.length} badges` },
     { icon: 'heart', text: `Highest bond level: ${best}` },
   ];
-  if (nights > 0) facts.push({ icon: 'sparkle', text: `Second Journey: ${nights} of ${STAGE_IDS.length}` });
+  if (HAS_SECOND_JOURNEY && nights > 0)
+    facts.push({ icon: 'sparkle', text: `Second Journey: ${nights} of ${STAGE_IDS.length}` });
   return facts;
 }

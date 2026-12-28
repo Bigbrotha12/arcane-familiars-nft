@@ -1,8 +1,10 @@
 import type { SaveData } from '../game/save.ts';
+import { printedAddress } from '../core/edition.ts';
 import { hasProgress, loadBefore } from '../game/save.ts';
 import { SAVE_HASH, readSaveCode, saveCode } from '../game/save-code.ts';
 import type { CardChoice } from '../game/team-card.ts';
 import { cardBlob } from './card-art.ts';
+import { copyText } from './copy-text.ts';
 import { icon, type IconName } from './icons.ts';
 import { paintSave } from './save-art.ts';
 import { saveFacts } from './save-facts.ts';
@@ -232,7 +234,7 @@ export class SavePage {
 
   private async copy(text: string, done: string): Promise<void> {
     try {
-      await navigator.clipboard.writeText(text);
+      await copyText(text);
       this.say(done);
     } catch {
       this.say('This browser did not allow copying. Try "Show QR code".');
@@ -250,7 +252,7 @@ export class SavePage {
     this.say('');
     this.view('show');
     this.button('save-picture').focus({ preventScroll: true });
-    const address = location.hostname === 'localhost' ? '' : location.host;
+    const address = printedAddress();
     this.painted = paintSave(this.canvas, save, choice(), this.link, address, new Date()).then(
       () => true,
       (err: unknown) => {

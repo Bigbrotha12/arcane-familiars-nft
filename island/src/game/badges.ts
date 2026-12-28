@@ -1,4 +1,5 @@
 import type { PlayableId, StageId } from '../core/contracts.ts';
+import { HAS_SECOND_JOURNEY } from '../core/edition.ts';
 import { MAX_BOND_LEVEL, bondLevel } from './bond.ts';
 import { COMBO_BOOK } from './combo-book.ts';
 import { PLAYABLES, PLAYABLE_ORDER, HERO_ORDER, WILD_PLAYABLE_ORDER } from './tuning.ts';
@@ -467,6 +468,13 @@ export const BADGES: readonly BadgeDef[] = [
     secondPicture: 'archive',
   },
 ];
+
+/** The badges this edition shows. A save from elsewhere may hold others: they are kept, not counted. */
+export const OPEN_BADGES: readonly BadgeDef[] = HAS_SECOND_JOURNEY ? BADGES : BADGES.filter((b) => !b.secondPicture);
+
+export function openCount(badges: readonly string[]): number {
+  return OPEN_BADGES.filter((b) => badges.includes(b.id)).length;
+}
 
 const BY_ID = new Map(BADGES.map((b) => [b.id, b]));
 

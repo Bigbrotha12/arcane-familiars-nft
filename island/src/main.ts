@@ -2364,6 +2364,8 @@ async function boot(): Promise<void> {
   if (gatePadRaf) {
     cancelAnimationFrame(gatePadRaf);
   }
+  // Inside a store page's frame the keyboard stays with the page until the game asks for it.
+  if (window.self !== window.top) window.focus();
   // Not awaited: the meadow must already be moving behind the "press any key" screen.
   void run
     .boot({ skipGate, autoplay, skipTo, team: urlTeam, stage: bootStage, second: bootSecond, incoming })
