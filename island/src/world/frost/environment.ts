@@ -27,6 +27,7 @@ function hashf(a: number, b: number): number {
 }
 
 const nightGLSL = /* glsl */ `
+uniform float uNight;
 vec3 frostNight(vec3 c) {
   float l = dot(c, vec3(0.299, 0.587, 0.114));
   return mix(c, mix(vec3(l), c, 0.45) * vec3(0.2, 0.29, 0.6), uNight);
@@ -56,7 +57,6 @@ function createBackdrop(): { mesh: THREE.Mesh; mat: THREE.ShaderMaterial } {
     fragmentShader: /* glsl */ `
       uniform float uSkyBloom;
       uniform float uSkyTime;
-      uniform float uNight;
       varying vec2 vUv;
       ${frostNoiseGLSL}
       ${nightGLSL}
@@ -261,7 +261,6 @@ function createCloudSea(_quality: 'high' | 'low'): THREE.Mesh {
     fragmentShader: /* glsl */ `
       uniform float uSkyBloom;
       uniform float uSkyTime;
-      uniform float uNight;
       varying vec3 vWPos;
       ${frostNoiseGLSL}
       ${nightGLSL}
@@ -336,7 +335,6 @@ function createMistSheet(
     fragmentShader: /* glsl */ `
       uniform float uSkyBloom;
       uniform float uSkyTime;
-      uniform float uNight;
       uniform float uAlpha;
       uniform float uScale;
       uniform float uDrift;
@@ -793,7 +791,6 @@ function createSteamPuffs(quality: 'high' | 'low'): THREE.Mesh {
       varying float vSeed;
       varying float vWarm;
       ${frostNoiseGLSL}
-      ${nightGLSL}
       void main() {
         vec2 q = vUv - 0.5;
         float d = length(q * vec2(1.0, 1.15));
