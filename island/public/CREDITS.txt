@@ -1,7 +1,6 @@
-Arcane Familiars: Skybound Meadow
+Arcane Familiars
 
-Code, 3D models, world, effects, music composition and sound effects: made for this game.
-Portraits: from the original Arcane Familiars 2D game.
+Code, 3D models, world, effects, pictures, music composition and sound effects: made for this game.
 
 Third-party material
 - three.js, MIT licence, (c) three.js authors. https://threejs.org

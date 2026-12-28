@@ -15,7 +15,10 @@ export default function TermsOfService() {
 
         <section>
           <h2 className="text-xl font-display font-semibold text-text-primary mb-3">Description of Service</h2>
-          <p>Arcane Familiars is a free web game. There are no accounts, no purchases and no monetization.</p>
+          <p>
+            Arcane Familiars is a free web game. There are no accounts, no purchases and no ads. Donations on other
+            sites, such as itch.io, are optional and unlock nothing in the game.
+          </p>
         </section>
 
         <section>

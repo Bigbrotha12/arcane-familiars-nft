@@ -57,7 +57,8 @@ describe('the edition for itch.io', () => {
   it('sends friends to the site instead of the frame it runs in', async () => {
     vi.stubEnv('VITE_EDITION', 'itch');
     vi.stubGlobal('location', new URL('https://html-classic.itch.zone/html/1/index.html'));
-    const { gameAddress, printedAddress } = await import('../../core/edition.ts');
+    const { GAME_TITLE, gameAddress, printedAddress } = await import('../../core/edition.ts');
+    expect(GAME_TITLE).toBe('Arcane Familiars: First Journey');
     expect(gameAddress()).toBe('https://arcane-familiars.pages.dev/skybound/');
     expect(printedAddress()).toBe('arcane-familiars.pages.dev');
   });
@@ -67,7 +68,8 @@ describe('the edition for itch.io', () => {
     const { BADGES, OPEN_BADGES } = await import('../badges.ts');
     expect(OPEN_BADGES).toBe(BADGES);
     vi.stubGlobal('location', new URL('https://example.org/skybound/index.html?x=1'));
-    const { gameAddress, printedAddress } = await import('../../core/edition.ts');
+    const { GAME_TITLE, gameAddress, printedAddress } = await import('../../core/edition.ts');
+    expect(GAME_TITLE).toBe('Arcane Familiars: Skybound Meadow');
     expect(gameAddress()).toBe('https://example.org/skybound/');
     expect(printedAddress()).toBe('example.org');
   });

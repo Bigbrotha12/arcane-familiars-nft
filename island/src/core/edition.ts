@@ -5,6 +5,10 @@ const ITCH = import.meta.env?.VITE_EDITION === 'itch';
 
 export const HAS_SECOND_JOURNEY = !ITCH;
 
+/** What the ribbon under the logo says. */
+export const EDITION_NAME = ITCH ? 'First Journey' : 'Skybound Meadow';
+export const GAME_TITLE = `Arcane Familiars: ${EDITION_NAME}`;
+
 /**
  * Where links for other people lead, without the page the game was opened with.
  * The address inside a store's frame is of no use to anybody else, so there it is the game's own site.
