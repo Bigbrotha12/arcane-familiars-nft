@@ -272,13 +272,18 @@ export class Game {
   readonly senses: Senses = createSenses();
   private readonly bonds: Bonds;
 
+  /** Factor on the damage the heroes take. */
+  private readonly ease: number;
+
   constructor(
     deps: SimDeps,
     seed: number,
     team: readonly import('../core/contracts.ts').PlayableId[] = ['cinderKit', 'cometPup', 'rippleDrake'],
     stageDef: StageDef = MEADOW,
-    bonds: Bonds = {}
+    bonds: Bonds = {},
+    ease = 1
   ) {
+    this.ease = ease;
     this.world = deps.world;
     this.vfx = deps.vfx;
     this.audio = deps.audio;
@@ -290,7 +295,7 @@ export class Game {
     this.team = team.slice(0, 3);
     this.bonds = bonds;
     this.buffers = createBuffers();
-    this.heroes = createHeroStates(this.team, this.bonds);
+    this.heroes = this.freshHeroes();
     this.steamHandler = (x: number, z: number) => this.onWorldSteam(x, z);
     this.world.onSteam = this.steamHandler;
     this.kits = createKitState();
@@ -299,6 +304,12 @@ export class Game {
     this.forestKits = createForestKitState();
     this.archiveKits = createArchiveKitState();
     this.resetRun(seed);
+  }
+
+  private freshHeroes(): HeroState[] {
+    const heroes = createHeroStates(this.team, this.bonds);
+    for (const hero of heroes) hero.takenMul *= this.ease;
+    return heroes;
   }
 
   private onWorldSteam(x: number, z: number): void {
@@ -325,7 +336,7 @@ export class Game {
     this.alpha = 0;
     this.islet = 0;
     this.arenaLocked = false;
-    this.heroes = createHeroStates(this.team, this.bonds);
+    this.heroes = this.freshHeroes();
     clearKitState(this);
     clearEmberKitState(this);
     clearFrostKitState(this);

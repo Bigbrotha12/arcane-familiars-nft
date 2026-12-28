@@ -11,6 +11,7 @@ export const SECOND_MEADOW: StageDef = {
   name: 'Meadow at Midnight',
   next: null,
   enemyHpMul: 1.4,
+  ease: undefined,
   tokens: [3, 4, 5],
   arenas: {
     1: {

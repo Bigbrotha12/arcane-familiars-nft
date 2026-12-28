@@ -54,6 +54,8 @@ export interface StageSummaryCopy {
   kickerLost: string;
   storyWon: string;
   storyLost: string;
+  /** Instead of storyLost when foes hit softer on the next try. */
+  storyEasier?: string;
   emblem: 'earth' | 'light' | 'fire' | 'water' | 'wind';
   moreSoon: string | null;
 }
@@ -66,6 +68,7 @@ const STAGE_SUMMARY: Record<string, StageSummaryCopy> = {
       'The Guardian blooms with light, the blight melts into wildflowers, and the sky belongs to the familiars once more.',
     storyLost:
       'The familiars rest beneath the violet mist. The meadow remembers your courage and will bloom when you return.',
+    storyEasier: 'You have worn the blight down. Everything here will hit softer on your next try.',
     emblem: 'earth',
     moreSoon: null,
   },

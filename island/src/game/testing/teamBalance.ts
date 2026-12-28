@@ -11,6 +11,7 @@ import {
   createStubVfx,
   createStubWorld,
 } from './stubs.ts';
+import { fullStrength } from './helpers.ts';
 
 const WILD_IDS: readonly WildId[] = ['fernhop', 'zephyrPip', 'honeyguard'];
 
@@ -65,6 +66,7 @@ async function runOne(
   let error: string | null = null;
   try {
     run.initForRun({ islet: 0, autopilot: true, team: [...team] });
+    fullStrength(run.game!);
     const maxFrames = Math.round((60 * 60 * 20) / durationScale);
     while (frames < maxFrames) {
       frames++;

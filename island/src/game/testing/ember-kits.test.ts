@@ -22,7 +22,7 @@ import {
   createStubVfx,
   createStubWorld,
 } from './stubs.ts';
-import { spawnDummyAt, step, plainStats } from './helpers.ts';
+import { fullStrength, spawnDummyAt, step, plainStats } from './helpers.ts';
 import type { TestHarness } from './helpers.ts';
 
 interface Probe {
@@ -851,6 +851,7 @@ async function runTeam(
     let summary: RunSummary | null = null;
     try {
       run.initForRun({ islet: 0, autopilot: true, team: [...team] });
+      fullStrength(run.game!);
       const maxFrames = 60 * 60 * 20;
       while (frames < maxFrames) {
         frames++;

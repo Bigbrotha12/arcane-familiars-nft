@@ -154,7 +154,7 @@ export class SummaryScreen {
     const copy = stageSummaryCopy(summary.second ? `second-${stage}` : stage);
     this.kickerEl.textContent = summary.won ? copy.kickerWon : copy.kickerLost;
     this.headingEl.textContent = summary.won ? 'Victory!' : 'Brave Try!';
-    this.storyEl.textContent = summary.won ? copy.storyWon : copy.storyLost;
+    this.storyEl.textContent = summary.won ? copy.storyWon : (summary.easier && copy.storyEasier) || copy.storyLost;
     if (copy.moreSoon !== null) this.moreEl.textContent = copy.moreSoon;
     this.moreEl.hidden = !(summary.won && summary.nextStage === null && copy.moreSoon !== null);
     this.sealText.textContent = (summary.second && secondStage(stage)?.name) || stageDisplayName(stage);

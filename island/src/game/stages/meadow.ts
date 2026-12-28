@@ -14,6 +14,7 @@ export const MEADOW: StageDef = {
   tokens: [TUNING.enemyMaxTokens, TUNING.enemyMaxTokensArena2, TUNING.enemyMaxTokensArena3],
   wilds: ['fernhop', 'zephyrPip', 'honeyguard'],
   enemyHpMul: 1,
+  ease: [0.85, 0.75, 0.65],
   boss: MEADOW_GUARDIAN,
   crystals: { kind: 'pickup', perIslet: TUNING.crystals.perIslet },
   lighting: 'day',

@@ -561,6 +561,8 @@ export interface RunSummary {
   /** The stage that opens after this one, when won and built. */
   nextStage: StageId | null;
   won: boolean;
+  /** After a defeat: foes hit softer on the next try. */
+  easier?: boolean;
   seconds: number;
   defeated: number;
   tamed: WildId[];
