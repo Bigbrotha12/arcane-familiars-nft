@@ -6,6 +6,7 @@ import Familiars from '@/components/landing/skybound/Familiars';
 import ElementSwaps from '@/components/landing/skybound/ElementSwaps';
 import Journey from '@/components/landing/skybound/Journey';
 import Controls from '@/components/landing/skybound/Controls';
+import ItchPage from '@/components/landing/skybound/ItchPage';
 import ClosingCall from '@/components/landing/skybound/ClosingCall';
 
 export default function SkyboundLanding(): JSX.Element {
@@ -20,6 +21,7 @@ export default function SkyboundLanding(): JSX.Element {
         <ElementSwaps />
         <Journey />
         <Controls />
+        <ItchPage />
         <ClosingCall />
       </main>
 

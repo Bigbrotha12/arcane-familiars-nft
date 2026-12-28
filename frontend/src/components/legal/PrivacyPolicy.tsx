@@ -19,11 +19,12 @@ export default function PrivacyPolicy() {
         </section>
 
         <section>
-          <h2 className="text-xl font-display font-semibold text-text-primary mb-3">Hosting &amp; Fonts</h2>
+          <h2 className="text-xl font-display font-semibold text-text-primary mb-3">Hosting, Fonts &amp; itch.io</h2>
           <p>
             The site is hosted on Cloudflare, which processes technical details of each visit, such as IP address and
             browser type, to deliver and protect the site. Fonts on the website are loaded from Google Fonts, so your
-            browser also contacts Google. We do not use analytics, advertising or tracking services.
+            browser also contacts Google. The home page shows a small box from itch.io, which may set its own cookies
+            when it loads. We do not use analytics, advertising or tracking services.
           </p>
         </section>
 
